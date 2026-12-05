@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -29,7 +30,10 @@ export type FieldProblem<F extends string> = { readonly field: F; readonly sente
 export const formProblems = <F extends string>(checks: {
   readonly [K in F]: O.Option<string>
 }): ReadonlyArray<FieldProblem<F>> =>
-  A.flatMap(R.toEntries(checks), ([field, check]) => O.toArray(O.map(check, (sentence) => ({ field, sentence }))))
+  A.filterMap(
+    R.toEntries(checks),
+    Filter.fromPredicateOption(([field, check]) => O.map(check, (sentence) => ({ field, sentence })))
+  )
 
 /**
  * The sentence for one field, when it has a problem: what a field's `FieldError` shows. Data first or in a pipe.

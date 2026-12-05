@@ -791,7 +791,7 @@ export const release = Effect.fn("Release.release")(function* (
       `switch to ${planned.branch}`,
       planned.cut ? ["switch", "-c", planned.branch] : ["switch", planned.branch]
     )
-    const date = yield* Effect.map(DateTime.now, DateTime.formatIsoDateUtc)
+    const date = yield* Effect.map(DateTime.now, DateTime.startOf("day"))
     const notes = notesOf({ tag, date, subjects: planned.subjects, changed: planned.changed })
     yield* repo.write(repo.join(repo.root, versionFile), withVersion(appText, planned.version))
     const lockPath = repo.join(repo.root, lockFile)

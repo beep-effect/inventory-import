@@ -12,6 +12,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -198,8 +199,9 @@ const markerLines: {
   (marker: string): (body: string) => ReadonlyArray<number>
   (body: string, marker: string): ReadonlyArray<number>
 } = dual(2, (body: string, marker: string): ReadonlyArray<number> =>
-  A.getSomes(
-    A.map(A.fromIterable(Str.matchAll(new RegExp(`(^|\\n)${marker}(?=\\n|$)`, "g"))(body)), (found) =>
+  A.filterMap(
+    A.fromIterable(Str.matchAll(new RegExp(`(^|\\n)${marker}(?=\\n|$)`, "g"))(body)),
+    Filter.fromPredicateOption((found) =>
       O.map(O.fromUndefinedOr(found.index), (index) => index + Str.length(`${found[1]}`))
     )
   )
@@ -279,7 +281,10 @@ export const spliceFooter: {
  */
 export const packetsOf = (paths: ReadonlyArray<string>): ReadonlyArray<Packet> =>
   pipe(
-    A.getSomes(A.map(paths, (path) => S.decodeOption(PacketFromPath)(path))),
+    A.filterMap(
+      paths,
+      Filter.fromPredicateOption((path) => S.decodeOption(PacketFromPath)(path))
+    ),
     A.dedupeWith(S.toEquivalence(Packet)),
     A.sort(Order.mapInput(Order.String, packetText))
   )

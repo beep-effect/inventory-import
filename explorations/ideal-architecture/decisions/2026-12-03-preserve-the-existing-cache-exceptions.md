@@ -10,6 +10,8 @@ options:
   - "Require every law to replay"
 recommended: "Preserve the existing cache exceptions"
 answer: "Preserve the existing cache exceptions"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-04-check-footprint-which-uncached-laws-are-reopened#promises:check among the laws that are never cached"
 ---
 
 I chose to preserve the existing cache exceptions. The agent recommended the same. When the inputs are unchanged,

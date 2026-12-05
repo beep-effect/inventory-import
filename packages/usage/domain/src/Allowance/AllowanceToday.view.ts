@@ -4,7 +4,7 @@
  * the aggregate's. What is left on a given day is not a field and not `computed`: `computed` sees the state only
  * (`@alchemy.run/domain/src/View.ts:277`, kept as the static `computed` at :561), and the view moves only when a call
  * is taken, so after midnight UTC it still holds yesterday's count until the first call of the new day.
- * `leftOn` (`AllowanceLeft.rules.ts`) works it out from the state and today's day number.
+ * `leftOn` (`AllowanceLeft.rules.ts`) works it out from the state and today's UTC midnight.
  *
  * Who may read it: every member of the key's organization, viewers included, and nobody else (Benjamin, 2026-11-26:
  * "No screen yet; any member may read"). Before move 6 the member record is the `member` table, read through the
@@ -15,16 +15,14 @@
  * @packageDocumentation
  */
 
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import type * as SchemaIssue from "effect/SchemaIssue"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -48,10 +46,10 @@ export class AllowanceTodayState extends S.Opaque<AllowanceTodayState, { readonl
 ) {
   /** Count one call on its event's UTC day. */
   static readonly countCallOn: {
-    (s: AllowanceTodayState, day: number): AllowanceTodayState
-    (day: number): (s: AllowanceTodayState) => AllowanceTodayState
-  } = dual(2, (s: AllowanceTodayState, day: number): AllowanceTodayState =>
-    AllowanceTodayState.make(day === s.day ? { day: s.day, taken: s.taken + 1 } : { day, taken: 1 })
+    (s: AllowanceTodayState, day: UtcDay): AllowanceTodayState
+    (day: UtcDay): (s: AllowanceTodayState) => AllowanceTodayState
+  } = dual(2, (s: AllowanceTodayState, day: UtcDay): AllowanceTodayState =>
+    AllowanceTodayState.make(DateTime.Equivalence(day, s.day) ? { day: s.day, taken: s.taken + 1 } : { day, taken: 1 })
   )
 }
 /** `AllowanceTodayState` on the wire. */
@@ -71,15 +69,12 @@ export class AllowanceToday extends Domain.View(
     middleware: [Session],
     rejects: [AllowanceNotFound, StorageUnavailable],
     state: AllowanceTodayState,
-    initial: AllowanceTodayState.make({ day: 0, taken: 0 }),
+    initial: AllowanceTodayState.make({ day: DateTime.makeUnsafe(0), taken: 0 }),
     evolve: {
       CallTaken: (s, e) => AllowanceTodayState.countCallOn(s, e.day)
     },
-    // The library's count of changes to what the view computes, 0 by default (`@alchemy.run/domain/src/View.ts:260`):
-    // a bump rebuilds every key from the history. The view has never been deployed, so nothing is rebuilt from an
-    // earlier version and it starts at 0. Once a deploy is kept, raise it with any change to what the view computes
-    // (`View.ts:260-263`): `evolve`, `emit`, `keyOf`, `state`, or the events and sources it reads (`from`).
-    version: 0
+    // Rebuild each key from its history with the UTC-midnight state.
+    version: 1
   },
   $I.named("AllowanceToday", {
     description: "How many of the day's model calls an organization has taken, on the day of its last call"
@@ -103,19 +98,7 @@ export const AllowanceTodayLive = AllowanceToday.toLayer(
     > {
       const actor = yield* CurrentActor
       if (request.key.id !== actor.organizationId) return yield* AllowanceNotFound.make({})
-      const wrapSchemaIssue = Effect.mapError((issue: SchemaIssue.Issue) => new S.SchemaError(issue))
-      const ids = yield* Effect.all(
-        {
-          id: MemberId.makeEffect(actor.memberId).pipe(wrapSchemaIssue),
-          organizationId: OrganizationId.makeEffect(actor.organizationId).pipe(wrapSchemaIssue)
-        },
-        { concurrency: 1 }
-      ).pipe(
-        Effect.catchTag("SchemaError", () =>
-          Effect.die(Invariant.make({ message: "Usage session supplied invalid kernel IDs" }))
-        )
-      )
-      const stillIn = yield* sessions.memberNow(ids)
+      const stillIn = yield* sessions.memberNow({ id: actor.memberId, organizationId: actor.organizationId })
       if (O.isNone(stillIn)) return yield* AllowanceNotFound.make({})
     })
   })

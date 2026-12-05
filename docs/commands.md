@@ -58,7 +58,7 @@ More on these lines:
 - **`bun run beep ontology write`**: Writes the three files under `packages/ontology/generated/` (the OWL and SKOS Turtle and the thread's graph) from the vocabulary module. They are committed: after a change to the vocabulary, run it and commit what it wrote, or `bun run check` fails and names the first line that differs. A second run changes nothing
 - **`bun run db:reset`**: Deletes plain Vite's local database (`apps/inventory/.wrangler/state`) and re-applies migrations. `bun run dev`'s data is under `.alchemy/` at the root: stop it, delete `.alchemy/state` and `.alchemy/local`, start it again
 - **`bun run start`**: Builds and serves the production build on http://localhost:4173, with security headers, compressed (brotli, else gzip) as Cloudflare serves it; `PREVIEW_COMPRESSION=off` for the raw bytes
-- **`bun run beep app telemetry up`**: Optional, Benjamin's to start (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends the Worker's and the browser's traces, metrics and logs to it. Never part of `bun run dev`; `telemetry:down` stops it
+- **`bun run beep app telemetry up`**: Optional (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends the Worker's and the browser's traces, metrics and logs to it. Never part of `bun run dev`; `telemetry:down` stops it
 - **`bun run --cwd apps/inventory test test/server/Telemetry.test.ts`**: Site Worker OTLP tests against a stand-in collector, including all three signals' authorization, the trace rate and the background flush deadline
 
 ## The laws of `bun run check`
@@ -161,6 +161,7 @@ ledger rises once for a new rule").
 | `version-sync` | Every version and date written in more than one place equals its one source: bun, Node, Effect, the tools, Alchemy, the compatibility date. It names every place where a version or a date differs from its one source (`.bun-version`, `engines.node`, the `effect` the packages state, the app's `wrangler.jsonc` and the rest) and fails. `--write` (`-- --write` from the root line) rewrites them, `--dry-run` lists what would be written. `docs/sync-commands.md` has every source and what is left alone |
 | `waits:check` | No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's (`docs/standards/engineering.md`, "Tests") |
 | `words:check` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts |
+| `workflow-fingerprints:check` | Every workflow file in .github/workflows has the fingerprint the pre-push plan was reviewed against (PrePushWorkflows.data.ts), and the plan names no other |
 
 ## `bun run beep`
 
@@ -178,6 +179,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep decisions` | Decisions as one file each, and the logs frozen before them |
 | `bun run beep deps` | The dependencies of every package |
 | `bun run beep docs` | The repository's documents |
+| `bun run beep goals` | Goals as main holds them: whether one is complete |
 | `bun run beep hook` | The checks Claude Code's hooks run around a tool call, as commands |
 | `bun run beep i18n` | The inventory application's message catalogs |
 | `bun run beep infra` | What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally |
@@ -213,6 +215,8 @@ Run the check, a tier or a part of it, through turbo, or read how the last one e
 | `bun run beep check packages` | Run the package tasks of `bun run beep check run --tier ci` through turbo, and no root law: what CI's `rest` job runs, without the catalog's screens. With `check laws` it is the whole of `check:ci` (`test/CheckPackages.test.ts`). |
 | `bun run beep check types` | Type-check every package through turbo, and nothing else: each package's `check` task (tsrs with the Effect diagnostics), replayed until what it reads changes. |
 | `bun run beep check proofs` | The models' proofs, Verify's search, the fold and a sample of each model's mutants through turbo, replayed until what they read changes; with `--nightly`, also the walks over the whole model (`explore`) and every mutant, with nothing replayed (`docs/verify.md`). |
+| `bun run beep check history` | List the check runs this host recorded, newest first: when each started, what ran, in which worktree and commit, its time on the clock, the CPU seconds of its process and every descendant it reaped, the most memory the tree held at one sample, taken every 2 s, so a peak between two is missed (private, the number to use, and resident, an upper bound), the tasks turbo ran and replayed, the widths and where each came from, the most other check runs the host's budget counted beside it (not the checks a push runs, whose HOME is the clone's), how many recorded runs overlapped it, pushes included, the least memory the host had available, and how it ended. Every `bun run check`, `check:changed`, `check run`, `check laws`, `check packages`, `check types`, `check proofs`, `ci preflight` and pre-push hook (the push and each of its steps), on a workstation or on GitHub's runner, writes a record to `~/.cache/beep/check-records/<host>.ndjson` (under `XDG_CACHE_HOME` when it is set); `BEEP_CHECK_RECORD=0` turns it off and `BEEP_CHECK_LABEL` labels the runs. A number not measured says "not measured" and why. A run with no end is "going" while its process (its pid with its start time) lives, and "unended" once it is gone. The last line counts the lines that could not be read. |
+| `bun run beep check baseline` | Run one case of the check-footprint baseline `--runs` times, one after another, each recorded under a label (`baseline-<today>` unless `--label` names one), then print the label's summary as `check history --label <label> --summary` does. The cases: `warm` (`bun run check`, after one warm-up run), `changed-one-file` (`bun run check:changed` after a comment line is appended to one file of a package nothing depends on, the file's bytes put back after each run, an interrupted one too), `push-code` and `push-document` (`ci preflight <ref>`, the hook's own work with no push), and `types`, `promises` and `tests` (one task of the tooling package through `check run`). `--at-once <k>` starts k copies of each run at once, a check case in as many clean worktrees (`--worktrees a,b,...`), a push case all from this worktree, since each preflight clones its own. It refuses, in one sentence and before starting anything, a push case without `--ref`, a worktree with changes, the one-file case off `origin/main`, and more copies than worktrees. `--runs` has no default, so a long baseline never starts by accident; `--dry` prints each run it would start and how long they would take, from this host's records of the case or the plan's estimate. |
 
 ### `bun run beep ci`
 
@@ -240,7 +244,7 @@ Where merges conflict, measured from git
 | Command | What it does |
 | --- | --- |
 | `bun run beep conflicts census` | Replay every merge reachable from `origin/main` (or `--at <rev>`) with `git merge-tree` and count its conflicted files by kind: logs, status documents, generated files, root registries, source (goals/merge-conflicts, step 7). `--after <rev> [--limit 50]` is the goal's count: it fails on each of the first 50 merges after that commit that conflicted in bookkeeping only. Writes nothing. |
-| `bun run beep conflicts install` | Register the merge driver (`conflicts merge`) in this clone's git configuration, `merge.beep.name` and `merge.beep.driver`, and the pre-merge-commit and pre-commit hooks, shared by its worktrees. With Git 2.54+, a clean merge regenerates both pages. If either changes, git merge --continue includes the staged pages in the commit. After a real conflict, stage the resolution and commit normally to regenerate them. `bun install` runs it through the root's `prepare` line, which also installs the pinned Lefthook pre-push adapter. It writes the same values each time, and outside a git clone it says so and writes nothing. |
+| `bun run beep conflicts install` | Register the merge driver (`conflicts merge`) in this clone's git configuration, `merge.beep.name` and `merge.beep.driver`, and the pre-merge-commit and pre-commit hooks, shared by its worktrees. With Git 2.54+, a clean merge regenerates both pages. If either changes, git merge --continue includes the staged pages in the commit. After a real conflict, stage the resolution and commit normally to regenerate them. `bun install` runs it through the root's `prepare` line, which also installs the pinned Lefthook pre-push adapter. It also sets `core.sshCommand` to `ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=6`, so a push's connection stays alive while the pre-push hook runs: only where no git configuration it reads (the clone's, the person's, the system's) has a `core.sshCommand`; one already set is left as it is, and the line says what to add to it. `GIT_SSH_COMMAND` in the environment still wins over it, and a `GIT_SSH` in the environment no longer applies once it is written. A keepalive git could not write is a sentence on standard error, never a failed install. It writes the same values each time, and outside a git clone it says so and writes nothing. |
 | `bun run beep conflicts merge` | The merge driver the attributes file names (`merge=beep`) and `conflicts install` registers. For a plan, each table is merged row by row, a row known by its first cell: a row one side changed is taken, rows both sides add at a table's end are both kept in the order of their steps, a row both sides changed is merged cell by cell, and a cell both sides changed differently leaves the row between git's markers; the prose around the tables is merged as `git merge-file` merges it, and a plan whose tables differ in number, or repeat a first cell, is merged whole by `git merge-file`. A generated page (`docs/commands.md`, `docs/map.md`) is never merged as text: this side's page stands until the commit hook writes it from the merged sources. It writes the merge into the second file and says everything on standard error; exit 1 is a conflict to git. Git gives it the four values; a person runs `conflicts install` instead. |
 | `bun run beep conflicts regenerate` | Write the generated pages from the resolved merge and stage them for its commit |
 
@@ -295,6 +299,14 @@ The repository's documents
 | `bun run beep docs decision-outcomes` | Read one JSON decision outcome per file from enrolled main, using the recorded decision agreement |
 | `bun run beep docs briefing-evidence` | Read package and skill inventory and stated outcome references from enrolled main. |
 
+### `bun run beep goals`
+
+Goals as main holds them: whether one is complete
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep goals done` | Whether a goal is complete as main holds it, never the working tree: fetches origin main, then reads goals/<slug>/SPEC.md and PLAN.md from origin/main. Complete means the SPEC's status is done (active is not, and dropped is said as dropped), no box of its Acceptance section is unchecked (a box in a code fence is not read), every status of the plan's step table (goals/README.md) is done or dropped, and GitHub shows no open pull request of the goal: one whose branch starts with <slug>/ or goals/<slug>, or whose title or body names goals/<slug> followed by a character no slug holds. Prints `goals/<slug>: complete` and exits 0, or each thing left on its own line, then `goals/<slug>: not complete`, and exits 1. A fetch that fails, or a GitHub it cannot ask, is not complete. An agent's harness marks a /goal run complete only on this command's word. |
+
 ### `bun run beep hook`
 
 The checks Claude Code's hooks run around a tool call, as commands
@@ -304,7 +316,7 @@ The checks Claude Code's hooks run around a tool call, as commands
 | `bun run beep hook bash` | Before Bash: read a Claude Code PreToolUse payload for Bash on standard input and print the refusal for its command, if it has one: a pull request body without the footer (`gh pr create`, `gh pr edit` with a body) or a push kept for Benjamin (a force push, a push of every branch or tag, a push to `main`, a `release/*` branch or a tag, and a push that names no destination when the branch it would send is `main` or cannot be named). At the root it also answers a root script that has left `package.json` (`bun run docs:check`) with the command to run instead (`bun run beep docs check`); the script of a package, run from its folder, passes. It prints the refusal on standard error and exits 2, and prints nothing otherwise. `.claude/settings.json` calls it before every Bash call; it loads the guard only for a payload that names `gh` and `pr`, `git` and `push`, or `bun run` and a script name (DECISIONS, "the push guard") |
 | `bun run beep hook defaults` | After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the defaults law on the one .ts or .tsx file edited, in its own checkout, and refuse with exit 2 when it refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. |
 | `bun run beep hook shapes` | After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the dual and shape-rules laws, and `unions:check` for a new break, on the one .ts or .tsx file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. |
-| `bun run beep hook idioms` | After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the idiom and failure laws on the one code file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. On a successful check, switch statements get an advisory match hint on standard output. |
+| `bun run beep hook idioms` | After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the idiom and failure laws on the one code file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. On a successful check, standard output can suggest match APIs for switch statements and filter APIs for collection readers, ordered parsers or file selection. |
 | `bun run beep hook schema-idiom` | The advisory hook after an edit: name a schema field just written whose name reads as a richer value than its schema decodes to, once for a field in a session. It never refuses, and always exits 0 |
 
 ### `bun run beep i18n`
@@ -321,7 +333,7 @@ What is deployed: the owner's setup before a first deploy, the guard on a plan, 
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep infra setup` | Set up what a first deploy needs, on the owner's workstation: Benjamin's to run at his own terminal, never an agent's. 1Password reference, Cloudflare accounts, Alchemy profiles and state store, then a plan he reads and a deploy on his yes. `--test-stage` deploys his own test stage, `--staging` sets up what GitHub must hold, `--production` deploys production. Never run by CI; an agent may run it only with `--dry-run`, which prints the steps and starts nothing (`goals/infra/PLAN.md`) |
+| `bun run beep infra setup` | Set up deployment from a workstation terminal outside CI. The PATH `op` shim finds or creates the 1Password item and setup writes its reference. Setup checks Cloudflare accounts and Alchemy profiles, bootstraps the state store, then shows the plan for confirmation. `--test-stage` deploys a test stage, `--staging` sets up the GitHub environments, and `--production` deploys production with Benjamin’s approval. `--dry-run` prints the steps without running them (`goals/infra/PLAN.md`). |
 | `bun run beep infra plan-check` | Whether a printed plan keeps the database's rows: a plan that deletes or replaces the database, or that cannot be read, is refused |
 | `bun run beep infra export` | A dump of one stage's rows, on the owner's workstation, into `~/inventory-dumps`, readable by him alone, which he deletes when it has served: Benjamin's to run at his own terminal, never an agent's. Never run by CI; an agent may run it only with `--dry-run` (`docs/operations.md`, "A dump of a stage's database") |
 | `bun run beep infra dev` | The app's Dev stack on Alchemy's local providers (packages/infra/src/InventoryDev.stack.ts), the same stack as `bun run dev`, empty on every start: its state is in memory and it reads no `.dev.vars`; it reaches no account. `bun run two-reviewers -- --expect chosen` starts it. What its trial showed is in `goals/alchemy-uptake/PLAN.md` |
@@ -428,6 +440,7 @@ The repository's rules over its own source
 | `bun run beep laws unrun-examples` | Every `ts` fence of a doc block runs as a test (`docs examples`); a fence opened `ts check` (type-checked only, for one that needs a service) or `ts broken` (failing today, neither type-checked nor run) only in the files its ledger lists (`docs/laws.md`) |
 | `bun run beep laws waits` | No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's (`docs/standards/engineering.md`, "Tests") |
 | `bun run beep laws words` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts |
+| `bun run beep laws workflow-fingerprints` | Every workflow file in .github/workflows has the fingerprint the pre-push plan was reviewed against (PrePushWorkflows.data.ts), and the plan names no other |
 
 ### `bun run beep lint`
 
@@ -468,7 +481,7 @@ Pull requests with a provenance footer naming the session that owns them
 | `bun run beep pr footer` | Print the provenance footer this session would write for the branch checked out, with a sentence for each lookup that failed. Writes nothing, reaches no GitHub. `--pr <n>` names the pull request in its JSON, `--base <branch>` is the diff its packets are read from. `git config beep.provenance.titles off` keeps every title out of a clone's footers |
 | `bun run beep pr publish-draft` | Checks the exact head and a fresh main. A failing check can pass for draft publication only if the same failure reproduces on untouched main. Attaches the evidence and repair link to the draft. |
 | `bun run beep pr ready` | Checks the draft's exact head merged with freshly fetched main. After a green result, verifies the draft still has that head and marks it ready. |
-| `bun run beep pr merge` | Submit pull request `<n>` to merge into `main` through the gate (explorations/ideal-architecture/decisions/2026-11-30-pull-requests-merge-through-a-check-at-merge.md). It reads `main`'s last finished push run of CI (a cancelled one passed over) and refuses while a job of it is red, unless the pull request's body names that job on a line `Mends main: <job>`; reads the pull request's own run of CI on its head and refuses while any job is red, every job and not only the two the rule requires; stops while the run is still running, or with `--wait` waits for it (`gh run watch`, which can outlast a tool call's time limit: start it in the background). When that run tested the `main` there is now (named in its step "The main this run tested, <sha>", `bun run beep ci tested-main`), it submits the request; otherwise it merges the head into the current `main` in a scratch worktree, `.claude/worktrees/pr-merge-<n>`, installs, runs `bun run beep check changed --base <the main the run tested>` there at `--concurrency=2`, removes the worktree, refuses a conflict or a red task, and reads `main` again: moved, it checks again (three times at most); unmoved, `gh pr merge <n> --merge --match-head-commit <head>`, never `--auto`. It then reads GitHub's result and prints the confirmed merge commit or says the pull request is still open. A draft, a closed pull request and one into another branch are refused first, and with `--head <sha>` so is one whose head is no longer the commit that was checked. The Bash hook refuses `gh pr merge` (all but `--disable-auto`) and suggests this line |
+| `bun run beep pr merge` | Submit pull request `<n>` to merge into `main` through the gate (explorations/ideal-architecture/decisions/2026-11-30-pull-requests-merge-through-a-check-at-merge.md). It reads `main`'s last finished push run of CI (a cancelled one passed over) and refuses while a job of it is red, unless the pull request's body names that job on a line `Mends main: <job>`; reads the pull request's own run of CI on its head and refuses while any job is red, every job and not only the two the rule requires; stops while the run is still running, or with `--wait` waits for it (`gh run watch`, which can outlast a tool call's time limit: start it in the background). When that run tested the `main` there is now (named in its step "The main this run tested, <sha>", `bun run beep ci tested-main`), it submits the request. When the run tested an older `main`, or names none, and `main` has a merge queue (the pull request's `isMergeQueueEnabled`, which `gh pr merge` also acts on), it submits the request with no check here: the queue runs CI on the head merged with the current `main` before it lands (explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-merge-queue-checks-the-merge-not-the-workstation.md). Where `main` has no merge queue, it merges the head into the current `main` in a scratch worktree, `.claude/worktrees/pr-merge-<n>`, installs, runs `bun run beep check changed --base <the main the run tested>` there at `--concurrency=2`, removes the worktree, refuses a conflict or a red task, and reads `main` again: moved, it checks again (three times at most); unmoved, it submits the request. The request is `gh pr merge <n> --merge --match-head-commit <head>`, never `--auto`; when GitHub turns it down only because the pull request is not ready for the merge queue yet, most often because a check of it has not reported (gh falls back to auto-merge, which the repository does not allow), the gate says so and stops, or with `--wait` asks again a minute later, five times at most. It then reads GitHub's result and prints the confirmed merge commit or says the pull request is still open. A draft, a closed pull request and one into another branch are refused first, and with `--head <sha>` so is one whose head is no longer the commit that was checked. The Bash hook refuses `gh pr merge` (all but `--disable-auto`) and suggests this line |
 | `bun run beep pr opener-claims` | Read the merged pull request head references and opener claims used by the local agents links command. |
 
 ### `bun run beep quality`
@@ -557,11 +570,13 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 | `bun run beep agents erase` | Erase shared evidence by session or secret fingerprint, record a tombstone and rebuild Witness |
 | `bun run beep agents view` | View one locally rebuilt session as OpenTelemetry spans. The viewer listens only on loopback and closes when the command ends |
 | `bun run beep agents mcp` | Serve private briefings and read-only Witness SQL over local MCP for an enrolled repository. |
+| `bun run beep agents briefing-reads` | Print confirmed briefing reads for a session or unread tool-call coverage for a UTC day. |
 | `bun run beep agents build-briefings` | Build private package and skill briefings as part of a new shared Witness generation. |
 | `bun run beep agents schedule` | Install the daily Linux systemd user timer for capture and send, and print its activation command |
 | `bun run beep agents outcomes` | Record new first-parent main commits, their pull requests and checks for enrolled repositories |
 | `bun run beep agents links` | Print private session-to-merge coverage first, followed by each link with its evidence and confidence. |
 | `bun run beep agents rates` | Print private coverage and separate thirty-day rework and red-main rates by recorded Claude Code model and effort |
+| `bun run beep agents replay-candidates` | Cut a replay candidate from each session linked to a merge the outcomes mark reworked or reverted, and keep it on the loop's prefix of the private bucket with AGENT_LOOP. Prints the sessions read, the candidates written, and each merge it could not judge or cut, with the reason |
 
 ## `bun run beep app`
 
@@ -672,7 +687,7 @@ The ontology's own commands: write its generated files, run the reasoner and pri
 | --- | --- |
 | `bun run --cwd apps/inventory auth:schema` | `bun run beep app auth schema`: Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run --cwd apps/inventory build:report` | `BUNDLE_REPORT=1 vite build`; then `bun run beep app build report`: Say what each chunk of the browser's build is made of, largest first |
-| `bun run --cwd apps/inventory build` | `tsc -b`; then `vite build`; then `bun run beep app build identity`: Fail when the production Worker bundle carries the test identity or a test layer |
+| `bun run --cwd apps/inventory build` | `tsc -b --builders 2 --checkers 1`; then `vite build`; then `bun run beep app build identity`: Fail when the production Worker bundle carries the test identity or a test layer |
 | `bun run --cwd apps/inventory check` | Runs `tsrs -b --fast` |
 | `bun run --cwd apps/inventory db:check` | `bun run beep app db make-migrations --check`: Generate a named migration or check that the declarations, snapshot and migrated database agree. |
 | `bun run --cwd apps/inventory db:make-migrations` | `bun run beep app db make-migrations`: Generate a named migration or check that the declarations, snapshot and migrated database agree. |
@@ -749,11 +764,11 @@ More on these lines:
 - **`lint`**: oxlint on `src` and `test`
 - **`test`, `test:slow`**: The fast tests (the Worker's `fetch` called in process, on the memory host), and the slow ones (the D1 client on a test database)
 
-Hosting is Benjamin's alone. `bunx alchemy deploy --stage <name>` from the root runs the stack in `packages/infra`, and
-`bun run beep infra setup` does what comes before a first deploy and then deploys on his yes. No agent runs either
-for real, whatever it was asked to get done; an agent may run `bun run beep infra setup --dry-run`, which prints the
-steps and starts no tool. None runs `bun run beep release cut` unless he asks for a release in that message
-(`goals/infra/PLAN.md`, "What Benjamin does by hand"; `docs/releasing.md`).
+Agents deploy staging, previews and the GitHub stack. Use Alchemy or the API first for deploys and account
+settings and record changes in the goal plan. `bunx alchemy deploy --stage <name>` runs the stack in
+`packages/infra`. `bun run beep infra setup --dry-run` prints the setup steps and starts no tool.
+Production releases (including `bun run beep release cut`) and production data exports require Benjamin's
+approval. See [Releasing and deploying](releasing.md) and [the standing rule](../CLAUDE.md#how-we-work).
 
 If you add or remove a dependency, do it with `bun add` or `bun remove` in the workspace that uses it
 (`bun add --cwd apps/inventory <name>`); `bun.lock` at the root is the only lockfile of the workspaces, and `bunfig.toml` keeps one
@@ -762,10 +777,10 @@ package.json, and each package.json says `"catalog:"` (`docs/sync-commands.md`, 
 `bun run beep deps lint` refuses one written as a version. The one other lockfile is the scratchpad's (`scratchpad/bun.lock`, committed), for the
 libraries an experiment added: the scratchpad is no workspace, and a library the root already has never goes there.
 
-**A second dev server.** Benjamin usually runs the dev server in his own terminal; ask before starting another. A
-second plain Vite server starts with `bun run --cwd apps/inventory dev -- --port 5174 --strictPort & echo $! > .dev.pid`, stop it with
-`kill "$(cat .dev.pid)"`, and wait the 8 to 10 seconds it takes to answer:
-`until curl -s -o /dev/null localhost:5174/api/v1/system/status; do sleep 1; done` (any answer counts, a 401 too).
+**A second dev server.** Pick a free port and run your own server from your worktree. For plain Vite,
+run `bun run --cwd apps/inventory dev -- --port 5174 --strictPort` in its own terminal, substituting your
+free port for 5174. Stop it with Ctrl+C in that terminal when done. Wait for a response on that same port
+from `/api/v1/system/status` (a 401 also confirms it is listening).
 Never `pkill -f` or `pgrep -f` a string that is also in the command you are typing (`pkill -f vite`): it matches your
 shell. After a change to `migrations/20261118191225_0001_init/migration.sql`, a copy that has run plain Vite needs `bun run db:reset` once, and
 one that has run `bun run dev` needs `.alchemy/state` and `.alchemy/local` deleted once.

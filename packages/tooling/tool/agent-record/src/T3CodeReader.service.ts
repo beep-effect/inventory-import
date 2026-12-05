@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite"
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -131,7 +132,10 @@ export const makeT3CodeReader = (input: {
         .prepare(`${enrolledThreads} SELECT t.thread_id FROM threads t WHERE 1=1 ${withEvents} ORDER BY t.thread_id`)
         .all(roots, source.repository, source.repository)
     )
-    const ids = A.getSomes(A.map(rows, (row) => S.decodeUnknownOption(T3ThreadId)(row.thread_id)))
+    const ids = A.filterMap(
+      rows,
+      Filter.fromPredicateOption((row) => S.decodeUnknownOption(T3ThreadId)(row.thread_id))
+    )
     return SourceFiles.make({
       files: A.map(ids, (row) => threadFile({ id: row, source })),
       unjudged: CaptureMethod.guards.Rewritten(source.capture) ? rows.length - ids.length : 0

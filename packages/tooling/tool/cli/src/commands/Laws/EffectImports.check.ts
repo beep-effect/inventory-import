@@ -33,6 +33,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as PathFilter from "effect/PathFilter"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
@@ -50,6 +51,18 @@ import { vendoredFolders } from "./internal/uiPackages.ts"
 
 /** The standard shows wrong imports on purpose. */
 const standard = "docs/standards/effect-imports.md"
+
+const standingDocuments = PathFilter.select(
+  [
+    "*.md",
+    "docs/**/*.md",
+    ".claude/agents/**/*.md",
+    "!docs/session/**",
+    "!docs/qa/**",
+    PathFilter.exclude(standard, { subtree: "self" })
+  ],
+  { dot: true }
+)
 
 // literal-case: repository folder names
 const codeRoots = ["apps", "packages", "scripts", "test"] as const
@@ -172,15 +185,7 @@ export const effectImports: {
     // The standing documents: what an agent or a person reads as current guidance. Evidence (docs/session, docs/qa),
     // research and vendored skills are other people's words or a record, and are not rewritten.
     const documents = yield* tracked(["*.md", "docs/**/*.md", ".claude/agents/*.md"])
-    const textFiles = A.filter(
-      documents,
-      (file) =>
-        !Str.startsWith("docs/session/")(file) &&
-        !Str.startsWith("docs/qa/")(file) &&
-        file !== standard &&
-        (!Str.includes("/")(file) || Str.startsWith("docs/")(file) || Str.startsWith(".claude/agents/")(file)) &&
-        wanted(file)
-    )
+    const textFiles = A.filter(documents, (file) => !PathFilter.excludes(standingDocuments, file) && wanted(file))
 
     const perCode = yield* Effect.forEach(
       codeFiles,

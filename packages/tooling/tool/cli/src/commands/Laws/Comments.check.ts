@@ -6,7 +6,7 @@
  *   plan step or a pull request number. Who and when live in the decision and in git; the why stays in the comment.
  *   One place a line.
  * - `comment-paths:check`: no comment names a repository path. Code is named in backticks, or linked with
- *   `@see {@link X}`, which the checker resolves. One place a path.
+ *   a symbol such as {@link ListedSpec}, which the checker resolves. One place a path.
  * - `decision-pointers:check`: a comment line that is `decision: <slug>` and nothing else names one file of a
  *   `decisions/` folder, `<date>-<slug>.md`, and that decision's `governs:` list names the file, or the declaration
  *   the pointer sits in or stands above, as `file#name`; each entry of a `governs:` list names a file there is, and a
@@ -31,6 +31,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -168,8 +169,9 @@ export const decisionPointersSpec = (decisions: ReadonlyArray<DecisionAt>): List
   offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
     A.appendAll(
       inlinePointerOffsets(read.comments),
-      A.getSomes(
-        A.map(pointersIn(read.comments), (pointer) => {
+      A.filterMap(
+        pointersIn(read.comments),
+        Filter.fromPredicateOption((pointer) => {
           const named = A.filter(
             decisions,
             (decision) => decision.slug === pointer.slug || baseName(decision.file) === `${pointer.slug}.md`
@@ -203,8 +205,9 @@ export const goalNames = Effect.fn("Comments.goalNames")(function* (): Effect.fn
     onFailure: () => A.empty<string>(),
     onSuccess: (files) =>
       A.dedupe(
-        A.getSomes(
-          A.map(files, (file) => {
+        A.filterMap(
+          files,
+          Filter.fromPredicateOption((file) => {
             const parts = Str.split("/")(file)
             return A.length(parts) > 2 ? A.get(parts, 1) : O.none()
           })
@@ -451,8 +454,11 @@ export const firstLedger = Effect.fn("Comments.firstLedger")(function* (
     { concurrency: 16 }
   )
   const ledger: Ledger = R.fromEntries(
-    A.getSomes(
-      A.map(counted, ({ file, places }) => (places > 0 ? O.some<readonly [string, number]>([file, places]) : O.none()))
+    A.filterMap(
+      counted,
+      Filter.fromPredicateOption(({ file, places }) =>
+        places > 0 ? O.some<readonly [string, number]>([file, places]) : O.none()
+      )
     )
   )
   yield* writeLedger({ shard, ledger })

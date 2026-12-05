@@ -6,15 +6,17 @@
 
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient"
 import * as NodeServices from "@effect/platform-node/NodeServices"
-import { expect, layer } from "@effect/vitest"
+import { expect, it, layer } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -23,6 +25,32 @@ import type * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as TestSchema from "effect/testing/TestSchema"
+
+import { ViewerSpan } from "../src/Viewer.schema.ts"
+
+const span = { spanId: "1", name: "Session", attributes: [] }
+const viewerSpan = new TestSchema.Asserts(ViewerSpan)
+
+it.effect("decodes decimal nanoseconds to the viewer's millisecond precision", () =>
+  viewerSpan
+    .decoding()
+    .succeedEffect(
+      { ...span, startTimeUnixNano: "1700000000123456789" },
+      ViewerSpan.make({ ...span, startTimeUnixNano: DateTime.makeUnsafe(1_700_000_000_123) })
+    )
+)
+
+it.effect("round-trips an epoch instant to the decimal nanosecond wire value", () =>
+  viewerSpan.encoding().succeedEffect(ViewerSpan.make({ ...span, startTimeUnixNano: DateTime.makeUnsafe(0) }), {
+    ...span,
+    startTimeUnixNano: "0"
+  })
+)
+
+it("rejects a nanosecond timestamp outside the UTC range", () => {
+  assertNone(S.decodeOption(ViewerSpan)({ ...span, startTimeUnixNano: "8640000000000001000000" }))
+})
 
 const transcript = [
   '{"type":"user","sessionId":"viewer-fixture","timestamp":"2031-01-02T00:00:01Z","cwd":"/invented/widgets","message":{"content":"invented-prompt-body"}}',
@@ -91,6 +119,7 @@ layer(services)("agents view", (it) => {
           expect(Str.split(html, "<strong>Turn</strong>")).toHaveLength(5)
           expect(Str.split(html, "<strong>Model call</strong>")).toHaveLength(3)
           expect(Str.split(html, "<strong>Tool call</strong>")).toHaveLength(4)
+          expect(html).toContain('datetime="2031-01-02T00:00:01.000Z"')
           expect(html).toContain("<dt>Model</dt><dd>unknown</dd>")
           expect(html).toContain("<dt>Tool</dt><dd>&lt;InventedTool&gt;</dd></div><div><dt>Result</dt><dd>unknown</dd>")
           expect(html).toContain("<dt>Tool</dt><dd>InventedSuccess</dd></div><div><dt>Result</dt><dd>succeeded</dd>")

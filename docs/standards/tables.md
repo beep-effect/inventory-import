@@ -260,12 +260,12 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 Adding a check to a table that holds rows rebuilds it, and one breaking row fails the whole migration. So a command
 counts the rows that break each rule (`WHERE NOT (rule)`) on each stage, and a check ships only where the count is
 zero everywhere. A rule with rows against it comes to Benjamin as one question: the rule, its row count and one
-example. No stored row is changed. Production's count is Benjamin's to run
-([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-check-ships-where-no-stored-row-breaks-it.md)).
+example. No stored row is changed. For production, Benjamin approves the exact export and an agent runs the count
+([step 11](../../goals/drizzle/PLAN.md#benjamins-steps)).
 
 Run `bun run beep app db violations --database /path/to/inventory.sqlite` on a restored SQLite copy. The
 [local counts](../../explorations/ideal-architecture/research/2026-12-03-local-violations.md) cover two databases at migration 0016.
-Staging awaits a sanitized export with known provenance. Benjamin runs production in step 11.
+Staging awaits a sanitized export with known provenance.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
@@ -351,16 +351,18 @@ to the client as the statement `D1.run` and `D1.batch` take; a builder that thro
 (`D1TooManyValues`), or an answered field that is not a column under its own stored name (`DrizzleAnswerRefused`) is a
 `D1Error` at `encode`, and nothing of its batch is sent. Its `Result` decodes the rows as D1 answers them, keyed by the
 stored column names and holding the stored values, so a RETURNING answers columns under their own names
-(`.returning()`, `.returning({ id: t.id })`) and an alias is refused. `Drizzle.query` is a read for `SqlSchema`'s
+(`.returning()`, `.returning({ id: t.id })`), an expression answers only under the name its `.as` gives it, keyed by
+that name (`{ n: sql\`count(*)\`.as("n") }`, which drizzle writes as `count(*) as "n"`), and a column under another key
+is refused. `Drizzle.query` is a read for `SqlSchema`'s
 `execute`, refused at `encode` past 100 bound values too.
 `packages/drivers/d1/test/Drizzle.slow.test.ts` runs, on local workerd: a Drizzle-built insert read back by a Drizzle
 select and decoded by its row schema; a Drizzle-built and a hand-written insert committing in one batch, either
 first; a batch writing neither when the hand-written one breaks the primary key, or when the Drizzle-built one breaks
 a check; `set({})` failing at `encode` alone and in a batch; a RETURNING decoded under its stored names and an aliased
-one refused, alone and in a batch, with nothing written; and 100 bound values run while 101 are refused at `encode`
+one refused, alone and in a batch, with nothing written; a count answered under its own `.as`; and 100 bound values run while 101 are refused at `encode`
 by the bridge and by `Drizzle.query`, where a hand-written statement of 101 is refused by workerd itself ("too many SQL
 variables", a `D1Error` at `execute`). `test/Drizzle.test.ts` holds the narrowed types, refuses an alias, an
-expression and 101 values without reading anything of the client, and builds the layer over a client that counts
+expression without `.as` or under another key, and 101 values without reading anything of the client, and builds the layer over a client that counts
 every read of it: none. `apps/model/test/Database.slow.test.ts` builds `Drizzle` over the model Worker's deferred
 client in one execution with a hand-written write; it runs no Drizzle query, since that folder may import neither
 `drizzle-orm` nor a table. No law refuses a raw write through the `D1Client` or the `SqlClient`; review holds that, as

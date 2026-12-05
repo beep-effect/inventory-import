@@ -1,0 +1,154 @@
+/**
+ * The number and day filters' rules over plain values, copied from today's `data-table-slider-filter.tsx` and
+ * `data-table-utils.ts` where they read a TanStack column: the slider's step, the bounds two boxes give, a day for the
+ * calendar and back, and how a chosen day reads.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import { dual, pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+
+const UNBOUNDED_RANGE: readonly [number, number] = [-Infinity, Infinity]
+
+const CALENDAR_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
+
+/**
+ * The slider's step, as today's: 1 up to a span of 100, else the power of ten a hundredth of the span reaches.
+ *
+ * @category rules
+ */
+export const getRangeStep: {
+  (max: number): (min: number) => number
+  (min: number, max: number): number
+} = dual(2, (min: number, max: number): number => {
+  const rangeSize = max - min
+  if (rangeSize <= 100) return 1
+  return 10 ** Math.floor(Math.log10(rangeSize / 100))
+})
+
+/**
+ * The range the slider spans from a column's lowest and highest value, as today's `getFacetedRange`: one value
+ * spans to the next whole number, none spans nothing.
+ *
+ * @category rules
+ */
+export const facetedRange = (
+  bounds: O.Option<readonly [number, number]>
+): O.Option<readonly [number, number]> =>
+  O.map(bounds, ([min, max]) => (min === max ? ([min, min + 1] as const) : ([min, max] as const)))
+
+/**
+ * What a range filter may be bounded to: the slider's span; left out, nothing bounds it (today's menu's boxes).
+ *
+ * @category models
+ */
+export interface RangeFilterOptions {
+  readonly bounds?: readonly [number, number] | undefined
+}
+
+/**
+ * The bounds two boxes give when they are committed, as today's: each read as a number and held inside the bounds,
+ * an empty or unreadable box none, a start after its end swapped.
+ *
+ * @category rules
+ */
+export const getRangeFilterBounds: {
+  (options: RangeFilterOptions): (values: readonly [string, string]) => readonly [number | undefined, number | undefined]
+  (values: readonly [string, string], options: RangeFilterOptions): readonly [number | undefined, number | undefined]
+} = dual(
+  2,
+  (
+    values: readonly [string, string],
+    { bounds: [min, max] = UNBOUNDED_RANGE }: RangeFilterOptions
+  ): readonly [number | undefined, number | undefined] => {
+    const [start, end] = A.map(values, (value) => {
+      const number = Number(value)
+      return Str.isEmpty(Str.trim(value)) || Number.isNaN(number) ? undefined : Math.min(Math.max(number, min), max)
+    })
+    return start !== undefined && end !== undefined && start > end ? [end, start] : [start, end]
+  }
+)
+
+/**
+ * The bounds two boxes give while they are typed in, as today's: none while a box is unreadable, outside the bounds,
+ * or the start is after the end (the box is then marked after a pause).
+ *
+ * @category rules
+ */
+export const getValidRangeFilterBounds: {
+  (
+    options: RangeFilterOptions
+  ): (values: readonly [string, string]) => O.Option<readonly [number | undefined, number | undefined]>
+  (
+    values: readonly [string, string],
+    options: RangeFilterOptions
+  ): O.Option<readonly [number | undefined, number | undefined]>
+} = dual(
+  2,
+  (
+    values: readonly [string, string],
+    { bounds: [min, max] = UNBOUNDED_RANGE }: RangeFilterOptions
+  ): O.Option<readonly [number | undefined, number | undefined]> => {
+    const [start, end] = A.map(values, (value) => (Str.isEmpty(Str.trim(value)) ? undefined : Number(value)))
+    const outside = (bound: number | undefined) =>
+      bound !== undefined && (Number.isNaN(bound) || bound < min || bound > max)
+    if (outside(start) || outside(end)) return O.none()
+    if (start !== undefined && end !== undefined && start > end) return O.none()
+    return O.some([start, end] as const)
+  }
+)
+
+/**
+ * A day as the calendar holds it: local midnight of that day (the calendar draws days in the browser's zone). None
+ * for text that is not a day.
+ *
+ * @category rules
+ */
+export const dateOfDay = (day: string): O.Option<Date> =>
+  O.flatMap(O.fromNullishOr(CALENDAR_DATE_PATTERN.exec(day)), (match) => {
+    const [, year, month, date] = A.map(match, Number)
+    if (year === undefined || month === undefined || date === undefined || year < 100) return O.none()
+    const local = DateTime.toDateUtc(
+      DateTime.mutate(DateTime.makeUnsafe(0), (draft) => {
+        draft.setHours(0, 0, 0, 0)
+        draft.setFullYear(year, month - 1, date)
+      })
+    )
+    return local.getFullYear() === year && local.getMonth() === month - 1 && local.getDate() === date
+      ? O.some(local)
+      : O.none()
+  })
+
+/**
+ * The day the calendar chose, written year-month-day in the browser's zone, as today's `formatFilterDate`.
+ *
+ * @category rules
+ */
+export const dayOfDate = (date: Date): string => {
+  const month = pipe(String(date.getMonth() + 1), Str.padStart(2, "0"))
+  const day = pipe(String(date.getDate()), Str.padStart(2, "0"))
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+// PROVISIONAL, not asked yet (one of the packet's open questions, put to Benjamin when its step is reached): it
+// assumes a chosen day on the calendar filter's label reads as written, year-month-day, as the cells show it
+// (decisions/2026-12-04-a-day-in-a-table-reads-as-written.md decides the cell only); today's label reads it in en-US
+// words ("Jan 3, 2024"), which is fixed to one language and reads a JavaScript date.
+/**
+ * How a chosen day or range reads on a filter: the day as written, or the first and the last joined by " - " (one
+ * day when both are the same, as today's).
+ *
+ * @category rules
+ */
+export const daysLabel: {
+  (to: O.Option<string>): (from: string) => string
+  (from: string, to: O.Option<string>): string
+} = dual(2, (from: string, to: O.Option<string>): string =>
+  O.match(
+    O.filter(to, (last) => last !== from),
+    { onNone: () => from, onSome: (last) => `${from} - ${last}` }
+  )
+)

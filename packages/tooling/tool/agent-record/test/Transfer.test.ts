@@ -34,6 +34,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { DuckDBInstance } from "@duckdb/node-api"
+import * as Toml from "@iarna/toml"
 import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
 import { Briefing, BriefingCandidate, buildBriefing } from "@beep/agent-record-model/Briefing"
@@ -45,10 +46,31 @@ import { LocalEnrollmentFromJson } from "@beep/agent-record/LocalEnrollment"
 import { publishSharedRebuild } from "../src/SharedRebuild.task.ts"
 import { enrollCommand, sendCommand, urlOf } from "../src/Transfer.command.ts"
 import { send } from "../src/Transfer.task.ts"
+import { $I } from "../src/internal/identity.ts"
 import { workerScript } from "./support/Worker.fixture.ts"
 
 const run = "2026-12-03T01-00-00-000Z-000001"
 const fake = () => Hex.encode(crypto.getRandomValues(new Uint8Array(32)))
+class BriefingRegistration extends S.Opaque<BriefingRegistration, { readonly brand: unique symbol }>()(
+  S.Struct({
+    command: S.NonEmptyString,
+    args: S.Array(S.String)
+  }).pipe(
+    $I.annotate("BriefingRegistration", { description: "The executable and arguments in the harness registration" })
+  )
+) {}
+class ClaudeServers extends S.Opaque<ClaudeServers, { readonly brand: unique symbol }>()(
+  S.Struct({ mcpServers: S.Struct({ "agent-briefings": BriefingRegistration }) }).pipe(
+    $I.annotate("ClaudeServers", { description: "Claude Code's briefing registration" })
+  )
+) {}
+class CodexServers extends S.Opaque<CodexServers, { readonly brand: unique symbol }>()(
+  S.Struct({
+    mcp_servers: S.Struct({
+      "agent-briefings": S.Struct({ ...BriefingRegistration.fields, env_vars: S.Array(S.String) })
+    })
+  }).pipe($I.annotate("CodexServers", { description: "Codex's briefing registration and forwarded environment" }))
+) {}
 
 layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (it) => {
   it.effect(
@@ -337,7 +359,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
         const identities = yield* Effect.promise(() =>
           connection.runAndReadAll("SELECT writer.person, writer.machine, parsedBy FROM read_parquet(?)", [physical])
         )
-        deepStrictEqual(identities.getRows(), [["octocat", "studio", "claude-code@1"]])
+        deepStrictEqual(identities.getRows(), [["octocat", "studio", "claude-code@2"]])
       }
       const stale = `${url}/rebuild/current?generation=${generation}`
       strictEqual((yield* call({ method: "PUT", target: stale, credential: rebuildSecret })).status, 409)
@@ -387,20 +409,51 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
         })).status,
         403
       )
+      const checkout = path.resolve(import.meta.dirname, "../../../../..")
+      const claudeJson = yield* fs.readFileString(path.join(checkout, ".mcp.json"))
+      const codexToml = yield* fs.readFileString(path.join(checkout, ".codex", "config.toml"))
+      const claudeConfig = yield* S.decodeEffect(S.fromJsonString(ClaudeServers))(claudeJson)
+      const codexConfig = yield* S.decodeUnknownEffect(CodexServers)(Toml.parse(codexToml))
+      const claudeServer = claudeConfig.mcpServers["agent-briefings"]
+      const codexServer = codexConfig.mcp_servers["agent-briefings"]
+      deepStrictEqual(codexServer.env_vars, ["AGENT_RECORD_READ"])
+      const connect = Effect.fnUntraced(function* (
+        registration: Pick<BriefingRegistration, "command" | "args">
+      ): Effect.fn.Return<McpClient.McpClient, McpClientError, Scope.Scope | ChildProcessSpawner.ChildProcessSpawner> {
+        assertTrue(A.contains(registration.args, "beep-effect/inventory-import"))
+        const args = A.map(registration.args, (word) =>
+          word === "beep-effect/inventory-import" ? "example/project" : word
+        )
+        const transport = yield* McpClient.stdio({
+          command: ChildProcess.make(registration.command, args, {
+            cwd: checkout,
+            extendEnv: true,
+            stderr: "inherit",
+            env: { HOME: root, AGENT_RECORD_READ: readToken }
+          }),
+          protocol: McpProtocol.v2025_11_25
+        })
+        return yield* McpClient.make({ name: "synthetic-witness-client", version: "1.0.0" }).pipe(
+          Effect.provideService(McpClient.Transport, transport)
+        )
+      })
+      yield* Effect.scoped(
+        connect(codexServer).pipe(
+          Effect.flatMap((client) => client.listTools()),
+          Effect.map((tools) =>
+            deepStrictEqual(
+              A.sort(
+                A.map(tools, (tool) => tool.name),
+                Str.Order
+              ),
+              ["get_briefing", "witness_sql"]
+            )
+          )
+        )
+      )
       yield* Effect.scoped(
         Effect.gen(function* () {
-          const transport = yield* McpClient.stdio({
-            command: ChildProcess.make("bun", ["run", "beep", "agents", "mcp", "--repository", "example/project"], {
-              cwd: path.resolve(import.meta.dirname, "../../../../.."),
-              extendEnv: true,
-              stderr: "inherit",
-              env: { HOME: root, AGENT_RECORD_READ: readToken }
-            }),
-            protocol: McpProtocol.v2025_11_25
-          })
-          const client = yield* McpClient.make({ name: "synthetic-witness-client", version: "1.0.0" }).pipe(
-            Effect.provideService(McpClient.Transport, transport)
-          )
+          const client = yield* connect(claudeServer)
           const tools = yield* client.listTools()
           deepStrictEqual(
             A.sort(

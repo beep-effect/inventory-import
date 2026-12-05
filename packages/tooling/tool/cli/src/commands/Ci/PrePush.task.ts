@@ -12,21 +12,38 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import type { PushCheckout, PushVia } from "../Check/CheckRecord.schema.ts"
+import {
+  RunStart,
+  RunSubject,
+  TurboCounts,
+  TurboNote,
+  TurboRunCounts,
+  noteWords,
+  recordWidthOf
+} from "../Check/CheckRecord.schema.ts"
+import { CurrentRecording, recordedWhenGiven } from "../Check/CheckRecorder.service.ts"
+import { CheckRunFailed } from "../Check/CheckSummary.schema.ts"
+import { Width, hostVariables } from "../Check/HostBudget.schema.ts"
+import type { HostBudget } from "../Check/HostBudget.service.ts"
 import type { PrePushStep } from "./PrePushPlan.task.ts"
-import { prePushPlan, runPrePushStep, verifyPrePushWorkflows } from "./PrePushPlan.task.ts"
+import { asPush, prePushPlan, runPrePushStep, verifyPrePushWorkflows } from "./PrePushPlan.task.ts"
 import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
 import { mustPrePushProcess, prePushProcess } from "./PrePushProcess.task.ts"
 
 type PrePushError = RepoError | Config.ConfigError | PlatformError.PlatformError
 type Process = ChildProcessSpawner.ChildProcessSpawner
 type CheckoutServices = Process | FileSystem.FileSystem
-type PrePushServices = CheckoutServices | Path.Path | Repo
+type PrePushServices = CheckoutServices | Path.Path | Repo | HostBudget
 
 interface PushRow {
   readonly head: string
@@ -152,6 +169,117 @@ const installCheckout = Effect.fn("PrePush.install")(function* (
   yield* mustPrePushProcess({ cwd, command: "bun", args: ["install", "--frozen-lockfile"], live: true })
 })
 
+/** Where a push's step runs and which of the push's steps it is. */
+interface StepPlace {
+  readonly cwd: string
+  readonly root: string
+  readonly head: string
+  readonly step: PrePushStep
+  readonly index: number
+  readonly of: number
+  readonly checkout: PushCheckout
+  readonly capture?: boolean
+}
+
+/** Turbo's counts of the run summaries that appeared in `<cwd>/.turbo/runs` since `before`, summed; none when none did. */
+const newCounts = Effect.fnUntraced(function* (input: {
+  readonly cwd: string
+  readonly before: ReadonlyArray<string>
+}): Effect.fn.Return<O.Option<TurboCounts>, never, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const folder = `${input.cwd}/.turbo/runs`
+  const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => A.empty<string>()))
+  const appeared = A.filter(names, (name) => Str.endsWith(".json")(name) && !A.contains(input.before, name))
+  const counts = yield* Effect.forEach(
+    appeared,
+    (name) =>
+      fs.readFileString(`${folder}/${name}`).pipe(
+        Effect.map((text) => O.map(S.decodeOption(S.fromJsonString(TurboRunCounts))(text), (run) => run.execution)),
+        Effect.orElseSucceed(() => O.none<TurboCounts>())
+      ),
+    { concurrency: 1 }
+  )
+  const read = A.getSomes(counts)
+  if (!A.isReadonlyArrayNonEmpty(read)) return O.none()
+  return O.some(
+    TurboCounts.make({
+      attempted: A.reduce(read, 0, (sum, each) => sum + each.attempted),
+      cached: A.reduce(read, 0, (sum, each) => sum + each.cached),
+      failed: A.reduce(read, 0, (sum, each) => sum + each.failed)
+    })
+  )
+})
+
+/**
+ * A step's widths as the hook gives them: its ceilings, the most its turbo run may use. The step's runner chooses
+ * within them and records nothing of its own inside the push, so the record keeps what the hook allowed.
+ */
+const stepNote = (input: { readonly step: PrePushStep; readonly counts: O.Option<TurboCounts> }): TurboNote => {
+  const ceilings = O.fromNullishOr(input.step.ceilings)
+  return TurboNote.make({
+    words: noteWords(input.step.args),
+    turbo: O.map(ceilings, (each) =>
+      recordWidthOf(Width.cases.Ceiling.make({ variable: hostVariables.turboCeiling, count: each.turbo }))
+    ),
+    vitest: O.map(
+      O.flatMap(ceilings, (each) => each.vitest),
+      (count) => recordWidthOf(Width.cases.Ceiling.make({ variable: hostVariables.vitestCeiling, count }))
+    ),
+    runs: O.none(),
+    counts: input.counts
+  })
+}
+
+/**
+ * Runs one step of a recorded push as a recorded run of its own, a part of the push, when the push is being recorded:
+ * its turbo counts are the summaries that appeared in the checkout while it ran, noted to the step and to the push, and
+ * a step that exits non-zero is recorded as failed with its code. The step's child is told not to record
+ * (`runPrePushStep`), so nothing is counted twice.
+ */
+const recordedStep = Effect.fnUntraced(function* (
+  place: StepPlace
+): Effect.fn.Return<PrePushProcessResult, PrePushError, CheckoutServices> {
+  const { cwd, step } = place
+  const run = runPrePushStep({ cwd, step, capture: place.capture === true })
+  const push = yield* CurrentRecording
+  if (O.isNone(push)) return yield* run
+  const fs = yield* FileSystem.FileSystem
+  const before = yield* fs.readDirectory(`${cwd}/.turbo/runs`).pipe(Effect.orElseSucceed(() => A.empty<string>()))
+  const answered = yield* Ref.make(O.none<PrePushProcessResult>())
+  const measured = Effect.gen(function* () {
+    const answer = yield* run
+    yield* Ref.set(answered, O.some(answer))
+    const note = stepNote({ step, counts: yield* newCounts({ cwd, before }) })
+    // When the step's own Started line could not be written, the current recording is still the push's.
+    const own = yield* CurrentRecording
+    if (O.isSome(own) && own.value.id !== push.value.id) yield* own.value.note(note)
+    yield* push.value.note(note)
+    if (answer.code !== 0) return yield* CheckRunFailed.make({ code: answer.code })
+    return answer
+  })
+  return yield* measured.pipe(
+    recordedWhenGiven(
+      RunStart.make({
+        subject: RunSubject.cases.PushStep.make({
+          push: push.value.id,
+          step: step.name,
+          index: place.index,
+          of: place.of,
+          checkout: place.checkout
+        }),
+        args: step.args,
+        where: O.some({ worktree: place.root, commit: O.some(place.head) })
+      })
+    ),
+    Effect.catchTag("CheckRunFailed", (failed) =>
+      Effect.map(
+        Ref.get(answered),
+        O.getOrElse(() => ({ code: failed.code, stdout: "", stderr: "" }))
+      )
+    )
+  )
+})
+
 interface DraftEvidence {
   readonly repair: string
   readonly destination: string
@@ -182,16 +310,72 @@ const diagnostic = ({ cwd, output }: { readonly cwd: string; readonly output: st
   )
 }
 
+/**
+ * What the draft path says of a step that failed on the prospective merge, once it has run on untouched main: its
+ * receipt when it exited 1 on both with the same diagnostic from the check's runner, and a refusal naming the step
+ * otherwise.
+ *
+ * **Details**
+ *
+ * A refusal comes from a different exit, a different diagnostic, none to compare, or a step that is not `draftable`:
+ * one a draft refused before its turbo run went through the check's runner is refused still.
+ *
+ * @category programs
+ */
+export const draftVerdict = (input: {
+  readonly step: PrePushStep
+  readonly base: string
+  readonly merged: { readonly cwd: string; readonly result: PrePushProcessResult }
+  readonly main: { readonly cwd: string; readonly result: PrePushProcessResult }
+}): Result.Result<string, RepoError> => {
+  const { step, base, merged, main } = input
+  const mergedDiagnostic = diagnostic({ cwd: merged.cwd, output: merged.result.stderr })
+  const baseDiagnostic = diagnostic({ cwd: main.cwd, output: main.result.stderr })
+  if (
+    step.draftable !== true ||
+    merged.result.code !== 1 ||
+    main.result.code !== merged.result.code ||
+    !Str.isNonEmpty(mergedDiagnostic) ||
+    baseDiagnostic !== mergedDiagnostic
+  )
+    return Result.fail(
+      RepoError.make({
+        path: step.name,
+        message: `Draft refused: ${step.name} did not reproduce the same exit and diagnostic on untouched main ${base}.`
+      })
+    )
+  return Result.succeed(`- ${step.name} exited ${merged.result.code} on both the prospective merge and untouched main. Each reported:
+
+${A.join(
+  A.map(Str.split("\n")(baseDiagnostic), (line) => `    ${line}`),
+  "\n"
+)}`)
+}
+
 const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
   readonly cwd: string
+  readonly root: string
+  readonly head: string
   readonly base: string
   readonly steps: ReadonlyArray<PrePushStep>
   readonly draft: DraftEvidence
 }): Effect.fn.Return<ReadonlyArray<string>, PrePushError, Repo | CheckoutServices | Scope.Scope> {
-  const { cwd, base, steps, draft } = input
+  const { cwd, root, head, base, steps, draft } = input
+  const placeOf = (place: { readonly cwd: string; readonly step: PrePushStep; readonly checkout: PushCheckout }) => ({
+    ...place,
+    root,
+    head,
+    index:
+      O.getOrElse(
+        A.findFirstIndex(steps, (each) => each === place.step),
+        () => 0
+      ) + 1,
+    of: steps.length,
+    capture: true
+  })
   const attempted = yield* Effect.forEach(
     steps,
-    (step) => runPrePushStep({ cwd, step, capture: true }).pipe(Effect.map((result) => ({ step, result }))),
+    (step) => recordedStep(placeOf({ cwd, step, checkout: "Merge" })).pipe(Effect.map((result) => ({ step, result }))),
     { concurrency: 1 }
   )
   const failures = A.filter(attempted, ({ result }) => result.code !== 0)
@@ -213,41 +397,51 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
       readonly step: PrePushStep
       readonly result: PrePushProcessResult
     }): Effect.fn.Return<string, PrePushError, CheckoutServices> {
-      const control = yield* runPrePushStep({ cwd: baseline, step, capture: true })
-      const mergedDiagnostic = diagnostic({ cwd, output: result.stderr })
-      const baseDiagnostic = diagnostic({ cwd: baseline, output: control.stderr })
-      if (
-        result.code !== 1 ||
-        control.code !== result.code ||
-        !Str.isNonEmpty(mergedDiagnostic) ||
-        baseDiagnostic !== mergedDiagnostic
+      const control = yield* recordedStep(placeOf({ cwd: baseline, step, checkout: "Main" }))
+      return yield* Effect.fromResult(
+        draftVerdict({ step, base, merged: { cwd, result }, main: { cwd: baseline, result: control } })
       )
-        return yield* RepoError.make({
-          path: step.name,
-          message: `Draft refused: ${step.name} did not reproduce the same exit and diagnostic on untouched main ${base}.`
-        })
-      return `- ${step.name} exited ${result.code} on both the prospective merge and untouched main. Each reported:
-
-${A.join(
-  A.map(Str.split("\n")(baseDiagnostic), (line) => `    ${line}`),
-  "\n"
-)}`
     }),
     { concurrency: 1 }
   )
 })
 
-const checkGreenSteps = Effect.fn("PrePush.greenSteps")(function* ({
+/**
+ * Runs a prospective merge's steps one after another in its checkout, stopping at the first that exits non-zero.
+ *
+ * **Details**
+ *
+ * Inside a recorded push each step is a recorded run of its own, a part of the push, with the turbo counts of the
+ * summaries it wrote noted to the step and to the push; a failing step is recorded as failed with its exit code.
+ *
+ * @category programs
+ */
+export const checkGreenSteps = Effect.fn("PrePush.greenSteps")(function* ({
   cwd,
+  root,
+  head,
   steps
 }: {
   readonly cwd: string
+  readonly root: string
+  readonly head: string
   readonly steps: ReadonlyArray<PrePushStep>
 }): Effect.fn.Return<void, PrePushError, CheckoutServices> {
   yield* Effect.forEach(
     steps,
-    Effect.fnUntraced(function* (step: PrePushStep): Effect.fn.Return<void, PrePushError, CheckoutServices> {
-      const answer = yield* runPrePushStep({ cwd, step })
+    Effect.fnUntraced(function* (
+      step: PrePushStep,
+      index: number
+    ): Effect.fn.Return<void, PrePushError, CheckoutServices> {
+      const answer = yield* recordedStep({
+        cwd,
+        root,
+        head,
+        step,
+        index: index + 1,
+        of: steps.length,
+        checkout: "Merge"
+      })
       if (answer.code !== 0)
         return yield* RepoError.make({ path: step.name, message: `${step.name} exited ${answer.code}` })
     }),
@@ -255,17 +449,62 @@ const checkGreenSteps = Effect.fn("PrePush.greenSteps")(function* ({
   )
 })
 
+/** What the checks of one prospective merge are given: where it is checked out, what it merges, and how it was asked. */
+interface CheckoutUnderTest {
+  readonly cwd: string
+  readonly root: string
+  readonly base: string
+  readonly head: string
+  readonly tree: string
+  readonly destination: string
+  readonly draft: O.Option<DraftEvidence>
+}
+
+/** The checks of a prospective merge once it is checked out: the workflows, the install, the plan and its steps. */
+const checkCheckout = Effect.fn("PrePush.checkout")(function* (
+  checkout: CheckoutUnderTest
+): Effect.fn.Return<void, PrePushError, Repo | CheckoutServices | Scope.Scope> {
+  const { cwd, root, base, head, tree, destination, draft } = checkout
+  const fs = yield* FileSystem.FileSystem
+  yield* verifyPrePushWorkflows(cwd)
+  yield* installCheckout(cwd)
+  const steps = yield* prePushPlan({ cwd, base })
+  if (O.isSome(draft)) {
+    const receipts = yield* checkDraftSteps({ cwd, root, head, base, steps, draft: draft.value })
+    yield* fs.writeFileString(
+      draft.value.receipt,
+      A.join(
+        [
+          "## Draft publication evidence",
+          "",
+          `Shared repair: ${draft.value.repair}`,
+          `Head: \`${head}\`. Base: \`${base}\`. Prospective tree: \`${tree}\`.`,
+          "",
+          ...receipts
+        ],
+        "\n"
+      )
+    )
+    yield* Console.log(`DRAFT ONLY ${destination}: head=${head} base=${base} tree=${tree}`)
+    return
+  }
+  yield* checkGreenSteps({ cwd, root, head, steps })
+  yield* Console.log(`PASS preflight ${destination}: head=${head} base=${base} tree=${tree}`)
+})
+
 const checkHead = Effect.fn("PrePush.head")(function* ({
   root,
   base,
   head,
   destination,
+  via,
   draft = O.none()
 }: {
   readonly root: string
   readonly base: string
   readonly head: string
   readonly destination: string
+  readonly via: PushVia
   readonly draft?: O.Option<DraftEvidence>
 }): Effect.fn.Return<void, PrePushError, Repo | CheckoutServices | Scope.Scope> {
   const fs = yield* FileSystem.FileSystem
@@ -296,30 +535,16 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
   })
   yield* gitAt(cwd)(["checkout", "--quiet", "--detach", commit])
   yield* Console.log(`PREFLIGHT ${destination}: head=${head} base=${base} tree=${tree}`)
-  yield* verifyPrePushWorkflows(cwd)
-  yield* installCheckout(cwd)
-  const steps = yield* prePushPlan({ cwd, base })
-  if (O.isSome(draft)) {
-    const receipts = yield* checkDraftSteps({ cwd, base, steps, draft: draft.value })
-    yield* fs.writeFileString(
-      draft.value.receipt,
-      A.join(
-        [
-          "## Draft publication evidence",
-          "",
-          `Shared repair: ${draft.value.repair}`,
-          `Head: \`${head}\`. Base: \`${base}\`. Prospective tree: \`${tree}\`.`,
-          "",
-          ...receipts
-        ],
-        "\n"
-      )
+  // The push is one recorded run from here (the hook's own process is its tree's root), each step a part of it.
+  yield* checkCheckout({ cwd, root, base, head, tree, destination, draft }).pipe(
+    recordedWhenGiven(
+      RunStart.make({
+        subject: RunSubject.cases.Push.make({ via, destination, head, base }),
+        args: [],
+        where: O.some({ worktree: root, commit: O.some(head) })
+      })
     )
-    yield* Console.log(`DRAFT ONLY ${destination}: head=${head} base=${base} tree=${tree}`)
-    return
-  }
-  yield* checkGreenSteps({ cwd, steps })
-  yield* Console.log(`PASS preflight ${destination}: head=${head} base=${base} tree=${tree}`)
+  )
 })
 
 /**
@@ -344,13 +569,15 @@ export const prePush = Effect.fn("PrePush.hook")(function* ({
       message: "A draft request must update exactly its named feature branch."
     })
   if (!A.isReadonlyArrayNonEmpty(heads)) return
+  // The push is one check run among the host's for its whole life, every step counted as it.
   yield* Effect.scoped(
     Effect.gen(function* () {
       const base = yield* prePushBase({ cwd: repo.root, remote })
       const unique = A.dedupeWith(heads, (first, second) => first.head === second.head)
       yield* Effect.forEach(
         unique,
-        ({ head, destination }) => Effect.scoped(checkHead({ root: repo.root, base, head, destination, draft })),
+        ({ head, destination }) =>
+          Effect.scoped(checkHead({ root: repo.root, base, head, destination, via: "Hook", draft })),
         { concurrency: 1, discard: true }
       )
       const duplicates = A.filter(heads, (row) => !A.contains(unique, row))
@@ -362,7 +589,7 @@ export const prePush = Effect.fn("PrePush.hook")(function* ({
           ),
         { concurrency: 1, discard: true }
       )
-    })
+    }).pipe(asPush)
   )
 })
 
@@ -383,7 +610,7 @@ export const preflight = Effect.fn("PrePush.preflight")(function* ({
     Effect.gen(function* () {
       const head = yield* gitAt(repo.root)(["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`])
       const base = yield* prePushBase({ cwd: repo.root, remote })
-      yield* checkHead({ root: repo.root, base, head, destination: ref })
-    })
+      yield* checkHead({ root: repo.root, base, head, destination: ref, via: "Preflight" })
+    }).pipe(asPush)
   )
 })

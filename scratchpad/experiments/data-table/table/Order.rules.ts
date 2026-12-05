@@ -19,6 +19,7 @@ import type { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import { PropertyType } from "../core/Property/Property.model.ts"
 import { isValue } from "../core/Value/Value.behavior.ts"
 import type { Metadata, PropertyReader } from "./Metadata.ts"
+import type { ResolvedColumn } from "./Resolve.ts"
 
 /**
  * Text in the person's language (decision text-sorts-in-the-persons-language): one collator, letters compared without
@@ -41,7 +42,7 @@ export const textOrder = (locale: string): Order.Order<string> => {
   return Order.make((self, that) => Num.sign(collator.compare(self, that)))
 }
 
-// PROVISIONAL R11: a boolean sorts No before Yes.
+// PROVISIONAL R11, not asked: no decision orders a yes or no. It assumes a boolean sorts No before Yes.
 const booleanOrder: Order.Order<boolean> = Order.Boolean
 
 /**
@@ -116,8 +117,11 @@ export const valueOrder: {
     O.map(sortable(type, locale), (found) => found.order)
 )
 
-// PROVISIONAL R5: a blank is a missing key, null, `None` (the reader removes those), an empty text or an empty list.
-// It follows the Items page's SQL (`IS NULL OR = ''`) and slice 1's cell, which draws an empty tag list as "Not set".
+// PROVISIONAL R5, not asked: the decisions on blanks (decisions/2026-12-04-a-blank-sorts-last-both-ways.md,
+// decisions/2026-12-04-is-not-keeps-a-row-with-a-blank.md, decisions/2026-12-04-a-calculation-skips-blank-values.md)
+// say what a blank does, not what one is; only the last counts a row with no tags among them. It assumes a blank is a
+// missing key, null, `None` (the reader removes those), an empty text or an empty list, following the Items page's SQL
+// (`IS NULL OR = ''`) and slice 1's cell, which draws an empty tag list as "Not set".
 /**
  * Whether a value a row holds is blank: absent, empty text or an empty list.
  *
@@ -129,7 +133,8 @@ export const isBlank = (value: O.Option<unknown>): boolean =>
     onSome: (present) => (P.isString(present) && present === "") || (A.isArray(present) && present.length === 0)
   })
 
-// PROVISIONAL R30 (asked of Benjamin): a value that is not its column's own (it fails the data type's guard: 21.5 in a
+// PROVISIONAL R30, said in slice 2 to be asked of Benjamin and answered by no decision (the packet's open questions do
+// not list it): it assumes a value that is not its column's own (it fails the data type's guard: 21.5 in a
 // whole-number column, a decimal held as text) is read as blank by the whole interpreter: no comparison matches it,
 // the sort puts it last both ways, and "is not set" keeps it, so it is never in no filter at all. Its cell says it as
 // a mismatch. The other answer, refusing the rows or marking them apart, changes this function only.
@@ -165,32 +170,92 @@ const keyOrder = <Row>(
           : order(left.value, right.value)
   })
 
+/**
+ * The owner's words for a column of codes, as the sort reads them: the property, and the words of one of its values
+ * (none for a value that is not one of its codes).
+ *
+ * @category models
+ */
+export interface CodeWords {
+  readonly property: string
+  readonly say: (value: unknown) => O.Option<string>
+}
+
+/**
+ * How the sort reads text: the person's language, and the words of each column of codes.
+ *
+ * @category models
+ */
+export interface OrderReading {
+  readonly locale: string
+  readonly words?: ReadonlyArray<CodeWords> | undefined
+}
+
+/**
+ * The words the sort reads for a table's columns of codes: every named column that gives its owner's words.
+ *
+ * @category constructors
+ */
+export const codeWordsOf = <Row>(table: { readonly columns: ReadonlyArray<ResolvedColumn<Row>> }): ReadonlyArray<CodeWords> =>
+  A.flatMap(table.columns, (column) =>
+    O.match(column.words, {
+      onNone: A.empty<CodeWords>,
+      onSome: (say) => A.of({ property: column.property.name, say })
+    })
+  )
+
+/**
+ * The order of one column's values: a column of codes (text) by the words shown, compared as other text in the
+ * person's language (decision a-code-sorts-by-the-words-shown), a code with no words by its stored value; any other
+ * column in its own order, whatever words it is given (a number, a yes or no, a day). The sort, the facets' lists and
+ * the groups all read it, so a list of values and the rows sort alike.
+ *
+ * @category rules
+ */
+export const byWords: {
+  (name: string, type: PropertyType, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
+  (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown>
+} = dual(4, (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown> =>
+  O.match(
+    A.findFirst(PropertyType.guards.String(type) ? (reading.words ?? []) : [], (entry) => entry.property === name),
+    {
+      onNone: () => own,
+      onSome: (entry) =>
+        Order.mapInput(textOrder(reading.locale), (value: unknown) =>
+          O.getOrElse(entry.say(value), () => (P.isString(value) ? value : String(value)))
+        )
+    }
+  )
+)
+
 const readerOf = <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
   A.findFirst(metadata.ordered, (reader) => reader.name === name)
 
 /**
- * The order of rows by a list of sort keys, the first deciding and each later one breaking ties. A key on a property
- * the metadata does not have, or of a type that cannot sort, is left out here: `checkOrdering` refuses it first.
- * No key keeps every row where it was.
+ * The order of rows by a list of sort keys, the first deciding and each later one breaking ties. A column of codes is
+ * ordered by its owner's words. A key on a property the metadata does not have, or of a type that cannot sort, is
+ * left out here: `checkOrdering` refuses it first. No key keeps every row where it was.
  *
  * @category rules
  */
 export const orderFor: {
-  (orderBy: ReadonlyArray<PropertyOrdering>, locale: string): <Row>(metadata: Metadata<Row>) => Order.Order<Row>
-  <Row>(metadata: Metadata<Row>, orderBy: ReadonlyArray<PropertyOrdering>, locale: string): Order.Order<Row>
+  (orderBy: ReadonlyArray<PropertyOrdering>, reading: OrderReading): <Row>(metadata: Metadata<Row>) => Order.Order<Row>
+  <Row>(metadata: Metadata<Row>, orderBy: ReadonlyArray<PropertyOrdering>, reading: OrderReading): Order.Order<Row>
 } = dual(
   3,
-  <Row>(metadata: Metadata<Row>, orderBy: ReadonlyArray<PropertyOrdering>, locale: string): Order.Order<Row> =>
+  <Row>(metadata: Metadata<Row>, orderBy: ReadonlyArray<PropertyOrdering>, reading: OrderReading): Order.Order<Row> =>
   Order.combineAll(
     A.flatMap(orderBy, (key) =>
       O.match(readerOf(metadata, key.property), {
         onNone: A.empty<Order.Order<Row>>,
         onSome: (reader) =>
-          O.match(sortable(reader.definition.dataType, locale), {
+          O.match(sortable(reader.definition.dataType, reading.locale), {
             onNone: A.empty<Order.Order<Row>>,
             onSome: (found) => {
-              const read = (row: Row) => O.filter(reader.get(row), (value) => !isBlankFor(found.is)(O.some(value)))
-              return A.of(keyOrder(read, found.order, O.getOrElse(key.direction, () => "Asc") === "Desc"))
+              const read = (row: Row) => O.filter(reader.value(row), (value) => !isBlankFor(found.is)(O.some(value)))
+              return A.of(
+                keyOrder(read, byWords(found.order, key.property, reader.definition.dataType, reading), O.getOrElse(key.direction, () => "Asc") === "Desc")
+              )
             }
           })
       })

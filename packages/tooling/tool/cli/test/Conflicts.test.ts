@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -93,7 +94,7 @@ describe("conflicts census", () => {
       (files: ReadonlyArray<string>): (commit: string) => ReplayedMerge
       (commit: string, files: ReadonlyArray<string>): ReplayedMerge
     } = dual(2, (commit: string, files: ReadonlyArray<string>) =>
-      ReplayedMerge.make({ commit, day: "2026-11-30", files })
+      ReplayedMerge.make({ commit, day: DateTime.makeUnsafe("2026-11-30"), files })
     )
     const clean = merge("a", [])
     const plan = merge("b", ["goals/x/PLAN.md"])

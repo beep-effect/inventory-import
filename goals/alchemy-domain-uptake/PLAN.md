@@ -23,6 +23,7 @@ A step is one move of [the brief](../../explorations/alchemy-domain/BRIEF.md). A
 | 8 | 8: mail, the channel, Discord sign-in, scores, the suggestions' object | 9: access-25, access-26, access-27, catalog-45, catalog-46, catalog-47, host-32, usage-10, web-41 | 2 S, 5 M, 2 L | move 6; decisions 23 and 60 to 62 | todo |
 | 9 | 9: the operator's surface: CLI, HTTP document, tools, MCP, analytics | 10: host-33, ops-04, ops-05, ops-06, ops-07, ops-08, ops-09, tests-38, usage-11, web-42 | 5 S, 4 M, 1 L | moves 3 and 6; decisions 50 and 54 | todo |
 | 10 | 10: the history and the mirror | 2: host-34, ops-10 | 2 XL | move 9; decision 55 | todo |
+| 12 | Apply the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) to moves 3 and 5 and later hosted work. The move owner handles Access and test-stage deploys, and obtains any required preview timing and staged import evidence under the existing test rules. | — | — | moves 3 and 5. See the original moves for timing and staged data prerequisites. Product and architecture decisions and production approval stay with Benjamin. | done |
 | 11 | none: against an answered decision, or no move | 12: catalog-48, host-35, ops-11, ops-12, ops-13, tests-39, tests-40, tests-41, tests-42, usage-12, usage-13, web-43 | 3 S, 8 M, 1 L | a new decision of his for nine of them; nothing for tests-40, tests-41 and tests-42 (scratchpad tooling) | todo |
 
 ## Homes
@@ -124,8 +125,8 @@ His answers of 2026-11-29 (the exploration's DECISIONS, "Move 3 opens"):
 | 0, once main had module-kinds 7, 11 and 12 | web-17 (the region's half), web-22 (the model's half) | done |
 | 0, after module-kinds 13, 14 and 16 | catalog-02, catalog-14, catalog-06's `reply` | done [notes](history/2026-11-29-status-notes.md) |
 | 1: the read side and the reactions, in memory | catalog-07, 08, 09, 10, 12, 13, 15, 18, 22, 23, 28, 29, access-05, host-15, host-23, tests-17, tests-18, web-18 | doing [notes](history/2026-11-29-status-notes.md) |
-| 2: D1 behind the ports, and the handlers | host-16, catalog-05, 16, 17, 19, 20, 21, 24, 25, host-18, host-21, host-22, tests-19, 22, 23, 24, 25 | doing [audit](history/2026-12-03-move-3-audit.md) |
-| 3: hosted, under `alchemy dev` | host-14, host-17, host-20, tests-20 | doing |
+| 2: D1 behind the ports, and the handlers | host-16, catalog-05, 16, 17, 19, 20, 21, 24, 25, host-18, host-21, host-22, tests-19, 22, 23, 24, 25 | doing [audit read again](history/2026-12-04-move-3-reaudit.md) |
+| 3: hosted, under `alchemy dev` | host-14, host-17, host-20, tests-20 | doing [read again](history/2026-12-04-move-3-reaudit.md) |
 | 4: the screens | web-09 to 15, web-19, 20, 21, 23 to 28, catalog-03, tests-26 | doing |
 | 5: what leaves once nothing calls it | catalog-06 (the endpoint), catalog-30, host-19, tests-15, tests-16 | todo |
 | 6: his stage | tests-21 | todo [notes](history/2026-11-29-status-notes.md) |

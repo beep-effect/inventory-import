@@ -4,12 +4,12 @@
  * @packageDocumentation
  */
 
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual, memoize } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -22,6 +22,7 @@ import { IngestApi } from "@beep/agent-record-model/IngestApi"
 import type { IngestBindings } from "./bucket.ts"
 import { bucketLayer } from "./bucket.ts"
 import { eraseHandlers } from "./erase.ts"
+import { loopHandlers } from "./loop.ts"
 import type { QuietBindings } from "./quietBucket.ts"
 import { quietBucketLayer } from "./quietBucket.ts"
 import { QuietWatch } from "./quietWatch.ts"
@@ -71,6 +72,7 @@ const app = (env: IngestBindings) =>
       Layer.provide(eraseHandlers(env)),
       Layer.provide(rebuildHandlers(env)),
       Layer.provide(witnessHandlers(env)),
+      Layer.provide(loopHandlers(env)),
       Layer.provide(bucketLayer(env)),
       Layer.provide(HttpServer.layerServices)
     ),
@@ -83,7 +85,8 @@ const handlerFor = memoize(app)
 /** Cloudflare calls `fetch` with each request and the isolate's bindings. */
 export default {
   scheduled: dual(2, (event: { readonly scheduledTime: number }, env: QuietBindings) =>
-    QuietWatch.use((watch) => watch.check(DateTime.makeUnsafe(event.scheduledTime))).pipe(
+    S.decodeEffect(S.DateTimeUtcFromMillis)(event.scheduledTime).pipe(
+      Effect.flatMap((scheduledAt) => QuietWatch.use((watch) => watch.check(scheduledAt))),
       Effect.provide(quietBucketLayer(env)),
       Effect.runPromise
     )

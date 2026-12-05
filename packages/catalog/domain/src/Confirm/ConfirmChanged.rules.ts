@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
@@ -80,34 +81,29 @@ export const itemsChangedFailure = (input: {
   readonly storedItems: ReadonlyArray<ItemFields>
 }): O.Option<Extract<ReviewFailure, { readonly _tag: "ChangedItem" | "ChangedCompared" | "ChangedReplacement" }>> => {
   const stored = HashMap.fromIterable(A.map(input.storedItems, (item) => Tuple.make(skuKey(item), item)))
-  const storedOf = (row: ReviewedRow): O.Option<ItemFields> =>
+  const storedOf = Filter.fromPredicateOption((row: ReviewedRow) =>
     O.flatMap(row.comparedSku, (key) => HashMap.get(stored, key))
+  )
   // The stored items the screen's digest covers (`confirmPicture`): a replacement's, an already-there row's and a
   // waiting row's.
   const compared = A.dedupe(
     A.map(
-      A.getSomes(
-        A.map(
-          A.filter(
-            input.rows,
-            (row) => row.update || ReviewedRow.guards.Already(row) || ReviewedRow.guards.Decision(row)
-          ),
-          storedOf
-        )
+      A.filterMap(
+        A.filter(
+          input.rows,
+          (row) => row.update || ReviewedRow.guards.Already(row) || ReviewedRow.guards.Decision(row)
+        ),
+        storedOf
       ),
       skuKey
     )
   )
   // Two rows can replace one item: it is named once.
-  const replaced = A.dedupeWith(
-    A.getSomes(
-      A.map(
-        A.filter(input.rows, (row) => row.update),
-        storedOf
-      )
-    ),
-    (one, other) => skuKey(one) === skuKey(other)
+  const replacements = A.filterMap(
+    A.filter(input.rows, (row) => row.update),
+    storedOf
   )
+  const replaced = A.dedupeWith(replacements, (one, other) => skuKey(one) === skuKey(other))
   return O.map(A.head(replaced), (first) => {
     // The only stored item the screen was shown a comparison with: it is the one that changed.
     if (replaced.length === 1 && compared.length === 1) {

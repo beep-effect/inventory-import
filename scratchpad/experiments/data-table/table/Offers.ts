@@ -26,7 +26,8 @@ export const FilterInput = LiteralKit([
   "Toggle",
   "Blank",
   "Contains",
-  "Text"
+  "Text",
+  "Exact"
 ]).pipe(
   $I.annotate("FilterInput", { description: "A control that writes filter leaves for one column." })
 )
@@ -53,18 +54,21 @@ export declare namespace FilterInput {
 }
 
 /**
- * The leaves each filter input writes. An input is offered on a data type only when the type allows every one.
+ * The leaves each filter input writes: "is" and "is not" write `Eq` (`Exact`), today's day comparisons the four bounds
+ * (`DateRange`), the text comparisons the three text leaves (`Text`; "does not contain" is a `Not` of one). An input
+ * is offered on a data type only when the type allows every one.
  *
  * @category policies
  */
 export const inputOperators = {
   Facet: ["Eq", "In"],
   Range: ["Lt", "Gt", "Lte", "Gte"],
-  DateRange: ["Gte", "Lte"],
+  DateRange: ["Lt", "Gt", "Lte", "Gte"],
   Toggle: ["Eq"],
   Blank: ["IsNull"],
   Contains: ["Contains"],
-  Text: ["ContainsText", "StartsWith", "EndsWith"]
+  Text: ["ContainsText", "StartsWith", "EndsWith"],
+  Exact: ["Eq"]
 } as const satisfies { readonly [I in FilterInput]: A.NonEmptyReadonlyArray<PropertyOperator> }
 
 /**
@@ -85,7 +89,7 @@ export type FilterInputOf<T extends PropertyTypeKind> = {
  * import { filterInputsFor } from "./Offers.ts"
  *
  * const inputs = [filterInputsFor("Boolean"), filterInputsFor("Array"), filterInputsFor("String")]
- * inputs // => [["Facet", "Toggle", "Blank"], ["Blank", "Contains"], ["Facet", "Range", "Blank", "Text"]]
+ * inputs // => [["Facet", "Toggle", "Blank", "Exact"], ["Blank", "Contains"], ["Facet", "Range", "DateRange", "Blank", "Text", "Exact"]]
  * ```
  *
  * @category policies

@@ -410,10 +410,9 @@ packages/infra/          @beep/infra: what is deployed, per stage. The stage pla
                         deploys `InventoryDev` on Alchemy's local providers (the boundaries law's exception,
                         `localStackEntry`). It imports one file of one app, the model's Worker (`workerEntry` of
                         `modelApp`, the boundaries law's one row for it, Benjamin's answer of 2026-11-26).
-alchemy.run.ts          The app's stack, re-exported for `bunx alchemy deploy --stage <name>`. A deploy is Benjamin's:
-                        no agent runs `alchemy deploy`, `plan`, `destroy`, `login` or `state`, nor
-                        `bun run beep infra setup`, which runs them for him, except with `--dry-run`, which
-                        starts nothing (goals/infra/PLAN.md).
+alchemy.run.ts          The app's stack, re-exported for `bunx alchemy deploy --stage <name>`. Agents deploy
+                        outside production and use Alchemy or the API first. A production release, a production
+                        data export and deletion of a resource that holds data require Benjamin. See docs/operations.md.
 vendor/alchemy/         The Alchemy packages as files, one commit of the library's main, with every sibling address
                         inside them rewritten so an install needs the library's registry for nothing. Its README says
                         why, and how the pin moves. Never edit a file there: `bun run beep vendor alchemy check`, part of `bun run check`, fails on a change.
@@ -535,6 +534,11 @@ result. The Worker records the erasing operator from its `ERASE_PERSON` and `ERA
 belongs to several senders, pass both `--person` and `--machine` to select one. For fingerprint erasure pass the
 SHA-256 digest and the original UTF-8 byte length. Supply a reason suitable for the permanent tombstone.
 After an interrupted operation, rerun the identical command to resume its journal and finish rebuilding Witness.
+The same erase, with the same credential, deletes the agent loop's replay candidates under `loop/candidates/`: for a
+session erase, every candidate of that harness and session id in any repository; for a fingerprint erase, every
+candidate cut from a segment it deleted. The tombstone counts them in `candidates`. The erase leaves a mark under
+`erase/sessions/` or `erase/segments/`, and the loop's door answers `Erased` to a later candidate of that session or
+segment, which `agents replay-candidates` counts as not cut with its reason.
 
 Each rebuilt generation also publishes `claim/date=*/*.parquet`. A claim endpoint identifies a stamped writer,
 repository, source root, file and harness session ID. Successive chunks of the file extend that observation.

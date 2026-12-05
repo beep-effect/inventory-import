@@ -11,6 +11,7 @@ import { date } from "@beep/d1/DrizzleColumn"
 
 import { organization } from "./Organization.table.ts"
 import { user } from "./User.table.ts"
+import { authChecks } from "./internal/authChecks.ts"
 
 /**
  * `invitation`: an email asked to join an organization.
@@ -33,5 +34,9 @@ export const invitation = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" })
   },
-  (t) => [index("invitation_organizationId_idx").on(t.organizationId), index("invitation_email_idx").on(t.email)]
+  (t) => [
+    ...authChecks({ table: "invitation", columns: t }),
+    index("invitation_organizationId_idx").on(t.organizationId),
+    index("invitation_email_idx").on(t.email)
+  ]
 )

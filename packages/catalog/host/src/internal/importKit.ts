@@ -1,7 +1,8 @@
 /**
  * What every part of the import store is handed: the row schemas its statements share, what cuts a long list into
- * pieces, and the layer's clients (SQL, D1's batch and run, randomness). `ImportStoreD1` builds its parts on it, and so
- * does an adapter that reads with the same statements (`TakeBackPreviewStoreD1`), so a statement is defined once.
+ * pieces, and the layer's clients (SQL, Drizzle's reads, D1's batch and run, randomness). `ImportStoreD1` builds its
+ * parts on it, and so does an adapter that reads with the same statements (`TakeBackPreviewStoreD1`), so a statement
+ * is defined once.
  *
  * The one thing not to break: each schema here is the shape a statement binds or reads; a change to one changes the
  * SQL parameters of every part that reads it.
@@ -23,6 +24,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type { D1Shape } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
+import { Drizzle } from "@beep/d1/Drizzle"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import {
@@ -50,6 +52,7 @@ import { ChangeInsert, currentChange, previousChange } from "./changeInsert.ts"
 import { $I } from "./identity.ts"
 import { Acting, ItemInsert, OutcomeInsert } from "./importRows.ts"
 import { jsonPieces, piece } from "./pieces.ts"
+import { drizzleReads } from "./reads.ts"
 
 const RowsJson = StagedRow.pipe(S.Array, S.fromJsonString)
 const DecisionJson = S.fromJsonString(RowDecision)
@@ -389,24 +392,27 @@ const shared = {
 /** What a part of the store is handed: the shared schemas and the layer's clients. */
 export type ImportStoreKit = typeof shared & {
   readonly sql: SqlClient.SqlClient
+  readonly query: Effect.Success<typeof drizzleReads>
   readonly batch: D1Shape["batch"]
   readonly run: D1Shape["run"]
   readonly random: SecureRandom.SecureRandom["Service"]
 }
 
 /**
- * What every part of the store is handed, built from the layer's clients: the shared schemas, SQL, D1's batch and run,
- * and randomness. `ImportStoreD1` builds its parts on it, and so does an adapter that reads with the same statements
- * (`TakeBackPreviewStoreD1`), so a statement is defined once.
+ * What every part of the store is handed, built from the layer's clients: the shared schemas, SQL, Drizzle's reads,
+ * D1's batch and run, and randomness. A part that writes with Drizzle resolves its statements from the `Drizzle` in
+ * context. `ImportStoreD1` builds its parts on it, and so does an adapter that
+ * reads with the same statements (`TakeBackPreviewStoreD1`), so a statement is defined once.
  */
 export const importStoreKit: Effect.Effect<
   ImportStoreKit,
   never,
-  SqlClient.SqlClient | D1 | SecureRandom.SecureRandom
+  SqlClient.SqlClient | D1 | Drizzle | SecureRandom.SecureRandom
 > = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
+  const query = yield* drizzleReads
   const d1 = yield* D1
   const { batch, run } = d1
   const random = yield* SecureRandom.SecureRandom
-  return { ...shared, sql, batch, run, random }
+  return { ...shared, sql, query, batch, run, random }
 })

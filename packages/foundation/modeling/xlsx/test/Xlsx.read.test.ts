@@ -11,6 +11,7 @@ import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -657,8 +658,9 @@ describe("the file's own form", () => {
           assertTrue(P.isString(text))
           return [path, Str.replace('Target="xl/workbook.xml"', 'Target="relocated/book.xml"')(text)]
         }),
-        ...A.getSomes(
-          A.map(linked, ([path, text]): O.Option<Part> => {
+        ...A.filterMap(
+          linked,
+          Filter.fromPredicateOption(([path, text]): O.Option<Part> => {
             if (path === "xl/workbook.xml") return O.some(["relocated/book.xml", text])
             if (path === "xl/_rels/workbook.xml.rels") return O.some(["relocated/_rels/book.xml.rels", text])
             if (path === "xl/worksheets/sheet1.xml") return O.some(["relocated/worksheets/sheet1.xml", text])

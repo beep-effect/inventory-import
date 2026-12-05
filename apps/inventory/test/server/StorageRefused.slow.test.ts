@@ -10,16 +10,11 @@
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Stream from "effect/Stream"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
-import * as Reactivity from "effect/reactivity/Reactivity"
-import * as SqlClient from "effect/sql/SqlClient"
-import * as SqlError from "effect/sql/SqlError"
-import * as Statement from "effect/sql/Statement"
 
-import type { D1Shape } from "@beep/d1/D1"
+import { vi } from "vitest"
+
 import { D1 } from "@beep/d1/D1"
-import { D1Error } from "@beep/d1/D1Error"
 
 import type { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
@@ -32,36 +27,27 @@ import { as, testAppAround } from "./support/app.ts"
 /** What the database says when it is down: never on the wire, only in the log. */
 const down = new Error("D1_ERROR: the database is unavailable")
 
-/** Every statement's answer when the database is down. */
-const sqlDown = () => Effect.fail(SqlError.SqlError.make({ reason: SqlError.UnknownError.make({ cause: down }) }))
+/** Every answer of the database when it is down. */
+const refused = vi.fn().mockRejectedValue(down)
 
-/** A `SqlClient` whose every statement fails, as D1 does when it cannot be reached. */
-const failingSql = Layer.effect(
-  SqlClient.SqlClient,
-  SqlClient.make({
-    acquirer: Effect.succeed({
-      execute: sqlDown,
-      executeRaw: sqlDown,
-      executeStream: () => Stream.empty,
-      executeValues: sqlDown,
-      executeValuesUnprepared: sqlDown,
-      executeUnprepared: sqlDown
-    }),
-    compiler: Statement.makeCompilerSqlite(),
-    driver: "test",
-    spanAttributes: []
-  })
-).pipe(Layer.provide(Reactivity.layer))
+/** A prepared statement that binds its values and then fails, whichever way it is run. */
+const downStatement = { bind: vi.fn(), first: refused, run: refused, all: refused, raw: refused }
+downStatement.bind.mockReturnValue(downStatement)
 
-/** A `D1` whose every statement and batch fails in SQL: nothing of a batch is stored. */
-const failingD1 = Layer.sync(D1, () => {
-  const run: D1Shape["run"] = () => Effect.fail(D1Error.atExecution(down))
-  const batch: D1Shape["batch"] = () => Effect.fail(D1Error.atExecution(down))
-  return D1.of({ run, batch })
-})
+/**
+ * A D1 binding that cannot be reached: every statement and every batch fails. `D1.layer` builds `D1`, `SqlClient` and
+ * `D1Client` on it, so a raw statement, a batch and a Drizzle read all meet the same failure.
+ */
+const downDatabase = {
+  prepare: vi.fn(() => downStatement),
+  batch: refused,
+  exec: refused,
+  withSession: vi.fn(),
+  dump: refused
+}
 
 /** The app with the real D1 import store on the database that is down; the rest of it on the test database. */
-const App = testAppAround(ImportStoreD1.pipe(Layer.fresh, Layer.provide(Layer.merge(failingSql, failingD1))))
+const App = testAppAround(ImportStoreD1.pipe(Layer.fresh, Layer.provide(D1.layer({ db: downDatabase }))))
 
 layer(App)("a catalog endpoint when the records cannot be reached", (it) => {
   it.effect(

@@ -10,6 +10,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -244,12 +245,15 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
       function* (
         importId: string,
         organizationId: OrganizationId
-      ): Effect.fn.Return<ReadonlyArray<ImportEvent>, S.SchemaError | SqlError.SqlError> {
+      ): Effect.fn.Return<ReadonlyArray<ImportEvent>, S.SchemaError | SqlError.SqlError | D1Error> {
         const confirms = yield* findBatches(Scope.make({ org: organizationId, id: importId }))
         // One take-back can reverse several confirms of the import. It is one event, and its numbers are the sums
         // over every confirm it reversed, so "removed" is every item that take-back removed, not the last confirm's.
         const groups = A.groupBy(
-          A.getSomes(A.map(confirms, (row) => O.map(row.takeBackId, (id) => ({ id, row })))),
+          A.filterMap(
+            confirms,
+            Filter.fromPredicateOption((row) => O.map(row.takeBackId, (id) => ({ id, row })))
+          ),
           ({ id }) => id
         )
         const events = A.flatMap(confirms, (row): ReadonlyArray<ImportEvent> => {

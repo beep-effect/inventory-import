@@ -19,8 +19,8 @@
  * @packageDocumentation
  */
 
-import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -93,10 +93,10 @@ const countingOpenSpans = (tracer: Tracer.Tracer) => {
 }
 
 /**
- * When the DevTools client last found nothing listening, in milliseconds. A number, not a connection: nothing here
+ * When the DevTools client last found nothing listening. Only the instant is retained: nothing here
  * crosses from one request's I/O to another's.
  */
-let devToolsMissedAt = Number.NEGATIVE_INFINITY
+let devToolsMissedAt = O.none<DateTime.Utc>()
 
 /** How long after a miss the DevTools client is left out. */
 const devToolsBackOff = Duration.seconds(30)
@@ -134,10 +134,12 @@ export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestT
         const exports = O.isSome(collector)
           ? yield* collector.value(scope)
           : { tracer: Tracer.nativeTracer, context: Context.empty() }
-        const now = yield* Clock.currentTimeMillis
+        const now = yield* DateTime.now
         // DevTools wraps the collector's tracer, so it sees every span the collector does.
         const traced =
-          import.meta.env.DEV && O.isSome(devTools) && now - devToolsMissedAt > Duration.toMillis(devToolsBackOff)
+          import.meta.env.DEV &&
+          O.isSome(devTools) &&
+          !O.exists(devToolsMissedAt, (at) => Duration.isLessThanOrEqualTo(DateTime.distance(at, now), devToolsBackOff))
             ? yield* Effect.map(
                 Effect.timed(
                   Layer.buildWithScope(
@@ -149,7 +151,7 @@ export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestT
                 ),
                 ([took, context]) => {
                   // The build gives up waiting after a second: nothing answered.
-                  if (Duration.isGreaterThanOrEqualTo(took, devToolsGaveUp)) devToolsMissedAt = now
+                  if (Duration.isGreaterThanOrEqualTo(took, devToolsGaveUp)) devToolsMissedAt = O.some(now)
                   return Context.get(context, Tracer.Tracer)
                 }
               )

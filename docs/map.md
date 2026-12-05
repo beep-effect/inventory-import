@@ -183,6 +183,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `unrun-examples` | Every ts fence of a doc block runs as a test: one opened ts check or ts broken only where its ledger lists it | offered to beep-effect |
 | `waits` | No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's | offered to beep-effect |
 | `words` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts | own |
+| `workflow-fingerprints` | Every workflow file in .github/workflows has the fingerprint the pre-push plan was reviewed against (PrePushWorkflows.data.ts), and the plan names no other | own |
 
 ## Standards
 
@@ -205,7 +206,7 @@ The rules in `docs/standards/`, one file a subject, each with what it covers. A 
 | [Handing work to me](standards/handing-over.md) | Put working pieces where I can try them and read the code, say exactly what was looked at, and keep open questions, defaults and findings in front of me. | none numbered yet | kit |
 | [Say only what was checked](standards/honest-reporting.md) | Claims name their check, decisions name who made them, and trust fields are honest. | none numbered yet | kit |
 | [Identity](standards/identity.md) | Every package names its declarations through one composer with three verbs, id, annotate and named, each name a PascalCase literal under the package's npm name; what the types refuse, the eight rules the identity law checks, and what the composer does not name. | none numbered yet | offered to beep-effect |
-| [Emptiness tests, module headers and list methods](standards/idioms.md) | Every emptiness test that is not a rule on data is a predicate of effect/Array or effect/String, every module opens with a JSDoc header, never a // comment, and every list method the type-check misses is an effect/Array call; each held by a law that refuses every place outside a named exception. | 3: 3 checked by a command, 0 judged | offered to beep-effect |
+| [Emptiness tests, module headers and list methods](standards/idioms.md) | Every emptiness test that is not a rule on data is a predicate of effect/Array or effect/String, every module opens with a JSDoc header, never a // comment, and every list method the type-check misses is an effect/Array call; each held by a law that refuses every place outside a named exception. | 4: 3 checked by a command, 1 judged | offered to beep-effect |
 | [Imports](standards/imports.md) | How every file's imports are ordered, which path reaches which file, and how React and the app's alias are written; Benjamin's rules of 2026-11-29, each with the check that holds it. | 9: 9 checked by a command, 0 judged | offered to beep-effect |
 | [Public surface and internals](standards/internals.md) | What a package offers and what it keeps under internal/, as Benjamin answered it on 2026-12-03; each rule beside Effect's form, with the command that checks it and whether that command refuses yet. | 14: 14 checked by a command, 0 judged | offered to beep-effect |
 | [A reader’s language and time zone](standards/locale.md) | How to carry a message case, word it for a reader, preserve what an import recorded and fill Spanish catalogs. | none numbered yet | kit |

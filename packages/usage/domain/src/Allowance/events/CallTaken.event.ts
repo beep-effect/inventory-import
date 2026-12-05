@@ -4,16 +4,17 @@
  * @packageDocumentation
  */
 
+import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 
 import { $I } from "../../internal/identity.ts"
-import { IdText } from "../../values/IdText.value.ts"
 import * as AllowanceState from "../Allowance.state.ts"
 
 // literal-case: historical usage events still carry these case spellings
@@ -50,11 +51,13 @@ const recordedPurpose = S.Union([ModelCallPurpose, PriorPurpose]).pipe(
 export class Event extends Domain.Event(
   "CallTaken",
   {
-    organizationId: IdText.pipe(S.annotateKey({ description: "The organization whose allowance the call is from" })),
+    organizationId: OrganizationId.pipe(
+      S.annotateKey({ description: "The organization whose allowance the call is from" })
+    ),
     day: AllowanceState.UtcDay.pipe(
       S.annotateKey({ description: "The UTC day it counts against, as days since 1970-01-01" })
     ),
-    by: IdText.pipe(S.annotateKey({ description: "The member who asked for the call" })),
+    by: MemberId.pipe(S.annotateKey({ description: "The member who asked for the call" })),
     purpose: recordedPurpose.pipe(S.annotateKey({ description: "What the call was for" }))
   },
   $I.named("CallTaken", { description: "One model call was taken from an organization's allowance for the day" })
@@ -78,7 +81,7 @@ export const evolve: {
   AllowanceState.State.match(s, {
     Fresh: () => AllowanceState.Counting.make({ organizationId: e.organizationId, day: e.day, taken: 1 }),
     Counting: (counting) =>
-      counting.day === e.day
+      DateTime.Equivalence(counting.day, e.day)
         ? AllowanceState.Counting.make({
             organizationId: counting.organizationId,
             day: counting.day,

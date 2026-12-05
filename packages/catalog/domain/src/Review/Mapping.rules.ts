@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -170,7 +171,15 @@ export const matchColumns = (input: {
     ColumnPick.make({
       index: column.index,
       header: column.label,
-      examples: A.take(A.dedupe(A.getSomes(A.map(itemRows, (row) => filledAt(row, column.index)))), 3)
+      examples: A.take(
+        A.dedupe(
+          A.filterMap(
+            itemRows,
+            Filter.fromPredicateOption((row) => filledAt(row, column.index))
+          )
+        ),
+        3
+      )
     })
   return A.map(
     picked,

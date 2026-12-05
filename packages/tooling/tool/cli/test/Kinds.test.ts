@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -249,8 +250,9 @@ describe("the registry of kinds", () => {
   } as const
 
   it("says what each UI row's file holds, on every UI row and on no other", () => {
-    const said = A.getSomes(
-      A.map(R.toEntries(kinds), ([ending, kind]) => O.map(kind.uiHolds, (holds) => [ending, holds] as const))
+    const said = A.filterMap(
+      R.toEntries(kinds),
+      Filter.fromPredicateOption(([ending, kind]) => O.map(kind.uiHolds, (holds) => [ending, holds] as const))
     )
     expect(R.fromEntries(said)).toEqual(uiRows)
     const uiLayers: ReadonlyArray<Layer> = ["web", "review", "app", "library"]

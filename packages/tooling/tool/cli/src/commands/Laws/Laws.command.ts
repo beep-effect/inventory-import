@@ -122,6 +122,7 @@ import { unions, unionsSentence } from "./Unions.check.ts"
 import { exampleLedger, unrunExamples } from "./UnrunExamples.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
 import { words, wordsSentence } from "./Words.check.ts"
+import { workflowFingerprints, workflowFingerprintsSentence } from "./WorkflowFingerprints.check.ts"
 import type { ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedLawOf, listedSentence } from "./internal/listed.ts"
 import { uiPackages } from "./internal/uiPackages.ts"
@@ -1305,6 +1306,20 @@ export const wordsCommand = Command.make("words", {}, () => Effect.flatMap(words
   example({ does: "Checks that every ...Words table is in a .data.ts and every ...Sentence function in a .rules.ts" })
 )
 
+/**
+ * `laws workflow-fingerprints`: every workflow file has the fingerprint the pre-push plan was reviewed against.
+ *
+ * @category programs
+ */
+export const workflowFingerprintsCommand = Command.make("workflow-fingerprints", {}, () =>
+  Effect.flatMap(workflowFingerprints(), emit(workflowFingerprintsSentence))
+).pipe(
+  Command.withDescription(
+    "Every workflow file in .github/workflows has the fingerprint the pre-push plan was reviewed against (PrePushWorkflows.data.ts), and the plan names no other"
+  ),
+  example({ does: "Checks that the workflow files match the fingerprints the pre-push plan holds" })
+)
+
 /** `laws literal-aliases`: every named set of words is a LiteralKit, never a type alias of string literals. */
 export const literalAliasesCommand = Command.make("literal-aliases", {}, () =>
   Effect.flatMap(
@@ -1489,6 +1504,7 @@ export const lawsCommand = Command.make("laws").pipe(
     unionsCommand.pipe(withReach("offered to beep-effect")),
     unrunExamplesCommand.pipe(withReach("offered to beep-effect")),
     waitsCommand.pipe(withReach("offered to beep-effect")),
-    wordsCommand.pipe(withReach("own"))
+    wordsCommand.pipe(withReach("own")),
+    workflowFingerprintsCommand.pipe(withReach("own"))
   ])
 )

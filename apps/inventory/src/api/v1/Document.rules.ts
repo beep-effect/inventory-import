@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -86,8 +87,9 @@ const operationsOf = (
 ): Array<{ readonly method: string; readonly operation: Json; readonly read: Operation }> =>
   A.flatMap(R.values(objectAt(spec, "paths")), (item) =>
     P.isObject(item)
-      ? A.getSomes(
-          A.map(methods, (method) =>
+      ? A.filterMap(
+          methods,
+          Filter.fromPredicateOption((method) =>
             O.map(S.decodeUnknownOption(Operation)(item[method]), (read) => ({
               method,
               operation: objectAt(item, method),

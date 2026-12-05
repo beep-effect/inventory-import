@@ -10,5 +10,5 @@
   "packages/kernel/src/SameOrigin.middleware.ts": 1,
   "packages/kernel/src/SessionLookup.port.ts": 1,
   "packages/kernel/src/Storage.errors.ts": 2,
-  "packages/kernel/src/Text.schema.ts": 3
+  "packages/kernel/src/Text.schema.ts": 2
 }

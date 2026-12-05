@@ -99,8 +99,9 @@ most of it is research.
   law is what this goal removes, not what it adds.
 - A trial's agent starts with a fresh clone and no memory of this repository: no session history, no memory folder.
   What it met is recorded as it happened, the failures too.
-- A change to `main`'s rule, a repository setting and a deploy of the GitHub stack are Benjamin's. So is each change
-  to a rule of a standard.
+- Benjamin decides changes to `main`'s rules and to the standards. Agents apply decided repository settings and
+  deploy the GitHub stack under the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md). Agents merge their own green pull requests under the
+  [standing merge decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-merge-through-the-gate-when-green.md).
 - Each step is its own branch from `main` and its own pull request.
 
 ## Acceptance

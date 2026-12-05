@@ -1,6 +1,7 @@
 import { expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -386,7 +387,7 @@ layer(App)("the API over HTTP", (it) => {
       // A schema description, a field description and a key description each reach the document.
       expect(document.text).toContain("An item as stored for one organization")
       expect(document.text).toContain("Data rows the pieces will carry in all")
-      expect(document.text).toContain("The file column's position, from 0, that fills the field; null for none")
+      expect(document.text).toContain("The file column's position, from 0; null for none, on purpose")
       expect(document.text).toContain("True when trying again may work: a busy or down provider, or a bad answer")
       // The session cookie is the one scheme, required wherever a 401 can come back, and the session answer is open.
       const spec = yield* S.decodeUnknownEffect(OpenApiDocument)(document.json)
@@ -430,17 +431,19 @@ layer(App)("the API over HTTP", (it) => {
         )
       ).toEqual([false, true])
       // Every `$ref` names a component the document has, under the name it was given.
-      const refs = A.getSomes(
-        A.map(A.fromIterable(Str.matchAll(/"\$ref":\s*"#\/components\/schemas\/([^"]+)"/g)(document.text)), (match) =>
-          A.get(match, 1)
-        )
+      const refs = A.filterMap(
+        A.fromIterable(Str.matchAll(/"\$ref":\s*"#\/components\/schemas\/([^"]+)"/g)(document.text)),
+        Filter.fromPredicateOption((match) => A.get(match, 1))
       )
       expect(A.isReadonlyArrayNonEmpty(refs)).toBe(true)
       expect(A.filter(refs, (name) => !R.has(spec.components.schemas, name))).toEqual([])
       expect(A.filter(R.keys(spec.components.schemas), Str.endsWith("Encoded"))).toEqual([])
       // Nor a numbered second copy of a schema, nor one named by its whole path: each shape is in the document once.
       expect(A.filter(R.keys(spec.components.schemas), (name) => /_\d+$/.test(name))).toEqual([])
-      expect(A.filter(R.keys(spec.components.schemas), Str.startsWith("_"))).toEqual([])
+      expect(
+        A.filter(R.keys(spec.components.schemas), Str.startsWith("_")),
+        "Keep private schema names out of OpenAPI. For a new scalar on ItemEdit, apply its checks to the unnamed wire schema as ItemEdit does for name."
+      ).toEqual([])
       expect(
         (yield* send({ method: "GET", body: O.none(), actingAs: O.none(), headers: {}, path: "/api/v1/docs" })).status
       ).toBe(404)

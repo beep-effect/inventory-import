@@ -7,13 +7,13 @@
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Struct from "effect/Struct"
-import * as SqlClient from "effect/sql/SqlClient"
 
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { Stocking, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 
+import { item } from "../Item.table.ts"
 import { $I } from "./identity.ts"
 import { stockingColumns, stockingToColumns } from "./stockingColumns.ts"
 
@@ -109,7 +109,30 @@ export declare namespace StoredItemFromRow {
   export type Encoded = ItemRow.Encoded
 }
 
-/** The columns of `item` that `ItemRow` reads, in one place for every query that answers items. */
-export const itemColumns = (sql: SqlClient.SqlClient) =>
-  sql`id, sku, name, description, category, uom, unitCost, quantityOnHand, reorderPoint, isActive, lotTracked, tags,
-    firstReceivedOn, discontinuedOn, dimensions, vendors, createdAt, createdBy, revision`
+/**
+ * The columns of `item` that `ItemRow` reads, as a Drizzle selection keyed by their stored names, so a select or a
+ * RETURNING built with Drizzle answers each under the name `ItemRow` decodes.
+ *
+ * @category constants
+ */
+export const itemSelection = {
+  id: item.id,
+  sku: item.sku,
+  name: item.name,
+  description: item.description,
+  category: item.category,
+  uom: item.uom,
+  unitCost: item.unitCost,
+  quantityOnHand: item.quantityOnHand,
+  reorderPoint: item.reorderPoint,
+  isActive: item.isActive,
+  lotTracked: item.lotTracked,
+  tags: item.tags,
+  firstReceivedOn: item.firstReceivedOn,
+  discontinuedOn: item.discontinuedOn,
+  dimensions: item.dimensions,
+  vendors: item.vendors,
+  createdAt: item.createdAt,
+  createdBy: item.createdBy,
+  revision: item.revision
+}

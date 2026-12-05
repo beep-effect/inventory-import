@@ -18,6 +18,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -169,7 +170,10 @@ const readOf = (
         })
       })
     }
-    const handed = A.flatMap(specifiers, (one) => O.toArray(writtenAt(one, "local")))
+    const handed = A.filterMap(
+      specifiers,
+      Filter.fromPredicateOption((one) => writtenAt(one, "local"))
+    )
     return statement.type === "ExportNamedDeclaration" && A.isReadonlyArrayNonEmpty(handed)
       ? O.some({ from, typeOnly, read: ModuleRead.cases.HandedOn.make({ names: handed }) })
       : O.none()
@@ -189,8 +193,11 @@ export const readModuleImports = (input: {
   if (A.isReadonlyArrayNonEmpty(parsed.errors) || !isNode(parsed.program)) return O.none()
   const line = linesOf(input.source)
   return O.some(
-    A.flatMap(nodes(parsed.program["body"]), (statement) =>
-      O.toArray(O.map(readOf(statement), (found) => ModuleImport.make({ ...found, line: line(statement.start) })))
+    A.filterMap(
+      nodes(parsed.program["body"]),
+      Filter.fromPredicateOption((statement) =>
+        O.map(readOf(statement), (found) => ModuleImport.make({ ...found, line: line(statement.start) }))
+      )
     )
   )
 }

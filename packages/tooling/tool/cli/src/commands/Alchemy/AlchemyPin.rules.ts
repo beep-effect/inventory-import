@@ -12,6 +12,7 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -390,7 +391,7 @@ export const size = (count: number): string =>
 export const section = (pin: Pin): string =>
   `${A.join(
     [
-      `The commit is \`${pin.commit}\` of the library's \`main\`, pinned on ${pin.pinnedOn}: ${pin.packages.length} packages, ${size(A.reduce(pin.packages, 0, (sum, p) => sum + p.bytes))} as files.`,
+      `The commit is \`${pin.commit}\` of the library's \`main\`, pinned on ${DateTime.formatIsoDateUtc(pin.pinnedOn)}: ${pin.packages.length} packages, ${size(A.reduce(pin.packages, 0, (sum, p) => sum + p.bytes))} as files.`,
       "",
       "| Package | Version | Licence | Size | Sibling addresses replaced |",
       "| --- | --- | --- | ---: | ---: |",

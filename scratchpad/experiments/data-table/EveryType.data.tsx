@@ -1,0 +1,293 @@
+/**
+ * The "Every type" tab's table: a row with one field of each of the thirteen data types, derived through
+ * `Metadata.fromSchema` (Byte, Short and Float through value types, as no schema of their own names them), and 40
+ * generated rows, most fields blank on some rows. It shows each type's cell, quick filter and filter menu operators
+ * in the same frame as the items table.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
+import { itemsAround } from "./DataTable.data.tsx"
+import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
+import { Day } from "./core/Value/Value.model.ts"
+import { Affix, PropertyOrConstant } from "./core/ValueFormat/index.ts"
+import { $I } from "./internal/identity.ts"
+import { floorKit } from "./kit/ExperimentKit.data.ts"
+import { FlagWords, FormatParameters } from "./table/FormatChoice.ts"
+import { Kit } from "./table/Kit.ts"
+import { Metadata } from "./table/Metadata.ts"
+import type { CodeWords } from "./table/Order.rules.ts"
+import { codeWordsOf } from "./table/Order.rules.ts"
+import type { SearchColumn } from "./table/Search.rules.ts"
+import { searchColumnsOf } from "./table/Search.rules.ts"
+import { Table as DataTable } from "./table/Table.ts"
+import { ColumnLayout } from "./table/TableView.ts"
+import { ValueType } from "./table/ValueType.ts"
+
+const ByteValue = S.Int.check(S.isBetween({ minimum: -128, maximum: 127 })).pipe(
+  $I.annotate("EveryTypeByte", { description: "A whole number from -128 to 127" })
+)
+const ShortValue = S.Int.check(S.isBetween({ minimum: -32768, maximum: 32767 })).pipe(
+  $I.annotate("EveryTypeShort", { description: "A whole number from -32768 to 32767" })
+)
+const FloatValue = S.Finite.pipe($I.annotate("EveryTypeFloat", { description: "A number held in single precision" }))
+
+/**
+ * The Struct column's value: a width and its unit.
+ *
+ * @category data
+ */
+export class Size extends S.Opaque<Size, { readonly brand: unique symbol }>()(
+  S.Struct({
+    width: S.Finite.pipe(S.annotateKey({ description: "How wide, in the unit" })),
+    unit: S.String.pipe(S.annotateKey({ description: "The unit it is measured in" }))
+  }).pipe($I.annotate("EveryTypeSize", { description: "A width and its unit" }))
+) {}
+
+/**
+ * Companion namespace for {@link Size}.
+ *
+ * @category type-level
+ */
+export declare namespace Size {
+  /**
+   * Encoded form of {@link Size}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly width: number
+    readonly unit: string
+  }
+}
+
+/**
+ * The row: one field of each data type, every field but the key, the name and the tags blank on some rows.
+ *
+ * @category data
+ */
+export class EveryTypeRow extends S.Opaque<EveryTypeRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.pipe(S.annotateKey({ description: "The row's key" })),
+    name: S.String.pipe(S.annotateKey({ description: "A String" })),
+    flag: S.Boolean.pipe(S.annotateKey({ description: "A Boolean" }), S.OptionFromOptionalKey),
+    byte: ByteValue.pipe(S.annotateKey({ description: "A Byte" }), S.OptionFromOptionalKey),
+    short: ShortValue.pipe(S.annotateKey({ description: "A Short" }), S.OptionFromOptionalKey),
+    integer: S.Int.pipe(S.annotateKey({ description: "An Integer" }), S.OptionFromOptionalKey),
+    long: S.BigInt.pipe(S.annotateKey({ description: "A Long" }), S.OptionFromOptionalKey),
+    float: FloatValue.pipe(S.annotateKey({ description: "A Float" }), S.OptionFromOptionalKey),
+    double: S.Finite.pipe(S.annotateKey({ description: "A Double" }), S.OptionFromOptionalKey),
+    decimal: S.BigDecimal.pipe(S.annotateKey({ description: "A Decimal" }), S.OptionFromOptionalKey),
+    day: Day.pipe(S.annotateKey({ description: "A Date" }), S.OptionFromOptionalKey),
+    instant: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "A Timestamp" }), S.OptionFromOptionalKey),
+    tags: S.Array(S.String).pipe(S.annotateKey({ description: "An Array" })),
+    size: Size.pipe(S.annotateKey({ description: "A Struct" }), S.OptionFromOptionalKey)
+  }).pipe($I.annotate("EveryTypeRow", { description: "A row with one field of each data type" }))
+) {}
+
+/**
+ * Companion namespace for {@link EveryTypeRow}.
+ *
+ * @category type-level
+ */
+export declare namespace EveryTypeRow {
+  /**
+   * Encoded form of {@link EveryTypeRow}: each blank field left out, the Date and Timestamp as text.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly name: string
+    readonly flag?: boolean
+    readonly byte?: number
+    readonly short?: number
+    readonly integer?: number
+    readonly long?: bigint
+    readonly float?: number
+    readonly double?: number
+    readonly decimal?: BigDecimal.BigDecimal
+    readonly day?: string
+    readonly instant?: string
+    readonly tags: ReadonlyArray<string>
+    readonly size?: Size.Encoded
+  }
+}
+
+/**
+ * The floor made to know the three data types no schema names.
+ *
+ * @category data
+ */
+export const everyTypeKit = Kit.byValueType(floorKit, [
+  Kit.valueType(ValueType.of(ByteValue, { dataType: "Byte" })),
+  Kit.valueType(ValueType.of(ShortValue, { dataType: "Short" })),
+  Kit.valueType(ValueType.of(FloatValue, { dataType: "Float" }))
+])
+
+const tagPool = ["fragile", "heavy", "hazmat", "cold"] as const
+const units = ["mm", "cm", "in"] as const
+
+// Row `at`, generated: each field blank on its own rhythm, so every column has blanks on different rows.
+const generated = (at: number): EveryTypeRow.Encoded => {
+  const blank = (every: number) => at % every === every - 1
+  const two = (n: number) => `${n < 10 ? "0" : ""}${n}`
+  return {
+    id: `row-${at + 1}`,
+    name: blank(13) ? "" : `Sample ${at + 1}`,
+    ...(blank(5) ? {} : { flag: at % 3 === 0 }),
+    ...(blank(6) ? {} : { byte: ((at * 37) % 256) - 128 }),
+    ...(blank(7) ? {} : { short: ((at * 2711) % 65536) - 32768 }),
+    ...(blank(4) ? {} : { integer: at * 125 - 900 }),
+    ...(blank(8) ? {} : { long: BigInt(at) * 1_000_000_007n }),
+    ...(blank(9) ? {} : { float: Math.fround(at * 1.1) }),
+    ...(blank(10) ? {} : { double: Math.round((at / 7) * 1e6) / 1e6 }),
+    ...(blank(11) ? {} : { decimal: BigDecimal.fromStringUnsafe(`${at * 3}.${two((at * 17) % 100)}5`) }),
+    ...(blank(6) ? {} : { day: `2024-${two((at % 12) + 1)}-${two((at % 28) + 1)}` }),
+    ...(blank(7) ? {} : { instant: `2024-${two((at % 12) + 1)}-${two((at % 27) + 1)}T${two(at % 24)}:30:00.000Z` }),
+    tags: A.filter(tagPool, (_, index) => (at >> index) % 2 === 1),
+    ...(blank(5) ? {} : { size: { width: (at % 9) * 2.5 + 1, unit: units[at % 3] ?? "mm" } })
+  }
+}
+
+/**
+ * The 40 rows, read through the row's schema, so each value is of its type.
+ *
+ * @category data
+ */
+export const everyTypeRows: Result.Result<ReadonlyArray<EveryTypeRow>, S.SchemaError> = S.decodeResult(S.Array(EveryTypeRow))(
+  A.makeBy(40, generated)
+)
+
+/**
+ * The row as metadata, through the schema adapter: the id the key, the name the title.
+ *
+ * @category data
+ */
+export const everyTypeMetadata = Metadata.fromSchema(EveryTypeRow, everyTypeKit.valueTypes, {
+  primaryKey: "id",
+  titleProperty: "name"
+})
+
+const constant = (value: string) => O.some(PropertyOrConstant.cases.Constant.make({ value }))
+
+// Every parametric rule each column's policy row admits, declared on it, so each type reaches all its formats (decision
+// thirteen-types-every-format-and-metric): a yes or no's words; on every number a currency, a custom and a standard
+// unit, an affix and a duration, and on the four whole types labels too (labels key whole numbers only); on days and
+// instants a pattern, and on instants a zone.
+const numberParameters = {
+  currency: constant("EUR"),
+  unit: constant("pcs"),
+  standardUnit: constant("kilogram"),
+  affix: O.some(Affix.make({ prefix: constant("#") })),
+  duration: O.some("Milliseconds" as const)
+}
+const wholeParameters = FormatParameters.make({
+  ...numberParameters,
+  labels: O.some({ "-128": "Lowest", "0": "Zero", "127": "Highest", "-91": "Low" })
+})
+const fractionalParameters = FormatParameters.make(numberParameters)
+
+const everyTypeFormats = {
+  flag: FormatParameters.make({ flagWords: O.some(FlagWords.make({ valueIfTrue: "On", valueIfFalse: "Off" })) }),
+  byte: wholeParameters,
+  short: wholeParameters,
+  integer: wholeParameters,
+  long: wholeParameters,
+  float: fractionalParameters,
+  double: fractionalParameters,
+  decimal: fractionalParameters,
+  day: FormatParameters.make({ patterns: ["dd/MM/yyyy"] }),
+  instant: FormatParameters.make({ patterns: ["yyyy-MM-dd HH:mm"], zone: constant("Asia/Tokyo") })
+}
+
+/**
+ * The table: every field but the key, each headed by its data type.
+ *
+ * @category data
+ */
+export const everyTypeTable = Result.map(everyTypeMetadata, (metadata) =>
+  DataTable.of(metadata, everyTypeKit)
+    .columns(
+      "name",
+      "flag",
+      "byte",
+      "short",
+      "integer",
+      "long",
+      "float",
+      "double",
+      "decimal",
+      "day",
+      "instant",
+      "tags",
+      "size"
+    )
+    .column("name", { label: "String" })
+    .column("flag", { label: "Boolean", formats: everyTypeFormats.flag })
+    .column("byte", { label: "Byte", formats: everyTypeFormats.byte })
+    .column("short", { label: "Short", formats: everyTypeFormats.short })
+    .column("integer", { label: "Integer", formats: everyTypeFormats.integer })
+    .column("long", { label: "Long", formats: everyTypeFormats.long })
+    .column("float", { label: "Float", formats: everyTypeFormats.float })
+    .column("double", { label: "Double", formats: everyTypeFormats.double })
+    .column("decimal", { label: "Decimal", formats: everyTypeFormats.decimal })
+    .column("day", { label: "Date", formats: everyTypeFormats.day })
+    .column("instant", { label: "Timestamp", formats: everyTypeFormats.instant })
+    .column("tags", { label: "Array" })
+    .column("size", { label: "Struct" })
+)
+
+/**
+ * The table's columns at one width each, the String held at the start; none steps aside, so the frame scrolls
+ * sideways under the held column.
+ *
+ * @category data
+ */
+export const everyTypeLayout: A.NonEmptyReadonlyArray<ColumnLayout> = A.map(
+  ["name", "flag", "byte", "short", "integer", "long", "float", "double", "decimal", "day", "instant", "tags", "size"] as const,
+  (id) =>
+    ColumnLayout.make({
+      property: PropertyApiName.make(id),
+      width: O.some(id === "instant" ? 200 : id === "long" ? 170 : 140),
+      pin: id === "name" ? "Start" : "None"
+    })
+)
+
+/**
+ * What the table cannot use of the page beside its columns: the items table's.
+ *
+ * @category data
+ */
+export const everyTypeAround = itemsAround
+
+/**
+ * The columns the search box reads.
+ *
+ * @category data
+ */
+export const everyTypeSearch: ReadonlyArray<SearchColumn<EveryTypeRow>> = Result.match(everyTypeTable, {
+  onFailure: (): ReadonlyArray<SearchColumn<EveryTypeRow>> => [],
+  onSuccess: searchColumnsOf
+})
+
+/**
+ * The owner's words of each column of codes: none here.
+ *
+ * @category data
+ */
+export const everyTypeWords: ReadonlyArray<CodeWords> = Result.match(everyTypeTable, {
+  onFailure: (): ReadonlyArray<CodeWords> => [],
+  onSuccess: codeWordsOf
+})
+
+// The companion's Encoded is the schema's own: a change to either fails here.
+const encodedAgrees: [typeof EveryTypeRow.Encoded, EveryTypeRow.Encoded] extends [EveryTypeRow.Encoded, typeof EveryTypeRow.Encoded]
+  ? true
+  : never = true
+void encodedAgrees

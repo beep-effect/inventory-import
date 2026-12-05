@@ -9,6 +9,7 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
@@ -76,8 +77,9 @@ layer(NodeFileSystem.layer)("each table file", (it) => {
         const sqlName = Str.uncapitalize(Str.takeLeft(file, file.length - ".table.ts".length))
         expect(R.keys(exported)).toEqual([sqlName])
         expect(
-          A.getSomes(
-            A.map(R.toEntries(exported), ([key, value]) =>
+          A.filterMap(
+            R.toEntries(exported),
+            Filter.fromPredicateOption(([key, value]) =>
               is(value, SQLiteTableClass) ? O.some([key, getTableConfig(value).name]) : O.none()
             )
           )

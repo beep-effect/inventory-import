@@ -1,4 +1,10 @@
 # Project-scoped Codex settings. Codex reads this file only after the folder is trusted.
+# Private Witness reads use the machine's read credential and repo enrollment.
+[mcp_servers.agent-briefings]
+command = "bun"
+args = ["run", "beep", "agents", "mcp", "--repository", "beep-effect/inventory-import"]
+env_vars = ["AGENT_RECORD_READ"]
+
 # The shadcn MCP server, pinned and started through bunx from bun's cache (see docs/kit.md).
 [mcp_servers.shadcn]
 command = "bunx"

@@ -7,11 +7,11 @@
 
 import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
@@ -87,20 +87,19 @@ export function UploadStep(props: UploadStepProps) {
   const busy = UploadState.isBusy(state)
 
   // Keeps the file until the upload ends: arrived or cancelled, nothing is left to continue; a file that cannot be
-  // staged (its own problem) is not worth reading again; a save that failed (the network) can be continued.
+  // staged (its own problem) or a save the server refused for good is not worth sending again; a save that failed
+  // (the network, a server error) can be continued.
   const { keepFile, save, clear } = progress
   const send = (file: File) => {
     keepFile(file)
     save({
       step: "upload",
-      file: O.some(
-        StoredFile.make({
-          name: file.name,
-          size: ByteSize.bytes(file.size),
-          lastModified: DateTime.makeUnsafe(file.lastModified),
-          sheet: O.none()
-        })
-      ),
+      file: S.decodeOption(StoredFile)({
+        name: file.name,
+        size: file.size,
+        lastModified: file.lastModified,
+        sheet: null
+      }),
       review: O.none()
     })
     startOne({
@@ -112,6 +111,8 @@ export function UploadStep(props: UploadStepProps) {
           Arrived: () => clear(),
           Cancelled: () => clear(),
           Refused: () => clear(),
+          // Refused for good by the server: Continue would only be refused again.
+          Rejected: () => clear(),
           Failed: ({ step }) => {
             if (UploadFailureStep.is.Read(step)) clear()
           },

@@ -17,6 +17,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { CalendarDay } from "@beep/schema/LocalDate"
 
 import { $I } from "../../internal/identity.ts"
+import { CivilDay } from "../../internal/time.ts"
 
 /** Rejects unexpected keys before a struct can discard them during decoding. */
 export const closedFields = <const Fields extends S.Struct.Fields>(struct: S.Struct<Fields>) => {
@@ -55,7 +56,8 @@ export declare namespace DocumentText {
  *
  * @category schemas
  */
-export const DocumentDay = CalendarDay.pipe(
+export const DocumentDay = CivilDay.pipe(
+  S.annotateEncoded({ expected: "a day written YYYY-MM-DD" }),
   $I.annotate("DocumentDay", {
     description: "A day a frontmatter key gives, written YYYY-MM-DD",
     expected: "a day written YYYY-MM-DD"

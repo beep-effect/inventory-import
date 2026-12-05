@@ -212,8 +212,8 @@ export declare namespace ShortValue {
   export type Encoded = typeof ShortValue.Encoded
 }
 
-// PROVISIONAL P2: a safe integer held as a JavaScript number. The port's 32-bit range is dropped, so the table's
-// Integer is any whole number JavaScript holds exactly. A 32-bit or bigint answer changes this one constant.
+// The table's Integer is a safe integer held as a JavaScript number, any whole number from -(2^53 - 1) to 2^53 - 1,
+// not the port's 32-bit range, as explorations/data-table/decisions/2026-12-04-integer-is-a-safe-integer.md says.
 const IntegerRange = S.Int
 
 /**
@@ -465,7 +465,12 @@ const PlainDecimalText = S.String.check(
   )
 )
 
-const maximumDecimalScale = 4096
+/**
+ * The most decimals a decimal may carry and still be written out in full: the bound on a decimal's scale.
+ *
+ * @category constants
+ */
+export const maximumDecimalScale = 4096
 
 const BoundedDecimal = S.BigDecimal.check(
   S.makeFilter(
@@ -601,9 +606,8 @@ export declare namespace StringValue {
   export type Encoded = typeof StringValue.Encoded
 }
 
-// PROVISIONAL P1: the calendar day's brand is local to the experiment. `CalendarDay` (@beep/schema) is a plain
-// string, so a SKU could claim to be a date; the brand stops that. If the brand moves to @beep/schema, this constant
-// and the bridge in kit/CatalogValueTypes.data.ts go.
+// The calendar day's brand is the experiment's own and @beep/schema's plain-string `CalendarDay` is left unchanged
+// until graduation, as explorations/data-table/decisions/2026-12-04-the-day-brand-stays-local-until-graduation.md says.
 /**
  * A day on the calendar, written year-month-day: the repository's `CalendarDay` with a brand.
  *

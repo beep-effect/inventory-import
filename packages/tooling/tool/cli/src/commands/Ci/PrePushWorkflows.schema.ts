@@ -1,0 +1,187 @@
+/**
+ * The workflow files the pre-push plan (`prePushPlan`) was reviewed against, as schemas: a file of the
+ * workflows folder, the SHA-256 of its bytes, the fingerprint the review held, and how the folder can differ from
+ * the plan. The hook and `laws workflow-fingerprints` read the difference through one function, so they cannot
+ * disagree.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { $I } from "../../internal/identity.ts"
+
+/**
+ * A SHA-256 in lowercase hexadecimal
+ *
+ * **Details**
+ *
+ * Sixty-four digits, as the hook's digest writes them.
+ *
+ * @category models
+ */
+export const Sha256Hex = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
+  $I.annotate("Sha256Hex", { description: "A SHA-256 in lowercase hexadecimal" })
+)
+
+export type Sha256Hex = typeof Sha256Hex.Type
+export declare namespace Sha256Hex {
+  /**
+   * The value as it is written, encoded.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
+ * The name of a .yml or .yaml file in the workflows folder
+ *
+ * **Details**
+ *
+ * The name alone, with no folder of its own. A bare `.yml` is one too: the folder may hold it, and the hook reports it.
+ *
+ * @category models
+ */
+export const WorkflowFileName = S.String.check(S.isPattern(/^[^/]*\.ya?ml$/)).pipe(
+  $I.annotate("WorkflowFileName", { description: "The name of a .yml or .yaml file in the workflows folder" })
+)
+
+export type WorkflowFileName = typeof WorkflowFileName.Type
+export declare namespace WorkflowFileName {
+  /**
+   * The value as it is written, encoded.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
+ * A workflow file the pre-push plan was reviewed against
+ *
+ * **Details**
+ *
+ * The file and the fingerprint of its bytes when the plan was last reviewed against it.
+ *
+ * @category models
+ */
+export class WorkflowFingerprint extends S.Opaque<WorkflowFingerprint, { readonly brand: unique symbol }>()(
+  S.Struct({
+    file: WorkflowFileName.pipe(S.annotateKey({ description: "The file in the workflows folder" })),
+    sha256: Sha256Hex.pipe(S.annotateKey({ description: "Its bytes' SHA-256 when the plan was last reviewed" }))
+  }).pipe($I.annotate("WorkflowFingerprint", { description: "A workflow file the pre-push plan was reviewed against" }))
+) {}
+
+export declare namespace WorkflowFingerprint {
+  /**
+   * The value as it is written, encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly file: string
+    readonly sha256: string
+  }
+}
+
+/**
+ * A workflow file that differs from the pre-push plan
+ *
+ * **Details**
+ *
+ * Its bytes changed, the plan does not name it, or the plan names it and the folder does not hold it.
+ *
+ * @category models
+ */
+export const WorkflowDrift = S.TaggedUnion({
+  Changed: {
+    file: WorkflowFileName.pipe(S.annotateKey({ description: "The file in the workflows folder" })),
+    planned: Sha256Hex.pipe(S.annotateKey({ description: "The fingerprint the plan holds" })),
+    actual: Sha256Hex.pipe(S.annotateKey({ description: "The SHA-256 of the file's bytes now" }))
+  },
+  Unplanned: {
+    file: WorkflowFileName.pipe(S.annotateKey({ description: "A workflow file the plan does not name" }))
+  },
+  Missing: {
+    file: WorkflowFileName.pipe(S.annotateKey({ description: "A file the plan names and the folder does not hold" }))
+  }
+}).pipe($I.annotate("WorkflowDrift", { description: "A workflow file that differs from the pre-push plan" }))
+
+export type WorkflowDrift = typeof WorkflowDrift.Type
+export declare namespace WorkflowDrift {
+  /**
+   * The `Changed` case.
+   *
+   * @category models
+   */
+  export type Changed = Extract<WorkflowDrift, { readonly _tag: "Changed" }>
+  /**
+   * The `Changed` case, encoded.
+   *
+   * @category models
+   */
+  export namespace Changed {
+    /**
+     * The value as it is written, encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Changed"
+      readonly file: string
+      readonly planned: string
+      readonly actual: string
+    }
+  }
+  /**
+   * The `Unplanned` case.
+   *
+   * @category models
+   */
+  export type Unplanned = Extract<WorkflowDrift, { readonly _tag: "Unplanned" }>
+  /**
+   * The `Unplanned` case, encoded.
+   *
+   * @category models
+   */
+  export namespace Unplanned {
+    /**
+     * The value as it is written, encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Unplanned"
+      readonly file: string
+    }
+  }
+  /**
+   * The `Missing` case.
+   *
+   * @category models
+   */
+  export type Missing = Extract<WorkflowDrift, { readonly _tag: "Missing" }>
+  /**
+   * The `Missing` case, encoded.
+   *
+   * @category models
+   */
+  export namespace Missing {
+    /**
+     * The value as it is written, encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Missing"
+      readonly file: string
+    }
+  }
+  /**
+   * The value as it is written, encoded.
+   *
+   * @category models
+   */
+  export type Encoded = Changed.Encoded | Unplanned.Encoded | Missing.Encoded
+}

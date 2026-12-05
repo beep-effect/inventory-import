@@ -321,6 +321,14 @@ const play = Effect.fn("journey.twoReviewers.play")(function* (input: {
   const who = yield* signedIn({ dana, marcus, origin: input.origin })
   const { fresh, accepted } = yield* danaAccepts({ dana, file: input.file })
   const marcusBefore = yield* marcusSettles({ marcus, review: dana.url() })
+  // A saved model decision must leave Dana in the Category view she chose, including after Marcus's edit.
+  if (input.expect === "chosen") {
+    yield* Effect.tryPromise({
+      try: () =>
+        dana.getByRole("region", { name: /^Review two-reviewers\.csv: needs a decision, Category,/ }).waitFor(),
+      catch: threw
+    })
+  }
   // Dana undoes her group from the screen she has open, and both reload.
   yield* Effect.tryPromise({
     try: () => dana.getByRole("button", { name: "Undo: 2 fixes accepted" }).click(),

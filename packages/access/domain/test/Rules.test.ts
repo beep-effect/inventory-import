@@ -9,6 +9,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -40,8 +41,9 @@ describe("keepsAnAdmin", () => {
         AdminCandidate.make({ ...row, memberId: MemberId.make(`mem_${index}`) })
       )
       const members = A.prepend(others, target)
-      const after = A.getSomes(
-        A.map(members, (each) =>
+      const after = A.filterMap(
+        members,
+        Filter.fromPredicateOption((each) =>
           each.memberId === member ? O.map(next, (role) => AdminCandidate.make({ ...each, role })) : O.some(each)
         )
       )

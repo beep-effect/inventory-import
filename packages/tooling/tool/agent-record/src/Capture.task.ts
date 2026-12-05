@@ -12,6 +12,7 @@ import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
@@ -265,7 +266,10 @@ export const capture = Effect.fn("capture")(function* (input: {
     const failed = A.getFailures(results)
     const segments = A.flatMap(captured, (one) => one.segments)
     const redactions = A.flatMap(captured, (one) => one.redactions)
-    const entries = A.getSomes(A.map(captured, (one) => one.entry))
+    const entries = A.filterMap(
+      captured,
+      Filter.fromPredicateOption((one) => one.entry)
+    )
     const size = A.reduce(segments, 0, (total, segment) => total + Number(ByteSize.toBigInt(segment.size)))
     const coverage = A.match(failed, {
       onEmpty: () =>

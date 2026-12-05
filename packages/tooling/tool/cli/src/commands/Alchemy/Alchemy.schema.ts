@@ -18,6 +18,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
+import { CivilDay } from "../../internal/time.ts"
 
 const text = (description: string) => S.String.pipe(S.annotateKey({ description }))
 const count = (description: string) => S.Int.pipe(S.annotateKey({ description }))
@@ -67,7 +68,7 @@ export declare namespace PinnedPackage {
 export class Pin extends S.Class<Pin, { readonly brand: unique symbol }>($I.id("Pin"))(
   {
     commit: text("The library's commit, its first seven characters"),
-    pinnedOn: text("The day of the move, as YYYY-MM-DD"),
+    pinnedOn: CivilDay.pipe(S.annotateKey({ description: "The local calendar day of the move" })),
     packages: S.Array(PinnedPackage).pipe(S.annotateKey({ description: "Every file kept, by package name" }))
   },
   { description: "The commit the Alchemy packages are pinned to, and every file kept" }

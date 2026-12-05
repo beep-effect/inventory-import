@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -160,8 +161,9 @@ export const appliedCount = (stdout: string): number =>
     ? 0
     : A.length(
         A.dedupe(
-          A.getSomes(
-            A.map(Str.split("\n")(stdout), (line) =>
+          A.filterMap(
+            Str.split("\n")(stdout),
+            Filter.fromPredicateOption((line) =>
               Str.includes("✅")(line) ? O.map(A.get(Str.split("│")(line), 1), Str.trim) : O.none()
             )
           )

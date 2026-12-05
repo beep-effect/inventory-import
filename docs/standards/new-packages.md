@@ -18,6 +18,9 @@ test sits in that module's test folder (goals/create-package; the decisions are 
 [create-package names a new module package's first module](../../explorations/ideal-architecture/decisions/2026-11-30-create-package-names-a-new-module-packages-first-module.md)
 and [a new module's first file is its data file](../../explorations/ideal-architecture/decisions/2026-11-30-a-new-modules-first-file-is-its-data-file.md)).
 
+In a fresh clone, run `bun install --frozen-lockfile` from the repository root before the first
+`bun run beep create-package` invocation. The dry run also loads the repository CLI and needs its dependencies.
+
 ## Which package it makes
 
 | Family | Command | Package | Folder |
