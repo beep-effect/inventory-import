@@ -36,8 +36,8 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 | Have I Been Pwned | access-host | A breached password is refused wherever a password is set | Test per password-setting route added here; the live prefix test still passes | Credited for sign-up and change. New routes open |
 | Two Factor | access-host, access-web | A person enrols an authenticator, is challenged at sign-in and recovers with a single-use code | Hosted browser: enrol, challenge, recovery code used twice is refused, trusted device revoked | Open |
 | Username | access-host, access-web | A person signs in with a username in place of an address | Hosted browser: sign-in; a normalised collision is refused in the app's words | Open |
-| Phone Number | access-host, access-web, infra | A person verifies a number and uses it as decided | Hosted: a provider test number receives a code; an expired code and a recycled number are refused | Open, waits on the SMS decision |
-| Passkey | access-host, access-web | A person adds a passkey and signs in with it | Hosted browser with a virtual authenticator: enrol, sign in, remove; a preview origin is refused | Open, waits on the relying-party decision |
+| Phone Number | access-host, access-web, infra | A person verifies a number and uses it as decided | Hosted: a provider test number receives a code; an expired code and a recycled number are refused | Moved out: [decision](../../decisions/2026-12-05-phone-number-is-out-of-the-better-auth-goal.md) |
+| Passkey | access-host, access-web | A person adds a passkey and signs in with it | Hosted browser with a virtual authenticator: enrol, sign in, remove; a preview origin is refused | Open |
 | Google sign-in | access-host, access-web, infra | A person signs in with Google into their existing membership | Hosted: the real provider callback; an address with no approved account is refused | Open |
 | Microsoft sign-in | access-host, access-web, infra | A person signs in with Microsoft into their existing membership | Hosted: the real provider callback; a changed address keeps the same person | Open |
 | Google One Tap | access-host, access-web | The Google prompt signs a returning person in | Hosted browser: prompt and ordinary Google sign-in reach the same user; a dismissed prompt leaves the form | Open, after Google sign-in |
@@ -54,7 +54,7 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 | Teams | access-domain, access-host, access-web | An admin groups members into teams | Hosted: create, add, remove; a member of another organization is refused | Open |
 | Team Permissions | access-domain, access-host | Team create, update and delete follow the organization role | Test per role, and hosted for one refusal | Open |
 | Dynamic Access Control | access-domain, access-host, access-web | An admin defines a role beyond the three | Hosted: grant, use, revoke; the same person in another organization is unaffected | Open |
-| Admin | access-host, access-web | A named operator administers accounts across organizations | Hosted: an organization admin is refused; an impersonation is recorded | Open, waits on the operator decision |
+| Admin | access-host, access-web | A named operator administers accounts across organizations | Hosted: an organization admin is refused; an impersonation is recorded | Open |
 | SSO with OIDC | access-host, access-web, infra | A member signs in through their organization's identity provider | Hosted: a real provider callback into the right organization | Open |
 | SSO with SAML | access-host, infra | The same through a SAML assertion | Hosted: service-provider flow, a replayed assertion refused | Open |
 | Domain verification | access-host, access-web | A connection is used only once its domain is proved | Hosted: a pending domain is refused, a TXT record admits it | Open |
@@ -70,8 +70,8 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 | MCP | catalog, access-host | A registered read-only client lists one consenting member's organization's items | Hosted: list; revoking consent and removing the member each end access | Open |
 | Device Authorization | access-host, access-web | A command line obtains a scoped grant from an approved code | Hosted: approve, deny, expired code, second use | Open, after MCP |
 | CIMD | access-host, infra | A client is admitted from its metadata document | Hosted: a valid document; a private address and a redirect are refused | Open, waits on the transport design |
-| API Key | access-host, access-web | An organization issues a key bound to named actions | Hosted: a read, a rotated key refused, another organization refused | Open, waits on the machine-owner decision |
-| Agent Auth | access-host, access-web | An approved agent acts within named capabilities | Hosted: grant, execute, expire, revoke | Open, waits on the machine-owner decision |
+| API Key | access-host, access-web | An organization or a member issues a key bound to named actions | Hosted: a read, a rotated key refused, another organization refused | Open |
+| Agent Auth | access-host, access-web | An approved agent acts within named capabilities | Hosted: grant, execute, expire, revoke | Open |
 | One-Time Token | access-host | A session is handed to one named destination once | Test: two racing redemptions yield one; hosted: an expired token is refused | Open |
 
 ### Developer and commercial integrations
@@ -80,8 +80,8 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 | --- | --- | --- | --- | --- |
 | Better Auth OpenAPI | app server | The bundled Scalar page offers "Inventory API" and "Authentication" | Browser: each source selected and one harmless request sent to its own base; production keeps the page closed | Open |
 | Test Utils | access-host test construction | Tests build users and sessions through the plugin | The build refuses the plugin in a Worker bundle | Open |
-| Stripe | usage, access-host, infra | An organization subscribes in Stripe's test mode | Hosted: checkout, a signed webhook, the duplicate ignored, another organization refused | Open, waits on the billing decision |
-| Dub | access-host, infra | The agreed event reaches Dub with the agreed fields | Hosted: one test event and its payload read back | Open, waits on the attribution decision |
+| Stripe | usage, access-host, infra | An organization subscribes in Stripe's test mode | Hosted: checkout, a signed webhook, the duplicate ignored, another organization refused | Open |
+| Dub | access-host, infra | The agreed event reaches Dub with the agreed fields | Hosted: one test event and its payload read back | Open |
 
 ## Non-goals
 
@@ -96,15 +96,13 @@ A production cutover of the authentication store, new spend, a DNS record of a l
 - **Hosted CI is the check** while the workstation's compute limit holds. A screen nobody saw is written as "not seen on screen".
 - Each pull request of this goal names `goals/better-auth-plugins`.
 
+## Moved out by Benjamin
+
+- **Phone Number.** [Out of this goal](../../decisions/2026-12-05-phone-number-is-out-of-the-better-auth-goal.md); it comes back with an SMS provider and a budget.
+
 ## Open, Benjamin's
 
-Each is asked by dialog before the step it blocks, and recorded in the [packet's decisions](../../explorations/better-auth/decisions/) or the root `decisions/`.
-
-- The passkey relying-party identifier.
-- The SMS provider, its countries and whether a number is an identity or a recovery channel.
-- Who is an operator, and whether impersonation exists.
-- Who owns a machine credential, for API keys and agents.
-- Billing ownership and entitlements, and which fields may leave for Dub.
+Nothing is open on 2026-12-05. A question that a slice raises is asked by dialog and recorded in the [packet's decisions](../../explorations/better-auth/decisions/) or the root `decisions/`.
 
 ## Acceptance
 
@@ -129,3 +127,8 @@ Each is asked by dialog before the step it blocks, and recorded in the [packet's
 - [Google and Microsoft open a verified account only](../../decisions/2026-12-05-google-and-microsoft-open-a-verified-account-only.md).
 - [A lost second factor is recovery codes, then an operator](../../decisions/2026-12-05-a-lost-second-factor-is-recovery-codes-then-an-operator.md).
 - [A team is a group, and a defined role sits under the three](../../decisions/2026-12-05-a-team-is-a-group-and-a-defined-role-sits-under-the-three.md).
+- [Operators are a named list and may sign in as a person](../../decisions/2026-12-05-operators-are-a-named-list-and-may-sign-in-as-a-person.md).
+- [A machine credential is the organization's or a person's](../../decisions/2026-12-05-a-machine-credential-is-the-organizations-or-a-persons.md).
+- [The organization subscribes and no feature is gated](../../decisions/2026-12-05-the-organization-subscribes-and-no-feature-is-gated.md).
+- [Dub receives its click id and the user id only](../../decisions/2026-12-05-dub-receives-its-click-id-and-the-user-id-only.md).
+- [A passkey is bound to its stage's exact host](../../explorations/better-auth/decisions/2026-12-05-a-passkey-is-bound-to-its-stages-exact-host.md).
