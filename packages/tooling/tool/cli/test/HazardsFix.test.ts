@@ -1,7 +1,7 @@
 /**
  * The safe fix of `hazards`: each spelling of the word `hazard` it writes again, to its exact text, at its fixed point
- * and with the law silent after; each shape it leaves, unchanged and still refused; a comment beside the place kept;
- * several places in one file; a file the law does not read; and the fix run through `SafeFixes` with the laws the
+ * and with the law silent after; each shape it leaves, unchanged and still refused; a place in a file of CRLF line ends
+ * and one after text outside ASCII; a comment beside the place kept; several places in one file; a file the law does not read; and the fix run through `SafeFixes` with the laws the
  * registry lists.
  *
  * @packageDocumentation
@@ -74,6 +74,24 @@ describe("the hazards fix", () => {
   ])("leaves %s, still refused", (_, source) => {
     expect(fixedText(source)).toBe(source)
     expect(A.length(refused(source))).toBe(1)
+  })
+
+  it("writes a place in a file of CRLF line ends, and keeps them", () => {
+    const crlf = (lines: string): string => `export const f = () => {\r\n${lines}\r\n  return 1\r\n}\r\n`
+    const source = crlf("  // HAZARD - the cache is shared")
+    expect(A.length(refused(source))).toBe(1)
+    expect(fixedText(source)).toBe(crlf("  // hazard: the cache is shared"))
+    expect(refused(fixedText(source))).toEqual([])
+    expectFixedPoint(hazardsSpec, source)
+  })
+
+  it("writes a place after text outside ASCII, at the place itself", () => {
+    const named = `  const name = "Zo${String.fromCodePoint(0xeb)} ${String.fromCodePoint(0x1f6a7)}"\n`
+    const source = inBody(`${named}  // HAZARD - the cache is shared`)
+    expect(A.length(refused(source))).toBe(1)
+    expect(fixedText(source)).toBe(inBody(`${named}  // hazard: the cache is shared`))
+    expect(refused(fixedText(source))).toEqual([])
+    expectFixedPoint(hazardsSpec, source)
   })
 
   it("keeps a comment beside the place: a block before it on its line and a line above it", () => {
