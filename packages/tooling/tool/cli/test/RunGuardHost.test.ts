@@ -114,7 +114,7 @@ const awaitDeath = (input: {
     timeout: input.timeout ?? "10 seconds",
     read: Effect.gen(function* () {
       const stat = yield* input.table.stat(input.identity.pid)
-      const gone = O.isNone(stat) && (yield* input.table.gone(input.identity.pid))
+      const gone = O.isNone(stat) ? yield* input.table.gone(input.identity.pid) : false
       const state = identityStateOf({ identity: input.identity, stat, gone })
       return state === "Dead" ? O.some(state) : O.none()
     })
@@ -150,7 +150,7 @@ it.live.runIf(Process.platform === "linux")(
         const repo = yield* Repo
         const fs = yield* FileSystem.FileSystem
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-        const table = Context.get(yield* Layer.build(ProcessTable.layer), ProcessTable)
+        const table = yield* Layer.build(ProcessTable.layer).pipe(Effect.map(Context.get(ProcessTable)))
         const hostPath = yield* Config.String("PATH")
         const reported = (name: string) =>
           fs.readFileString(repo.join(repo.root, name)).pipe(
@@ -166,9 +166,10 @@ it.live.runIf(Process.platform === "linux")(
             stderr: "ignore"
           })
         )
-        const sentinel = ProcessIdentity.of(
-          yield* awaitEvidence({ name: "unrelated sentinel", read: table.stat(sentinelHandle.pid) })
-        )
+        const sentinel = yield* awaitEvidence({
+          name: "unrelated sentinel",
+          read: table.stat(sentinelHandle.pid)
+        }).pipe(Effect.map(ProcessIdentity.of))
         const launcherHandle = yield* spawner.spawn(
           ChildProcess.make("bun", ["run", "beep", "check", "run", "--", "python3", "-c", workload, repo.root], {
             cwd: repo.root,
@@ -188,9 +189,10 @@ it.live.runIf(Process.platform === "linux")(
           })
         )
         yield* Effect.addFinalizer(() => fs.writeFileString(repo.join(repo.root, "cleanup"), "").pipe(Effect.ignore))
-        const launcher = ProcessIdentity.of(
-          yield* awaitEvidence({ name: "Bun launcher", read: table.stat(launcherHandle.pid) })
-        )
+        const launcher = yield* awaitEvidence({
+          name: "Bun launcher",
+          read: table.stat(launcherHandle.pid)
+        }).pipe(Effect.map(ProcessIdentity.of))
         const work = yield* awaitEvidence({ name: "workload report", read: reported("work") })
         const workIdentity = ProcessIdentity.of(work)
         const leader = yield* awaitEvidence({ name: "group leader", read: table.stat(work.group) })
@@ -216,7 +218,8 @@ it.live.runIf(Process.platform === "linux")(
           )
         )
 
-        assertTrue(yield* signal({ table, identity: supervisor, signal: "SIGSTOP" }))
+        const paused = yield* signal({ table, identity: supervisor, signal: "SIGSTOP" })
+        assertTrue(paused)
         yield* awaitEvidence({ name: "stopped group leader", read: stopped })
         yield* fs.writeFileString(repo.join(repo.root, "fork"), "")
         const tool = yield* awaitEvidence({ name: "intermediate tool report", read: reported("tool") })
@@ -239,20 +242,28 @@ it.live.runIf(Process.platform === "linux")(
             )
         })
         expect(reparented.group).toBe(leader.pid)
-        assertTrue(O.isSome(yield* stopped))
-        assertTrue(yield* living({ table, identity: sentinel }))
-        assertTrue(yield* living({ table, identity: workIdentity }))
-        assertTrue(yield* living({ table, identity: orphanIdentity }))
+        const stillStopped = yield* stopped
+        assertTrue(O.isSome(stillStopped))
+        yield* Effect.forEach(
+          [sentinel, workIdentity, orphanIdentity],
+          (identity) => living({ table, identity }).pipe(Effect.map(assertTrue)),
+          { discard: true }
+        )
 
-        assertTrue(yield* signal({ table, identity: launcher, signal: "SIGKILL" }))
+        const killedLauncher = yield* signal({ table, identity: launcher, signal: "SIGKILL" })
+        assertTrue(killedLauncher)
         yield* awaitDeath({ table, identity: launcher, name: "outer launcher" })
-        assertTrue(yield* living({ table, identity: cliIdentity }))
-        assertTrue(yield* living({ table, identity: workIdentity }))
-        assertTrue(yield* living({ table, identity: orphanIdentity }))
-        assertTrue(yield* signal({ table, identity: supervisor, signal: "SIGCONT" }))
+        yield* Effect.forEach(
+          [cliIdentity, workIdentity, orphanIdentity],
+          (identity) => living({ table, identity }).pipe(Effect.map(assertTrue)),
+          { discard: true }
+        )
+        const resumed = yield* signal({ table, identity: supervisor, signal: "SIGCONT" })
+        assertTrue(resumed)
         yield* awaitDeath({ table, identity: orphanIdentity, name: "orphan", timeout: "60 seconds" })
         yield* awaitDeath({ table, identity: workIdentity, name: "main workload" })
-        assertTrue(yield* living({ table, identity: sentinel }))
+        const sentinelSurvived = yield* living({ table, identity: sentinel })
+        assertTrue(sentinelSurvived)
       })
     ),
   { timeout: 120_000 }
