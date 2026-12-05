@@ -1,4 +1,4 @@
-name: Measure the review toolbar and its parent on both revisions
+name: Measure coverage from rendering the review region
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [6d12c2f6e209205bf88a8db1a50cdf6721274345, 963a0481bddaf104504e8f99bb434dca1b8f3103]
+        source: [28642bbd6e9814324a4f6775cad1377e97b50bc7]
     steps:
       - uses: actions/checkout@v4
         with:
