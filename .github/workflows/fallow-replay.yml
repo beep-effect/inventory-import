@@ -1,4 +1,4 @@
-name: Verify the remaining failure-law object property clone
+name: Compare generated-page staging with corrected repository fixtures
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [e2633d70301eea9b5ee7968fe37e23686844aab7]
+        source: [2532f28ea5ccf366fc3edd85b3cd69b185999843, e883e4701406dd171955961e1748fa228f6bed0b]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,16 +27,14 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
-      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
       - working-directory: packages/tooling/tool/cli
-        run: bun run test test/Failures.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Laws/internal/failuresCode.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
+        run: bun run test test/Conflicts.test.ts test/RegeneratePages.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Conflicts/Regenerate.task.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
       - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: laws-${{ matrix.source }}
+          name: generated-pages-${{ matrix.source }}
           path: |
-            ${{ runner.temp }}/dupes.json
             ${{ runner.temp }}/health.json
             ${{ runner.temp }}/laws/coverage-final.json
