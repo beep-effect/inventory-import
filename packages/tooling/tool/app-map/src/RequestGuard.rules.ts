@@ -89,9 +89,56 @@ const allowedOrigin = (ctx: RequestContext): boolean => reachable(ctx) && A.cont
  * @category predicates
  */
 export const signingInAt: {
-  /** Data-last. Whether this request is a sign-in step of the target it is given. */
+  /**
+   * Data-last: the request and its URL first, for a pipe over targets.
+   *
+   * **Example** (Checking a sign-in step in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { signingInAt } from "./RequestGuard.rules.ts"
+   *
+   * const capture = {
+   *   session: {
+   *     startUrl: "https://app.test/",
+   *     landingUrl: "https://app.test/home",
+   *     signedInSelector: "main",
+   *     landingSurface: "Home",
+   *     signInHosts: ["auth.test"]
+   *   },
+   *   denyRoutes: [],
+   *   denyDialogs: [],
+   *   maskFields: []
+   * }
+   * pipe({ capture }, signingInAt({ signingIn: true }, new URL("https://auth.test/login")))
+   * // => true
+   * ```
+   */
   (req: Pick<GuardRequest, "signingIn">, url: URL): (target: Pick<Target, "capture">) => boolean
-  /** Data-first. Whether this request is a sign-in step of the target. */
+  /**
+   * Data-first: the target, the request and its URL.
+   *
+   * **Example** (Refusing the sign-in allowance after landing)
+   *
+   * ```ts
+   * import { signingInAt } from "./RequestGuard.rules.ts"
+   *
+   * const capture = {
+   *   session: {
+   *     startUrl: "https://app.test/",
+   *     landingUrl: "https://app.test/home",
+   *     signedInSelector: "main",
+   *     landingSurface: "Home",
+   *     signInHosts: ["auth.test"]
+   *   },
+   *   denyRoutes: [],
+   *   denyDialogs: [],
+   *   maskFields: []
+   * }
+   * signingInAt({ capture }, { signingIn: false }, new URL("https://auth.test/login"))
+   * // => false
+   * ```
+   */
   (target: Pick<Target, "capture">, req: Pick<GuardRequest, "signingIn">, url: URL): boolean
 } = dual(
   3,
@@ -221,9 +268,32 @@ const decide = (ctx: RequestContext): Decision => {
  * @category predicates
  */
 export const countsAgainstBudget: {
-  /** Data-last. Whether the request at this URL spends the budget of the target it is given. */
+  /**
+   * Data-last: the URL first, for a pipe over targets.
+   *
+   * **Example** (Counting an API path in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { countsAgainstBudget } from "./RequestGuard.rules.ts"
+   *
+   * pipe({ apiHost: "app.test", apiPaths: ["/api/"] }, countsAgainstBudget(new URL("https://app.test/api/items")))
+   * // => true
+   * ```
+   */
   (url: URL): (target: Pick<Target, "apiHost" | "apiPaths">) => boolean
-  /** Data-first. Whether the request at this URL spends the target's budget. */
+  /**
+   * Data-first: the target and the URL.
+   *
+   * **Example** (Leaving a script on the API host uncounted)
+   *
+   * ```ts
+   * import { countsAgainstBudget } from "./RequestGuard.rules.ts"
+   *
+   * countsAgainstBudget({ apiHost: "app.test", apiPaths: ["/api/"] }, new URL("https://app.test/assets/index.js"))
+   * // => false
+   * ```
+   */
   (target: Pick<Target, "apiHost" | "apiPaths">, url: URL): boolean
 } = dual(
   2,

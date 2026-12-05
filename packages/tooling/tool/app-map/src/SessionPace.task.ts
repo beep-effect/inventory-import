@@ -20,8 +20,38 @@ const minute = 60_000_000_000n
  * @category models
  */
 export interface SessionPace {
+  /**
+   * Judge one request against the budget, waiting while the decision is to hold.
+   */
   readonly request: {
+    /**
+     * Data-last: the decision first, for a pipe over URLs.
+     *
+     * **Example** (Releasing a request in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { pass } from "./Guard.rules.ts"
+     * import type { SessionPace } from "./SessionPace.task.ts"
+     *
+     * declare const pace: SessionPace
+     * pipe("https://app.test/api/items", pace.request(() => pass))
+     * ```
+     */
     (decide: (apiRequestsLastMinute: number) => Decision): (url: string) => Effect.Effect<Decision>
+    /**
+     * Data-first: the URL and the decision.
+     *
+     * **Example** (Releasing one request)
+     *
+     * ```ts
+     * import { pass } from "./Guard.rules.ts"
+     * import type { SessionPace } from "./SessionPace.task.ts"
+     *
+     * declare const pace: SessionPace
+     * pace.request("https://app.test/api/items", () => pass)
+     * ```
+     */
     (url: string, decide: (apiRequestsLastMinute: number) => Decision): Effect.Effect<Decision>
   }
   readonly action: <A, E, R>(perform: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
@@ -38,6 +68,7 @@ export const makeSessionPace = Effect.fn("Map.makeSessionPace")(function* (
   const interval = BigInt(target.pace.actionIntervalMs) * 1_000_000n
   let previousAction: bigint | undefined
   let released: ReadonlyArray<bigint> = []
+  /** Judge one request against the budget, waiting while the decision is to hold. */
   const request: SessionPace["request"] = dual(
     2,
     Effect.fn("Map.admitRequest")(function* (

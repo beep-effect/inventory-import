@@ -26,10 +26,7 @@ const report = S.fromJsonString(
  *
  * @category models
  */
-export interface Refusal {
-  (reason: string): (key: string) => void
-  (key: string, reason: string): void
-}
+export type Refusal = CaptureRefusals["onRefusal"]
 
 /**
  * The refusal counter of one capture session, its stop and the receipt it writes.
@@ -37,7 +34,38 @@ export interface Refusal {
  * @category models
  */
 export interface CaptureRefusals {
-  readonly onRefusal: Refusal
+  /**
+   * Count one refusal under a fixed label and its reason; the third of one kind stops the session.
+   */
+  readonly onRefusal: {
+    /**
+     * Data-last: the reason first, for refusals under one label.
+     *
+     * **Example** (Counting a refusal by its reason first)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import type { CaptureRefusals } from "./CaptureRefusals.task.ts"
+     *
+     * declare const refusals: CaptureRefusals
+     * pipe("HTTP", refusals.onRefusal("Denied path"))
+     * ```
+     */
+    (reason: string): (key: string) => void
+    /**
+     * Data-first: the label and the reason.
+     *
+     * **Example** (Counting one refused request)
+     *
+     * ```ts
+     * import type { CaptureRefusals } from "./CaptureRefusals.task.ts"
+     *
+     * declare const refusals: CaptureRefusals
+     * refusals.onRefusal("HTTP", "Denied path")
+     * ```
+     */
+    (key: string, reason: string): void
+  }
   readonly stop: (reason: string) => void
   readonly untilStopped: <A, E, R>(work: Effect.Effect<A, E, R>) => Effect.Effect<A, E | string, R>
   readonly isStopped: () => boolean
@@ -57,6 +85,7 @@ export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (): Ef
     stopped = true
     Deferred.doneUnsafe(ended, Effect.fail(reason))
   }
+  /** Count a refusal by the hash of its label and reason; the third of one kind stops the session. */
   const onRefusal: Refusal = dual(2, (key: string, reason: string): void => {
     const signature = bytesToHex(sha256(utf8ToBytes(key + "\0" + reason)))
     const previous = MutableHashMap.get(counts, signature)

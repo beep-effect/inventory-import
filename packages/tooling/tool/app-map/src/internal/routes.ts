@@ -1,6 +1,8 @@
 /**
  * Where Playwright calls in and awaits: the route handlers of a browser context, each run as the Effect it was given.
  *
+ * **Details**
+ *
  * Playwright holds an intercepted request, or a routed WebSocket, until the Promise its handler returns settles, and a
  * WebSocket route left unconnected when that Promise settles is opened without a server. So each handler runs its
  * Effect as that Promise, on the services the route was installed with.

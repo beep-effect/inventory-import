@@ -70,7 +70,7 @@ export class RecordJournalError extends S.TaggedError<RecordJournalError, { read
       S.optionalKey
     )
   },
-  { description: "A journal operation could not be persisted, authorized or confirmed" }
+  { description: "A journal operation could not be persisted, authorized or confirmed." }
 ) {}
 
 interface JournalWrite<E, R> {
@@ -107,6 +107,8 @@ export interface RecordJournalShape {
   readonly reconcileCreate: <E, R>(input: CreateLookup<E, R>) => Effect.Effect<RecordList, RecordJournalError | E, R>
   /**
    * Serialize authorization, the pending entry, the send, and completion.
+   *
+   * **Details**
    *
    * Use a stable request ID, the matched business-record action and operation, and the exact selected IDs
    * from the request. A create selects no IDs, and a child selects its one parent. Prepare the exact outgoing
