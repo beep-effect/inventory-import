@@ -11,6 +11,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -25,6 +27,16 @@ import * as schema from "@inventory/access-host/TrialSchema"
 
 const root = fileURLToPath(new URL("../../../../../../packages/infra/auth-integration/postgres/", import.meta.url))
 const decodeSnapshot = S.decodeEffect(S.fromJsonString(S.JsonObject))
+// The parts of a snapshot that place it in the history: drizzle-kit 1.0 lets branches each add migrations from one
+// parent, so a migration is compared with its own parent, never with the folder before it.
+const decodeLinks = S.decodeEffect(
+  S.fromJsonString(S.Struct({ id: S.String, prevIds: S.NonEmptyArray(S.String), ddl: S.Array(S.JsonObject) }))
+)
+const entityKey = (entry: S.JsonObject) =>
+  A.join(
+    A.map([entry.entityType, entry.schema, entry.table, entry.name], (part) => String(part)),
+    "|"
+  )
 const statements = (parts: ReadonlyArray<string>) => A.sort(parts, Order.String)
 
 /**
@@ -41,9 +53,17 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
     A.filter(entries, (name) => /^\d{14}_.+$/.test(name)),
     Order.String
   )
-  let previous: Record<string, unknown> = yield* Effect.promise(() => generateDrizzleJson({}))
+  const empty: Record<string, unknown> = yield* Effect.promise(() => generateDrizzleJson({}))
+  const snapshots = MutableHashMap.empty<string, Record<string, unknown>>()
+  const leaves = MutableHashMap.empty<string, ReadonlyArray<S.JsonObject>>()
+  let latest = empty
   for (const folder of folders) {
-    const current = yield* fs.readFileString(root + folder + "/snapshot.json").pipe(Effect.flatMap(decodeSnapshot))
+    const text = yield* fs.readFileString(root + folder + "/snapshot.json")
+    const current = yield* decodeSnapshot(text)
+    const links = yield* decodeLinks(text)
+    expect(links.prevIds, `${folder} merges branches, which this check does not replay`).toHaveLength(1)
+    const parentId = A.headNonEmpty(links.prevIds)
+    const previous = O.getOrElse(MutableHashMap.get(snapshots, parentId), () => empty)
     const migration = yield* fs
       .readFileString(root + folder + "/migration.sql")
       .pipe(Effect.flatMap(S.decodeEffect(S.Trim)))
@@ -53,9 +73,17 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
     const applied = pipe(migration, Str.split("\n--> statement-breakpoint\n"), statements)
     expect(applied).toEqual(statements(expected))
     yield* Effect.promise(() => pool.query(migration))
-    previous = current
+    MutableHashMap.set(snapshots, links.id, current)
+    MutableHashMap.remove(leaves, parentId)
+    MutableHashMap.set(leaves, links.id, links.ddl)
+    latest = current
+  }
+  // Every branch has run, so the database holds what all their newest snapshots hold together.
+  const merged = {
+    ...latest,
+    ddl: A.dedupeWith(A.flatten(A.fromIterable(MutableHashMap.values(leaves))), (a, b) => entityKey(a) === entityKey(b))
   }
   const declared = yield* Effect.promise(() => generateDrizzleJson({ ...schema, directoryLink }))
-  const outstanding = yield* Effect.promise(() => generateMigration(previous, declared))
+  const outstanding = yield* Effect.promise(() => generateMigration(merged, declared))
   expect(outstanding).toEqual([])
 })

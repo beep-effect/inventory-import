@@ -44,7 +44,15 @@ const fixture = Effect.gen(function* () {
     "packages/access/host/src/internal",
     "packages/catalog/host/src/internal",
     ...A.map(
-      ["cli/src", "src/build", "src/internal/identity.ts", "package.json", "migrations", "drizzle.config.ts"],
+      [
+        "cli/src",
+        "src/api/v1",
+        "src/build",
+        "src/internal/identity.ts",
+        "package.json",
+        "migrations",
+        "drizzle.config.ts"
+      ],
       (f) => path.join(inventory, f)
     )
   ]) {
