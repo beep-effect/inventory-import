@@ -55,7 +55,6 @@ import {
 } from "@inventory/ui/components/dropdown-menu"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@inventory/ui/components/empty"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@inventory/ui/components/input-group"
-import { Separator } from "@inventory/ui/components/separator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { Spinner } from "@inventory/ui/components/spinner"
@@ -102,6 +101,7 @@ import {
 import type { CellEditor, RowAction } from "./ReviewRegion.rules.ts"
 import { LoadState, RegionMode } from "./ReviewRegion.rules.ts"
 import type { Region } from "./ReviewRegion.runtime.ts"
+import { ReviewToolbar } from "./ReviewToolbar.component.tsx"
 import { ToolButton } from "./ToolButton.component.tsx"
 import { WorkList } from "./WorkList.component.tsx"
 import type { Activity } from "./values/Activity.value.ts"
@@ -1146,55 +1146,29 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
             failureNode
           ) : (
             <>
-              {/* One toolbar. On a desk: the search, then the history and the table's tools at fixed places from the
-                  left edge, then the views and the import at the right. A tab that comes or goes ("Left out") or an
-                  import button whose count changes moves only what is right of the gap, never Undo, Redo or Columns
-                  under the pointer. Short of room (a tablet) it takes two lines: the search and the import, then the
-                  views and the tools, the tools at the line's right end. */}
-              <div className="flex flex-none flex-wrap items-center gap-2 border-b px-3 py-1">
-                {loading ? <Skeleton className="h-8 w-56" /> : searchField}
-                {Layout.is.Wide(layout) ? (
+              <ReviewToolbar
+                wide={Layout.is.Wide(layout)}
+                loading={loading}
+                readOnly={readOnly}
+                search={searchField}
+                views={filterGroup}
+                history={undoButton}
+                tableOptions={
                   <>
-                    <div className="flex flex-none items-center gap-1">
-                      {readOnly ? null : <Separator orientation="vertical" className="mx-1 h-6" />}
-                      {undoButton}
-                      <Separator orientation="vertical" className="mx-1 h-6" />
-                      {loading ? null : columnsMenu}
-                      {loading ? null : filterMenu}
-                      {densityMenu}
-                      {loading ? null : download}
-                      {whyButton}
-                      {activityButton}
-                    </div>
-                    <div className="ml-auto flex min-w-0 items-center gap-2">
-                      {loading ? <Skeleton className="h-8 w-72" /> : filterGroup}
-                      {O.match(importButtonNode, {
-                        onNone: () => null,
-                        onSome: (button) => <span className="flex">{button}</span>
-                      })}
-                    </div>
+                    {columnsMenu}
+                    {filterMenu}
                   </>
-                ) : (
+                }
+                density={densityMenu}
+                download={download}
+                panels={
                   <>
-                    <span className="ml-auto flex flex-none">
-                      {O.match(importButtonNode, { onNone: () => null, onSome: (button) => button })}
-                    </span>
-                    <div className="flex w-full items-center gap-1">
-                      {loading ? <Skeleton className="h-8 w-72" /> : filterGroup}
-                      <span className="flex-1" />
-                      <Separator orientation="vertical" className="mx-1 h-6" />
-                      {undoButton}
-                      {readOnly ? null : <Separator orientation="vertical" className="mx-1 h-6" />}
-                      {loading ? null : columnsMenu}
-                      {loading ? null : filterMenu}
-                      {densityMenu}
-                      {loading ? null : download}
-                      {whyButton}
-                      {activityButton}
-                    </div>
+                    {whyButton}
+                    {activityButton}
                   </>
-                )}
-              </div>
+                }
+                importAction={O.getOrNull(importButtonNode)}
+              />
               {O.contains(listMode, "Chips") ? (
                 <WorkList items={work} active={activeKind} onPick={pickKind} mode="Chips" />
               ) : null}
