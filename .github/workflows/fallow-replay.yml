@@ -1,4 +1,4 @@
-name: Measure editable review row actions with the same rendering cases
+name: Measure CLI failure law duplication, complexity and coverage
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [2c19aa3da503a88624ea8f0cd4d3eabe7a2986c9, c5026af21cb8bb1e1b44ec67727b1c2b23166d8b]
+        source: [74b05811bfb1ac7b3b7599c4ec9d7c0ef7aba1a9, a08bf8a50140438386ce71ab275072aaec25eb34]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,14 +27,16 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
+      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/review
-        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Grid/GridRow.component.tsx --coverage.reportsDirectory="$RUNNER_TEMP/grid"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/grid" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - working-directory: packages/tooling/tool/cli
+        run: bun run test test/Failures.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Laws/internal/failuresCode.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: grid-${{ matrix.source }}
+          name: laws-${{ matrix.source }}
           path: |
+            ${{ runner.temp }}/dupes.json
             ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/grid/coverage-final.json
+            ${{ runner.temp }}/laws/coverage-final.json
