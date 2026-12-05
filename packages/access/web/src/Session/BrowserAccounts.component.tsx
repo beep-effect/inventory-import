@@ -50,11 +50,6 @@ function AccountAction({
 function AccountChoices() {
   const result = useAtomValue(browserAccounts)
   const retry = useAtomRefresh(browserAccounts)
-  const changing = useAtomValue(changeBrowserAccount)
-  const remember = useAtomSet(rememberAccount)
-  const adding = useAtomValue(rememberAccount)
-  const form = useAtomSet(shownForm)
-  const { features } = useAtomValue(sessionView)
   if (AsyncResult.isFailure(result))
     return (
       <div role="alert">
@@ -62,6 +57,15 @@ function AccountChoices() {
       </div>
     )
   if (!AsyncResult.isSuccess(result)) return <p role="status">Loading accounts…</p>
+  return <AvailableAccounts {...result.value} />
+}
+
+function AvailableAccounts({ accounts, current }: Atom.Success<typeof browserAccounts>) {
+  const changing = useAtomValue(changeBrowserAccount)
+  const remember = useAtomSet(rememberAccount)
+  const adding = useAtomValue(rememberAccount)
+  const form = useAtomSet(shownForm)
+  const { features } = useAtomValue(sessionView)
   if (AsyncResult.isSuccess(adding))
     return (
       <SignIn
@@ -70,7 +74,6 @@ function AccountChoices() {
         )}
       />
     )
-  const { accounts, current } = result.value
   const pending = adding.waiting || changing.waiting
   return (
     <div className="grid gap-4">
