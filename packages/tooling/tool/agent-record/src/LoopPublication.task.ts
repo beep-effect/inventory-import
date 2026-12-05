@@ -25,6 +25,7 @@ import type { ReplayCandidate } from "@beep/agent-record-model/ReplayCandidate"
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { carriesLoopEvidence } from "./LoopProposal.task.ts"
 import { runOutcomeReader } from "./Outcomes.task.ts"
+import { $I } from "./internal/identity.ts"
 
 const repository = "beep-effect/inventory-import"
 const branchPrefix = "agent-loop/proposal-"
@@ -33,10 +34,21 @@ const stopped = (reason: string) => TransferStopped.make({ reason })
 type PublicationError = TransferStopped | PlatformError.PlatformError
 type PublicationServices = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 
-const Pulls = S.Struct({ headRefName: S.String, labels: S.Array(S.Struct({ name: S.String })), url: S.String }).pipe(
-  S.Array,
-  S.fromJsonString
-)
+class PullLabel extends S.Opaque<PullLabel, { readonly brand: unique symbol }>()(
+  S.Struct({ name: S.String.pipe(S.annotateKey({ description: "The GitHub label name" })) }).pipe(
+    $I.annotate("PullLabel", { description: "A label GitHub reports on a pull request" })
+  )
+) {}
+
+class ListedPull extends S.Opaque<ListedPull, { readonly brand: unique symbol }>()(
+  S.Struct({
+    headRefName: S.String.pipe(S.annotateKey({ description: "The pull request's head branch" })),
+    labels: S.Array(PullLabel).pipe(S.annotateKey({ description: "The pull request's labels" })),
+    url: S.String.pipe(S.annotateKey({ description: "The pull request's GitHub address" }))
+  }).pipe($I.annotate("ListedPull", { description: "A GitHub pull request as read by the publication gate" }))
+) {}
+
+const Pulls = ListedPull.pipe(S.Array, S.fromJsonString)
 
 const readPulls = (input: { readonly cwd: string; readonly filters: ReadonlyArray<string> }) =>
   runOutcomeReader({
