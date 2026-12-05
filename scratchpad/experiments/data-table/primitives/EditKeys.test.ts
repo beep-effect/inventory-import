@@ -1,0 +1,319 @@
+/**
+ * The keys of editing in a cell: which presses reach an edit or an undo and which never do, what Enter, F2 and Ctrl+Z
+ * do for an editor and a viewer, that every other key still does what the grid does, that the menus' shortcuts do
+ * nothing from inside an editor, and that each kind of editor has a sequence of keys alone that ends in a save.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
+
+import { itemsTable } from "../DataTable.data.tsx"
+import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { itemReadingOf } from "../source/ItemReadings.data.ts"
+import { editorOf } from "../table/Edit.policy.ts"
+import { CellAt, EditProblem, EditValue, RecordKey } from "../table/Edit.ts"
+import { readingOf } from "../table/EditReading.rules.ts"
+import { DraftReading, initial, Intent, Message, update } from "./CellEdit.state.ts"
+import type { EditorKind } from "../table/Edit.policy.ts"
+import { EditAccess, EditIntent, EditKey, EditorKey } from "./EditKeys.ts"
+import type { KeyPress } from "./EditKeys.rules.ts"
+import { editIntent, editKeyOf, editorKeyOf } from "./EditKeys.rules.ts"
+import type { GridOutline } from "./GridMove.ts"
+import { GridAt, GridFocus, GridIntent, GridKey, GridLine } from "./GridMove.ts"
+import { gridIntent, headingLine, itemLine, settle, totalsLine } from "./GridMove.rules.ts"
+import { isEditableElement } from "./MenuKeys.rules.ts"
+
+const press = (key: string, mods: Partial<Record<"ctrlKey" | "metaKey" | "altKey" | "shiftKey", boolean>> = {}): KeyPress => ({
+  key,
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+  shiftKey: false,
+  ...mods
+})
+
+const columns = ["name", "uom", "unitCost", "quantityOnHand", "firstReceivedOn", "sku"] as const
+const edits = ["name", "uom", "unitCost", "quantityOnHand", "firstReceivedOn"]
+const outline: GridOutline = {
+  lines: [
+    GridLine.cases.Heading.make({}),
+    GridLine.cases.Item.make({ key: itemLine("a") }),
+    GridLine.cases.Item.make({ key: itemLine("b") }),
+    GridLine.cases.Totals.make({})
+  ],
+  columns: [...columns],
+  page: 2
+}
+const editor = EditAccess.cases.Editor.make({ edits })
+const viewer = EditAccess.cases.Viewer.make({})
+
+const at = (line: string, column: string, more: { control?: boolean; handle?: boolean } = {}) =>
+  GridAt.make({
+    focus: settle(outline, O.some(GridFocus.make({ cell: { line, column }, line: 0, column: 0 }))),
+    control: more.control ?? false,
+    handle: more.handle ?? false
+  })
+
+const enter = EditKey.cases.Grid.make({ key: "Enter" })
+const f2 = EditKey.cases.F2.make({})
+const undo = EditKey.cases.Undo.make({})
+const grid = (intent: GridIntent) => EditIntent.cases.Grid.make({ intent })
+const pass = grid(GridIntent.cases.Pass.make({}))
+
+describe("the keys of editing as schemas", () => {
+  it.each([
+    ["EditKey", EditKey],
+    ["EditAccess", EditAccess],
+    ["EditIntent", EditIntent],
+    ["EditorKey", EditorKey]
+  ] as const)("%s generates only valid values", (_name, schema) => {
+    new TestSchema.Asserts(schema).arbitrary().verifyGeneration({ runs: 40 })
+  })
+})
+
+describe("which presses reach an edit or an undo", () => {
+  const never = [
+    press("/"),
+    press("k", { ctrlKey: true }),
+    press("k", { metaKey: true }),
+    press("S", { ctrlKey: true, shiftKey: true }),
+    press("F", { ctrlKey: true, shiftKey: true }),
+    press("Backspace"),
+    press("Delete")
+  ]
+
+  it('"/", Ctrl+K, Ctrl+Shift+S and F, Backspace and Delete never reach Edit or Undo, for an editor or a viewer', () => {
+    A.forEach(never, (event) => {
+      const key = editKeyOf(event, false)
+      A.forEach([editor, viewer], (access) =>
+        A.forEach([at(itemLine("a"), "quantityOnHand"), at(itemLine("a"), "sku"), at(headingLine, "name")], (from) =>
+          O.match(key, {
+            onNone: () => undefined,
+            onSome: (read) => {
+              const intent = editIntent(outline, from, read, access)
+              expect(EditIntent.guards.Edit(intent) || EditIntent.guards.Undo(intent)).toBe(false)
+            }
+          })
+        )
+      )
+    })
+  })
+
+  it("Ctrl+Z and Cmd+Z with no other modifier are undo; with Shift or Alt, or both Ctrl and Cmd, they are not", () => {
+    expect(A.map([press("z", { ctrlKey: true }), press("z", { metaKey: true })], editKeyOf(false))).toEqual([
+      O.some(undo),
+      O.some(undo)
+    ])
+    expect(
+      A.map(
+        [
+          press("z", { ctrlKey: true, shiftKey: true }),
+          press("z", { ctrlKey: true, altKey: true }),
+          press("z", { ctrlKey: true, metaKey: true }),
+          press("z")
+        ],
+        editKeyOf(false)
+      )
+    ).toEqual([O.none(), O.none(), O.none(), O.none()])
+  })
+
+  it("inside an editor every key is the editor's own: Ctrl+Z is the box's text undo, Enter and F2 reach nothing", () => {
+    expect(A.map([press("z", { ctrlKey: true }), press("Enter"), press("F2"), press("ArrowDown")], editKeyOf(true))).toEqual(
+      [O.none(), O.none(), O.none(), O.none()]
+    )
+  })
+
+  const Press = S.Struct({
+    key: S.Literals(["Enter", "F2", "z", "Z", "/", "k", "s", "f", "Backspace", "Delete", "ArrowDown", "Home", "Tab", "x"]),
+    ctrlKey: S.Boolean,
+    metaKey: S.Boolean,
+    altKey: S.Boolean,
+    shiftKey: S.Boolean
+  })
+
+  it.prop(
+    "an edit opens only on a plain Enter or F2, and an undo only on Ctrl+Z or Cmd+Z alone",
+    [Press, S.Boolean, S.Boolean, S.Literals([...columns])],
+    ([event, inEditor, isEditor, column]) => {
+      O.match(editKeyOf(event, inEditor), {
+        onNone: () => undefined,
+        onSome: (key) => {
+          const intent = editIntent(outline, at(itemLine("a"), column), key, isEditor ? editor : viewer)
+          const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
+          if (EditIntent.guards.Edit(intent) || EditIntent.guards.Explain(intent))
+            expect(!inEditor && plain && (event.key === "Enter" || event.key === "F2")).toBe(true)
+          if (EditIntent.guards.Undo(intent))
+            expect(
+              !inEditor && isEditor && (event.ctrlKey !== event.metaKey) && !event.altKey && !event.shiftKey
+            ).toBe(true)
+        }
+      })
+    },
+    { arbitrary: { runs: 300 } }
+  )
+})
+
+describe("what Enter, F2 and Ctrl+Z do", () => {
+  it("an editor's Enter or F2 on a cell whose column edits opens its editor", () => {
+    const from = at(itemLine("a"), "quantityOnHand")
+    const opened = EditIntent.cases.Edit.make({ cell: { line: itemLine("a"), column: "quantityOnHand" } })
+    expect([editIntent(outline, from, enter, editor), editIntent(outline, from, f2, editor)]).toEqual([opened, opened])
+  })
+
+  it("an editor's Enter or F2 on a cell whose column does not edit says why", () => {
+    const from = at(itemLine("b"), "sku")
+    const explain = EditIntent.cases.Explain.make({ column: "sku" })
+    expect([editIntent(outline, from, enter, editor), editIntent(outline, from, f2, editor)]).toEqual([explain, explain])
+  })
+
+  it("a viewer's Enter does what the grid does, and nothing is said; F2 and Ctrl+Z are left to the browser", () => {
+    const from = at(itemLine("a"), "quantityOnHand")
+    expect(editIntent(outline, from, enter, viewer)).toEqual(grid(gridIntent(outline, from, "Enter")))
+    expect([editIntent(outline, from, f2, viewer), editIntent(outline, from, undo, viewer)]).toEqual([pass, pass])
+  })
+
+  it("Enter on a heading, the totals, a control or a resize handle is the grid's, for an editor too", () => {
+    A.forEach(
+      [at(headingLine, "name"), at(totalsLine, "unitCost"), at(itemLine("a"), "name", { control: true }), at(headingLine, "name", { handle: true })],
+      (from) => {
+        expect(editIntent(outline, from, enter, editor)).toEqual(grid(gridIntent(outline, from, "Enter")))
+        expect(editIntent(outline, from, f2, editor)).toEqual(pass)
+      }
+    )
+  })
+
+  it("an editor's Ctrl+Z undoes anywhere in the grid", () => {
+    A.forEach([at(headingLine, "sku"), at(itemLine("b"), "sku"), at(totalsLine, "name", { handle: true })], (from) =>
+      expect(editIntent(outline, from, undo, editor)).toEqual(EditIntent.cases.Undo.make({}))
+    )
+  })
+
+  it.prop(
+    "every grid key but Enter does what the grid does, wherever it is pressed and for whoever presses it",
+    [GridKey, S.Literals([headingLine, itemLine("a"), itemLine("b"), totalsLine]), S.Literals([...columns]), S.Boolean, S.Boolean],
+    ([key, line, column, control, isEditor]) => {
+      if (key === "Enter") return
+      const from = at(line, column, { control })
+      expect(editIntent(outline, from, EditKey.cases.Grid.make({ key }), isEditor ? editor : viewer)).toEqual(
+        grid(gridIntent(outline, from, key))
+      )
+    },
+    { arbitrary: { runs: 200 } }
+  )
+})
+
+describe("the menus' shortcuts from inside an editor", () => {
+  const element = (tagName: string, inEditor: boolean) => ({
+    tagName,
+    isContentEditable: false,
+    closest: (selector: string) => (inEditor && selector === "[data-cell-editor]" ? { selector } : null)
+  })
+
+  it("a list's item and a calendar's day inside a cell's editor count as typing, so no shortcut acts there", () => {
+    expect(A.map([element("BUTTON", true), element("DIV", true), element("INPUT", true)], isEditableElement)).toEqual([
+      true,
+      true,
+      true
+    ])
+  })
+
+  it("outside an editor a button does not count, and a box, a text area and a select still do", () => {
+    expect(
+      A.map(
+        [element("BUTTON", false), element("INPUT", false), element("TEXTAREA", false), element("SELECT", false)],
+        isEditableElement
+      )
+    ).toEqual([false, true, true, true])
+  })
+})
+
+describe("each kind of editor saves with keys alone", () => {
+  const items = Result.getOrThrow(itemsTable)
+  const columnOf = (name: string) => O.getOrThrow(A.findFirst(items.columns, (column) => column.property.name === name))
+  const boxOf = (name: string) => readingOf(items.kit, columnOf(name), itemReadingOf(name))
+  const cellOf = (name: string) =>
+    CellAt.make({ row: RecordKey.make("00000001-0000-4000-8000-000000000001"), property: PropertyApiName.make(name) })
+
+  // What the atoms do with a confirm: read the draft through the column's box, or keep the opened value.
+  const confirmedOf = (name: string, key: EditorKey, draft: string, before: EditValue): Message =>
+    EditorKey.match(key, {
+      Abandon: () => Message.cases.Abandoned.make({}),
+      Keep: ({ leave }) => Message.cases.Confirmed.make({ reading: DraftReading.cases.Read.make({ value: before }), leave }),
+      Confirm: ({ leave }) =>
+        Message.cases.Confirmed.make({
+          leave,
+          reading: Result.match(S.decodeResult(boxOf(name))(draft), {
+            onSuccess: (value) => DraftReading.cases.Read.make({ value }),
+            onFailure: (error) =>
+              DraftReading.cases.Unread.make({
+                problem: EditProblem.make({ property: PropertyApiName.make(name), words: error.message })
+              })
+          })
+        })
+    })
+
+  // Enter on the cell, then the keys typed into the box (each one Typed), then the key that confirms.
+  const typedThenPressed = (name: string, before: EditValue, typed: string, last: KeyPress) => {
+    const kind: EditorKind = editorOf(columnOf(name).property.definition)
+    const open = editIntent(outline, at(itemLine("a"), name), enter, editor)
+    expect(EditIntent.guards.Edit(open)).toBe(true)
+    const shown = Result.getOrThrow(S.encodeResult(boxOf(name))(before))
+    const opened = update(initial, cellOf(name), Message.cases.Opened.make({ before, text: shown, revision: 1 }))
+    const typedIn = update(opened.state, cellOf(name), Message.cases.Typed.make({ text: typed }))
+    const key = O.getOrThrow(editorKeyOf(kind, last))
+    const done = update(typedIn.state, cellOf(name), confirmedOf(name, key, typed, before))
+    return { kind, intents: done.intents }
+  }
+
+  const saves = (intents: ReadonlyArray<Intent>) => A.filter(intents, Intent.guards.Save)
+
+  it.each([
+    ["name", "Text", EditValue.cases.String.make({ value: "Brass Washer M6" }), "Brass Washer M8"],
+    ["quantityOnHand", "Whole", EditValue.cases.Integer.make({ value: 2455 }), "12"],
+    ["unitCost", "Exact", Result.getOrThrow(S.decodeResult(EditValue)({ _tag: "Decimal", value: "26.99" })), "27.50"],
+    ["firstReceivedOn", "Day", EditValue.cases.Blank.make({}), "2024-06-19"]
+  ] as const)("%s (%s): type, Enter", (name, kind, before, typed) => {
+    const run = typedThenPressed(name, before, typed, press("Enter"))
+    expect(run.kind).toBe(kind)
+    expect(saves(run.intents)).toHaveLength(1)
+    expect(A.filter(run.intents, Intent.guards.Move)).toEqual([Intent.cases.Move.make({ leave: "Stay" })])
+  })
+
+  it("Whole: type, Tab saves and moves right", () => {
+    const run = typedThenPressed("quantityOnHand", EditValue.cases.Integer.make({ value: 2455 }), "12", press("Tab"))
+    expect(saves(run.intents)).toHaveLength(1)
+    expect(A.filter(run.intents, Intent.guards.Move)).toEqual([Intent.cases.Move.make({ leave: "Next" })])
+  })
+
+  it("Choice: Down, Enter picks the next value and saves", () => {
+    const name = "uom"
+    const options = O.getOrThrow(columnOf(name).property.definition.options)
+    const before = EditValue.cases.String.make({ value: options[0] })
+    const kind = editorOf(columnOf(name).property.definition)
+    expect(kind).toBe("Choice")
+    // Down is the list's own: it moves the highlight, and the editor reads nothing from it.
+    expect(editorKeyOf(kind, press("ArrowDown"))).toEqual(O.none())
+    const highlighted = options[1]!
+    const run = typedThenPressed(name, before, highlighted, press("Enter"))
+    expect(A.map(saves(run.intents), (save) => save.edit.after)).toEqual([
+      EditValue.cases.String.make({ value: highlighted })
+    ])
+  })
+
+  it("Choice: Tab leaves with no pick and saves nothing", () => {
+    const name = "uom"
+    const options = O.getOrThrow(columnOf(name).property.definition.options)
+    const run = typedThenPressed(name, EditValue.cases.String.make({ value: options[0] }), options[1]!, press("Tab"))
+    expect(saves(run.intents)).toEqual([])
+    expect(run.intents).toEqual([Intent.cases.Move.make({ leave: "Next" })])
+  })
+
+  it("Escape abandons in every kind", () => {
+    A.forEach(["Choice", "Whole", "Exact", "Text", "Day"] as const, (kind) =>
+      expect(editorKeyOf(kind, press("Escape"))).toEqual(O.some(EditorKey.cases.Abandon.make({})))
+    )
+  })
+})

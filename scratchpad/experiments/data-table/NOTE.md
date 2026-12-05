@@ -1912,7 +1912,7 @@ including phone cards, keyboard controls and the long list, is in the
 
 ## Editing a value in its cell
 
-Steps 1 to 7 of section 8 of
+Steps 1 to 8 of section 8 of
 [the editing report](../../../explorations/data-table/research/11-editing-in-a-cell.md#8-the-steps) are built,
 one commit each. Nothing on screen changes yet: no editor opens, and the screen is not given the write service.
 
@@ -1961,7 +1961,20 @@ one commit each. Nothing on screen changes yet: no editor opens, and the screen 
   - the rule of 2026-12-05;
   - two properties of section 2.5;
   - the property of a meddle between Opened and Confirmed, over the machine and the held source.
-- Tests: 1028 in 75 files, up from 952 in 70, after step 5; 1074 in 79 after step 7. They cover each schema's generation and round trip; the policy matrix;
+- The keys (`primitives/EditKeys.ts`, `primitives/EditKeys.rules.ts`), beside the grid's own key rules.
+  - `editKeyOf` reads a press while no editor is open: Ctrl+Z or Cmd+Z alone is `Undo`, a plain F2 is `F2`, and the
+    rest is `gridKeyOf`'s. From inside an editor it reads nothing.
+  - `editIntent` says what the key does for an `EditAccess` (Viewer, or Editor with the ids of the columns that
+    edit). It answers `Edit`, `Explain`, `Undo`, or the grid's own intent.
+  - `editorKeyOf` reads the keys of an open editor: Enter, Tab, Shift+Tab and Escape.
+  - `getIsEditableTarget` (`MenuKeys.rules.ts`) also counts anything inside `[data-cell-editor]`. Its test reads the
+    pure `isEditableElement` it now calls, since the tests run on Node with no DOM.
+  - Tests: "/", Ctrl+K, Ctrl+Shift+S and F, Backspace and Delete never reach `Edit` or `Undo`; a property that an
+    edit opens only on a plain Enter or F2 and an undo only on Ctrl+Z or Cmd+Z alone; every grid key but Enter still
+    does what the grid does; the menus' shortcuts do nothing from a list's item or a calendar's day inside an editor.
+    Each kind has a sequence of keys alone that ends in a `Save`, through the Items table's own boxes: Text, Whole,
+    Exact and Day by typing then Enter, Whole by typing then Tab, and Choice by Down then Enter.
+- Tests: 1028 in 75 files, up from 952 in 70, after step 5; 1074 in 79 after step 7; 1098 in 80 after step 8. They cover each schema's generation and round trip; the policy matrix;
   section 3.2's table with Items' words; `read(show(v)) = v` for each kind; 1.005 read exactly; Items and Every type
   with no problems; both definition refusals; each of section 8's write tests; and the revision property over random
   sequences of saves, meddles and removals.
@@ -2021,8 +2034,32 @@ one commit each. Nothing on screen changes yet: no editor opens, and the screen 
   over a value the person typed themselves. The property test states this case: an undo passes over another's
   write only when a save of this visit was answered with it, at the same value. Telling the two apart needs a source
   that says whether it wrote.
+- `editIntent` wraps the grid's intent in `EditIntent.Grid` rather than adding three cases to `GridIntent`, so
+  `gridIntent` and the screen's handler are untouched. `editKeyOf` takes whether the press is inside an editor, a
+  boolean the runtime gets from `getIsEditableTarget`, rather than the target.
+- A viewer's Enter on a body cell is what `gridIntent` answers today, `Stay`, not the report's `Pass`. The built grid
+  keeps Enter on a cell with no control from the browser. F2 and a viewer's Ctrl+Z are `Pass`.
+- An editor's Ctrl+Z is `Undo` even on a resize handle or a heading's control, "anywhere in the grid" as the report's
+  table says.
+- `editorKeyOf` and `EditorKey` (Confirm, Keep, Abandon) are new. The report names the editor's keys in a table but no
+  rule. With a list open, Tab is `Keep`: it leaves with the opened value, so the machine closes it and sends nothing.
+- A double-click is not a key and has no rule here; step 9 opens the editor on it with the same `Edit`/`Explain` choice.
+- The calendar's own keys (its button, arrows, Enter) are not tested: the calendar is not built until step 9.
 
 ### Seen on screen
+
+Step 8 changed `getIsEditableTarget`, which the grid's key handler calls. At 1440 × 900 on the Derived tab, after
+"155 items" and 300 ms, the grid had one `tabindex="0"`, on the Name heading. Each key was pressed and the focused cell
+read:
+- Down went to row 1, column 1: "Brass Washer M6".
+- Right went to row 1, column 2: "AAT-7076".
+- End went to row 1, column 8: "Not set".
+- Home went back to "Brass Washer M6".
+- Ctrl+End went to the totals' last cell: "Calculate", row 156, column 8.
+- Ctrl+Home went back to the Name heading.
+- Enter on the heading opened its menu: "Move right", "Pin to start". Escape closed it.
+
+All as before. 390 × 844 and dark mode were not seen.
 
 On the Derived tab at rest at 1440 × 900, after the store change:
 - The computed widths of the headings Name, SKU, Category, UoM, Unit cost, Qty on hand, Active and Vendors were 200,
@@ -2036,6 +2073,31 @@ On the Derived tab at rest at 1440 × 900, after the store change:
 390 × 844 and dark mode were not seen for this step.
 
 ### For the next builder
+
+Steps 9 to 11:
+- The atoms: one `CellEdit.state` machine per table, row and property, keyed, with `update` run on each message. A
+  `Save` intent runs `ItemsWrite.save`. Turn its row or `SaveRefused` into a `SaveAnswer`: the stored value of the
+  cell comes from the stored row, and Gone needs words ("This item is not there any more."). `table/EditLog.fixture.ts`
+  `answerOf` is the shape. Then send `Answered`.
+- Call `sending` before each save or undo, and `afterSent` after it, with the `SentEdit` that was sent. Show each
+  `LogNote` through its sentence. Ctrl+Z (`EditIntent.Undo`) runs `undoOf` over each row's revision as the table holds
+  it, and `forgetRow` on ChangedSince.
+- The handler: in `GridRegion.runtime.ts`, read `editKeyOf(event, getIsEditableTarget(target))` and
+  `editIntent(outline, at, key, access)` in place of `gridKeyOf` and `gridIntent`. Match `EditIntent.Grid` exactly as
+  the handler matches a `GridIntent` today. `access` is Viewer when `Effect.serviceOption(ItemsWrite)` is None, and
+  Editor with the definition's columns whose `access` is Edits otherwise. Then check the keys at 1440 × 900 as above.
+- The editors mark their root and every portaled part (the list, the calendar, the popovers) with `data-cell-editor`,
+  so the menus and the grid let their keys be, and so a blur counts as `Away` only when `relatedTarget` leaves all of
+  them. They read keys with `editorKeyOf(editorOf(definition), event)`. `Confirm` reads the draft through the
+  column's box (`readingOf`); turn a refusal's `error.message` into `DraftReading.Unread`, as `EditKeys.test.ts`'s
+  `confirmedOf` does. `Keep` confirms the opened value.
+- A double-click on a body cell takes the same choice as Enter: `Edit` where the column edits, `Explain` for an
+  editor where it does not, nothing for a viewer.
+- A row with a save out opens no other editor until it answers (decision a-row-with-a-save-out-opens-no-other-editor):
+  `EditLog.out` holds the rows.
+- The line after a save needs its saved sentence, "Brass Pallet Wrap · Qty on hand: 8 to 12 · Undo". It is not
+  written yet; put its words beside `logWords`.
+- Step 10's `holdInPlace` and step 11's notes are untouched.
 
 - A row of the long sample (ids `00000003-…`) is not in the store, so a save to it answers Gone.
 - `ItemsWrite` is not in the screen's runtime yet. Compose `itemsWriteLayer` with `Layer.provideMerge` over
