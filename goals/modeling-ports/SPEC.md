@@ -10,14 +10,14 @@ from: explorations/ideal-architecture
 
 Benjamin asked for it by name on 2026-12-05: "create a new goal packet to bring over" fourteen packages from
 beep-effect's `packages/foundation/modeling`, "into this repository as we have a few others", in two pull requests,
-"one for the packet" and "the other to bring them over". One round of four decisions settled the route (see
-Decisions). The earlier packages from beep-effect came two ways: `@beep/schema`, `@beep/utils` and `@beep/types` are
-hash-locked copies kept by `bun run beep vendor sync`; `@beep/csv` and `@beep/xlsx` are this repository's own. These
-fourteen are the second kind.
+"one for the packet" and "the other to bring them over". One round of four decisions settled the route, and the
+port added two more (see Decisions). The earlier packages from beep-effect came two ways: `@beep/schema`,
+`@beep/utils` and `@beep/types` are hash-locked copies kept by `bun run beep vendor sync`; `@beep/csv` and
+`@beep/xlsx` are this repository's own. These fourteen are the second kind.
 
 ## Objective
 
-Nineteen workspace packages under `packages/foundation/modeling/<name>`, named `@beep/<name>`, ported from
+Twenty workspace packages under `packages/foundation/modeling/<name>`, named `@beep/<name>`, ported from
 beep-effect at commit `aeeca4c8146` (the source checkout's `HEAD` on 2026-12-05; a later commit only if the census
 step records why), each made with `bun run beep create-package <name> --family foundation --kind modeling` and then
 filled:
@@ -33,6 +33,10 @@ filled:
 | --- | --- | --- | --- |
 | `@beep/spdx` | `@beep/text` | `@beep/package-json` | `@beep/managed-section` |
 | `@beep/markdown` | | | |
+
+| New (the IRI schema of the old identity package, which jsonc, text and rdf import) | | | |
+| --- | --- | --- | --- |
+| `@beep/iri` | | | |
 
 Each behaves as it does upstream, which its ported tests prove in hosted CI, and each is this repository's own code
 under every law: no `vendor.json`, no re-sync.
@@ -67,7 +71,8 @@ Measured at `aeeca4c8146` (import closure of the fourteen's `src`): the fourteen
   patched to the new identity in the sync as
   [the identity decision](../../explorations/identity/decisions/2026-12-03-the-vendored-schema-and-utils-are-patched-in-the-sync.md)
   has it.
-- `@beep/rdf` holds the IRI and registry modules it reaches from the old identity package as its own.
+- `@beep/iri` holds the IRI schema module of the old identity package; `@beep/rdf` holds the registry, `PnLocal` and
+  term modules it reaches from it as its own.
 - Where a file came from is written in this goal's history, never in a comment (`bun run beep laws provenance`).
 - Effect 4 as pinned in the catalog, every API checked in `node_modules/effect/src`; Effect collections, never `Map`
   or `Set`; `Effect.fn` or `Effect.fnUntraced` for generators (`docs/standards/schema-first.md` binds every schema).
@@ -77,9 +82,9 @@ Measured at `aeeca4c8146` (import closure of the fourteen's `src`): the fourteen
 
 ## Acceptance
 
-- [ ] The nineteen packages exist, each registered as `bun run beep create-package` registers one (workspaces,
+- [ ] The twenty packages exist, each registered as `bun run beep create-package` registers one (workspaces,
       `.fallowrc.jsonc`, root references), and `bun run beep laws fallow-projects` passes.
-- [ ] No `package.json` of the nineteen exports `./*`, `./internal/*` or an `index` key, and
+- [ ] No `package.json` of the twenty exports `./*`, `./internal/*` or an `index` key, and
       `bun run beep laws exports` and `bun run beep laws internals` pass.
 - [ ] `git grep -E '@beep/identity/(packages|Registry|Iri|Term|PnLocal)'` finds nothing, and
       `bun run beep laws identity` passes.
@@ -101,6 +106,8 @@ In [the exploration's decisions](../../explorations/ideal-architecture/decisions
 - [Only the files they reach of five more packages](../../explorations/ideal-architecture/decisions/2026-12-05-the-modeling-ports-bring-only-the-files-they-reach-of-five-more-packages.md)
 - [@beep/rdf keeps its IRIs and registry itself](../../explorations/ideal-architecture/decisions/2026-12-05-rdf-keeps-its-iris-and-registry-itself.md)
 - [Every test of every ported module](../../explorations/ideal-architecture/decisions/2026-12-05-the-modeling-ports-bring-all-their-tests.md)
+- [IRI gets its own small package](../../explorations/ideal-architecture/decisions/2026-12-05-iri-gets-its-own-small-package.md), which supersedes the IRI part of the rdf decision
+- [The port stays one pull request](../../explorations/ideal-architecture/decisions/2026-12-05-the-modeling-port-stays-one-pull-request.md)
 
 From before: [create-package round one](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-round-one.md),
 [exact exports](../../explorations/ideal-architecture/decisions/2026-12-03-exact-exports-holds-where-no-later-decision-gives-pattern-keys.md),
