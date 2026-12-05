@@ -22,11 +22,13 @@ import { cleanupCommand } from "./Cleanup.command.ts"
 import { introspectCommand } from "./Introspect.command.ts"
 import { readManifestInput } from "./ManifestInput.task.ts"
 import { operationsCommand } from "./Operations.command.ts"
+import { recordCommand } from "./Record.command.ts"
 import type { ScrubHit } from "./Scrub.schema.ts"
 import { CaptureInput } from "./Scrub.schema.ts"
 import { scrub } from "./Scrub.task.ts"
 import { stackCommand } from "./Stack.command.ts"
 import { Target } from "./Target.schema.ts"
+import { testCommand } from "./Test.command.ts"
 
 const door = "bun run beep map"
 const { example } = examplesAt(door)
@@ -88,8 +90,10 @@ export const mapCommand = Command.make("map").pipe(
     cleanupCommand,
     introspectCommand,
     operationsCommand,
+    recordCommand,
     scrubCommand,
     stackCommand,
+    testCommand,
     helpTreeCommand({ root: (): Command.Command.Any => mapCommand, door })
   ])
 )

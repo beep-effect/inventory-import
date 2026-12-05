@@ -1,0 +1,144 @@
+/**
+ * `map record`: open the guarded browser headed and paused in Playwright's inspector, so a person or an agent
+ * records a flow under the target's guard and lock. The trace and the refusals stay in the run's folder outside
+ * every repository.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Command from "effect/cli/Command"
+import * as Flag from "effect/cli/Flag"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { examplesAt } from "@beep/cli-help/Mount"
+
+import { Decision } from "./Guard.rules.ts"
+import { GuardRequest } from "./Guard.schema.ts"
+import { openOwnedBrowser } from "./OwnedBrowser.task.ts"
+import { makeRawFolder } from "./RawFolder.task.ts"
+import type { Refused } from "./ReadGuard.task.ts"
+import { installReadGuard } from "./ReadGuard.task.ts"
+import { guard } from "./RequestGuard.rules.ts"
+import { RecordList } from "./Target.schema.ts"
+import { readTarget } from "./TargetFile.task.ts"
+
+const { example } = examplesAt("bun run beep map")
+
+const refusalsJson = S.fromJsonString(
+  S.Array(S.Struct({ method: S.String, url: S.String, reason: S.String })).pipe(
+    S.annotate({ description: "The requests the guard refused during a recording" })
+  )
+)
+
+/**
+ * Open the guarded browser headed at a start address and pause it in Playwright's inspector.
+ *
+ * @category programs
+ */
+export const recordFlow = Effect.fn("Map.recordFlow")(function* (input: {
+  readonly target: string
+  readonly url: string
+}): Effect.fn.Return<
+  string,
+  string | ReadonlyArray<string> | PlatformError.PlatformError | S.SchemaError,
+  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+> {
+  const fs = yield* FileSystem.FileSystem
+  const paths = yield* Path.Path
+  const { target, targetDirectory } = yield* readTarget(input.target)
+  const start = guard({
+    target,
+    records: RecordList.make({ target: target.id, entries: [] }),
+    req: GuardRequest.make({ url: input.url, method: "GET", headers: {}, socket: false, apiRequestsLastMinute: 0 })
+  })
+  if (!Decision.guards.Pass(start)) return yield* Effect.fail("The start address is outside the target's policy.")
+  const raw = yield* makeRawFolder({ raw: target.folders.raw, targetDirectory })
+  const context = yield* openOwnedBrowser({
+    lock: target.folders.lock,
+    raw,
+    targetDirectory,
+    offline: true,
+    headless: false
+  })
+  const refusals: Array<Refused> = []
+  yield* installReadGuard({
+    context,
+    target,
+    onRefusal: (refused) => {
+      refusals.push(refused)
+    }
+  })
+  yield* Effect.tryPromise({
+    try: () => context.setOffline(false),
+    catch: () => "Could not enable the guarded browser"
+  })
+  yield* Effect.tryPromise({
+    try: () => context.tracing.start({ screenshots: true, snapshots: true, sources: false }),
+    catch: () => "Could not start the trace"
+  })
+  const page = yield* Effect.tryPromise({ try: () => context.newPage(), catch: () => "Could not open a page" })
+  yield* Effect.tryPromise({
+    try: () => page.goto(input.url, { waitUntil: "domcontentloaded", timeout: 30000 }),
+    catch: () => "The start address could not be opened"
+  })
+  yield* Console.error(
+    "Record in the inspector (its Record button writes the flow as a spec). Resume or close the browser to finish."
+  )
+  yield* Effect.tryPromise({ try: () => page.pause(), catch: () => "The browser closed" }).pipe(
+    Effect.ignore({ log: "Debug", message: "The browser was closed instead of resumed" })
+  )
+  const trace = paths.join(raw, "trace.zip")
+  yield* Effect.tryPromise({
+    try: () => context.tracing.stop({ path: trace }),
+    catch: () => "The trace was lost with the browser"
+  }).pipe(Effect.ignore({ log: "Warn", message: "The trace was not saved: the browser closed before it stopped" }))
+  yield* fs.writeFileString(paths.join(raw, "refusals.json"), yield* S.encodeEffect(refusalsJson)(refusals), {
+    mode: 0o600
+  })
+  yield* Console.error(
+    A.isReadonlyArrayNonEmpty(refusals)
+      ? refusals.length + " requests refused by the guard; see refusals.json"
+      : "No request was refused"
+  )
+  return raw
+})
+
+/**
+ * Record a flow in the guarded browser.
+ *
+ * @category programs
+ */
+export const recordCommand = Command.make(
+  "record",
+  {
+    target: Flag.String("target").pipe(Flag.withDescription("Path to the target JSON file")),
+    url: Flag.String("url").pipe(Flag.withDescription("The address the browser opens at; it must pass the guard"))
+  },
+  Effect.fn("Map.recordCommand")(function* ({
+    target,
+    url
+  }): Effect.fn.Return<
+    void,
+    string | ReadonlyArray<string> | PlatformError.PlatformError | S.SchemaError,
+    FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+  > {
+    const raw = yield* recordFlow({ target, url })
+    yield* Console.log(raw)
+  }, Effect.scoped)
+).pipe(
+  Command.withDescription(
+    "Open the guarded browser headed and paused in Playwright's inspector to record a flow, with the target's lock held. Prints the run's folder, which holds the trace and the refusals."
+  ),
+  example({
+    words: "--target packages/tooling/tool/app-map/targets/inventory.json --url http://localhost:5173/",
+    does: "Opens the own app paused in the inspector, ready to record"
+  })
+)
