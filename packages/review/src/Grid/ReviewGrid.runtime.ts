@@ -231,6 +231,7 @@ export const makeGrid: {
    * import { regionTable } from "@inventory/review/Region/RegionTable.atoms"
    * import { reviewTableInput } from "../../test/support/ReviewTable.ts"
    *
+   * vi.mock("sonner", () => ({ toast: vi.fn() }))
    * vi.hoisted(() => {
    *   vi.stubGlobal("document", { cookie: "", createElement: () => ({ getContext: () => null }) })
    *   vi.stubGlobal("window", { innerWidth: 1280, addEventListener() {}, removeEventListener() {} })
@@ -259,6 +260,7 @@ export const makeGrid: {
    * import { regionTable } from "@inventory/review/Region/RegionTable.atoms"
    * import { reviewTableInput } from "../../test/support/ReviewTable.ts"
    *
+   * vi.mock("sonner", () => ({ toast: vi.fn() }))
    * vi.hoisted(() => {
    *   vi.stubGlobal("document", { cookie: "", createElement: () => ({ getContext: () => null }) })
    *   vi.stubGlobal("window", { innerWidth: 1280, addEventListener() {}, removeEventListener() {} })

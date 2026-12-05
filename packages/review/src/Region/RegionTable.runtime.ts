@@ -133,6 +133,7 @@ export interface RegionTable {
      * import type { RegionTable } from "./RegionTable.runtime.ts"
      * import { tableWithUndo } from "../../test/support/ReviewTable.ts"
      *
+     * vi.mock("sonner", () => ({ toast: vi.fn() }))
      * vi.hoisted(() => {
      *   vi.stubGlobal("document", { cookie: "" })
      *   vi.stubGlobal("window", { innerWidth: 320, addEventListener() {}, removeEventListener() {} })
@@ -161,6 +162,7 @@ export interface RegionTable {
      * import type { RegionTable } from "./RegionTable.runtime.ts"
      * import { tableWithUndo } from "../../test/support/ReviewTable.ts"
      *
+     * vi.mock("sonner", () => ({ toast: vi.fn() }))
      * vi.hoisted(() => {
      *   vi.stubGlobal("document", { cookie: "" })
      *   vi.stubGlobal("window", { innerWidth: 320, addEventListener() {}, removeEventListener() {} })
@@ -233,7 +235,7 @@ export const makeRegionTable: {
    * import { makeRegionTable } from "./RegionTable.runtime.ts"
    * import { reviewTableInput } from "../../test/support/ReviewTable.ts"
    *
-   * vi.hoisted(() => { vi.stubGlobal("document", { cookie: "" }) })
+   * vi.mock("@inventory/ui/ContentWidth.browser", () => ({ sidebarWasOpen: () => true }))
    * onTestFinished(() => { vi.unstubAllGlobals() })
    * const registry = AtomRegistry.make()
    * const input = reviewTableInput(registry, ["brass", "steel"])
@@ -255,7 +257,7 @@ export const makeRegionTable: {
    * import { makeRegionTable } from "./RegionTable.runtime.ts"
    * import { reviewTableInput } from "../../test/support/ReviewTable.ts"
    *
-   * vi.hoisted(() => { vi.stubGlobal("document", { cookie: "" }) })
+   * vi.mock("@inventory/ui/ContentWidth.browser", () => ({ sidebarWasOpen: () => true }))
    * onTestFinished(() => { vi.unstubAllGlobals() })
    * const registry = AtomRegistry.make()
    * const input = reviewTableInput(registry, ["brass"])
