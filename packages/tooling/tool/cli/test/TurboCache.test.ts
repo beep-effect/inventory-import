@@ -6,7 +6,7 @@
  * that workspace's source into every task's hash; the one Node every task runs under is in every hash; and every file
  * of another package the CLI's own tests read is an input of their task, so a change there runs them again; and
  * every package's `encoded:write` and `examples:write` read the CLI's files that write their generated tests, and no
- * other CLI file.
+ * other CLI file; and a package's check hashes the CLI's source only where its script starts the CLI.
  *
  * @packageDocumentation
  */
@@ -26,6 +26,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { decodeJsonc } from "../src/Text.schema.ts"
+import { lawPackage } from "../src/Turbo.schema.ts"
 import { rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
 import { readImports } from "../src/commands/Laws/internal/importsCode.ts"
 import { compilerProfileSource, rootSources, workspaceManifestGlobs } from "./support/rootSources.ts"
@@ -288,6 +289,43 @@ layer(here)("turbo's results, shared between machines", (it) => {
       // lawsOf makes it a law of every tier and of CI's root shard.
       const laws = yield* rootLaws()
       expect(laws).toContain("@beep/repo-cli#workflow-fingerprints:check")
+    })
+  )
+
+  it.effect(
+    "a package's check hashes the CLI's source only where its check script starts the CLI",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+      const workspaces = yield* repo.workspaces
+      const files = yield* turboFiles
+      const root = A.findFirst(files, (config) => config.file === "turbo.json").pipe(O.getOrThrow).decoded
+      const cliTransit = `${lawPackage}#transit`
+      const waitsForCli = (task: string): boolean =>
+        R.get(root.tasks, task).pipe(
+          O.flatMap((entry) => entry.dependsOn),
+          O.exists(A.contains(cliTransit))
+        )
+      // The shared check is the type checker, which reads no CLI file: an edit to a law is replayed by every
+      // package's check that does not start the CLI (goals/check-footprint, step 6).
+      expect(waitsForCli("check")).toBe(false)
+      // A package whose check script starts the CLI has its own entry that waits for the CLI's source.
+      const starting = A.sort(
+        A.filterMap(
+          workspaces,
+          Filter.fromPredicateOption((workspace) =>
+            O.filter(
+              workspace.manifest.name,
+              (name) =>
+                name !== lawPackage &&
+                R.get(workspace.manifest.scripts, "check").pipe(O.exists(Str.includes("beep-cli")))
+            )
+          )
+        ),
+        Str.Order
+      )
+      // The UI's check runs `beep-cli laws exports`: were the list empty, the rule would hold nothing.
+      expect(starting).toContain("@inventory/ui")
+      expect(A.filter(starting, (name) => !waitsForCli(`${name}#check`))).toEqual([])
     })
   )
 

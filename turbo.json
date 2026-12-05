@@ -126,6 +126,13 @@
       "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "db:check"],
       "outputs": []
     },
+    // The UI's check runs a repository command after the type checker (`beep-cli laws exports`): the CLI's source,
+    // and the kit it is built on, reach its hash through the CLI's own `transit`. The root has no dependency on the
+    // CLI, which would put its source into every task's hash (goals/ci-speed).
+    "@inventory/ui#check": {
+      "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "examples:write"],
+      "outputs": []
+    },
     "@inventory/app#db:check": {
       "dependsOn": ["transit"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/*/host/src/**/*.table.ts"],
@@ -144,13 +151,15 @@
       "outputs": ["dist/**", "!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
     },
     // Type-check with the Effect diagnostics.
-    // A package's check may run the repository's own commands (quality strict, laws exports). Their source, and the
-    // kit it is built on, reach the hash through the CLI's own `transit`, and nothing else does it: the root has no
-    // dependency on the CLI, which would put its source into every task's hash, a proof's included (goals/ci-speed).
+    // A package's check is the type checker over its own files and what it imports, which its `transit` brings. It
+    // reads none of the CLI's files: the CLI's source is in the hash only where a check script starts the CLI (the
+    // UI's, `beep-cli laws exports`, below), so an edit to a law no longer runs every package's check again
+    // (goals/check-footprint, step 6). The CLI files that write the generated tests reach it through `encoded:write`
+    // and `examples:write`, which name exactly those. `test/TurboCache.test.ts` of the CLI holds both sides.
     // It waits for the package's drift test of its written-out Encoded types (`encoded:write`, below), which git
     // ignores: the type-check of that file is the drift's one gate (goals/merge-conflicts, step 3).
     "check": {
-      "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "examples:write"],
+      "dependsOn": ["transit", "encoded:write", "examples:write"],
       "outputs": []
     },
     "dev": { "dependsOn": ["@beep/repo-cli#patches:installed"], "cache": false, "persistent": true },
