@@ -68,7 +68,7 @@ declare namespace CreateLookupReply {
 }
 
 /**
- * A journal operation could not be persisted, authorized or confirmed.
+ * A journal operation could not be persisted, authorized or confirmed
  *
  * @category errors
  */
@@ -83,7 +83,7 @@ export class RecordJournalError extends S.TaggedError<RecordJournalError, { read
       S.optionalKey
     )
   },
-  { description: "A journal operation could not be persisted, authorized or confirmed." }
+  { description: "A journal operation could not be persisted, authorized or confirmed" }
 ) {}
 
 export declare namespace RecordJournalError {
