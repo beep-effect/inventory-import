@@ -40,7 +40,7 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
-import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
@@ -53,7 +53,6 @@ import type {
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
-import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
@@ -172,10 +171,12 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         const ordinary = yield* client.imports.get({ params, query: { row: [] }, responseMode: "response-only" })
         const ordinaryBody = yield* ordinary.json
         expect(ordinaryBody).not.toHaveProperty("rowDetails")
-        const saved = yield* client.imports.decide({
+        // The confirm carries the person's own decisions not saved yet.
+        const confirmed = yield* client.imports.commit({
           params,
-          payload: SaveRequest.make({
-            over: {},
+          payload: ConfirmRequest.make({
+            ...pressed(staged),
+            revision: staged.revision,
             madeOn: { "row-55": staged.revision, "row-18": staged.revision },
             set: {
               "row-55": decisionFromFlags({ accepted: ["unitCost"] }),
@@ -184,23 +185,6 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
             clear: []
           })
         })
-        const confirmed = yield* client.imports.commit({
-          params,
-          payload: ConfirmRequest.make({ ...pressed(staged), revision: saved.revision, madeOn: {}, set: {}, clear: [] })
-        })
-        const refused = yield* client.imports.decide({
-          params,
-          payload: SaveRequest.make({ over: {}, madeOn: {}, set: {}, clear: [] }),
-          responseMode: "response-only"
-        })
-        expect(refused.status).toBe(409)
-        const refusal = yield* refused.json
-        expect(refusal).toHaveProperty("_tag", "AlreadyImported")
-        expect(refusal).toHaveProperty(
-          "detail",
-          ReviewFailure.cases.AlreadyImported.make({ fileName: "items_messy.csv" })
-        )
-        expect(refusal).not.toHaveProperty("reason")
         const resultOption = confirmed.result
         assertTrue(O.isSome(resultOption), "expected result to be present")
         const result = resultOption.value

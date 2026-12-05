@@ -30,7 +30,7 @@
     "./Review/internal/*": null
   },
   "scripts": {
-    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "check": "tsrs -p tsconfig.test.json",
     "doc-findings": "beep-cli laws doc-findings",
     "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
     "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",

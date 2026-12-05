@@ -26,7 +26,7 @@ import {
 import type { Layer as KindLayer } from "../src/commands/Laws/Kinds.schema.ts"
 import { Standing, ledgerReadsFile } from "../src/commands/Laws/internal/ledger.ts"
 import { readModuleImports, stateFileOf } from "../src/commands/Laws/internal/stateFilesCode.ts"
-import { draftWholeReaders, noticesFolder, pageHeaderSource, viewsSource } from "./support/rootSources.ts"
+import { noticesFolder, pageHeaderSource, stateWholeReaders, viewsSource } from "./support/rootSources.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -1443,7 +1443,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
 
 layer(here)("the pilot's real files against rule state", (it) => {
   it.effect(
-    "the draft's files read Draft.state.ts whole and nothing by name; Notices, the kit's PageHeader and Views read no state file by name",
+    "the upload's and the item editor's files read their state file whole and nothing by name; Notices, the kit's PageHeader and Views read no state file by name",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const inWeb = yield* repo.files(repo.join(repo.root, "packages/catalog/web/src"))
@@ -1457,7 +1457,7 @@ layer(here)("the pilot's real files against rule state", (it) => {
           A.map(inNotices, (path) => repo.relative(path, repo.root)),
           (file) => /\.tsx?$/.test(file)
         ),
-        [pageHeaderSource, viewsSource, ...draftWholeReaders]
+        [pageHeaderSource, viewsSource, ...stateWholeReaders]
       )
       const read = yield* Effect.forEach(
         files,
@@ -1474,7 +1474,7 @@ layer(here)("the pilot's real files against rule state", (it) => {
         }),
         { concurrency: 1 }
       )
-      // Not empty: the draft's files read a state file, whole.
+      // Not empty: those files read a state file, whole.
       expect(A.reduce(read, 0, (sum, one) => sum + one.states)).toBeGreaterThan(0)
       expect(A.flatMap(read, (one) => one.said)).toEqual([])
     })

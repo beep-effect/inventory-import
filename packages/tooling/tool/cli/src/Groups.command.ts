@@ -94,6 +94,7 @@ const whole = (call: Call) =>
       deflate: Effect.promise(() => import("./commands/Alchemy/Deflate.service.ts")),
       proxy: Effect.promise(() => import("./commands/Alchemy/RefusingProxy.service.ts")),
       fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient")),
+      secrets: Effect.promise(() => import("./commands/Secrets/SecretCapture.service.ts")),
       leftoverHost: Effect.promise(() => import("./commands/Leftovers/LeftoverHost.service.ts")),
       recording
     },
@@ -112,6 +113,7 @@ const whole = (call: Call) =>
           loaded.registry.AlchemyRegistry.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
           loaded.deflate.Deflate.layer,
           loaded.proxy.RefusingProxy.layer,
+          loaded.secrets.secretCaptureLive,
           loaded.leftoverHost.LeftoverHost.layer.pipe(Layer.provide(loaded.recording.table.ProcessTable.layer)),
           recorderLayer(loaded.recording)
         ).pipe(Layer.provideMerge(loaded.host.HostBudget.layer), Layer.provideMerge(loaded.repo.Repo.layer()))
@@ -402,6 +404,17 @@ const groups = {
         Effect.promise(() => import("./commands/Scratch/Scratch.command.ts")),
         ({ scratchCommand }) => alone(scratchCommand)(call)
       )
+    ),
+  secrets: (call: Call) =>
+    Effect.flatMap(
+      Effect.all(
+        {
+          command: Effect.promise(() => import("./commands/Secrets/Secrets.command.ts")),
+          services: Effect.promise(() => import("./commands/Secrets/SecretCapture.service.ts"))
+        },
+        { concurrency: 1 }
+      ),
+      ({ command, services }) => given(services.secretCaptureLive)(alone(command.secretsCommand)(call))
     ),
   scripts: (call: Call) =>
     withRepo(

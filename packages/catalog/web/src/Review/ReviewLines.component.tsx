@@ -21,29 +21,25 @@ import { lineGroups, linesAskFor, linesDrawn, linesTitleFor } from "../Draft/Lef
 import type { LineGroup } from "../Draft/values/LineGroup.value.ts"
 import { LinePick } from "../Draft/values/LinePick.value.ts"
 import { liveReviewLinesOf } from "./LiveReview.atoms.ts"
-import { importStoppedOf, reviewLinesOf } from "./ReviewDraft.atoms.ts"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 import { linesShownOf } from "./ReviewStep.atoms.ts"
 
 /**
  * The rows that wait for the person, above the review, by what they ask (decided since by someone else or another tab,
  * otherwise in a closed tab of theirs, or not saved): every answer of a row said, and the person picks, row by row or
- * many at once. Nothing is sent, and nothing is imported, until they do; a press of Import says so and goes to the first
- * line. Only how many there are is read out as it changes.
+ * many at once. Nothing is sent, and nothing is imported, until they do; a press of Import goes to them. Only how many
+ * there are is read out as it changes.
  */
 export type ReviewLinesProps = {
   readonly id: ImportId
   readonly canDecide: boolean
-  readonly modeled: boolean
   readonly waitingRef?: React.Ref<HTMLDivElement>
-  readonly onGoToLine: (line: HTMLElement | null) => void
   readonly onSettle: (picks: ReadonlyArray<LinePick>) => void
 }
 
 export function ReviewLines(props: ReviewLinesProps) {
   const narrow = useAtomValue(isNarrow)
-  const lines = useAtomValue(props.modeled ? liveReviewLinesOf(props.id) : reviewLinesOf(props.id))
-  const stopped = useAtomValue(importStoppedOf(props.id))
+  const lines = useAtomValue(liveReviewLinesOf(props.id))
   const words = useAtomValue(readerWording)
   const say = words.say(reviewScreen)
   const groups = lineGroups({ lines, canDecide: props.canDecide, words })
@@ -60,21 +56,9 @@ export function ReviewLines(props: ReviewLinesProps) {
       <TriangleAlertIcon aria-hidden />
       <AlertTitle role="status">{title}</AlertTitle>
       <AlertDescription>
-        {stopped === 0 ? null : (
-          <p key={stopped} className="text-foreground">
-            {say(ReviewScreen.cases.ResolveFirst.make({ title }))}
-          </p>
-        )}
         <p>{linesAskFor(words)(groups)}</p>
-        {A.map(groups, (group, at) => (
-          <ReviewLinesGroup
-            onGoToLine={props.onGoToLine}
-            key={group.asked}
-            id={props.id}
-            group={group}
-            stopped={at === 0 ? stopped : 0}
-            onSettle={props.onSettle}
-          />
+        {A.map(groups, (group) => (
+          <ReviewLinesGroup key={group.asked} id={props.id} group={group} onSettle={props.onSettle} />
         ))}
       </AlertDescription>
     </Alert>
@@ -85,13 +69,11 @@ export function ReviewLines(props: ReviewLinesProps) {
 export type ReviewLinesGroupProps = {
   readonly id: ImportId
   readonly group: LineGroup
-  readonly stopped: number
-  readonly onGoToLine: (line: HTMLElement | null) => void
   readonly onSettle: (picks: ReadonlyArray<LinePick>) => void
 }
 
 export function ReviewLinesGroup(props: ReviewLinesGroupProps) {
-  const { group, stopped } = props
+  const { group } = props
   const [drawn, draw] = useAtom(linesShownOf(`${props.id}:${group.asked}`))
   const words = useAtomValue(readerWording)
   const { more, shown } = linesDrawn({ lines: group.lines, drawn, words })
@@ -107,14 +89,8 @@ export function ReviewLinesGroup(props: ReviewLinesGroupProps) {
         </div>
       )}
       <ul className="flex flex-col gap-2 pt-1">
-        {A.map(shown, (line, at) => (
-          <li
-            // Stopped here: the first line takes the focus at each press of Import, and the next one once it is settled.
-            key={at === 0 && stopped > 0 ? `${line.rowId}:${stopped}` : line.rowId}
-            {...(at === 0 && stopped > 0 ? { ref: props.onGoToLine } : {})}
-            tabIndex={-1}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1"
-          >
+        {A.map(shown, (line) => (
+          <li key={line.rowId} tabIndex={-1} className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="min-w-0">{line.text}</span>
             <span className="flex flex-wrap gap-2">
               {A.map(line.actions, (action) => (

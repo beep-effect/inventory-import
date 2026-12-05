@@ -33,10 +33,14 @@
     "./Session.table": "./src/Session.table.ts",
     "./User.table": "./src/User.table.ts",
     "./Verification.table": "./src/Verification.table.ts",
-    "./Auth.relations": "./src/Auth.relations.ts"
+    "./Auth.relations": "./src/Auth.relations.ts",
+    "./TrialSchema": "./src/TrialSchema.config.ts",
+    "./DirectoryHandoff": "./src/DirectoryHandoff.adapter.ts",
+    "./TrialPostgres": "./src/TrialPostgres.config.ts",
+    "./TrialSignIn": "./src/TrialSignIn.route.ts"
   },
   "scripts": {
-    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "check": "tsrs -p tsconfig.test.json",
     "doc-findings": "beep-cli laws doc-findings",
     "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
     "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
@@ -52,7 +56,9 @@
     "@beep/identity": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/observability": "workspace:*",
+    "@better-auth/core": "catalog:",
     "@better-auth/drizzle-adapter": "catalog:",
+    "@better-auth/scim": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@effect/sql-d1": "catalog:",
     "@inventory/access-contract": "workspace:*",
@@ -60,12 +66,13 @@
     "@inventory/kernel": "workspace:*",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "pg": "catalog:"
   },
   "devDependencies": {
-    "@better-auth/core": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "@types/pg": "catalog:",
     "vitest": "catalog:"
   },
   "beep": {

@@ -108,6 +108,7 @@ ledger rises once for a new rule").
 | `imports:check` | Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
 | `internals:check` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line. Owned breaks fail the check |
 | `keys:check` | No key-shaped string is in any file git would commit |
+| `ledger-laws:check` | Run the 46 laws that compare their ledger with main (`ledger-laws:check`) one after another in one process, over one reading of the tree: git's list of the files and each file's text are read once, and the CLI starts once. Each prints what it prints alone, then its verdict under its own task's name; the run fails when any law fails. Never cached: main is no file turbo can hash. Each law still runs alone by its own name (`bun run beep laws dual`). |
 | `literal-aliases:check` | Every named set of words is a LiteralKit and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
 | `literal-case:check` | Every string member of a LiteralKit, S.Literals or S.Literal, every S.tag, S.tagDefaultOmit, S.TaggedStruct, S.TaggedClass, S.TaggedError, Data.TaggedError or Data.TaggedClass tag and every S.TaggedUnion or Data.TaggedEnum key in code under apps/ and packages/, tests included, is PascalCase (an acronym as one word), or its call carries `// literal-case: <why>` on the line above it (`docs/standards/schema-first.md`, SF-12) |
 | `locale-format:check` | Reader formatting goes through @beep/locale and catalogs are checked against their cases |
@@ -124,7 +125,6 @@ ledger rises once for a new rule").
 | `option-identity:check` | Where the defaults law (`defaults:check`) does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`) |
 | `or-die:check` | No Effect.orDie or Effect.orDieWith in code that is not a test: a failure a person can meet is typed, a defect is named at its place, with `Effect.die` and an `Invariant` (`docs/standards/errors.md`) |
 | `patches:check` | Every patch to a dependency has its header and a test of its own, is for what bun.lock holds, applies, and is what is installed (`docs/patches.md`) |
-| `patches:installed` | What is in node_modules holds what every registered patch writes; every task that runs code waits until it does (`docs/patches.md`) |
 | `patches:prove` | Every patch is needed: each patch's test fails when it is run beside the package with that one patch left out and the others applied (`docs/patches.md`) |
 | `pattern-keys:check` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception |
 | `plural-helpers:check` | Plural words come from the catalog |
@@ -199,6 +199,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep schema-idioms` | The generated effect/Schema index and advisory schema field hints: `index` summarizes the index of installed Effect schemas, `index --write` regenerates it, and `index --check` checks for drift. `lookup <topic>` prints a slice (string, number, bigint, date, other, collections, constructors, getters). `hint <file>` gives advisory hints for TypeScript schema fields whose names suggest a richer value |
 | `bun run beep effect-idioms` | The generated index of installed Effect modules grouped by need: `index` summarizes installed Effect modules by need, `index --write` regenerates the index, and `index --check` checks for drift. `lookup <need>` prints one slice, and an unknown need lists the 22 choices |
 | `bun run beep scratch` | The scratchpad: experiments tried against the repository's packages, apart from every check |
+| `bun run beep secrets` | Write secrets directly to 1Password and print their receipts. |
 | `bun run beep scripts` | The root scripts that go, and the commands that take their place |
 | `bun run beep vendor` | The kit packages vendored from beep-effect, and the Alchemy packages kept as files |
 | `bun run beep version-sync` | Every version and date written in more than one place equals its one source: bun, Node, Effect, the tools, Alchemy, the compatibility date. It names every place where a version or a date differs from its one source (`.bun-version`, `engines.node`, the `effect` the packages state, the app's `wrangler.jsonc` and the rest) and fails. `--write` (`-- --write` from the root line) rewrites them, `--dry-run` lists what would be written. `docs/sync-commands.md` has every source and what is left alone |
@@ -216,6 +217,7 @@ Run the check, a tier or a part of it, through turbo, or read how the last one e
 | `bun run beep check profile` | Say whether the change since a commit is documents only and whether it reaches what a CI job runs: what CI asks before a job's work on a pull request (`goals/change-classification`). The jobs are `rest`, `web`, `slow`, `prove`, `verify`, `fold`, `reason`, `two-reviewers`, `preview` and `fallow`. It prints one sentence naming the first file that decided it, then `documents=true` or `false`, then `run=true` or `false`. A change it cannot read, a change to the install, to a workflow or to its own rules, and a file it does not know all run the job. |
 | `bun run beep check replay` | Classify every commit of every merged pull request with today's change profile and set it beside how each CI job ended on it: for each job, how many runs the profile would have skipped and which of those were red. About 2,000 requests to GitHub; run it before a rule that skips is changed. |
 | `bun run beep check laws` | Run every law of bun run check through turbo, and no package task: what CI's `laws` job runs on every change, documents included. |
+| `bun run beep check ledger-laws` | Run the 46 laws that compare their ledger with main (`ledger-laws:check`) one after another in one process, over one reading of the tree: git's list of the files and each file's text are read once, and the CLI starts once. Each prints what it prints alone, then its verdict under its own task's name; the run fails when any law fails. Never cached: main is no file turbo can hash. Each law still runs alone by its own name (`bun run beep laws dual`). |
 | `bun run beep check packages` | Run the package tasks of `bun run beep check run --tier ci` through turbo, and no root law: what CI's `rest` job runs, without the catalog's screens. With `check laws` it is the whole of `check:ci` (`test/CheckPackages.test.ts`). |
 | `bun run beep check types` | Type-check every package through turbo, and nothing else: each package's `check` task (tsrs with the Effect diagnostics), replayed until what it reads changes. |
 | `bun run beep check proofs` | The models' proofs, Verify's search, the fold and a sample of each model's mutants through turbo, replayed until what they read changes; with `--nightly`, also the walks over the whole model (`explore`) and every mutant, with nothing replayed (`docs/verify.md`). |
@@ -556,6 +558,14 @@ The scratchpad: experiments tried against the repository's packages, apart from 
 | `bun run beep scratch serve` | Serve the scratchpad's pages with its own Vite server (scratchpad/vite.config.ts), for an experiment with a page; the scratchpad is no workspace and no check reads it |
 | `bun run beep scratch test` | Run every experiment's tests, or one experiment's only |
 
+### `bun run beep secrets`
+
+Write secrets directly to 1Password and print their receipts.
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep secrets mint-github` | Mint a GitHub App installation token for one repository with read-only metadata access, then store and verify it in 1Password. |
+
 ### `bun run beep scripts`
 
 The root scripts that go, and the commands that take their place
@@ -634,6 +644,7 @@ Sign-in's tables
 | Command | What it does |
 | --- | --- |
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
+| `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
 
 ### `bun run beep app dev`
 
