@@ -16,7 +16,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
-import { withPrivateClipboard } from "./PrivateClipboard.adapter.ts"
+import { withPrivateClipboard } from "./PrivateClipboard.task.ts"
 import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
 import { GitHubMint, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
 import { GitHubSecretProvider, SecretVault, decodeEnrollmentQr, readSecretPaste } from "./SecretCapture.service.ts"

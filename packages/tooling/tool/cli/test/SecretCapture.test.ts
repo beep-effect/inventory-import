@@ -303,11 +303,11 @@ it.effect(
       verifyCode: 0,
       program: importLocalSecret({ ...input, source: "file:///tmp/fixture.html" })
     })
-    expect(Exit.isFailure(run.exit)).toBe(true)
-    expect(run.stdout).toEqual([])
-    expect(run.stderr).toEqual([
+    const message =
       "Supply an HTTPS source page or a localhost HTTP fixture. Open it in the private browser before copying."
-    ])
+    assertExitFailure(run.exit, Cause.fail(RepoError.make({ path: "secrets paste", message })))
+    expect(run.stdout).toEqual([])
+    expect(run.stderr).toEqual([message])
     expect(run.calls).toEqual([])
   })
 )
@@ -356,20 +356,22 @@ it.effect.each([
     else expect(run.stderr).toEqual([expect.stringContaining("Private browser and paste dialog use DISPLAY=:194")])
     expect(run.logs).toEqual([])
     expect(run.calls).toHaveLength(command === "zbarimg" ? 3 : 5)
-    expect(run.calls.at(-2)).toEqual([
-      "item",
-      "create",
-      "-",
-      "--category",
-      category,
-      "--title",
-      input.title,
-      "--vault",
-      input.vault,
-      "--format",
-      "json"
+    expect(A.takeRight(run.calls, 2)).toEqual([
+      [
+        "item",
+        "create",
+        "-",
+        "--category",
+        category,
+        "--title",
+        input.title,
+        "--vault",
+        input.vault,
+        "--format",
+        "json"
+      ],
+      ["read", expectedRef]
     ])
-    expect(run.calls.at(-1)).toEqual(["read", expectedRef])
   })
 )
 
@@ -398,7 +400,18 @@ it.effect.each([
         local.command === "zbarimg" ? { ...input, image: "fixture.png" } : { ...input, source: pasteSource }
       )
     })
-    expect(Exit.isFailure(run.exit)).toBe(true)
+    const failure =
+      local.command === "zbarimg"
+        ? RepoError.make({
+            path: "secrets import-qr",
+            message: "Supply an image file with exactly one TOTP enrollment QR. Check that zbarimg is installed."
+          })
+        : RepoError.make({
+            path: "secrets paste",
+            message:
+              "The private dialog did not return a single-line secret of at least five characters within 30 seconds. Check kdialog before retrying."
+          })
+    assertExitFailure(run.exit, Cause.fail(failure))
     expect(run.stdout).toEqual([])
     expect(run.stderr).toHaveLength(local.command === "zbarimg" ? 1 : 2)
     expect(run.logs).toEqual([])
