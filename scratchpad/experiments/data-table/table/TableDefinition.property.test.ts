@@ -1,0 +1,269 @@
+import { describe, expect, expectTypeOf, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Arbitrary from "effect/Arbitrary"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
+import * as TestSchema from "effect/testing/TestSchema"
+
+import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
+import { Affix } from "../core/ValueFormat/index.ts"
+import { FlagWords, FormatParameters } from "./FormatChoice.ts"
+import {
+  CellName,
+  ColumnDefinition,
+  ColumnDrawing,
+  ColumnOpening,
+  DefinitionNote,
+  DefinitionProblem,
+  DerivationName,
+  DerivedProperty,
+  OfferRemovals,
+  TableDefinition,
+  TableOpening
+} from "./TableDefinition.ts"
+
+import { itemsDefinitionJson as itemsJson } from "./TableDefinition.fixture.ts"
+
+const decode = S.decodeUnknownResult(TableDefinition, { errors: "all", onExcessProperty: "error" })
+
+// One copy of the Items definition with one part changed.
+const withColumns = (columns: ReadonlyArray<unknown>) => ({ ...itemsJson, columns })
+
+describe("a table's definition as a schema", () => {
+  it.each([
+    ["CellName", CellName],
+    ["DerivationName", DerivationName],
+    ["ColumnDrawing", ColumnDrawing],
+    ["OfferRemovals", OfferRemovals],
+    ["ColumnOpening", ColumnOpening],
+    ["ColumnDefinition", ColumnDefinition],
+    ["DerivedProperty", DerivedProperty],
+    ["TableOpening", TableOpening],
+    ["DefinitionProblem", DefinitionProblem],
+    ["DefinitionNote", DefinitionNote],
+    ["FormatParameters", FormatParameters]
+  ] as const)("%s generates only valid values", (_name, schema) => {
+    new TestSchema.Asserts(schema).arbitrary().verifyGeneration({ runs: 50 })
+  })
+
+  it.effect(
+    "generates definitions with valid opening names and round-trips them",
+    Effect.fnUntraced(function* () {
+      const { objectType, keep, derived, columns } = TableDefinition.fields
+      const parts = S.Struct({ objectType, keep, derived, columns })
+      const equivalent = S.toEquivalence(TableDefinition)
+      const isDefinition = S.is(TableDefinition)
+      const result = yield* Arbitrary.checkEffect(
+        Arbitrary.schema(parts),
+        (generated) => {
+          const names = A.map(generated.columns, (column) => column.property)
+          // The opening's names depend on the generated columns, so construct it from those columns.
+          const definition = TableDefinition.make({
+            ...generated,
+            opening: TableOpening.make({
+              order: [PropertyOrdering.make({ property: names[0], direction: O.some("Desc") })],
+              quickFacets: A.take(names, 2),
+              rangeFilters: A.reverse(A.take(names, 2)),
+              alwaysShown: A.takeRight(A.map(A.filter(generated.columns, (column) => O.isNone(column.opening.stepsAside)),
+                (column) => column.property), 1)
+            })
+          })
+          return isDefinition(definition) && Result.getOrElse(
+            Result.map(Result.flatMap(S.encodeResult(TableDefinition)(definition), decode), (back) =>
+              equivalent(back, definition)
+            ),
+            () => false
+          )
+        },
+        { runs: 50 }
+      )
+      expect(Arbitrary.formatCheckFailure(result)).toBeUndefined()
+    })
+  )
+
+  it.effect("encodes and decodes a problem back to itself", () =>
+    new TestSchema.Asserts(DefinitionProblem).verifyRoundTripEffect({ runs: 50 })
+  )
+
+  it("reads the Items definition of the report, with the defaults where a key is left out", () => {
+    expect(
+      Result.map(decode(itemsJson), (definition) => {
+        const [name, sku, , , , quantity, , active] = definition.columns
+        return [
+          definition.columns.length,
+          definition.keep._tag,
+          A.map(definition.derived, (entry) => entry.derivation),
+          name.label,
+          name.drawing._tag,
+          name.opening.width,
+          name.opening.stepsAside,
+          name.opening.pin,
+          name.opening.plainHeading,
+          name.opening.filterKind,
+          name.parameters.patterns,
+          name.without.filters,
+          sku !== undefined && ColumnDrawing.guards.Cell(sku.drawing) ? sku.drawing.name : "not a cell",
+          quantity?.drawing._tag,
+          active?.opening.filterKind,
+          active?.opening.plainHeading,
+          active?.opening.listed,
+          definition.opening.quickFacets,
+          definition.opening.rangeFilters,
+          definition.opening.alwaysShown
+        ]
+      })
+    ).toEqual(
+      Result.succeed([
+        15,
+        "Address",
+        ["ItemIsActive", "ItemDiscontinuedOn"],
+        O.some("Name"),
+        "ByType",
+        O.some(200),
+        O.none(),
+        "None",
+        false,
+        O.none(),
+        [],
+        [],
+        "Code",
+        "Format",
+        O.some("Select"),
+        true,
+        true,
+        ["category", "uom"],
+        ["quantityOnHand", "unitCost", "firstReceivedOn"],
+        ["name"]
+      ])
+    )
+  })
+
+  it("reads the least definition, one column, with every default", () => {
+    const decoded = decode({ objectType: "@inventory/scratchpad/EveryTypeRow", columns: [{ property: "string" }] })
+    expect(
+      Result.map(decoded, (definition) => [
+        definition.keep._tag,
+        definition.derived,
+        definition.opening.order,
+        definition.columns[0].drawing._tag,
+        definition.columns[0].label
+      ])
+    ).toEqual(Result.succeed(["Local", [], [], "ByType", O.none()]))
+  })
+
+  it("refuses a key it does not know, and a cell and a format given together", () => {
+    expect([
+      Result.isFailure(decode({ ...itemsJson, version: 1 })),
+      Result.isFailure(
+        decode(withColumns([{ property: "name", opening: { widht: 200 } }]))
+      ),
+      Result.isFailure(
+        decode(
+          withColumns([
+            { property: "sku", drawing: { _tag: "Cell", name: "Code", rule: { type: "Number", format: { type: "Standard" } } } }
+          ])
+        )
+      ),
+      Result.isFailure(decode(withColumns([{ property: "sku", drawing: { _tag: "Cell", name: "code" } }])))
+    ]).toEqual([true, true, true, true])
+  })
+
+  it("refuses a column shown twice, a property derived twice, an opening naming no column and two columns at one place", () => {
+    const twice = withColumns([...itemsJson.columns, { property: "sku" }])
+    const derivedTwice = { ...itemsJson, derived: [...itemsJson.derived, { property: "isActive", derivation: "Other" }] }
+    const orderedByNothing = { ...itemsJson, opening: { ...itemsJson.opening, order: [{ property: "colour" }] } }
+    const quickOnNothing = { ...itemsJson, opening: { ...itemsJson.opening, quickFacets: ["colour"] } }
+    const rangeOnNothing = { ...itemsJson, opening: { ...itemsJson.opening, rangeFilters: ["colour"] } }
+    const rangeTwice = { ...itemsJson, opening: { ...itemsJson.opening, rangeFilters: ["unitCost", "unitCost"] } }
+    const shownNothing = { ...itemsJson, opening: { ...itemsJson.opening, alwaysShown: ["colour"] } }
+    const onePlace = withColumns([
+      { property: "name", opening: { stepsAside: 2 } },
+      { property: "sku", opening: { stepsAside: 2 } }
+    ])
+    const noColumns = withColumns([])
+    expect(
+      A.map([twice, derivedTwice, orderedByNothing, quickOnNothing, rangeOnNothing, rangeTwice, shownNothing, onePlace, noColumns], (input) =>
+        Result.isFailure(decode(input))
+      )
+    ).toEqual([true, true, true, true, true, true, true, true, true])
+    // Not refused: columns with no place, beside one with a place.
+    expect(
+      Result.isSuccess(
+        decode({
+          objectType: "@inventory/scratchpad/EveryTypeRow",
+          columns: [{ property: "name" }, { property: "sku" }, { property: "tags", opening: { stepsAside: 1 } }]
+        })
+      )
+    ).toBe(true)
+  })
+
+  it("refuses repeated sort and quick keys and an always-shown column that steps aside", () => {
+    const { order } = itemsJson.opening
+    expect(Result.isFailure(decode({
+      ...itemsJson,
+      opening: { ...itemsJson.opening, order: [...order, { property: "sku", direction: "Desc" }] }
+    }))).toBe(true)
+    expect(Result.isFailure(decode({
+      ...itemsJson,
+      opening: { ...itemsJson.opening, quickFacets: ["uom", "uom"] }
+    }))).toBe(true)
+    expect(Result.isFailure(decode({
+      ...itemsJson,
+      opening: { ...itemsJson.opening, alwaysShown: ["reorderPoint"] }
+    }))).toBe(true)
+  })
+
+  it("describes range-filter elements in the schema AST", () => {
+    const { ast } = TableOpening.fields.rangeFilters
+    const description = SchemaAST.isArrays(ast) ? ast.rest[0]?.context?.annotations?.description : undefined
+    expect(description).toBe("A column with a range control.")
+  })
+
+  it("says each refusal as one NotADefinition problem, every issue in its words", () => {
+    const refused = decode({ ...itemsJson, version: 1, columns: [{ property: "name" }, { property: "name" }] })
+    const problem = Result.match(refused, {
+      onFailure: (error) => DefinitionProblem.cases.NotADefinition.make({ issue: error.message }),
+      onSuccess: () => DefinitionProblem.cases.NotADefinition.make({ issue: "" })
+    })
+    expect(DefinitionProblem.guards.NotADefinition(problem)).toBe(true)
+    expect(problem.issue.length > 0).toBe(true)
+    expect(S.encodeUnknownResult(DefinitionProblem)(problem)).toEqual(
+      Result.succeed({ _tag: "NotADefinition", issue: problem.issue })
+    )
+  })
+
+  it("keeps a problem whose derivation is none with the key left out", () => {
+    const problem = DefinitionProblem.cases.DerivedDiffers.make({
+      property: PropertyApiName.make("isActive"),
+      said: O.some(DerivationName.make("ItemIsActive")),
+      applied: O.none()
+    })
+    expect(S.encodeUnknownResult(DefinitionProblem)(problem)).toEqual(
+      Result.succeed({ _tag: "DerivedDiffers", property: "isActive", said: "ItemIsActive" })
+    )
+  })
+
+  it("keeps each class's own type on the fields that hold one", () => {
+    expectTypeOf<TableDefinition["opening"]>().toEqualTypeOf<TableOpening>()
+    expectTypeOf<TableDefinition["derived"]>().toEqualTypeOf<ReadonlyArray<DerivedProperty>>()
+    expectTypeOf<ColumnDefinition["opening"]>().toEqualTypeOf<ColumnOpening>()
+    expectTypeOf<ColumnDefinition["drawing"]>().toEqualTypeOf<ColumnDrawing>()
+    expectTypeOf<ColumnDefinition["without"]>().toEqualTypeOf<OfferRemovals>()
+    expectTypeOf<ColumnDefinition["parameters"]>().toEqualTypeOf<FormatParameters>()
+    expectTypeOf<FormatParameters["flagWords"]>().toEqualTypeOf<O.Option<FlagWords>>()
+    expectTypeOf<FormatParameters["affix"]>().toEqualTypeOf<O.Option<Affix>>()
+  })
+
+  it("decodes a format's parameters with no patterns written", () => {
+    expect(
+      Result.map(S.decodeResult(FormatParameters)({ unit: { type: "Constant", value: "BX" } }), (parameters) => [
+        parameters.patterns,
+        O.isSome(parameters.unit)
+      ])
+    ).toEqual(Result.succeed([[], true]))
+  })
+})

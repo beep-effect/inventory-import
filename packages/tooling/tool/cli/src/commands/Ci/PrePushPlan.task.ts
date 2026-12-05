@@ -135,13 +135,15 @@ export const asPush = <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, 
 
 /**
  * A step's environment: its own variables, its ceilings, the push's host variables, the recording that measures it,
- * and the clone's home last, so nothing replaces it.
+ * and the clone's home last, so nothing replaces it. `tmp`, the lease's temporary folder, is not handed to the step:
+ * its path is too long for a Unix socket made under it, so a step keeps the host's TMPDIR.
  *
  * @category converting
  */
 export const prePushStepEnv = (input: {
   readonly step: PrePushStep
   readonly home: string
+  readonly tmp: string
   readonly push: O.Option<PushHost>
   readonly recordedBy: Readonly<Record<string, string>>
 }): Readonly<Record<string, string>> => ({
@@ -333,8 +335,22 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       [
         {
           name: "Fallow audit",
-          args: ["x", "--no-install", "fallow", "--config", ".fallowrc.jsonc", "audit", "--changed-since", base]
+          args: [
+            "x",
+            "--no-install",
+            "fallow",
+            "--config",
+            ".fallowrc.jsonc",
+            "audit",
+            "--changed-since",
+            base,
+            "--format",
+            "json",
+            "--output-file",
+            "fallow-results.json"
+          ]
         },
+        { name: "Fallow test functions", args: beep("ci", "fallow-tests", "fallow-results.json") },
         { name: "Fallow security candidates (advisory findings)", args: beep("ci", "security", base) }
       ]
     ],
@@ -377,17 +393,19 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
 })
 
 /**
- * Runs a selected check. Capture mode retains the diagnostic for comparison on the draft path.
+ * Runs a selected check under the host's TMPDIR. Capture mode retains the diagnostic for comparison on the draft path.
  *
  * @category programs
  */
 export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
   cwd,
   step,
+  tmp,
   capture = false
 }: {
   readonly cwd: string
   readonly step: PrePushStep
+  readonly tmp: string
   readonly capture?: boolean
 }): Effect.fn.Return<
   PrePushProcessResult,
@@ -412,7 +430,7 @@ export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
     cwd: step.directory === undefined ? cwd : `${cwd}/${step.directory}`,
     command: "bun",
     args: step.args,
-    env: prePushStepEnv({ step, home, push, recordedBy }),
+    env: prePushStepEnv({ step, home, tmp, push, recordedBy }),
     live: !capture
   })
   if (capture && Str.isNonEmpty(answer.stdout)) yield* Console.log(answer.stdout)

@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./*.catalog": "./src/*.catalog.ts",
     "./*.contract": "./src/*.contract.ts",
     "./*.payload": "./src/*.payload.ts",
     "./*.read": "./src/*.read.ts",

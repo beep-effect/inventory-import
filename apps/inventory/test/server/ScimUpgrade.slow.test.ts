@@ -8,6 +8,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -60,6 +61,7 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { memberPathOf } from "@inventory/model-app/HostedModel"
 import { authDatabaseOver } from "@inventory/model-app/SignIn"
 
+import { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
 import { makeApp, toServe } from "../../src/server/App.layer.ts"
 import {
@@ -76,7 +78,6 @@ import { pressed } from "./support/press.ts"
 import { productRows, seedLegacyCatalog } from "./support/scim/legacy.ts"
 import { modelTransport } from "./support/scim/model.ts"
 import { trialOptions, trialSite } from "./support/scim/options.ts"
-import { trialPostgres } from "./support/scim/postgres.ts"
 import { openReview } from "./support/scim/review.ts"
 import { upgradeTrialAccounts } from "./support/scim/upgrade.ts"
 
@@ -85,11 +86,11 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
     "retains the existing cookie, stable actors and product history on a second migration",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError,
+      S.SchemaError | Effect.Error<typeof temporaryPostgres>,
       D1Binding | FileSystem.FileSystem | Scope.Scope
     > {
       const source = yield* D1Binding
-      const pool = yield* trialPostgres
+      const pool = yield* temporaryPostgres
       const [empty, declared] = yield* Effect.all(
         [
           Effect.promise(() => generateDrizzleJson({})),
@@ -139,7 +140,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
                 production: false,
                 backgroundTasks: O.none(),
                 signInCodes: O.none(),
-                rateLimit: false
+                rateLimit: false,
+                configureReference: identity
               })
             }).pipe(Layer.provide(settings))
           )
@@ -397,9 +399,9 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         }
       })
       expect(person.status).toBe(201)
-      const identity = yield* Effect.promise(() => db.select().from(schema.scimUser))
-      expect(identity).toMatchObject([{ userId: "usr_dana", provisioningDomainId: "org_prairie" }])
-      const [linked] = identity
+      const directoryUsers = yield* Effect.promise(() => db.select().from(schema.scimUser))
+      expect(directoryUsers).toMatchObject([{ userId: "usr_dana", provisioningDomainId: "org_prairie" }])
+      const [linked] = directoryUsers
       assert.isDefined(linked)
       const assignment = yield* send({
         site: newSite,

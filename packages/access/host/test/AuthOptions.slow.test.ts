@@ -12,11 +12,11 @@ import * as Effect from "effect/Effect"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 
+import { withTestUtils } from "@inventory/access-host/AccessTest"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 
 import type { AuthCallFailed } from "./support/authOptions.ts"
@@ -116,17 +116,19 @@ it.effect(
   "lets an account create its fifth organization and refuses the sixth",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | void> {
     const store = makeStore()
-    const auth = betterAuth(authOptions({ ...choices, database: memoryAdapter(store), secret, rateLimit: false }))
-    const signedUp = yield* Effect.tryPromise({
-      try: () =>
-        auth.api.signUpEmail({
-          body: { name: "Ada", email: "ada@example.test", password: "my-long-password" },
-          returnHeaders: true
-        }),
+    // Test Utils makes the account and its session: no password, no sign-up route, no cookie read back by hand.
+    const auth = betterAuth(
+      withTestUtils(authOptions({ ...choices, database: memoryAdapter(store), secret, rateLimit: false }))
+    )
+    const { test } = yield* Effect.promise(() => auth.$context)
+    const ada = yield* Effect.tryPromise({
+      try: () => test.saveUser(test.createUser({ name: "Ada", email: "ada@example.test" })),
       catch: rejectedAuthCall
     })
-    const cookies = A.map(signedUp.headers.getSetCookie(), (cookie) => A.headNonEmpty(Str.split(cookie, ";")))
-    const headers = new Headers({ cookie: A.join(cookies, "; ") })
+    const headers = yield* Effect.tryPromise({
+      try: () => test.getAuthHeaders({ userId: ada.id }),
+      catch: rejectedAuthCall
+    })
     for (const number of [1, 2, 3, 4]) {
       yield* Effect.tryPromise({
         try: () => auth.api.createOrganization({ headers, body: { name: `Org ${number}`, slug: `org-${number}` } }),

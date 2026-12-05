@@ -8,11 +8,14 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { example, examples } from "../../Door.data.ts"
+import { ProcessTable } from "../Check/ProcessTable.service.ts"
+import { PrePushLeases } from "../Ci/PrePushLeases.service.ts"
 import { openerClaims } from "./OpenerClaims.task.ts"
 import { openPr, openRequest, outcomeLines, previewFooter, replaceBody } from "./Pr.task.ts"
 import { mergeThroughGate } from "./PrMerge.task.ts"
@@ -41,6 +44,10 @@ export const prOpenCommand = Command.make(
     ),
     base,
     draft: Flag.Boolean("draft").pipe(Flag.withDescription("Open it as a draft"), Flag.withDefault(false)),
+    agentLoop: Flag.Boolean("agent-loop").pipe(
+      Flag.withDescription("Apply the agent-loop label to a new proposal opened by agents loop-proposal"),
+      Flag.withDefault(false)
+    ),
     sweep: Flag.Boolean("sweep").pipe(
       Flag.withDescription(
         "A sweep: labelled `sweep`, and refused while another sweep is open (docs/standards/sweeps.md)"
@@ -61,6 +68,7 @@ export const prOpenCommand = Command.make(
         bodyFile: args.bodyFile,
         base: args.base,
         draft: args.draft,
+        agentLoop: args.agentLoop,
         sweep: args.sweep,
         revert: args.revert
       })
@@ -196,6 +204,7 @@ const prReadyCommand = Command.make(
   },
   ({ number }) => readyAfterPreflight(number).pipe(Effect.flatMap(Console.log))
 ).pipe(
+  Command.provide(PrePushLeases.layer.pipe(Layer.provide(ProcessTable.layer))),
   Command.withShortDescription("Mark a draft ready after a green preflight of its head and freshly fetched main"),
   Command.withDescription(
     "Checks the draft's exact head merged with freshly fetched main. After a green result, verifies the draft still has that head and marks it ready."
