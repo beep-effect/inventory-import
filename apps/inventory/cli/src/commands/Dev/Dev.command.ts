@@ -8,6 +8,7 @@ import * as Command from "effect/cli/Command"
 
 import { example } from "../../Door.data.ts"
 import { httpsCommand } from "./Https.command.ts"
+import { localCommand } from "./Local.command.ts"
 
 /**
  * The `dev` group.
@@ -17,5 +18,5 @@ import { httpsCommand } from "./Https.command.ts"
 export const devCommand = Command.make("dev").pipe(
   Command.withDescription("The dev server"),
   example({ words: "--help", does: "Lists the dev server's commands" }),
-  Command.withSubcommands([httpsCommand])
+  Command.withSubcommands([httpsCommand, localCommand])
 )

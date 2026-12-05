@@ -409,15 +409,20 @@ export const inventory = Effect.gen(function* () {
     }
   }
   const assets = { notFoundHandling: "single-page-application" as const, runWorkerFirst: ["/api/*"] }
+  const localOrigin =
+    local && (yield* KeptAcrossRestarts) ? yield* Config.option(Config.String("PORTLESS_URL")) : O.none()
+  const publicPort = O.isSome(localOrigin) ? yield* Config.option(Config.Port("PORT")) : O.none()
+  const site = { ...websiteProps, env: { ...websiteProps.env, ...O.getSomesStruct({ BETTER_AUTH_URL: localOrigin }) } }
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
-        ...websiteProps,
+        ...site,
         main: path.join(app, "dist/inventory/index.js"),
         assets: { ...assets, directory: path.join(app, "dist/client") },
         dev: { port: 4174 }
       })
     : Cloudflare.Website.Vite("Website", {
-        ...websiteProps,
+        ...site,
+        ...O.getSomesStruct({ dev: O.map(publicPort, (port) => ({ port, strictPort: true })) }),
         rootDir: app,
         main: "src/server/worker.main.ts",
         assets
