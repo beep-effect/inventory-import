@@ -650,27 +650,47 @@ const availableActions = (input: {
   }
 }
 
+/** The page that owns the import supplies its progress and closing label. */
+const importPage = (mode: RegionMode) =>
+  RegionMode.$match(mode, {
+    Standalone: (page) => ({
+      embedded: false,
+      importing: page.importing === true,
+      closing: O.fromUndefinedOr(page.closingLabel)
+    }),
+    Embedded: () => ({ embedded: true, importing: false, closing: O.none<string>() })
+  })
+
+/** The tabs, work list and search all change which rows the table shows. */
+function filterActions({ region, table }: Pick<WithTable, "region" | "table">) {
+  const change = region.change
+  const setPicked = (next: O.Option<FilterId>) => change(() => ({ picked: next }))
+  const setKind = (next: O.Option<string>) => change(() => ({ kind: next }))
+  const searchRows = (next: string) => {
+    change(() => ({ search: next }))
+    table.setGlobalFilter(next)
+  }
+
+  const chooseFilter = (next: FilterId) => {
+    setPicked(O.some(next))
+    setKind(O.none())
+  }
+  // A kind picked on the work list: the table shows it; focus stays on the list, where the arrow keys go on.
+  const pickKind = (kindId: string) => {
+    setPicked(O.some("Needs"))
+    setKind(O.some(kindId))
+  }
+  return { searchRows, chooseFilter, pickKind }
+}
+
 function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const reader = useAtomValue(ReaderScope.use())
   const say = reader.words.say(regionControls)
   const c = RegionControl.cases
   const { region, table, regionTable } = props
-  // On its own page the region has an import button and a confirm step; inside another page it has neither.
-  const standalone = RegionMode.$match(props.mode, {
-    Standalone: (standalone) => O.some(standalone),
-    Embedded: () => O.none()
-  })
-  const embedded = O.isNone(standalone)
-  const importing = O.exists(standalone, (standalone) => standalone.importing === true)
-  // Where the caller's rows stand: here when it says nothing.
+  const { embedded, importing, closing } = importPage(props.mode)
   const load = O.fromUndefinedOr(props.load)
-  const failure = O.flatMap(load, (load) =>
-    LoadState.$match(load, {
-      Ready: () => O.none(),
-      Loading: () => O.none(),
-      Failed: (failed) => O.some(failed)
-    })
-  )
+  const failure = O.filter(load, LoadState.$is("Failed"))
   const cellEditor = O.fromNullishOr(props.cellEditor)
   const grid = useAtomValue(GridScope.use())
   const layout = useAtomValue(regionLayout)
@@ -683,15 +703,9 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   useAtomSubscribe(regionTable.moves, regionTable.settleSoon)
 
   const own = useAtomValue(region.ui)
-  const change = region.change
+  const setConfirmOpen = (next: boolean) => region.change(() => ({ confirmOpen: next }))
+  const { searchRows, chooseFilter, pickKind } = filterActions({ region, table })
   const { confirmOpen, search, said } = own
-  const setPicked = (next: O.Option<FilterId>) => change(() => ({ picked: next }))
-  const setKind = (next: O.Option<string>) => change(() => ({ kind: next }))
-  const setConfirmOpen = (next: boolean) => change(() => ({ confirmOpen: next }))
-  const searchRows = (next: string) => {
-    change(() => ({ search: next }))
-    table.setGlobalFilter(next)
-  }
 
   const problemKinds = useAtomValue(region.input.problemKinds)
   const rows = useAtomValue(region.input.rows)
@@ -712,21 +726,12 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     columns,
     counts,
     noun: props.noun,
-    closing: O.flatMap(standalone, (standalone) => O.fromUndefinedOr(standalone.closingLabel)),
+    closing,
     words
   })
 
   const { step } = regionTable
 
-  const chooseFilter = (next: FilterId) => {
-    setPicked(O.some(next))
-    setKind(O.none())
-  }
-  // A kind picked on the work list: the table shows it; focus stays on the list, where the arrow keys go on.
-  const pickKind = (kindId: string) => {
-    setPicked(O.some("Needs"))
-    setKind(O.some(kindId))
-  }
   const { importButton, pressMain, backToImport, lookAt, confirm } = useImportConfirmation({
     mode: props.mode,
     main,
