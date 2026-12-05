@@ -2,6 +2,8 @@
  * Keeps table state in per-table atoms or in the address when URL keys are supplied. Refreshing, sharing a link
  * or going back restores the page, order and filters from the query string.
  *
+ * **Details**
+ *
  * Derived values retain their identity while their inputs are unchanged. Handlers read current state so two
  * changes during the same tick are both applied.
  *
