@@ -30,12 +30,15 @@ import { $I } from "../../../internal/identity.ts"
 import { Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { children, isNode, child as nodeAt, nodes, preorder, syntaxNodeTypes } from "./tryCode.ts"
-
-const textAt: {
-  (key: string): (node: Node) => O.Option<string>
-  (node: Node, key: string): O.Option<string>
-} = dual(2, (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString))
+import {
+  children,
+  isNode,
+  child as nodeAt,
+  nodes,
+  preorder,
+  syntaxNodeTypes,
+  stringField as textAt
+} from "./tryCode.ts"
 
 /**
  * The five helpers a record is marked with, as `@inventory/kernel/TermsPointer` names them.
