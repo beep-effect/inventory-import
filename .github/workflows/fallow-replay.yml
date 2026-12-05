@@ -1,4 +1,4 @@
-name: Compare the nine CLI ledger laws
+name: Measure category rewrites on the documentation maintenance fixtures
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,13 +13,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [742e49eccf931d6bf948d2632752836004735ce0, fbea27a9457bb2bef3be0862b984ace3ab015284]
+        source: [742e49eccf931d6bf948d2632752836004735ce0, bd9afa40c0194b6dc95d1dee5f62c7e69d9cfec0]
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.source }}
           persist-credentials: false
           fetch-depth: 0
+      - name: Use the same CRLF category fixture on both revisions
+        run: git show bd9afa40c0194b6dc95d1dee5f62c7e69d9cfec0:packages/tooling/tool/cli/test/DocBlock.test.ts > packages/tooling/tool/cli/test/DocBlock.test.ts
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
@@ -28,12 +30,14 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
+      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
       - working-directory: packages/tooling/tool/cli
-        run: bun run test test/AtomBuilds.test.ts test/AtomNames.test.ts test/ComponentNames.test.ts test/EventProps.test.ts test/OrDie.test.ts test/PropsTypes.test.ts test/Unchecked.test.ts test/Waits.test.ts test/Words.test.ts
-      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
+        run: bun run test test/DocBlock.test.ts test/DocExtract.test.ts test/DocLoopReview.test.ts test/DocLeadFix.test.ts test/DocMaintenance.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Docs/DocBlock.rules.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: cli-ledger-findings-${{ matrix.source }}
+          name: doc-category-repairs-${{ matrix.source }}
           path: |
-            ${{ runner.temp }}/dupes.json
+            ${{ runner.temp }}/health.json
+            ${{ runner.temp }}/laws/coverage-final.json
