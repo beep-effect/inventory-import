@@ -21,7 +21,13 @@ import { PluginStores } from "./AuthComposition.config.ts"
 import { newHandoffToken, withHandoffExpiry } from "./internal/handoffSession.ts"
 
 /** Bind both actions to the public origin Better Auth resolved for the request. */
-const issuingRequest = (request: Request | undefined, publicUrl: string) =>
+const issuingRequest = ({
+  request,
+  publicUrl
+}: {
+  readonly request: Request | undefined
+  readonly publicUrl: string
+}) =>
   O.fromUndefinedOr(request).pipe(
     O.filter((source) => source.headers.get("origin") === new URL(publicUrl).origin),
     Effect.fromOption,
@@ -75,7 +81,7 @@ export const browserHandoff: AuthPluginDeclaration = {
           "/browser-handoff/start",
           { method: "POST", metadata: { noStore: true } },
           (ctx) =>
-            issuingRequest(ctx.request, ctx.context.baseURL).pipe(
+            issuingRequest({ request: ctx.request, publicUrl: ctx.context.baseURL }).pipe(
               Effect.flatMap((request) =>
                 Effect.tryPromise({
                   try: () =>
@@ -97,8 +103,8 @@ export const browserHandoff: AuthPluginDeclaration = {
             body: oneTimeToken().endpoints.verifyOneTimeToken.options.body
           },
           (ctx) =>
-            Effect.fnUntraced(function* (): Effect.fn.Return<{ status: boolean }, APIError> {
-              yield* issuingRequest(ctx.request, ctx.context.baseURL)
+            Effect.fnUntraced(function* (): Effect.fn.Return<{ readonly status: boolean }, APIError> {
+              yield* issuingRequest({ request: ctx.request, publicUrl: ctx.context.baseURL })
               const native = tokensAt(new URL(ctx.context.baseURL).origin)
               const session = yield* Effect.tryPromise({
                 try: () => native.verifyOneTimeToken({ context: ctx.context, body: ctx.body }),
@@ -115,10 +121,10 @@ export const browserHandoff: AuthPluginDeclaration = {
                       token: newHandoffToken(source.expiresAt),
                       expiresAt: source.expiresAt,
                       createdAt: source.createdAt,
-                      activeOrganizationId: O.match(scope, {
-                        onNone: () => null,
-                        onSome: (value) => value.activeOrganizationId
-                      })
+                      activeOrganizationId: scope.pipe(
+                        O.map((value) => value.activeOrganizationId),
+                        O.getOrNull
+                      )
                     },
                     true
                   ),

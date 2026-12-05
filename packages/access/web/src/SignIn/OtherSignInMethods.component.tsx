@@ -13,12 +13,14 @@ import { PasskeySignIn } from "../Session/Passkey.component.tsx"
 import { EmailCodeSignIn } from "./EmailCodeSignIn.screen.tsx"
 import type { SignInProps } from "./SignIn.screen.tsx"
 
+type OtherSignInMethodsProps = SignInProps
+
 /**
  * Offer a browser handoff and the sign-in methods enabled for this site.
  *
  * @category constructors
  */
-export function OtherSignInMethods({ features }: SignInProps) {
+export function OtherSignInMethods({ features }: OtherSignInMethodsProps) {
   const emailCode = O.exists(features, (offer) => O.contains(offer.emailCode, true))
   return (
     <>
