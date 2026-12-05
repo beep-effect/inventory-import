@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { RewriteDraft, SpanEdit } from "../../Fix/Fix.schema.ts"
@@ -65,8 +66,25 @@ const vitest = "@effect/vitest"
 /** The modules an `expect` the fix reads may come from: Effect's Vitest, which gives the utils, or Vitest. */
 const expectSources: ReadonlyArray<string> = [vitest, "vitest"]
 
-/** The assert and guard pairs that say `None`: `expect(O.isNone(x))`, `assertTrue(O.isNone(x))`, `assertFalse(O.isSome(x))`. */
-const noneShapes: ReadonlyArray<string> = ["expect isNone", "assertTrue isNone", "assertFalse isSome"]
+/**
+ * The assert and guard pairs that say `None`, each as `assertedAs` names the assert: `expect(O.isNone(x)).toBe(true)`,
+ * `expect(O.isSome(x)).toBe(false)`, `assertTrue(O.isNone(x))` and `assertFalse(O.isSome(x))`.
+ */
+const noneShapes: ReadonlyArray<string> = [
+  "expect.toBe(true) isNone",
+  "expect.toBe(false) isSome",
+  "assertTrue isNone",
+  "assertFalse isSome"
+]
+
+/** The assert of the utils that says what `expect(G).toBe(b)` says of a guard, by `assertedAs`. */
+const guardHelpers: Readonly<Record<string, string>> = {
+  "expect.toBe(true)": "assertTrue",
+  "expect.toBe(false)": "assertFalse"
+}
+
+/** The names of the members of `expect` that count the asserts a test makes, which the utils' asserts do not add to. */
+const assertionCounts: ReadonlyArray<string> = ["assertions", "hasAssertions"]
 
 /** Whether a call is called plainly: no `?.` and no type arguments. */
 const plainCall = (call: Node): boolean => call["optional"] !== true && !isNode(call["typeArguments"])
@@ -83,12 +101,15 @@ const onlyArgument = (call: Node): O.Option<Node> => {
 const assertsPlainly = (narrowing: HandNarrowing): boolean =>
   O.isSome(onlyArgument(narrowing.call)) && O.isSome(onlyArgument(narrowing.assertCall))
 
-/** Whether a place asserts its guard true: `assertTrue`, `assertFalse` of the guard, or `.toBe(true)`. */
-const expectsTrue = (narrowing: HandNarrowing): boolean =>
-  !O.exists(narrowing.expected, (literal) => literal["value"] !== true)
-
-/** The assert that says what `expect(G).toBe(b)` says: `assertTrue` for `true`, `assertFalse` for `false`. */
-const guardHelperOf = (narrowing: HandNarrowing): string => (expectsTrue(narrowing) ? "assertTrue" : "assertFalse")
+/**
+ * The assert a place calls, named with what it asserts: `assertTrue` or `assertFalse` as written, and `expect` with
+ * the literal `.toBe(…)` is given, `expect.toBe(true)` or `expect.toBe(false)`.
+ */
+const assertedAs = (narrowing: HandNarrowing): string =>
+  O.match(narrowing.expected, {
+    onNone: () => nameOf(narrowing.assert),
+    onSome: (literal) => `expect.toBe(${String(literal["value"])})`
+  })
 
 /** The member a guard calls, when it is `Owner.name` read plainly: not computed, not `?.`. */
 const guardMember = (guard: Node): O.Option<Node> =>
@@ -114,9 +135,8 @@ const optionGuardOf = (guard: Node): O.Option<{ readonly owner: Node; readonly n
 /** `assertNone(x)` for a place that asserts an `Option` is `None`. */
 const noneWritingOf = (narrowing: HandNarrowing): O.Option<Writing> =>
   pipe(
-    O.liftPredicate(narrowing, expectsTrue),
-    O.flatMap((asserted) => optionGuardOf(asserted.guard)),
-    O.filter((guard) => A.contains(noneShapes, `${nameOf(narrowing.assert)} ${guard.name}`)),
+    optionGuardOf(narrowing.guard),
+    O.filter((guard) => A.contains(noneShapes, `${assertedAs(narrowing)} ${guard.name}`)),
     O.map((guard): Writing => ({ helper: "assertNone", kept: guard.value, owner: O.some(guard.owner) }))
   )
 
@@ -125,9 +145,11 @@ const noneWritingOf = (narrowing: HandNarrowing): O.Option<Writing> =>
  * is no place the law refuses.
  */
 const guardWritingOf = (narrowing: HandNarrowing): O.Option<Writing> =>
-  nameOf(narrowing.assert) === "expect" && !narrowing.byHand
-    ? O.some({ helper: guardHelperOf(narrowing), kept: narrowing.guard, owner: O.none() })
-    : O.none()
+  pipe(
+    R.get(guardHelpers, assertedAs(narrowing)),
+    O.filter(() => !narrowing.byHand),
+    O.map((helper): Writing => ({ helper, kept: narrowing.guard, owner: O.none() }))
+  )
 
 /** What a place is written as, when it is one of the shapes the fix writes. */
 const writingOf = (narrowing: HandNarrowing): O.Option<Writing> =>
@@ -230,25 +252,35 @@ const drops =
   (place: Place): boolean =>
     within(place.narrowing.call)(offset) && !within(place.writing.kept)(offset)
 
-/** Whether a name an import declares stays read once the places are written: a place writes it, or a read is kept. */
-const stillRead =
+/** The imports the text the places drop reads, each once. */
+const usedBy = (places: ReadonlyArray<Place>): ReadonlyArray<ImportUse> =>
+  A.dedupeWith(
+    A.flatMap(places, (place) => place.reads),
+    (left, right) => left.name === right.name
+  )
+
+/** Whether a name an import declares is read outside the import and outside every text the places drop. */
+const keptRead =
   (facts: Facts) =>
   (places: ReadonlyArray<Place>) =>
   (used: ImportUse): boolean =>
-    A.some(places, (place) => place.helper.local === used.name) ||
     A.some(
       readsOf(facts.program)(used.name),
       (read) => !within(used.declaration)(read.start) && !A.some(places, drops(read.start))
     )
 
+/** Whether a name an import declares stays read once the places are written: a place writes it, or a read is kept. */
+const stillRead =
+  (facts: Facts) =>
+  (places: ReadonlyArray<Place>) =>
+  (used: ImportUse): boolean =>
+    A.some(places, (place) => place.helper.local === used.name) || keptRead(facts)(places)(used)
+
 /** The import edits the places need: the asserts they add, the names they leave unread; none when one cannot be made. */
 const importEdits =
   (facts: Facts) =>
   (places: ReadonlyArray<Place>): O.Option<ReadonlyArray<SpanEdit>> => {
-    const used = A.dedupeWith(
-      A.flatMap(places, (place) => place.reads),
-      (left, right) => left.name === right.name
-    )
+    const used = usedBy(places)
     const change: ImportChange = {
       removed: A.filter(used, (one) => !stillRead(facts)(places)(one)),
       added: A.sort(
@@ -298,23 +330,44 @@ const together =
       edits: A.appendAll(A.map(at.places, placeEdit(source)), at.edits)
     })
 
-/** The rewrites of the places: each on its own when no import changes, else all in one with the import edits. */
+/**
+ * The rewrites of the places: each on its own when no import changes and every import a place drops a read of is read
+ * where no place writes, else all in one with the import edits. An import kept only because a place writes its name
+ * holds at every pass end only when that place lands in the same pass as the one that drops its last other read.
+ */
 const draftsOf =
   (facts: Facts) =>
   (places: A.NonEmptyReadonlyArray<Place>): ReadonlyArray<RewriteDraft> =>
     O.match(importEdits(facts)(places), {
       onNone: () => A.empty(),
       onSome: (edits) =>
-        A.isReadonlyArrayEmpty(edits)
+        A.isReadonlyArrayEmpty(edits) && A.every(usedBy(places), keptRead(facts)(places))
           ? A.map(places, alone(facts.source))
           : A.of(together(facts.source)({ places, edits }))
     })
 
+/** Whether a member expression is `expect.assertions` or `expect.hasAssertions`. */
+const countsAssertions = (node: Node): boolean =>
+  node.type === "MemberExpression" &&
+  O.exists(child(node, "object"), (owner) => owner.type === syntaxNodeTypes.Identifier && nameOf(owner) === "expect") &&
+  O.exists(child(node, "property"), (property) => A.contains(assertionCounts, nameOf(property)))
+
+/** Whether the file imports the utils whole or as a default, beside which a named import would be a second one. */
+const utilsWhole = (program: Node): boolean =>
+  A.some(valueImportsFrom(program)(utils), (declaration) =>
+    A.some(nodes(declaration["specifiers"]), (specifier) => specifier.type !== "ImportSpecifier")
+  )
+
+/** Whether the fix leaves the file whole: it counts its asserts, or imports the utils whole. */
+const leftWhole = (program: Node): boolean =>
+  utilsWhole(program) ||
+  A.isReadonlyArrayNonEmpty(nodesIn({ program, pick: (node) => O.liftPredicate(node, countsAssertions) }))
+
 /**
  * The rewrites that write each hand narrowing the law refuses with the assert that names it, where the fix can keep
- * what the test does: `expect(O.isNone(x)).toBe(true)`, `assertTrue(O.isNone(x))` and `assertFalse(O.isSome(x))`
- * become `assertNone(x)`, and `expect(G).toBe(true)` becomes `assertTrue(G)`, `.toBe(false)` `assertFalse(G)`,
- * for an `is…` guard `G` that the assert does not narrow by hand (`S.is(X)(v)`, `P.isString(v)`), `x` and `G` copied
+ * what the test does: `expect(O.isNone(x)).toBe(true)`, `expect(O.isSome(x)).toBe(false)`, `assertTrue(O.isNone(x))`
+ * and `assertFalse(O.isSome(x))` become `assertNone(x)`, and `expect(G).toBe(true)` becomes `assertTrue(G)` and
+ * `expect(G).toBe(false)` `assertFalse(G)` for a guard `G` that the assert does not narrow by hand, `x` and `G` copied
  * as written.
  *
  * **When to use**
@@ -329,13 +382,21 @@ const draftsOf =
  * `Option` is `effect/Option` imported whole and declared nowhere else; and no comment stands in the call outside the
  * text it copies. The assert it writes is the utils' import of it, under the name it is imported as, or a new import
  * of it where the file declares that name nowhere and imports `@effect/vitest`. Every other place is left, and the law
- * still refuses it: every `Some`, `Result` and `Exit` shape, `.toBe(false)` of an `Option` guard, `.not`, `.resolves`,
- * an assert given a message.
+ * still refuses it: every `Some`, `Result` and `Exit` shape (`expect(O.isNone(x)).toBe(false)` among them), an assert
+ * given a message, a call under `await` or whose value is read. `.not`, `.resolves`, `.rejects` and `expect.soft` the
+ * law does not refuse.
+ *
+ * A guard `G` is what the law reads as one: a call `M.is…(v)` of a member whose name starts with `is` on `M` written
+ * `S`, `Schema`, `P`, `Predicate`, `O`, `Option`, `Result` or `Exit`, or a call of such a call (`S.is(X)(v)`). Of those
+ * of `O`, `Option`, `Result` and `Exit`, `isSome`, `isNone`, `isSuccess` and `isFailure` are hand narrowings, which the
+ * fix leaves; the others (`O.isOption(v)`, `Result.isResult(v)`, `Exit.isInterrupted(v)`) are written like any guard.
  *
  * An import the places add, and one they leave unread, changes in one rewrite with every place of the file: a name is
  * added to the utils' declaration in ASCII order, or a declaration of the utils is written after the one of
  * `@effect/vitest`, which the hook's one oxfmt pass sorts; a name no one reads after is removed, with its declaration
- * when it was its one name. When no import changes, each place is a rewrite of its own.
+ * when it was its one name. When no import changes and every import a place drops a read of is read elsewhere, each
+ * place is a rewrite of its own; an import kept only because another place writes its name puts every place in one
+ * rewrite, so no pass that defers one of them for another law ends with that import unread.
  *
  * **Gotchas**
  *
@@ -343,6 +404,10 @@ const draftsOf =
  * (`assertFalse(G)` narrows nothing): a later line that reads them as something else is the type-check's to judge.
  *
  * A declaration with a comment on its lines is never written anew: a file whose import must change there is left whole.
+ *
+ * The utils assert through `node:assert`, which Vitest does not count: a file that reads `expect.assertions` or
+ * `expect.hasAssertions` is left whole, and so is one that imports the utils whole (`import * as U`), beside which a
+ * named import would be a second declaration of the module.
  *
  * **Example** (Writing a schema's guard with assertTrue, and the expect it leaves unread removed)
  *
@@ -374,7 +439,7 @@ export const testAssertsRewrites = (file: {
   readonly read: ListedSource
 }): ReadonlyArray<RewriteDraft> => {
   const narrowings = statementNarrowings(file.program)
-  if (A.isReadonlyArrayEmpty(narrowings)) return A.empty()
+  if (A.isReadonlyArrayEmpty(narrowings) || leftWhole(file.program)) return A.empty()
   const facts: Facts = {
     source: file.read.source,
     comments: commentSpans(file.read.comments),

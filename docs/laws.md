@@ -463,10 +463,13 @@ copied tests included, with no override.
   value, never `assertTrue(Result.isSuccess(x))` (and `assertFalse`, of `isSuccess`, `isFailure`, `isSome` and
   `isNone`) nor `expect(O.isSome(x)).toBe(true)` (or `false`, for a guard of `Result`, `Exit`, `Option`, `Schema` or
   `Predicate`) (`test-asserts:check`). Its safe fix (in `safeFixSpecs`) writes `expect(O.isNone(x)).toBe(true)`,
-  `assertTrue(O.isNone(x))` and `assertFalse(O.isSome(x))` as `assertNone(x)`, and `expect(G).toBe(true)` of a guard
-  the assert does not narrow by hand (`S.is(X)(v)`) as `assertTrue(G)`, and `.toBe(false)` as `assertFalse(G)`,
-  adding the assert's import and removing one left unread (`testAssertsRewrites`); every `Some`, `Result` and `Exit`
-  shape and an assert given a message stay refused, for the reviewed sweep or a person.
+  `expect(O.isSome(x)).toBe(false)`, `assertTrue(O.isNone(x))` and `assertFalse(O.isSome(x))` as `assertNone(x)`, and
+  `expect(G).toBe(true)` as `assertTrue(G)` and `.toBe(false)` as `assertFalse(G)` for a guard `G` the law reads (a
+  call of a member named `is…` of `S`, `Schema`, `P`, `Predicate`, `O`, `Option`, `Result` or `Exit`, or a call of
+  one, as `S.is(X)(v)`) that is no hand narrowing (`O.isOption(v)` is written, `O.isSome(v)` is not), adding the
+  assert's import and removing one left unread (`testAssertsRewrites`); every `Some`, `Result` and `Exit` shape and an
+  assert given a message stay refused, for the reviewed sweep or a person, and a file that counts its asserts
+  (`expect.assertions`) is left whole.
   An `O.match` whose `onSome` is `identity` or `(a) => a` is a fallback: the
   defaults law counts it as one wherever it reads, beside `getOrElse` (Benjamin, 2026-12-01, "an O.match identity is a
   fallback"), and where it does not read (packages/tooling, `apps/inventory/cli`: `defaultsReads`) it is written
