@@ -40,6 +40,8 @@ import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import type * as HttpServerError from "effect/http/HttpServerError"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -57,6 +59,7 @@ import type { Decision } from "../src/Guard.rules.ts"
 import { refuse } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
 import { GuardBypassRefused, guardBrowser } from "../src/GuardLock.task.ts"
+import { recordNetwork } from "../src/Har.task.ts"
 import { makeRawFolder } from "../src/RawFolder.task.ts"
 import type { Refused } from "../src/ReadGuard.task.ts"
 import { installReadGuard, installSocketGuard, makeReadJudge } from "../src/ReadGuard.task.ts"
@@ -68,6 +71,7 @@ import { RecordList, Target } from "../src/Target.schema.ts"
 import { guardedRun } from "../src/Test.command.ts"
 import { $I } from "../src/internal/identity.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
+import { originFor } from "./fixtures/Loopback.fixture.ts"
 import type { Arrival } from "./fixtures/Records.fixture.ts"
 import { recordsSchema, recordsServer, seededId } from "./fixtures/Records.fixture.ts"
 
@@ -1075,6 +1079,155 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       expect(writesIn(server.arrivals)).toEqual([])
     }, Effect.scoped),
     { timeout: 60_000 }
+  )
+
+  it.effect(
+    "capture admits a dedicated worker the guard held: its read is recorded, its write refused; a shared worker still ends it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const paths = yield* Path.Path
+      const arrivals: Array<string> = []
+      // A page that starts a worker on a click; the dedicated worker reads, then tries a write the rules do not list.
+      const app = yield* originFor(
+        HttpServerRequest.HttpServerRequest.pipe(
+          Effect.map((request) => {
+            arrivals.push(request.method + " " + request.url)
+            if (request.url === "/data.json") return HttpServerResponse.text('{"value":"worker-read"}')
+            if (request.url === "/dedicated.js")
+              return HttpServerResponse.text(
+                'fetch("/data.json").then((reply) => reply.text()).then((read) => fetch("/unlisted", { method: "POST", ' +
+                  'body: "worker-write" }).then(() => postMessage("sent " + read), () => postMessage("refused " + read)))',
+                { contentType: "application/javascript" }
+              )
+            if (request.url === "/shared.js")
+              return HttpServerResponse.text("onconnect = ({ ports }) => ports[0].postMessage('shared')", {
+                contentType: "application/javascript"
+              })
+            return HttpServerResponse.html(
+              '<button id="dedicated">Dedicated</button><button id="shared">Shared</button><output></output><script>' +
+                'const said = (text) => { document.querySelector("output").textContent = text };' +
+                'document.querySelector("#dedicated").onclick = () => { const worker = new Worker("/dedicated.js"); ' +
+                "worker.onmessage = (event) => said(event.data) };" +
+                'document.querySelector("#shared").onclick = () => { const worker = new SharedWorker("/shared.js"); ' +
+                "worker.port.onmessage = (event) => said(event.data) }</script>"
+            )
+          })
+        )
+      )
+      const host = new URL(app).host
+      // As `map capture` runs it: the browser-wide hold first, then the recorder around the page's work.
+      const run = Effect.fnUntraced(function* (
+        button: string
+      ): Effect.fn.Return<
+        { readonly occurred: Result.Result<void, string>; readonly said: string; readonly har: string },
+        string | ReadonlyArray<string> | PlatformError.PlatformError,
+        FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+      > {
+        const { context, raw } = yield* fixtureBrowser()
+        const recording = paths.join(raw, "recording")
+        const target = Target.make({
+          id: "worker-capture",
+          hosts: [host],
+          apiHost: host,
+          graphqlPaths: [],
+          denyPaths: [],
+          rules: [],
+          pace: { requestsPerMinute: 600, actionIntervalMs: 1000 },
+          capture: { recordHosts: [host], denyRoutes: [], denyDialogs: [], maskFields: [] },
+          components: [],
+          secrets: [],
+          folders: { raw: recording, lock: paths.join(raw, "lock"), map: paths.join(raw, "map") }
+        })
+        yield* Effect.promise(() => context.setOffline(true))
+        yield* installCaptureHttp({
+          context,
+          target,
+          pace: yield* makeSessionPace(target),
+          mayWrite: () => true,
+          onRefusal: () => undefined,
+          stop: () => undefined
+        })
+        yield* Effect.promise(() => context.setOffline(false))
+        const page = yield* Effect.promise(() => context.newPage())
+        yield* Effect.promise(() => page.goto(app))
+        let said = ""
+        const occurred = yield* Effect.result(
+          recordNetwork({
+            context,
+            target,
+            targetDirectory: homedir(),
+            during: Effect.fnUntraced(function* (attach): Effect.fn.Return<void, string> {
+              yield* attach(page)
+              yield* Effect.promise(() => page.click("#" + button))
+              yield* Effect.promise(() => page.locator("output", { hasText: /\S/ }).waitFor({ timeout: 5000 }))
+              said = yield* Effect.promise(() =>
+                page
+                  .locator("output")
+                  .textContent()
+                  .then((text) => text ?? "")
+              )
+              // Long enough for the recorder to have judged every worker it found.
+              yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 3500)))
+            })
+          }).pipe(Effect.timeout("20 seconds"), Effect.asVoid)
+        )
+        const runs = yield* fs.readDirectory(recording)
+        const har = yield* Effect.forEach(
+          runs,
+          (folder) =>
+            fs.readFileString(paths.join(recording, folder, "requests.har")).pipe(Effect.orElseSucceed(() => "")),
+          { concurrency: 1 }
+        )
+        return { occurred, said, har: A.join(har, "") }
+      }, Effect.scoped)
+
+      const dedicated = yield* run("dedicated")
+      expect(dedicated.occurred).toEqual(Result.succeed(undefined))
+      expect(dedicated.said).toBe('refused {"value":"worker-read"}')
+      // The archive holds the read with the server's reply, and the write only as the browser's blocked attempt.
+      const entries = yield* S.decodeUnknownEffect(
+        S.fromJsonString(
+          S.Struct({
+            log: S.Struct({
+              entries: S.Array(
+                S.Struct({
+                  request: S.Struct({ method: S.String, url: S.String }),
+                  response: S.Struct({ status: S.Number, _failureText: S.optionalKey(S.String) })
+                })
+              )
+            })
+          })
+        )
+      )(dedicated.har).pipe(Effect.mapError(() => "The capture archive could not be read"))
+      expect(
+        A.map(
+          A.filter(
+            entries.log.entries,
+            (entry) => !Str.endsWith(".js")(entry.request.url) && entry.request.url !== app + "/"
+          ),
+          (entry) =>
+            entry.request.method +
+            " " +
+            Str.slice(app.length)(entry.request.url) +
+            " " +
+            entry.response.status +
+            (entry.response._failureText === undefined ? "" : " " + entry.response._failureText)
+        )
+      ).toEqual(["GET /data.json 200", "POST /unlisted -1 net::ERR_BLOCKED_BY_CLIENT.Inspector"])
+      expect(arrivals).toContain("GET /data.json")
+      expect(A.filter(arrivals, (arrival) => !Str.startsWith("GET ")(arrival))).toEqual([])
+
+      const shared = yield* run("shared")
+      expect(shared.occurred).toEqual(
+        Result.fail("The capture session was refused because it cannot record a shared_worker target.")
+      )
+      expect(A.filter(arrivals, (arrival) => !Str.startsWith("GET ")(arrival))).toEqual([])
+    }, Effect.scoped),
+    { timeout: 90_000 }
   )
 
   it.effect(

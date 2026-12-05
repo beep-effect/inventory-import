@@ -200,6 +200,16 @@ const isToImpl = (value: unknown): value is ToImpl => P.isFunction(value)
 let held: ReadonlyArray<{ readonly connection: object; readonly toImpl: ToImpl }> = []
 // The browser connections already intercepted, so a browser is intercepted once, however many contexts it makes.
 let intercepted: ReadonlyArray<object> = []
+// The worker targets the guard attached to while they waited, whose sockets it refused before it let them run.
+let heldWorkers: ReadonlyArray<string> = []
+
+/**
+ * Whether the browser-wide guard attached to this worker target and paused it before it ran, and refused its socket
+ * and peer-connection constructors before it let it run
+ *
+ * @category predicates
+ */
+export const heldWorker = (targetId: string): boolean => A.contains(heldWorkers, targetId)
 
 /**
  * Keep the server side of a Playwright client connection for the guard alone, and refuse it to everyone else
@@ -620,6 +630,7 @@ const installHold = Effect.fnUntraced(function* (input: {
           params: { expression: refuseWorkerSockets }
         })
         if (hasException(result)) return yield* Effect.fail("The worker's sockets could not be refused")
+        heldWorkers = A.append(heldWorkers, targetId)
       }
       yield* send({
         session: child,
