@@ -306,8 +306,56 @@ export const localTableState = Atom.family((_instance: string) => Atom.make<Tabl
  * @category models
  */
 export interface OneTimer {
+  /** Schedule a callback after the delay, replacing any pending callback. */
   readonly start: {
+    /**
+     * Data-last. Replacing an earlier pending filter.
+     *
+     * **Example** (Replacing an earlier pending filter)
+     *
+     * ```ts
+     * import * as Duration from "effect/Duration"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { onTestFinished, vi, expect } from "vitest"
+     * import { oneTimer, type OneTimer } from "@inventory/ui/components/data-table/data-table-state"
+     *
+     * const registry = AtomRegistry.make()
+     * const atom = oneTimer("filter")
+     * registry.mount(atom)
+     * onTestFinished(() => registry.dispose())
+     * const timer: OneTimer = registry.get(atom)
+     * const calls: string[] = []
+     * timer.start(Duration.millis(1))(() => { calls.push("first") })
+     * timer.start(Duration.millis(10))(() => { calls.push("last") })
+     * await vi.waitFor(() => expect(calls).toContain("last"))
+     * calls // => ["last"]
+     * ```
+     */
     (delay: Duration.Input): (run: () => void) => void
+    /**
+     * Data-first. Cancelling the pending callback before starting another.
+     *
+     * **Example** (Cancelling the pending callback before starting another)
+     *
+     * ```ts
+     * import * as Duration from "effect/Duration"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { onTestFinished, vi, expect } from "vitest"
+     * import { oneTimer, type OneTimer } from "@inventory/ui/components/data-table/data-table-state"
+     *
+     * const registry = AtomRegistry.make()
+     * const atom = oneTimer("filter")
+     * registry.mount(atom)
+     * onTestFinished(() => registry.dispose())
+     * const timer: OneTimer = registry.get(atom)
+     * const calls: string[] = []
+     * timer.start(() => { calls.push("cancelled") }, Duration.millis(1))
+     * timer.cancel()
+     * timer.start(() => { calls.push("next") }, Duration.millis(10))
+     * await vi.waitFor(() => expect(calls).toContain("next"))
+     * calls // => ["next"]
+     * ```
+     */
     (run: () => void, delay: Duration.Input): void
   }
   readonly cancel: () => void
@@ -728,6 +776,56 @@ function useTableStatesOf<P extends Record<string, AnyParser>>(
  * @category getters
  */
 export const useTableStates: {
+  /**
+   * Data-last. Reading a renamed page key from the address.
+   *
+   * **Example** (Reading a renamed page key from the address)
+   *
+   * ```ts
+   * import * as React from "react"
+   * import * as ReactDOMServer from "react-dom/server"
+   * import { RegistryContext } from "@effect/atom-react"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { onTestFinished, vi } from "vitest"
+   * import { parseAsInteger, useTableStates } from "@inventory/ui/components/data-table/data-table-state"
+   *
+   * const registry = AtomRegistry.make()
+   * vi.stubGlobal("window", Object.assign(new EventTarget(), { location: new URL("https://example.test/items?p=4") }))
+   * onTestFinished(() => { registry.dispose(); vi.unstubAllGlobals() })
+   * const parsers = { page: parseAsInteger.withDefault(1) }
+   * function Page() {
+   *   const [values] = useTableStates<typeof parsers>({ urlKeys: { page: "p" } })(parsers)
+   *   return React.createElement("span", null, values.page)
+   * }
+   * const view = React.createElement(RegistryContext.Provider, { value: registry }, React.createElement(Page))
+   * ReactDOMServer.renderToStaticMarkup(view) // => "<span>4</span>"
+   * ```
+   */
   <P extends Record<string, AnyParser>>(options: TableStatesOptions): (parsers: P) => TableStates<P>
+  /**
+   * Data-first. Starting local pagination at its default.
+   *
+   * **Example** (Starting local pagination at its default)
+   *
+   * ```ts
+   * import * as React from "react"
+   * import * as ReactDOMServer from "react-dom/server"
+   * import { RegistryContext } from "@effect/atom-react"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { onTestFinished, vi } from "vitest"
+   * import { parseAsInteger, useTableStates } from "@inventory/ui/components/data-table/data-table-state"
+   *
+   * const registry = AtomRegistry.make()
+   * vi.stubGlobal("window", Object.assign(new EventTarget(), { location: new URL("https://example.test/items?p=4") }))
+   * onTestFinished(() => { registry.dispose(); vi.unstubAllGlobals() })
+   * const parsers = { page: parseAsInteger.withDefault(1) }
+   * function Page() {
+   *   const [values] = useTableStates(parsers, {})
+   *   return React.createElement("span", null, values.page)
+   * }
+   * const view = React.createElement(RegistryContext.Provider, { value: registry }, React.createElement(Page))
+   * ReactDOMServer.renderToStaticMarkup(view) // => "<span>1</span>"
+   * ```
+   */
   <P extends Record<string, AnyParser>>(parsers: P, options: TableStatesOptions): TableStates<P>
 } = dual(2, useTableStatesOf)
