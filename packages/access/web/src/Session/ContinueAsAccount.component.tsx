@@ -31,18 +31,20 @@ export function ContinueAsAccount() {
         <CardTitle>Still signed in on this browser</CardTitle>
         <CardDescription>The previous account was signed out. Choose an account to continue.</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-3">
-        {A.map(result.value.accounts, (account) => (
-          <div key={account.id} className="grid gap-1">
-            <Button disabled={choosing.waiting} onClick={() => choose(account.id)}>
-              Continue as {account.name}
-            </Button>
-            <span className="text-sm text-muted-foreground">{Redacted.value(account.email)}</span>
-          </div>
-        ))}
-        {AsyncResult.isFailure(choosing) ? (
-          <p role="alert">That account is no longer signed in here. Sign in below.</p>
-        ) : null}
+      <CardContent>
+        <div className="grid gap-3">
+          {A.map(result.value.accounts, (account) => (
+            <div key={account.id} className="grid gap-1">
+              <Button disabled={choosing.waiting} onClick={() => choose(account.id)}>
+                Continue as {account.name}
+              </Button>
+              <span className="text-sm text-muted-foreground">{Redacted.value(account.email)}</span>
+            </div>
+          ))}
+          {AsyncResult.isFailure(choosing) ? (
+            <p role="alert">That account is no longer signed in here. Sign in below.</p>
+          ) : null}
+        </div>
       </CardContent>
     </Card>
   )

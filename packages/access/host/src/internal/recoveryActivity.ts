@@ -129,7 +129,7 @@ export const reviewRecoveryAccount = Effect.fn("AccountRecovery.review")(functio
     catch: unavailable
   })
   const [target] = found.rows
-  if (found.rowCount !== 1 || !target || target.id === input.actor.userId)
+  if (found.rowCount !== 1 || target === undefined || target.id === input.actor.userId)
     return yield* Effect.fail(denied("No other account is available for review at that address."))
   return target
 })
