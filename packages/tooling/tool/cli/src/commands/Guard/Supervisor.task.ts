@@ -112,6 +112,145 @@ const report = (status: ChildProcessSpawner.ExitStatus): Effect.Effect<void> =>
     )
   ).pipe(Effect.ignore)
 
+interface GroupScan {
+  readonly recorded: ReadonlyArray<ProcessIdentity>
+  readonly rows: O.Option<ReadonlyArray<ProcStat>>
+}
+
+interface GroupPoll extends GroupScan {
+  readonly other: ReadonlyArray<ProcessIdentity>
+  readonly now: DateTime.Utc
+  readonly finished: boolean
+}
+
+/** Keep the last identities across a failed listing. Only a successful listing can prove the group empty. */
+const scanRun = Effect.fnUntraced(function* (
+  recorded: ReadonlyArray<ProcessIdentity>,
+  group: number
+): Effect.fn.Return<GroupScan, never, ProcessTable> {
+  const reading = yield* readingOf(recorded)
+  if (O.isNone(reading)) return { recorded, rows: O.none<ReadonlyArray<ProcStat>>() }
+  const { stats, provedGone } = reading.value
+  const members = A.map(
+    A.filter(stats, (row) => row.group === group && !row.zombie),
+    ProcessIdentity.of
+  )
+  return {
+    recorded: runOf({ stats, recorded: A.appendAll(recorded, members), provedGone, self: group }),
+    rows: O.some(stats)
+  }
+})
+
+const runIsEmpty = (
+  rows: O.Option<ReadonlyArray<ProcStat>>,
+  other: ReadonlyArray<ProcessIdentity>,
+  group: number
+): boolean =>
+  O.exists(
+    rows,
+    (stats) =>
+      !A.some(
+        stats,
+        (row) =>
+          row.pid !== group &&
+          !row.zombie &&
+          (row.group === group ||
+            A.some(other, ({ pid, startTicks }) => pid === row.pid && startTicks === row.startTicks))
+      )
+  )
+
+/** Give a live owner its grace period starting only after it accepts the launcher's stop signal. */
+const ownerDeadline = Effect.fnUntraced(function* (
+  order: SupervisorOrder,
+  owner: ProcessState,
+  until: O.Option<DateTime.Utc>,
+  now: DateTime.Utc
+): Effect.fn.Return<O.Option<DateTime.Utc>, never, ProcessTable | ProcessSignals> {
+  if (owner !== "Live" || O.isSome(until) || O.isNone(order.launcher)) return until
+  const launcher = yield* stateOf(order.launcher.value)
+  if (launcher !== "Dead") return until
+  const accepted = yield* sendToProcess({ identity: order.owner, signal: "SIGTERM" })
+  return accepted ? O.some(DateTime.addDuration(now, Duration.sum(order.grace, ownerMargin))) : until
+})
+
+const signalOutsideGroup = (other: ReadonlyArray<ProcessIdentity>, group: number, signal: ProcessSignal) =>
+  Effect.forEach(other, (identity) => sendToProcess({ identity, signal, outsideGroup: group }), {
+    concurrency: 1,
+    discard: true
+  })
+
+const canLaunch = Effect.fnUntraced(function* (
+  order: SupervisorOrder,
+  stopped: Deferred.Deferred<void>
+): Effect.fn.Return<boolean, never, ProcessTable | ProcessSignals> {
+  if (yield* Deferred.isDone(stopped)) return false
+  if ((yield* stateOf(order.owner)) !== "Live") return false
+  if (O.isNone(order.launcher)) return true
+  if ((yield* stateOf(order.launcher.value)) !== "Dead") return true
+  yield* sendToProcess({ identity: order.owner, signal: "SIGTERM" })
+  return false
+})
+
+type Completion = Deferred.Deferred<O.Option<ChildProcessSpawner.ExitStatus>>
+
+const finishGroup = Effect.fnUntraced(function* (
+  group: number,
+  other: ReadonlyArray<ProcessIdentity>,
+  finished: boolean,
+  completed: Completion
+): Effect.fn.Return<void, RepoError, ProcessTable | ProcessSignals> {
+  const signals = yield* ProcessSignals
+  yield* signalOutsideGroup(other, group, "SIGKILL")
+  if (finished) {
+    const result = yield* Deferred.await(completed)
+    if (O.isSome(result)) yield* report(result.value)
+  }
+  // The group leader is still this running process. This final signal also reaches unseen group members.
+  if (yield* signals.toGroup({ group, signal: "SIGKILL" })) return
+  return yield* RepoError.make({ path: "run guard", message: "The supervisor could not signal its own group." })
+})
+
+const shouldStop = (state: GroupPoll, requested: boolean, owner: ProcessState, ownerUntil: O.Option<DateTime.Utc>) =>
+  requested || state.finished || owner === "Dead" || O.exists(ownerUntil, DateTime.isLessThanOrEqualTo(state.now))
+
+/** On the first stop, signal the run and spend its grace period holding the same process group. */
+const holdGroup = Effect.fnUntraced(function* (
+  own: ProcessIdentity,
+  order: SupervisorOrder,
+  stopped: Deferred.Deferred<void>,
+  completed: Completion
+): Effect.fn.Return<void, RepoError, ProcessTable | ProcessSignals> {
+  const signals = yield* ProcessSignals
+  const poll = Effect.fnUntraced(function* (
+    recorded: ReadonlyArray<ProcessIdentity>
+  ): Effect.fn.Return<GroupPoll, never, ProcessTable> {
+    const scan = yield* scanRun(recorded, own.pid)
+    const other = A.filter(scan.recorded, (identity) => identity.pid !== own.pid)
+    const now = yield* DateTime.now
+    const finished = yield* Deferred.isDone(completed)
+    return { ...scan, other, now, finished }
+  })
+  let state = yield* poll([own])
+  let ownerUntil = O.none<DateTime.Utc>()
+  for (;;) {
+    const requested = yield* Deferred.isDone(stopped)
+    const owner = yield* stateOf(order.owner)
+    ownerUntil = yield* ownerDeadline(order, owner, ownerUntil, state.now)
+    if (shouldStop(state, requested, owner, ownerUntil)) break
+    yield* Effect.raceAllFirst([Effect.sleep(pollEvery), Deferred.await(stopped), Deferred.await(completed)])
+    state = yield* poll(state.recorded)
+  }
+  yield* signalOutsideGroup(state.other, own.pid, order.signal)
+  yield* signals.toGroup({ group: own.pid, signal: order.signal })
+  const stopUntil = DateTime.addDuration(state.now, order.grace)
+  while (DateTime.isLessThan(state.now, stopUntil)) {
+    if (state.finished && runIsEmpty(state.rows, state.other, own.pid)) break
+    yield* Effect.sleep(pollEvery)
+    state = yield* poll(state.recorded)
+  }
+  yield* finishGroup(own.pid, state.other, state.finished, completed)
+})
+
 /**
  * Holds the guarded process group, starts the work and waits for completion, a stop request or loss of the owner.
  *
@@ -127,19 +266,13 @@ export const supervise = Effect.fn("Guard.supervise")(function* (input: {
   Scope.Scope | ProcessTable | ProcessSignals | ChildProcessSpawner.ChildProcessSpawner
 > {
   const table = yield* ProcessTable
-  const signals = yield* ProcessSignals
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const self = yield* table.self
   if (self.pid <= 1 || self.group !== self.pid || self.pid !== Process.pid)
     return yield* RepoError.make({ path: "run guard", message: "The supervisor must lead its own process group." })
 
   const stopped = yield* stopRequest()
-  if (yield* Deferred.isDone(stopped)) return
-  if ((yield* stateOf(input.order.owner)) !== "Live") return
-  if (O.isSome(input.order.launcher) && (yield* stateOf(input.order.launcher.value)) === "Dead") {
-    yield* sendToProcess({ identity: input.order.owner, signal: "SIGTERM" })
-    return
-  }
+  if (!(yield* canLaunch(input.order, stopped))) return
   const own = ProcessIdentity.of(self)
   const work = yield* Effect.acquireUseRelease(
     Effect.try({
@@ -163,76 +296,5 @@ export const supervise = Effect.fn("Guard.supervise")(function* (input: {
   const completed = yield* Deferred.make<O.Option<ChildProcessSpawner.ExitStatus>>()
   yield* Deferred.complete(completed, Effect.option(work.exitStatus)).pipe(Effect.forkScoped)
 
-  let recorded: ReadonlyArray<ProcessIdentity> = [own]
-  let stopUntil = O.none<DateTime.Utc>()
-  let ownerUntil = O.none<DateTime.Utc>()
-  for (;;) {
-    const reading = yield* readingOf(recorded)
-    const rows: ReadonlyArray<ProcStat> = O.getOrElse(
-      O.map(reading, ({ stats }) => stats),
-      () => []
-    )
-    if (O.isSome(reading)) {
-      const members = A.map(
-        A.filter(rows, (row) => row.group === self.pid && !row.zombie),
-        ProcessIdentity.of
-      )
-      recorded = runOf({
-        stats: rows,
-        recorded: A.appendAll(recorded, members),
-        provedGone: reading.value.provedGone,
-        self: self.pid
-      })
-    }
-    const other = A.filter(recorded, (identity) => identity.pid !== self.pid)
-    const now = yield* DateTime.now
-    const finished = yield* Deferred.isDone(completed)
-
-    if (O.isNone(stopUntil)) {
-      const requested = yield* Deferred.isDone(stopped)
-      const owner = yield* stateOf(input.order.owner)
-      if (owner === "Live" && O.isNone(ownerUntil) && O.isSome(input.order.launcher)) {
-        const launcher = yield* stateOf(input.order.launcher.value)
-        if (launcher === "Dead" && (yield* sendToProcess({ identity: input.order.owner, signal: "SIGTERM" })))
-          ownerUntil = O.some(DateTime.addDuration(now, Duration.sum(input.order.grace, ownerMargin)))
-      }
-      if (requested || finished || owner === "Dead" || O.exists(ownerUntil, DateTime.isLessThanOrEqualTo(now))) {
-        yield* Effect.forEach(
-          other,
-          (identity) => sendToProcess({ identity, signal: input.order.signal, outsideGroup: self.pid }),
-          { concurrency: 1, discard: true }
-        )
-        yield* signals.toGroup({ group: self.pid, signal: input.order.signal })
-        stopUntil = O.some(DateTime.addDuration(now, input.order.grace))
-      }
-    }
-
-    if (O.isSome(stopUntil)) {
-      const live = A.some(
-        rows,
-        (row) =>
-          row.pid !== self.pid &&
-          !row.zombie &&
-          (row.group === self.pid ||
-            A.some(other, ({ pid, startTicks }) => pid === row.pid && startTicks === row.startTicks))
-      )
-      if (DateTime.isGreaterThanOrEqualTo(now, stopUntil.value) || (finished && O.isSome(reading) && !live)) {
-        yield* Effect.forEach(
-          other,
-          (identity) => sendToProcess({ identity, signal: "SIGKILL", outsideGroup: self.pid }),
-          { concurrency: 1, discard: true }
-        )
-        if (finished) {
-          const result = yield* Deferred.await(completed)
-          if (O.isSome(result)) yield* report(result.value)
-        }
-        // The group leader is still this running process. This final signal also reaches unseen group members.
-        if (yield* signals.toGroup({ group: self.pid, signal: "SIGKILL" })) return
-        return yield* RepoError.make({ path: "run guard", message: "The supervisor could not signal its own group." })
-      }
-      yield* Effect.sleep(pollEvery)
-    } else {
-      yield* Effect.raceAllFirst([Effect.sleep(pollEvery), Deferred.await(stopped), Deferred.await(completed)])
-    }
-  }
+  yield* holdGroup(own, input.order, stopped, completed)
 })

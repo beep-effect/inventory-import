@@ -109,6 +109,19 @@ const pollOnce = Effect.fnUntraced(function* (input: {
   return guardStepOf({ order: input.order, phase: input.phase, owner, launcher, reading, self: input.self, now })
 })
 
+/** Deliver every target in order. The first stop gets another poll if both its witness and fallback disappear. */
+const phaseAfterSend = Effect.fnUntraced(function* (
+  phase: GuardPhase,
+  step: Extract<GuardStep, { readonly _tag: "Send" }>
+): Effect.fn.Return<GuardPhase, never, ProcessTable | ProcessSignals> {
+  const deliver = (targets: ReadonlyArray<SignalTarget>) =>
+    Effect.forEach(targets, (target) => sendProved({ target, signal: step.signal }), { concurrency: 1 })
+  const sent = yield* deliver(step.targets)
+  if (!GuardPhase.$is("Watching")(phase) || A.some(sent, (accepted) => accepted)) return step.next
+  const fallback = yield* deliver(step.fallback ?? [])
+  return A.some(fallback, (accepted) => accepted) ? step.next : GuardPhase.Watching({ run: step.next.run })
+})
+
 /**
  * Guards the run `order` names: polls the table, sends each signal a poll decides only to what a fresh read proves
  * still the process it recorded, and returns why it stopped.
@@ -130,20 +143,7 @@ export const keepGuard = Effect.fn("Guard.keep")(function* (
   for (;;) {
     const step: GuardStep = yield* pollOnce({ order, phase, self: own.pid })
     if (GuardStep.$is("Exit")(step)) return step.end
-    let next: GuardPhase = step.next
-    if (GuardStep.$is("Send")(step)) {
-      const signal = step.signal
-      const sent = yield* Effect.forEach(step.targets, (target) => sendProved({ target, signal }), {
-        concurrency: 1
-      })
-      if (GuardPhase.$is("Watching")(phase) && !A.some(sent, (accepted) => accepted)) {
-        const fallback = yield* Effect.forEach(step.fallback ?? [], (target) => sendProved({ target, signal }), {
-          concurrency: 1
-        })
-        if (!A.some(fallback, (accepted) => accepted)) next = GuardPhase.Watching({ run: next.run })
-      }
-    }
-    phase = next
+    phase = GuardStep.$is("Send")(step) ? yield* phaseAfterSend(phase, step) : step.next
     yield* Effect.sleep(pollEvery(phase))
   }
 })

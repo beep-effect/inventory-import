@@ -167,6 +167,12 @@ export const writeProc = Effect.fnUntraced(function* (input: {
   )
 })
 
+const unknownCwd: ProcessTableShape["cwd"] = Effect.fn("ProcessTable.cwd")(function* (
+  _pid: number
+): Effect.fn.Return<O.Option<string>> {
+  return yield* Effect.succeedNone
+})
+
 /**
  * A process table held in memory: this process (pid 100) alone, so a sample does no I/O and the test clock alone drives
  * it. Each listing of the table adds one to `listings`, so a test counts the samples taken.
@@ -195,11 +201,6 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
     ): Effect.fn.Return<O.Option<string>> {
       return yield* Effect.succeedNone
     })
-    const cwd: ProcessTableShape["cwd"] = Effect.fn("ProcessTable.cwd")(function* (
-      _pid: number
-    ): Effect.fn.Return<O.Option<string>> {
-      return yield* Effect.succeedNone
-    })
     const uptime: ProcessTableShape["uptime"] = Effect.succeedNone
     const host: ProcessTableShape["host"] = Effect.succeedNone
     const self: ProcessTableShape["self"] = Effect.succeed(own)
@@ -218,7 +219,7 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
       stat,
       memory,
       commandLine,
-      cwd,
+      cwd: unknownCwd,
       openPaths: Effect.succeed(A.empty<string>()),
       uptime,
       host,
@@ -283,11 +284,6 @@ export const tableOver = (input: {
         cmdlineOf
       )
     })
-    const cwd: ProcessTableShape["cwd"] = Effect.fn("ProcessTable.cwd")(function* (
-      _pid: number
-    ): Effect.fn.Return<O.Option<string>> {
-      return yield* Effect.succeedNone
-    })
     const uptime: ProcessTableShape["uptime"] = Effect.succeedNone
     const host: ProcessTableShape["host"] = Effect.succeedNone
     const self: ProcessTableShape["self"] = Effect.flatMap(stat(input.self), (own) =>
@@ -308,7 +304,8 @@ export const tableOver = (input: {
       stat,
       memory,
       commandLine,
-      cwd,
+      cwd: unknownCwd,
+      openPaths: Effect.succeed(A.empty<string>()),
       uptime,
       host,
       self,
