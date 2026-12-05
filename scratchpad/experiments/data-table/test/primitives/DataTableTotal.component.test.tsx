@@ -31,23 +31,19 @@ const hiddenClass = /(?:^|\s)(?:sr-only|hidden|invisible|opacity-0)(?:\s|$)/
 const voidTags = ["area", "br", "col", "hr", "img", "input", "meta", "path", "wbr"]
 const readText = (html: string): ReadonlyArray<string> => {
   const tokens: ReadonlyArray<string> = O.getOrElse(Str.match(/<[^>]+>|[^<]+/g)(html), () => [])
-  const step = (
-    state: { readonly hidden: ReadonlyArray<boolean>; readonly read: ReadonlyArray<string> },
-    token: string
-  ): { readonly hidden: ReadonlyArray<boolean>; readonly read: ReadonlyArray<string> } => {
-    const inHidden = A.some(state.hidden, (hidden) => hidden)
-    if (Str.startsWith("</")(token)) return { ...state, hidden: A.dropRight(state.hidden, 1) }
+  const [, read] = A.mapAccum(tokens, A.empty<boolean>(), (stack, token) => {
+    if (Str.startsWith("</")(token)) return [A.dropRight(stack, 1), O.none<string>()]
     if (Str.startsWith("<")(token)) {
       const tag = pipe(token, Str.slice(1), Str.split(/[\s/>]/), A.headNonEmpty, Str.toLowerCase)
-      if (Str.endsWith("/>")(token) || A.contains(voidTags, tag)) return state
+      if (Str.endsWith("/>")(token) || A.contains(voidTags, tag)) return [stack, O.none<string>()]
       const className = /class="([^"]*)"/.exec(token)?.[1] ?? ""
       const hidden = hiddenClass.test(className) || Str.includes('aria-hidden="true"')(token)
-      return { ...state, hidden: A.append(state.hidden, hidden) }
+      return [A.append(stack, hidden), O.none<string>()]
     }
     const text = pipe(token, Str.replaceAll("&amp;", "&"), Str.trim)
-    return inHidden || text === "" ? state : { ...state, read: A.append(state.read, text) }
-  }
-  return A.reduce(tokens, { hidden: [], read: [] }, step).read
+    return [stack, A.some(stack, (hidden) => hidden) || text === "" ? O.none<string>() : O.some(text)]
+  })
+  return A.getSomes(read)
 }
 
 describe("the totals row and the coverage line in the frame", () => {

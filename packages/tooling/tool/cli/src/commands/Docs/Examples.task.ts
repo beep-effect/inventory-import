@@ -97,14 +97,15 @@ interface Wanted {
 
 const noneWanted: Wanted = { files: {}, run: 0, checked: 0, broken: 0, refused: [] }
 
-const joined = (wanted: ReadonlyArray<Wanted>): Wanted =>
-  A.reduce(wanted, noneWanted, (all, one): Wanted => ({
-    files: R.union(all.files, one.files, (_self, that) => that),
+const joined = (wanted: ReadonlyArray<Wanted>): Wanted => ({
+  files: R.fromEntries(A.flatMap(wanted, (one) => R.toEntries(one.files))),
+  ...A.reduce(wanted, { run: 0, checked: 0, broken: 0 }, (all, one) => ({
     run: all.run + one.run,
     checked: all.checked + one.checked,
-    broken: all.broken + one.broken,
-    refused: A.appendAll(all.refused, one.refused)
-  }))
+    broken: all.broken + one.broken
+  })),
+  refused: A.flatMap(wanted, (one) => one.refused)
+})
 
 // A tsconfig include that reads the whole of a package's tests, where the examples are written.
 const readsTests = (glob: string): boolean => A.contains(["test", "test/", "test/**", "test/**/*"], glob)

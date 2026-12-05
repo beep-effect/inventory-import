@@ -314,23 +314,25 @@ const rewriteCostTokens = ({
   readonly text: string
   readonly replace: (scanner: JSONScanner) => O.Option<readonly [end: number, token: string]>
 }): string => {
-  const scanner = createScanner(text, true)
-  let rewritten = ""
-  let previousEnd = 0
-  for (scanner.scan(); scanner.getTokenOffset() < text.length; scanner.scan()) {
-    if (text[scanner.getTokenOffset()] !== '"' || scanner.getTokenValue() !== "unit_cost") continue
-    scanner.scan()
-    if (text[scanner.getTokenOffset()] !== ":") continue
-    scanner.scan()
-    const start = scanner.getTokenOffset()
-    const replacement = replace(scanner)
-    if (O.isSome(replacement)) {
-      const [end, token] = replacement.value
-      rewritten += Str.slice(previousEnd, start)(text) + token
-      previousEnd = end
+  function* parts() {
+    const scanner = createScanner(text, true)
+    let previousEnd = 0
+    for (scanner.scan(); scanner.getTokenOffset() < text.length; scanner.scan()) {
+      if (text[scanner.getTokenOffset()] !== '"' || scanner.getTokenValue() !== "unit_cost") continue
+      scanner.scan()
+      if (text[scanner.getTokenOffset()] !== ":") continue
+      scanner.scan()
+      const start = scanner.getTokenOffset()
+      const replacement = replace(scanner)
+      if (O.isSome(replacement)) {
+        const [end, token] = replacement.value
+        yield Str.slice(previousEnd, start)(text) + token
+        previousEnd = end
+      }
     }
+    yield Str.slice(previousEnd)(text)
   }
-  return rewritten + Str.slice(previousEnd)(text)
+  return A.join(A.fromIterable(parts()), "")
 }
 
 // One vendor as the file writes it, in the brief's own keys. A cost is a JSON number there, or the same digits in

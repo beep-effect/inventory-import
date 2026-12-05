@@ -22,10 +22,12 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -302,23 +304,37 @@ const vendorClosure = Effect.fnUntraced(function* ({
   const repo = yield* Repo
   const resolve = resolveImport(repo, resolveSpecifier)
   const first = yield* Effect.forEach(entries, resolveSpecifier, { concurrency: 1 })
-  const chosen: Array<Chosen> = []
-  const introduced: Array<PatchImport> = []
-  let queue: ReadonlyArray<Chosen> = A.getSomes(first)
-  while (A.isReadonlyArrayNonEmpty(queue)) {
-    const next = A.lastNonEmpty(queue)
-    queue = A.initNonEmpty(queue)
-    if (A.some(chosen, ({ pkg, file }) => pkg === next.pkg && file === next.file)) continue
-    chosen.push(next)
+  type Closure = {
+    readonly queue: ReadonlyArray<Chosen>
+    readonly chosen: Chunk.Chunk<Chosen>
+    readonly introduced: Chunk.Chunk<PatchImport>
+  }
+  const step = Effect.fnUntraced(function* ({
+    state,
+    pending
+  }: {
+    readonly state: Closure
+    readonly pending: A.NonEmptyReadonlyArray<Chosen>
+  }): Effect.fn.Return<Closure, RepoError> {
+    const next = A.lastNonEmpty(pending)
+    const queue = A.initNonEmpty(pending)
+    if (Iterable.some(state.chosen, ({ pkg, file }) => pkg === next.pkg && file === next.file)) {
+      return { ...state, queue }
+    }
     const bytes = yield* show(`${byName[next.pkg]?.dir ?? ""}/${next.file}`)
     const source = decoder.decode(bytes)
     const patches = A.filter(sourcePatches, (patch) => patch.pkg === next.pkg && patch.file === next.file)
     const patched = A.reduce(patches, source, (text, patch) => Str.replace(patch.from, patch.to)(text))
-    if (patched !== source) {
+    const patchImports = () => {
+      if (patched === source) return state.introduced
       const before = readImports({ file: next.file, source })
       const after = readImports({ file: next.file, source: patched })
-      introduced.push(...A.map(A.dedupe(A.difference(after, before)), (specifier) => ({ ...next, specifier })))
+      return Chunk.appendAll(
+        state.introduced,
+        Chunk.fromIterable(A.map(A.dedupe(A.difference(after, before)), (specifier) => ({ ...next, specifier })))
+      )
     }
+    const introduced = patchImports()
     const retained = importsOf(patched)
     const upstream = A.filter(
       importsOf(source),
@@ -335,9 +351,22 @@ const vendorClosure = Effect.fnUntraced(function* ({
         ),
       { concurrency: 1 }
     )
-    queue = A.appendAll(queue, A.getSomes(reached))
-  }
-  return { chosen, introduced }
+    return {
+      queue: A.appendAll(queue, A.getSomes(reached)),
+      chosen: Chunk.append(state.chosen, next),
+      introduced
+    }
+  })
+  const visit = (state: Closure): Effect.Effect<Closure, RepoError> =>
+    A.isReadonlyArrayNonEmpty(state.queue)
+      ? Effect.flatMap(step({ state, pending: state.queue }), visit)
+      : Effect.succeed(state)
+  const { chosen, introduced } = yield* visit({
+    queue: A.getSomes(first),
+    chosen: Chunk.empty(),
+    introduced: Chunk.empty()
+  })
+  return { chosen: A.fromIterable(chosen), introduced: A.fromIterable(introduced) }
 })
 
 /** Every vendored manifest has Effect as a dependency. */
@@ -857,22 +886,19 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
         Effect.fnUntraced(function* (name): Effect.fn.Return<VendorFile.Encoded, RepoError> {
           const file = `test/${name}`
           const source = yield* show(`${pkg.dir}/${file}`)
-          const rewritten = A.reduce(
-            testRewrites,
-            { body: decoder.decode(source), rewrites: A.empty<string>() },
-            (so, rewrite) => {
-              const escaped = Str.replace(/[/.]/g, "\\$&")(rewrite.specifier)
-              if (!new RegExp(`(["'])${escaped}\\1`).test(so.body)) return so
-              const replacement = RewriteTarget.$match(rewrite.to, {
-                File: ({ file: target }) => relativeTo(file, target),
-                Specifier: ({ specifier }) => specifier
-              })
-              return {
-                body: Str.replace(new RegExp(`(["'])${escaped}\\1`, "g"), `"${replacement}"`)(so.body),
-                rewrites: A.append(so.rewrites, `${rewrite.specifier} -> ${replacement}`)
-              }
-            }
-          )
+          const [rewrittenBody, rewriteNotes] = A.mapAccum(testRewrites, decoder.decode(source), (body, rewrite) => {
+            const escaped = Str.replace(/[/.]/g, "\\$&")(rewrite.specifier)
+            if (!new RegExp(`(["'])${escaped}\\1`).test(body)) return [body, O.none<string>()]
+            const replacement = RewriteTarget.$match(rewrite.to, {
+              File: ({ file: target }) => relativeTo(file, target),
+              Specifier: ({ specifier }) => specifier
+            })
+            return [
+              Str.replace(new RegExp(`(["'])${escaped}\\1`, "g"), `"${replacement}"`)(body),
+              O.some(`${rewrite.specifier} -> ${replacement}`)
+            ]
+          })
+          const rewritten = { body: rewrittenBody, rewrites: A.getSomes(rewriteNotes) }
           const reached = yield* Effect.forEach(
             A.filter(
               importsOf(rewritten.body),

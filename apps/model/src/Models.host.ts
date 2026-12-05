@@ -10,6 +10,8 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 
+import { UsernameReads, Usernames } from "@inventory/access-domain/Username/Username.model"
+import { UsernameServerApi } from "@inventory/access-domain/Username/UsernameServer.api"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -38,6 +40,8 @@ export { serveMemberRequest } from "./Session.layer.ts"
 /** The usage model with the Worker's session in front of it. */
 const usageModel = Layer.merge(UsageSession, UsageHosted)
 
+const usernameModel = Usernames.layer(UsernameReads, { legacyData: false })
+
 /** The catalog's model with the Worker's session in front of it. */
 const catalogModel = Layer.merge(CatalogSession, CatalogHosted)
 
@@ -48,6 +52,8 @@ const catalogModel = Layer.merge(CatalogSession, CatalogHosted)
  * @category services
  */
 export interface HostedModelsShape {
+  /** The private username registry for this deployment. */
+  readonly usernames: Context.Context<Layer.Success<typeof usernameModel>>
   /** The usage model, its session and its internals. */
   readonly usage: Context.Context<Layer.Success<typeof usageModel>>
   /** The catalog's model, its session and its internals. */
@@ -100,7 +106,10 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3>(host: {
       // The built model, with the server Api's session in place of the member's: one model, two sessions.
       const serverSession = yield* Layer.build(CatalogServerSession).pipe(Effect.provideContext(shared))
       const catalogServer: HostedModelsShape["catalogServer"] = Context.merge(catalog, serverSession)
-      return HostedModels.of({ usage, catalog, catalogServer })
+      const usernames: HostedModelsShape["usernames"] = yield* Layer.build(usernameModel).pipe(
+        Effect.provideContext(shared)
+      )
+      return HostedModels.of({ usage, catalog, catalogServer, usernames })
     })
   )
 
@@ -114,6 +123,7 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3>(host: {
 export const modelsWorker = Effect.gen(function* () {
   const models = yield* HostedModels
   const hosted: HostedApis = {
+    usernameServer: yield* Effect.provideContext(UsernameServerApi, models.usernames),
     usage: yield* Effect.provideContext(usageServed, models.usage),
     catalog: {
       member: yield* Effect.provideContext(CatalogMemberApi, models.catalog),

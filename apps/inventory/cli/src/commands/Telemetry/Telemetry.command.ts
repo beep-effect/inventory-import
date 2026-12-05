@@ -1,9 +1,6 @@
 /**
  * The optional telemetry stack (telemetry/compose.yaml): Grafana's otel-lgtm image, in Docker.
- *   bun run beep app telemetry up        start it, wait until it answers, and say how to point the app at it
- *   bun run beep app telemetry down   stop it and remove its container (the data goes with it)
- * Ports: GRAFANA_PORT (3000), OTLP_HTTP_PORT (4318) and OTLP_GRPC_PORT (4317), from the environment.
- * `bun run dev` never starts it, and the app runs the same without it.
+ * Start and stop the checkout's project and its Grafana alias. Publish a collector binding once ready.
  *
  * @packageDocumentation
  */
@@ -11,40 +8,120 @@
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import type * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as Schedule from "effect/Schedule"
+import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
+import type { ToolAnswer } from "../../App.service.ts"
 import { App } from "../../App.service.ts"
+import type { ToolUnstarted } from "../../Cli.errors.ts"
 import { CommandFailed, ToolExited } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
+import { localProxy } from "../Dev/LocalProxy.service.ts"
 import type { TelemetryPorts } from "./Telemetry.rules.ts"
 import { composeArgs, noAnswer, noDocker, runningText, stopped } from "./Telemetry.rules.ts"
+import { publishedPort, telemetryBinding } from "./TelemetryBinding.service.ts"
 
-/** Docker compose on the stack's file, on the terminal's own streams. Docker not there is said in words. */
-const compose = Effect.fn("telemetry.compose")(function* (
-  words: ReadonlyArray<string>
-): Effect.fn.Return<void, CommandFailed | ToolExited, App> {
+type LifecycleError = CommandFailed | ToolUnstarted | Config.ConfigError | PlatformError.PlatformError
+type LifecycleServices = App | FileSystem.FileSystem | Path.Path
+
+const projectTools = Effect.gen(function* () {
   const app = yield* App
-  const code = yield* app
-    .attach({ command: "docker", args: [...composeArgs(app.file("telemetry", "compose.yaml")), ...words], env: {} })
-    .pipe(Effect.mapError(() => CommandFailed.make({ message: noDocker })))
-  if (code !== 0) return yield* ToolExited.make({ tool: "docker", code })
+  const proxy = yield* localProxy
+  const project = proxy.name("inventory-telemetry")
+  const base = composeArgs({ file: app.file("telemetry", "compose.yaml"), project })
+  const docker = Effect.fn("telemetry.docker")(function* (
+    words: ReadonlyArray<string>
+  ): Effect.fn.Return<string, CommandFailed> {
+    const result = yield* app
+      .capture({ command: "docker", args: [...base, ...words], env: {} })
+      .pipe(Effect.mapError(() => CommandFailed.make({ message: noDocker })))
+    if (result.code !== 0)
+      return yield* CommandFailed.make({ message: `Docker Compose failed for ${project}. ${Str.trim(result.stderr)}` })
+    return result.stdout
+  })
+  const grafanaName = proxy.name("grafana")
+  const grafana = proxy.origin("grafana")
+  const alias = Effect.fn("telemetry.alias")(function* (
+    port: O.Option<number>
+  ): Effect.fn.Return<void, CommandFailed | ToolUnstarted> {
+    const words = O.isSome(port) ? [grafanaName, String(port.value)] : ["--remove", grafanaName]
+    const cli = yield* app.installed(".bin/portless")
+    const result = yield* app.capture({ command: cli, args: ["alias", ...words], env: proxy.env })
+    if (result.code !== 0 && !(O.isNone(port) && Str.includes("No alias found")(result.stderr))) {
+      return yield* CommandFailed.make({
+        message: `Could not update the checkout’s Grafana route. ${Str.trim(result.stderr)}`
+      })
+    }
+  })
+  const port = (internal: string): Effect.Effect<number, CommandFailed> =>
+    docker(["port", "lgtm", internal]).pipe(Effect.flatMap(publishedPort))
+  const route = app.capture({
+    command: "curl",
+    args: [
+      "--disable",
+      "--silent",
+      "--show-error",
+      "--noproxy",
+      "*",
+      "--ipv4",
+      "--max-time",
+      "3",
+      "--write-out",
+      "\n%{http_code} %header{x-portless}",
+      `${grafana}/api/health`
+    ],
+    env: {}
+  })
+  const awaitRoute = Effect.fn("telemetry.awaitRoute")(function* ({
+    predicate,
+    message
+  }: {
+    readonly predicate: (response: ToolAnswer) => boolean
+    readonly message: string
+  }): Effect.fn.Return<void, CommandFailed | ToolUnstarted> {
+    const confirmed = yield* route.pipe(
+      Effect.map(predicate),
+      Effect.repeat({ schedule: Schedule.spaced("200 millis"), until: (ok) => ok }),
+      Effect.timeoutOption("10 seconds")
+    )
+    if (!O.contains(confirmed, true)) return yield* CommandFailed.make({ message })
+  })
+  const removeRoute = Effect.fn("telemetry.removeRoute")(function* (): Effect.fn.Return<
+    void,
+    CommandFailed | ToolUnstarted
+  > {
+    yield* alias(O.none())
+    // Portless updates its live router asynchronously after updating the alias store.
+    yield* awaitRoute({
+      predicate: (result) =>
+        result.code === 7 ||
+        (result.code === 0 &&
+          Str.endsWith("\n404 1")(result.stdout) &&
+          Str.includes("No app registered for <strong>")(result.stdout)),
+      message: "The HTTPS proxy did not release this checkout’s Grafana route. Docker was left running."
+    })
+  })
+  const publishRoute = Effect.fn("telemetry.publishRoute")(function* (
+    grafanaPort: number
+  ): Effect.fn.Return<void, CommandFailed | ToolUnstarted> {
+    yield* alias(O.some(grafanaPort))
+    yield* awaitRoute({
+      predicate: (result) => result.code === 0 && Str.endsWith("\n200 1")(result.stdout),
+      message: "The checkout’s Grafana route did not become ready. Rerun telemetry up or down."
+    })
+  })
+  return { project, proxy, grafana, docker, port, publishRoute, removeRoute }
 })
 
-/** The two ports, from the environment. */
-const ports = Effect.gen(function* () {
-  const grafana = yield* Config.Number("GRAFANA_PORT").pipe(Config.withDefault(3000))
-  const otlp = yield* Config.Number("OTLP_HTTP_PORT").pipe(Config.withDefault(4318))
-  return { grafana, otlp }
-}).pipe(
-  Effect.mapError((cause) => CommandFailed.make({ message: `The telemetry ports could not be read: ${cause.message}` }))
-)
-
 /** Whether a request was answered with a 2xx. A request nobody answers yet (the port not open) is not an error. */
-const answers = (request: HttpClientRequest.HttpClientRequest) =>
+const answers = (request: HttpClientRequest.HttpClientRequest): Effect.Effect<boolean, never, HttpClient.HttpClient> =>
   HttpClient.execute(request).pipe(
     Effect.map((response) => response.status >= 200 && response.status < 300),
     Effect.orElseSucceed(() => false)
@@ -54,10 +131,10 @@ const answers = (request: HttpClientRequest.HttpClientRequest) =>
 const ready = Effect.fn("telemetry.ready")(function* (
   at: TelemetryPorts
 ): Effect.fn.Return<boolean, never, HttpClient.HttpClient> {
-  const grafana = yield* answers(HttpClientRequest.get(`http://localhost:${at.grafana}/api/health`))
+  const grafana = yield* answers(HttpClientRequest.get(`http://127.0.0.1:${at.grafana}/api/health`))
   if (!grafana) return false
   return yield* answers(
-    HttpClientRequest.post(`http://localhost:${at.otlp}/v1/traces`).pipe(
+    HttpClientRequest.post(`http://127.0.0.1:${at.otlp}/v1/traces`).pipe(
       HttpClientRequest.bodyText('{"resourceSpans":[]}', "application/json")
     )
   )
@@ -70,27 +147,56 @@ const ready = Effect.fn("telemetry.ready")(function* (
  */
 export const up = Effect.fn("telemetry.up")(function* (): Effect.fn.Return<
   void,
-  CommandFailed | ToolExited,
-  App | HttpClient.HttpClient
+  LifecycleError,
+  LifecycleServices | HttpClient.HttpClient
 > {
-  const at = yield* ports
-  yield* compose(["up", "-d"])
+  const { project, proxy, grafana, docker, port, publishRoute, removeRoute } = yield* projectTools
+  const binding = yield* telemetryBinding
+  yield* proxy.start
+  yield* binding.drain()
+  yield* removeRoute()
+  yield* docker(["up", "-d"])
+  const at = yield* Effect.all({ grafana: port("3000"), otlp: port("4318"), grpc: port("4317") }, { concurrency: 1 })
   const answered = yield* ready(at).pipe(
     Effect.repeat({ schedule: Schedule.spaced("2 seconds"), until: (ok) => ok }),
     Effect.timeoutOption("120 seconds")
   )
-  if (O.isNone(answered)) return yield* CommandFailed.make({ message: noAnswer })
-  yield* Console.log(runningText(at))
+  if (!O.contains(answered, true)) return yield* CommandFailed.make({ message: noAnswer })
+  yield* publishRoute(at.grafana)
+  yield* binding.write(at.otlp)
+  yield* Console.log(runningText({ grafana, ports: at, project }))
 })
 
-/**
- * The stack stopped and its container removed.
- *
- * @category commands
- */
-export const down = Effect.fn("telemetry.down")(function* (): Effect.fn.Return<void, CommandFailed | ToolExited, App> {
-  yield* compose(["down"])
+/** Release the alias and collector binding before Docker can reuse their ports. */
+export const down = Effect.fn("telemetry.down")(function* (): Effect.fn.Return<
+  void,
+  LifecycleError,
+  LifecycleServices
+> {
+  const { docker, removeRoute } = yield* projectTools
+  const binding = yield* telemetryBinding
+  yield* binding.drain()
+  yield* removeRoute()
+  yield* docker(["down", "--volumes"])
   yield* Console.log(stopped)
+})
+
+/** Serialize the complete lifecycle, including alias updates and binding publication, within one checkout. */
+const locked = Effect.fn("telemetry.locked")(function* (
+  verb: "up" | "down"
+): Effect.fn.Return<void, LifecycleError | ToolExited, LifecycleServices | HttpClient.HttpClient> {
+  const app = yield* App
+  const binding = yield* telemetryBinding
+  const lock = app.file(".wrangler", "private-telemetry", "lifecycle.lock")
+  const held = yield* Config.option(Config.String("INVENTORY_TELEMETRY_LOCK"))
+  if (O.contains(held, lock)) return yield* verb === "up" ? up() : down()
+  yield* binding.prepare
+  const code = yield* app.attach({
+    command: "flock",
+    args: ["--close", lock, "bun", "cli/src/bin.main.ts", "telemetry", verb],
+    env: { INVENTORY_TELEMETRY_LOCK: lock }
+  })
+  if (code !== 0) return yield* ToolExited.make({ tool: "telemetry", code })
 })
 
 /**
@@ -102,11 +208,11 @@ export const telemetryCommand = Command.make("telemetry").pipe(
   Command.withDescription("The optional telemetry stack, in Docker"),
   example({ words: "--help", does: "Lists the telemetry stack's commands" }),
   Command.withSubcommands([
-    Command.make("up", {}, () => up()).pipe(
+    Command.make("up", {}, () => locked("up")).pipe(
       Command.withDescription("Start the telemetry stack and wait until it answers"),
       example({ does: "Starts the telemetry stack in Docker and waits until it answers" })
     ),
-    Command.make("down", {}, () => down()).pipe(
+    Command.make("down", {}, () => locked("down")).pipe(
       Command.withDescription("Stop the telemetry stack and remove it"),
       example({ does: "Stops the telemetry stack and removes it" })
     )

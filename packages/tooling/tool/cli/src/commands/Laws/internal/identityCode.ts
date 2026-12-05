@@ -6,9 +6,11 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -49,18 +51,14 @@ import {
 } from "./identityChains.ts"
 import type { Declaration, Given, IdentityFinding, IdentityRead, IdentityRule, PackageOf } from "./identityModels.ts"
 import { DeclarationKind, declarationLabel } from "./identityModels.ts"
-import type { Node } from "./identitySyntax.ts"
 import {
   argumentAt,
   argumentsOf,
   bare,
   bareAt,
   bindingsOf,
-  children,
-  field,
   identifierOf,
   importsOf,
-  isNode,
   linesOf,
   list,
   localNamedExports,
@@ -71,7 +69,8 @@ import {
   textOf,
   wrappers
 } from "./identitySyntax.ts"
-import { syntaxNodeTypes } from "./tryCode.ts"
+import type { Node } from "./tryCode.ts"
+import { children, child as field, isNode, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * Surround a name with double quotes for use in a suggested source edit.
@@ -201,7 +200,6 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   const { resolve } = bindings
   const context: Context = { resolve, imports, composer: O.map(composerImport, ([local]) => local) }
   const exported = exportedNames(program)
-  let reachable = HashMap.empty<Node, string>()
   const memberValue = (at: {
     readonly object: Node
     readonly key: string
@@ -234,53 +232,71 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     }
     return O.none()
   }
-  const expose = (at: { readonly node: Node; readonly name: string }): void => {
+  type Reachable = HashMap.HashMap<Node, string>
+  const expose: {
+    (at: { readonly node: Node; readonly name: string }): (reachable: Reachable) => Reachable
+    (reachable: Reachable, at: { readonly node: Node; readonly name: string }): Reachable
+  } = dual(2, (reachable: Reachable, at: { readonly node: Node; readonly name: string }): Reachable => {
     const value = resolve(at.node)
-    if (HashMap.has(reachable, value)) return
-    reachable = HashMap.set(reachable, value, at.name)
+    if (HashMap.has(reachable, value)) return reachable
+    const next = HashMap.set(reachable, value, at.name)
     if (value.type === "MemberExpression") {
       const member = O.flatMap(bareAt(value, "object"), (object) =>
         O.flatMap(propertyOf(value), (key) => memberValue({ object, key, seen: HashSet.empty() }))
       )
-      if (O.isSome(member)) expose({ node: member.value, name: at.name })
+      return O.match(member, { onNone: () => next, onSome: (node) => expose(next, { node, name: at.name }) })
     }
     if (value.type === "ArrayExpression")
-      for (const element of list(value, "elements")) expose({ node: element, name: "" })
-    if (value.type === "SpreadElement") O.map(bareAt(value, "argument"), (node) => expose({ node, name: "" }))
+      return A.reduce(list(value, "elements"), next, (seen, node) => expose(seen, { node, name: "" }))
+    if (value.type === "SpreadElement")
+      return O.match(bareAt(value, "argument"), {
+        onNone: () => next,
+        onSome: (node) => expose(next, { node, name: "" })
+      })
     if (value.type === "ObjectExpression")
-      for (const prop of list(value, "properties")) {
+      return A.reduce(list(value, "properties"), next, (seen, prop) => {
         const entry = bareAt(prop, prop.type === "SpreadElement" ? "argument" : "value")
         const key = O.flatMap(field(prop, "key"), (k) => O.orElse(identifierOf(k), () => textOf(k)))
-        if (O.isSome(entry)) expose({ node: entry.value, name: O.getOrElse(key, () => "") })
-      }
-  }
-  const exposeExports = (body: Node): void => {
+        return O.isSome(entry) ? expose(seen, { node: entry.value, name: O.getOrElse(key, () => "") }) : seen
+      })
+    return next
+  })
+  const exposeExports: {
+    (body: Node): (reachable: Reachable) => Reachable
+    (reachable: Reachable, body: Node): Reachable
+  } = dual(2, (reachable: Reachable, body: Node): Reachable => {
     const names = exportedNames(body)
-    for (const statement of list(body, "body")) {
+    return A.reduce(list(body, "body"), reachable, (seen, statement) => {
       const decl = O.getOrElse(bareAt(statement, "declaration"), () => statement)
-      if (statement.type === "ExportDefaultDeclaration") expose({ node: decl, name: "" })
-      for (const binding of list(decl, "declarations")) {
+      const top = statement.type === "ExportDefaultDeclaration" ? expose(seen, { node: decl, name: "" }) : seen
+      const bound = A.reduce(list(decl, "declarations"), top, (seen, binding) => {
         const name = O.flatMap(field(binding, "id"), identifierOf)
         const init = bareAt(binding, "init")
-        if (O.isSome(name) && HashSet.has(names, name.value) && O.isSome(init))
-          expose({ node: init.value, name: name.value })
-      }
+        return O.isSome(name) && HashSet.has(names, name.value) && O.isSome(init)
+          ? expose(seen, { node: init.value, name: name.value })
+          : seen
+      })
       if (
         decl.type === "TSModuleDeclaration" &&
         O.exists(O.flatMap(field(decl, "id"), identifierOf), (n) => HashSet.has(names, n))
       )
-        O.map(field(decl, "body"), exposeExports)
-    }
-  }
-  exposeExports(program)
+        return O.match(field(decl, "body"), {
+          onNone: () => bound,
+          onSome: (body) => exposeExports(bound, body)
+        })
+      return bound
+    })
+  })
+  const reachable = exposeExports(HashMap.empty(), program)
+  // These indexes are shared by declaration readers and the pre-order walk.
   let declarationNames = HashMap.empty<number, string>()
   let annotationRecords = HashSet.empty<Node>()
   const markRecord = (record: O.Option<Node>): void => {
     if (O.isSome(record)) annotationRecords = HashSet.add(annotationRecords, resolve(record.value))
   }
   let identifierRecords = HashMap.empty<Node, Node>()
-  const idPositions = A.empty<number>()
-  const sharedWireNames = A.empty<number>()
+  let idPositions = HashSet.empty<number>()
+  let sharedWireNames = HashSet.empty<number>()
   const placed = placedIn(source)
   const composerImportLine = `import { $I } from "${relativePath({ from: file, to: input.package.root + "/src/internal/identity.ts" })}"`
   const selfName = (self: Node): string =>
@@ -340,7 +356,6 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     const name = Str.capitalize(O.getOrElse(expected, () => ""))
     if (O.isSome(slot.node) && O.isSome(expected))
       declarationNames = HashMap.set(declarationNames, slot.node.value.start, name)
-    const findings: Array<IdentityFinding> = []
     const call = (bound: string) => {
       const written = Str.isEmpty(bound) ? "⟪choose a declaration name⟫" : quoted(bound)
       return at.verb === "id"
@@ -348,15 +363,12 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         : `$I.${at.verb}(${written}, { description: ⟪write a quoted description⟫ })`
     }
     if (at.verb === "id" && O.isSome(slot.node) && O.contains(composerVerb(slot.node.value, context), "id"))
-      idPositions.push(slot.node.value.start)
-    if (
-      slot.naming === "Composer" &&
-      O.exists(slot.node, (node) => {
-        const verb = composerVerb(node, context)
-        return O.isSome(verb) && verb.value !== at.verb
-      })
-    )
-      findings.push(
+      idPositions = HashSet.add(idPositions, slot.node.value.start)
+    const wrongVerb = (): O.Option<IdentityFinding> => {
+      if (slot.naming !== "Composer") return O.none()
+      const verb = O.flatMap(slot.node, (node) => composerVerb(node, context))
+      if (!O.exists(verb, (written) => written !== at.verb)) return O.none()
+      return O.some(
         finding({
           node: at.node,
           rule: "R7",
@@ -366,128 +378,133 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           mechanical: false
         })
       )
-    if (slot.naming === "Composer") {
-      // A name that is not a literal is R2's, said once where the verb is called (generalSeen).
-      if (
-        O.isSome(slot.given) &&
-        O.isSome(expected) &&
-        !O.contains(slot.given, name) &&
-        !(Str.endsWith(name)(slot.given.value) && HashMap.has(input.seen, name))
+    }
+    const wrongName = (): O.Option<IdentityFinding> => {
+      // A name that is not a literal is R2's, said once where the verb is called.
+      if (slot.naming !== "Composer" || O.isNone(expected)) return O.none()
+      const written = O.filter(slot.given, (given) => given !== name)
+      if (O.isNone(written)) return O.none()
+      const prefixed = Str.endsWith(name)(written.value)
+      if (prefixed && HashMap.has(input.seen, name)) return O.none()
+      return O.some(
+        finding({
+          node: O.getOrElse(slot.nameNode, () => at.node),
+          ...(prefixed ? { prefixFor: name } : {}),
+          rule: "R3",
+          message: `the name ${quoted(written.value)} is not the name of what it names, ${name}`,
+          replace: O.map(slot.nameNode, (node) => ({ node, with: quoted(name) })),
+          mechanical: false
+        })
       )
-        findings.push(
-          finding({
-            node: O.getOrElse(slot.nameNode, () => at.node),
-            ...(Str.endsWith(name)(slot.given.value) && HashMap.has(input.seen, name) === false
-              ? { prefixFor: name }
-              : {}),
-            rule: "R3",
-            message: `the name ${quoted(O.getOrElse(slot.given, () => ""))} is not the name of what it names, ${name}`,
-            replace: O.map(slot.nameNode, (node) => ({ node, with: quoted(name) })),
-            mechanical: false
-          })
-        )
-    } else if (declaration.covered) {
-      const differs = O.isSome(slot.given) && O.isSome(expected) && !O.contains(slot.given, name)
+    }
+    const wrongTag = (): O.Option<IdentityFinding> => {
+      const tag = O.filter(at.tag, (node) => !O.contains(textOf(node), name))
+      if (O.isNone(expected) || O.isNone(tag)) return O.none()
+      return O.some(
+        finding({
+          node: tag.value,
+          rule: "R3",
+          message: `the tag ${quoted(O.getOrElse(textOf(tag.value), () => ""))} is not the name of the class, ${name}`,
+          replace: O.some({ node: tag.value, with: quoted(name) }),
+          mechanical: false
+        })
+      )
+    }
+    const namingReason = (naming: Slot["naming"]) => {
+      if (naming === "OldComposer") return "takes its name from the composer this package replaces"
+      if (naming === "Literal") return "has a name written by hand"
+      return "is not named"
+    }
+    const hasRequiredDescription = (): boolean =>
+      slot.naming !== "None" ||
+      at.verb === "id" ||
+      declaration.described !== "Missing" ||
+      A.contains(["Service", "Reference", "Middleware"], declaration.kind)
+    const namingProblem = (state: {
+      readonly noName: boolean
+      readonly differs: boolean
+      readonly needsDescription: boolean
+    }): string => {
+      if (state.noName) return "; it has no name of its own to take one from"
+      if (state.differs) return `; the name written, ${quoted(O.getOrElse(slot.given, () => ""))}, is not ${name}`
+      if (declaration.inFunction)
+        return "; it is built inside a function, so every call makes one more of the same name"
+      return state.needsDescription ? "; it has no description to give with its name" : ""
+    }
+    const namingSuggestion = (noName: boolean): string => {
+      if (noName) return `Extract a named const: const ⟪name⟫ = ${sourceOf(at.node)}.pipe(${call("")})`
+      return DeclarationKind.is.SchemaExport(declaration.kind)
+        ? sourceOf(at.node) + ".pipe(" + call(name) + ")"
+        : call(name)
+    }
+    const uncomposed = (): O.Option<IdentityFinding> => {
+      if (!declaration.covered || slot.naming === "Composer") return O.none()
+      const differs = O.isSome(expected) && O.exists(slot.given, (given) => given !== name)
       const noName = O.isNone(expected)
-      const needsDescription =
-        slot.naming === "None" &&
-        at.verb !== "id" &&
-        declaration.described === "Missing" &&
-        !DeclarationKind.is.Service(declaration.kind) &&
-        !DeclarationKind.is.Reference(declaration.kind) &&
-        !DeclarationKind.is.Middleware(declaration.kind)
-      const why =
-        slot.naming === "OldComposer"
-          ? "takes its name from the composer this package replaces"
-          : slot.naming === "Literal"
-            ? "has a name written by hand"
-            : "is not named"
-      const decided = noName
-        ? "; it has no name of its own to take one from"
-        : differs
-          ? `; the name written, ${quoted(O.getOrElse(slot.given, () => ""))}, is not ${name}`
-          : declaration.inFunction
-            ? "; it is built inside a function, so every call makes one more of the same name"
-            : needsDescription
-              ? "; it has no description to give with its name"
-              : ""
-      const repair = (): O.Option<{ readonly node: Node; readonly with: string }> => {
-        if (noName) return O.none()
-        if (at.verb === "annotate") {
-          const schema = DeclarationKind.is.Opaque(declaration.kind)
-            ? O.getOrElse(argumentAt(at.node, 0), () => at.node)
-            : at.node
-          const chain = chainOf(schema, context)
-          const step = A.findLast(chain.steps, (step) => step.name === "annotate" || step.slot.naming === "OldComposer")
-          const record = O.flatMap(step, (step) => A.last(argumentsOf(step.node)))
-          if (O.isSome(step) && O.isSome(record) && record.value.type === "ObjectExpression") {
-            const plain = withoutIdentifier(record.value)
-            const retained =
-              describedIn(record) === "Literal" ? plain : "{ ⟪retain other fields⟫, description: ⟪quoted description⟫ }"
-            const annotation = `$I.annotate(${quoted(name)}, ${retained})`
-            const receiver = O.flatMap(bareAt(step.value.node, "callee"), bareAt("object"))
-            const method = O.exists(receiver, (r) => r.start === schema.start)
-            return O.some({
-              node: step.value.node,
-              with: method && O.isSome(receiver) ? sourceOf(receiver.value) + ".pipe(" + annotation + ")" : annotation
-            })
-          }
-          return O.some({ node: schema, with: sourceOf(schema) + ".pipe(" + call(name) + ")" })
-        }
-        if (at.verb === "named") {
-          const record = A.last(argumentsOf(at.node))
-          if (argumentsOf(at.node).length >= 3 && O.isSome(record)) {
-            const plain = resolve(record.value)
-            const annotation =
-              describedIn(O.some(plain)) === "Literal"
-                ? `$I.named(${quoted(name)}, ${plain === record.value ? withoutIdentifier(plain) : sourceOf(record.value)})`
-                : call(name)
-            return O.some({ node: record.value, with: annotation })
-          }
+      const needsDescription = !hasRequiredDescription()
+      const why = namingReason(slot.naming)
+      const decided = namingProblem({ noName, differs, needsDescription })
+      const annotate = (): O.Option<{ readonly node: Node; readonly with: string }> => {
+        const schema = DeclarationKind.is.Opaque(declaration.kind)
+          ? O.getOrElse(argumentAt(at.node, 0), () => at.node)
+          : at.node
+        const chain = chainOf(schema, context)
+        const step = A.findLast(chain.steps, (step) => step.name === "annotate" || step.slot.naming === "OldComposer")
+        const record = O.flatMap(step, (step) => A.last(argumentsOf(step.node)))
+        if (O.isSome(step) && O.isSome(record) && record.value.type === "ObjectExpression") {
+          const plain = withoutIdentifier(record.value)
+          const retained =
+            describedIn(record) === "Literal" ? plain : "{ ⟪retain other fields⟫, description: ⟪quoted description⟫ }"
+          const annotation = `$I.annotate(${quoted(name)}, ${retained})`
+          const receiver = O.filter(
+            O.flatMap(bareAt(step.value.node, "callee"), bareAt("object")),
+            (r) => r.start === schema.start
+          )
           return O.some({
-            node: at.node,
-            with: Str.slice(at.node.start, at.node.end - 1)(source) + ", " + call(name) + ")"
+            node: step.value.node,
+            with: O.getOrElse(
+              O.map(receiver, (node) => sourceOf(node) + ".pipe(" + annotation + ")"),
+              () => annotation
+            )
           })
         }
+        return O.some({ node: schema, with: sourceOf(schema) + ".pipe(" + call(name) + ")" })
+      }
+      const named = (): O.Option<{ readonly node: Node; readonly with: string }> => {
+        const record = A.last(argumentsOf(at.node))
+        if (argumentsOf(at.node).length >= 3 && O.isSome(record)) {
+          const plain = resolve(record.value)
+          const annotation =
+            describedIn(O.some(plain)) === "Literal"
+              ? `$I.named(${quoted(name)}, ${plain === record.value ? withoutIdentifier(plain) : sourceOf(record.value)})`
+              : call(name)
+          return O.some({ node: record.value, with: annotation })
+        }
+        return O.some({
+          node: at.node,
+          with: Str.slice(at.node.start, at.node.end - 1)(source) + ", " + call(name) + ")"
+        })
+      }
+      const identifier = (): O.Option<{ readonly node: Node; readonly with: string }> => {
         const schemaClass = A.contains(["Class", "Error", "TaggedClass"], declaration.kind)
         const holder = schemaClass ? O.getOrElse(bareAt(at.node, "callee"), () => at.node) : at.node
         const key = argumentAt(holder, 0)
         if (O.isSome(key)) return O.some({ node: key.value, with: call(name) })
         return O.some({ node: holder, with: Str.slice(holder.start, holder.end - 1)(source) + call(name) + ")" })
       }
-      findings.push(
+      return O.some(
         finding({
           node: O.getOrElse(slot.node, () => at.node),
           rule: "R5",
           message: `${declarationLabel[declaration.kind]} ${name || "(no name)"} ${why}: it takes its name from the composer${decided}`,
           ...(noName ? {} : { proposedName: name }),
-          replace: repair(),
-          instead: noName
-            ? `Extract a named const: const ⟪name⟫ = ${sourceOf(at.node)}.pipe(${call("")})`
-            : DeclarationKind.is.SchemaExport(declaration.kind)
-              ? sourceOf(at.node) + ".pipe(" + call(name) + ")"
-              : call(name),
-          mechanical: !noName && !differs && !declaration.inFunction && !needsDescription
+          replace: noName ? O.none() : { annotate, named, id: identifier }[at.verb](),
+          instead: namingSuggestion(noName),
+          mechanical: Str.isEmpty(decided)
         })
       )
     }
-    // A tagged class's tag names it too.
-    O.match(at.tag, {
-      onNone: () => undefined,
-      onSome: (tag) => {
-        if (O.isSome(expected) && !O.contains(textOf(tag), name))
-          findings.push(
-            finding({
-              node: tag,
-              rule: "R3",
-              message: `the tag ${quoted(O.getOrElse(textOf(tag), () => ""))} is not the name of the class, ${name}`,
-              replace: O.some({ node: tag, with: quoted(name) }),
-              mechanical: false
-            })
-          )
-      }
-    })
-    return findings
+    return A.getSomes([wrongVerb(), wrongName(), uncomposed(), wrongTag()])
   }
 
   /** A record's text less its `identifier:` property. */
@@ -738,16 +755,15 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   }): ReadonlyArray<IdentityFinding> => {
     const steps = O.match(at.chain, { onNone: () => [], onSome: (chain) => chain.steps })
     const annotations = A.filter(steps, (step) => O.contains(composerVerb(step.node, context), "annotate"))
-    for (const step of steps)
-      if (encodedAnnotation(step.node)) {
-        const arg = A.last(argumentsOf(step.node))
-        if (
-          O.isSome(arg) &&
-          (O.contains(composerVerb(arg.value, context), "named") || O.isSome(namedApplication(arg.value, context))) &&
-          O.exists(slotOf(arg.value, context).given, (name) => O.contains(at.slot.given, name))
-        )
-          sharedWireNames.push(arg.value.start)
-      }
+    sharedWireNames = A.reduce(steps, sharedWireNames, (names, step) => {
+      if (!encodedAnnotation(step.node)) return names
+      const arg = A.last(argumentsOf(step.node))
+      return O.isSome(arg) &&
+        (O.contains(composerVerb(arg.value, context), "named") || O.isSome(namedApplication(arg.value, context))) &&
+        O.exists(slotOf(arg.value, context).given, (name) => O.contains(at.slot.given, name))
+        ? HashSet.add(names, arg.value.start)
+        : names
+    })
     const named = A.filter(
       steps,
       (step) =>
@@ -1006,57 +1022,107 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     return [Seen.Declared({ declaration, findings })]
   }
 
+  function* importFindings(node: Node): IterableIterator<Seen> {
+    const module = O.getOrElse(O.flatMap(field(node, "source"), textOf), () => "")
+    const specifiers = list(node, "specifiers")
+    if (
+      !isIdentityFileImport(resolvedImport(module)) &&
+      !A.some(specifiers, (specifier) => O.contains(O.flatMap(field(specifier, "imported"), identifierOf), "$I"))
+    )
+      return
+    const own = `${input.package.root}/src/internal/identity`
+    const resolved = Str.startsWith(".")(module) ? normalised(`${folderOf(file)}/${module}`) : module
+    if (Str.replace(/\.ts$/, "")(resolved) !== own)
+      yield Seen.Finding({
+        finding: finding({
+          node,
+          rule: "R1",
+          message: `${module} is not this package's internal/identity.ts: a package names only its own declarations`,
+          instead: composerImportLine,
+          replace: O.none(),
+          mechanical: false
+        })
+      })
+
+    const misnamed = A.filter(specifiers, (specifier) => {
+      const local = O.flatMap(field(specifier, "local"), identifierOf)
+      const imported = O.flatMap(field(specifier, "imported"), identifierOf)
+      return specifier.type !== "ImportSpecifier" || !O.contains(imported, "$I") || !O.contains(local, "$I")
+    })
+    yield* Iterable.map(misnamed, (specifier) =>
+      Seen.Finding({
+        finding: finding({
+          node: specifier,
+          rule: "R1",
+          message: "the composer is imported as { $I }, under its one name",
+          replace: O.some({ node, with: composerImportLine }),
+          mechanical: true
+        })
+      })
+    )
+  }
+
+  const rememberIdentifier = (node: Node): void => {
+    const identifier = O.flatMap(propertyIn(node, "identifier"), bareAt("value"))
+    if (O.isSome(identifier) && O.contains(composerVerb(identifier.value, context), "id"))
+      identifierRecords = HashMap.set(identifierRecords, identifier.value, node)
+  }
+
+  // A hand-written identifier, wherever it is written: the declarations' own records are taken off later.
+  const rememberAnnotation = (node: Node): void => {
+    const callee = bareAt(node, "callee")
+    const verb = O.flatMap(callee, propertyOf)
+    if (!O.exists(verb, (key) => A.contains(["annotate", "annotateEncoded", "annotateKey"], key))) return
+    const receiver = O.map(O.flatMap(callee, bareAt("object")), resolve)
+    if (!O.exists(receiver, ordinaryReceiver)) markRecord(A.last(argumentsOf(node)))
+  }
+
   /** R2 and R1 on one node, wherever it stands; and the names given. */
-  const generalSeen = (at: { readonly node: Node; readonly parent: O.Option<Node> }): ReadonlyArray<Seen> => {
+  function* generalSeen(at: { readonly node: Node; readonly parent: O.Option<Node> }): IterableIterator<Seen> {
     const { node, parent } = at
-    const found: Array<Seen> = []
     const refuse: {
       (message: string, instead: string): (rule: IdentityRule) => Seen
       (rule: IdentityRule, message: string, instead: string): Seen
     } = dual(3, (rule: IdentityRule, message: string, instead: string): Seen =>
       Seen.Finding({ finding: finding({ node, rule, message, instead, replace: O.none(), mechanical: false }) })
     )
-    if (
-      node.type === "ExportAllDeclaration" &&
-      O.exists(O.flatMap(field(node, "source"), textOf), (module) => isIdentityFileImport(resolvedImport(module)))
-    )
-      found.push(
-        refuse(
-          "R1",
-          "the package composer cannot be re-exported",
-          "export { ⟪public declaration names⟫ } from ⟪declaring module⟫"
-        )
+    const composerReexport = (): Seen | undefined => {
+      const message = "the package composer cannot be re-exported"
+      if (
+        node.type === "ExportAllDeclaration" &&
+        O.exists(O.flatMap(field(node, "source"), textOf), (module) => isIdentityFileImport(resolvedImport(module)))
       )
-    if (
-      node.type === "ExportSpecifier" &&
-      O.exists(field(node, "local"), (local) => O.contains(identifierOf(local), "$I"))
-    )
-      found.push(refuse("R1", "the package composer cannot be re-exported", composerImportLine))
-    if (
-      node.type === "MemberExpression" &&
-      O.exists(bareAt(node, "object"), (object) => O.exists(identifierOf(object), isComposer(context))) &&
-      !O.exists(
-        parent,
-        (above) =>
-          above.type === "CallExpression" && O.exists(bareAt(above, "callee"), (callee) => callee.start === node.start)
+        return refuse("R1", message, "export { ⟪public declaration names⟫ } from ⟪declaring module⟫")
+      if (
+        node.type === "ExportSpecifier" &&
+        O.exists(field(node, "local"), (local) => O.contains(identifierOf(local), "$I"))
       )
-    )
-      found.push(
-        refuse("R1", "call the composer verb where it names the declaration", "$I.id(⟪declaration name in quotes⟫)")
-      )
-    // A name given through a verb, or through the composer this package replaces.
-    if (node.type === "ObjectExpression") {
-      const identifier = O.flatMap(propertyIn(node, "identifier"), bareAt("value"))
-      if (O.isSome(identifier) && O.contains(composerVerb(identifier.value, context), "id"))
-        identifierRecords = HashMap.set(identifierRecords, identifier.value, node)
+        return refuse("R1", message, composerImportLine)
+      return undefined
     }
+    const uncalledComposerVerb = (): Seen | undefined => {
+      if (node.type !== "MemberExpression") return undefined
+      const object = O.flatMap(bareAt(node, "object"), identifierOf)
+      if (!O.exists(object, isComposer(context))) return undefined
+      const call = O.filter(parent, (above) => above.type === "CallExpression")
+      if (O.exists(O.flatMap(call, bareAt("callee")), (callee) => callee.start === node.start)) return undefined
+      return refuse(
+        "R1",
+        "call the composer verb where it names the declaration",
+        "$I.id(⟪declaration name in quotes⟫)"
+      )
+    }
+    yield* A.fromNullishOr(composerReexport())
+    yield* A.fromNullishOr(uncalledComposerVerb())
+
+    if (node.type === "ObjectExpression") rememberIdentifier(node)
     const verb = composerVerb(node, context)
-    if (O.isSome(verb) && verb.value !== "id") {
-      const record = recordArgumentOf({ call: node, verb: verb.value })
-      const description = O.flatMap(record, (r) => O.flatMap(propertyIn(r, "description"), bareAt("value")))
-      if (O.exists(O.flatMap(description, textOf), (text) => Str.isEmpty(Str.trim(text))))
-        found.push(
-          Seen.Finding({
+    const description = (): Seen | undefined => {
+      if (O.isSome(verb) && verb.value !== "id") {
+        const record = recordArgumentOf({ call: node, verb: verb.value })
+        const description = O.flatMap(record, (r) => O.flatMap(propertyIn(r, "description"), bareAt("value")))
+        if (O.exists(O.flatMap(description, textOf), (text) => Str.isEmpty(Str.trim(text))))
+          return Seen.Finding({
             finding: finding({
               node,
               rule: "R6",
@@ -1065,11 +1131,14 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
               mechanical: false
             })
           })
-        )
+      }
+      return undefined
     }
-    if (O.contains(verb, "id") && !A.contains(idPositions, node.start))
-      found.push(
-        refuse(
+    yield* A.fromNullishOr(description())
+
+    const identifier = (): Seen | undefined => {
+      if (O.contains(verb, "id") && !HashSet.has(idPositions, node.start))
+        return refuse(
           "R7",
           "$I.id belongs in an identifier argument",
           O.match(HashMap.get(identifierRecords, node), {
@@ -1077,38 +1146,46 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
             onNone: () => "Use the declaration’s identifier argument: ⟪constructor⟫($I.id(⟪class name in quotes⟫))"
           })
         )
-      )
+      return undefined
+    }
+    yield* A.fromNullishOr(identifier())
+
     const application = namedApplication(node, context)
-    if (O.isSome(application)) {
-      const name = O.flatMap(argumentAt(node, 0), textOf)
-      if (O.isNone(name))
-        found.push(
-          refuse("R2", "a name is a string literal in its place", "⟪named composer record⟫(⟪block name in quotes⟫)")
-        )
-      else if (!A.contains(sharedWireNames, node.start))
-        found.push(
-          Seen.Name({
+    const applicationName = (): Seen | undefined => {
+      if (O.isSome(application)) {
+        const name = O.flatMap(argumentAt(node, 0), textOf)
+        if (O.isNone(name))
+          return refuse(
+            "R2",
+            "a name is a string literal in its place",
+            "⟪named composer record⟫(⟪block name in quotes⟫)"
+          )
+        else if (!HashSet.has(sharedWireNames, node.start))
+          return Seen.Name({
             literal: O.getOrElse(argumentAt(node, 0), () => node),
             given: { name: name.value, line: placed(node.start).line }
           })
-        )
+      }
+      return undefined
     }
+    yield* A.fromNullishOr(applicationName())
+
     const namedInner =
       O.contains(verb, "named") &&
       O.exists(parent, (above) => O.exists(namedApplication(above, context), (inner) => inner.start === node.start))
-    if (
-      (O.contains(verb, "named") || O.isSome(application)) &&
-      !namedInner &&
-      !O.exists(
-        parent,
-        (above) =>
-          above.type === "CallExpression" &&
-          (isBlockCall(above) || encodedAnnotation(above)) &&
-          O.exists(A.last(argumentsOf(above)), (arg) => arg.start === node.start)
-      )
-    ) {
-      found.push(
-        refuse(
+    const namedPlacement = (): Seen | undefined => {
+      if (
+        (O.contains(verb, "named") || O.isSome(application)) &&
+        !namedInner &&
+        !O.exists(
+          parent,
+          (above) =>
+            above.type === "CallExpression" &&
+            (isBlockCall(above) || encodedAnnotation(above)) &&
+            O.exists(A.last(argumentsOf(above)), (arg) => arg.start === node.start)
+        )
+      ) {
+        return refuse(
           "R7",
           "$I.named belongs in a block record or a schema's encoded annotation",
           O.match(recordArgumentOf({ call: node, verb: "named" }), {
@@ -1116,20 +1193,25 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
             onNone: () => "{ ⟪existing annotation fields⟫ }"
           })
         )
-      )
+      }
+      return undefined
     }
-    const maker = O.flatMap(bareAt(node, "callee"), memberNames)
-    if (O.exists(maker, ({ object, property }) => isModule(object, [schemaModule], context) && checkMaker(property))) {
-      const annotation = O.flatMap(maker, ({ property }) => argumentAt(node, checkRecordIndex(property)))
-      markRecord(annotation)
+    yield* A.fromNullishOr(namedPlacement())
+
+    const checkAnnotation = (): Seen | undefined => {
+      const maker = O.flatMap(bareAt(node, "callee"), memberNames)
       if (
-        O.exists(
-          annotation,
-          (record) => record.type !== "ObjectExpression" || O.isSome(propertyIn(record, "identifier"))
+        O.exists(maker, ({ object, property }) => isModule(object, [schemaModule], context) && checkMaker(property))
+      ) {
+        const annotation = O.flatMap(maker, ({ property }) => argumentAt(node, checkRecordIndex(property)))
+        markRecord(annotation)
+        if (
+          O.exists(
+            annotation,
+            (record) => record.type !== "ObjectExpression" || O.isSome(propertyIn(record, "identifier"))
+          )
         )
-      )
-        found.push(
-          refuse(
+          return refuse(
             "R6",
             "a check takes a plain record without a name",
             O.match(annotation, {
@@ -1138,58 +1220,66 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
               onNone: () => "{ ⟪existing check annotations⟫ }"
             })
           )
-        )
+      }
+      return undefined
     }
-    if (O.isSome(verb) && !namedInner) {
-      const nameNode = nameArgumentOf({ call: node, verb: verb.value })
-      O.match(O.flatMap(nameNode, textOf), {
-        onNone: () => undefined,
-        onSome: (name) => {
-          if (!A.contains(sharedWireNames, node.start))
-            found.push(
-              Seen.Name({ literal: O.getOrElse(nameNode, () => node), given: { name, line: placed(node.start).line } })
-            )
+    yield* A.fromNullishOr(checkAnnotation())
+
+    const givenName = (): Seen | undefined => {
+      if (O.isSome(verb) && !namedInner) {
+        const nameNode = nameArgumentOf({ call: node, verb: verb.value })
+        const name = O.flatMap(nameNode, textOf)
+        if (O.isSome(name) && !HashSet.has(sharedWireNames, node.start)) {
+          return Seen.Name({
+            literal: O.getOrElse(nameNode, () => node),
+            given: { name: name.value, line: placed(node.start).line }
+          })
         }
-      })
+      }
+      return undefined
     }
-    // A factory handed the composer gives a name too.
-    const isPipe = O.exists(O.flatMap(bareAt(node, "callee"), identifierOf), (name) => name === "pipe")
-    if (
-      node.type === "CallExpression" &&
-      !isPipe &&
-      O.exists(argumentAt(node, 0), (first) => O.exists(identifierOf(first), isComposer(context)))
-    ) {
-      const second = argumentAt(node, 1)
-      O.match(O.flatMap(second, textOf), {
-        onNone: () =>
-          found.push(
-            Seen.Finding({
-              finding: finding({
-                node,
-                rule: "R2",
-                message:
-                  'a factory takes the composer first and the name second, as a string literal: factory($I, "X", ...)',
-                instead: "const ⟪declaration name⟫ = ⟪factory⟫($I, ⟪same name in quotes⟫, ⟪remaining arguments⟫)",
-                replace: O.none(),
-                mechanical: false
-              })
+    yield* A.fromNullishOr(givenName())
+
+    function* factoryName(): IterableIterator<Seen> {
+      // A factory handed the composer gives a name too.
+      const isPipe = O.exists(O.flatMap(bareAt(node, "callee"), identifierOf), (name) => name === "pipe")
+      if (
+        node.type === "CallExpression" &&
+        !isPipe &&
+        O.exists(argumentAt(node, 0), (first) => O.exists(identifierOf(first), isComposer(context)))
+      ) {
+        const second = argumentAt(node, 1)
+        const name = O.flatMap(second, textOf)
+        if (O.isNone(name))
+          yield Seen.Finding({
+            finding: finding({
+              node,
+              rule: "R2",
+              message:
+                'a factory takes the composer first and the name second, as a string literal: factory($I, "X", ...)',
+              instead: "const ⟪declaration name⟫ = ⟪factory⟫($I, ⟪same name in quotes⟫, ⟪remaining arguments⟫)",
+              replace: O.none(),
+              mechanical: false
             })
-          ),
-        onSome: (name) =>
-          found.push(
-            Seen.Name({ literal: O.getOrElse(second, () => node), given: { name, line: placed(node.start).line } })
-          )
-      })
+          })
+        else
+          yield Seen.Name({
+            literal: O.getOrElse(second, () => node),
+            given: { name: name.value, line: placed(node.start).line }
+          })
+      }
     }
-    // A verb whose name is not a literal: the declaration reads it when the call names one; a call nested elsewhere is read here.
-    const pipeableNamed = O.contains(verb, "named") && A.length(argumentsOf(node)) === 1
-    if (
-      O.isSome(verb) &&
-      !pipeableNamed &&
-      O.isNone(O.flatMap(nameArgumentOf({ call: node, verb: verb.value }), textOf))
-    )
-      found.push(
-        Seen.Finding({
+    yield* factoryName()
+
+    const writtenName = (): Seen | undefined => {
+      // A verb whose name is not a literal: the declaration reads it when the call names one; a call nested elsewhere is read here.
+      const pipeableNamed = O.contains(verb, "named") && A.length(argumentsOf(node)) === 1
+      if (
+        O.isSome(verb) &&
+        !pipeableNamed &&
+        O.isNone(O.flatMap(nameArgumentOf({ call: node, verb: verb.value }), textOf))
+      )
+        return Seen.Finding({
           finding: finding({
             node,
             rule: "R2",
@@ -1208,27 +1298,31 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
             mechanical: false
           })
         })
-      )
-    // The composer's own name used anywhere but a verb's object or a factory's first argument.
-    if (
-      node.type === syntaxNodeTypes.Identifier &&
-      O.exists(identifierOf(node), (name) => name === "$I" && isComposer(name, context))
-    ) {
-      const allowed = O.exists(parent, (above) => {
-        if (above.type === "MemberExpression")
-          return (
-            above["computed"] !== true && O.exists(propertyOf(above), (p) => A.contains(["id", "annotate", "named"], p))
-          )
-        if (above.type === "CallExpression")
-          return (
-            O.exists(argumentAt(above, 0), (first) => first.start === node.start) &&
-            !O.exists(bareAt(above, "callee"), (c) => O.exists(identifierOf(c), (n) => n === "pipe"))
-          )
-        return above.type === "ImportSpecifier"
-      })
-      if (!allowed)
-        found.push(
-          Seen.Finding({
+      return undefined
+    }
+    yield* A.fromNullishOr(writtenName())
+
+    const composerReference = (): Seen | undefined => {
+      // The composer's own name used anywhere but a verb's object or a factory's first argument.
+      if (
+        node.type === syntaxNodeTypes.Identifier &&
+        O.exists(identifierOf(node), (name) => name === "$I" && isComposer(name, context))
+      ) {
+        const allowed = O.exists(parent, (above) => {
+          if (above.type === "MemberExpression")
+            return (
+              above["computed"] !== true &&
+              O.exists(propertyOf(above), (p) => A.contains(["id", "annotate", "named"], p))
+            )
+          if (above.type === "CallExpression")
+            return (
+              O.exists(argumentAt(above, 0), (first) => first.start === node.start) &&
+              !O.exists(bareAt(above, "callee"), (c) => O.exists(identifierOf(c), (n) => n === "pipe"))
+            )
+          return above.type === "ImportSpecifier"
+        })
+        if (!allowed)
+          return Seen.Finding({
             finding: finding({
               node,
               rule: "R1",
@@ -1239,11 +1333,14 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
               mechanical: false
             })
           })
-        )
+      }
+      return undefined
     }
-    if (!isIdentityFile && HashMap.size(makers) !== 0 && takesMaker(node))
-      found.push(
-        Seen.Finding({
+    yield* A.fromNullishOr(composerReference())
+
+    const makerReference = (): Seen | undefined => {
+      if (!isIdentityFile && HashMap.size(makers) !== 0 && takesMaker(node))
+        return Seen.Finding({
           finding: finding({
             node,
             rule: "R1",
@@ -1253,61 +1350,12 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
             mechanical: false
           })
         })
-      )
-    // R1 and R2 on imports: no other package's identity, no alias of $I.
-    if (node.type === "ImportDeclaration") {
-      const module = O.getOrElse(O.flatMap(field(node, "source"), textOf), () => "")
-      if (
-        isIdentityFileImport(resolvedImport(module)) ||
-        A.some(list(node, "specifiers"), (specifier) =>
-          O.contains(O.flatMap(field(specifier, "imported"), identifierOf), "$I")
-        )
-      ) {
-        const own = `${input.package.root}/src/internal/identity`
-        const resolved = Str.startsWith(".")(module) ? normalised(`${folderOf(file)}/${module}`) : module
-        if (Str.replace(/\.ts$/, "")(resolved) !== own)
-          found.push(
-            Seen.Finding({
-              finding: finding({
-                node,
-                rule: "R1",
-                message: `${module} is not this package's internal/identity.ts: a package names only its own declarations`,
-                instead: composerImportLine,
-                replace: O.none(),
-                mechanical: false
-              })
-            })
-          )
-        A.forEach(list(node, "specifiers"), (specifier) => {
-          const local = O.flatMap(field(specifier, "local"), identifierOf)
-          const imported = O.flatMap(field(specifier, "imported"), identifierOf)
-          if (specifier.type !== "ImportSpecifier" || !O.contains(imported, "$I") || !O.contains(local, "$I"))
-            found.push(
-              Seen.Finding({
-                finding: finding({
-                  node: specifier,
-                  rule: "R1",
-                  message: "the composer is imported as { $I }, under its one name",
-                  replace: O.some({ node, with: composerImportLine }),
-                  mechanical: true
-                })
-              })
-            )
-        })
-      }
+      return undefined
     }
-    // A hand-written identifier, wherever it is written: the declarations' own records are taken off later.
-    if (
-      node.type === "CallExpression" &&
-      O.exists(
-        bareAt(node, "callee"),
-        (c) =>
-          O.exists(propertyOf(c), (key) => A.contains(["annotate", "annotateEncoded", "annotateKey"], key)) &&
-          !O.exists(O.map(bareAt(c, "object"), resolve), ordinaryReceiver)
-      )
-    )
-      markRecord(A.last(argumentsOf(node)))
-    return found
+    yield* A.fromNullishOr(makerReference())
+
+    if (node.type === "ImportDeclaration") yield* importFindings(node)
+    if (node.type === "CallExpression") rememberAnnotation(node)
   }
 
   const walk = (at: {
@@ -1316,26 +1364,27 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     readonly parent: O.Option<Node>
   }): ReadonlyArray<Seen> => {
     const { node, scope } = at
-    const own: Array<Seen> = [...generalSeen({ node, parent: at.parent })]
-    if (
+    const general = A.fromIterable(generalSeen({ node, parent: at.parent }))
+    const local =
       scope.inFunction &&
       O.isSome(composerVerb(node, context)) &&
       !HashMap.has(declarationNames, node.start) &&
-      !A.contains(sharedWireNames, node.start)
-    )
-      own.push(
-        Seen.Finding({
-          finding: finding({
-            node,
-            rule: "R3",
-            message: "a helper cannot give each caller the same name; name the schema in its declaration",
-            replace: O.none(),
-            instead:
-              "const ⟪caller name⟫ = ⟪unnamed schema⟫.pipe($I.annotate(⟪caller name in quotes⟫, { description: ⟪quoted description⟫ }))",
-            mechanical: false
-          })
-        })
-      )
+      !HashSet.has(sharedWireNames, node.start)
+        ? A.append(
+            general,
+            Seen.Finding({
+              finding: finding({
+                node,
+                rule: "R3",
+                message: "a helper cannot give each caller the same name; name the schema in its declaration",
+                replace: O.none(),
+                instead:
+                  "const ⟪caller name⟫ = ⟪unnamed schema⟫.pipe($I.annotate(⟪caller name in quotes⟫, { description: ⟪quoted description⟫ }))",
+                mechanical: false
+              })
+            })
+          )
+        : general
     const inner: Scope = {
       binding: O.none(),
       exported: false,
@@ -1346,12 +1395,15 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       walk({ node: child, scope: childScope, parent: O.some(node) })
     if (node.type === "Program") return A.flatMap(children(node), visitIn({ ...scope, top: true }))
     const publicName = HashMap.get(reachable, bare(node))
-    if (
+    const own =
       O.isSome(publicName) &&
       O.exists(at.parent, (parent) => parent.type !== "VariableDeclarator" && !A.contains(wrappers, parent.type)) &&
       isSchemaValue(bare(node), context)
-    )
-      own.push(...constSeen({ init: bare(node), scope: { ...scope, exported: true }, name: publicName.value }))
+        ? A.appendAll(
+            local,
+            constSeen({ init: bare(node), scope: { ...scope, exported: true }, name: publicName.value })
+          )
+        : local
     if (node.type === "ExportNamedDeclaration")
       return A.appendAll(own, A.flatMap(children(node), visitIn({ ...scope, exported: scope.top })))
     if (node.type === "TSModuleDeclaration") {
@@ -1416,39 +1468,44 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   const declared = A.filter(seen, Seen.$is("Declared"))
   const loose = A.map(A.filter(seen, Seen.$is("Finding")), (one) => one.finding)
   const isMakerSource = input.package.isMakerSource?.(file) === true
-  for (const record of annotationRecords) {
-    const identifier = propertyIn(record, "identifier")
-    if (O.isNone(identifier)) continue
-    // The composer writes id(name) from its validated name in the resolved implementation module.
-    const generated =
-      isMakerSource &&
-      O.exists(
-        bareAt(identifier.value, "value"),
-        (value) =>
-          value.type === "CallExpression" &&
-          O.contains(O.flatMap(bareAt(value, "callee"), identifierOf), "id") &&
-          A.length(argumentsOf(value)) === 1 &&
-          O.contains(O.flatMap(argumentAt(value, 0), identifierOf), "name")
-      )
-    if (!generated)
-      loose.push(
-        finding({
-          node: record,
-          rule: "R5",
-          message: "a hand-written identifier in an annotation record: a name comes from the composer",
-          replace: O.some({ node: record, with: withoutIdentifier(record) }),
-          mechanical: false
-        })
-      )
-  }
+  const written = A.filterMap(
+    annotationRecords,
+    Filter.fromPredicateOption((record) => {
+      const identifier = propertyIn(record, "identifier")
+      if (O.isNone(identifier)) return O.none()
+      // The composer writes id(name) from its validated name in the resolved implementation module.
+      const generated =
+        isMakerSource &&
+        O.exists(
+          bareAt(identifier.value, "value"),
+          (value) =>
+            value.type === "CallExpression" &&
+            O.contains(O.flatMap(bareAt(value, "callee"), identifierOf), "id") &&
+            A.length(argumentsOf(value)) === 1 &&
+            O.contains(O.flatMap(argumentAt(value, 0), identifierOf), "name")
+        )
+      return generated
+        ? O.none()
+        : O.some(
+            finding({
+              node: record,
+              rule: "R5",
+              message: "a hand-written identifier in an annotation record: a name comes from the composer",
+              replace: O.some({ node: record, with: withoutIdentifier(record) }),
+              mechanical: false
+            })
+          )
+    })
+  )
   const names = A.filter(seen, Seen.$is("Name"))
   // R4: a name given twice in this file, or given already in the package.
-  let previously = input.seen
-  const twice = A.empty<IdentityFinding>()
-  for (const { given, literal } of names) {
+  const [, duplicates] = A.mapAccum(names, input.seen, (previously, { given, literal }) => {
     const before = HashMap.get(previously, given.name)
-    if (O.isSome(before))
-      twice.push(
+    if (O.isNone(before))
+      return [HashMap.set(previously, given.name, `${file}:${given.line}`), O.none<IdentityFinding>()]
+    return [
+      previously,
+      O.some(
         finding({
           rule: "R4",
           node: literal,
@@ -1457,19 +1514,13 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           mechanical: false
         })
       )
-    else previously = HashMap.set(previously, given.name, `${file}:${given.line}`)
-  }
+    ]
+  })
   const byLine = Order.mapInput(Order.Number, (found: IdentityFinding) => found.line)
   return {
     declarations: A.map(declared, (item) => item.declaration),
     findings: A.sort(
-      A.appendAll(
-        A.appendAll(
-          A.flatMap(declared, (item) => item.findings),
-          loose
-        ),
-        twice
-      ),
+      A.flatten([A.flatMap(declared, (item) => item.findings), loose, written, A.getSomes(duplicates)]),
       byLine
     ),
     names: A.map(names, (one) => one.given),

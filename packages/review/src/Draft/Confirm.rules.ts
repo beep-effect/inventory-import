@@ -10,6 +10,7 @@ import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 
 import * as English from "@beep/locale/English"
 import type { WordsShape } from "@beep/locale/Words"
@@ -178,15 +179,13 @@ export function result(input: {
   readonly words: ReviewWords
 }): ImportResult {
   const kinds = kindsOf(input.problemKinds)
-  const ready: Array<ReadyRow> = []
-  const held: Array<HeldRow> = []
-  for (const view of input.views) {
+  const [ready, held] = A.partition(input.views, (view) => {
     if (RowView.guards.Ready(view)) {
       const changes = A.filterMap(
         R.toEntries(view.marks),
         Filter.fromPredicateOption(([column, mark]) => changeFromMark(column, mark))
       )
-      ready.push(
+      return Result.succeed(
         ReadyRow.make({
           id: view.row.id,
           line: view.row.line,
@@ -195,17 +194,15 @@ export function result(input: {
           kept: O.contains(view.decided, "Kept")
         })
       )
-    } else {
-      const reason = reasonOf({ view, kinds, words: input.words })
-      held.push(
-        HeldRow.make({
-          id: view.row.id,
-          line: view.row.line,
-          reason,
-          decidedBy: RowView.guards.Out(view) ? "Person" : RowView.guards.Stored(view) ? "Stored" : "Nobody"
-        })
-      )
     }
-  }
+    return Result.fail(
+      HeldRow.make({
+        id: view.row.id,
+        line: view.row.line,
+        reason: reasonOf({ view, kinds, words: input.words }),
+        decidedBy: RowView.guards.Out(view) ? "Person" : RowView.guards.Stored(view) ? "Stored" : "Nobody"
+      })
+    )
+  })
   return ImportResult.make({ ready, held })
 }

@@ -1,5 +1,5 @@
 /**
- * The ontology's CLI's door: what a person types from the repository's root to reach its root command, and the example helpers bound
+ * The ontology's CLI's door: what a person types from the repository's root to reach its root command, and the example helper bound
  * to it (`beep` forwards `bun run beep ontology` to it).
  *
  * @packageDocumentation
@@ -15,8 +15,8 @@ import { examplesAt } from "@beep/cli-help/Mount"
 export const door = "bun run beep ontology"
 
 /**
- * `example` sets one example on a command, `examples` several; each line starts at `door`.
+ * Sets a command example whose invocation starts at `door`.
  *
  * @category combinators
  */
-export const { example, examples } = examplesAt(door)
+export const { example } = examplesAt(door)

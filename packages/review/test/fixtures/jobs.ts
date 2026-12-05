@@ -10,6 +10,7 @@
 
 import * as A from "effect/Array"
 import { dual, identity, pipe } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -221,79 +222,88 @@ export function makeJobs(): ReadonlyArray<Job> {
     })
   ])
   // The questions, then the suggestion for a unit: what the other lines with that SKU say.
-  let comma = 0
-  let stranger = 0
-  for (const [jobAt, lineAt, kind] of questions) {
-    const foundJob = A.get(jobs, jobAt)
-    const foundTarget = O.flatMap(foundJob, (job) => A.get(job.lines, lineAt))
-    O.map(O.all({ job: foundJob, target: foundTarget }), ({ job, target }) => {
-      const lines = [...job.lines]
-      if (kind === "unit") {
-        const bar = cycle(materials, (jobAt + lineAt) % 4)
-        lines[lineAt] = Line.make({
-          ...target,
-          material: bar.name,
-          sku: bar.sku,
-          unit: "length",
-          problem: Problem.makeOption({
-            kind: "unit",
-            answer: { kind: "Type", column: "unit" },
-            ask: O.some("Pick a unit")
-          })
-        })
-      }
-      if (kind === "comma") {
-        const [qty, material] = cycle(commas, comma)
-        comma += 1
-        const to = Str.replace(",", ".")(qty)
-        lines[lineAt] = Line.make({
-          ...target,
-          material: material.name,
-          sku: material.sku,
-          unit: material.unit,
-          qty,
-          problem: Problem.makeOption({
-            kind: "comma",
-            answer: {
-              kind: "Fix",
-              column: O.some("qty"),
-              fix: Fix.make({
-                column: "qty",
-                to,
-                label: O.some("a decimal point"),
-                by: O.some("Rule"),
-                confidence: O.some("High"),
+  const edited = A.reduce(
+    questions,
+    { jobs: HashMap.fromIterable(A.map(jobs, (job, index) => [index, job] as const)), comma: 0, stranger: 0 },
+    (state, [jobAt, lineAt, kind]) => {
+      const found = O.flatMap(HashMap.get(state.jobs, jobAt), (job) =>
+        O.map(A.get(job.lines, lineAt), (target) => ({ job, target }))
+      )
+      return O.match(found, {
+        onNone: () => state,
+        onSome: ({ job, target }) => {
+          const lines = [...job.lines]
+          if (kind === "unit") {
+            const bar = cycle(materials, (jobAt + lineAt) % 4)
+            lines[lineAt] = Line.make({
+              ...target,
+              material: bar.name,
+              sku: bar.sku,
+              unit: "length",
+              problem: Problem.makeOption({
+                kind: "unit",
+                answer: { kind: "Type", column: "unit" },
+                ask: O.some("Pick a unit")
+              })
+            })
+          }
+          if (kind === "comma") {
+            const [qty, material] = cycle(commas, state.comma)
+            const to = Str.replace(",", ".")(qty)
+            lines[lineAt] = Line.make({
+              ...target,
+              material: material.name,
+              sku: material.sku,
+              unit: material.unit,
+              qty,
+              problem: Problem.makeOption({
                 kind: "comma",
-                group: O.some("qty:comma"),
-                why: {
-                  basis: `"${qty}" is ${to} written with a decimal comma.`,
-                  detail: O.some("Every other quantity in the file uses a point.")
+                answer: {
+                  kind: "Fix",
+                  column: O.some("qty"),
+                  fix: Fix.make({
+                    column: "qty",
+                    to,
+                    label: O.some("a decimal point"),
+                    by: O.some("Rule"),
+                    confidence: O.some("High"),
+                    kind: "comma",
+                    group: O.some("qty:comma"),
+                    why: {
+                      basis: `"${qty}" is ${to} written with a decimal comma.`,
+                      detail: O.some("Every other quantity in the file uses a point.")
+                    }
+                  })
                 }
               })
-            }
-          })
-        })
-      }
-      if (kind === "stock") {
-        const material = cycle(strangers, stranger)
-        stranger += 1
-        lines[lineAt] = Line.make({
-          ...target,
-          material: material.name,
-          sku: material.sku,
-          unit: material.unit,
-          problem: Problem.makeOption({
-            kind: "stock",
-            answer: { kind: "Type", column: "sku" },
-            ask: O.some("Type a SKU")
-          })
-        })
-      }
-      jobs[jobAt] = Job.make({ ...job, lines })
-    })
-  }
-  const all = A.flatMap(jobs, (job) => job.lines)
-  return A.map(jobs, (job) =>
+            })
+          }
+          if (kind === "stock") {
+            const material = cycle(strangers, state.stranger)
+            lines[lineAt] = Line.make({
+              ...target,
+              material: material.name,
+              sku: material.sku,
+              unit: material.unit,
+              problem: Problem.makeOption({
+                kind: "stock",
+                answer: { kind: "Type", column: "sku" },
+                ask: O.some("Type a SKU")
+              })
+            })
+          }
+          return {
+            jobs: HashMap.set(state.jobs, jobAt, Job.make({ ...job, lines })),
+            comma: state.comma + (kind === "comma" ? 1 : 0),
+            stranger: state.stranger + (kind === "stock" ? 1 : 0)
+          }
+        }
+      })
+    }
+  )
+  const updated = A.map(jobs, (_, index) => HashMap.getUnsafe(edited.jobs, index))
+  const all = A.flatMap(updated, (job) => job.lines)
+  return A.map(updated, (job) =>
     Job.make({
       ...job,
       lines: A.map(job.lines, (entry) =>

@@ -49,18 +49,25 @@ export const twinHasAdditionalWords = (blocks: { readonly twin: string; readonly
 export const categoryFindings = (api: DocApi) => {
   if (api.scope === "Member") return []
   const tags = [...O.toArray(api.tags.category), ...(api.tags.extraCategories ?? [])]
-  const found: Array<{ readonly rule: (typeof categoryRules)[number]; readonly message: string }> = []
-  if (A.isReadonlyArrayEmpty(tags)) found.push({ rule: "missing", message: "Public JSDoc must include @category" })
-  if (tags.length > 1) found.push({ rule: "duplicate", message: "JSDoc blocks may contain at most one @category tag" })
-  A.forEach(tags, (tag) => {
-    if (!S.is(DocCategory)(tag))
-      found.push({
-        rule: "outside",
-        message: Str.isEmpty(tag) ? "@category must include a value" : `@category ${tag} is outside the thirteen roles`
-      })
-    if (O.isSome(api.category) && api.category.value.from === "Generated" && api.category.value.role !== tag) {
-      found.push({ rule: "different", message: `Write @category ${api.category.value.role} for this declaration` })
-    }
-  })
-  return found
+  type Finding = { readonly rule: (typeof categoryRules)[number]; readonly message: string }
+  if (A.isReadonlyArrayEmpty(tags))
+    return [{ rule: "missing", message: "Public JSDoc must include @category" }] satisfies Array<Finding>
+  const found = A.flatMap(tags, (tag): Array<Finding> => [
+    ...(!S.is(DocCategory)(tag)
+      ? [
+          {
+            rule: "outside" as const,
+            message: Str.isEmpty(tag)
+              ? "@category must include a value"
+              : `@category ${tag} is outside the thirteen roles`
+          }
+        ]
+      : []),
+    ...(O.isSome(api.category) && api.category.value.from === "Generated" && api.category.value.role !== tag
+      ? [{ rule: "different" as const, message: `Write @category ${api.category.value.role} for this declaration` }]
+      : [])
+  ])
+  return tags.length > 1
+    ? A.prepend(found, { rule: "duplicate" as const, message: "JSDoc blocks may contain at most one @category tag" })
+    : found
 }

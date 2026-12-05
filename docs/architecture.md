@@ -282,8 +282,8 @@ key, the feature's rules answer. The `modelCall` table stays, unused, until move
 
 ## What is there
 
-`bun install && bun run dev` is the whole setup: no key and no secret to make by hand (`bun run dev` writes the
-sign-in secret into `.dev.vars` the first time).
+After the one-time workstation setup, `bun install && bun run dev` starts Inventory. The dev command writes the
+sign-in secret into `.dev.vars` the first time. [Local development in a worktree](local-development.md)
 
 - **The frame**: a sidebar with the organization (a picker when there are two), the pages and the signed-in person's
   menu (theme, sign-out, the test accounts), a breadcrumb in the bar beside it, and `PageHeader` for each page's
@@ -459,6 +459,7 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
 docs/                   Standards, the kit, patterns, the glossary and sign-in (`docs/index.md` lists them); qa/ is evidence.
 explorations/           Questions being shaped: research, decisions, briefs.
 goals/                  Work with a definition of done: SPEC.md and PLAN.md.
+packages/foundation/primitive/system-chrome/  @beep/system-chrome: the system browser lookup for the app's journeys and map capture.
 packages/foundation/primitive/redaction/  @beep/redaction: secret detection and replacement for captured bytes.
 packages/tooling/tool/app-map/       @beep/app-map: target policies, request authorization and capture scrubbing.
 packages/tooling/tool/agent-record/  @beep/agent-record: the coding-agent record on the machine, behind `bun run beep

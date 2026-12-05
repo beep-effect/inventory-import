@@ -1,0 +1,74 @@
+/**
+ * Development accounts offered by the local Inventory site.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Redacted from "effect/Redacted"
+
+import type { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
+import type { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
+import { Button } from "@inventory/ui/components/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inventory/ui/components/card"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
+import { Spinner } from "@inventory/ui/components/spinner"
+
+import { membershipsOf } from "./SignIn.rules.ts"
+
+/**
+ * Sign in as one of the test accounts offered by the server.
+ *
+ * @category constructors
+ */
+export function TestAccountsCard({
+  offer,
+  pending,
+  busy,
+  submit
+}: {
+  readonly offer: TestAccountsOffer
+  readonly pending: boolean
+  readonly busy: (account: TestAccount) => boolean
+  readonly submit: (account: TestAccount) => void
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2 className="text-base font-semibold">Test accounts</h2>
+        </CardTitle>
+        <CardDescription>
+          Each signs in with one click. Local only: their password is{" "}
+          <code className="font-mono text-foreground">{offer.password}</code>.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {A.isReadonlyArrayEmpty(offer.accounts) ? (
+          <p className="text-sm text-muted-foreground">
+            This database has none. <code className="font-mono">bun run dev</code> writes them into the local database.
+          </p>
+        ) : (
+          <div role="list" className="flex flex-col gap-2">
+            {A.map(offer.accounts, (account) => (
+              <Item key={Redacted.value(account.email)} role="listitem" variant="outline" size="sm">
+                <ItemContent className="min-w-0">
+                  <ItemTitle>{account.name}</ItemTitle>
+                  {A.map(membershipsOf(account), (line) => (
+                    <ItemDescription key={line}>{line}</ItemDescription>
+                  ))}
+                </ItemContent>
+                <ItemActions>
+                  <Button variant="outline" size="sm" disabled={pending} onClick={() => submit(account)}>
+                    {busy(account) ? <Spinner /> : null}
+                    Sign in<span className="sr-only"> as {account.name}</span>
+                  </Button>
+                </ItemActions>
+              </Item>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

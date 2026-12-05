@@ -10,6 +10,7 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
@@ -26,55 +27,49 @@ interface Read {
   readonly place: Place
 }
 
-/** A walk through SQL text: where it is, whether the next character was already read, and what it has read. */
-interface Walk {
-  readonly place: Place
-  readonly skip: boolean
-  readonly read: ReadonlyArray<Read>
-}
-
 /** The quote that opens and closes each quoted place. */
 const quoteOf = (place: Place): string => (place === "Literal" ? "'" : '"')
 
-/**
- * Each character of `sql` with where it stands. A quote that opens or ends a literal or an identifier counts as inside
- * it, and a doubled quote (`''`, `""`) stays inside, as SQLite reads them.
- */
+const openingPlace = (pair: string): Place => {
+  if (pair === "--") return "LineComment"
+  if (pair === "/*") return "BlockComment"
+  if (Str.startsWith("'")(pair)) return "Literal"
+  if (Str.startsWith('"')(pair)) return "Identifier"
+  return "Code"
+}
+
+interface Cursor {
+  readonly at: number
+  readonly place: Place
+}
+
+/** The span consumed inside a quoted token or comment, and the place after that span. */
+const insideStep = ({ at, place, char, next }: Cursor & { readonly char: string; readonly next: string }): Cursor => {
+  if (place === "LineComment") return { at: at + 1, place: char === "\n" ? "Code" : place }
+  if (place === "BlockComment") return char + next === "*/" ? { at: at + 2, place: "Code" } : { at: at + 1, place }
+  if (char !== quoteOf(place)) return { at: at + 1, place }
+  return char === next ? { at: at + 2, place } : { at: at + 1, place: "Code" }
+}
+
+/** Each character with its SQLite quoting or comment context. Doubled quotes share that context. */
 const readOf = (sql: string): ReadonlyArray<Read> => {
-  const chars = A.fromIterable(sql)
-  const nextIs =
-    (index: number) =>
-    (char: string): boolean =>
-      O.exists(A.get(chars, index + 1), (next) => next === char)
-  const start: Walk = { place: "Code", skip: false, read: [] }
-  return A.reduce(chars, start, (walk, char, index): Walk => {
-    if (walk.skip) return { ...walk, skip: false }
-    if (walk.place === "Code") {
-      const opens: Place =
-        char === "-" && nextIs(index)("-")
-          ? "LineComment"
-          : char === "/" && nextIs(index)("*")
-            ? "BlockComment"
-            : char === "'"
-              ? "Literal"
-              : char === '"'
-                ? "Identifier"
-                : "Code"
-      return { place: opens, skip: false, read: A.append(walk.read, { char, place: opens }) }
-    }
-    const read = A.append(walk.read, { char, place: walk.place })
-    if (walk.place === "Literal" || walk.place === "Identifier") {
-      const quote = quoteOf(walk.place)
-      if (char !== quote) return { ...walk, read }
-      if (nextIs(index)(quote)) return { ...walk, skip: true, read: A.append(read, { char: quote, place: walk.place }) }
-      return { ...walk, place: "Code", read }
-    }
-    if (walk.place === "LineComment") return { ...walk, place: char === "\n" ? "Code" : walk.place, read }
-    if (char === "*" && nextIs(index)("/")) {
-      return { place: "Code", skip: true, read: A.append(read, { char: "/", place: walk.place }) }
-    }
-    return { ...walk, read }
-  }).read
+  const chars = A.fromIterable(Iterable.append(sql, ""))
+  const spans = Iterable.unfold<Cursor, ReadonlyArray<Read>>({ at: 0, place: "Code" }, ({ at, place }) => {
+    if (at >= chars.length - 1) return O.none()
+    const char = A.getUnsafe(chars, at)
+    const next = A.getUnsafe(chars, at + 1)
+    const context = place === "Code" ? openingPlace(char + next) : place
+    const cursor = place === "Code" ? { at: at + 1, place: context } : insideStep({ at, place, char, next })
+    const span =
+      cursor.at === at + 1
+        ? [{ char, place: context }]
+        : [
+            { char, place: context },
+            { char: next, place: context }
+          ]
+    return O.some([span, cursor] as const)
+  })
+  return A.fromIterable(Iterable.flatten(spans))
 }
 
 /** Whether a character stands in a comment. */
@@ -100,11 +95,16 @@ const textOf = (read: ReadonlyArray<Read>): string =>
     ""
   )
 
-/** Whether `out` ends with `char`. */
-const endsWith =
-  (char: string) =>
-  (out: ReadonlyArray<string>): boolean =>
-    O.exists(A.last(out), (last) => last === char)
+/** Leading space and the space just inside an opening parenthesis are omitted. */
+const keepsSpaceAfter = (last: string): boolean => Str.isNonEmpty(last) && last !== "("
+
+/** A comma supplies its own following space. A closing parenthesis discards pending whitespace. */
+const spacedToken = ({ here, space }: { readonly here: Read; readonly space: boolean }) => {
+  const comma = here.place === "Code" && here.char === ","
+  const closing = here.place === "Code" && here.char === ")"
+  const before = space && !comma && !closing
+  return [{ last: here.char, space: comma }, before ? ` ${here.char}` : here.char] as const
+}
 
 /**
  * SQL text in one written form: comments out, known column names unquoted, every run of spaces one
@@ -142,33 +142,28 @@ export const sqlText: {
    */
   (sql: string, columns: ReadonlyArray<string>): string
 } = dual(2, (sql: string, columns: ReadonlyArray<string>): string => {
-  const out: Array<string> = []
   const read = withoutComments(sql)
-  let quoted = ""
-  A.forEach(read, (here, index) => {
-    if (here.place === "Identifier") {
-      quoted += here.char
-      if (read[index + 1]?.place !== "Identifier") {
-        const name = Str.slice(quoted, 1, -1)
-        out.push(/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) && A.contains(columns, name) ? name : quoted)
-        quoted = ""
-      }
-      return
-    }
-    if (here.place !== "Code") {
-      out.push(here.char)
-      return
-    }
-    if (/\s/u.test(here.char)) {
-      if (A.isReadonlyArrayNonEmpty(out) && !endsWith(" ")(out) && !endsWith("(")(out)) out.push(" ")
-      return
-    }
-    if ((here.char === ")" || here.char === ",") && endsWith(" ")(out)) out.pop()
-    out.push(here.char)
-    if (here.char === ",") out.push(" ")
+  const tokens = Iterable.unfold(0, (at): O.Option<readonly [Read, number]> => {
+    if (at >= read.length) return O.none()
+    const here = A.getUnsafe(read, at)
+    if (here.place !== "Identifier") return O.some([here, at + 1] as const)
+    let end = at + 1
+    while (read[end]?.place === "Identifier") end += 1
+    const quoted = textOf(A.makeBy(end - at, (offset) => A.getUnsafe(read, at + offset)))
+    const name = Str.slice(quoted, 1, -1)
+    const char = /^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) && A.contains(columns, name) ? name : quoted
+    return O.some([{ char, place: here.place }, end] as const)
   })
-  if (endsWith(" ")(out)) out.pop()
-  return A.join(out, "")
+  const [, pieces] = A.mapAccum(
+    tokens,
+    { last: "", space: false },
+    ({ last, space }, here): readonly [{ readonly last: string; readonly space: boolean }, string] => {
+      if (here.place === "Code" && /\s/u.test(here.char)) return [{ last, space: space || keepsSpaceAfter(last) }, ""]
+      if (here.place === "Literal" && here.char === " ") return [{ last, space: true }, space ? " " : ""]
+      return spacedToken({ here, space })
+    }
+  )
+  return A.join(pieces, "")
 })
 
 /** Where a group starts in read SQL: the characters and the index of its `(`. */

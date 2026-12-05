@@ -48,6 +48,7 @@ export const trialTurnstile = ({
     allowedHostnames: [configured.value.url.hostname],
     endpoints: [
       "/sign-in/email",
+      "/sign-in/username",
       "/sign-in/email-otp",
       "/sign-up/email",
       "/email-otp/send-verification-otp",

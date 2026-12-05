@@ -91,6 +91,7 @@ import { objectOf, stringsIn } from "../../Sync.rules.ts"
 import { $I } from "../../internal/identity.ts"
 import { isWrittenExample } from "../Docs/Examples.rules.ts"
 import { Importer, Layer, endingOf, kinds, renamed } from "./Kinds.schema.ts"
+import type { WrittenImport } from "./internal/importsCode.ts"
 import { readImports, readWrittenImports } from "./internal/importsCode.ts"
 import { PatternReading, readPatternKey } from "./internal/patternKeysCode.ts"
 import type { Node } from "./internal/tryCode.ts"
@@ -2110,60 +2111,66 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
                 A.filter(named(file, text), (specifier) => intoScratchpad(file, specifier)),
                 (specifier) => BoundariesFinding.cases.IntoScratchpad.make({ where, specifier })
               )
-              const ofImport = ({
+              const thirdPartyFindings = (imported: string): ReadonlyArray<BoundariesFinding> => {
+                if (A.contains(thirdParty, imported)) return A.empty<BoundariesFinding>()
+                return A.contains(forTests, imported)
+                  ? testOnlyFinding(imported)
+                  : A.of(BoundariesFinding.cases.UndeclaredThirdParty.make({ where, imported, name }))
+              }
+              type PackageImport = { readonly imported: string; readonly specifier: string; readonly typeOnly: boolean }
+
+              // An app test may load the local stack. The stack's code may load the Worker's entry.
+              const stackEntryAllowed = ({ imported, specifier }: PackageImport): boolean =>
+                code
+                  ? forStack(imported) && specifier === `${imported}/${workerEntry}`
+                  : forStackTest(imported) && specifier === `${imported}/${localStackEntry}`
+
+              // Once the row permits this dependency, the entry itself must be open to the importing file.
+              const entryFindings = ({
+                imported,
                 specifier,
                 typeOnly
-              }: {
-                readonly specifier: string
-                readonly typeOnly: boolean
-              }): ReadonlyArray<BoundariesFinding> => {
-                const byPath = pathFinding(specifier)
-                if (O.isSome(byPath)) return A.of(byPath.value)
-                // Drizzle by its name, by an entry that loads it, or through a `#` alias.
-                const drizzle = drizzleFindings({ file, specifier })
-                if (A.isReadonlyArrayNonEmpty(drizzle)) return drizzle
-                // The app's browser code: no host, and a driver's browser half alone, a type included.
-                const browser = browserFindings({ file, specifier })
-                if (A.isReadonlyArrayNonEmpty(browser)) return browser
-                // A path, a built-in or an alias names no package: what a path breaks is asked above.
-                const packageNamed = packageNameOf(specifier)
-                if (O.isNone(packageNamed)) return A.empty<BoundariesFinding>()
-                const imported = packageNamed.value
-                if (imported === name) return A.empty<BoundariesFinding>()
-                if (!R.has(byName, imported)) {
-                  if (A.contains(thirdParty, imported)) return A.empty<BoundariesFinding>()
-                  // Declared by the workspace for its tests only: said as that, with where to move it.
-                  return A.contains(forTests, imported)
-                    ? testOnlyFinding(imported)
-                    : A.of(BoundariesFinding.cases.UndeclaredThirdParty.make({ where, imported, name }))
-                }
+              }: PackageImport): ReadonlyArray<BoundariesFinding> => {
+                const entry = { where, imported, specifier }
+                const table = tableOutside({ file, ...entry })
+                if (O.isSome(table)) return A.of(table.value)
+                const half = serverHalf(entry)
+                if (O.isSome(half)) return A.of(half.value)
+                if (fromForeignHost(imported)) return tableOnly(entry)
+                return code && !typeOnly ? closedKind(entry) : A.empty<BoundariesFinding>()
+              }
+              const workspaceFindings = (entry: PackageImport): ReadonlyArray<BoundariesFinding> => {
+                const { imported } = entry
                 if (!A.contains(declared, imported)) {
                   return A.of(BoundariesFinding.cases.Undeclared.make({ where, imported, name }))
                 }
-                // Before the exceptions: the Worker's is for the code, so declared for the tests only it is not there.
+                // A worker declared only for tests is unavailable to source, even through the stack exception.
                 if (testOnly(imported)) return testOnlyFinding(imported)
-                if (!code && forStackTest(imported) && specifier === `${imported}/${localStackEntry}`) {
-                  return A.empty<BoundariesFinding>()
-                }
-                if (code && forStack(imported) && specifier === `${imported}/${workerEntry}`) {
-                  return A.empty<BoundariesFinding>()
-                }
-                if (!may(imported)) {
-                  return A.of(BoundariesFinding.cases.ImportedAgainstRow.make({ where, imported }))
-                }
-                const table = tableOutside({ file, imported, specifier, where })
-                if (O.isSome(table)) return A.of(table.value)
-                const half = serverHalf({ imported, specifier, where })
-                if (O.isSome(half)) return A.of(half.value)
-                if (fromForeignHost(imported)) return tableOnly({ where, imported, specifier })
-                return code && !typeOnly ? closedKind({ where, imported, specifier }) : A.empty<BoundariesFinding>()
+                if (stackEntryAllowed(entry)) return A.empty<BoundariesFinding>()
+                if (!may(imported)) return A.of(BoundariesFinding.cases.ImportedAgainstRow.make({ where, imported }))
+                return entryFindings(entry)
+              }
+              const ofImport = ({ specifier, typeOnly }: WrittenImport): ReadonlyArray<BoundariesFinding> => {
+                const byPath = pathFinding(specifier)
+                if (O.isSome(byPath)) return A.of(byPath.value)
+                const drizzle = drizzleFindings({ file, specifier })
+                if (A.isReadonlyArrayNonEmpty(drizzle)) return drizzle
+                const browser = browserFindings({ file, specifier })
+                if (A.isReadonlyArrayNonEmpty(browser)) return browser
+                const packageNamed = packageNameOf(specifier)
+                if (O.isNone(packageNamed) || packageNamed.value === name) return A.empty<BoundariesFinding>()
+                const imported = packageNamed.value
+                return R.has(byName, imported)
+                  ? workspaceFindings({ imported, specifier, typeOnly })
+                  : thirdPartyFindings(imported)
               }
               return A.appendAll(
                 globbed,
-                A.flatMap(readWrittenImports({ file, source: text }), ({ specifier, typeOnly, reexport }) => {
+                A.flatMap(readWrittenImports({ file, source: text }), (written) => {
+                  const { specifier, reexport } = written
                   const handedOn = reexport ? tableReexport({ file, specifier, where }) : A.empty<BoundariesFinding>()
                   const onlyByTests = code ? patternOnly(where, specifier) : A.empty<BoundariesFinding>()
-                  return A.flatten([handedOn, onlyByTests, ofImport({ specifier, typeOnly })])
+                  return A.flatten([handedOn, onlyByTests, ofImport(written)])
                 })
               )
             })

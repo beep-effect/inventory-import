@@ -45,21 +45,24 @@ const linkFor = (input: {
     observation.claims,
     (key) => key.harness === session.session.harness && key.sessionId === session.session.sessionId
   )
-  const evidence: Array<LinkEvidence> = []
-  if (fact && O.isSome(branch))
-    evidence.push(
-      LinkEvidence.make({
-        kind: "GitFact",
-        detail: "Session recorded the unique same-repository PR head branch " + branch.value + " before the merge."
-      })
-    )
-  if (claim)
-    evidence.push(
-      LinkEvidence.make({
-        kind: "Footer",
-        detail: "The versioned footer contains an Opened entry matching the recorded harness and session ID."
-      })
-    )
+  const evidence = A.getSomes([
+    O.filter(branch, () => fact).pipe(
+      O.map((name) =>
+        LinkEvidence.make({
+          kind: "GitFact",
+          detail: "Session recorded the unique same-repository PR head branch " + name + " before the merge."
+        })
+      )
+    ),
+    claim
+      ? O.some(
+          LinkEvidence.make({
+            kind: "Footer",
+            detail: "The versioned footer contains an Opened entry matching the recorded harness and session ID."
+          })
+        )
+      : O.none()
+  ])
   if (!A.isReadonlyArrayNonEmpty(evidence)) return O.none()
   return O.some(
     Link.make({
@@ -82,10 +85,7 @@ export const sessionMergeLinks = (input: {
   readonly sessions: ReadonlyArray<Session>
 }) => {
   const branchCounts = A.groupBy(A.filterMap(input.observations, Filter.fromPredicateOption(branchKey)), (key) => key)
-  const links: Array<Link> = []
-  let witnessed = 0
-  let claimedOnly = 0
-  for (const observation of input.observations) {
+  const groups = A.map(input.observations, (observation) => {
     const key = branchKey(observation)
     const single = O.exists(key, (key) => O.exists(R.get(branchCounts, key), (occurrences) => occurrences.length === 1))
     const branch = O.filter(
@@ -96,9 +96,12 @@ export const sessionMergeLinks = (input: {
       input.sessions,
       Filter.fromPredicateOption((session) => linkFor({ session, observation, branch }))
     )
-    for (const link of found) links.push(link)
-    if (A.some(found, (link) => A.some(link.evidence, (one) => EvidenceKind.is.GitFact(one.kind)))) witnessed++
-    else if (A.isReadonlyArrayNonEmpty(found)) claimedOnly++
-  }
-  return { total: input.observations.length, witnessed, claimedOnly, links }
+    const hasWitness = A.some(found, (link) => A.some(link.evidence, (one) => EvidenceKind.is.GitFact(one.kind)))
+    return { found, hasWitness }
+  })
+  const { witnessed, claimedOnly } = A.reduce(groups, { witnessed: 0, claimedOnly: 0 }, (counts, group) => ({
+    witnessed: counts.witnessed + Number(group.hasWitness),
+    claimedOnly: counts.claimedOnly + Number(!group.hasWitness && A.isReadonlyArrayNonEmpty(group.found))
+  }))
+  return { total: input.observations.length, witnessed, claimedOnly, links: A.flatMap(groups, (group) => group.found) }
 }

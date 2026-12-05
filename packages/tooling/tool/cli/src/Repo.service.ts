@@ -11,13 +11,13 @@
  */
 
 import * as A from "effect/Array"
+import * as Bytes from "effect/Bytes"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -147,16 +147,6 @@ class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
 ) {}
 
 const decoder = new TextDecoder()
-
-/** Chunks of bytes as one array. */
-const joined = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
-  const whole = new Uint8Array(Num.sumAll(A.map(chunks, (chunk) => chunk.length)))
-  A.reduce(chunks, 0, (offset, chunk) => {
-    whole.set(chunk, offset)
-    return offset + chunk.length
-  })
-  return whole
-}
 
 /**
  * What the repository service does: its root, its files and its tools.
@@ -574,7 +564,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
               ],
               { concurrency: "unbounded" }
             )
-            const bytes = joined(chunks)
+            const bytes = Bytes.concat(chunks)
             return ToolAnswer.make({ bytes, stdout: decoder.decode(bytes), stderr, code })
           },
           Effect.scoped,

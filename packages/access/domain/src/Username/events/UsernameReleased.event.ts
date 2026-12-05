@@ -1,0 +1,22 @@
+/**
+ * The account that released this username.
+ *
+ * @packageDocumentation
+ */
+
+import * as Domain from "@alchemy.run/domain"
+
+import { UserId } from "@inventory/kernel/Ids"
+
+import { $I } from "../../internal/identity.ts"
+
+/**
+ * The account that released this username
+ *
+ * @category models
+ */
+export class UsernameReleased extends Domain.Event(
+  "UsernameReleased",
+  { userId: UserId },
+  $I.named("UsernameReleased", { description: "The account that released this username" })
+) {}

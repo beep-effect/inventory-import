@@ -133,7 +133,10 @@ layer(Database, { timeout: "60 seconds" })("access's tables on the database the 
             })
           )
         ])
-      ).toEqual([["user_email_lower_idx", false, [["expression", "lower(email)"]]]])
+      ).toEqual([
+        ["user_email_lower_idx", false, [["expression", "lower(email)"]]],
+        ["user_username_unique", true, [["column", "username"]]]
+      ])
       const activities = yield* D1Test.storedShape("activity")
       expect(A.map(activities.columns, (column) => [column.name, column.primaryKey])).toEqual([
         ["id", 2],
@@ -229,6 +232,7 @@ const organizationRow = OrganizationRow.make({
 const userRow = UserRow.make({
   id: UserId.make("usr_round"),
   name: "Rhea Round",
+  username: O.none(),
   email: Redacted.make("rhea@round.test"),
   emailVerified: true,
   image: O.none(),

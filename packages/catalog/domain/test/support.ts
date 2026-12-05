@@ -15,14 +15,12 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { inject } from "vitest"
-
 import * as English from "@beep/locale/English"
 import { ReaderLocale } from "@beep/locale/ReaderLocale"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import { RemoveRequest, TakeBackRequest } from "@inventory/catalog-contract/Import/Press.payload"
+import { TakeBackRequest } from "@inventory/catalog-contract/Import/Press.payload"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -40,8 +38,6 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
-
-import type { PropertyRuns } from "../../../../vitest.shared.ts"
 
 const member: {
   (name: string, role: Role, organization: string): (id: string) => Member
@@ -187,15 +183,6 @@ export const stage = Effect.fnUntraced(function* (
 })
 
 /**
- * A long property's run count: `full` where today's count runs (a workstation, the push to main, the nightly), `short`
- * on a pull request's CI. The variable is the root's (`PROPERTY_RUNS`, read once in vitest.shared.ts).
- *
- * @example
- * runsOf({ full: 2000, short: 500 }) // 500 on a pull request, 2000 elsewhere
- */
-export const runsOf = (counts: Readonly<Record<PropertyRuns, number>>): number => counts[inject("propertyRuns")]
-
-/**
  * A new press of Confirm, spread into `ConfirmRequest.make`: its own id, and what it names of the import. The twins
  * run without the catalog's model, which alone reads `seen` and `shown`, so only the id matters here.
  */
@@ -204,6 +191,3 @@ export const confirmPress = () => ({ commandId: ConfirmId.make(SecureRandom.uuid
 /** A new press of Take back, over the twins. */
 export const takeBackPress = (): TakeBackRequest =>
   TakeBackRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: 0 })
-
-/** A new press of Remove, over the twins. */
-export const removePress = (): RemoveRequest => RemoveRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: 0 })

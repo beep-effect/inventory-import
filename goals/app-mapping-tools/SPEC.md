@@ -57,12 +57,12 @@ decision file of their own in this repository.
 
 Pull request 1a:
 
-- [ ] `packages/tooling/tool/app-map/test/Guard.test.ts` passes: every case of the brief's hostile corpus is
+- [x] `packages/tooling/tool/app-map/test/Guard.test.ts` passes: every case of the brief's hostile corpus is
       refused and its three passing cases pass, each a test of its own.
-- [ ] `packages/tooling/tool/app-map/test/Scrub.test.ts` passes: a planted secret, plain, URL-encoded and at each
+- [x] `packages/tooling/tool/app-map/test/Scrub.test.ts` passes: a planted secret, plain, URL-encoded and at each
       of the three base64 offsets inside a longer string, fails the check, and the same secret appears in no output
       file and no log line.
-- [ ] `bun run beep laws boundaries` passes with the redactor in its foundation package and `@beep/agent-record`
+- [x] `bun run beep laws boundaries` passes with the redactor in its foundation package and `@beep/agent-record`
       importing it from there.
 
 Pull request 1b:

@@ -32,6 +32,7 @@ import * as Span from "@beep/observability/Span"
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { mayCreateAccount } from "@inventory/access-domain/Session/SignUp.rules"
 import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
+import { UsernameDirectory } from "@inventory/access-domain/Username/UsernameDirectory.port"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
@@ -71,6 +72,7 @@ export const signIn = (options: {
 }) =>
   Layer.unwrap(
     Effect.gen(function* () {
+      const registry = yield* Effect.serviceOption(UsernameDirectory)
       const settings = yield* authSettings({ production: options.production })
       const context = yield* Effect.context()
       return BetterAuth.layer(
@@ -105,7 +107,12 @@ export const signIn = (options: {
           const composed = composeAuth({
             rules: built,
             store: AuthStore.Enum.D1,
-            declared: authPlugins({ challenge: O.none(), signInCodes: options.signInCodes, directory: O.none() })
+            declared: authPlugins({
+              challenge: O.none(),
+              usernames: O.map(registry, ({ client }) => client),
+              signInCodes: options.signInCodes,
+              directory: O.none()
+            })
           })
           return options.configureReference(composed)
         }
