@@ -1,11 +1,11 @@
-// Vendored from beep-effect ca239781a910:packages/foundation/modeling/utils/test/Struct.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
-import * as Num from "effect/Number";
+// Vendored from beep-effect aad74bf165be:packages/foundation/modeling/utils/test/Struct.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { it } from "@effect/vitest";
 import { Str, Struct } from "@beep/utils";
 import { assert, describe, expect, expectTypeOf } from "@effect/vitest";
 import { assertNone, assertSome } from "@effect/vitest/utils";
 import * as A from "effect/Array";
 import { identity, pipe } from "effect/Function";
+import * as Num from "effect/Number";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
@@ -134,10 +134,7 @@ describe("@beep/utils Struct.mapPathLazy", () => {
     const dataFirst = Struct.mapPathLazy(source, (value: unknown) => Str.toUpperCase(String(value)), {
       path: "profile.name",
     });
-    const dataLast = pipe(
-      source,
-      Struct.mapPathLazy(Num.increment, { path: "count" })
-    );
+    const dataLast = pipe(source, Struct.mapPathLazy(Num.increment, { path: "count" }));
 
     expect(dataFirst()).toBe("BEEP");
     expect(dataLast()).toBe(2);
