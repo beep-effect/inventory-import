@@ -1847,7 +1847,46 @@ const objectUrlsByStore = new WeakMap<object, MutableHashSet.MutableHashSet<stri
  * @category programs
  */
 export const createFileObjectUrl: {
+  /**
+   * Data-last. Reading a selected file through its object URL.
+   *
+   * **Example** (Reading a selected file through its object URL)
+   *
+   * ```ts
+   * import { createFileObjectUrl } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import { onTestFinished } from "vitest"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * const file = new File(["SKU"], "columns.csv")
+   * const url = createFileObjectUrl(file)(table)
+   * onTestFinished(() => URL.revokeObjectURL(url))
+   * const response = await fetch(url)
+   * await response.text() // => "SKU"
+   * ```
+   */
   (file: File): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => string
+  /**
+   * Data-first. Issuing separate URLs for the same file.
+   *
+   * **Example** (Issuing separate URLs for the same file)
+   *
+   * ```ts
+   * import { createFileObjectUrl } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import { onTestFinished } from "vitest"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * const file = new File(["SKU"], "columns.csv")
+   * const first = createFileObjectUrl(table, file)
+   * onTestFinished(() => URL.revokeObjectURL(first))
+   * const second = createFileObjectUrl(table, file)
+   * onTestFinished(() => URL.revokeObjectURL(second))
+   * first === second // => false
+   * ```
+   */
   <TData extends RowData>(table: Table<DataGridFeatures, TData>, file: File): string
 } = dual(2, <TData extends RowData>(table: Table<DataGridFeatures, TData>, file: File): string => {
   const url = URL.createObjectURL(file)
@@ -1868,7 +1907,50 @@ type RevokeFileObjectUrlsOptions = { readonly data?: ReadonlyArray<RowData> | un
  * @category programs
  */
 export const revokeFileObjectUrls: {
+  /**
+   * Data-last. Keeping the object URL still referenced by a row.
+   *
+   * **Example** (Keeping the object URL still referenced by a row)
+   *
+   * ```ts
+   * import { revokeFileObjectUrls } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import { createFileObjectUrl } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { onTestFinished } from "vitest"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * const file = new File(["SKU"], "columns.csv")
+   * const url = createFileObjectUrl(table, file)
+   * onTestFinished(() => URL.revokeObjectURL(url))
+   * revokeFileObjectUrls({ data: [{ attachments: [{ url }] }] })(table)
+   * const response = await fetch(url)
+   * await response.text() // => "SKU"
+   * ```
+   */
   (options: RevokeFileObjectUrlsOptions): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => void
+  /**
+   * Data-first. Releasing an object URL after the row is gone.
+   *
+   * **Example** (Releasing an object URL after the row is gone)
+   *
+   * ```ts
+   * import { revokeFileObjectUrls } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import { createFileObjectUrl } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { onTestFinished } from "vitest"
+   * import * as Effect from "effect/Effect"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * const file = new File(["SKU"], "columns.csv")
+   * const url = createFileObjectUrl(table, file)
+   * onTestFinished(() => URL.revokeObjectURL(url))
+   * revokeFileObjectUrls(table, {})
+   * const available = Effect.tryPromise(() => fetch(url)).pipe(Effect.isSuccess)
+   * await Effect.runPromise(available) // => false
+   * ```
+   */
   <TData extends RowData>(table: Table<DataGridFeatures, TData>, options: RevokeFileObjectUrlsOptions): void
 } = dual(
   2,
