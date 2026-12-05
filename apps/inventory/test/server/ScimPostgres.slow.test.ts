@@ -24,6 +24,8 @@ import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
+import { authPlugins } from "@inventory/access-host/AuthPlugins"
 import { AccessLive } from "@inventory/access-host/Host"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
@@ -84,7 +86,18 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         }
       }
       const secret = Redacted.make(SecureRandom.uuidV4Unsafe())
-      const options = trialOptions({ database: pool, secret, baseURL: O.some(testOrigin), directory })
+      // The directory and browser handlers share this database. Check both handlers' stored plugin fields.
+      const options = composeAuth({
+        rules: trialOptions({ database: pool, secret, baseURL: O.some(testOrigin), directory }),
+        store: AuthStore.Enum.Postgres,
+        declared: authPlugins({
+          passkeySite: new URL(testOrigin),
+          challenge: O.none(),
+          usernames: O.none(),
+          signInCodes: O.none(),
+          directory: O.none()
+        })
+      })
       const requested = getSchema(options)
       const columns = yield* Effect.promise(() =>
         pool.query<{ readonly table_name: string; readonly column_name: string }>(
@@ -97,9 +110,19 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
           A.map(["id", ...R.keys(shape.fields)], (column) => table + "." + column)
         )
       )
-      expect(R.keys(requested)).toHaveLength(15)
-      // The storage migration precedes activation of the username plugin on the trial.
-      const stored = HashSet.add(expected, "user.username")
+      expect(R.keys(requested)).toHaveLength(17)
+      // Inventory owns the account recovery history. Better Auth only declares the fields it reads.
+      const stored = HashSet.union(
+        expected,
+        HashSet.make(
+          "user.username",
+          "accountRecovery.id",
+          "accountRecovery.memberId",
+          "accountRecovery.operatorId",
+          "accountRecovery.operatorName",
+          "accountRecovery.createdAt"
+        )
+      )
       expect(Eq.equals(actual, stored)).toBe(true)
       const plan = yield* Effect.promise(() => getMigrations(options, { throwOnUnsafe: false }))
       expect(plan.toBeCreated).toEqual([])

@@ -703,7 +703,11 @@ layer(
 layer(
   declarationLayer({
     stage: "auth-access",
-    env: { AUTH_INTEGRATION_NEON_ORG: "org-synthetic", AUTH_INTEGRATION_SCIM_TOKEN: "synthetic-directory-credential" }
+    env: {
+      AUTH_INTEGRATION_NEON_ORG: "org-synthetic",
+      AUTH_INTEGRATION_SCIM_TOKEN: "synthetic-directory-credential",
+      AUTH_INTEGRATION_OPERATOR_EMAILS: "operator@example.test"
+    }
   })
 )("access trial on workers.dev", (it) => {
   it.effect(
@@ -736,6 +740,8 @@ layer(
         expect(resourceProps(stack, worker)).not.toHaveProperty("env.AUTH_EMAIL")
         expect(resourceProps(stack, worker)).not.toHaveProperty("env.AUTH_EMAIL_FROM")
       }
+      expect(Redacted.isRedacted(websiteEnv(stack).AUTH_OPERATOR_EMAILS)).toBe(true)
+      expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_OPERATOR_EMAILS")
       expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_SCIM_TOKEN")
     })
   )

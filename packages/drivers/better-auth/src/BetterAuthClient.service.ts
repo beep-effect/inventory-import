@@ -296,11 +296,13 @@ class PasskeyListAnswer extends S.Opaque<PasskeyListAnswer, { readonly brand: un
  * @category programs
  */
 export const memberPasskeys = {
-  add: (name: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.add(name)))),
-  signIn: browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(passkeys.signIn))),
-  remove: (id: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.remove(id)))),
+  add: (name: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.add({ name })))),
+  signIn: browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.signIn()))),
+  remove: (id: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.remove({ id })))),
   list: browserModule.pipe(
-    Effect.flatMap(({ passkeys }) => Effect.tryPromise({ try: passkeys.list, catch: BetterAuthRefused.unanswered })),
+    Effect.flatMap(({ passkeys }) =>
+      Effect.tryPromise({ try: () => passkeys.list(), catch: BetterAuthRefused.unanswered })
+    ),
     Effect.flatMap((answer) =>
       PasskeyListAnswer.decodeUnknownEffect(answer).pipe(Effect.mapError(BetterAuthRefused.unanswered))
     ),

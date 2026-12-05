@@ -74,7 +74,7 @@ export function BrowserHandoffSignIn() {
   const submit = useAtomSet(redeemHandoff)
   const result = useAtomValue(redeemHandoff)
   return (
-    <Collapsible className="mt-4 border-t pt-4">
+    <Collapsible>
       <CollapsibleTrigger asChild>
         <Button type="button" variant="outline">
           Use a handoff code

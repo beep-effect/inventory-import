@@ -42,7 +42,14 @@ const action = S.TaggedUnion({
 const entry = S.TaggedUnion({
   Pending: {
     requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
-    operation: text.pipe(S.annotateKey({ description: "Operation recorded in the journal" }))
+    operation: text.pipe(S.annotateKey({ description: "Operation recorded in the journal" })),
+    name: text.pipe(S.annotateKey({ description: "Exact generated name sent for a create" }), S.optionalKey),
+    ids: text.pipe(
+      S.annotateKey({ description: "Selected record identifier" }),
+      S.Array,
+      S.annotateKey({ description: "Existing records selected by the write" }),
+      S.optionalKey
+    )
   },
   Confirmed: {
     requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
@@ -163,6 +170,28 @@ export class CaptureManifest extends S.Opaque<CaptureManifest, { readonly brand:
 }
 
 /**
+ * An HTTP archive as the browser writes it: the entries a capture merges, with every other log field kept as written.
+ *
+ * @category models
+ */
+export const NetworkArchive = S.Struct({
+  log: S.StructWithRest(
+    S.Struct({ entries: S.Array(S.JsonObject).pipe(S.annotateKey({ description: "Recorded requests" })) }),
+    [S.Record(S.String, S.Json)]
+  ).pipe(S.annotateKey({ description: "The archive's log, its other fields kept as written" }))
+}).pipe(
+  $I.annotate("NetworkArchive", { description: "An HTTP archive written by the browser" }),
+  withStatics((archive) => ({
+    FromJson: S.fromJsonString(archive).pipe(
+      withStatics((codec) => ({
+        decodeEffect: S.decodeEffect(codec),
+        encodeEffect: S.encodeEffect(codec)
+      }))
+    )
+  }))
+)
+
+/**
  * Pending writes and the record IDs and versions confirmed by the server
  *
  * **Details**
@@ -243,7 +272,13 @@ export declare namespace RecordList {
   export interface Encoded {
     readonly target: string
     readonly entries: ReadonlyArray<
-      | { readonly _tag: "Pending"; readonly requestId: string; readonly operation: string }
+      | {
+          readonly _tag: "Pending"
+          readonly requestId: string
+          readonly operation: string
+          readonly name?: string
+          readonly ids?: ReadonlyArray<string>
+        }
       | {
           readonly _tag: "Confirmed"
           readonly requestId: string

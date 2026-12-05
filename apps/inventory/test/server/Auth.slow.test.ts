@@ -1,4 +1,4 @@
-import { expect, layer } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import { assertExitFailure, assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -51,19 +51,18 @@ import {
 const password = testAccountPassword
 
 for (const level of ["Warn", "Error"]) {
-  layer(
-    signInApp({
-      ...signInStart,
-      settings: { LOG_LEVEL: level, LOG_FORMAT: "json", BETTER_AUTH_SECRET: "" }
-    }),
-    { timeout: "60 seconds" }
-  )(`auth logging at ${level}`, (it) => {
+  describe(`auth logging at ${level}`, () => {
     it.effect(
       "uses the app's log settings for startup and SDK diagnostics",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        // Building the HTTP handler starts auth. Capture that startup and the subsequent request in one window.
         const mark = yield* logMark
         const email = "unknown-member@example.test"
-        const response = yield* browser("10.0.0.83").signIn(email)
+        const app = signInApp({
+          ...signInStart,
+          settings: { LOG_LEVEL: level, LOG_FORMAT: "json", BETTER_AUTH_SECRET: "" }
+        })
+        const response = yield* browser("10.0.0.83").signIn(email).pipe(Effect.provide(app))
         expect(response.status).toBe(401)
         const logs = yield* loggedSince(mark)
         const authWarnings = A.filter(
@@ -83,7 +82,8 @@ for (const level of ["Warn", "Error"]) {
         } else {
           expect(authWarnings).toEqual([])
         }
-      })
+      }),
+      60000
     )
   })
 }

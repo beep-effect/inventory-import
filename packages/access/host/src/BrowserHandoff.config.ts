@@ -22,7 +22,13 @@ import { newHandoffToken, withHandoffExpiry } from "./internal/handoffSession.ts
 import { $I } from "./internal/identity.ts"
 
 /** Bind both actions to the public origin Better Auth resolved for the request. */
-const issuingRequest = (request: Request | undefined, publicUrl: string) =>
+const issuingRequest = ({
+  request,
+  publicUrl
+}: {
+  readonly request: Request | undefined
+  readonly publicUrl: string
+}) =>
   O.fromUndefinedOr(request).pipe(
     O.filter((source) => source.headers.get("origin") === new URL(publicUrl).origin),
     Effect.fromOption,
@@ -84,7 +90,7 @@ export const browserHandoff: AuthPluginDeclaration = {
           "/browser-handoff/start",
           { method: "POST", metadata: { noStore: true } },
           (ctx) =>
-            issuingRequest(ctx.request, ctx.context.baseURL).pipe(
+            issuingRequest({ request: ctx.request, publicUrl: ctx.context.baseURL }).pipe(
               Effect.flatMap((request) =>
                 Effect.tryPromise({
                   try: () =>
@@ -105,9 +111,9 @@ export const browserHandoff: AuthPluginDeclaration = {
             metadata: { noStore: true },
             body: oneTimeToken().endpoints.verifyOneTimeToken.options.body
           },
-          (ctx) =>
-            Effect.gen(function* () {
-              yield* issuingRequest(ctx.request, ctx.context.baseURL)
+          (ctx) => {
+            const redemption = Effect.gen(function* () {
+              yield* issuingRequest({ request: ctx.request, publicUrl: ctx.context.baseURL })
               const native = tokensAt(new URL(ctx.context.baseURL).origin)
               const session = yield* Effect.tryPromise({
                 try: () => native.verifyOneTimeToken({ context: ctx.context, body: ctx.body }),
@@ -124,10 +130,10 @@ export const browserHandoff: AuthPluginDeclaration = {
                       token: newHandoffToken(source.expiresAt),
                       expiresAt: source.expiresAt,
                       createdAt: source.createdAt,
-                      activeOrganizationId: O.match(scope, {
-                        onNone: () => null,
-                        onSome: (value) => value.activeOrganizationId
-                      })
+                      activeOrganizationId: scope.pipe(
+                        O.map((value) => value.activeOrganizationId),
+                        O.getOrNull
+                      )
                     },
                     true
                   ),
@@ -135,7 +141,9 @@ export const browserHandoff: AuthPluginDeclaration = {
               })
               yield* Effect.promise(() => setSessionCookie(ctx, { session: independent, user: session.user }, true))
               return { status: true }
-            }).pipe(hook)
+            })
+            return redemption.pipe(hook)
+          }
         )
       }
     }
