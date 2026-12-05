@@ -2,6 +2,8 @@
  * What `hook ask` refuses: a question whose first option is not the one recommended. Every question put through
  * Claude Code's `AskUserQuestion` carries exactly one option whose label ends "(Recommended)", and it is the first.
  *
+ * **Details**
+ *
  * decision: 2026-12-05-a-hook-refuses-a-question-without-a-recommendation
  *
  * @packageDocumentation
