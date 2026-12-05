@@ -76,6 +76,24 @@ const enrollmentCode = (input: { readonly path: string; readonly fields: Record<
     )
   )
 
+const recoveryEntries = S.decodeUnknownEffect(
+  S.Array(
+    S.Struct({
+      actorId: S.String,
+      actorName: S.NonEmptyString,
+      createdAt: S.DateTimeUtcFromString
+    })
+  )
+)
+
+/**
+ * Load the current member's private recovery history for this opening of account settings.
+ *
+ * @category constructors
+ */
+export const recoveryHistory = () =>
+  Atom.make(json({ path: "account-recovery/activity", init: { method: "GET" } }).pipe(Effect.flatMap(recoveryEntries)))
+
 /**
  * Whether the account menu has opened authenticator settings.
  *

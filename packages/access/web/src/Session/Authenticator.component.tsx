@@ -20,6 +20,7 @@ import { Input } from "@inventory/ui/components/input"
 
 import { TurnstileChallenge } from "../SignIn/TurnstileChallenge.component.tsx"
 import { authenticatorOpen, enrollmentActions, secondFactorAction } from "./Authenticator.atoms.ts"
+import { RecoveryHistory } from "./RecoveryHistory.component.tsx"
 
 type Enrollment = ReturnType<typeof enrollmentActions>
 type Secret = Redacted.Redacted<string>
@@ -165,7 +166,12 @@ export function AuthenticatorDialog(props: Features) {
           <DialogTitle>Authenticator app</DialogTitle>
           <DialogDescription>Use your authenticator for a second sign-in step.</DialogDescription>
         </DialogHeader>
-        {open ? <EnrollmentSettings features={props.features} /> : null}
+        {open ? (
+          <>
+            <EnrollmentSettings features={props.features} />
+            <RecoveryHistory />
+          </>
+        ) : null}
       </DialogContent>
     </Dialog>
   )

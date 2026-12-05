@@ -11,6 +11,8 @@ interface Env {
   readonly AUTH_DATABASE?: Hyperdrive
   /** Bearer credential for the synthetic organization’s directory. */
   readonly AUTH_SCIM_TOKEN?: string
+  /** Verified account addresses permitted to perform recovery on the trial website. */
+  readonly AUTH_OPERATOR_EMAILS?: string
   /** Public managed widget key for the trial website. */
   readonly AUTH_TURNSTILE_SITE_KEY?: string
   /** Private Siteverify credential for the trial website. */

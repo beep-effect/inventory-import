@@ -1,0 +1,283 @@
+/**
+ * Operator recovery goes through the trial browser handler and the deployed PostgreSQL migrations.
+ *
+ * @packageDocumentation
+ */
+
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
+import { expect, layer } from "@effect/vitest"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Cookies from "effect/http/Cookies"
+
+import { betterAuth } from "better-auth"
+import type { Pool } from "pg"
+
+import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { D1Binding } from "@beep/d1/D1"
+
+import { trialSignIn } from "@inventory/access-host/TrialSignIn"
+
+import { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
+import { TestDatabase, settingsLayer, testOrigin, testSettings } from "./support/app.ts"
+import { applyTrialMigrations } from "./support/scim/migrations.ts"
+
+const operatorEmail = "operator@example.test"
+const memberEmail = "member@example.test"
+const password = "a-password-for-the-recovery-fixture"
+const operationId = "a55d7f83-59d6-463f-9542-41db49c7c575"
+const encode = S.encodeSync(S.fromJsonString(S.Json))
+
+// Each sign-in issues a new session and its normal signed cookie.
+const accountsOn = (pool: Pool) => {
+  const setup = betterAuth({
+    database: pool,
+    baseURL: testOrigin,
+    secret: testSettings.BETTER_AUTH_SECRET,
+    emailAndPassword: { enabled: true },
+    advanced: { cookiePrefix: "inventory" }
+  })
+  const signIn = (email: string) =>
+    Effect.promise(() =>
+      setup.api.signInEmail({
+        body: { email, password },
+        asResponse: true
+      })
+    ).pipe(Effect.map((response) => Cookies.toCookieHeader(Cookies.fromSetCookie(response.headers.getSetCookie()))))
+  const create = (account: { readonly name: string; readonly email: string }) =>
+    Effect.promise(() => setup.api.signUpEmail({ body: { ...account, password } })).pipe(
+      Effect.map((reply) => reply.user.id)
+    )
+  return { create, signIn }
+}
+
+const requests = (auth: BetterAuthShape) => ({
+  mine: (cookie: string) =>
+    auth.handle(new Request(testOrigin + "/api/auth/account-recovery/activity", { headers: { cookie } })),
+  activity: (input: { readonly target: string; readonly cookie: string }) =>
+    auth.handle(
+      new Request(testOrigin + "/api/auth/account-recovery/activity?target=" + encodeURIComponent(input.target), {
+        headers: { cookie: input.cookie }
+      })
+    ),
+  reset: (input: { readonly target: string; readonly cookie: string; readonly identityVerified: boolean }) =>
+    auth.handle(
+      new Request(testOrigin + "/api/auth/account-recovery/reset", {
+        method: "POST",
+        headers: { origin: testOrigin, cookie: input.cookie, "content-type": "application/json" },
+        body: encode({ target: input.target, operationId, identityVerified: input.identityVerified })
+      })
+    )
+})
+
+const fixtureFor = (operatorEmails: string) =>
+  Effect.gen(function* () {
+    const d1 = yield* D1Binding
+    const pool = yield* temporaryPostgres
+    yield* applyTrialMigrations(pool)
+    const accounts = accountsOn(pool)
+    const operator = yield* accounts.create({ name: "Trial Operator", email: operatorEmail })
+    const member = yield* accounts.create({ name: "Trial Member", email: memberEmail })
+    const other = yield* accounts.create({ name: "Other Member", email: "other@example.test" })
+    const operatorCookie = yield* accounts.signIn(operatorEmail)
+    const first = yield* accounts.signIn(memberEmail)
+    const second = yield* accounts.signIn(memberEmail)
+    const otherCookie = yield* accounts.signIn("other@example.test")
+    yield* Effect.promise(() =>
+      pool.query('UPDATE "user" SET "emailVerified"=true, "twoFactorEnabled"=true WHERE id IN ($1,$2,$3)', [
+        operator,
+        member,
+        other
+      ])
+    )
+    yield* Effect.promise(() =>
+      pool.query('INSERT INTO "twoFactor"(id,secret,"backupCodes","userId") SELECT id,id,id,id FROM "user"')
+    )
+    yield* Effect.promise(() =>
+      pool.query(
+        `INSERT INTO verification (id,identifier,value,"expiresAt","createdAt","updatedAt")
+     SELECT id,'trust-device-'||id,id,now()+interval '1 day',now(),now() FROM "user"`
+      )
+    )
+    yield* Effect.promise(() =>
+      pool.query(
+        `INSERT INTO verification (id,identifier,value,"expiresAt","createdAt","updatedAt")
+       SELECT prefix||u.id,prefix||u.id,CASE WHEN prefix='2fa-' THEN u.id ELSE '0' END,
+         now()+interval '10 minutes',now(),now() FROM "user" u
+         CROSS JOIN unnest(ARRAY['2fa-','2fa-attempts-2fa-','2fa-otp-2fa-']) AS prefixes(prefix)`
+      )
+    )
+    const layer = trialSignIn({
+      connection: Effect.succeed(pool),
+      d1,
+      production: false,
+      credential: Redacted.make("fixture-directory"),
+      delivery: O.none(),
+      challenge: O.none()
+    })
+    const context = yield* Layer.build(
+      layer.pipe(
+        Layer.provide(
+          settingsLayer({
+            ...testSettings,
+            BETTER_AUTH_URL: testOrigin,
+            AUTH_OPERATOR_EMAILS: operatorEmails
+          })
+        )
+      )
+    )
+    return {
+      pool,
+      accounts,
+      ...requests(Context.get(context, BetterAuth)),
+      operator,
+      member,
+      other,
+      first,
+      second,
+      otherCookie,
+      operatorCookie
+    }
+  })
+
+const fixture = fixtureFor(operatorEmail)
+
+const securityState = (input: { readonly pool: Pool; readonly target: string }) =>
+  Effect.promise(() =>
+    input.pool.query<{ enabled: boolean; factor: boolean; trust: boolean; sessions: boolean; challenges: number }>(
+      `SELECT u."twoFactorEnabled" AS enabled,
+         EXISTS(SELECT 1 FROM "twoFactor" t WHERE t."userId"=u.id) AS factor,
+         EXISTS(SELECT 1 FROM verification v WHERE v.value=u.id AND v.identifier='trust-device-'||u.id) AS trust,
+         EXISTS(SELECT 1 FROM session s WHERE s."userId"=u.id) AS sessions,
+         (SELECT count(*)::int FROM verification WHERE identifier IN
+           ('2fa-'||u.id,'2fa-attempts-2fa-'||u.id,'2fa-otp-2fa-'||u.id)) AS challenges
+       FROM "user" u WHERE u.id=$1`,
+      [input.target]
+    )
+  ).pipe(Effect.map((result) => result.rows))
+
+const enrolled = { enabled: true, factor: true, trust: true, sessions: true, challenges: 3 }
+const recovered = { enabled: false, factor: false, trust: false, sessions: false, challenges: 0 }
+
+const activityEntries = S.decodeUnknownEffect(
+  S.fromJsonString(
+    S.Array(
+      S.Struct({
+        actorId: S.String,
+        actorName: S.String,
+        createdAt: S.DateTimeUtcFromString
+      })
+    )
+  )
+)
+
+layer(Layer.merge(TestDatabase, NodeFileSystem.layer))("account-private authenticator recovery", (it) => {
+  it.effect(
+    "requires a different named operator to approve an operator’s recovery and names that reviewer in account activity",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<typeof fixture> | Effect.Error<ReturnType<BetterAuthShape["handle"]>> | S.SchemaError,
+      D1Binding | FileSystem.FileSystem | Scope.Scope
+    > {
+      const f = yield* fixtureFor(operatorEmail + "," + memberEmail)
+      const target = f.operator
+      const request = { target, cookie: f.operatorCookie, identityVerified: true }
+      const self = yield* f.reset(request)
+      expect(self.status).toBe(403)
+      const unchanged = yield* securityState({ pool: f.pool, target })
+      expect(unchanged).toEqual([enrolled])
+      const own = yield* f.mine(f.operatorCookie)
+      expect(own.status).toBe(200)
+      const before = yield* Effect.promise(() => own.text()).pipe(Effect.flatMap(activityEntries))
+      expect(before).toEqual([])
+
+      const approved = yield* f.reset({ ...request, cookie: f.first })
+      expect(approved.status).toBe(200)
+      const ended = yield* f.mine(f.operatorCookie)
+      expect(ended.status).toBe(401)
+      const after = yield* securityState({ pool: f.pool, target })
+      expect(after).toEqual([recovered])
+      const reviewerState = yield* securityState({ pool: f.pool, target: f.member })
+      expect(reviewerState).toEqual([enrolled])
+      const read = yield* f.activity({ target, cookie: f.first })
+      expect(read.status).toBe(200)
+      const entries = yield* Effect.promise(() => read.text()).pipe(Effect.flatMap(activityEntries))
+      expect(entries).toHaveLength(1)
+      expect(entries[0]).toMatchObject({ actorId: f.member, actorName: "Trial Member" })
+    }),
+    60000
+  )
+
+  it.effect(
+    "requires a named operator and a checked identity, revokes only the recovered member, and records the reset once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<typeof fixture> | Effect.Error<ReturnType<BetterAuthShape["handle"]>> | S.SchemaError,
+      D1Binding | FileSystem.FileSystem | Scope.Scope
+    > {
+      const f = yield* fixture
+      const target = f.member
+      const request = { target, cookie: f.operatorCookie, identityVerified: true }
+      const forbidden = yield* f.reset({ ...request, cookie: f.otherCookie })
+      expect(forbidden.status).toBe(403)
+      yield* Effect.promise(() => f.pool.query('UPDATE "user" SET "emailVerified"=false WHERE id=$1', [f.operator]))
+      const unverified = yield* f.reset(request)
+      expect(unverified.status).toBe(403)
+      yield* Effect.promise(() => f.pool.query('UPDATE "user" SET "emailVerified"=true WHERE id=$1', [f.operator]))
+      const unconfirmed = yield* f.reset({ ...request, identityVerified: false })
+      expect(unconfirmed.status).toBe(400)
+      for (const cookie of [f.first, f.second]) {
+        const before = yield* f.activity({ target, cookie })
+        expect(before.status).toBe(200)
+      }
+      const reset = yield* f.reset(request)
+      expect(reset.status).toBe(200)
+      for (const cookie of [f.first, f.second]) {
+        const after = yield* f.activity({ target, cookie })
+        expect(after.status).toBe(401)
+      }
+      const otherOwn = yield* f.activity({ target: f.other, cookie: f.otherCookie })
+      expect(otherOwn.status).toBe(200)
+      const privateEntry = yield* f.activity({ target, cookie: f.otherCookie })
+      expect(privateEntry.status).toBe(403)
+
+      const memberState = yield* securityState({ pool: f.pool, target })
+      const otherState = yield* securityState({ pool: f.pool, target: f.other })
+      expect(memberState).toEqual([recovered])
+      expect(otherState).toEqual([enrolled])
+      const newCookie = yield* f.accounts.signIn(memberEmail)
+      const own = yield* f.mine(newCookie)
+      expect(own.status).toBe(200)
+      const ownText = yield* Effect.promise(() => own.text())
+      const entries = yield* activityEntries(ownText)
+      expect(entries).toHaveLength(1)
+      expect(entries[0]).toMatchObject({ actorId: f.operator, actorName: "Trial Operator" })
+      const operatorRead = yield* f.activity({ target, cookie: f.operatorCookie })
+      const operatorText = yield* Effect.promise(() => operatorRead.text())
+      expect(operatorText).toBe(ownText)
+
+      yield* Effect.promise(() => f.pool.query('UPDATE "user" SET "twoFactorEnabled"=true WHERE id=$1', [target]))
+      yield* Effect.promise(() =>
+        f.pool.query('INSERT INTO "twoFactor"(id,secret,"backupCodes","userId") VALUES ($1,$1,$1,$1)', [target])
+      )
+      const replay = yield* f.reset(request)
+      expect(replay.status).toBe(200)
+      const enrolledAgain = yield* Effect.promise(() =>
+        f.pool.query('SELECT id FROM "twoFactor" WHERE "userId"=$1', [target])
+      )
+      expect(enrolledAgain.rows).toEqual([{ id: target }])
+      const stillSignedIn = yield* f.activity({ target, cookie: newCookie })
+      expect(stillSignedIn.status).toBe(200)
+      const afterReplay = yield* Effect.promise(() => stillSignedIn.text())
+      expect(afterReplay).toBe(ownText)
+    }),
+    60000
+  )
+})
