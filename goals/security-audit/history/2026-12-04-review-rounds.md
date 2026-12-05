@@ -138,3 +138,16 @@ Three independent reviewers covered the ten roles on `b64186b05`. Its changed an
 The guarded update now compares the last pre-upload observation with the upload receipt and the live resource after upload, including the final observation before reporting success. When the receipt identifies an immutable version, the provider verifies its bindings as well. Five post-upload regressions failed against the Round 7 provider. The revised provider passed 45 focused tests, the one-PUT retry mutation, and its omission proof. These checks used synthetic provider responses.
 
 A native Chromium WebSocket against local Workerd received a data chunk for each matching member, using the new query form and the legacy path. Both stale-member cases received the typed refusal and no chunk. The ordinary RPC call also passed. The app telemetry tests checked early routing failures, undeclared model names and redaction of both query values, including in the error cause. The local checks passed 56 focused app tests, 31 shared observability tests and 40 infrastructure declaration tests. Wrangler's pinned parser accepted query-string redaction. All 15 dependency patch omission proofs passed. No hosted logs, staged records or production data were read.
+
+## Round 9
+
+Two independent reviewers covered all ten roles on `107946943`. All 432 repository checks passed. The panel found one provider compatibility defect and one public API documentation issue.
+
+| Finding | Repair and evidence |
+| --- | --- |
+| The Worker upload receipt can name its version with 32 hexadecimal digits while the version lookup uses a hyphenated UUID. | Normalize a valid ID to the same canonical form for lookup and comparison. Reject malformed and genuinely different IDs. The fixture checks both representations and counts the upload calls. |
+| The exported member-route helper still instructed callers to append a member ID to the path. | Describe the public query form, legacy suffix, canonical internal route and checked member assertion alongside `memberPathOf`. |
+
+The full two-reviewer Chromium journey passed on the baseline `b64186b05` and the isolated Round 8 snapshot, using separate frozen dependencies and fresh local Workerd runtimes. Both reviewers saw 156 Ready after reloading, the confirmed sample showed 155 items, and Chromium reported no problems. Two earlier runs timed out waiting for the import row count in the shared checkout. Their cause was not established.
+
+All 50 focused provider tests passed. The compact-ID regression failed on an isolated copy of the previous commit. The patch workspace passed 116 tests with one existing skip. All 15 patch omission proofs passed, and the retry mutation still detected an extra upload. The cumulative Fallow review reported zero introduced or worsened findings.

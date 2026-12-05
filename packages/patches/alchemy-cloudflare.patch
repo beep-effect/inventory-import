@@ -58,7 +58,7 @@ index 827c7d4..0d3a0f5 100644
              databaseId = updated.uuid ?? databaseId;
              databaseName = updated.name ?? databaseName;
 diff --git a/lib/Workers/WorkerProvider.js b/lib/Workers/WorkerProvider.js
-index 3de377a..b10bfa0 100644
+index 3de377a..83982c3 100644
 --- a/lib/Workers/WorkerProvider.js
 +++ b/lib/Workers/WorkerProvider.js
 @@ -1,3 +1,4 @@
@@ -118,7 +118,7 @@ index 3de377a..b10bfa0 100644
 +                }
                  matched.push(script);
              }
-@@ -1737,4 +1770,138 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -1737,4 +1770,142 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
          return namespaces;
      };
 +    const retentionError = (message) => new WorkerPhysicalRetentionError({ message });
@@ -138,7 +138,11 @@ index 3de377a..b10bfa0 100644
 +            if (versionId === undefined)
 +                return yield* getScriptSettings(accountId, name, undefined);
 +            const version = yield* workers.getScriptVersion({ accountId, scriptName: name, versionId });
-+            if (version.id != null && version.id !== versionId) {
++            const observedVersionId = canonicalWorkerVersionId(version.id);
++            if (observedVersionId === undefined) {
++                return yield* new Provider.PhysicalRetentionError({ reason: "identityUnavailable" });
++            }
++            if (observedVersionId !== versionId) {
 +                return yield* new Provider.PhysicalRetentionError({ reason: "identityChanged" });
 +            }
 +            return { bindings: version.resources.bindings, exports: version.resources.scriptRuntime?.exports };
@@ -257,20 +261,20 @@ index 3de377a..b10bfa0 100644
 +    });
      const isSecretBinding = (binding) => binding.type === "secret_text" || binding.type === "secret_key";
      const getSecretNames = (bindings) => (bindings ?? [])
-@@ -2621,5 +2788,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -2621,5 +2792,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
       * unchanged Worker then plans no update.
       */
 -    declared = bindings) {
 +    declared = bindings, retained) {
          news = newsWithBoundEnv(news, bindings).news;
          const { accountId } = yield* yield* CloudflareEnvironment;
-@@ -2632,4 +2799,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -2632,4 +2803,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
          // the subdomain / custom-domain / cron reconciliation is skipped.
          const dispatchNamespace = resolveNamespaceName(news?.namespace);
 +        yield* assertTransferSourcesAllowed({ accountId, workerName: name, bindings });
          yield* validateTraffic(news.version?.traffic);
          if (news.version !== undefined && dispatchNamespace) {
-@@ -2720,9 +2888,15 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -2720,9 +2892,15 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
              (yield* workers.getScriptScriptAndVersionSetting({ accountId, scriptName: name }).pipe(Effect.map((s) => s), Effect.orElseSucceed(() => undefined)));
          const oldTags = Array.from(new Set(oldSettings?.tags ?? []));
 -        const oldBindings = oldSettings?.bindings ?? [];
@@ -288,7 +292,7 @@ index 3de377a..b10bfa0 100644
 +        const currentDoBindings = getDurableObjectBindings(bindings, name).filter((binding) => retained === undefined || retained.verified.get(binding.bindingName)?.owned === true);
          // `renamedFrom`: a class that takes over a class this script still
          // hosts under its old name. Map the old class to the new binding's
-@@ -2830,10 +3004,11 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -2830,10 +3008,11 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
                  binding.scriptName === undefined ||
                  binding.scriptName === name));
 -        const observedNamespaces = (deletedClassCandidates.length > 0 ||
@@ -306,7 +310,7 @@ index 3de377a..b10bfa0 100644
 +                : []).filter((ns) => !(ns.script === name && gone?.has(ns.class)));
          const hosts = (namespaces, scriptName, className) => namespaces.some((ns) => ns.script === scriptName && ns.class === className);
          const deletedClasses = [];
-@@ -2925,59 +3100,4 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -2925,59 +3104,4 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
              });
          }
 -        let metadataAssets;
@@ -366,7 +370,7 @@ index 3de377a..b10bfa0 100644
 -        yield* session.note(`Uploading worker (${bundleSize}) ...`, { kind: "status" });
          // Collect container-backed classes so we can send container metadata.
          // A Durable Object-managed class merges the images of every bound
-@@ -3109,13 +3229,29 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -3109,13 +3233,29 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
          // namespace is rejected, never silently deleted), then this deploy's
          // creates, renames, deletes and incoming transfers are applied on top.
 -        const exportsMap = buildDurableObjectExports({
@@ -405,7 +409,7 @@ index 3de377a..b10bfa0 100644
 +            });
          Object.assign(exportsMap, yield* workerEntrypointExports(name, news.entrypoints, Object.keys(exportsMap)));
          // Cloudflare rejects the whole upload over the limit, so fail before
-@@ -3129,4 +3265,59 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -3129,4 +3269,59 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
              });
          }
 +        let metadataAssets;
@@ -465,20 +469,20 @@ index 3de377a..b10bfa0 100644
 +        yield* session.note(`Uploading worker (${bundleSize}) ...`, { kind: "status" });
          const transferringIn = new Set(transferredClasses.map((transfer) => transfer.to));
          const metadataContainers = containerClasses;
-@@ -3163,4 +3354,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -3163,4 +3358,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
          let versionId;
          let deploymentId;
 +        let preUpload;
          let worker;
          // A gradual rollout (`version.traffic` < 100) deploys through the
-@@ -3301,5 +3493,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -3301,5 +3497,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
                  }
              }
 -            worker = yield* putWorkerScript({
 +            const upload = {
                  accountId,
                  scriptName: name,
-@@ -3310,7 +3502,30 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -3310,7 +3506,34 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
                  },
                  files: bundle.files,
 -            });
@@ -496,9 +500,13 @@ index 3de377a..b10bfa0 100644
 +                    return yield* retentionError("The guarded Worker upload succeeded, but Cloudflare returned different Durable Object exports.");
 +                }
 +                if (receipt.deploymentId != null) {
-+                    // This receipt field names the uploaded immutable version,
-+                    // even while account-level settings still show an older one.
-+                    yield* acknowledgeRetainedWorker({ expected: preUpload, output, versionId: receipt.deploymentId });
++                    // The upload receipt can use a compact ID while version
++                    // lookups use a hyphenated UUID for the same immutable version.
++                    const versionId = canonicalWorkerVersionId(receipt.deploymentId);
++                    if (versionId === undefined) {
++                        return yield* retentionError("The guarded Worker upload succeeded, but Cloudflare returned an invalid uploaded version ID.");
++                    }
++                    yield* acknowledgeRetainedWorker({ expected: preUpload, output, versionId });
 +                }
 +            }
 +            else {
@@ -511,7 +519,7 @@ index 3de377a..b10bfa0 100644
 +            : yield* getWorkerSettingsWithDurableObjects(name, expectedDurableObjectClassNames, dispatchNamespace);
          // Workers for Platforms user workers are invoked via dynamic dispatch,
          // never routed directly — they have no workers.dev subdomain, custom
-@@ -3597,4 +3812,9 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -3597,4 +3820,9 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
              versionId = active?.versions.find((version) => version.percentage === 100)?.versionId;
          }
 +        // Secret deletion and script settings can write another version
@@ -521,7 +529,7 @@ index 3de377a..b10bfa0 100644
 +            : undefined;
          return {
              // The immutable script ID. The gradual-rollout branch deploys via
-@@ -3602,5 +3822,6 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -3602,5 +3830,6 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
              // older releases carried the script *name* here — both fall back
              // to a lazy listing lookup.
 -            workerId: worker.tag ??
@@ -529,7 +537,7 @@ index 3de377a..b10bfa0 100644
 +                worker.tag ??
                  cachedWorkerId(output?.workerId, name) ??
                  (yield* findWorkerId(accountId, name)),
-@@ -3612,5 +3833,7 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -3612,5 +3841,7 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
              domain: effectiveDomain,
              tags: settings.tags ?? metadata.tags,
 -            durableObjectNamespaces,
@@ -538,13 +546,13 @@ index 3de377a..b10bfa0 100644
 +                : durableObjectNamespaces,
              accountId,
              routes,
-@@ -4135,4 +4358,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -4135,4 +4366,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
              }
              const dispatchNamespace = resolveNamespaceName(news.namespace);
 +            yield* assertTransferSourcesAllowed({ accountId, workerName: name, bindings: declared });
              // Retiring classes the script doesn't have are left out, as reconcile
              // leaves them out: a placeholder that declared them would create them.
-@@ -4567,5 +4791,13 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -4567,5 +4799,13 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
              WorkerHasNoVersions: () => Effect.undefined,
          }))),
 -        reconcile: Effect.fn(function* ({ id, fqn, news, olds, bindings, output, session, protected: protectedFromDeletion, }) {
@@ -559,7 +567,7 @@ index 3de377a..b10bfa0 100644
 +            }
              yield* assertCloudflareTelemetryCompatibility(news, bindings);
              if (news.preview?.of != null && news.version?.parent != null) {
-@@ -4594,5 +4826,6 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -4594,5 +4834,6 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
              // reconciler converge whether the worker is brand-new, adopted, or
              // an in-place update.
 -            const existingSettings = yield* getScriptSettings(accountId, name, dispatchNamespace).pipe(
@@ -567,21 +575,21 @@ index 3de377a..b10bfa0 100644
 +            const existingSettings = retained?.settings ?? (yield* getScriptSettings(accountId, name, dispatchNamespace).pipe(
              // After a pre-create stub (or under a busy account right after
              // the first upload) the settings read can race the script
-@@ -4617,5 +4850,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -4617,5 +4858,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
                  DispatchNamespaceScriptNotFound: () => Effect.undefined,
                  DispatchNamespaceNotFound: () => Effect.undefined,
 -            }));
 +            })));
              yield* Effect.logInfo(`Cloudflare Worker reconcile: existing durable object tags ${JSON.stringify((existingSettings?.tags ?? []).filter(isDurableObjectTag))}`);
              yield* Effect.logInfo(`Cloudflare Worker reconcile: previous durable object tags ${JSON.stringify((output?.tags ?? []).filter(isDurableObjectTag))}`);
-@@ -4623,5 +4856,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+@@ -4623,5 +4864,5 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
              const retiring = bindings.flatMap((binding) => binding.data.retiringClasses ?? []);
              if (retiring.length === 0)
 -                return yield* putWorker(id, fqn, news, bindings, olds, output, session, existingSettings, undefined, protection(new Set()));
 +                return yield* putWorker(id, fqn, news, bindings, olds, output, session, existingSettings, undefined, protection(new Set()), bindings, retained);
              /** The classes the script has, as its settings read before any upload. */
              const had = hostedClasses(existingSettings?.bindings, [], name);
-@@ -4910,8 +5143,11 @@ const LIST_NAMESPACES_PAGE_SIZE = 1000;
+@@ -4910,8 +5151,11 @@ const LIST_NAMESPACES_PAGE_SIZE = 1000;
   * are inconclusive because pagination is not an atomic account snapshot.
   */
 -const listDurableObjectNamespaces = (accountId, dispatchNamespace) => durableObjectsApi.listNamespaces.items({ accountId, perPage: LIST_NAMESPACES_PAGE_SIZE }).pipe(Stream.runCollect, Effect.map((namespaces) => Array.from(namespaces).flatMap((ns) => 
@@ -595,9 +603,19 @@ index 3de377a..b10bfa0 100644
 +    (ns.dispatchNamespace ?? undefined) === dispatchNamespace
      ? [
          {
-@@ -4946,4 +5182,26 @@ const getPreviewDurableObjectNamespaces = (accountId, parentName, previewId, cla
+@@ -4946,4 +5190,36 @@ const getPreviewDurableObjectNamespaces = (accountId, parentName, previewId, cla
      times: 15,
  }));
++/** Cloudflare returns immutable Worker version UUIDs with and without hyphens. */
++const canonicalWorkerVersionId = (value) => {
++    if (value?.length !== 32 && value?.length !== 36)
++        return undefined;
++    const parts = /^([0-9a-f]{8})(-?)([0-9a-f]{4})\2([0-9a-f]{4})\2([0-9a-f]{4})\2([0-9a-f]{12})$/i.exec(value);
++    if (!parts)
++        return undefined;
++    const [, first, , second, third, fourth, fifth] = parts;
++    return [first, second, third, fourth, fifth].join("-").toLowerCase();
++};
 +const normalizedNamespaceTarget = (binding, workerName) => ({
 +    className: binding.className,
 +    scriptName: binding.scriptName ?? workerName,
@@ -676,7 +694,7 @@ index 9dee86a..be364cb 100644
          databaseId = updated.uuid ?? databaseId;
          databaseName = updated.name ?? databaseName;
 diff --git a/src/Workers/WorkerProvider.ts b/src/Workers/WorkerProvider.ts
-index e9f32a0..6f0cac1 100644
+index e9f32a0..3078067 100644
 --- a/src/Workers/WorkerProvider.ts
 +++ b/src/Workers/WorkerProvider.ts
 @@ -1,3 +1,4 @@
@@ -744,7 +762,7 @@ index e9f32a0..6f0cac1 100644
 +            }
              matched.push(script);
            }
-@@ -2377,4 +2418,176 @@ export const LiveWorkerProvider = () =>
+@@ -2377,4 +2418,180 @@ export const LiveWorkerProvider = () =>
        };
 
 +      const retentionError = (message: string) => new WorkerPhysicalRetentionError({ message });
@@ -768,7 +786,11 @@ index e9f32a0..6f0cac1 100644
 +        const settings: workers.GetScriptScriptAndVersionSettingResponse = yield* Effect.gen(function* () {
 +          if (versionId === undefined) return yield* getScriptSettings(accountId, name, undefined);
 +          const version = yield* workers.getScriptVersion({ accountId, scriptName: name, versionId });
-+          if (version.id != null && version.id !== versionId) {
++          const observedVersionId = canonicalWorkerVersionId(version.id);
++          if (observedVersionId === undefined) {
++            return yield* new Provider.PhysicalRetentionError({ reason: "identityUnavailable" });
++          }
++          if (observedVersionId !== versionId) {
 +            return yield* new Provider.PhysicalRetentionError({ reason: "identityChanged" });
 +          }
 +          return { bindings: version.resources.bindings, exports: version.resources.scriptRuntime?.exports };
@@ -921,19 +943,19 @@ index e9f32a0..6f0cac1 100644
 +
        const isSecretBinding = (binding: { type: string }) =>
          binding.type === "secret_text" || binding.type === "secret_key";
-@@ -3478,4 +3691,5 @@ export const LiveWorkerProvider = () =>
+@@ -3478,4 +3695,5 @@ export const LiveWorkerProvider = () =>
           */
          declared: ResourceBinding<Worker["Binding"]>[] = bindings,
 +        retained?: RetainedWorkerObservation,
        ) {
          news = newsWithBoundEnv(news, bindings).news;
-@@ -3489,4 +3703,5 @@ export const LiveWorkerProvider = () =>
+@@ -3489,4 +3707,5 @@ export const LiveWorkerProvider = () =>
          // the subdomain / custom-domain / cron reconciliation is skipped.
          const dispatchNamespace = resolveNamespaceName(news?.namespace);
 +        yield* assertTransferSourcesAllowed({ accountId, workerName: name, bindings });
          yield* validateTraffic(news.version?.traffic);
          if (news.version !== undefined && dispatchNamespace) {
-@@ -3603,10 +3818,19 @@ export const LiveWorkerProvider = () =>
+@@ -3603,10 +3822,19 @@ export const LiveWorkerProvider = () =>
 
          const oldTags = Array.from(new Set(oldSettings?.tags ?? []));
 -        const oldBindings = oldSettings?.bindings ?? [];
@@ -955,13 +977,13 @@ index e9f32a0..6f0cac1 100644
 +        );
 
          // `renamedFrom`: a class that takes over a class this script still
-@@ -3736,4 +3960,5 @@ export const LiveWorkerProvider = () =>
+@@ -3736,4 +3964,5 @@ export const LiveWorkerProvider = () =>
          );
          const observedNamespaces = (
 +          retained ? [...retained.owned.values()] :
            deletedClassCandidates.length > 0 ||
            mayTransferIn ||
-@@ -3857,76 +4082,4 @@ export const LiveWorkerProvider = () =>
+@@ -3857,76 +4086,4 @@ export const LiveWorkerProvider = () =>
          }
 
 -        let metadataAssets: workers.PutScriptRequest["metadata"]["assets"] | undefined;
@@ -1038,7 +1060,7 @@ index e9f32a0..6f0cac1 100644
 -
          // Collect container-backed classes so we can send container metadata.
          // A Durable Object-managed class merges the images of every bound
-@@ -4083,17 +4236,34 @@ export const LiveWorkerProvider = () =>
+@@ -4083,17 +4240,34 @@ export const LiveWorkerProvider = () =>
          // namespace is rejected, never silently deleted), then this deploy's
          // creates, renames, deletes and incoming transfers are applied on top.
 -        const exportsMap = buildDurableObjectExports({
@@ -1086,7 +1108,7 @@ index e9f32a0..6f0cac1 100644
 +            });
          Object.assign(
            exportsMap,
-@@ -4110,4 +4280,76 @@ export const LiveWorkerProvider = () =>
+@@ -4110,4 +4284,76 @@ export const LiveWorkerProvider = () =>
            });
          }
 +        let metadataAssets: workers.PutScriptRequest["metadata"]["assets"] | undefined;
@@ -1163,20 +1185,20 @@ index e9f32a0..6f0cac1 100644
 +
          const transferringIn = new Set(transferredClasses.map((transfer) => transfer.to));
 
-@@ -4146,4 +4388,5 @@ export const LiveWorkerProvider = () =>
+@@ -4146,4 +4392,5 @@ export const LiveWorkerProvider = () =>
          let versionId: string | undefined;
          let deploymentId: string | undefined;
 +        let preUpload: RetainedWorkerObservation | undefined;
          let worker: {
            id?: string | null;
-@@ -4304,5 +4547,5 @@ export const LiveWorkerProvider = () =>
+@@ -4304,5 +4551,5 @@ export const LiveWorkerProvider = () =>
              }
            }
 -          worker = yield* putWorkerScript({
 +          const upload = {
              accountId,
              scriptName: name,
-@@ -4313,12 +4556,32 @@ export const LiveWorkerProvider = () =>
+@@ -4313,12 +4560,36 @@ export const LiveWorkerProvider = () =>
              },
              files: bundle.files,
 -          });
@@ -1194,9 +1216,13 @@ index e9f32a0..6f0cac1 100644
 +              return yield* retentionError("The guarded Worker upload succeeded, but Cloudflare returned different Durable Object exports.");
 +            }
 +            if (receipt.deploymentId != null) {
-+              // This receipt field names the uploaded immutable version,
-+              // even while account-level settings still show an older one.
-+              yield* acknowledgeRetainedWorker({ expected: preUpload, output, versionId: receipt.deploymentId });
++              // The upload receipt can use a compact ID while version
++              // lookups use a hyphenated UUID for the same immutable version.
++              const versionId = canonicalWorkerVersionId(receipt.deploymentId);
++              if (versionId === undefined) {
++                return yield* retentionError("The guarded Worker upload succeeded, but Cloudflare returned an invalid uploaded version ID.");
++              }
++              yield* acknowledgeRetainedWorker({ expected: preUpload, output, versionId });
 +            }
 +          } else {
 +            worker = yield* putWorkerScript(upload);
@@ -1215,7 +1241,7 @@ index e9f32a0..6f0cac1 100644
 +          : yield* getWorkerSettingsWithDurableObjects(name, expectedDurableObjectClassNames, dispatchNamespace);
          // Workers for Platforms user workers are invoked via dynamic dispatch,
          // never routed directly — they have no workers.dev subdomain, custom
-@@ -4649,4 +4912,9 @@ export const LiveWorkerProvider = () =>
+@@ -4649,4 +4920,9 @@ export const LiveWorkerProvider = () =>
            versionId = active?.versions.find((version) => version.percentage === 100)?.versionId;
          }
 +        // Secret deletion and script settings can write another version
@@ -1225,13 +1251,13 @@ index e9f32a0..6f0cac1 100644
 +          : undefined;
          return {
            // The immutable script ID. The gradual-rollout branch deploys via
-@@ -4655,4 +4923,5 @@ export const LiveWorkerProvider = () =>
+@@ -4655,4 +4931,5 @@ export const LiveWorkerProvider = () =>
            // to a lazy listing lookup.
            workerId:
 +            acknowledged?.workerId ??
              worker.tag ??
              cachedWorkerId(output?.workerId, name) ??
-@@ -4665,5 +4934,7 @@ export const LiveWorkerProvider = () =>
+@@ -4665,5 +4942,7 @@ export const LiveWorkerProvider = () =>
            domain: effectiveDomain,
            tags: settings.tags ?? metadata.tags,
 -          durableObjectNamespaces,
@@ -1240,19 +1266,19 @@ index e9f32a0..6f0cac1 100644
 +            : durableObjectNamespaces,
            accountId,
            routes,
-@@ -5250,4 +5521,5 @@ export const LiveWorkerProvider = () =>
+@@ -5250,4 +5529,5 @@ export const LiveWorkerProvider = () =>
            }
            const dispatchNamespace = resolveNamespaceName(news.namespace);
 +          yield* assertTransferSourcesAllowed({ accountId, workerName: name, bindings: declared });
            // Retiring classes the script doesn't have are left out, as reconcile
            // leaves them out: a placeholder that declared them would create them.
-@@ -5761,4 +6033,5 @@ export const LiveWorkerProvider = () =>
+@@ -5761,4 +6041,5 @@ export const LiveWorkerProvider = () =>
              ),
          ),
 +        verifyPhysicalRetention: (output) => Effect.asVoid(readRetainedWorker(output)),
          reconcile: Effect.fn(function* ({
            id,
-@@ -5770,5 +6043,15 @@ export const LiveWorkerProvider = () =>
+@@ -5770,5 +6051,15 @@ export const LiveWorkerProvider = () =>
            session,
            protected: protectedFromDeletion,
 +          retainPhysical,
@@ -1268,7 +1294,7 @@ index e9f32a0..6f0cac1 100644
 +          }
            yield* assertCloudflareTelemetryCompatibility(news, bindings);
            if (news.preview?.of != null && news.version?.parent != null) {
-@@ -5810,5 +6093,6 @@ export const LiveWorkerProvider = () =>
+@@ -5810,5 +6101,6 @@ export const LiveWorkerProvider = () =>
            // reconciler converge whether the worker is brand-new, adopted, or
            // an in-place update.
 -          const existingSettings = yield* getScriptSettings(
@@ -1276,21 +1302,21 @@ index e9f32a0..6f0cac1 100644
 +          const existingSettings = retained?.settings ?? (yield* getScriptSettings(
              accountId,
              name,
-@@ -5840,5 +6124,5 @@ export const LiveWorkerProvider = () =>
+@@ -5840,5 +6132,5 @@ export const LiveWorkerProvider = () =>
                DispatchNamespaceNotFound: () => Effect.undefined,
              }),
 -          );
 +          ));
            yield* Effect.logInfo(
              `Cloudflare Worker reconcile: existing durable object tags ${JSON.stringify(
-@@ -5867,4 +6151,6 @@ export const LiveWorkerProvider = () =>
+@@ -5867,4 +6159,6 @@ export const LiveWorkerProvider = () =>
                undefined,
                protection(new Set()),
 +              bindings,
 +              retained,
              );
 
-@@ -6238,12 +6524,18 @@ const LIST_NAMESPACES_PAGE_SIZE = 1000;
+@@ -6238,12 +6532,18 @@ const LIST_NAMESPACES_PAGE_SIZE = 1000;
   * are inconclusive because pagination is not an atomic account snapshot.
   */
 -const listDurableObjectNamespaces = (accountId: string, dispatchNamespace?: string) =>
@@ -1311,9 +1337,18 @@ index e9f32a0..6f0cac1 100644
 +        (ns.dispatchNamespace ?? undefined) === dispatchNamespace
            ? [
                {
-@@ -6295,4 +6587,54 @@ const getPreviewDurableObjectNamespaces = (
+@@ -6295,4 +6595,63 @@ const getPreviewDurableObjectNamespaces = (
    );
 
++/** Cloudflare returns immutable Worker version UUIDs with and without hyphens. */
++const canonicalWorkerVersionId = (value: string | null | undefined): string | undefined => {
++  if (value?.length !== 32 && value?.length !== 36) return undefined;
++  const parts = /^([0-9a-f]{8})(-?)([0-9a-f]{4})\2([0-9a-f]{4})\2([0-9a-f]{4})\2([0-9a-f]{12})$/i.exec(value);
++  if (!parts) return undefined;
++  const [, first, , second, third, fourth, fifth] = parts;
++  return [first, second, third, fourth, fifth].join("-").toLowerCase();
++};
++
 +type NamespaceTarget = {
 +  readonly className: string | null | undefined;
 +  readonly scriptName: string;

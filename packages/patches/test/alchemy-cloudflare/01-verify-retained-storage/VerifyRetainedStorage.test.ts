@@ -198,6 +198,7 @@ type TopologyFixture = {
   readonly workerTag: TopologyRead<string>
   readonly uploadTag: string
   readonly uploadVersion: string | undefined
+  readonly lookedUpVersionId: string | undefined
   readonly receiptExports: unknown
   readonly versionBindings: ReadonlyArray<unknown>
 }
@@ -219,7 +220,8 @@ const afterUploadRead = <A>({ before, after }: { readonly before: A; readonly af
 
 const topologyPut = `PUT ${scriptPath}/${workerName}`
 const topologyDeployments = `GET ${scriptPath}/${workerName}/deployments`
-const syntheticVersionId = "70000000-0000-0000-0000-000000000001"
+const syntheticVersionId = "7abc00de-0000-0000-0000-0000fa000001"
+const compactVersionId = "7ABC00DE0000000000000000FA000001"
 const topologyVersionRead = `GET ${scriptPath}/${workerName}/versions/${syntheticVersionId}`
 
 const readTopology = <A>({
@@ -284,6 +286,7 @@ const ownedTopology = {
   workerTag: repeatedRead(workerId),
   uploadTag: workerId,
   uploadVersion: undefined,
+  lookedUpVersionId: syntheticVersionId,
   receiptExports: undefined,
   versionBindings: [ownedSettings]
 } satisfies TopologyFixture
@@ -492,6 +495,33 @@ const refusedAcknowledgments = [
   },
   {
     ...ownedTopology,
+    description: "refuses a malformed version ID in the PUT receipt",
+    uploadVersion: "malformed-version",
+    refusal: "The guarded Worker upload succeeded, but Cloudflare returned an invalid uploaded version ID."
+  },
+  {
+    ...ownedTopology,
+    description: "refuses a missing identity in the immutable version response",
+    uploadVersion: syntheticVersionId,
+    lookedUpVersionId: undefined,
+    refusal: postUploadRefusal
+  },
+  {
+    ...ownedTopology,
+    description: "refuses a malformed identity in the immutable version response",
+    uploadVersion: syntheticVersionId,
+    lookedUpVersionId: "malformed-version",
+    refusal: postUploadRefusal
+  },
+  {
+    ...ownedTopology,
+    description: "refuses a different UUID in the immutable version response",
+    uploadVersion: syntheticVersionId,
+    lookedUpVersionId: "7abc00de-0000-0000-0000-0000fa000002",
+    refusal: postUploadRefusal
+  },
+  {
+    ...ownedTopology,
     description: "refuses a conflicting owned backend in the PUT receipt",
     receiptExports: { Island: { type: "durable-object", storage: "legacy-kv" } },
     refusal: "The guarded Worker upload succeeded, but Cloudflare returned different Durable Object exports."
@@ -541,7 +571,7 @@ const reconcileTopology = Effect.fnUntraced(function* (fixture: TopologyFixture)
         }),
       [topologyVersionRead]: () =>
         success({
-          id: syntheticVersionId,
+          id: fixture.lookedUpVersionId,
           resources: { bindings: fixture.versionBindings }
         }),
       [`GET ${scriptPath}/${workerName}/subdomain`]: () => success({ enabled: false, previews_enabled: false }),
@@ -941,12 +971,22 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
     })
   )
 
-  it.effect(
-    "checks the uploaded immutable version when PUT returns its ID",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestServices> {
+  it.effect.each([
+    { description: "checks the uploaded immutable version when PUT returns its ID", uploadVersion: syntheticVersionId },
+    {
+      description: "looks up a compact uppercase PUT version ID using its canonical UUID",
+      uploadVersion: compactVersionId
+    }
+  ])(
+    "$description",
+    Effect.fnUntraced(function* ({
+      uploadVersion
+    }: {
+      readonly uploadVersion: string
+    }): Effect.fn.Return<void, never, TestServices> {
       const { result, requests } = yield* reconcileTopology({
         ...ownedTopology,
-        uploadVersion: syntheticVersionId,
+        uploadVersion,
         receiptExports: { Island: { type: "durable-object", storage: "sqlite" } }
       })
       assertSuccess(
