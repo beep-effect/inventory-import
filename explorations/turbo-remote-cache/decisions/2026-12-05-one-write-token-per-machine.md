@@ -22,8 +22,8 @@ has `dankstation` and `beep-worker`. "I chose; the agent recommended the same."
 Rationale: a result made on any machine is replayed by the others and by a pull request's CI, which is what the
 [request](../CAPTURE.md) asks for, and one machine's token can be revoked or rotated without touching the rest.
 What keeps a machine's result honest is unchanged from
-[the workstation's write token](../../ideal-architecture/DECISIONS.md): strict `envMode`, and `main`'s push
-running the check job's tasks with `--force`. Rejected: one `agents` token shared by every machine, because revoking
+[the workstation's write token](../../ideal-architecture/DECISIONS.md): strict `envMode`, and CI's one
+forced run of the check job's tasks ([the merge group's](../../ci-sharding/decisions/2026-12-05-the-merge-group-forces-and-writes.md), by the ci-plan goal). Rejected: one `agents` token shared by every machine, because revoking
 one machine rotates all of them; DankStation alone writing while the others read, because their results would never
 be shared.
 

@@ -24,6 +24,6 @@ local cache, and prints one line naming the version that differs. `bun run beep 
 
 Rationale: nothing made on another runtime reaches CI, and the machine still gains from the cache. Rejected:
 refusing to run turbo until the toolchain matches, which also stops the local-only work that runs today;
-publishing anyway, which leaves `main`'s forced run as the only guard.
+publishing anyway, which leaves CI's forced run as the only guard.
 
 Reverse: the runner stops comparing the versions and writes whenever the machine's token allows.

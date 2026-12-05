@@ -8,7 +8,7 @@ description: One enrollment per machine through the repository's CLI, a write to
 
 ## Problem
 
-The shared cache works for CI and for one checkout. A pull request reads the team `inventory` on beep-effect's cache Worker, a push to `main` writes it, and DankStation's primary clone writes it from its `.env`. Agents do not work there. They work in linked worktrees, which have no `.env`, and on four machines, three of which hold no token. So an agent's check replays nothing that CI or another agent already ran, and what it runs is run again by its pull request's CI. [Current state](research/01-current-state.md)
+The shared cache works for CI and for one checkout. A pull request reads the team `inventory` on beep-effect's cache Worker, CI's forced run writes it, and DankStation's primary clone writes it from its `.env`. Agents do not work there. They work in linked worktrees, which have no `.env`, and on four machines, three of which hold no token. So an agent's check replays nothing that CI or another agent already ran, and what it runs is run again by its pull request's CI. [Current state](research/01-current-state.md)
 
 ## Appetite
 
@@ -35,10 +35,10 @@ One implementation goal, `turbo-remote-cache`, in two pull requests here and one
 ## No-gos
 
 - The pre-push hook stays as [decided](../ideal-architecture/decisions/2026-12-04-check-footprint-what-the-pre-push-hook-may-replay.md): it reads the machine's local folder and writes nothing.
-- CI's posture does not change: a pull request reads, a push to `main` forces and writes, a fork gets nothing.
+- CI's posture does not change here: a pull request reads, the one forced run writes ([the merge group's](../ci-sharding/decisions/2026-12-05-the-merge-group-forces-and-writes.md), by the ci-plan goal), a fork gets nothing.
 - A bare `bunx turbo` outside the repository's commands gets nothing from the machine's file. The commands are the door.
 - No raw token in any file, on any machine. tom-pc-1-wsl and grok-bot-vm wait for the `op` shim. [Decision](decisions/2026-12-05-the-four-machines-with-1password-first.md)
-- No cache warming job, dashboard or signed artifacts. `main`'s push already writes on every merge.
+- No cache warming job, dashboard or signed artifacts. CI's forced run already writes on every merge.
 
 ## Map
 

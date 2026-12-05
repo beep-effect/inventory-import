@@ -19,7 +19,7 @@ for another, and artifacts expire after 30 days.
 | Who | Reads | Writes | Where its settings come from |
 | --- | --- | --- | --- |
 | A pull request's CI | yes | no | `bun run beep ci shared-cache`, from GitHub's variables and the read token |
-| A push to `main` | yes | yes, every check task forced | the same command, with the write token of the `turbo-cache-write` environment |
+| A push to `main` | yes | yes, every check task forced | the same command, with the write token of the `turbo-cache-write` environment. [ci-plan](../../../goals/ci-plan/SPEC.md) moves this forced run to the merge group |
 | DankStation's primary clone | yes | yes | three lines of its untracked `.env` |
 | A linked worktree, on any machine | no | no | it has no `.env` |
 | Every other machine | no | no | none holds a token for this team |
@@ -83,7 +83,7 @@ function, `resolveTurboCachePlan` (`packages/tooling/library/repo-cli-kit/src/cl
 | `--cache-dir=$HOME/.cache/beep/turbo` whenever none is named | Only DankStation's `~/.zshenv` names it |
 | `CI=true`: the workflow owns the cache, the CLI adds nothing | The same, through `ci shared-cache` |
 | A caller's `--cache=`, `--force` or `--no-cache` wins | Not handled; nothing is injected to conflict with |
-| `cache warm`, `cache probe`, `cache dashboard` | None. `main`'s push warms the cache on every merge |
+| `cache warm`, `cache probe`, `cache dashboard` | None. CI's forced run warms the cache on every merge |
 
 Its per-checkout enrollment is the part that does not fit here: it is the step a worktree would have to repeat.
 Its plan function, its fail-open rule and its shared local folder carry over.

@@ -9,7 +9,7 @@ next: The goal turbo-remote-cache is seeded and being built.
 
 # Turbo's remote cache for every agent, worktree and machine
 
-The shared cache exists: beep-effect's cache Worker serves this repository's team, `inventory`, and three tokens were issued for it ([ci-cache](../../goals/ci-cache/SPEC.md)). A pull request's CI reads it, a push to `main` writes it, and the workstation's primary clone writes it from its untracked `.env`. A linked worktree has no `.env`, so an agent working where the rules send it reads and writes nothing remote. The other T3 Code machines hold no token for this team. [Benjamin's request](CAPTURE.md) asks for both, through a command of the repository's CLI. The [current state](research/01-current-state.md) traces what each checkout and machine has today.
+The shared cache exists: beep-effect's cache Worker serves this repository's team, `inventory`, and three tokens were issued for it ([ci-cache](../../goals/ci-cache/SPEC.md)). A pull request's CI reads it, CI's forced run writes it, and the workstation's primary clone writes it from its untracked `.env`. A linked worktree has no `.env`, so an agent working where the rules send it reads and writes nothing remote. The other T3 Code machines hold no token for this team. [Benjamin's request](CAPTURE.md) asks for both, through a command of the repository's CLI. The [current state](research/01-current-state.md) traces what each checkout and machine has today.
 
 ## Decisions and goal
 
