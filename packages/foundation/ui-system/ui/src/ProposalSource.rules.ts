@@ -40,7 +40,11 @@ export const sourceAndConfidence = (fix: Attributed): string => {
 
 /**
  * The lead of a Why answer. A suggestion with no confidence recorded says none: the sentence never states a
- * confidence its source did not give (Benjamin, 2026-11-26).
+ * confidence its source did not give.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-26-missing-proposal-confidence
  *
  * @category formatting
  */

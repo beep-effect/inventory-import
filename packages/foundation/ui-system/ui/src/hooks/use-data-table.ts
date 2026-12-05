@@ -1,9 +1,7 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
- * The table's page, order, search and filters live in the address (`urlState`) or in atoms of this table's own, and a
- * typed filter waits for a pause in an atom's timer. The rule this file protects: a change reads the state as it is
- * now (the registry), never as the last draw saw it, so two changes in one tick both land and the address after a
- * sort, a filter or a page is what it was when this was React state.
+ * Connects the table’s pagination, sorting, search and filters to its local atoms or shareable address. Typed
+ * filters wait for a pause before writing. Each update reads the current registry state so consecutive changes
+ * in the same tick are preserved.
  *
  * @packageDocumentation
  */
@@ -34,12 +32,9 @@ import type {
 import { functionalUpdate, useTable } from "@tanstack/react-table"
 import * as React from "react"
 
-// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
-// Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
 import { stringify } from "@inventory/ui/Json.rules"
-// Local change: the kit's address is read by kind, its atoms apart from its browser calls (goals/ui-grammar, step 8).
 import { location } from "@inventory/ui/Route.atoms"
 import type { DataTableConfig, DataTableConfigInput } from "@inventory/ui/components/data-table/data-table-config"
 import {

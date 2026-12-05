@@ -1,5 +1,5 @@
 /**
- * The theme, as atoms: what the person chose (kept in localStorage under "theme", as the script in index.html reads it
+ * The theme, as atoms: what the person chose (kept in localStorage under "theme", as the page reads it
  * before the first paint), whether the device is set to dark, and the theme that follows from the two. The rule this
  * file protects: the class on <html> and the browser's bar colour are written by the atom that derives the theme,
  * mounted once at the root, never from a render.
@@ -34,7 +34,7 @@ export type Resolved = Exclude<Theme, "System">
 
 const storageKey = "theme"
 const media = () => window.matchMedia("(prefers-color-scheme: dark)")
-// --background of each theme in index.css, for the browser's own bar on a phone. Constants on purpose: reading it with
+// The background color of each theme, for the browser's own bar on a phone. Constants on purpose: reading it with
 // getComputedStyle here forces a style pass inside the first render and made that task 70 ms longer (Lighthouse TBT).
 const pageColour = { Light: "#ffffff", Dark: "#09090b" } as const
 
@@ -50,8 +50,8 @@ const StoredTheme = S.Union([Theme, EarlierTheme])
 const readStored = S.decodeUnknownResult(StoredTheme)
 
 /**
- * What the person chose, kept in localStorage as the bare word. Not `Atom.kvs`: it stores JSON (`"dark"` in quotes),
- * which the pre-paint script (`public/theme-init.js`) does not read, and every choice already stored would be lost.
+ * Stores the person's theme choice in localStorage as a bare word. The script that selects the theme before
+ * first paint reads that same format. JSON encoding would put quotes around the word and hide existing choices.
  * The browser's storage may refuse (a private window, blocked site data, a full disk): a refused read is light, and a
  * refused write lasts until reload.
  *

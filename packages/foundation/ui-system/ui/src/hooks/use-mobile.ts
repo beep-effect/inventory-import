@@ -1,5 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
+ * A shared media query reports the phone-width breakpoint on the first read and follows viewport changes.
  *
  * @packageDocumentation
  */

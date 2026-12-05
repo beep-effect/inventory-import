@@ -1,6 +1,5 @@
 /**
- * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29); no longer as its
- * registry has it.
+ * Evaluates column filters against row values and builds filtered and faceted row models for the table.
  *
  * @packageDocumentation
  */
@@ -27,7 +26,6 @@ import type {
 } from "@tanstack/react-table"
 import { constructFilterFn, constructRow, makeObjectMap, tableMemo } from "@tanstack/react-table"
 
-// Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
 import { stringify } from "@inventory/ui/Json.rules"
 import type {
   ColumnFilterItem,

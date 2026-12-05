@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
+ * Connects the carousel viewport, slides and navigation buttons to one Embla instance. The buttons follow its
+ * current scroll position and disable when there is no previous or next slide.
  *
  * @packageDocumentation
  */

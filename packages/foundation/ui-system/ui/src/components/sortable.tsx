@@ -1,16 +1,10 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * A sortable list tracks its active drag and supplies each item with the current drag listeners.
  *
  * @packageDocumentation
  */
 
 "use client"
-
-// Local changes: five places pass an optional prop only when it has a value, which this repo's exact optional
-// property types require (`prop={undefined}` is not the same as leaving the prop out). Behaviour is unchanged.
-// The item being dragged is an atom of each `Sortable` on screen; what a draw of `Sortable` and of an item hands to
-// their parts (the items, dnd-kit's listeners for this draw) stays in React context, read with `useContext`, the one
-// hook left here (goals/atoms PLAN, "The kit on atoms").
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"

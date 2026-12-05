@@ -1,7 +1,6 @@
 /**
- * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29): the boolean
- * words are `HashSet`s and the object URLs a table made a `MutableHashSet` for each table; `Option` and `Effect` stand
- * for upstream's `try` statements, as marked below.
+ * Parses grid cell values, prepares clipboard data and adapts caller-supplied actions. Each table tracks the
+ * object URLs it creates so it can revoke them when they are released.
  *
  * @packageDocumentation
  */

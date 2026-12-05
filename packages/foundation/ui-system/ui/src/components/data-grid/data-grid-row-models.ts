@@ -1,7 +1,6 @@
 /**
- * Local change: its native Set moved to Effect's collections (collections:check, 2026-11-29): the compare functions
- * that sort alphanumerically are a `HashSet` (a function is hashed by reference), and the changed rows a re-sort moves
- * a `MutableHashSet`.
+ * Builds sorted grid row models and tracks the rows affected by re-sorting. Alphanumeric comparators are
+ * identified by function reference.
  *
  * @packageDocumentation
  */

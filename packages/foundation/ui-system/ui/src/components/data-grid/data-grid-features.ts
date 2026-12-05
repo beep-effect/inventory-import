@@ -1,11 +1,6 @@
 /**
- * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29). A map or set a
- * function fills is a `MutableHashMap` or `MutableHashSet`; the search matches and the presence of one row, which a row
- * is handed, are a `HashSet` and a `HashMap`. Each set of one cell's listeners is marked by reference
- * (`Eq.byReferenceUnsafe`) where it is made, as it is itself a member of the set of those to notify, and Effect's sets
- * compare an unmarked object by its fields. The cell values a search reads are remembered by identity, a primitive in a
- * `MutableHashMap` and an object in a `WeakMap`, as upstream's `Map` did. Effects and `Result` stand for upstream's
- * `try` statements, as marked below.
+ * Implements grid navigation, editing, clipboard operations and search. Cell listeners use reference identity so
+ * independent subscriptions remain distinct. Search caches primitive values by value and object values by identity.
  *
  * @packageDocumentation
  */

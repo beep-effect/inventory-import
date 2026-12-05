@@ -1,10 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * The search box is drawn only while the search is open, so what upstream's two effects did when it opened and closed
- * is done by ref callbacks on the box itself, each the same function across draws: the input's (`searchBox`, one per
- * search on screen) focuses it as it appears and, as it goes, forgets the composition and that anything was typed; the
- * box's (`escapeRefs`, one per table) holds the document's Escape listener while the box is there. Whether
- * something was typed is an atom of the instance; the pause before a search is `oneTimer` (batch 1).
+ * Focuses the grid search input when opened and debounces typed text before searching. Closing the box clears
+ * composition state and releases the Escape listener.
  *
  * @packageDocumentation
  */

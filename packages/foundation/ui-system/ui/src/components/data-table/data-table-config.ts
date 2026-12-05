@@ -1,6 +1,6 @@
 /**
- * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29); no longer as its
- * registry has it. Local change: the config key is read back with a schema, not `JSON.parse` (globalJson, 2026-11-30).
+ * Builds a table configuration from its columns and query options. It associates column IDs with parsers and
+ * reports configuration IDs that do not match a column.
  *
  * @packageDocumentation
  */
@@ -19,7 +19,6 @@ import type { ColumnDef, RowData } from "@tanstack/react-table"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-// Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
 import { stringify } from "@inventory/ui/Json.rules"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import {

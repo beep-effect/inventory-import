@@ -1,9 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * Its native Map moved to Effect's collections (collections:check, 2026-11-29): the badge widths are a `MutableHashMap`,
- * which keeps the order of insertion as upstream's least recently used eviction needs.
- * `useBadgeOverflow` keeps its name and its answer, without the memo: both of its callers hand it a new list and a new
- * `getLabel` in each draw, so the memo never kept anything, and each badge's width is cached below by its label.
+ * Computes how many badges fit in the available width. Label widths are cached by text and the least recently
+ * used measurements are evicted when the cache fills.
  *
  * @packageDocumentation
  */

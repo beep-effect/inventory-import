@@ -1,5 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Renders the table toolbar with controls for the available columns and the active filters.
  *
  * @packageDocumentation
  */

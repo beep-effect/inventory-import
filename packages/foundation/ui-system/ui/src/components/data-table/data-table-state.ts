@@ -1,20 +1,11 @@
 /**
- * The query parsers and table state used for local controls and shareable table addresses.
+ * Keeps table state in per-table atoms or in the address when URL keys are supplied. Refreshing, sharing a link
+ * or going back restores the page, order and filters from the query string.
  *
  * **Details**
  *
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
- * Replaces the part of nuqs the Dice UI data table used. Not part of the upstream component.
- * The parsers keep nuqs's names and shapes, so data-table-config.ts and data-table-parsers.ts only change their
- * import line, and `config.parse(search)` still reads a query string for a server that wants one. The table state
- * lives in an atom of the table's own by default. Given `urlKeys` it lives in the address instead, as it does
- * upstream, through the app's own router (`@inventory/ui/Route.atoms` and `Route.browser`; local change: the router
- * was one file before goals/ui-grammar, step 8): a refresh, a copied link or the back button then land on the same
- * page, order and filters, and a server-side table can read its query from the same address.
- *
- * The rule this file protects: a value worked out from the state keeps its identity while what it was worked out from
- * does (the table compares its state by identity, and a new array for an unchanged sort would read as a change), and
- * a handler reads the state as it is now, not as the last draw saw it, so two changes in one tick both land.
+ * Derived values retain their identity while their inputs are unchanged. Handlers read current state so two
+ * changes during the same tick are both applied.
  *
  * @packageDocumentation
  */
@@ -36,9 +27,7 @@ import * as React from "react"
 
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
-// Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
 import { stringify } from "@inventory/ui/Json.rules"
-// Local change: the kit's address is read by kind, its atoms apart from its browser calls (goals/ui-grammar, step 8).
 import { location } from "@inventory/ui/Route.atoms"
 import { navigate } from "@inventory/ui/Route.browser"
 
