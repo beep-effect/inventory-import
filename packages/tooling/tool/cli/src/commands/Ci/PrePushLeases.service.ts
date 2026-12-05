@@ -1,6 +1,6 @@
 /**
- * The pre-push hook's leases: one folder on disk per run of the hook for its checkouts, its draft baseline and its
- * steps' TMPDIR, and one ref for the main it fetched, both named for the process that owns them. Each start of the
+ * The pre-push hook's leases: one folder on disk per run of the hook for its checkouts, its draft baseline and a
+ * temporary folder, and one ref for the main it fetched, both named for the process that owns them. Each start of the
  * hook removes the leases whose owner is proved gone; `ci leftovers` lists every leftover and, asked to, removes the
  * hook's old unmarked folders and refs that may go.
  *
