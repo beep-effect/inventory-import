@@ -121,9 +121,9 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   threshold, how an ambiguous value is read, what a second load does to a changed record: each is his, not a default,
   even one that only holds rows back.
 - **Finished work becomes a pull request, without being asked** (Benjamin, 2026-11-26). Work is done on a branch,
-  never on `main`. Check `git remote get-url --push origin` before the first push. Use the
-  [command for that remote](docs/publication.md#first-push-from-a-fresh-https-clone) so the publication gate checks the branch.
-  A fresh GitHub HTTPS clone uses the `gh` credential helper on its first push. Then open a pull request into
+  never on `main`. Agents publish their current feature branch with `bun run beep push`. The
+  [publication guide](docs/publication.md#push-a-feature-branch) covers credentials and the pre-push check.
+  Then open a pull request into
   `main` with `bun run beep pr open --title <title> --body-file <md>`: a title in the
   commit style, and a body that says what changed, what was checked and what was not. It ends the body with a
   provenance footer naming the session that owns the pull request. A branch that already has a pull request is

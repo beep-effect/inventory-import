@@ -191,6 +191,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep patches` | The repository's patches to its dependencies |
 | `bun run beep pr` | Pull requests with a provenance footer naming the session that owns them |
 | `bun run beep purge` | Remove ignored dist and dist-ssr builds, Turbo caches, installed node_modules, documentation models, generated workspace tests and the taxonomy app’s generated data. Keeps local databases, environment files outside build outputs, and bun.lock. Pass --lock to remove bun.lock too. Run bun install to restore dependencies. |
+| `bun run beep push` | Push the current feature branch to origin under the same name, set upstream, and verify its remote commit. |
 | `bun run beep quality` | What a package's strictness is measured against |
 | `bun run beep release` | Releases: cut one, and check the tag a production deploy starts from |
 | `bun run beep schema-idioms` | The generated effect/Schema index and advisory schema field hints: `index` summarizes the index of installed Effect schemas, `index --write` regenerates it, and `index --check` checks for drift. `lookup <topic>` prints a slice (string, number, bigint, date, other, collections, constructors, getters). `hint <file>` gives advisory hints for TypeScript schema fields whose names suggest a richer value |

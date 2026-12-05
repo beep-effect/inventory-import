@@ -353,6 +353,13 @@ const groups = {
         ({ purgeCommand }) => alone(purgeCommand)(call)
       )
     ),
+  push: (call: Call) =>
+    withRepo(
+      Effect.flatMap(
+        Effect.promise(() => import("./commands/Pr/Push.command.ts")),
+        ({ pushCommand }) => alone(pushCommand)(call)
+      )
+    ),
   quality: (call: Call) =>
     withRepo(
       Effect.flatMap(
