@@ -44,7 +44,7 @@
   "scripts": {
     "doc-annotation-leads:check": "beep-cli laws doc-annotation-leads --local",
     "doc-categories:check": "beep-cli laws doc-categories --local",
-    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "check": "tsrs -p tsconfig.test.json",
     "doc-blocks:check": "beep-cli laws doc-blocks --local",
     "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
     "doc-layout:check": "beep-cli laws doc-layout --local",

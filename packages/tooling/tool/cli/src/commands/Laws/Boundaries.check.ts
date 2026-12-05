@@ -57,6 +57,14 @@
  * `apps/inventory/test/server/` and all of `apps/model/`), and its browser code, the rest of it, imports only a
  * driver's browser half too.
  *
+ * And a package's source leans on nothing of its own tests. A package whose two programs have the same options
+ * type-checks its source and its tests in one program, so the source alone is never compiled; what that program proved
+ * is held here instead. A file under `src` imports nothing and references nothing (`/// <reference path>`) in its
+ * package's `test` folder. A file under `test` declares no global and no module by name (`declare global`, `declare
+ * module "x"`), which the source would see too. A test may declare a module pattern (`declare module "*?raw"`), and an
+ * import of the source that only such a pattern types is refused unless the source declares a pattern for it as well.
+ * Declarations are read from the syntax tree, so one written inside a test's fixture text is not one.
+ *
  * Every form of import is read: `import`, `export … from`, `import x = require(…)`, `require(…)` and `import(…)`.
  *
  * @packageDocumentation
@@ -87,6 +95,7 @@ import { objectOf, stringsIn } from "../../Sync.rules.ts"
 import { $I } from "../../internal/identity.ts"
 import { isWrittenExample } from "../Docs/Examples.rules.ts"
 import { Importer, Layer, endingOf, kinds, renamed } from "./Kinds.schema.ts"
+import { answeredBy, readDeclarations } from "./internal/declaresCode.ts"
 import { readImports, readWrittenImports } from "./internal/importsCode.ts"
 import { PatternReading, readPatternKey } from "./internal/patternKeysCode.ts"
 
@@ -206,6 +215,25 @@ export const BoundariesFinding = S.TaggedUnion({
   IntoScratchpad: {
     where: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
     specifier: S.String.pipe(S.annotateKey({ description: "What it imports: the scratchpad's name or a path into it" }))
+  },
+  IntoTests: {
+    where: S.String.pipe(S.annotateKey({ description: "The file under src, from the root" })),
+    specifier: S.String.pipe(
+      S.annotateKey({ description: "The import or reference path that reaches its package's test folder" })
+    )
+  },
+  TestGlobal: {
+    where: S.String.pipe(S.annotateKey({ description: "The file under test that declares a global, from the root" }))
+  },
+  TestAugments: {
+    where: S.String.pipe(S.annotateKey({ description: "The file under test, from the root" })),
+    module: S.String.pipe(S.annotateKey({ description: "The module it declares or augments by name" }))
+  },
+  TestPatternOnly: {
+    where: S.String.pipe(S.annotateKey({ description: "The file under src, from the root" })),
+    specifier: S.String.pipe(S.annotateKey({ description: "What it imports" })),
+    pattern: S.String.pipe(S.annotateKey({ description: "The declare module pattern that alone types it" })),
+    declaredIn: S.String.pipe(S.annotateKey({ description: "The file under test that declares it, from the root" }))
   },
   UnknownFamily: {
     name: S.String.pipe(S.annotateKey({ description: "The workspace whose beep.family the law does not know" })),
@@ -411,6 +439,39 @@ export declare namespace BoundariesFinding {
       readonly specifier: string
     }
   }
+  export type IntoTests = Extract<BoundariesFinding, { readonly _tag: "IntoTests" }>
+  export namespace IntoTests {
+    export interface Encoded {
+      readonly _tag: "IntoTests"
+      readonly where: string
+      readonly specifier: string
+    }
+  }
+  export type TestGlobal = Extract<BoundariesFinding, { readonly _tag: "TestGlobal" }>
+  export namespace TestGlobal {
+    export interface Encoded {
+      readonly _tag: "TestGlobal"
+      readonly where: string
+    }
+  }
+  export type TestAugments = Extract<BoundariesFinding, { readonly _tag: "TestAugments" }>
+  export namespace TestAugments {
+    export interface Encoded {
+      readonly _tag: "TestAugments"
+      readonly where: string
+      readonly module: string
+    }
+  }
+  export type TestPatternOnly = Extract<BoundariesFinding, { readonly _tag: "TestPatternOnly" }>
+  export namespace TestPatternOnly {
+    export interface Encoded {
+      readonly _tag: "TestPatternOnly"
+      readonly where: string
+      readonly specifier: string
+      readonly pattern: string
+      readonly declaredIn: string
+    }
+  }
   export type UnknownFamily = Extract<BoundariesFinding, { readonly _tag: "UnknownFamily" }>
   export namespace UnknownFamily {
     export interface Encoded {
@@ -453,6 +514,10 @@ export declare namespace BoundariesFinding {
     | NotAKindPattern.Encoded
     | DeclaresScratchpad.Encoded
     | IntoScratchpad.Encoded
+    | IntoTests.Encoded
+    | TestGlobal.Encoded
+    | TestAugments.Encoded
+    | TestPatternOnly.Encoded
     | UnknownFamily.Encoded
     | UnknownLayer.Encoded
 }
@@ -460,6 +525,10 @@ export declare namespace BoundariesFinding {
 /** The app's server side, as a refusal names it: where it may import a host (`hostAppPlaces`). */
 const serverSide =
   "its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and anywhere in apps/model/"
+
+/** The decision the four rules of a package's tests answer to, as a refusal names it. */
+const srcAloneDecision =
+  "explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-src-only-type-check.md"
 
 const importerName = (from: Importer): string => (from === "app" ? "the app" : `a ${from} package`)
 
@@ -534,6 +603,22 @@ export const boundariesSentence: (finding: BoundariesFinding) => Line = Boundari
   IntoScratchpad: ({ where, specifier }) =>
     err(
       `  ${where} imports "${specifier}": nothing imports from the scratchpad. An experiment's code graduates into a package first`
+    ),
+  IntoTests: ({ where, specifier }) =>
+    err(
+      `  ${where} reaches "${specifier}", in its package's test folder: a package's source never leans on its tests, since one program type-checks the two together (${srcAloneDecision})`
+    ),
+  TestGlobal: ({ where }) =>
+    err(
+      `  ${where} declares a global (a declare global block, or a file with no import or export, whose declarations are all global): the source is type-checked in one program with its tests and would see it too (${srcAloneDecision}). Declare it in src if the source may use it, or give the tests a module that exports it`
+    ),
+  TestAugments: ({ where, module }) =>
+    err(
+      `  ${where} declares the module "${module}": the source is type-checked in one program with its tests and would see the declaration too (${srcAloneDecision}). Declare it in src if the source may use it`
+    ),
+  TestPatternOnly: ({ where, specifier, pattern, declaredIn }) =>
+    err(
+      `  ${where} imports "${specifier}", which only ${declaredIn}'s declare module "${pattern}" types: the source is type-checked in one program with its tests (${srcAloneDecision}). Declare "${pattern}" in src as well`
     ),
   UnknownFamily: ({ name, word, accepted }) =>
     err(
@@ -1516,6 +1601,60 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
             exports: { ...workspace.manifest.exports }
           })
       })
+      // What the source and the tests declare for the whole program: one program type-checks the two together, so a
+      // test declares no global and no module by name, and a pattern only a test declares types no import of src.
+      const testDir = repo.join(workspace.dir, "test")
+      const intoTests: {
+        (path: string): (from: string) => boolean
+        (from: string, path: string): boolean
+      } = dual(2, (from: string, path: string): boolean => {
+        const reached = repo.resolve(repo.dirname(from), path)
+        return reached === testDir || Str.startsWith(`${testDir}/`)(reached)
+      })
+      const declaredBy = (files: ReadonlyArray<string>) =>
+        Effect.forEach(
+          files,
+          (file) =>
+            Effect.map(repo.text(file), (text) => ({
+              file,
+              where: repo.relative(file, repo.root),
+              declarations: readDeclarations({ file, source: text })
+            })),
+          { concurrency: 1 }
+        )
+      const srcDeclared = yield* declaredBy(inSrc)
+      const testDeclared = yield* declaredBy(inTest)
+      const srcPatterns = A.flatMap(srcDeclared, ({ declarations }) => declarations.modules)
+      const testPatterns = A.flatMap(testDeclared, ({ where, declarations }) =>
+        A.map(A.filter(declarations.modules, Str.includes("*")), (pattern) => ({ pattern, declaredIn: where }))
+      )
+      const fromTestDeclarations = A.flatMap(testDeclared, ({ where, declarations }) =>
+        A.appendAll(
+          declarations.global ? A.of(BoundariesFinding.cases.TestGlobal.make({ where })) : A.empty<BoundariesFinding>(),
+          A.map(A.filter(declarations.modules, P.not(Str.includes("*"))), (module) =>
+            BoundariesFinding.cases.TestAugments.make({ where, module })
+          )
+        )
+      )
+      const fromReferences = A.flatMap(srcDeclared, ({ file, where, declarations }) =>
+        A.map(
+          A.filter(declarations.references, (path) => intoTests(file, path)),
+          (specifier) => BoundariesFinding.cases.IntoTests.make({ where, specifier })
+        )
+      )
+      // An import of src that only a test's `declare module` pattern types, unless src declares a pattern for it too.
+      const patternOnly: {
+        (specifier: string): (where: string) => ReadonlyArray<BoundariesFinding>
+        (where: string, specifier: string): ReadonlyArray<BoundariesFinding>
+      } = dual(2, (where: string, specifier: string): ReadonlyArray<BoundariesFinding> =>
+        A.some(srcPatterns, (pattern) => answeredBy(specifier, pattern))
+          ? A.empty<BoundariesFinding>()
+          : A.map(
+              A.filter(testPatterns, ({ pattern }) => answeredBy(specifier, pattern)),
+              ({ pattern, declaredIn }) =>
+                BoundariesFinding.cases.TestPatternOnly.make({ where, specifier, pattern, declaredIn })
+            )
+      )
       const fromFiles = yield* Effect.forEach(
         A.appendAll(
           A.map(inSrc, (file) => ({ file, code: true })),
@@ -1546,8 +1685,11 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
                 const reached = O.flatMap(relativePathOf(specifier), (path) =>
                   ownerOf(repo.resolve(repo.dirname(file), path))
                 )
-                return O.isSome(reached) && reached.value !== workspace.dir
-                  ? O.some(BoundariesFinding.cases.OutOfPackage.make({ where, specifier }))
+                if (O.isSome(reached) && reached.value !== workspace.dir) {
+                  return O.some(BoundariesFinding.cases.OutOfPackage.make({ where, specifier }))
+                }
+                return code && O.exists(relativePathOf(specifier), (path) => intoTests(file, path))
+                  ? O.some(BoundariesFinding.cases.IntoTests.make({ where, specifier }))
                   : O.none()
               }
               const globbed = A.map(
@@ -1606,7 +1748,8 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
                 globbed,
                 A.flatMap(readWrittenImports({ file, source: text }), ({ specifier, typeOnly, reexport }) => {
                   const handedOn = reexport ? tableReexport({ file, specifier, where }) : A.empty<BoundariesFinding>()
-                  return A.appendAll(handedOn, ofImport({ specifier, typeOnly }))
+                  const onlyByTests = code ? patternOnly(where, specifier) : A.empty<BoundariesFinding>()
+                  return A.flatten([handedOn, onlyByTests, ofImport({ specifier, typeOnly })])
                 })
               )
             })
@@ -1617,6 +1760,8 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
         fromKind,
         fromManifest,
         fromExports,
+        fromTestDeclarations,
+        fromReferences,
         A.flatten(fromFiles),
         A.flatten(fromBeside),
         fromImportsMap

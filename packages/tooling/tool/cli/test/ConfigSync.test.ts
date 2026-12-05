@@ -4,11 +4,12 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { syncSentence } from "../src/Sync.schema.ts"
-import { configSync } from "../src/commands/ConfigSync/ConfigSync.task.ts"
+import { configSync, coveredBy } from "../src/commands/ConfigSync/ConfigSync.task.ts"
 import { cycle, lines } from "./support/sync.ts"
 import { json } from "./support/tree.ts"
 
@@ -577,6 +578,46 @@ describe("config-sync", () => {
       expect(result.files).toEqual({
         ".oxfmtrc.json": lines(["{", '  "ignorePatterns": ["**/dist/**"]', "}"])
       })
+    })
+  )
+
+  it("counts a main project as covered only by a test project with the same options that includes its folders", () => {
+    const main = { extends: "../../tsconfig.base.json", include: ["src"], compilerOptions: { types: ["node"] } }
+    const test = { extends: "../../tsconfig.base.json", include: ["src", "test"], compilerOptions: { types: ["node"] } }
+    expect(coveredBy(main, test)).toBe(true)
+    expect(coveredBy(test)(main)).toBe(true)
+    expect(coveredBy({ ...main, compilerOptions: { types: [] } }, test)).toBe(false)
+    expect(coveredBy({ ...main, include: ["src", "scripts"] }, test)).toBe(false)
+    expect(coveredBy(main, { ...test, exclude: ["test/fixtures"] })).toBe(false)
+    expect(coveredBy({}, {})).toBe(false)
+  })
+
+  it.effect(
+    "asks no program of a main project its test project holds with the same options, and asks one where they differ",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const project = (config: { readonly include: ReadonlyArray<string>; readonly types: ReadonlyArray<string> }) =>
+        json({ extends: "../../tsconfig.base.json", include: config.include, compilerOptions: { types: config.types } })
+      const result = yield* run(
+        {
+          "package.json": json({ name: "root", workspaces: ["packages/*"] }),
+          "packages/one/package.json": json({
+            name: "@x/one",
+            scripts: { ...scripts, check: "tsrs -p tsconfig.test.json" }
+          }),
+          "packages/one/tsconfig.json": project({ include: ["src"], types: ["node"] }),
+          "packages/one/tsconfig.test.json": project({ include: ["src", "test"], types: ["node"] }),
+          "packages/two/package.json": json({
+            name: "@x/two",
+            scripts: { ...scripts, check: "tsrs -p tsconfig.test.json" }
+          }),
+          "packages/two/tsconfig.json": project({ include: ["src"], types: [] }),
+          "packages/two/tsconfig.test.json": project({ include: ["src", "test"], types: ["node"] })
+        },
+        { files: ["packages/two/package.json"] }
+      )
+      expect(A.filter(result.before, Str.includes("packages/"))).toEqual([
+        "err:   packages/two/package.json:4  the `check` script, from the package's projects and ceiling file: found without tsrs -p tsconfig.json, expected with tsrs -p tsconfig.json"
+      ])
     })
   )
 

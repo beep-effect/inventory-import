@@ -18,7 +18,7 @@
     "./Hooks": "./src/BetterAuth.hook.ts"
   },
   "scripts": {
-    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "check": "tsrs -p tsconfig.test.json",
     "doc-annotation-leads:check": "beep-cli laws doc-annotation-leads --local",
     "doc-blocks:check": "beep-cli laws doc-blocks --local",
     "doc-categories:check": "beep-cli laws doc-categories --local",

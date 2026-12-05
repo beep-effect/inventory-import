@@ -1,15 +1,15 @@
 ---
 type: History
-title: The heavy tasks, two parts of three
-description: The catalog host's nine slow files moved to test:slow where its sibling hosts keep theirs, the app's build found to type-check with a compiler the check does not run, and the src-only type check prepared for Benjamin's answer.
+title: The heavy tasks
+description: The catalog host's nine slow files moved to test:slow where its sibling hosts keep theirs, the app's build found to type-check with a compiler the check does not run, and thirty packages type-checked in one program with a law for what the source's own program proved.
 date: 2026-12-05
 ---
 
-# The heavy tasks, two parts of three
+# The heavy tasks
 
-Step 10 has three parts. Two are here. The third, the src-only type check, waits on
-[Benjamin's open decision](../../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-src-only-type-check.md);
-what it would touch is listed below, so it can be built once he answers. Nothing here was run: a baseline was
+Step 10 has three parts, all here. The third, the src-only type check, was built after Benjamin answered
+[its decision](../../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-src-only-type-check.md)
+on 2026-12-05: one program where the options are the same, with a law. Nothing here was run: a baseline was
 being measured on the workstation, so every claim below comes from the files and from `turbo run ... --dry=json`,
 which starts no task. CI is the check.
 
@@ -83,15 +83,15 @@ app's `lint` is plain `oxlint`, with no `--type-aware` or `--type-check`.
 The build's memory was already bounded the day before ([the app's build compiler](2026-12-04-the-app-build-compiler.md)).
 Dropping either compiler would check less, which only Benjamin can decide (see below).
 
-## Prepared: the src-only type check
+## The src-only type check
 
 Counted from the tsconfig files at this branch's base, `extends` and options compared as written: 39 workspaces
 have a `tsconfig.test.json` beside their `tsconfig.json`. In **30** the two have identical compiler options and the
 first's files (`src`) are all in the second's (`src`, `test`). The audit said 28 of 40; the difference is not
 explained here (the packages added since the audit was read would account for it, not checked).
 
-The 30, each with `check` = `tsrs -p tsconfig.json && tsrs -p tsconfig.test.json` (the ontology runs the two the
-other way round):
+The 30, whose `check` was `tsrs -p tsconfig.json && tsrs -p tsconfig.test.json` (the ontology ran the two the other
+way round):
 
 - Contexts: `@inventory/access-contract`, `@inventory/access-domain`, `@inventory/access-host`,
   `@inventory/agent-briefings-host`, `@inventory/catalog-contract`, `@inventory/catalog-domain`,
@@ -106,25 +106,47 @@ The nine whose options differ keep both programs whatever is chosen: `@inventory
 `@beep/test-throw`, `@inventory/form`, `@inventory/review`: their test program adds Node or Worker types the source
 must not see.
 
-What the change would touch, if he chooses one program:
+What changed:
 
-1. The 30 `package.json` files: `check` becomes `tsrs -p tsconfig.test.json`. `tsconfig.json` stays: editors, the
+1. The 30 `package.json` files: `check` is `tsrs -p tsconfig.test.json`. `tsconfig.json` stays: editors, the
    documentation extractor and the other tools read it.
-2. `create-package` (`CreatePackage.data.ts`): the `check` it writes for a family whose two configs match. Its
-   parity test compares script names, not their text, so it needs no exception.
-3. The law. The boundaries law (`Boundaries.check.ts`) already reads every import specifier under each package's
-   `src` and `test`; a source specifier that resolves into the package's own `test/` is refused there. It is not
-   enough alone: two of the 30 declare ambient modules under `test/` (`packages/catalog/domain/test/raw.d.ts` and
-   `packages/infra/test/raw.d.ts`, each `declare module "*?raw"`). In one program, a source file could import
-   `"x?raw"` and type-check by that test-only declaration with no import of `test/` at all. So the law also refuses
-   a `/// <reference>` into `test/`, and a `declare module` or `declare global` in a test file of these packages
-   (or a source specifier only such a declaration answers). Read with `grep`: no source file of the 30 imports
+2. Config-sync, which wants every project of a package in its `check`, now counts `tsconfig.json` as held by
+   `tsconfig.test.json` when `coveredBy` says so (`ConfigSync.task.ts`): the same keys but `include`, `files`,
+   `exclude` and `references`, compared with Effect's structural equality; every folder the first includes is in the
+   second's `include`; and neither names files, exclusions or references. Where the options differ it still asks for
+   both. The census above used the same rule, and all 30 pass it (read again after the edit).
+3. `create-package` writes `tsrs -p tsconfig.test.json` for a package that runs on Node (its two configs are the same
+   but `include`) and both for a browser or screens package. `vendor sync` writes the single program too: the three
+   vendored packages are among the 30. The parity test compares script names, not their text.
+4. The law, in `laws boundaries` (`Boundaries.check.ts`), over every workspace, read from the syntax tree by a new
+   reader (`internal/declaresCode.ts`), so a declaration inside a test's fixture text is not one:
+   - a file under `src` whose import, or `/// <reference path>`, reaches its package's `test` folder (`IntoTests`);
+   - a file under `test` with a `declare global`, or with no `import` or `export` at all (`TestGlobal`), or with a
+     `declare module` by name, an ambient module or an augmentation (`TestAugments`): in one program the source would
+     see it;
+   - an import under `src` that only a test's `declare module` pattern types, unless the source declares a pattern
+     for it too (`TestPatternOnly`). Two of the 30 declare `*?raw` under `test/`
+     (`packages/catalog/domain/test/raw.d.ts`, `packages/infra/test/raw.d.ts`), so without this rule a source file
+     could import `"x?raw"` and type-check by the tests' declaration with no import of `test/` at all. Read with `grep` before the change: no source file of the 30 imports
    from `test/` or references it. The ontology's source imports `?raw` files, answered by its own
    `src/raw.d.ts`, not by a test's. Two test files of the CLI (`Shapes.test.ts`, `ShapeRules.test.ts`) hold
    `declare module` and `declare global` as text inside fixtures, so the law reads declarations from the parsed
    file, not by matching lines.
-4. `docs/laws.md` or the boundaries law's doc block, for the new rule, and `TurboCache.test.ts` only if a task's
-   inputs change (they do not: `check` keeps its inputs).
+5. The boundaries law's doc block and `docs/standards/new-packages.md` say so. `TurboCache.test.ts` is unchanged: no
+   task's inputs changed (`check` keeps `$TURBO_DEFAULT$`, so `tsconfig.json` is still in its hash).
 
-What it would save, from the audit: 30 of 76 type-check programs, each about 2,900 files loaded and 0.5 GiB at its
+Held by tests, which CI runs: `Boundaries.test.ts` (each of the three rules, a fixture's text not read as a
+declaration, a pattern the source declares too passing) and `ConfigSync.test.ts` (`coveredBy` both ways, and a package
+with one program passing while one whose options differ is asked for `tsrs -p tsconfig.json`).
+
+A test file with no `import` or `export` is a script, and everything it declares is global in the program: the law
+counts that as a `declare global` (a script whose only statements are `declare module "x"` blocks, as the two
+`raw.d.ts` files are, declares nothing global). No test file of the repository is such a script today (read with
+`grep`, not run).
+
+What the law does not hold, which the source's own program did: a test's declaration the source reaches through a
+type the law does not read as a declaration, such as a `declare namespace` merged into a module the source also
+declares. None exists today; the law reads what each file writes, not what the checker merges.
+
+What it saves, from the audit: 30 of 76 type-check programs, each about 2,900 files loaded and 0.5 GiB at its
 peak (one program measured). Not measured here.

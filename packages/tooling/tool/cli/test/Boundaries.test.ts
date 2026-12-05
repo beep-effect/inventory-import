@@ -8,6 +8,7 @@ import * as R from "effect/Record"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { boundaries, boundariesSentence, resolveExport } from "../src/commands/Laws/Boundaries.check.ts"
+import { answeredBy, readDeclarations } from "../src/commands/Laws/internal/declaresCode.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 type PkgOptions = { readonly dependencies?: Record<string, string> }
@@ -1094,6 +1095,112 @@ describe("laws boundaries", () => {
       expect(printed(report)).toEqual(["out: check-boundaries OK  3 workspaces"])
     })
   )
+
+  // One program type-checks a package's source with its tests, so the source alone is held by these rules.
+  describe("a package's source and its tests", () => {
+    const decision = "explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-src-only-type-check.md"
+
+    it("answers a specifier by the same name, or by a pattern with one star", () => {
+      expect(answeredBy("./a.ttl?raw", "*?raw")).toBe(true)
+      expect(answeredBy("*?raw")("./a.ttl")).toBe(false)
+      expect(answeredBy("effect/Schema", "effect/Schema")).toBe(true)
+      expect(answeredBy("?raw", "a*?raw")).toBe(false)
+    })
+
+    it("reads declarations and references from the tree, not from text inside a string", () => {
+      expect(
+        readDeclarations({
+          file: "a.ts",
+          source:
+            '/// <reference path="../test/globals.d.ts" />\ndeclare global {\n  interface Window { readonly mark: string }\n}\ndeclare module "*?raw" {\n  const text: string\n  export default text\n}\nexport const fixture = `declare module "x" {}`\n'
+        })
+      ).toStrictEqual({ modules: ["*?raw"], global: true, references: ["../test/globals.d.ts"] })
+    })
+
+    it.effect(
+      "refuses a source file that imports or references its package's tests, and lets a test import the source",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(
+          {
+            ...base,
+            "packages/kernel/src/a.ts": 'import { b } from "../test/support/b.ts"\nexport { b }\n',
+            "packages/kernel/src/c.ts": '/// <reference path="../test/globals.d.ts" />\nexport const c = 1\n',
+            "packages/kernel/test/support/b.ts": "export const b = 1\n",
+            "packages/kernel/test/globals.d.ts": "export {}\n",
+            "packages/kernel/test/a.test.ts": 'import { b } from "../src/a.ts"\nexport { b }\n'
+          },
+          Effect.map(boundaries(), render(boundariesSentence))
+        )
+        expect(printed(report)).toEqual([
+          "err: check-boundaries FAIL",
+          `err:   packages/kernel/src/c.ts reaches "../test/globals.d.ts", in its package's test folder: a package's source never leans on its tests, since one program type-checks the two together (${decision})`,
+          `err:   packages/kernel/src/a.ts reaches "../test/support/b.ts", in its package's test folder: a package's source never leans on its tests, since one program type-checks the two together (${decision})`
+        ])
+      })
+    )
+
+    it.effect(
+      "refuses a global and a module by name declared under test, and reads none in a fixture's text",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(
+          {
+            ...base,
+            "packages/kernel/test/declares.d.ts":
+              'declare global {\n  interface Window { readonly mark: string }\n}\ndeclare module "effect/Schema" {\n  interface Annotations { readonly mark?: string }\n}\nexport {}\n',
+            "packages/kernel/test/fixture.test.ts":
+              "export const text = `declare global { interface Window { x: 1 } }`\n"
+          },
+          Effect.map(boundaries(), render(boundariesSentence))
+        )
+        expect(printed(report)).toEqual([
+          "err: check-boundaries FAIL",
+          `err:   packages/kernel/test/declares.d.ts declares a global (a declare global block, or a file with no import or export, whose declarations are all global): the source is type-checked in one program with its tests and would see it too (${decision}). Declare it in src if the source may use it, or give the tests a module that exports it`,
+          `err:   packages/kernel/test/declares.d.ts declares the module "effect/Schema": the source is type-checked in one program with its tests and would see the declaration too (${decision}). Declare it in src if the source may use it`
+        ])
+      })
+    )
+
+    it.effect(
+      "refuses a test file with no import or export, whose declarations are global",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(
+          {
+            ...base,
+            "packages/kernel/test/shared.ts": "const shared = 1\n",
+            "packages/kernel/test/raw.d.ts":
+              'declare module "*?raw" {\n  const text: string\n  export default text\n}\n'
+          },
+          Effect.map(boundaries(), render(boundariesSentence))
+        )
+        expect(printed(report)).toEqual([
+          "err: check-boundaries FAIL",
+          `err:   packages/kernel/test/shared.ts declares a global (a declare global block, or a file with no import or export, whose declarations are all global): the source is type-checked in one program with its tests and would see it too (${decision}). Declare it in src if the source may use it, or give the tests a module that exports it`
+        ])
+      })
+    )
+
+    it.effect(
+      "refuses an import of the source that only a test's module pattern types, and passes one the source declares too",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const raw = 'declare module "*?raw" {\n  const text: string\n  export default text\n}\n'
+        const report = yield* inTree(
+          {
+            ...base,
+            "packages/kernel/test/raw.d.ts": raw,
+            "packages/kernel/src/a.ts": 'import text from "./a.txt?raw"\nexport { text }\n',
+            "packages/ui/test/raw.d.ts": raw,
+            "packages/ui/src/raw.d.ts": raw,
+            "packages/ui/src/b.ts": 'import text from "./b.txt?raw"\nexport { text }\n'
+          },
+          Effect.map(boundaries(), render(boundariesSentence))
+        )
+        expect(printed(report)).toEqual([
+          "err: check-boundaries FAIL",
+          `err:   packages/kernel/src/a.ts imports "./a.txt?raw", which only packages/kernel/test/raw.d.ts's declare module "*?raw" types: the source is type-checked in one program with its tests (${decision}). Declare "*?raw" in src as well`
+        ])
+      })
+    )
+  })
 
   // explorations/ideal-architecture, decisions of 2026-12-03: tables live in each context's host, and one host may read
   // another context's tables, and nothing else of it.
