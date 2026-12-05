@@ -370,6 +370,7 @@ export const profile: {
    * import * as Effect from "effect/Effect"
    * import { dual } from "effect/Function"
    * import * as Layer from "effect/Layer"
+   * import * as Str from "effect/String"
    * import { options } from "../../../test/support/infraOptions.ts"
    * import { profile } from "./InfraSetupProfile.task.ts"
    * import { initialFound, PreviewAccount, Step } from "./InfraSetup.schema.ts"
@@ -384,7 +385,7 @@ export const profile: {
    *   })))
    * })
    * const failure = await Effect.runPromise(profile(step, options(), found).pipe(Effect.flip, Effect.provide(host)))
-   * failure.message.startsWith('Could not read which Cloudflare account profile "inventory-preview" deploys into') // => true
+   * Str.startsWith('Could not read which Cloudflare account profile "inventory-preview" deploys into')(failure.message) // => true
    * ```
    */
   (step: Step.Profile, options: SetupOptions, found: Found): Effect.Effect<Found, SetupStopped | RepoError, Workstation>

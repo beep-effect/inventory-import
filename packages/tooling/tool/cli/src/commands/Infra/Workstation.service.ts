@@ -105,14 +105,19 @@ export interface WorkstationShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
      * import { Workstation, type WorkstationShape } from "./Workstation.service.ts"
      * import { inTree } from "../../../test/support/tree.ts"
      *
-     * const task = Effect.gen(function* () {
+     * const run = Effect.gen(function* () {
      *   const host: WorkstationShape = yield* Workstation
      *   const result = yield* host.ask(["-e", "process.stdout.write('ready')"])(process.execPath)
      *   return result.stdout
-     * }).pipe(Effect.provide(Workstation.layer))
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer)
+     *   return yield* Effect.provideContext(run, services)
+     * })
      * const answer = await Effect.runPromise(inTree({}, task))
      * answer // => "ready"
      * ```
@@ -125,14 +130,19 @@ export interface WorkstationShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
      * import { Workstation, type WorkstationShape } from "./Workstation.service.ts"
      * import { inTree } from "../../../test/support/tree.ts"
      *
-     * const task = Effect.gen(function* () {
+     * const run = Effect.gen(function* () {
      *   const host: WorkstationShape = yield* Workstation
      *   const result = yield* host.ask(process.execPath, ["-e", "process.stderr.write('missing input'); process.exitCode = 2"])
      *   return [result.code, result.stderr]
-     * }).pipe(Effect.provide(Workstation.layer))
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer)
+     *   return yield* Effect.provideContext(run, services)
+     * })
      * const answer = await Effect.runPromise(inTree({}, task))
      * answer // => [2, "missing input"]
      * ```
@@ -148,14 +158,19 @@ export interface WorkstationShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
      * import { Workstation, type WorkstationShape } from "./Workstation.service.ts"
      * import { inTree } from "../../../test/support/tree.ts"
      *
-     * const task = Effect.gen(function* () {
+     * const run = Effect.gen(function* () {
      *   const host: WorkstationShape = yield* Workstation
      *   const result = yield* host.quiet(["-e", "console.log('output'); process.stderr.write('warning')"])(process.execPath)
      *   return result.stderr
-     * }).pipe(Effect.provide(Workstation.layer))
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer)
+     *   return yield* Effect.provideContext(run, services)
+     * })
      * const answer = await Effect.runPromise(inTree({}, task))
      * answer // => "warning"
      * ```
@@ -168,14 +183,19 @@ export interface WorkstationShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
      * import { Workstation, type WorkstationShape } from "./Workstation.service.ts"
      * import { inTree } from "../../../test/support/tree.ts"
      *
-     * const task = Effect.gen(function* () {
+     * const run = Effect.gen(function* () {
      *   const host: WorkstationShape = yield* Workstation
      *   const result = yield* host.quiet(process.execPath, ["-e", "process.exit(7)"])
      *   return Number(result.code)
-     * }).pipe(Effect.provide(Workstation.layer))
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer)
+     *   return yield* Effect.provideContext(run, services)
+     * })
      * const answer = await Effect.runPromise(inTree({}, task))
      * answer // => 7
      * ```
@@ -191,13 +211,18 @@ export interface WorkstationShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
      * import { Workstation, type WorkstationShape } from "./Workstation.service.ts"
      * import { inTree } from "../../../test/support/tree.ts"
      *
-     * const task = Effect.gen(function* () {
+     * const run = Effect.gen(function* () {
      *   const host: WorkstationShape = yield* Workstation
      *   return yield* host.hand(["-e", "process.exit(process.env.REPORT_MODE === 'summary' ? 0 : 1)"], { REPORT_MODE: "summary" })(process.execPath)
-     * }).pipe(Effect.provide(Workstation.layer))
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer)
+     *   return yield* Effect.provideContext(run, services)
+     * })
      * const answer = await Effect.runPromise(inTree({}, task))
      * answer // => 0
      * ```
@@ -210,13 +235,18 @@ export interface WorkstationShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
      * import { Workstation, type WorkstationShape } from "./Workstation.service.ts"
      * import { inTree } from "../../../test/support/tree.ts"
      *
-     * const task = Effect.gen(function* () {
+     * const run = Effect.gen(function* () {
      *   const host: WorkstationShape = yield* Workstation
      *   return yield* host.hand(process.execPath, ["-e", "process.exit(3)"], {})
-     * }).pipe(Effect.provide(Workstation.layer))
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer)
+     *   return yield* Effect.provideContext(run, services)
+     * })
      * const answer = await Effect.runPromise(inTree({}, task))
      * answer // => 3
      * ```
@@ -234,18 +264,23 @@ export interface WorkstationShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
      * import * as TestTerminal from "effect/testing/TestTerminal"
      * import { promptChoice, Workstation, type WorkstationShape } from "./Workstation.service.ts"
      * import { inTree } from "../../../test/support/tree.ts"
      *
-     * const task = Effect.gen(function* () {
+     * const run = Effect.gen(function* () {
      *   const host: WorkstationShape = yield* Workstation
      *   yield* TestTerminal.inputKey("down")
      *   yield* TestTerminal.inputKey("enter")
      *   const first = promptChoice({ title: "Local preview", value: "local" })
      *   const second = promptChoice({ title: "Shared preview", value: "shared" })
      *   return yield* host.choose([first, second])("Preview location")
-     * }).pipe(Effect.provide(Workstation.layer), Effect.provide(TestTerminal.layer()))
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer.pipe(Layer.provideMerge(TestTerminal.layer())))
+     *   return yield* Effect.provideContext(run, services)
+     * })
      * const answer = await Effect.runPromise(inTree({}, task))
      * answer // => "shared"
      * ```
@@ -258,17 +293,22 @@ export interface WorkstationShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
      * import * as TestTerminal from "effect/testing/TestTerminal"
      * import { promptChoice, Workstation, type WorkstationShape } from "./Workstation.service.ts"
      * import { inTree } from "../../../test/support/tree.ts"
      *
-     * const task = Effect.gen(function* () {
+     * const run = Effect.gen(function* () {
      *   const host: WorkstationShape = yield* Workstation
      *   yield* TestTerminal.inputKey("enter")
      *   const first = promptChoice({ title: "Local preview", value: "local" })
      *   const second = promptChoice({ title: "Shared preview", value: "shared" })
      *   return yield* host.choose("Preview location", [first, second])
-     * }).pipe(Effect.provide(Workstation.layer), Effect.provide(TestTerminal.layer()))
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer.pipe(Layer.provideMerge(TestTerminal.layer())))
+     *   return yield* Effect.provideContext(run, services)
+     * })
      * const answer = await Effect.runPromise(inTree({}, task))
      * answer // => "local"
      * ```
