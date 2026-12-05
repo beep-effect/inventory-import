@@ -5,6 +5,8 @@
  * it the deploy fails with the library's `BackfillStillRunning`, naming how far each fill has got, while the fill goes
  * on: the next deploy waits on it again from where it is.
  *
+ * **Details**
+ *
  * Thirty minutes, the library's own default, stated so the deploy jobs can be held to it: Benjamin gave the three
  * deploy jobs 45 minutes rather than shorten this wait (2026-11-26, "Deploy jobs to 45 minutes",
  * `explorations/alchemy-domain/DECISIONS.md`), so a job is not cut off before the library says why. The one thing not
@@ -16,5 +18,9 @@
 
 import * as Duration from "effect/Duration"
 
-/** The longest a deploy waits for the Worker's new views to be filled. */
+/**
+ * The longest a deploy waits for the Worker's new views to be filled.
+ *
+ * @category constants
+ */
 export const backfillWait = Duration.minutes(30)

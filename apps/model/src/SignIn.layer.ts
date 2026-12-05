@@ -8,6 +8,8 @@
  * 31), so this one answers none of them. What it gives is the repository's own driver service, `@beep/better-auth`'s
  * `BetterAuth`, so the one session lookup (`SessionLookupLive`) runs here unchanged.
  *
+ * **Gotchas**
+ *
  * The one thing not to break: a session read here is the session the site signed. A secret, a cookie name or a table
  * that differs from the site's reads nobody, and every call would be refused "Sign in to continue.".
  *
@@ -46,6 +48,8 @@ import { secretBinding, secureCookiesBinding } from "./Bindings.rules.ts"
  * The site's rule makes it Secure exactly when its address is `https:`, which every deployed stage's is, and not under
  * `alchemy dev`, where the site answers on `http://localhost:1337`. Unset reads Secure. Read when the Worker starts,
  * since Better Auth names its cookie once.
+ *
+ * @category constants
  */
 export const secureCookiesSetting = Config.Boolean(secureCookiesBinding).pipe(Config.withDefault(true))
 

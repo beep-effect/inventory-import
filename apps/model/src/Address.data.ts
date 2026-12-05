@@ -9,5 +9,9 @@
  * @packageDocumentation
  */
 
-/** The model Worker's address props, spread into its declaration (`ModelWorker.main.ts`). */
+/**
+ * The model Worker's address props, spread into its declaration (`ModelWorker.main.ts`).
+ *
+ * @category constants
+ */
 export const address = { workersDev: false, dev: { port: 1338 } } as const

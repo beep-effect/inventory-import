@@ -7,6 +7,8 @@
  * from its bundle reads its bindings from its own `env`, not from these props, so there the reference keeps its empty
  * default. The dedicated authentication trial also binds its uncached Hyperdrive connection as `AUTH_DATABASE`.
  *
+ * **Details**
+ *
  * The one thing not to break: the names here are the names the stack binds, and the names the Worker reads
  * (`boundDatabase` and `SignIn.layer.ts`'s settings). A name that differs reads nothing, and every call fails, so the stack
  * names none of them: it hands its values to `modelWorkerEnv`.
@@ -27,13 +29,25 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { $I } from "./internal/identity.ts"
 
-/** The binding the site's D1 database is under, on this Worker as on the site's. */
+/**
+ * The binding the site's D1 database is under, on this Worker as on the site's.
+ *
+ * @category constants
+ */
 export const databaseBinding = "DB"
 
-/** The setting the site's signing secret is under, on this Worker as on the site's (`SignIn.layer.ts` reads it). */
+/**
+ * The setting the site's signing secret is under, on this Worker as on the site's (`SignIn.layer.ts` reads it).
+ *
+ * @category constants
+ */
 export const secretBinding = "BETTER_AUTH_SECRET"
 
-/** The setting that says whether the site's cookie is a Secure one (`SignIn.layer.ts` reads it): `"true"` or `"false"`. */
+/**
+ * The setting that says whether the site's cookie is a Secure one (`SignIn.layer.ts` reads it): `"true"` or `"false"`.
+ *
+ * @category constants
+ */
 export const secureCookiesBinding = "BETTER_AUTH_SECURE_COOKIES"
 
 /**
@@ -67,7 +81,7 @@ export const modelWorkerEnv = (bound: {
  * The bindings the stack gives the model's Worker, by name: none unless the stack provides them, as it does when it
  * declares the Worker.
  *
- * @category references
+ * @category services
  */
 export const ModelWorkerEnv = Context.Reference<Cloudflare.WorkerBindingProps>($I.id("ModelWorkerEnv"), {
   defaultValue: () => ({})
@@ -77,7 +91,7 @@ export const ModelWorkerEnv = Context.Reference<Cloudflare.WorkerBindingProps>($
  * The name the stack gives the model's Worker: on a personal stage a fixed one, so a restart of `bun run dev` finds
  * the Durable Objects' records where the last start left them; none, and Alchemy makes its own.
  *
- * @category references
+ * @category services
  */
 export const ModelWorkerName = Context.Reference<O.Option<string>>($I.id("ModelWorkerName"), {
   defaultValue: O.none

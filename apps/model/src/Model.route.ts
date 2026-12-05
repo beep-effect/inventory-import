@@ -26,10 +26,18 @@ import type { HostedModel } from "./HostedModel.schema.ts"
 import type { ApiSegment } from "./HostedModel.schema.ts"
 import { ModelAddress } from "./HostedModel.schema.ts"
 
-/** The two Apis one hosted model serves: what a member's page may send, and what only the site's Worker sends. */
+/**
+ * The two Apis one hosted model serves: what a member's page may send, and what only the site's Worker sends.
+ *
+ * @category models
+ */
 export type ServedApis = { readonly [segment in ApiSegment]: ApiServer }
 
-/** Every model the Worker hosts, each with its two Apis: one entry for each name of `HostedModel`, no more. */
+/**
+ * Every model the Worker hosts, each with its two Apis: one entry for each name of `HostedModel`, no more.
+ *
+ * @category models
+ */
 export type HostedApis = { readonly [model in HostedModel]: ServedApis }
 
 /**

@@ -6,6 +6,8 @@
  * `bun run dev` and `bun run beep infra dev` run it beside the site's Worker, on a port of its own (`Address.data.ts`);
  * plain Vite (`bun run --cwd apps/inventory dev`) does not.
  *
+ * **Details**
+ *
  * Who a call acts as is read here (`Session.layer.ts`, on the one session lookup over Better Auth on Alchemy's package,
  * `SignIn.layer.ts`, and the member directory, both on the site's D1 database, which the stack binds: `Bindings.rules.ts`). What
  * its platform states: how long its dedupe rows are kept (host-07, `Retention.data.ts`) and how long a deploy waits for a
@@ -36,8 +38,22 @@ import { modelRetention } from "./Retention.data.ts"
 /**
  * The bindings the stack gives this Worker beyond its own Durable Objects (`Bindings.rules.ts`), from the one entry the stack
  * may import (the boundaries law's row for the model's Worker).
+ *
+ * @category services
  */
-export { ModelWorkerEnv, ModelWorkerName, modelWorkerEnv } from "./Bindings.rules.ts"
+export { ModelWorkerEnv } from "./Bindings.rules.ts"
+
+/** The optional Worker name assigned by the stack.
+ *
+ * @category services
+ */
+export { ModelWorkerName } from "./Bindings.rules.ts"
+
+/** Build the binding map supplied by the stack.
+ *
+ * @category constructors
+ */
+export { modelWorkerEnv } from "./Bindings.rules.ts"
 
 /** The collector the stack gives this Worker (`Telemetry.layer.ts`), and its schema, from the same one entry. */
 /**
@@ -51,8 +67,16 @@ export { ModelWorkerEnv, ModelWorkerName, modelWorkerEnv } from "./Bindings.rule
  */
 export { Collector } from "./Telemetry.layer.ts"
 
-/** Supply the telemetry collector used by the model Worker. */
+/** Supply the telemetry collector used by the model Worker.
+ *
+ * @category services
+ */
 export { ModelWorkerCollector } from "./Telemetry.layer.ts"
+
+/** The fraction of request traces selected for export.
+ *
+ * @category constants
+ */
 export { traceSamplingRate } from "./TraceSampling.config.ts"
 
 /**
@@ -77,6 +101,8 @@ const ModelRuntime = Effect.gen(function* () {
  * named `<Model>.<class>` (`Catalog.ImportAggregate`; `@alchemy.run/domain/src/Cloudflare/DomainClass.ts`), so
  * a model renamed after a deploy Benjamin keeps starts empty. Its bindings beyond its own objects are the stack's
  * (`Bindings.rules.ts`): the site's D1 database and the site's sign-in secret.
+ *
+ * @category programs
  */
 export default class ModelWorker extends Cloudflare.Worker<ModelWorker>()(
   "ModelWorker",

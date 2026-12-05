@@ -4,6 +4,8 @@
  * session's, through Alchemy's one OTLP exporter (`layerOtlp` of `alchemy/Telemetry`), which the runtime builds into each
  * event's scope and flushes under `waitUntil` once the answer is sent. Nothing is exported by hand.
  *
+ * **Details**
+ *
  * Which stages, and where to: the same rule and the same collector as Cloudflare's own traces and logs of the site
  * (Benjamin, 2026-11-26, "Same rule, same collector"): staging and production when their environment names a
  * collector, nothing on a preview, a test stage or a personal one. The site Worker's OTLP exporter uses the same
@@ -11,6 +13,8 @@
  * `packages/infra/src/StagePlan.rules.ts`) and hands this Worker the collector's base address and its header, never
  * the variables' names, as it hands its bindings (`Bindings.rules.ts`). With none, no exporter is bound and nothing waits on
  * a collector.
+ *
+ * **Gotchas**
  *
  * The one thing not to break: a span says whose call it was by ids only. The session middleware puts the member's ids
  * and role on the call's span and on every span inside it (`Session.layer.ts`), never a name or an email; the library adds
@@ -62,12 +66,12 @@ export class Collector extends S.Opaque<Collector, { readonly brand: unique symb
   }).pipe($I.annotate("Collector", { description: "Where the model's Worker sends its own telemetry" }))
 ) {}
 
-/**
- * `Collector` as it is written: the same base address, and the header still a secret.
- *
- * @category models
- */
 export declare namespace Collector {
+  /**
+   * The wire configuration keeps the base URL and the optional authorization header redacted.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly url: string
     readonly authorization: O.Option<Redacted.Redacted<string>>
@@ -78,7 +82,7 @@ export declare namespace Collector {
  * The collector the stack gives the model's Worker: none unless the stage's plan names one and its environment sets
  * the address, as `telemetryFor` says.
  *
- * @category references
+ * @category services
  */
 export const ModelWorkerCollector = Context.Reference<O.Option<Collector>>($I.id("ModelWorkerCollector"), {
   defaultValue: O.none

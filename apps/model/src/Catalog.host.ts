@@ -30,7 +30,9 @@ import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
 
 /**
- * How the Worker hosts the catalog's model, apart from its handlers:
+ * How the Worker hosts the catalog's model, apart from its handlers.
+ *
+ * **Details**
  *
  * - `legacyData: false`: nothing was hosted under the catalog's names before Domain version 0, so it takes over no
  *   earlier Durable Object class (decision 37, "Start empty"). Its classes are named after the model (`Catalog.` and
@@ -41,6 +43,8 @@ import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewS
  * - `telemetry`: no span for each event a view applies. A group act records one event a row, so a span each would be
  *   the busiest span of the Worker (`usageLayerOptions`, host-05, host-13). Commands, decisions and reads are traced
  *   all the same.
+ *
+ * @category constants
  */
 export const catalogLayerOptions = {
   legacyData: false,
@@ -52,6 +56,8 @@ export const catalogLayerOptions = {
  * The catalog's model hosted, on the platform provided to it, with its handlers on the ports a host gives
  * (`CatalogModelPorts`: the kernel's `SessionLookup`, `DraftStore`, `ItemRowStore`, `ConfirmPlanStore`,
  * `HeldItems`, `ImportBatchStore`, `ImportResultStore` and `TakeBackPreviewStore`).
+ *
+ * @category layers
  */
 export const CatalogHosted = Catalog.layer(CatalogHandlers, catalogLayerOptions)
 

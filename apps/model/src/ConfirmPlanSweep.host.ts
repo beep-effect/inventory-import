@@ -61,8 +61,12 @@ export class SweepStepFailed extends S.TaggedError<SweepStepFailed, { readonly b
   { description: "A D1 statement failed in SQL during one of the sweep's steps." }
 ) {}
 
-/** The encoded form of `SweepStepFailed`. */
 export declare namespace SweepStepFailed {
+  /**
+   * The workflow persists the step name and failure text with the error tag.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SweepStepFailed"
     readonly step: string
@@ -87,7 +91,11 @@ const deferred = ({ step, tag }: { readonly step: string; readonly tag: string }
     Effect.annotateLogs({ "app.step": step, "error.type": tag })
   )
 
-/** Build the sweep body from the stores and catalog model hosted by the Worker. */
+/**
+ * Build the sweep body from the stores and catalog model hosted by the Worker.
+ *
+ * @category programs
+ */
 export const makeConfirmPlanSweep = Effect.gen(function* () {
   const plans = yield* ConfirmPlanStore
   const { catalog } = yield* HostedModels
@@ -166,7 +174,11 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
   })
 })
 
-/** One hourly sweep, with its cutoff and each page recorded before it asks the imports. */
+/**
+ * One hourly sweep, with its cutoff and each page recorded before it asks the imports.
+ *
+ * @category programs
+ */
 export class ConfirmPlanSweep extends Cloudflare.Workflow<ConfirmPlanSweep>()(
   "ConfirmPlanSweep",
   { schedules: ["0 * * * *"] },

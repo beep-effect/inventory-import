@@ -10,6 +10,8 @@
  * judged again within a minute at most, and never past the session's end ("One minute at most", the same day); a
  * command and a one-off read are judged on every call, so the expiry does nothing for them.
  *
+ * **Gotchas**
+ *
  * The one thing not to break: nothing here names who acts from a header or a payload. The member comes from the
  * session, and every span and log line inside the call carries the member's ids and role, never a name or an email.
  * One header narrows the member and names nobody: on the catalog's server Api alone, which only the site's Worker
@@ -67,11 +69,55 @@ export const verdictOn = Effect.fn("Usage.verdictOn")(function* (
  * @category combinators
  */
 export const asSessionMember: {
+  /**
+   * Data-last. Apply the request headers in a pipeline.
+   *
+   * **Example** (Refusing a signed-out usage call)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Headers from "effect/http/Headers"
+   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+   * import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+   * import { asSessionMember } from "./Session.layer.ts"
+   *
+   * const refusal = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
+   * const lookup = SessionLookup.of({
+   *   verdictOf: () => Effect.fail(refusal),
+   *   memberNow: () => Effect.succeedNone
+   * })
+   * const operation = Effect.succeed("allowed").pipe(asSessionMember(Headers.empty))
+   * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
+   * failure._tag // => "NotSignedIn"
+   * ```
+   */
   (
     headers: Headers.Headers
   ): <A, E, R>(
     self: Effect.Effect<A, E, R>
   ) => Effect.Effect<A, E | NotSignedIn | StorageUnavailable, Exclude<R, CurrentActor> | SessionLookup>
+  /**
+   * Data-first. Pass the operation before the request headers.
+   *
+   * **Example** (Propagating a failed session read on a usage call)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Headers from "effect/http/Headers"
+   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+   * import { StorageUnavailable } from "@inventory/kernel/Storage"
+   * import { asSessionMember } from "./Session.layer.ts"
+   *
+   * const refusal = StorageUnavailable.make({ during: "Read" })
+   * const lookup = SessionLookup.of({
+   *   verdictOf: () => Effect.fail(refusal),
+   *   memberNow: () => Effect.succeedNone
+   * })
+   * const operation = asSessionMember(Effect.succeed("allowed"), Headers.empty)
+   * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
+   * failure._tag // => "StorageUnavailable"
+   * ```
+   */
   <A, E, R>(
     self: Effect.Effect<A, E, R>,
     headers: Headers.Headers
@@ -125,11 +171,55 @@ export const UsageSession = Layer.effect(
  * @category combinators
  */
 export const asCatalogMember: {
+  /**
+   * Data-last. Apply the request headers in a pipeline.
+   *
+   * **Example** (Refusing a signed-out catalog member call)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Headers from "effect/http/Headers"
+   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+   * import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+   * import { asCatalogMember } from "./Session.layer.ts"
+   *
+   * const refusal = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
+   * const lookup = SessionLookup.of({
+   *   verdictOf: () => Effect.fail(refusal),
+   *   memberNow: () => Effect.succeedNone
+   * })
+   * const operation = Effect.succeed("allowed").pipe(asCatalogMember(Headers.empty))
+   * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
+   * failure._tag // => "NotSignedIn"
+   * ```
+   */
   (
     headers: Headers.Headers
   ): <A, E, R>(
     self: Effect.Effect<A, E, R>
   ) => Effect.Effect<A, E | NotSignedIn | StorageUnavailable, Exclude<R, CatalogActor.CurrentActor> | SessionLookup>
+  /**
+   * Data-first. Pass the operation before the request headers.
+   *
+   * **Example** (Propagating a failed session read on a catalog member call)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Headers from "effect/http/Headers"
+   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+   * import { StorageUnavailable } from "@inventory/kernel/Storage"
+   * import { asCatalogMember } from "./Session.layer.ts"
+   *
+   * const refusal = StorageUnavailable.make({ during: "Read" })
+   * const lookup = SessionLookup.of({
+   *   verdictOf: () => Effect.fail(refusal),
+   *   memberNow: () => Effect.succeedNone
+   * })
+   * const operation = asCatalogMember(Effect.succeed("allowed"), Headers.empty)
+   * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
+   * failure._tag // => "StorageUnavailable"
+   * ```
+   */
   <A, E, R>(
     self: Effect.Effect<A, E, R>,
     headers: Headers.Headers
@@ -186,11 +276,55 @@ export const CatalogSession = Layer.effect(
  * @category combinators
  */
 export const asCatalogServerCall: {
+  /**
+   * Data-last. Apply the request headers in a pipeline.
+   *
+   * **Example** (Refusing a signed-out catalog server call)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Headers from "effect/http/Headers"
+   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+   * import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+   * import { asCatalogServerCall } from "./Session.layer.ts"
+   *
+   * const refusal = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
+   * const lookup = SessionLookup.of({
+   *   verdictOf: () => Effect.fail(refusal),
+   *   memberNow: () => Effect.succeedNone
+   * })
+   * const operation = Effect.succeed("allowed").pipe(asCatalogServerCall(Headers.empty))
+   * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
+   * failure._tag // => "NotSignedIn"
+   * ```
+   */
   (
     headers: Headers.Headers
   ): <A, E, R>(
     self: Effect.Effect<A, E, R>
   ) => Effect.Effect<A, E | NotSignedIn | StorageUnavailable, Exclude<R, CatalogActor.CurrentActor> | SessionLookup>
+  /**
+   * Data-first. Pass the operation before the request headers.
+   *
+   * **Example** (Propagating a failed session read on a catalog server call)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Headers from "effect/http/Headers"
+   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+   * import { StorageUnavailable } from "@inventory/kernel/Storage"
+   * import { asCatalogServerCall } from "./Session.layer.ts"
+   *
+   * const refusal = StorageUnavailable.make({ during: "Read" })
+   * const lookup = SessionLookup.of({
+   *   verdictOf: () => Effect.fail(refusal),
+   *   memberNow: () => Effect.succeedNone
+   * })
+   * const operation = asCatalogServerCall(Effect.succeed("allowed"), Headers.empty)
+   * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
+   * failure._tag // => "StorageUnavailable"
+   * ```
+   */
   <A, E, R>(
     self: Effect.Effect<A, E, R>,
     headers: Headers.Headers

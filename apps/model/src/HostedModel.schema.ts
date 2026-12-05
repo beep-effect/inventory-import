@@ -38,19 +38,14 @@ export const HostedModel = LiteralKit(["usage", "catalog"]).pipe(
   })
 )
 
-/**
- * One model the Worker hosts.
- *
- * @category models
- */
 export type HostedModel = typeof HostedModel.Type
 
-/**
- * `HostedModel` on the wire.
- *
- * @category models
- */
 export declare namespace HostedModel {
+  /**
+   * The model name in the first URL segment, either usage or catalog.
+   *
+   * @category models
+   */
   // literal-case: the model's first URL path segment
   export type Encoded = "usage" | "catalog"
 }
@@ -71,19 +66,14 @@ export const ApiSegment = LiteralKit(["member", "server"]).pipe(
   })
 )
 
-/**
- * One segment selecting a hosted model's API.
- *
- * @category models
- */
 export type ApiSegment = typeof ApiSegment.Type
 
-/**
- * An API segment on the wire.
- *
- * @category models
- */
 export declare namespace ApiSegment {
+  /**
+   * The audience in the second URL segment, either member or server.
+   *
+   * @category models
+   */
   // literal-case: the model's second URL path segment
   export type Encoded = "member" | "server"
 }
@@ -125,8 +115,12 @@ export class ModelAddressParts extends S.Opaque<ModelAddressParts, { readonly br
   )
 ) {}
 
-/** `ModelAddressParts` on the wire. */
 export declare namespace ModelAddressParts {
+  /**
+   * The model name and API segment as they appear on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly model: HostedModel.Encoded
     readonly api: ApiSegment.Encoded
@@ -180,10 +174,13 @@ export const ModelAddress = S.String.pipe(
   })
 )
 
-/** The decoded value of `ModelAddress`. */
 export type ModelAddress = typeof ModelAddress.Type
 
-/** `ModelAddress` on the wire. */
 export declare namespace ModelAddress {
+  /**
+   * The request path before it is decoded into model and API segments.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

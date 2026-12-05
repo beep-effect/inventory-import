@@ -110,6 +110,8 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3>(host: {
  * What the Worker answers: its `fetch`, with each model it hosts at that model's two addresses (`Model.route.ts`): the
  * usage model and the catalog's, each model's Apis resolved in its own context. Resolved once, when the Worker
  * starts, on the models `modelsOn` provides.
+ *
+ * @category programs
  */
 export const modelsWorker = Effect.gen(function* () {
   const models = yield* HostedModels

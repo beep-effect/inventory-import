@@ -38,15 +38,22 @@ export const TraceSamplingSetting = S.Union([S.Literal(""), TraceSamplingRate]).
   $I.annotate("TraceSamplingSetting", { description: "The configured trace sampling rate, defaulted when empty" })
 )
 
-/** The configured fraction after applying the default. */
 export type TraceSamplingSetting = typeof TraceSamplingSetting.Type
 
-/** The configured fraction or the empty setting on the wire. */
 export declare namespace TraceSamplingSetting {
+  /**
+   * The wire setting accepts a fraction or an empty string, which selects the default.
+   *
+   * @category models
+   */
   export type Encoded = "" | number
 }
 
-/** One setting per stage, defaulting to every trace. */
+/**
+ * One setting per stage, defaulting to every trace.
+ *
+ * @category constants
+ */
 export const traceSamplingRate = Config.schema(TraceSamplingSetting, "TELEMETRY_TRACE_SAMPLING_RATE").pipe(
   Config.withDefault(defaultRate)
 )
