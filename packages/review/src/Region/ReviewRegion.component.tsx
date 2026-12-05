@@ -53,12 +53,10 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger
 } from "@inventory/ui/components/dropdown-menu"
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@inventory/ui/components/empty"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@inventory/ui/components/input-group"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { Spinner } from "@inventory/ui/components/spinner"
-import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
@@ -87,6 +85,7 @@ import type { RegionReader } from "./RegionReader.atoms.ts"
 import { ReaderScope } from "./RegionReader.atoms.ts"
 import { TableScope } from "./RegionTable.atoms.ts"
 import type { RegionTable } from "./RegionTable.runtime.ts"
+import { EmptyReviewView, ReviewFilterTabs } from "./ReviewFilters.component.tsx"
 import {
   RegionScope,
   deciding,
@@ -493,20 +492,6 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     onNone: () => `${statusCaption}, ${countCaption}`,
     onSome: (label) => `${statusCaption}, ${label}, ${countCaption}`
   })
-  const filters: ReadonlyArray<{ readonly id: FilterId; readonly label: string; readonly n: number }> = [
-    { id: "Needs", label: words.needs, n: counts.needs },
-    // Rows nothing here can fix are not decisions: they have their own tab, shown while there are any.
-    ...(counts.cannot > 0 || FilterId.is.Cannot(filter)
-      ? [{ id: "Cannot" as const, label: words.cannot, n: counts.cannot }]
-      : []),
-    { id: "Ready", label: words.ready, n: counts.ready },
-    ...(counts.out > 0 || FilterId.is.Out(filter) ? [{ id: "Out" as const, label: words.out, n: counts.out }] : []),
-    // Rows already in the system have their own tab while there are any, so the tabs add up to All.
-    ...(counts.stored > 0 || FilterId.is.Stored(filter)
-      ? [{ id: "Stored" as const, label: words.stored, n: counts.stored }]
-      : []),
-    { id: "All", label: words.all, n: counts.total }
-  ]
   const wordStep = (step: { readonly label: string; readonly notice: O.Option<RegionControl> }): string =>
     O.match(step.notice, { onNone: () => step.label, onSome: say })
   const lastStep = O.isNone(region.input.history)
@@ -517,34 +502,18 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     : O.map(A.head(stacks.redo), wordStep)
   const held = notImported(counts)
 
-  const showAll = (
-    <Button variant="link" size="sm" onClick={() => chooseFilter("All")}>
-      {say(c.All.make({ count: counts.total }))}
-    </Button>
-  )
-  const empty: React.ReactNode = A.isReadonlyArrayEmpty(rows) ? (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle>{say(c.Empty.make({}))}</EmptyTitle>
-        <EmptyDescription>{say(c.EmptyNote.make({}))}</EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>{props.emptyAction}</EmptyContent>
-    </Empty>
-  ) : (
-    <span className="inline-flex items-center gap-1">
-      {FilterId.is.Needs(filter) && Str.isEmpty(search)
-        ? counts.needs > 0 && O.isSome(activeLabel)
-          ? say(c.NoneUnder.make({ label: activeLabel.value }))
-          : say(c.Decided.make({}))
-        : say(c.NoRows.make({ noun }))}
-      {FilterId.is.Needs(filter) && counts.needs > 0 && Str.isEmpty(search) ? (
-        <Button variant="link" size="sm" onClick={() => step(false)}>
-          {say(c.Next.make({}))}
-        </Button>
-      ) : (
-        showAll
-      )}
-    </span>
+  const empty = (
+    <EmptyReviewView
+      hasRows={A.isReadonlyArrayNonEmpty(rows)}
+      filter={filter}
+      search={search}
+      counts={counts}
+      activeLabel={activeLabel}
+      noun={noun}
+      emptyAction={props.emptyAction}
+      next={() => step(false)}
+      showAll={() => chooseFilter("All")}
+    />
   )
 
   // Undo and redo, each saying the step it would take back or bring back, and its keys. With nothing to do they stay
@@ -585,38 +554,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   )
 
   const filterGroup = (
-    <ToggleGroup
-      type="single"
-      variant="outline"
-      size={narrow ? "lg" : "sm"}
-      aria-label={say(c.ShowRows.make({}))}
-      value={FilterId.is.Auto(filter) ? "" : filter}
-      onValueChange={(next) => {
-        if (S.is(FilterId)(next)) chooseFilter(next)
-      }}
-      // On a phone the tabs stand apart and wrap onto a second line: every one is on screen, none past its edge.
-      {...(narrow ? { spacing: 1, className: "w-full flex-wrap" } : {})}
-    >
-      {A.map(filters, (entry) =>
-        narrow ? (
-          // On a phone the count goes under its words. A tab is never narrower than its words ("Needs a decision"
-          // is read whole); the tabs of a line share its width.
-          <ToggleGroupItem key={entry.id} value={entry.id} className="h-11 min-w-fit flex-1">
-            <span className="flex flex-col items-center">
-              <span className="leading-4 whitespace-nowrap">{entry.label}</span>
-              <span className="text-xs leading-4 text-muted-foreground tabular-nums">
-                {reader.formatters.count(entry.n)}
-              </span>
-            </span>
-          </ToggleGroupItem>
-        ) : (
-          <ToggleGroupItem key={entry.id} value={entry.id}>
-            {entry.label}
-            <span className="text-muted-foreground tabular-nums">{reader.formatters.count(entry.n)}</span>
-          </ToggleGroupItem>
-        )
-      )}
-    </ToggleGroup>
+    <ReviewFilterTabs filter={filter} counts={counts} words={words} narrow={narrow} chooseFilter={chooseFilter} />
   )
 
   // Which columns show: the data table's own column toggle, on the review's one table instance. Which file column
