@@ -9,6 +9,7 @@
 
 import { useAtom, useAtomMount, useAtomSet } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -131,9 +132,12 @@ export const DataTableSortMenu = ({
     })
   }
 
-  function onSortUpdate(sortId: string, updates: Partial<SortMenuKey>) {
+  const onSortUpdate: {
+    (updates: Partial<SortMenuKey>): (sortId: string) => void
+    (sortId: string, updates: Partial<SortMenuKey>): void
+  } = dual(2, (sortId: string, updates: Partial<SortMenuKey>): void =>
     onSortingChange(A.map(sorting, (sort) => (sort.id === sortId ? { ...sort, ...updates } : sort)))
-  }
+  )
 
   // The popover's content, where focus goes once a Remove or "Reset sorting" has left it.
   const contentId = `${id}-content`
@@ -255,7 +259,10 @@ interface DataTableSortItemProps {
   readonly label: string
   readonly sortItemId: string
   readonly columns: ReadonlyArray<{ readonly id: string; readonly label: string }>
-  readonly onSortUpdate: (sortId: string, updates: Partial<SortMenuKey>) => void
+  readonly onSortUpdate: {
+    (updates: Partial<SortMenuKey>): (sortId: string) => void
+    (sortId: string, updates: Partial<SortMenuKey>): void
+  }
   readonly onSortRemove: (sortId: string) => void
 }
 

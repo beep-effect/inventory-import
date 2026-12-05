@@ -229,7 +229,7 @@ describe("a heading's resize handle", () => {
     label: "Unit cost",
     width: 104,
     range: [48, 800] as const,
-    onStart: () => undefined,
+    onStart: dual(2, (_x: number, _frame: number): void => undefined),
     onMove: () => undefined,
     onStep: () => undefined,
     onEnd: () => undefined,
@@ -288,11 +288,11 @@ describe("a long body", () => {
           kindOf: () => "Item",
           keyOf: (index) => `item:${index}`,
           openOf: () => false,
-          draw: (index, rowIndex) => (
+          draw: dual(2, (index: number, rowIndex: number | undefined): React.ReactNode => (
             <DataTableRow key={index} line={`item:${index}`} rowIndex={rowIndex}>
               <DataTableCell column={nameColumn} refused={false}>{`row ${index}`}</DataTableCell>
             </DataTableRow>
-          )
+          ))
         }}
       />
     )

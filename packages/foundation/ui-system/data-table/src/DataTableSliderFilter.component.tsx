@@ -145,9 +145,13 @@ export const DataTableSliderFilter = ({
     onChange(chosenRange(ends, [min, max]))
   }
 
-  function getInputValues(start: BoxText, end: BoxText): [string, string] {
-    return [boxText(start, heldText(0)), boxText(end, heldText(1))]
-  }
+  const getInputValues: {
+    (end: BoxText): (start: BoxText) => [string, string]
+    (start: BoxText, end: BoxText): [string, string]
+  } = dual(2, (start: BoxText, end: BoxText): [string, string] => [
+    boxText(start, heldText(0)),
+    boxText(end, heldText(1))
+  ])
 
   const onDraftChange: {
     (text: string): (index: 0 | 1) => void

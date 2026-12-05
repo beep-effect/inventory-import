@@ -7,6 +7,7 @@
  */
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -203,7 +204,9 @@ const FilterMenuRows = (props: { readonly table: MenuBinding }) => {
             }))
         })
       }
-      onChange={(key, draft) => setState((now) => ({ ...now, rows: replaceRow(now.rows, rowOf(key, draft)) }))}
+      onChange={dual(2, (key: string, draft: RowDraft): void =>
+        setState((now) => ({ ...now, rows: replaceRow(now.rows, rowOf(key, draft)) }))
+      )}
       onRemove={(key) => setState((now) => ({ ...now, rows: A.filter(now.rows, (row) => row.key !== key) }))}
       onReorder={(rows) => setState((now) => ({ ...now, rows }))}
       onJoin={(join) => setState((now) => ({ ...now, join }))}

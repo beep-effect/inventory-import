@@ -12,6 +12,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as N from "effect/Number"
@@ -441,7 +442,7 @@ const DerivedTable = <Row,>(props: {
       label,
       width: slot.width,
       range,
-      onStart: (x, frame) => {
+      onStart: dual(2, (x: number, frame: number): void => {
         const shape = { before: widthsBefore, after: widthsAfter, frame }
         setDraft(
           O.some({
@@ -451,7 +452,7 @@ const DerivedTable = <Row,>(props: {
             drag: O.some({ x, edge: drawnEdge({ ...shape, own: slot.width }), frame: shape })
           })
         )
-      },
+      }),
       onMove: (x) =>
         mine.pipe(
           O.flatMap((sizing) => O.map(sizing.drag, (start) => ({ sizing, start }))),
@@ -977,7 +978,7 @@ const DerivedTable = <Row,>(props: {
     kindOf: (index) => kinds[index] ?? "Item",
     keyOf: (index) => keys[index] ?? "",
     openOf: (index) => O.exists(A.get(entries, index), (entry) => entry.kind === "Group" && entry.open),
-    draw: (index, rowIndex) =>
+    draw: dual(2, (index: number, rowIndex: number | undefined): React.ReactNode =>
       drawnLines.pipe(MutableHashMap.get(index), O.getOrElse(() => {
     const element = O.match(A.get(entries, index), {
         onNone: () => null,
@@ -985,7 +986,7 @@ const DerivedTable = <Row,>(props: {
     });
     MutableHashMap.set(drawnLines, index, element);
     return element;
-}))
+})))
   }
   if (narrow)
     return (

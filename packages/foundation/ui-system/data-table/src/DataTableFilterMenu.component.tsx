@@ -122,7 +122,10 @@ export interface DataTableFilterMenuProps {
   readonly disabled?: boolean
   readonly align?: "start" | "center" | "end"
   readonly onAdd: () => void
-  readonly onChange: (key: string, draft: RowDraft) => void
+  readonly onChange: {
+    (draft: RowDraft): (key: string) => void
+    (key: string, draft: RowDraft): void
+  }
   readonly onRemove: (key: string) => void
   readonly onReorder: (rows: ReadonlyArray<FilterMenuRow>) => void
   readonly onJoin: (join: Join) => void
@@ -269,7 +272,10 @@ interface DataTableFilterItemProps {
   readonly columns: ReadonlyArray<FilterMenuColumn>
   readonly locale: string
   readonly onJoinOperatorChange: (value: Join) => void
-  readonly onFilterUpdate: (key: string, draft: RowDraft) => void
+  readonly onFilterUpdate: {
+    (draft: RowDraft): (key: string) => void
+    (key: string, draft: RowDraft): void
+  }
   readonly onFilterRemove: (key: string) => void
 }
 
@@ -452,7 +458,10 @@ interface FilterSelectorProps {
   readonly filterKey: string
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
-  readonly onFilterUpdate: (key: string, draft: RowDraft) => void
+  readonly onFilterUpdate: {
+    (draft: RowDraft): (key: string) => void
+    (key: string, draft: RowDraft): void
+  }
 }
 
 interface FilterFieldSelectorProps extends FilterSelectorProps {

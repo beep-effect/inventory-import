@@ -68,6 +68,10 @@ export const DataTableRangeFilter = ({
   const setShowInvalid = (next: boolean) =>
     setDraft((previous) => BoundsDraft.make({ start: previous.start, end: previous.end, showInvalid: next }))
   const settled = BoxText.cases.Settled.make({})
+  const getInputValues: {
+    (end: BoxText): (start: BoxText) => [string, string]
+    (start: BoxText, end: BoxText): [string, string]
+  } = dual(2, (start: BoxText, end: BoxText): [string, string] => [boxText(start, startValue), boxText(end, endValue)])
   const [startInput, endInput] = getInputValues(draft.start, draft.end)
 
   function onInvalidChange(isInvalid: boolean) {
@@ -78,10 +82,6 @@ export const DataTableRangeFilter = ({
     }
     if (draft.showInvalid) return
     invalidTimer.start(() => setShowInvalid(true), INVALID_RING_DELAY_MS)
-  }
-
-  function getInputValues(start: BoxText, end: BoxText): [string, string] {
-    return [boxText(start, startValue), boxText(end, endValue)]
   }
 
   // An end with no number is written empty.

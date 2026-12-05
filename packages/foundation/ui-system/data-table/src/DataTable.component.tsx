@@ -75,7 +75,10 @@ export interface FrameColumn {
  * @category models
  */
 export interface DataTableLines extends BodyLines {
-  readonly draw: (index: number, rowIndex: number | undefined) => React.ReactNode
+  readonly draw: {
+    (rowIndex: number | undefined): (index: number) => React.ReactNode
+    (index: number, rowIndex: number | undefined): React.ReactNode
+  }
 }
 
 /**
@@ -344,7 +347,10 @@ export interface ColumnResize {
   readonly width: number
   readonly range: readonly [number, number]
   /** A drag begins at the pointer's `x`, in a frame `frame` pixels wide inside. */
-  readonly onStart: (x: number, frame: number) => void
+  readonly onStart: {
+    (frame: number): (x: number) => void
+    (x: number, frame: number): void
+  }
   readonly onMove: (x: number) => void
   /** An arrow key: a step narrower (-1) or wider (1). */
   readonly onStep: (steps: -1 | 1) => void
