@@ -56,7 +56,30 @@ const rangeDays: { readonly [K in RelativeRange]: (today: DateTime.Utc) => Range
  * @category getters
  */
 export const daysOf: {
+  /**
+   * Data-last: today's day first, for a pipe from the range.
+   *
+   * **Example** (The last seven days end today)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { daysOf } from "@inventory/data-table/RelativeRange.rules"
+   *
+   * pipe("Last7Days" as const, daysOf("2026-12-05")).from // => "2026-11-29"
+   * ```
+   */
   (today: string): (range: RelativeRange) => RangeDays
+  /**
+   * Data-first: the range and today's day.
+   *
+   * **Example** (This month runs to its last day)
+   *
+   * ```ts
+   * import { daysOf } from "@inventory/data-table/RelativeRange.rules"
+   *
+   * daysOf("ThisMonth", "2026-12-05").to // => "2026-12-31"
+   * ```
+   */
   (range: RelativeRange, today: string): RangeDays
 } = dual(2, (range: RelativeRange, today: string): RangeDays => rangeDays[range](dayAt(today)))
 

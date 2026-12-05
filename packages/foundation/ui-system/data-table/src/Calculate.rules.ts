@@ -59,7 +59,38 @@ export interface TotalColumn {
  * @category combinators
  */
 export const filledCells: {
+  /**
+   * Data-last: the column's data type first, for a pipe from its cells.
+   *
+   * **Example** (A blank cell is left out)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { filledCells } from "@inventory/data-table/Calculate.rules"
+   *
+   * const cells = [
+   *   { value: O.some(8), unit: O.none() },
+   *   { value: O.none(), unit: O.none() }
+   * ]
+   * pipe(cells, filledCells(IntegerType.make({}))).length // => 1
+   * ```
+   */
   (type: PropertyType): (cells: ReadonlyArray<TotalCell>) => ReadonlyArray<TotalCell>
+  /**
+   * Data-first: the cells and the column's data type.
+   *
+   * **Example** (Text that is not the column's own is blank)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { filledCells } from "@inventory/data-table/Calculate.rules"
+   *
+   * filledCells([{ value: O.some("eight"), unit: O.none() }], IntegerType.make({})).length // => 0
+   * ```
+   */
   (cells: ReadonlyArray<TotalCell>, type: PropertyType): ReadonlyArray<TotalCell>
 } = dual(2, (cells: ReadonlyArray<TotalCell>, type: PropertyType): ReadonlyArray<TotalCell> => {
   const blank = isBlankFor(isValueOf(type))
@@ -72,7 +103,37 @@ export const filledCells: {
  * @category getters
  */
 export const coverageOf: {
+  /**
+   * Data-last: the column's data type first, for a pipe from its cells.
+   *
+   * **Example** (One of two cells holds a value)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { coverageOf } from "@inventory/data-table/Calculate.rules"
+   *
+   * const cells = [
+   *   { value: O.some(8), unit: O.none() },
+   *   { value: O.none(), unit: O.none() }
+   * ]
+   * pipe(cells, coverageOf(IntegerType.make({}))) // => 1
+   * ```
+   */
   (type: PropertyType): (cells: ReadonlyArray<TotalCell>) => number
+  /**
+   * Data-first: the cells and the column's data type.
+   *
+   * **Example** (No cells)
+   *
+   * ```ts
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { coverageOf } from "@inventory/data-table/Calculate.rules"
+   *
+   * coverageOf([], IntegerType.make({})) // => 0
+   * ```
+   */
   (cells: ReadonlyArray<TotalCell>, type: PropertyType): number
 } = dual(2, (cells: ReadonlyArray<TotalCell>, type: PropertyType): number => filledCells(cells, type).length)
 

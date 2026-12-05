@@ -57,7 +57,40 @@ const namesOf = (filter: ObjectFilter): ReadonlyArray<string> =>
  * @category getters
  */
 export const withoutProperty: {
+  /**
+   * Data-last: the property first, for a pipe from the query.
+   *
+   * **Example** (Leave out the name's condition)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { withoutProperty } from "@inventory/data-table/Facet.rules"
+   * import { withConditions } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = withConditions(TableQuery.empty, "And", [FilterBehavior.eq("name", "Bolt"), FilterBehavior.gt("quantity", 10)])
+   * pipe(query, withoutProperty(PropertyApiName.make("name"))).length // => 1
+   * ```
+   */
   (property: PropertyApiName): (query: TableQuery) => ReadonlyArray<ObjectFilter>
+  /**
+   * Data-first: the query and the property.
+   *
+   * **Example** (A property with no condition keeps them all)
+   *
+   * ```ts
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { withoutProperty } from "@inventory/data-table/Facet.rules"
+   * import { withConditions } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = withConditions(TableQuery.empty, "And", [FilterBehavior.eq("name", "Bolt"), FilterBehavior.gt("quantity", 10)])
+   * withoutProperty(query, PropertyApiName.make("colour")).length // => 2
+   * ```
+   */
   (query: TableQuery, property: PropertyApiName): ReadonlyArray<ObjectFilter>
 } = dual(2, (query: TableQuery, property: PropertyApiName): ReadonlyArray<ObjectFilter> =>
   A.filter(conditionsOf(query), (filter) => {

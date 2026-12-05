@@ -86,7 +86,32 @@ export const groupedValueText: (key: GroupedValue) => string = GroupedValue.matc
  * @category getters
  */
 export const pathOf: {
+  /**
+   * Data-last: the group's own key first, for a pipe from the keys above it.
+   *
+   * **Example** (A top-level Not set group)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { GroupedValue } from "@beep/table-schema/Group"
+   * import { pathOf } from "@inventory/data-table/Group.rules"
+   *
+   * pipe([], pathOf(GroupedValue.cases.NotSet.make({}))) // => [""]
+   * ```
+   */
   (key: GroupedValue): (above: ReadonlyArray<string>) => GroupPath
+  /**
+   * Data-first: the keys above the group and its own key.
+   *
+   * **Example** (Not set under a group)
+   *
+   * ```ts
+   * import { GroupedValue } from "@beep/table-schema/Group"
+   * import { pathOf } from "@inventory/data-table/Group.rules"
+   *
+   * pathOf(["Bolts"], GroupedValue.cases.NotSet.make({})) // => ["Bolts", ""]
+   * ```
+   */
   (above: ReadonlyArray<string>, key: GroupedValue): GroupPath
 } = dual(2, (above: ReadonlyArray<string>, key: GroupedValue): GroupPath => A.append(above, groupedValueText(key)))
 
