@@ -25,3 +25,9 @@ The HTTP archive contained the frame's event-stream URL. The recorder wrote both
 Playwright also placed a copy of the received socket frame inside the HAR. Initially the scrubber removed a nested credential from JSONL but left that second copy. The rerun fed the complete HAR and JSONL file to the scrubber and checked the resulting bundle for the synthetic credential and a signed socket URL value. Neither remained, and the ordinary reply was still readable.
 
 The app-map typecheck and all four slow cases on this recording branch passed locally. This covers the cross-site frame. Dedicated and shared worker handling, and a guard-sent write compared with its server ledger, remain open for trial 4.
+
+## Verify the saved files before scrubbing
+
+`bun run beep map scrub --target <target.json> --manifest <manifest.json>` reads the session's `{"secrets":[...]}` from stdin. It verifies the target, checks that both recorded files share a run directory inside the target's external raw folder, and hashes the bytes it will scrub. A copied manifest can refer back to the original files. The command decodes the HTTP archive and requires valid JSONL for the stream recording before emitting a bundle.
+
+The cross-site browser fixture reopened its saved manifest and scrubbed the two files through this path. A separate CLI run on synthetic data printed a scrubbed bundle for the valid capture. A changed stream, malformed JSONL with a matching digest, and a manifest for another target each returned exit code 1 with empty stdout. These checks depend on the caller supplying the session's secret inventory.
