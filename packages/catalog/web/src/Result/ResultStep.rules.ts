@@ -50,8 +50,10 @@ export const takeBackAvailability = (input: {
   const { view, status } = input
   // Imports staged before the model use the existing D1 take-back path.
   if (view.legacyReview) return "Ready"
-  if (status.waiting || AsyncResult.isInitial(status)) return "Checking"
-  if (AsyncResult.isFailure(status)) return "Unavailable"
+  // Each snapshot from a live stream arrives while the atom is waiting for another. The snapshot's
+  // own confirm and write markers decide whether this import has finished writing.
+  if (AsyncResult.isInitial(status)) return "Checking"
+  if (AsyncResult.isFailure(status)) return status.waiting ? "Checking" : "Unavailable"
   const state = O.filter(O.fromNullOr(status.value.state), ImportState.isAnyOf(["Open", "Imported", "TakenBack"]))
   if (O.isNone(state)) return "Unavailable"
   return takeBackFromSnapshot({ view, state: state.value })

@@ -658,26 +658,39 @@ test(
     // A live read through the site, at the member's own address, with the cookie and the page's origin: it opens and
     // delivers the count. One at another member's address is refused by the model's session, as the page's member.
     const sockets = yield* socketsWith({ cookie: admin, origin: url })
-    const watchedAt = (member: string) =>
-      UsageMemberApi.clientWebSocket(`${url}/api/model/usage/member/${member}`).pipe(
+    const withQuery = yield* UsageMemberApi.clientWebSocket(`${url}/api/model/usage/member?member=${elena.id}`).pipe(
+      Effect.provideService(Socket.WebSocketConstructor, sockets)
+    )
+    const ordinaryRead = yield* withQuery.AllowanceToday.get(elena.organizationId, {
+      ...as(admin),
+      atLeast: lastOf(onObjects)
+    })
+    deepStrictEqual(ordinaryRead?.taken, 40)
+    const watchedAt = (suffix: string) =>
+      UsageMemberApi.clientWebSocket(`${url}/api/model/usage/member${suffix}`).pipe(
         Effect.provideService(Socket.WebSocketConstructor, sockets),
         Effect.flatMap((reader) => reader.AllowanceToday.watch(elena.organizationId).pipe(Stream.runHead)),
         Effect.timeout("30 seconds"),
         answerOf
       )
-    const watched = yield* watchedAt(elena.id)
-    const delivered: unknown = P.hasProperty(watched, "accepted")
-      ? O.map(watched.accepted, (snapshot) => snapshot.state?.taken)
-      : watched
-    deepStrictEqual(delivered, O.some(40))
-    const forSomebodyElse = yield* watchedAt(dana.id)
-    deepStrictEqual(
-      forSomebodyElse,
-      NotSignedIn.make({
-        detail: AccessReason.cases.AnotherMember.make({}),
-        cause: "AnotherMember"
-      })
-    )
+    for (const [own, other] of [
+      [`?member=${elena.id}`, `?member=${dana.id}`],
+      [`/${elena.id}`, `/${dana.id}`]
+    ] as const) {
+      const watched = yield* watchedAt(own)
+      const delivered: unknown = P.hasProperty(watched, "accepted")
+        ? O.map(watched.accepted, (snapshot) => snapshot.state?.taken)
+        : watched
+      deepStrictEqual(delivered, O.some(40))
+      const forSomebodyElse = yield* watchedAt(other)
+      deepStrictEqual(
+        forSomebodyElse,
+        NotSignedIn.make({
+          detail: AccessReason.cases.AnotherMember.make({}),
+          cause: "AnotherMember"
+        })
+      )
+    }
 
     // From another site's page, the route refuses the call before anything is read or forwarded.
     const crossSite = yield* Effect.flatMap(Effect.service(HttpClient.HttpClient), (http) =>

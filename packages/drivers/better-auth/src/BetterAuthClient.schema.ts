@@ -5,9 +5,11 @@
  * @packageDocumentation
  */
 
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
@@ -18,6 +20,15 @@ import { Email } from "@beep/schema/Email"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "./internal/identity.ts"
+
+/**
+ * The managed widget response for a single sign-in request.
+ *
+ * @category services
+ */
+export const ChallengeResponse = Context.Reference<O.Option<Redacted.Redacted<string>>>($I.id("ChallengeResponse"), {
+  defaultValue: O.none
+})
 
 /**
  * Text a person typed into a form, sent as it is: Better Auth checks and bounds it on the server, and its refusal
