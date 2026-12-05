@@ -16,7 +16,7 @@ const instant = (column: AnySQLiteColumn) =>
   sql`${column} IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', ${column}, '+0 days') IS ${column}`
 
 const shape = (column: AnySQLiteColumn) =>
-  sql`${column} IS NULL OR (length(${column}) BETWEEN 1 AND 64 AND instr(${column}, char(0)) = 0 AND ${column} NOT GLOB '*[^A-Za-z0-9_-]*')`
+  sql`${column} IS NULL OR (typeof(${column}) = 'text' AND length(${column}) BETWEEN 1 AND 64 AND instr(${column}, char(0)) = 0 AND ${column} NOT GLOB '*[^A-Za-z0-9_-]*')`
 
 const stored = (column: AnySQLiteColumn) => {
   const kind = column.getSQLType()

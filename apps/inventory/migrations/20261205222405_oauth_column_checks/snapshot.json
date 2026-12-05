@@ -8063,7 +8063,7 @@
     {
       "table": "jwks",
       "name": "jwks_id_shape",
-      "value": "\"id\" IS NULL OR (length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
+      "value": "\"id\" IS NULL OR (typeof(\"id\") = 'text' AND length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
       "entityType": "checks"
     },
     {
@@ -8153,7 +8153,7 @@
     {
       "table": "oauthAccessToken",
       "name": "oauthAccessToken_id_shape",
-      "value": "\"id\" IS NULL OR (length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
+      "value": "\"id\" IS NULL OR (typeof(\"id\") = 'text' AND length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
       "entityType": "checks"
     },
     {
@@ -8243,7 +8243,7 @@
     {
       "table": "oauthClient",
       "name": "oauthClient_id_shape",
-      "value": "\"id\" IS NULL OR (length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
+      "value": "\"id\" IS NULL OR (typeof(\"id\") = 'text' AND length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
       "entityType": "checks"
     },
     {
@@ -8459,7 +8459,7 @@
     {
       "table": "oauthClientAssertion",
       "name": "oauthClientAssertion_id_shape",
-      "value": "\"id\" IS NULL OR (length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
+      "value": "\"id\" IS NULL OR (typeof(\"id\") = 'text' AND length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
       "entityType": "checks"
     },
     {
@@ -8471,7 +8471,7 @@
     {
       "table": "oauthClientResource",
       "name": "oauthClientResource_id_shape",
-      "value": "\"id\" IS NULL OR (length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
+      "value": "\"id\" IS NULL OR (typeof(\"id\") = 'text' AND length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
       "entityType": "checks"
     },
     {
@@ -8501,7 +8501,7 @@
     {
       "table": "oauthConsent",
       "name": "oauthConsent_id_shape",
-      "value": "\"id\" IS NULL OR (length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
+      "value": "\"id\" IS NULL OR (typeof(\"id\") = 'text' AND length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
       "entityType": "checks"
     },
     {
@@ -8555,7 +8555,7 @@
     {
       "table": "oauthRefreshToken",
       "name": "oauthRefreshToken_id_shape",
-      "value": "\"id\" IS NULL OR (length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
+      "value": "\"id\" IS NULL OR (typeof(\"id\") = 'text' AND length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
       "entityType": "checks"
     },
     {
@@ -8663,7 +8663,7 @@
     {
       "table": "oauthResource",
       "name": "oauthResource_id_shape",
-      "value": "\"id\" IS NULL OR (length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
+      "value": "\"id\" IS NULL OR (typeof(\"id\") = 'text' AND length(\"id\") BETWEEN 1 AND 64 AND instr(\"id\", char(0)) = 0 AND \"id\" NOT GLOB '*[^A-Za-z0-9_-]*')",
       "entityType": "checks"
     },
     {

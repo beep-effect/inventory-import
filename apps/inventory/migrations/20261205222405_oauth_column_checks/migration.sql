@@ -1,3 +1,9 @@
+-- Child rows are copied aside before any parent is rebuilt. Dropping a parent with foreign keys on cascades into its children, including a child already copied into its new table.
+CREATE TABLE `__keep_oauthAccessToken` AS SELECT * FROM `oauthAccessToken`;--> statement-breakpoint
+CREATE TABLE `__keep_oauthClientResource` AS SELECT * FROM `oauthClientResource`;--> statement-breakpoint
+CREATE TABLE `__keep_oauthConsent` AS SELECT * FROM `oauthConsent`;--> statement-breakpoint
+CREATE TABLE `__keep_oauthRefreshToken` AS SELECT * FROM `oauthRefreshToken`;--> statement-breakpoint
+CREATE TABLE `__keep_teamMember` AS SELECT * FROM `teamMember`;--> statement-breakpoint
 CREATE TABLE `__new_jwks` (
 	`id` text PRIMARY KEY NOT NULL,
 	`publicKey` text NOT NULL,
@@ -6,7 +12,7 @@ CREATE TABLE `__new_jwks` (
 	`expiresAt` date,
 	`alg` text,
 	`crv` text,
-	CONSTRAINT "jwks_id_shape" CHECK("id" IS NULL OR (length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
+	CONSTRAINT "jwks_id_shape" CHECK("id" IS NULL OR (typeof("id") = 'text' AND length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
 	CONSTRAINT "jwks_publicKey_text" CHECK("publicKey" IS NULL OR typeof("publicKey") = 'text'),
 	CONSTRAINT "jwks_privateKey_text" CHECK("privateKey" IS NULL OR typeof("privateKey") = 'text'),
 	CONSTRAINT "jwks_createdAt_instant" CHECK("createdAt" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', "createdAt", '+0 days') IS "createdAt"),
@@ -38,7 +44,7 @@ CREATE TABLE `__new_oauthAccessToken` (
 	CONSTRAINT `fk_oauthAccessToken_sessionId_session_id_fk` FOREIGN KEY (`sessionId`) REFERENCES `session`(`id`) ON DELETE SET NULL,
 	CONSTRAINT `fk_oauthAccessToken_userId_user_id_fk` FOREIGN KEY (`userId`) REFERENCES `user`(`id`) ON DELETE CASCADE,
 	CONSTRAINT `fk_oauthAccessToken_refreshId_oauthRefreshToken_id_fk` FOREIGN KEY (`refreshId`) REFERENCES `oauthRefreshToken`(`id`) ON DELETE CASCADE,
-	CONSTRAINT "oauthAccessToken_id_shape" CHECK("id" IS NULL OR (length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
+	CONSTRAINT "oauthAccessToken_id_shape" CHECK("id" IS NULL OR (typeof("id") = 'text' AND length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
 	CONSTRAINT "oauthAccessToken_token_text" CHECK("token" IS NULL OR typeof("token") = 'text'),
 	CONSTRAINT "oauthAccessToken_clientId_text" CHECK("clientId" IS NULL OR typeof("clientId") = 'text'),
 	CONSTRAINT "oauthAccessToken_sessionId_text" CHECK("sessionId" IS NULL OR typeof("sessionId") = 'text'),
@@ -96,7 +102,7 @@ CREATE TABLE `__new_oauthClient` (
 	`referenceId` text,
 	`metadata` text,
 	CONSTRAINT `fk_oauthClient_userId_user_id_fk` FOREIGN KEY (`userId`) REFERENCES `user`(`id`) ON DELETE CASCADE,
-	CONSTRAINT "oauthClient_id_shape" CHECK("id" IS NULL OR (length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
+	CONSTRAINT "oauthClient_id_shape" CHECK("id" IS NULL OR (typeof("id") = 'text' AND length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
 	CONSTRAINT "oauthClient_clientId_text" CHECK("clientId" IS NULL OR typeof("clientId") = 'text'),
 	CONSTRAINT "oauthClient_clientSecret_text" CHECK("clientSecret" IS NULL OR typeof("clientSecret") = 'text'),
 	CONSTRAINT "oauthClient_clientDiscoveryId_text" CHECK("clientDiscoveryId" IS NULL OR typeof("clientDiscoveryId") = 'text'),
@@ -140,7 +146,7 @@ ALTER TABLE `__new_oauthClient` RENAME TO `oauthClient`;--> statement-breakpoint
 CREATE TABLE `__new_oauthClientAssertion` (
 	`id` text PRIMARY KEY NOT NULL,
 	`expiresAt` date NOT NULL,
-	CONSTRAINT "oauthClientAssertion_id_shape" CHECK("id" IS NULL OR (length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
+	CONSTRAINT "oauthClientAssertion_id_shape" CHECK("id" IS NULL OR (typeof("id") = 'text' AND length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
 	CONSTRAINT "oauthClientAssertion_expiresAt_instant" CHECK("expiresAt" IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ', "expiresAt", '+0 days') IS "expiresAt")
 );
 --> statement-breakpoint
@@ -155,7 +161,7 @@ CREATE TABLE `__new_oauthClientResource` (
 	`createdAt` date,
 	CONSTRAINT `fk_oauthClientResource_clientId_oauthClient_clientId_fk` FOREIGN KEY (`clientId`) REFERENCES `oauthClient`(`clientId`) ON DELETE CASCADE,
 	CONSTRAINT `fk_oauthClientResource_resourceId_oauthResource_identifier_fk` FOREIGN KEY (`resourceId`) REFERENCES `oauthResource`(`identifier`) ON DELETE CASCADE,
-	CONSTRAINT "oauthClientResource_id_shape" CHECK("id" IS NULL OR (length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
+	CONSTRAINT "oauthClientResource_id_shape" CHECK("id" IS NULL OR (typeof("id") = 'text' AND length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
 	CONSTRAINT "oauthClientResource_clientId_text" CHECK("clientId" IS NULL OR typeof("clientId") = 'text'),
 	CONSTRAINT "oauthClientResource_resourceId_text" CHECK("resourceId" IS NULL OR typeof("resourceId") = 'text'),
 	CONSTRAINT "oauthClientResource_metadata_text" CHECK("metadata" IS NULL OR typeof("metadata") = 'text'),
@@ -177,7 +183,7 @@ CREATE TABLE `__new_oauthConsent` (
 	`updatedAt` date NOT NULL,
 	CONSTRAINT `fk_oauthConsent_clientId_oauthClient_clientId_fk` FOREIGN KEY (`clientId`) REFERENCES `oauthClient`(`clientId`) ON DELETE CASCADE,
 	CONSTRAINT `fk_oauthConsent_userId_user_id_fk` FOREIGN KEY (`userId`) REFERENCES `user`(`id`) ON DELETE CASCADE,
-	CONSTRAINT "oauthConsent_id_shape" CHECK("id" IS NULL OR (length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
+	CONSTRAINT "oauthConsent_id_shape" CHECK("id" IS NULL OR (typeof("id") = 'text' AND length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
 	CONSTRAINT "oauthConsent_clientId_text" CHECK("clientId" IS NULL OR typeof("clientId") = 'text'),
 	CONSTRAINT "oauthConsent_userId_text" CHECK("userId" IS NULL OR typeof("userId") = 'text'),
 	CONSTRAINT "oauthConsent_referenceId_text" CHECK("referenceId" IS NULL OR typeof("referenceId") = 'text'),
@@ -213,7 +219,7 @@ CREATE TABLE `__new_oauthRefreshToken` (
 	CONSTRAINT `fk_oauthRefreshToken_clientId_oauthClient_clientId_fk` FOREIGN KEY (`clientId`) REFERENCES `oauthClient`(`clientId`) ON DELETE CASCADE,
 	CONSTRAINT `fk_oauthRefreshToken_sessionId_session_id_fk` FOREIGN KEY (`sessionId`) REFERENCES `session`(`id`) ON DELETE SET NULL,
 	CONSTRAINT `fk_oauthRefreshToken_userId_user_id_fk` FOREIGN KEY (`userId`) REFERENCES `user`(`id`) ON DELETE CASCADE,
-	CONSTRAINT "oauthRefreshToken_id_shape" CHECK("id" IS NULL OR (length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
+	CONSTRAINT "oauthRefreshToken_id_shape" CHECK("id" IS NULL OR (typeof("id") = 'text' AND length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
 	CONSTRAINT "oauthRefreshToken_token_text" CHECK("token" IS NULL OR typeof("token") = 'text'),
 	CONSTRAINT "oauthRefreshToken_clientId_text" CHECK("clientId" IS NULL OR typeof("clientId") = 'text'),
 	CONSTRAINT "oauthRefreshToken_sessionId_text" CHECK("sessionId" IS NULL OR typeof("sessionId") = 'text'),
@@ -252,7 +258,7 @@ CREATE TABLE `__new_oauthResource` (
 	`updatedAt` date,
 	`policyVersion` integer,
 	`metadata` text,
-	CONSTRAINT "oauthResource_id_shape" CHECK("id" IS NULL OR (length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
+	CONSTRAINT "oauthResource_id_shape" CHECK("id" IS NULL OR (typeof("id") = 'text' AND length("id") BETWEEN 1 AND 64 AND instr("id", char(0)) = 0 AND "id" NOT GLOB '*[^A-Za-z0-9_-]*')),
 	CONSTRAINT "oauthResource_identifier_text" CHECK("identifier" IS NULL OR typeof("identifier") = 'text'),
 	CONSTRAINT "oauthResource_name_text" CHECK("name" IS NULL OR typeof("name") = 'text'),
 	CONSTRAINT "oauthResource_accessTokenTtl_integer" CHECK("accessTokenTtl" IS NULL OR typeof("accessTokenTtl") = 'integer'),
@@ -287,7 +293,8 @@ CREATE TABLE `__new_teamMember` (
 	CONSTRAINT "teamMember_createdAt_encoded" CHECK(("createdAt" IS NULL OR typeof("createdAt") = 'text') AND ("createdAt" IS NULL OR (strftime('%Y-%m-%dT%H:%M:%fZ', "createdAt", '+0 days') IS "createdAt")))
 );
 --> statement-breakpoint
-INSERT INTO `__new_teamMember`(`id`, `teamId`, `userId`, `membershipKey`, `createdAt`) SELECT `id`, `teamId`, `userId`, `membershipKey`, `createdAt` FROM `teamMember`;--> statement-breakpoint
+-- A missing createdAt becomes the team's creation time. A timestamp that was stored is kept.
+INSERT INTO `__new_teamMember`(`id`, `teamId`, `userId`, `membershipKey`, `createdAt`) SELECT `tm`.`id`, `tm`.`teamId`, `tm`.`userId`, `tm`.`membershipKey`, COALESCE(`tm`.`createdAt`, `t`.`createdAt`) FROM `teamMember` AS `tm` LEFT JOIN `team` AS `t` ON `t`.`id` = `tm`.`teamId`;--> statement-breakpoint
 DROP TABLE `teamMember`;--> statement-breakpoint
 ALTER TABLE `__new_teamMember` RENAME TO `teamMember`;--> statement-breakpoint
 CREATE INDEX `oauthAccessToken_clientId_idx` ON `oauthAccessToken` (`clientId`);--> statement-breakpoint
@@ -351,4 +358,19 @@ CREATE TABLE `__new_team` (
 INSERT INTO `__new_team`(`id`, `name`, `memberCount`, `organizationId`, `createdAt`, `updatedAt`) SELECT `id`, `name`, `memberCount`, `organizationId`, `createdAt`, `updatedAt` FROM `team`;--> statement-breakpoint
 DROP TABLE `team`;--> statement-breakpoint
 ALTER TABLE `__new_team` RENAME TO `team`;--> statement-breakpoint
-CREATE INDEX `team_organizationId_idx` ON `team` (`organizationId`);
+CREATE INDEX `team_organizationId_idx` ON `team` (`organizationId`);--> statement-breakpoint
+DELETE FROM `oauthAccessToken`;--> statement-breakpoint
+DELETE FROM `oauthClientResource`;--> statement-breakpoint
+DELETE FROM `oauthConsent`;--> statement-breakpoint
+DELETE FROM `teamMember`;--> statement-breakpoint
+DELETE FROM `oauthRefreshToken`;--> statement-breakpoint
+INSERT INTO `oauthRefreshToken`(`id`, `token`, `clientId`, `sessionId`, `userId`, `referenceId`, `authorizationCodeId`, `resources`, `requestedUserInfoClaims`, `expiresAt`, `createdAt`, `revoked`, `rotatedAt`, `rotationReplayResponse`, `rotationReplayExpiresAt`, `authTime`, `confirmation`, `scopes`) SELECT `id`, `token`, `clientId`, `sessionId`, `userId`, `referenceId`, `authorizationCodeId`, `resources`, `requestedUserInfoClaims`, `expiresAt`, `createdAt`, `revoked`, `rotatedAt`, `rotationReplayResponse`, `rotationReplayExpiresAt`, `authTime`, `confirmation`, `scopes` FROM `__keep_oauthRefreshToken`;--> statement-breakpoint
+INSERT INTO `oauthConsent`(`id`, `clientId`, `userId`, `referenceId`, `resources`, `requestedUserInfoClaims`, `scopes`, `createdAt`, `updatedAt`) SELECT `id`, `clientId`, `userId`, `referenceId`, `resources`, `requestedUserInfoClaims`, `scopes`, `createdAt`, `updatedAt` FROM `__keep_oauthConsent`;--> statement-breakpoint
+INSERT INTO `oauthClientResource`(`id`, `clientId`, `resourceId`, `metadata`, `createdAt`) SELECT `id`, `clientId`, `resourceId`, `metadata`, `createdAt` FROM `__keep_oauthClientResource`;--> statement-breakpoint
+INSERT INTO `oauthAccessToken`(`id`, `token`, `clientId`, `sessionId`, `userId`, `referenceId`, `authorizationCodeId`, `resources`, `requestedUserInfoClaims`, `refreshId`, `expiresAt`, `createdAt`, `revoked`, `confirmation`, `scopes`) SELECT `id`, `token`, `clientId`, `sessionId`, `userId`, `referenceId`, `authorizationCodeId`, `resources`, `requestedUserInfoClaims`, `refreshId`, `expiresAt`, `createdAt`, `revoked`, `confirmation`, `scopes` FROM `__keep_oauthAccessToken`;--> statement-breakpoint
+INSERT INTO `teamMember`(`id`, `teamId`, `userId`, `membershipKey`, `createdAt`) SELECT `tm`.`id`, `tm`.`teamId`, `tm`.`userId`, `tm`.`membershipKey`, COALESCE(`tm`.`createdAt`, `t`.`createdAt`) FROM `__keep_teamMember` AS `tm` LEFT JOIN `team` AS `t` ON `t`.`id` = `tm`.`teamId`;--> statement-breakpoint
+DROP TABLE `__keep_oauthAccessToken`;--> statement-breakpoint
+DROP TABLE `__keep_oauthClientResource`;--> statement-breakpoint
+DROP TABLE `__keep_oauthConsent`;--> statement-breakpoint
+DROP TABLE `__keep_oauthRefreshToken`;--> statement-breakpoint
+DROP TABLE `__keep_teamMember`;
