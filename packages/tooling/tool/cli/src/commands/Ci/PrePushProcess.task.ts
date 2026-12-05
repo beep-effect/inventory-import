@@ -75,8 +75,9 @@ export const prePushProcess = Effect.fn("PrePush.process")(function* (call: {
     LANG: O.getOrUndefined(environment.LANG),
     LC_ALL: O.getOrUndefined(environment.LC_ALL),
     TMPDIR: O.getOrUndefined(environment.TMPDIR),
-    XDG_CACHE_HOME: O.getOrUndefined(
-      O.orElse(environment.XDG_CACHE_HOME, () => O.map(environment.HOME, (home) => `${home}/.cache`))
+    XDG_CACHE_HOME: environment.XDG_CACHE_HOME.pipe(
+      O.orElse(() => O.map(environment.HOME, (home) => `${home}/.cache`)),
+      O.getOrUndefined
     ),
     JAVA_HOME: O.getOrUndefined(environment.JAVA_HOME),
     CHROME_PATH: O.getOrUndefined(environment.CHROME_PATH),

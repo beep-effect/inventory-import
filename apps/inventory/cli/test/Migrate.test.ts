@@ -17,6 +17,7 @@ import * as Filter from "effect/Filter"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
@@ -154,7 +155,7 @@ const withTwinRows = (input: {
   return (args: ReadonlyArray<string>) => {
     if (!isTwinRows(args)) return input.answers(args)
     const first = MutableRef.get(asked) === 0
-    MutableRef.update(asked, (n) => n + 1)
+    MutableRef.update(asked, Num.increment)
     return first ? input.before : O.getOrElse(O.fromUndefinedOr(input.after), () => addedNone)
   }
 }

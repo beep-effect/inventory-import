@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
@@ -151,7 +152,8 @@ const isStartWire: (input: unknown) => input is UploadStartShape = S.is(UploadSt
  * @category predicates
  */
 export const piecesCarry = (start: { readonly rowCount: number; readonly chunkCount: number }): boolean =>
-  start.chunkCount <= start.rowCount && start.chunkCount >= Math.ceil(start.rowCount / chunkRows)
+  !Number.isNaN(start.rowCount) &&
+  Num.between(start.chunkCount, { minimum: Math.ceil(start.rowCount / chunkRows), maximum: start.rowCount })
 
 // What a generated start is drawn from: the rows, and how many a piece carries. The pieces are then counted, so every
 // start generated is one whose pieces carry its rows.

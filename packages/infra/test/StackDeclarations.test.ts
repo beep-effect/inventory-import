@@ -513,10 +513,13 @@ for (const { name, env, variable } of [
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof declarations>> {
         const exit = yield* Effect.exit(githubForStage)
         const stack = yield* Alchemy.Stack
-        const words = Result.match(Exit.findError(exit), {
-          onFailure: () => "declared without a refusal",
-          onSuccess: (refusal) => String(refusal)
-        })
+        const words = exit.pipe(
+          Exit.findError,
+          Result.match({
+            onFailure: () => "declared without a refusal",
+            onSuccess: (refusal) => String(refusal)
+          })
+        )
         expect(words).toContain(variable)
         expect(A.filter(R.keys(stack.resources), Str.startsWith("TurboCache"))).toEqual([])
       })

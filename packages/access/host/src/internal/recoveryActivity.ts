@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import { APIError } from "better-auth/api"
 import type { Pool } from "pg"
@@ -128,10 +131,9 @@ export const reviewRecoveryAccount = Effect.fn("AccountRecovery.review")(functio
       ),
     catch: unavailable
   })
-  const [target] = found.rows
-  if (found.rowCount !== 1 || !target || target.id === input.actor.userId)
-    return yield* Effect.fail(denied("No other account is available for review at that address."))
-  return target
+  const target = O.filter(A.head(found.rows), (row) => found.rowCount === 1 && row.id !== input.actor.userId)
+  if (O.isNone(target)) return yield* Effect.fail(denied("No other account is available for review at that address."))
+  return target.value
 })
 
 interface AccountActivity {
@@ -148,23 +150,25 @@ export const recoveryActivity = Effect.fn("AccountRecovery.activity")(function* 
   readonly pool: Pool
   readonly actor: RecoveryActor
   readonly operators: ReadonlyArray<string>
-  readonly target: string
+  readonly target: O.Option<string>
 }): Effect.fn.Return<AccountActivity, APIError> {
+  // None reads the actor's own account: the query takes NULL for it.
+  const target = yield* S.encodeEffect(S.OptionFromNullOr(S.String))(input.target).pipe(Effect.mapError(unavailable))
   const answer = yield* Effect.tryPromise({
     try: () =>
       input.pool.query<AccountActivity & { readonly authorized: boolean }>(
         `WITH operator AS (${operator}), access AS (
-        SELECT EXISTS(SELECT 1 FROM session s WHERE id=$2 AND "userId"=$1 AND "expiresAt">CURRENT_TIMESTAMP AND $1=$4
+        SELECT EXISTS(SELECT 1 FROM session s WHERE id=$2 AND "userId"=$1 AND "expiresAt">CURRENT_TIMESTAMP AND $1=COALESCE($4::text,$1)
           AND (to_jsonb(s)->>'impersonatedBy') IS NULL)
           OR EXISTS(SELECT 1 FROM operator) AS authorized
       ) SELECT authorized, EXISTS(SELECT 1 FROM operator) AS "canReview", COALESCE((
         SELECT json_agg(json_build_object('actorId',e."actorId",'actorName',e."actorName",'createdAt',e."createdAt")
           ORDER BY e."createdAt" DESC,e.id DESC) FROM (
           SELECT id,"operatorId" AS "actorId","operatorName" AS "actorName","createdAt"
-          FROM "accountRecovery" WHERE "memberId"=$4 AND access.authorized ORDER BY "createdAt" DESC,id DESC LIMIT 100
+          FROM "accountRecovery" WHERE "memberId"=COALESCE($4::text,$1) AND access.authorized ORDER BY "createdAt" DESC,id DESC LIMIT 100
         ) e
       ), '[]'::json) AS entries FROM access`,
-        [input.actor.userId, input.actor.sessionId, input.operators, input.target]
+        [input.actor.userId, input.actor.sessionId, input.operators, target]
       ),
     catch: unavailable
   })

@@ -181,8 +181,9 @@ const objectOf: {
         `${property.key} takes a literal, which the lift writes for a field's own property only`
       )
     }
-    const pointed = O.flatMap(O.flatMap(schemaTermOf(field.ast), localOf(context.prefix)), (local) =>
-      schemeOf(vocabulary, local)
+    const pointed = schemaTermOf(field.ast).pipe(
+      O.flatMap(localOf(context.prefix)),
+      O.flatMap((local) => schemeOf(vocabulary, local))
     )
     if (O.isNone(pointed)) {
       // A link to another record: the property's range names its class, the field's value is its id.
@@ -199,7 +200,7 @@ const objectOf: {
     }
     // Cases (b) and (c): the scheme is read from the field's own schema, and the value is one of its notations.
     const scheme = pointed.value
-    const notation = O.map(O.filter(value, P.isString), notationOf(field.ast))
+    const notation = value.pipe(O.filter(P.isString), O.map(notationOf(field.ast)))
     const concept = O.flatMap(notation, (code) =>
       O.flatMap(R.get(vocabulary.schemes, scheme), (term) => R.get(term.concepts, code))
     )
@@ -623,7 +624,10 @@ export const lift: {
     const { vocabulary } = context
     const none = O.none<string>()
     const local = localOf(context.prefix)
-    const own = O.flatMap(O.flatMap(schemaTermOf(record.ast), local), (key) => classOf(vocabulary, key))
+    const own = schemaTermOf(record.ast).pipe(
+      O.flatMap(local),
+      O.flatMap((key) => classOf(vocabulary, key))
+    )
     const signatures = fieldsOf(record.ast)
     if (O.isNone(own) || O.isNone(signatures)) {
       return yield* refused(none, "the record is no struct pointing at a class of the vocabulary")
@@ -652,9 +656,9 @@ export const lift: {
       MarkReading.guards.Term(field.mark) ? local(field.mark.term) : O.none()
     const isId = (field: Field): boolean => O.contains(termOf(field), own.value)
     const isTenant = (field: Field): boolean =>
-      O.exists(
-        O.flatMap(termOf(field), (key) => propertyOf(vocabulary, key)),
-        (property) => Property.rangesOverClass(property, context.tenant)
+      termOf(field).pipe(
+        O.flatMap((key) => propertyOf(vocabulary, key)),
+        O.exists((property) => Property.rangesOverClass(property, context.tenant))
       )
     const ids = A.filter(fields, isId)
     const id = A.head(ids)

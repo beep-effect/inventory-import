@@ -153,7 +153,7 @@ const definitionBuilder = <Row, Names extends ReadonlyArray<ColumnName<Row>>, Ce
   keep: (next) => definitionBuilder(metadata, kit, names, columns, next, opening),
   opening: (next) => definitionBuilder(metadata, kit, names, columns, keep, next),
   get definition() {
-    const unknownColumns = A.filter(HashMap.keys(columns), (name) => !A.contains(names, name))
+    const unknownColumns = columns.pipe(HashMap.keys, A.filter(name => !A.contains(names, name)))
     if (A.isReadonlyArrayNonEmpty(unknownColumns)) {
       return Result.fail(A.of(DefinitionProblem.cases.NotADefinition.make({
         issue: `Column options name columns the definition does not show: ${A.join(unknownColumns, ", ")}`
@@ -164,7 +164,7 @@ const definitionBuilder = <Row, Names extends ReadonlyArray<ColumnName<Row>>, Ce
       keep,
       derived: metadata.derived,
       columns: A.map(names, (property) => {
-        const options = O.getOrElse(HashMap.get(columns, property), (): ColumnOptions<string> => ({}))
+        const options = columns.pipe(HashMap.get(property), O.getOrElse((): ColumnOptions<string> => ({})))
         const cell = options.cell
         const rule = options.format
         return {
@@ -247,10 +247,10 @@ const fromDefinition: {
             Format: ({ rule }): Result.Result<Override<Row, unknown>, DefinitionProblem> =>
               Result.succeed({ format: rule }),
             Cell: ({ name }): Result.Result<Override<Row, unknown>, DefinitionProblem> =>
-              O.match(HashMap.get(kit.cells, name), {
-                onNone: () => Result.fail(DefinitionProblem.cases.CellNotRegistered.make({ column: column.property, cell: name })),
-                onSome: (named) => Result.succeed({ named })
-              })
+              kit.cells.pipe(HashMap.get(name), O.match({
+    onNone: () => Result.fail(DefinitionProblem.cases.CellNotRegistered.make({ column: column.property, cell: name })),
+    onSome: named => Result.succeed({ named })
+}))
           })
           return Result.map(drawing, (draw) => {
             const { filters, metrics, groupings } = column.without

@@ -90,7 +90,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         rules: trialOptions({ database: pool, secret, baseURL: O.some(testOrigin), directory }),
         store: AuthStore.Enum.Postgres,
         declared: authPlugins({
-          passkeySite: new URL(testOrigin),
+          passkeySite: O.some(new URL(testOrigin)),
           challenge: O.none(),
           usernames: O.none(),
           signInCodes: O.none(),
@@ -164,8 +164,9 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         readonly token: string
         readonly body?: unknown
       }): Effect.fn.Return<Response, S.SchemaError> {
-        const encoded = yield* Effect.transposeOption(
-          O.map(O.fromUndefinedOr(body), S.encodeEffect(S.fromJsonString(S.Unknown)))
+        const encoded = yield* O.fromUndefinedOr(body).pipe(
+          O.map(S.encodeEffect(S.fromJsonString(S.Unknown))),
+          Effect.transposeOption
         )
         return yield* site.serve(
           new Request(testOrigin + "/api/auth/scim/v2/" + resource, {

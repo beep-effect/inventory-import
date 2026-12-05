@@ -144,17 +144,18 @@ const usedSourcesOnly = (): Plugin => ({
     // Vite awaits the transform. A SourcesUnreachable failure rejects it and stops the build.
     // decision: 2026-11-29-commands-only-vite-config-is-a-promise-entry-point
     return Effect.runPromise(
-      Effect.flatMap(ReachableSources, (walk) =>
-        walk.reachable(
-          Walk.make({
-            entry: `${web}/web.main.tsx`,
-            root: web,
-            alias: web,
-            packages: screenPackages,
-            except: developmentPages
-          })
-        )
-      ).pipe(
+      ReachableSources.pipe(
+        Effect.flatMap((walk) =>
+          walk.reachable(
+            Walk.make({
+              entry: `${web}/web.main.tsx`,
+              root: web,
+              alias: web,
+              packages: screenPackages,
+              except: developmentPages
+            })
+          )
+        ),
         Effect.map((files) => {
           const sources = A.join(
             A.map(files, (file) => `@source "${file}";`),

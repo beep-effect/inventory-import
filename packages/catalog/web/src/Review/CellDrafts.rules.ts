@@ -117,22 +117,25 @@ class RecoveredDimensions extends S.Opaque<RecoveredDimensions, { readonly brand
  * @category converting
  */
 export const dimensionsDraft = (text: string): DimensionsDraft =>
-  O.match(O.filter(parsed(text), isObject), {
-    onSome: (value) =>
-      O.match(S.decodeOption(RecoveredDimensions)(value), {
-        onNone: () => DimensionsDraft.make({}),
-        onSome: (recovered) => DimensionsDraft.make(recovered)
-      }),
-    onNone: () =>
-      DimensionsDraft.make(
-        R.getSomes({
-          length: capture(text, /"length"\s*:\s*"?([^",}\s]+)/),
-          width: capture(text, /"width"\s*:\s*"?([^",}\s]+)/),
-          height: capture(text, /"height"\s*:\s*"?([^",}\s]+)/),
-          unit: O.filter(capture(text, /"unit"\s*:\s*"?([^",}\s]+)/), (unit): unit is "in" => unit === "in")
-        })
-      )
-  })
+  parsed(text).pipe(
+    O.filter(isObject),
+    O.match({
+      onSome: (value) =>
+        O.match(S.decodeOption(RecoveredDimensions)(value), {
+          onNone: () => DimensionsDraft.make({}),
+          onSome: (recovered) => DimensionsDraft.make(recovered)
+        }),
+      onNone: () =>
+        DimensionsDraft.make(
+          R.getSomes({
+            length: capture(text, /"length"\s*:\s*"?([^",}\s]+)/),
+            width: capture(text, /"width"\s*:\s*"?([^",}\s]+)/),
+            height: capture(text, /"height"\s*:\s*"?([^",}\s]+)/),
+            unit: O.filter(capture(text, /"unit"\s*:\s*"?([^",}\s]+)/), (unit): unit is "in" => unit === "in")
+          })
+        )
+    })
+  )
 
 const RecoveredPreferred = S.optionalKey(S.Unknown).pipe(
   S.decodeTo(
@@ -204,18 +207,21 @@ const vendorFound = (piece: string): VendorDraft =>
  * @category converting
  */
 export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
-  const entries: ReadonlyArray<VendorDraft> = O.match(
-    O.filter(parseVendorJson(text), (value): value is Array<unknown> => A.isArray(value)),
-    {
+  const entries: ReadonlyArray<VendorDraft> = parseVendorJson(text).pipe(
+    O.filter((value): value is Array<unknown> => A.isArray(value)),
+    O.match({
       onSome: (values) => A.map(A.filter(values, isObject), vendorDraft),
       onNone: () =>
         A.map(A.drop(Str.split(text, "{"), 1), (piece) =>
-          O.match(O.filter(parseVendorJson(`{${Str.replace(/[\],\s]*$/, "")(piece)}`), isObject), {
-            onNone: () => vendorFound(piece),
-            onSome: vendorDraft
-          })
+          parseVendorJson(`{${Str.replace(/[\],\s]*$/, "")(piece)}`).pipe(
+            O.filter(isObject),
+            O.match({
+              onNone: () => vendorFound(piece),
+              onSome: vendorDraft
+            })
+          )
         )
-    }
+    })
   )
   const vendors = A.take(
     A.filter(entries, (vendor) => Str.isNonEmpty(vendor.name) || Str.isNonEmpty(vendor.sku)),

@@ -73,14 +73,21 @@ const inspect = Command.make(
 export const cleanupCommand = Command.make(
   "cleanup",
   { target: Flag.String("target").pipe(Flag.withDescription("Target used by the signed-in capture owner")) },
-  Effect.fn("Map.cleanupCommand")(function* ({ target }) {
+  Effect.fn("Map.cleanupCommand")(function* ({
+    target
+  }): Effect.fn.Return<
+    void,
+    string | S.SchemaError | PlatformError.PlatformError | RecordJournalError,
+    FileSystem.FileSystem | Path.Path
+  > {
     const fs = yield* FileSystem.FileSystem
     const data = yield* fs.readFileString(target)
     const policy = yield* S.decodeEffect(S.fromJsonString(Target))(data).pipe(
       Effect.mapError(() => "Invalid target file")
     )
     const report = yield* Effect.scoped(requestCleanup(policy))
-    yield* Console.log(yield* S.encodeEffect(S.fromJsonString(CleanupReport))(report))
+    const encoded = yield* S.encodeEffect(S.fromJsonString(CleanupReport))(report)
+    yield* Console.log(encoded)
   })
 ).pipe(
   Command.withDescription("Reconcile records from the target's exclusive capture session"),

@@ -325,7 +325,7 @@ const onFixture = Effect.fnUntraced(function* <E>(
   const removed = yield* Ref.make<ReadonlyArray<string>>([])
   const mark = yield* consoleMark
   const result = yield* Layer.build(LeftoverHost.layerOf({ snapshot, removed }).pipe(Layer.merge(Path.layer))).pipe(
-    Effect.flatMap((context) => Effect.result(Effect.provideContext(program, context))),
+    Effect.flatMap((context) => program.pipe(Effect.provideContext(context), Effect.result)),
     Effect.scoped
   )
   const [printed] = yield* linesSince(mark)

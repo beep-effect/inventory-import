@@ -200,13 +200,14 @@ const isLeapYear = (digits: string): boolean => {
  * and `2024-02-29T00:00:00Z` is in it.
  */
 const dayFits = (value: string): boolean =>
-  O.exists(
-    O.flatMap(Str.match(dateTimeForm)(value), (parts) => O.all([A.get(parts, 1), A.get(parts, 2), A.get(parts, 3)])),
-    ([year, month, day]) =>
+  Str.match(dateTimeForm)(value).pipe(
+    O.flatMap((parts) => O.all([A.get(parts, 1), A.get(parts, 2), A.get(parts, 3)])),
+    O.exists(([year, month, day]) =>
       O.exists(
         A.get(monthLengths, Number(month) - 1),
         (length) => Number(day) <= length || (month === "02" && Number(day) === 29 && isLeapYear(year))
       )
+    )
   )
 
 /**

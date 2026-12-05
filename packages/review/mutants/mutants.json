@@ -508,8 +508,8 @@
       "file": "src/Draft/DraftWords.rules.ts",
       "anchors": ["export const reasonOf = "],
       "until": "export function heldLines(",
-      "old": "O.match(O.filter(view.leftOut, isSaid), {",
-      "new": "O.match(view.leftOut, {",
+      "old": "view.leftOut.pipe(O.filter(isSaid), O.match(",
+      "new": "view.leftOut.pipe(O.match(",
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["EmptyValues: a blank left-out reason is absent: the Reason cell says the status word"]
@@ -595,8 +595,8 @@
       "kind": "Check",
       "file": "src/Grid/GridWidths.rules.ts",
       "anchors": ["export const actionsFit = "],
-      "old": "Math.max(actionsLeast, Math.ceil(widest + actionsChrome))",
-      "new": "Math.ceil(widest + actionsChrome)",
+      "old": "Num.clamp(needed, { minimum: actionsLeast, maximum: actionsMost })",
+      "new": "Math.min(needed, actionsMost)",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [

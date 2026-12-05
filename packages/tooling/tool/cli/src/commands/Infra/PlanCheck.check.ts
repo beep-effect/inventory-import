@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Regex from "effect/RegExp"
@@ -335,7 +336,7 @@ const matchesSummaryCounts = ({
   return (
     tasks === terms("tasks") &&
     bindingChanges === terms("binding changes") &&
-    A.every(countsByAction, ({ bindings, possible }) => bindings >= 0 && bindings <= possible) &&
+    A.every(countsByAction, ({ bindings, possible }) => Num.between(bindings, { minimum: 0, maximum: possible })) &&
     !A.some(rows, (row, index) => row.action === "unbind" && canBeBinding[index] !== true)
   )
 }

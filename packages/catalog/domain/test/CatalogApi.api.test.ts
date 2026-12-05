@@ -253,11 +253,10 @@ const hosted = Effect.gen(function* () {
   const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(Catalog.layer(CatalogHandlersAnyone).pipe(Layer.provide(memory.layer)))
   const clientAs = (session: Layer.Layer<Session>) =>
-    Effect.map(
-      Layer.build(
-        CatalogApi.layerClientInProcess.pipe(Layer.provide(Layer.merge(session, Layer.succeedContext(model))))
-      ),
-      Context.get(CatalogApi.Client)
+    CatalogApi.layerClientInProcess.pipe(
+      Layer.provide(Layer.merge(session, Layer.succeedContext(model))),
+      Layer.build,
+      Effect.map(Context.get(CatalogApi.Client))
     )
   return { clientAs, control: memory.control }
 })

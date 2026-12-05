@@ -187,12 +187,13 @@ export class Drizzle extends Context.Service<Drizzle, DrizzleShape>()($I.id("Dri
    * `Drizzle` over the `D1Client` in context, with drizzle's no-op query logger (the client already opens a span for
    * each statement). It runs no query while it is built.
    */
-  static readonly layer: Layer.Layer<Drizzle, never, D1Client.D1Client> = Layer.effect(
-    Drizzle,
-    Effect.map(SQLiteD1Drizzle.make({ paramsInErrors: false }), (db) =>
-      Drizzle.of({ reads: db, prepare: prepareOn(db) })
-    )
-  ).pipe(Layer.provide(SQLiteD1Drizzle.EffectLogger.Default))
+  static readonly layer: Layer.Layer<Drizzle, never, D1Client.D1Client> = SQLiteD1Drizzle.make({
+    paramsInErrors: false
+  }).pipe(
+    Effect.map((db) => Drizzle.of({ reads: db, prepare: prepareOn(db) })),
+    Layer.effect(Drizzle),
+    Layer.provide(SQLiteD1Drizzle.EffectLogger.Default)
+  )
 
   /**
    * Build a pending Drizzle statement for `D1.run` or `D1.batch`.

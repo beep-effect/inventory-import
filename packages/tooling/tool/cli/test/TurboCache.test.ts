@@ -311,6 +311,20 @@ layer(here)("turbo's results, shared between machines", (it) => {
   )
 
   it.effect(
+    "runs Effect project coverage as an uncached root law",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      const task = A.flatMap(files, ({ file, decoded }) =>
+        file === "packages/tooling/tool/cli/turbo.json" ? O.toArray(R.get(decoded.tasks, "configs:check")) : []
+      )
+      expect(task).toHaveLength(1)
+      expect(A.flatMap(task, (entry) => O.toArray(entry.cache))).toEqual([false])
+      const laws = yield* rootLaws()
+      expect(laws).toContain("@beep/repo-cli#configs:check")
+    })
+  )
+
+  it.effect(
     "the workflow-fingerprints law is cached on the workflow folder and the CLI's source, and runs in every tier",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
