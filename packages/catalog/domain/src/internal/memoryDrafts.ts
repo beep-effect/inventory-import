@@ -1,5 +1,5 @@
 /**
- * The import store in memory, its drafts: an import being reviewed, its decisions, its matches, and its reopening
+ * The import store in memory, its drafts: an import being reviewed, its decisions, and its reopening
  * and removal. Its package's own: `ImportStoreMemory` in `Catalog.memory.ts` is built from it.
  *
  * @packageDocumentation
@@ -8,7 +8,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -19,28 +19,16 @@ import * as Struct from "effect/Struct"
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { OrganizationId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { CatalogState } from "../Catalog.memory.ts"
 import type { MemDecision, MemDraft } from "../CatalogRows.memory.ts"
 import { removedLine, reopenedLine } from "../Draft/ImportActivity.rules.ts"
 import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
-import { ComparedAt, draftTries } from "../Import/ImportStore.port.ts"
-import type { CompareAtMatch } from "../Import/Rematch.rules.ts"
-import {
-  planMatch,
-  sameColumn,
-  stillAsRead,
-  takenBackOfMatch,
-  takenBackWords,
-  withTakeBacks
-} from "../Import/Rematch.rules.ts"
-import type { ChoicesSaved } from "../Import/values/ChoicesSaved.value.ts"
+import { ComparedAt } from "../Import/ImportStore.port.ts"
+import { stillAsRead } from "../Import/Rematch.rules.ts"
 import { Decided } from "../Import/values/Decided.value.ts"
 import { Draft } from "../Import/values/Draft.value.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
@@ -63,7 +51,7 @@ export const memoryDrafts = ({
   random
 }: TwinParts): Pick<
   ImportStoreShape,
-  "find" | "listOpen" | "remove" | "decisions" | "decide" | "choices" | "matchColumn" | "reopen" | "table"
+  "find" | "listOpen" | "remove" | "decisions" | "decide" | "choices" | "reopen" | "table"
 > => {
   const decideBy: {
     (
@@ -136,120 +124,6 @@ export const memoryDrafts = ({
         ]
       })
     }, ownValue("ImportStore.decide: a decision's flags did not encode"))
-  )
-
-  // One match, as the store's one batch: worked out from the state as it is read (`planMatch`, the same plan the D1
-  // store writes), and written only if that state is still the one in place (otherwise worked out again), so
-  // nothing falls between its parts.
-  const matchColumnBy: {
-    (
-      draft: Draft,
-      choice: { readonly field: Field; readonly column: O.Option<number> },
-      detail: string,
-      compare: CompareAtMatch
-    ): (actor: Member) => Effect.Effect<ChoicesSaved>
-    (
-      actor: Member,
-      draft: Draft,
-      choice: { readonly field: Field; readonly column: O.Option<number> },
-      detail: string,
-      compare: CompareAtMatch
-    ): Effect.Effect<ChoicesSaved, StorageUnavailable>
-  } = dual(
-    5,
-    Effect.fnUntraced(
-      function* (
-        actor: Member,
-        draft: Draft,
-        choice: { readonly field: Field; readonly column: O.Option<number> },
-        detail: string,
-        compare: CompareAtMatch
-      ): Effect.fn.Return<ChoicesSaved, S.SchemaError | StorageUnavailable> {
-        const id = yield* random.uuidV4()
-        const at = yield* DateTime.now
-        const org = actor.organizationId
-        const attempt = Effect.gen(function* () {
-          const state = yield* Ref.get(ref)
-          const found = A.findFirst(state.drafts, sameDraft(org, draft.id))
-          if (O.isNone(found) || !DraftStatus.is.Open(found.value.draft.status)) return O.some<ChoicesSaved>("Closed")
-          const entry = found.value
-          const before = yield* S.decodeEffect(ChoicesJson)(entry.draft.choicesJson)
-          // Choices that are already so are not a change: no audit line and no new revision.
-          if (A.some(before, (old) => old.field === choice.field && sameColumn(old.column, choice.column))) {
-            return O.some<ChoicesSaved>("Same")
-          }
-          const head = yield* Draft.stagedHead(entry.draft)
-          const plan = yield* planMatch({
-            head,
-            choices: before,
-            moves: entry.draft.moves,
-            decisions: R.fromEntries(A.map(entry.decisions, (old) => [old.rowId, old.decision] as const)),
-            savedAt: R.fromEntries(A.map(entry.decisions, (old) => [old.rowId, old.savedAt] as const)),
-            choice,
-            revision: entry.draft.revision,
-            compare
-          })
-          const choicesJson = yield* S.encodeEffect(ChoicesJson)(plan.choices)
-          const takenBack = takenBackOfMatch({
-            revision: plan.at,
-            by: actor.name,
-            matched: choice.field,
-            reads: plan.reads,
-            savedAt: R.fromEntries(A.map(entry.decisions, (old) => [old.rowId, old.savedAt] as const)),
-            notApplied: plan.notApplied
-          })
-          const kept = withTakeBacks({ kept: entry.draft.takenBack, added: takenBack })
-          // Every stored decision the match takes back, whoever made it; who made it stays.
-          const decisions = yield* Effect.forEach(
-            entry.decisions,
-            (old) =>
-              O.match(R.get(plan.rewrites, old.rowId), {
-                onNone: () => Effect.succeed(old),
-                onSome: (decision) =>
-                  Effect.map(S.encodeEffect(FlagsText)(decision), (encoded) => ({ ...old, json: encoded, decision }))
-              }),
-            { concurrency: 1 }
-          )
-          return yield* Ref.modify(ref, (now): readonly [O.Option<ChoicesSaved>, CatalogState] => {
-            if (now !== state) return [O.none(), now]
-            const next = mapDraft(now, org, draft.id, (held) => ({
-              ...held,
-              decisions,
-              draft: { ...held.draft, choicesJson, moves: plan.moves, takenBack: kept, revision: plan.at }
-            }))
-            return [
-              O.some("Saved"),
-              {
-                ...next,
-                activity: A.append(
-                  next.activity,
-                  line({
-                    id,
-                    organizationId: org,
-                    actorId: actor.id,
-                    actorName: actor.name,
-                    action: "MatchedAColumn",
-                    detail: `${detail}${takenBackWords(takenBack)}`,
-                    at
-                  })
-                )
-              }
-            ]
-          })
-        })
-        // As the D1 store: a try overtaken by any change (a save, a match, an item) is worked out again, at most
-        // `draftTries` times, then answered as busy with nothing written.
-        const done = yield* Effect.repeat(attempt, { until: O.isSome, times: draftTries - 1 })
-        return O.match(done, { onNone: (): ChoicesSaved => "Busy", onSome: identity })
-      },
-      Effect.catchTag("SchemaError", () =>
-        Effect.die(
-          Invariant.make({
-            message: "ImportStore.matchColumn: the draft's own choices, moves or take-backs did not decode or encode"
-          })
-        )
-      )
-    )
   )
 
   const reopenBy: {
@@ -408,16 +282,6 @@ export const memoryDrafts = ({
   ): Effect.fn.Return<ReadonlyArray<MappingChoice>, S.SchemaError> {
     return yield* S.decodeEffect(ChoicesJson)(draft.choicesJson)
   }, ownValue("ImportStore.choices: the draft's choices did not decode"))
-  const matchColumn: ImportStoreShape["matchColumn"] = dual(
-    5,
-    (
-      self: Draft,
-      actor: Member,
-      choice: { readonly field: Field; readonly column: O.Option<number> },
-      detail: string,
-      compare: CompareAtMatch
-    ) => matchColumnBy(actor, self, choice, detail, compare)
-  )
   const reopen: ImportStoreShape["reopen"] = dual(
     3,
     (self: Draft, actor: Member, options: { readonly audit: boolean }) => reopenBy(actor, self, options.audit)
@@ -446,5 +310,5 @@ export const memoryDrafts = ({
     )
     return perform(organizationId, self)
   })
-  return { find, listOpen, remove, decisions, decide, choices, matchColumn, reopen, table }
+  return { find, listOpen, remove, decisions, decide, choices, reopen, table }
 }
