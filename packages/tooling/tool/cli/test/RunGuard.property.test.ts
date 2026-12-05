@@ -1,7 +1,7 @@
 /**
  * The guard's schemas generate only valid values (schema-first SF-7), a process's identity encodes and decodes back to
- * itself, and for every order the words the owner writes carry each of its fields, so the guard reads back the order
- * it was given.
+ * itself, and for every order the words the owner writes carry each of its fields after its own flag. That the command
+ * reads those flags back into the same order is `RunGuard.test.ts`'s "the guard command".
  *
  * @packageDocumentation
  */

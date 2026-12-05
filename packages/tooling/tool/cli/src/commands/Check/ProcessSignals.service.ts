@@ -28,7 +28,9 @@ export interface ProcessSignalsShape {
 
 /** `kill(2)` of `target` (a pid, or a group as its negative), its refusal read as false. */
 const killed = (input: { readonly target: number; readonly signal: ProcessSignal }): Effect.Effect<boolean> =>
-  Effect.try(() => Process.kill(input.target, input.signal)).pipe(Effect.orElseSucceed(() => false))
+  Effect.try({ try: () => Process.kill(input.target, input.signal), catch: () => "refused" as const }).pipe(
+    Effect.orElseSucceed(() => false)
+  )
 
 /**
  * The sender of signals to other processes.

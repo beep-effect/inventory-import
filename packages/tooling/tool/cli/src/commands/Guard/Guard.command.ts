@@ -51,7 +51,7 @@ export const guardCommand = Command.make(
     S.SchemaError | ProcUnreadable,
     ProcessTable | ProcessSignals
   > {
-    const order = yield* S.decodeUnknownEffect(GuardOrder)({
+    const order = yield* S.decodeEffect(GuardOrder)({
       owner: { pid: flags.ownerPid, startTicks: flags.ownerStart },
       target: { pid: flags.targetPid, startTicks: flags.targetStart },
       signal: flags.signal,

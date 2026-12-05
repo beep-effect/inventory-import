@@ -9,14 +9,17 @@
 
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
+import type * as Scope from "effect/Scope"
 import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -28,6 +31,8 @@ import type { ProcMemory, ProcStat } from "../../src/commands/Check/ProcessTable
 import { procMemoryOf, procStatOf } from "../../src/commands/Check/ProcessTable.schema.ts"
 import type { ProcessTableShape } from "../../src/commands/Check/ProcessTable.service.ts"
 import { ProcUnreadable, ProcessTable } from "../../src/commands/Check/ProcessTable.service.ts"
+import type { RunGuardShape } from "../../src/commands/Guard/RunGuard.service.ts"
+import { RunGuard } from "../../src/commands/Guard/RunGuard.service.ts"
 
 /** One fixture process: what its stat, status and command line say. */
 export interface FixtureProcess {
@@ -231,14 +236,26 @@ const statsOf = (processes: ReadonlyArray<FixtureProcess>): ReadonlyArray<ProcSt
  * A process table held in memory over `processes`, which a test changes between two polls: every read is a read of
  * the list now, a pid not in it is proved gone (a `/proc` that lists everyone), and `self` is the process of that pid.
  * Nothing touches the disk, so the test clock alone drives a guard over it.
+ *
+ * `direct`, when given, answers the reads of one process (`stat`, `gone`, `self`) in place of `processes`, which then
+ * answers the listing alone: a process that changes between a poll's listing and the read right before a signal. The
+ * listing fails while `listed` holds false.
  */
 export const tableOver = (input: {
   readonly processes: Ref.Ref<ReadonlyArray<FixtureProcess>>
   readonly self: number
+  readonly direct?: Ref.Ref<ReadonlyArray<FixtureProcess>>
+  readonly listed?: Ref.Ref<boolean>
 }): Layer.Layer<ProcessTable> =>
   Layer.sync(ProcessTable, () => {
-    const now = Effect.map(Ref.get(input.processes), statsOf)
-    const stats: ProcessTableShape["stats"] = now
+    const direct = input.direct ?? input.processes
+    const listed = input.listed ?? Ref.makeUnsafe(true)
+    const now = Effect.map(Ref.get(direct), statsOf)
+    const stats: ProcessTableShape["stats"] = Effect.flatMap(Ref.get(listed), (readable) =>
+      readable
+        ? Effect.map(Ref.get(input.processes), statsOf)
+        : Effect.fail(ProcUnreadable.make({ reason: "/proc could not be listed" }))
+    )
     const stat: ProcessTableShape["stat"] = Effect.fn("ProcessTable.stat")(function* (
       pid: number
     ): Effect.fn.Return<O.Option<ProcStat>> {
@@ -263,17 +280,14 @@ export const tableOver = (input: {
     const uptime: ProcessTableShape["uptime"] = Effect.succeedNone
     const host: ProcessTableShape["host"] = Effect.succeedNone
     const self: ProcessTableShape["self"] = Effect.flatMap(stat(input.self), (own) =>
-      O.match(own, {
-        onNone: () => Effect.fail(ProcUnreadable.make({ reason: `${input.self}/stat could not be read` })),
-        onSome: Effect.succeed
-      })
+      Effect.fromOption(own, () => ProcUnreadable.make({ reason: `${input.self}/stat could not be read` }))
     )
     const boot: ProcessTableShape["boot"] = Effect.succeedNone
     const pidNamespace: ProcessTableShape["pidNamespace"] = Effect.succeedNone
     const gone: ProcessTableShape["gone"] = Effect.fn("ProcessTable.gone")(function* (
       pid: number
     ): Effect.fn.Return<boolean> {
-      const rows = yield* Ref.get(input.processes)
+      const rows = yield* Ref.get(direct)
       return !A.some(rows, (row) => row.pid === pid)
     })
     const mounts: ProcessTableShape["mounts"] = Effect.succeedNone
@@ -311,22 +325,26 @@ export const signalsRecorded = (sent: Ref.Ref<ReadonlyArray<string>>): Layer.Lay
 /**
  * A spawner whose children never run: each command spawned is written to `commands`, and `spawn`, `unref` and each
  * `kill` (with its signal) to `events` in the order they came. The child exits with the code `exit` is given, and runs
- * until then.
+ * until then. `released`, when given, is written to `events` when the scope the child was spawned in closes, where a
+ * real spawner ends its child.
  */
 export const guardSpawner = (input: {
   readonly commands: Ref.Ref<ReadonlyArray<ChildProcess.StandardCommand>>
   readonly events: Ref.Ref<ReadonlyArray<string>>
   readonly exit: Deferred.Deferred<number>
+  readonly released?: string
 }): Layer.Layer<ChildProcessSpawner.ChildProcessSpawner> =>
   Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(
     ChildProcessSpawner.make(
       Effect.fnUntraced(function* (command): Effect.fn.Return<
         ChildProcessSpawner.ChildProcessHandle,
         PlatformError,
-        never
+        Scope.Scope
       > {
         if (ChildProcess.isStandardCommand(command)) yield* Ref.update(input.commands, A.append(command))
         yield* Ref.update(input.events, A.append("spawn"))
+        const released = input.released
+        if (P.isNotUndefined(released)) yield* Effect.addFinalizer(() => Ref.update(input.events, A.append(released)))
         const exitCode = Effect.map(Deferred.await(input.exit), ChildProcessSpawner.ExitCode)
         return ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(900),
@@ -345,3 +363,22 @@ export const guardSpawner = (input: {
       })
     )
   )
+
+/**
+ * A guard that starts nothing: each `watch` is written to `watched` as one line, `SIGTERM 40000ms bun run x for 900`
+ * (the signal, the grace, the command and the target), and `guard end` to `events` when the scope it was given closes.
+ */
+export const guardRecorded = (input: {
+  readonly watched: Ref.Ref<ReadonlyArray<string>>
+  readonly events: Ref.Ref<ReadonlyArray<string>>
+}): RunGuardShape =>
+  RunGuard.of({
+    watch: (call) =>
+      Effect.andThen(
+        Ref.update(
+          input.watched,
+          A.append(`${call.signal} ${Duration.toMillis(call.grace)}ms ${call.command} for ${call.target}`)
+        ),
+        Effect.addFinalizer(() => Ref.update(input.events, A.append("guard end")))
+      )
+  })

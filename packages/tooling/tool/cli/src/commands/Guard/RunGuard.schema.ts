@@ -189,11 +189,17 @@ export const pollEvery = (phase: GuardPhase): Duration.Duration =>
     Killing: () => killEvery
   })
 
-/** A poll that could not list `/proc`: nothing is sent, the phase is kept, and a kill round is still counted. */
-const blindStep = (phase: GuardPhase): GuardStep =>
-  GuardPhase.$match(phase, {
-    Watching: () => GuardStep.Wait({ next: phase }),
-    Ending: () => GuardStep.Wait({ next: phase }),
+/**
+ * A poll that could not list `/proc`: nothing is sent. Watching keeps its phase; a grace that is over still goes on to
+ * the kill rounds, and a kill round is still counted, so a guard that has started to end a run always stops.
+ */
+const blindStep = (input: { readonly phase: GuardPhase; readonly now: DateTime.Utc }): GuardStep =>
+  GuardPhase.$match(input.phase, {
+    Watching: (phase) => GuardStep.Wait({ next: phase }),
+    Ending: (phase) =>
+      DateTime.isLessThan(input.now, phase.until)
+        ? GuardStep.Wait({ next: phase })
+        : GuardStep.Wait({ next: GuardPhase.Killing({ run: phase.run, round: 1 }) }),
     Killing: ({ run, round }) =>
       round >= killRounds
         ? GuardStep.Exit({ end: "KillsSent" })
@@ -233,7 +239,7 @@ export const guardStepOf = (input: {
   readonly now: DateTime.Utc
 }): GuardStep => {
   const { order, phase } = input
-  if (O.isNone(input.reading)) return blindStep(phase)
+  if (O.isNone(input.reading)) return blindStep({ phase, now: input.now })
   const { stats, provedGone } = input.reading.value
   const run = runOf({ stats, recorded: A.prepend(phase.run, order.target), provedGone, self: input.self })
   if (A.isReadonlyArrayEmpty(run)) return GuardStep.Exit({ end: "RunEnded" })

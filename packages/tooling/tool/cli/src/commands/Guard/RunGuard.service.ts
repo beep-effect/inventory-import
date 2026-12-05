@@ -28,6 +28,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -47,8 +48,9 @@ export interface RunGuardShape {
   /**
    * Starts a guard over the child `target` (which leads its own group) in the scope given: one process of this CLI
    * that ends the child's run if this process is killed outright. Never fails: when the guard cannot start, or ends
-   * early with a failure, it says so on standard error in one line and the run goes on unguarded. A `target` that is
-   * not this process's own running child gets no guard.
+   * early with a failure, it says so on standard error in one line and the run goes on unguarded; a `/proc` that cannot
+   * read this process's own stat is said once per process, and a host with no `/proc` (not Linux) is said nothing. A
+   * `target` that is not this process's own running child gets no guard.
    */
   readonly watch: (input: {
     readonly target: number
@@ -67,6 +69,12 @@ const guardEnvironment = Config.all({
 /** The line said when a guard cannot watch its run. */
 const unguardedLine = (input: { readonly command: string; readonly why: string }): string =>
   `the guard of ${input.command} ${input.why}: a kill -9 of this run now leaves it running`
+
+/** Why a guard that ended on its own stopped early, or none when it ended well (status 0). */
+const endedEarlyOf = (status: ChildProcessSpawner.ExitStatus): O.Option<string> => {
+  if (status._tag === "Signaled") return O.some(`ended early (signal ${status.signal})`)
+  return status.code === 0 ? O.none() : O.some(`ended early (status ${status.code})`)
+}
 
 /** Ends a guard that still runs; one that has exited is never signalled, since its pid may already be another's. */
 const endGuard = (handle: ChildProcessSpawner.ChildProcessHandle): Effect.Effect<void> =>
@@ -98,6 +106,9 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
       const table = yield* ProcessTable
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
       const path = yield* Path.Path
+      // A host whose `/proc` cannot tell this process's own stat (another PID namespace, a `/proc` that hides it) has
+      // no guard for any run: said once per process, not before every child.
+      const unreadSaid = yield* Ref.make(false)
 
       /** Spawns the guard of `order` in the scope given and waits for it; says so when it ends early with a failure. */
       const spawnAndWait = Effect.fnUntraced(function* (input: {
@@ -113,14 +124,17 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
             stdin: "ignore",
             stdout: "ignore",
             stderr: "ignore",
+            // Its own process group, so a signal to this process's group never reaches it.
+            detached: true,
             env: input.env,
             extendEnv: false
           })
         )
-        yield* handle.unref
-        const code = yield* handle.exitCode.pipe(Effect.onInterrupt(() => endGuard(handle)))
-        if (code !== 0)
-          yield* Console.error(unguardedLine({ command: input.command, why: `ended early (status ${code})` }))
+        // The handle it gives back would re-ref the guard; it is never used.
+        yield* Effect.asVoid(handle.unref)
+        const status = yield* handle.exitStatus.pipe(Effect.onInterrupt(() => endGuard(handle)))
+        const early = endedEarlyOf(status)
+        if (O.isSome(early)) yield* Console.error(unguardedLine({ command: input.command, why: early.value }))
       })
 
       /** The guard of `order`, from its start to its end; says so when it cannot start or ends early. */
@@ -141,11 +155,17 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
         readonly signal: StopSignal
         readonly grace: Duration.Duration
       }): Effect.fn.Return<void, never, Scope.Scope> {
+        // A host with no `/proc` has no guard: nothing is said, as every other reader of `/proc` says nothing there.
+        if (Process.platform !== "linux") return
         const self = yield* Effect.option(table.self)
-        if (O.isNone(self))
-          return yield* Console.error(
-            unguardedLine({ command: input.command, why: "could not start: this process's own stat is unreadable" })
-          )
+        if (O.isNone(self)) {
+          const said = yield* Ref.getAndSet(unreadSaid, true)
+          if (!said)
+            yield* Console.error(
+              unguardedLine({ command: input.command, why: "could not start: this process's own stat is unreadable" })
+            )
+          return
+        }
         // Only this process's own running child is stamped: one that already ended (a fast step) needs no guard.
         const found = yield* table.stat(input.target)
         const child = O.filter(found, (stat) => stat.ppid === self.value.pid && !stat.zombie)

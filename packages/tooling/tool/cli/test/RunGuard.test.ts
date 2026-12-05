@@ -19,6 +19,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, it } from "@effect/vitest"
 import { assertInclude, assertNone, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -41,6 +42,7 @@ import type * as ChildProcess from "effect/process/ChildProcess"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import type { ProcStat, ProcessState } from "../src/commands/Check/ProcessTable.schema.ts"
 import {
   ProcessIdentity,
@@ -49,8 +51,11 @@ import {
   procStatOf,
   runOf
 } from "../src/commands/Check/ProcessTable.schema.ts"
+import type { ProcUnreadable } from "../src/commands/Check/ProcessTable.service.ts"
+import { prePushProcess } from "../src/commands/Ci/PrePushProcess.task.ts"
 import { guardCommand } from "../src/commands/Guard/Guard.command.ts"
 import { keepGuard } from "../src/commands/Guard/Guard.task.ts"
+import type { GuardEnd } from "../src/commands/Guard/RunGuard.schema.ts"
 import {
   GuardOrder,
   GuardPhase,
@@ -62,7 +67,7 @@ import {
 } from "../src/commands/Guard/RunGuard.schema.ts"
 import { RunGuard } from "../src/commands/Guard/RunGuard.service.ts"
 import type { FixtureProcess } from "./support/proc.ts"
-import { guardSpawner, signalsRecorded, statLine, tableOver } from "./support/proc.ts"
+import { guardRecorded, guardSpawner, signalsRecorded, statLine, tableOver } from "./support/proc.ts"
 
 /** The stat a fixture process's line reads as. */
 const statOf = (process: FixtureProcess): ProcStat => O.getOrThrow(procStatOf(statLine(process)))
@@ -287,6 +292,11 @@ describe("a poll", () => {
     strictEqual(stepOf({ phase: watching, owner: "Dead", processes: O.none() }), "Wait, Watching 200,300,301")
     const ending = GuardPhase.Ending({ run: wholeRun, until: DateTime.makeUnsafe(24000) })
     strictEqual(stepOf({ phase: ending, owner: "Dead", processes: O.none() }), "Wait, Ending 200,300,301 until 24000")
+    // A grace that is over goes on to the kill rounds even blind, so a guard that has begun to end a run stops.
+    strictEqual(
+      stepOf({ phase: ending, owner: "Unknown", processes: O.none(), now: 24000 }),
+      "Wait, Killing 200,300,301 round 1"
+    )
   })
 
   it("stops the group once the owner is dead, and gives the grace", () => {
@@ -360,7 +370,9 @@ describe("a poll", () => {
 const guardContext = (input: {
   readonly processes: Ref.Ref<ReadonlyArray<FixtureProcess>>
   readonly sent: Ref.Ref<ReadonlyArray<string>>
-}) => Layer.build(Layer.merge(tableOver({ processes: input.processes, self: 900 }), signalsRecorded(input.sent)))
+  readonly direct?: Ref.Ref<ReadonlyArray<FixtureProcess>>
+  readonly listed?: Ref.Ref<boolean>
+}) => Layer.build(Layer.merge(tableOver({ ...input, self: 900 }), signalsRecorded(input.sent)))
 
 describe("the guard command", () => {
   const cli = Command.runWith(Command.make("beep").pipe(Command.withSubcommands([guardCommand])), {
@@ -368,15 +380,32 @@ describe("the guard command", () => {
   })
 
   it.effect(
-    "reads the words the owner writes, and over a run already gone ends at once and sends nothing",
-    Effect.fnUntraced(function* () {
-      const processes = yield* Ref.make<ReadonlyArray<FixtureProcess>>([init, shell, guard])
+    "reads back the order the owner writes: whose death, which run, which signal and how long a grace",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      // The owner is gone and turbo, given to init, still runs. The owner and turbo started at other ticks, so a flag
+      // read into another's place reads a run that is not there, and the guard sends nothing.
+      const processes = yield* Ref.make<ReadonlyArray<FixtureProcess>>([
+        init,
+        shell,
+        { ...turbo, ppid: 1 },
+        { ...guard, ppid: 1 }
+      ])
       const sent = yield* Ref.make<ReadonlyArray<string>>([])
       const guarded = yield* guardContext({ processes, sent })
       const platform = yield* Layer.build(NodeServices.layer)
-      yield* cli(guardWordsOf(order)).pipe(Effect.provideContext(guarded), Effect.provideContext(platform))
-      const sentByCommand = yield* Ref.get(sent)
-      deepStrictEqual(sentByCommand, [])
+      const running = yield* cli(guardWordsOf(order)).pipe(
+        Effect.provideContext(guarded),
+        Effect.provideContext(platform),
+        Effect.forkChild({ startImmediately: true })
+      )
+      yield* TestClock.adjust("2 seconds")
+      const stopped = yield* Ref.get(sent)
+      deepStrictEqual(stopped, ["SIGINT group 200"])
+      // Twenty seconds after the stop, and not before, the grace is over.
+      yield* TestClock.adjust("18 seconds")
+      const killed = yield* Ref.get(sent)
+      deepStrictEqual(killed, ["SIGINT group 200", "SIGKILL group 200", "SIGKILL 200"])
+      yield* Fiber.interrupt(running)
     })
   )
 })
@@ -384,7 +413,7 @@ describe("the guard command", () => {
 describe("a guard whose owner is killed outright", () => {
   it.effect(
     "stops turbo's group, then kills it and every process of the run, and touches nothing else",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ProcUnreadable, Scope.Scope> {
       const processes = yield* Ref.make<ReadonlyArray<FixtureProcess>>(host)
       const sent = yield* Ref.make<ReadonlyArray<string>>([])
       const guarded = yield* guardContext({ processes, sent })
@@ -421,7 +450,7 @@ describe("a guard whose owner is killed outright", () => {
 
   it.effect(
     "never signals a pid that another process took after the owner's death",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const processes = yield* Ref.make<ReadonlyArray<FixtureProcess>>(host)
       const sent = yield* Ref.make<ReadonlyArray<string>>([])
       const guarded = yield* guardContext({ processes, sent })
@@ -451,7 +480,7 @@ describe("a guard whose owner is killed outright", () => {
 
   it.effect(
     "signals nothing more once it is interrupted",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const processes = yield* Ref.make<ReadonlyArray<FixtureProcess>>(host)
       const sent = yield* Ref.make<ReadonlyArray<string>>([])
       const guarded = yield* guardContext({ processes, sent })
@@ -467,6 +496,100 @@ describe("a guard whose owner is killed outright", () => {
       deepStrictEqual(afterInterrupt, ["SIGINT group 200"])
     })
   )
+
+  it.effect(
+    "reads each process again right before its signal, and spares one that changed since the poll's listing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ProcUnreadable, Scope.Scope> {
+      // The poll's listing still shows turbo; a read of pid 200 a moment later finds another process there.
+      const processes = yield* Ref.make(hostWith({ gone: [100], changed: [{ ...turbo, ppid: 1 }] }))
+      const direct = yield* Ref.make(hostWith({ gone: [100], changed: [{ ...turbo, ppid: 1, start: 9999 }] }))
+      const sent = yield* Ref.make<ReadonlyArray<string>>([])
+      const guarded = yield* guardContext({ processes, sent, direct })
+      const running = yield* keepGuard(order).pipe(
+        Effect.provideContext(guarded),
+        Effect.forkChild({ startImmediately: true })
+      )
+      yield* TestClock.adjust("2 seconds")
+      const stopped = yield* Ref.get(sent)
+      deepStrictEqual(stopped, [])
+      yield* TestClock.adjust("20 seconds")
+      const end = yield* Fiber.join(running)
+      strictEqual(end, "KillsSent")
+      const killed = yield* Ref.get(sent)
+      deepStrictEqual(killed, [
+        "SIGKILL 300",
+        "SIGKILL 301",
+        "SIGKILL 300",
+        "SIGKILL 301",
+        "SIGKILL 300",
+        "SIGKILL 301"
+      ])
+    })
+  )
+
+  it.effect(
+    "takes an owner whose pid another process now holds, or a zombie owner, as killed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const owners: ReadonlyArray<FixtureProcess> = [
+        { ...owner, name: "ssh", start: 7777 },
+        { ...owner, state: "Z" }
+      ]
+      const stoppedBy = yield* Effect.forEach(
+        owners,
+        Effect.fnUntraced(function* (
+          killed: FixtureProcess
+        ): Effect.fn.Return<ReadonlyArray<string>, never, Scope.Scope> {
+          const processes = yield* Ref.make(hostWith({ changed: [killed] }))
+          const sent = yield* Ref.make<ReadonlyArray<string>>([])
+          const guarded = yield* guardContext({ processes, sent })
+          const running = yield* keepGuard(order).pipe(
+            Effect.provideContext(guarded),
+            Effect.forkChild({ startImmediately: true })
+          )
+          yield* TestClock.adjust("2 seconds")
+          yield* Fiber.interrupt(running)
+          return yield* Ref.get(sent)
+        }),
+        { concurrency: 1 }
+      )
+      deepStrictEqual(stoppedBy, [["SIGINT group 200"], ["SIGINT group 200"]])
+    })
+  )
+
+  it.effect(
+    "goes on to its kill rounds and stops when /proc cannot be listed past the grace, sending nothing blind",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ProcUnreadable, Scope.Scope> {
+      const processes = yield* Ref.make(hostWith({ gone: [100], changed: [{ ...turbo, ppid: 1 }] }))
+      const listed = yield* Ref.make(true)
+      const sent = yield* Ref.make<ReadonlyArray<string>>([])
+      const guarded = yield* guardContext({ processes, sent, listed })
+      const running = yield* keepGuard(order).pipe(
+        Effect.provideContext(guarded),
+        Effect.forkChild({ startImmediately: true })
+      )
+      yield* TestClock.adjust("2 seconds")
+      yield* Ref.set(listed, false)
+      yield* TestClock.adjust("20 seconds")
+      const end = yield* Fiber.join(running)
+      strictEqual(end, "KillsSent")
+      const blind = yield* Ref.get(sent)
+      deepStrictEqual(blind, ["SIGINT group 200"])
+    })
+  )
+
+  it.effect(
+    "fails, sending nothing, when it cannot read its own stat",
+    // A guard that ends instead of failing fails the test with its end.
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, GuardEnd, Scope.Scope> {
+      const processes = yield* Ref.make(hostWith({ gone: [100, 900], changed: [{ ...turbo, ppid: 1 }] }))
+      const sent = yield* Ref.make<ReadonlyArray<string>>([])
+      const guarded = yield* guardContext({ processes, sent })
+      const refused = yield* keepGuard(order).pipe(Effect.provideContext(guarded), Effect.flip)
+      strictEqual(refused.reason, "900/stat could not be read")
+      const nothing = yield* Ref.get(sent)
+      deepStrictEqual(nothing, [])
+    })
+  )
 })
 
 /** Lets other fibers run until `ready` holds, for a hundred turns at most. */
@@ -478,13 +601,20 @@ const settled = Effect.fnUntraced(function* (ready: Effect.Effect<boolean>): Eff
   }
 })
 
-/** The owner's side over a table where pid 100 is this process and `target` is the process to guard. */
-const ownerSide = Effect.fnUntraced(function* (input: { readonly target: O.Option<FixtureProcess> }): Effect.fn.Return<
+/**
+ * The owner's side over a table where pid 100 is the owner and `target` is the process to guard, having asked once for
+ * a guard of it; `again` asks once more. This process is pid 100, or `self` when given.
+ */
+const ownerSide = Effect.fnUntraced(function* (input: {
+  readonly target: O.Option<FixtureProcess>
+  readonly self?: number
+}): Effect.fn.Return<
   {
     readonly commands: Ref.Ref<ReadonlyArray<ChildProcess.StandardCommand>>
     readonly events: Ref.Ref<ReadonlyArray<string>>
     readonly exit: Deferred.Deferred<number>
     readonly watched: Scope.Closeable
+    readonly again: Effect.Effect<void>
   },
   never,
   Scope.Scope
@@ -498,23 +628,28 @@ const ownerSide = Effect.fnUntraced(function* (input: { readonly target: O.Optio
   const services = yield* Layer.build(
     RunGuard.layer.pipe(
       Layer.provide(
-        Layer.mergeAll(tableOver({ processes, self: 100 }), guardSpawner({ commands, events, exit }), Path.layer)
+        Layer.mergeAll(
+          tableOver({ processes, self: input.self ?? 100 }),
+          guardSpawner({ commands, events, exit }),
+          Path.layer
+        )
       )
     )
   )
   const watched = yield* Scope.make()
   const variables = ConfigProvider.fromUnknown({ HOME: "/work/home", PATH: "/usr/bin", BEEP_GIT_PRE_PUSH: "1" })
   const runGuard = Context.get(services, RunGuard)
-  yield* runGuard
+  const again = runGuard
     .watch({ target: 200, command: "turbo", signal: "SIGINT", grace: Duration.seconds(20) })
     .pipe(Scope.provide(watched), Effect.provideService(ConfigProvider.ConfigProvider, variables))
-  return { commands, events, exit, watched }
+  yield* again
+  return { commands, events, exit, watched, again }
 })
 
 describe("the owner's side of a guard", () => {
   it.effect(
     "starts the guard as its own process, with no stdio and none of the hook's variables, and unrefs it at once",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { commands, events, watched } = yield* ownerSide({ target: O.some(turbo) })
       yield* settled(Effect.map(Ref.get(events), (now) => A.length(now) >= 2))
       const started = yield* Ref.get(events)
@@ -532,14 +667,14 @@ describe("the owner's side of a guard", () => {
         ["ignore", "ignore", "ignore", false]
       )
       deepStrictEqual(A.sort(R.keys(command.options.env ?? {}), Order.String), ["HOME", "PATH"])
-      assertTrue(command.options.detached !== false)
+      strictEqual(command.options.detached, true)
       yield* Scope.close(watched, Exit.void)
     })
   )
 
   it.effect(
     "sends SIGTERM once to a guard still running when the run ends",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { events, watched } = yield* ownerSide({ target: O.some(turbo) })
       yield* settled(Effect.map(Ref.get(events), (now) => A.length(now) >= 2))
       yield* Scope.close(watched, Exit.void)
@@ -550,7 +685,7 @@ describe("the owner's side of a guard", () => {
 
   it.effect(
     "never signals a guard that has ended on its own",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { events, exit, watched } = yield* ownerSide({ target: O.some(turbo) })
       yield* settled(Effect.map(Ref.get(events), (now) => A.length(now) >= 2))
       yield* Deferred.succeed(exit, 0)
@@ -564,7 +699,7 @@ describe("the owner's side of a guard", () => {
 
   it.effect(
     "says so in one line when the guard ends early with a failure",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { events, exit, watched } = yield* ownerSide({ target: O.some(turbo) })
       yield* settled(Effect.map(Ref.get(events), (now) => A.length(now) >= 2))
       yield* Deferred.succeed(exit, 1)
@@ -577,7 +712,7 @@ describe("the owner's side of a guard", () => {
 
   it.effect(
     "starts no guard over a process that is not this process's own running child",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const stranger = yield* ownerSide({ target: O.some({ ...turbo, ppid: 50 }) })
       const gone = yield* ownerSide({ target: O.none() })
       const strangerSpawned = yield* Ref.get(stranger.commands)
@@ -585,6 +720,57 @@ describe("the owner's side of a guard", () => {
       deepStrictEqual([A.length(strangerSpawned), A.length(goneSpawned)], [0, 0])
       yield* Scope.close(stranger.watched, Exit.void)
       yield* Scope.close(gone.watched, Exit.void)
+    })
+  )
+
+  it.effect(
+    "starts no guard, and says so once for the process, when this process's own stat is unreadable",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { again, commands, watched } = yield* ownerSide({ target: O.some(turbo), self: 777 })
+      yield* again
+      const spawned = yield* Ref.get(commands)
+      strictEqual(A.length(spawned), 0)
+      const said = yield* TestConsole.errorLines
+      deepStrictEqual(said, [
+        "the guard of turbo could not start: this process's own stat is unreadable: a kill -9 of this run now leaves it running"
+      ])
+      yield* Scope.close(watched, Exit.void)
+    })
+  )
+})
+
+describe("a pre-push call", () => {
+  it.effect(
+    "guards a step with SIGTERM and forty seconds, ends the step before its guard, and never guards a helper",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | Config.ConfigError, Scope.Scope> {
+      const commands = yield* Ref.make<ReadonlyArray<ChildProcess.StandardCommand>>([])
+      const events = yield* Ref.make<ReadonlyArray<string>>([])
+      const watched = yield* Ref.make<ReadonlyArray<string>>([])
+      const exit = yield* Deferred.make<number>()
+      const spawner = yield* Layer.build(guardSpawner({ commands, events, exit, released: "step stop" }))
+      const withGuard = Effect.provideService(RunGuard, guardRecorded({ watched, events }))
+      const step = yield* prePushProcess({
+        cwd: "/work/repo",
+        command: "bun",
+        args: ["run", "--silent", "beep", "check", "laws"],
+        guarded: true
+      }).pipe(withGuard, Effect.provideContext(spawner), Effect.forkChild({ startImmediately: true }))
+      yield* settled(Effect.map(Ref.get(watched), A.isReadonlyArrayNonEmpty))
+      const asked = yield* Ref.get(watched)
+      deepStrictEqual(asked, ["SIGTERM 40000ms bun run --silent beep check laws for 900"])
+      // The push is interrupted: the step's scope closes first, so its stop and grace run while its guard still watches.
+      yield* Fiber.interrupt(step)
+      const ended = yield* Ref.get(events)
+      deepStrictEqual(ended, ["spawn", "step stop", "guard end"])
+      // A helper whose answer is read at once gets no guard.
+      yield* Deferred.succeed(exit, 0)
+      const helper = yield* prePushProcess({ cwd: "/work/repo", command: "git", args: ["status"] }).pipe(
+        withGuard,
+        Effect.provideContext(spawner)
+      )
+      strictEqual(helper.code, 0)
+      const afterHelper = yield* Ref.get(watched)
+      strictEqual(A.length(afterHelper), 1)
     })
   )
 })
