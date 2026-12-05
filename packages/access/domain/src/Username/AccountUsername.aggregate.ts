@@ -12,7 +12,7 @@ import { Username } from "@inventory/access-contract/Session/values/Username.val
 import { UserId } from "@inventory/kernel/Ids"
 
 import { $I } from "../internal/identity.ts"
-import { AccountUsernameSet } from "./events/AccountUsernameSet.event.ts"
+import * as AccountUsernameSet from "./events/AccountUsernameSet.event.ts"
 
 /**
  * The current sign-in name of a stable account
@@ -25,8 +25,8 @@ export class AccountUsername extends Domain.Aggregate(
     id: UserId,
     state: S.NullOr(Username),
     initial: null,
-    events: [AccountUsernameSet],
-    evolve: { AccountUsernameSet: (_, event) => event.username }
+    events: [AccountUsernameSet.Event],
+    evolve: { AccountUsernameSet: (_, event) => AccountUsernameSet.evolve(event) }
   },
   $I.named("AccountUsername", { description: "The current sign-in name of a stable account" })
 ) {}
