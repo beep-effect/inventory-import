@@ -369,7 +369,9 @@ const AnsweredCell = <Row,>(
       <PopoverAnchor asChild>
         <div className="min-w-0">
           {StateOf.guards.Conflicted(props.state) ? (
-            <span className="text-muted-foreground">{kit.spoken(column, props.state.edit.after)}</span>
+            <span className="text-muted-foreground">
+              {kit.spoken(column, props.state.edit.after, props.state.edit.row)}
+            </span>
           ) : (
             props.children
           )}
@@ -411,8 +413,8 @@ const ConflictWords = <Row,>(props: {
   readonly state: State.Conflicted
   readonly close: (message: Message) => void
 }) => {
-  const stored = props.kit.spoken(props.column, props.state.stored)
-  const mine = props.kit.spoken(props.column, props.state.edit.after)
+  const stored = props.kit.spoken(props.column, props.state.stored, props.state.edit.row)
+  const mine = props.kit.spoken(props.column, props.state.edit.after, props.state.edit.row)
   return (
     <>
       <span>
@@ -483,7 +485,7 @@ export const EditableCell = <Row,>(props: EditableCellProps<Row>) => {
         className={`flex min-w-0 items-center gap-1.5 text-muted-foreground ${EditorKind.is.Whole(kind) || EditorKind.is.Exact(kind) ? "justify-end tabular-nums" : ""}`}
       >
         <Spinner className="size-3 shrink-0" aria-label={logWords.saving} />
-        <span className="truncate">{kit.spoken(column, saving.edit.after)}</span>
+        <span className="truncate">{kit.spoken(column, saving.edit.after, saving.edit.row)}</span>
       </span>
     ),
     Refused: (refused) =>

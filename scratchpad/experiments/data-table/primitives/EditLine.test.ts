@@ -1,16 +1,23 @@
 /**
  * The line under the toolbar after a step of a cell's editor: a refused value or a conflict of a cell goes on Escape
- * and on Take; a saved edit's line, another cell's refusal and every other step leave the line as it was.
+ * and on Take; a saved edit's line, another cell's refusal and every other step leave the line as it was. A value on
+ * the line reads as its cell prints it.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 
+import { itemsTable } from "../DataTable.data.tsx"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { CellAt, RecordKey } from "../table/Edit.ts"
+import { itemsDerived } from "../ItemsDerived.data.ts"
+import { loadSampleItems } from "../source/SampleItems.layer.ts"
+import { CellAt, EditValue, RecordKey } from "../table/Edit.ts"
 import { Message } from "./CellEdit.state.ts"
 import { EditLine } from "./EditLine.ts"
-import { lineAfterStep } from "./EditLine.rules.ts"
+import { cellWords, lineAfterStep } from "./EditLine.rules.ts"
 
 const cellOf = (row: string, property: string) =>
   CellAt.make({ row: RecordKey.make(row), property: PropertyApiName.make(property) })
@@ -59,4 +66,37 @@ describe("the line after a step of a cell's editor", () => {
     const steps = [Message.cases.Typed.make({ text: "12" }), Message.cases.KeptMine.make({})]
     expect(A.map(steps, (message) => lineAfterStep(quantity, message)(conflict))).toEqual([conflict, conflict])
   })
+})
+
+describe("a value on the line, as its cell prints it", () => {
+  const items = Result.getOrThrow(itemsTable)
+  const columnOf = (name: string) => O.getOrThrow(A.findFirst(items.columns, (column) => column.property.name === name))
+  const decimal = (text: string) => EditValue.cases.Decimal.make({ value: BigDecimal.fromStringUnsafe(text) })
+
+  it.effect(
+    "money with its symbol, a count with the unit its cell shows, as the row's cells print them",
+    Effect.fnUntraced(function* () {
+      const { Messy } = yield* loadSampleItems()
+      const wrap = itemsDerived.row(O.getOrThrow(A.findFirst(Messy, (item) => item.name === "Brass Pallet Wrap")))
+      const cost = columnOf("unitCost")
+      const quantity = columnOf("quantityOnHand")
+      expect(cellWords(cost, wrap, decimal("0.57"))).toEqual(O.some("$0.57"))
+      expect(cellWords(cost, wrap, decimal("1.005"))).toEqual(O.some("$1.005"))
+      expect(cellWords(quantity, wrap, EditValue.cases.Integer.make({ value: 1680 }))).toEqual(O.some("1,680 BX"))
+      // The cell itself prints the same.
+      expect(O.getOrThrow(cost.previewAs(wrap, O.getOrThrow(cost.writes)))).toBe("$0.57")
+    })
+  )
+
+  it.effect(
+    "a blank, and a value not of the column's own, have no cell words: the line writes them its own way",
+    Effect.fnUntraced(function* () {
+      const { Messy } = yield* loadSampleItems()
+      const row = itemsDerived.row(O.getOrThrow(A.head(Messy)))
+      expect(cellWords(columnOf("unitCost"), row, EditValue.cases.Blank.make({}))).toEqual(O.none())
+      expect(cellWords(columnOf("quantityOnHand"), row, EditValue.cases.NotOwn.make({ shown: "21.5" }))).toEqual(
+        O.none()
+      )
+    })
+  )
 })

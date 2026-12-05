@@ -51,7 +51,7 @@ import { DraftReading, initial, Intent, Message, SaveAnswer, update } from "./Ce
 import { formatWhole } from "./CellFormat.rules.ts"
 import { EditAccess, EditIntent } from "./EditKeys.ts"
 import { EditLine } from "./EditLine.ts"
-import { lineAfterStep } from "./EditLine.rules.ts"
+import { cellWords, lineAfterStep } from "./EditLine.rules.ts"
 import { goneWords, unreadWords } from "./EditWords.data.ts"
 import type { GridCell } from "./GridMove.ts"
 import { rowKeyOfLine } from "./GridMove.rules.ts"
@@ -124,8 +124,11 @@ export interface CellEditKit<Row> {
   readonly addonsOf: (cell: CellAt) => BoxAddons
   /** A cell's value as the table holds it now: none for a row or a column it does not hold. */
   readonly storedOf: (cell: CellAt) => O.Option<EditValue>
-  /** A value as the line and the conflict say it: a list's value in its owner's words, else as its box writes it. */
-  readonly spoken: (column: ResolvedColumn<Row>, value: EditValue) => string
+  /**
+   * A value of a row as the line and the conflict say it: a number or a day as the row's cell prints it, a list's value
+   * in its owner's words, else as its box writes it.
+   */
+  readonly spoken: (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey) => string
   /** The grid's Edit, Explain and Undo. */
   readonly act: (intent: EditIntent) => void
   readonly step: (cell: CellAt, message: Message) => ReadonlyArray<Intent>
@@ -221,7 +224,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
       return { value, key: String(held), words: wordsOf(column, held) }
     })
   }
-  const spoken = (column: ResolvedColumn<Row>, value: EditValue): string =>
+  const boxWords = (column: ResolvedColumn<Row>, value: EditValue): string =>
     EditValue.match(value, {
       Blank: () => queryWords.notSet,
       NotOwn: ({ shown }) => shown,
@@ -249,6 +252,13 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
           O.orElse(MutableHashMap.get(titles, key), () => O.map(rowOf(key), config.titleOf)),
           () => key
         )
+      const spoken = (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey): string =>
+        EditValue.guards.Integer(value) || EditValue.guards.Decimal(value) || EditValue.guards.Date(value)
+          ? O.getOrElse(
+              O.flatMap(rowOf(row), (found) => cellWords(column, found, value)),
+              () => boxWords(column, value)
+            )
+          : boxWords(column, value)
       const say = (lead: string, undo: boolean, after: ReadonlyArray<string> = [], about = O.none<CellAt>()) =>
         registry.set(line, O.some(EditLine.make({ lead, undo, after, about })))
 
@@ -258,7 +268,12 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
           const dropped = A.filterMap(notes, (note) =>
             LogNote.guards.EarlierDropped(note) ? Result.succeed(earlierDroppedSentence(title)) : Result.failVoid
           )
-          const words = { title, label: column.label, old: spoken(column, edit.before), now: spoken(column, edit.after) }
+          const words = {
+            title,
+            label: column.label,
+            old: spoken(column, edit.before, edit.row),
+            now: spoken(column, edit.after, edit.row)
+          }
           const about = O.some(CellAt.make({ row: edit.row, property: edit.property }))
           SaveAnswer.match(answer, {
             Saved: ({ saved }) =>
@@ -272,7 +287,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
                   title,
                   words: conflictSentence({
                     label: column.label,
-                    stored: spoken(column, stored),
+                    stored: spoken(column, stored, edit.row),
                     unchanged: sameValue(stored, edit.before)
                   })
                 }),
@@ -290,8 +305,8 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
                 undoneSentence({
                   title: titleOf(edit.row),
                   label: column.label,
-                  old: spoken(column, edit.before),
-                  now: spoken(column, edit.after)
+                  old: spoken(column, edit.before, edit.row),
+                  now: spoken(column, edit.after, edit.row)
                 }),
                 A.isReadonlyArrayNonEmpty(next.edits)
               )
