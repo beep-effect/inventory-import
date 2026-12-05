@@ -12,12 +12,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - pr: 1149
-            merge: 7db7d2ebef7373b3def528fa8e3992a8a2425bb7
-            base: 9b12f118c44ffa2425971a3b93838334159b5378
-          - pr: 1198
-            merge: c89a5bae23c98b6ae924f00e4684089067f84b63
-            base: c620816634a0915773f77d8d2ca3d95dea181310
+          - pr: 1167
+            merge: 388182d04a621b457745a0ed26800b5d82f94b3a
+            base: 2d13eef87339f62083e1434f4e442fd1033c370c
     steps:
       - uses: actions/checkout@v4
         with:
