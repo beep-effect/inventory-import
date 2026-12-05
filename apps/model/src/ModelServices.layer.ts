@@ -26,7 +26,7 @@ import { CatalogStoresD1 } from "./Catalog.host.ts"
 import { modelD1 } from "./Database.layer.ts"
 import { modelsOn } from "./Models.host.ts"
 import { authDatabaseOver, secureCookiesSetting, sessionsOver } from "./SignIn.layer.ts"
-import { ModelObservability } from "./Telemetry.layer.ts"
+import { ModelLogging, ModelObservability } from "./Telemetry.layer.ts"
 
 /**
  * The directory and the Catalog's stores, confirm plans among them, capture one deferred client; the sweep reads the
@@ -75,7 +75,7 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
           )
           return SessionLookup.of({ verdictOf, memberNow })
         })
-      )
+      ).pipe(Layer.provide(ModelLogging))
       const models = modelsOn({ platform, sessions, catalogStores: CatalogStoresD1 })
       return Layer.mergeAll(models, CatalogStoresD1, ModelObservability).pipe(Layer.provide(sql))
     })

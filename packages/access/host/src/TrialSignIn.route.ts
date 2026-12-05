@@ -166,6 +166,8 @@ export const trialSignIn = (input: {
           : new Response(null, { status: 503, headers: { "retry-after": "1" } })
       }, Effect.scoped)
       const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
-      return BetterAuth.of({ publicOrigin, handle, session })
+      // The request opens the selected driver. Until then there is no registered route to report.
+      const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
+      return BetterAuth.of({ publicOrigin, handle, endpoint, session })
     })
   )

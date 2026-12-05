@@ -6,8 +6,10 @@ description: Integration of the pending review builders with precedence, samplin
 
 # Review standing and grid width traversal
 
-The standing rules collect the last applied fix per column through a lazy iterable and read reverted fixes into
-the problem list in source order. The original problem still comes first. The problem traversal folds the first open question and kept rival while emitting accepted fixes. Record
+The standing rules partition applied fixes into reverted and active fixes. The original problem comes first,
+followed by reverted fixes in source order. Accepted proposals and pending questions are partitioned after
+removing questions settled by a typed edit. The pending-question fold retains the first open problem and
+keeper. Rival resolution respects decisions made on purpose, including when another row was kept. Record
 construction applies the original ordering of applied fixes, accepted problem fixes, and typed edits. A live
 proposal can replace the mark on its column without writing a cell. Duplicate columns keep their first entry
 position and last value, and `__proto__` can be written as an own key. With no writes, the sparse source record

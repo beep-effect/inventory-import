@@ -28,6 +28,7 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
+import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
 import * as Scope from "effect/Scope"
 import * as Tracer from "effect/Tracer"
@@ -147,7 +148,7 @@ export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestT
                       Layer.provide(Layer.succeed(Tracer.Tracer, exports.tracer))
                     ),
                     scope
-                  )
+                  ).pipe(Effect.provideContext(Context.pick(Metric.MetricRegistry)(exports.context)))
                 ),
                 ([took, context]) => {
                   // The build gives up waiting after a second: nothing answered.

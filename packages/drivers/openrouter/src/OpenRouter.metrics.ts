@@ -20,21 +20,21 @@ export const modelCalls = Metric.counter("gen_ai_calls", {
 })
 
 /**
- * Tokens the provider reported, by `gen_ai.request.model` and `gen_ai.token.type` (input or output).
+ * Tokens the provider reported, by `gen_ai.request.model` and `app.ai.fallback`, split by `gen_ai.token.type` (input or output).
  *
  * @category metrics
  */
 export const modelTokens = Metric.counter("gen_ai_tokens", {
-  description: "Tokens the provider reported, by the model asked and input or output",
+  description: "Tokens the provider reported, by the model asked, fallback and input or output",
   incremental: true
 })
 
 /**
- * What the provider said the answers cost, in millionths of a US dollar, by `gen_ai.request.model`.
+ * What the provider said the answers cost, in millionths of a US dollar, by `gen_ai.request.model` and `app.ai.fallback`.
  *
  * @category metrics
  */
 export const modelCost = Metric.counter("gen_ai_cost_micro_usd", {
-  description: "Cost the provider reported, in millionths of a US dollar, by the model asked",
+  description: "Cost the provider reported, in millionths of a US dollar, by the model asked and fallback",
   incremental: true
 })

@@ -1,0 +1,16 @@
+[Unit]
+Description=Private X display for the Inventory Import sign-in browser
+StopWhenUnneeded=yes
+
+[Service]
+Type=exec
+RuntimeDirectory=inventory-import-agent-display
+RuntimeDirectoryMode=0700
+UMask=0077
+Environment=DISPLAY=:97
+Environment=XAUTHORITY=%t/inventory-import-agent-display/Xauthority
+ExecStartPre=/usr/bin/test ! -S /tmp/.X11-unix/X97
+ExecStartPre=/usr/bin/touch ${XAUTHORITY}
+ExecStartPre=:/usr/bin/bash -euo pipefail -c "mcookie | sed 's/^/add :97 . /' | xauth -q source -"
+ExecStart=/usr/bin/Xvfb :97 -screen 0 1440x900x24 -nolisten tcp -auth ${XAUTHORITY}
+ExecStartPost=/usr/bin/timeout 8 /usr/bin/sh -c 'until xdpyinfo >/dev/null 2>&1; do sleep 0.1; done'
