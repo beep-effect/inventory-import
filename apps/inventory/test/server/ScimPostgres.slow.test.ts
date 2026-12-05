@@ -119,7 +119,14 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
           "accountRecovery.memberId",
           "accountRecovery.operatorId",
           "accountRecovery.operatorName",
-          "accountRecovery.createdAt"
+          "accountRecovery.createdAt",
+          "operatorActivity.id",
+          "operatorActivity.operatorId",
+          "operatorActivity.operatorName",
+          "operatorActivity.memberId",
+          "operatorActivity.memberName",
+          "operatorActivity.action",
+          "operatorActivity.createdAt"
         )
       )
       expect(Eq.equals(actual, stored)).toBe(true)

@@ -31,6 +31,9 @@ const optionalSecret = (description: string) =>
 /** A moment column that may be NULL, read as an Option. */
 const optionalMoment = (description: string) => D1Instant.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
 
+/** A 0/1 flag that may be NULL, read as an Option. */
+const optionalBit = (description: string) => S.BooleanFromBit.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
+
 /** A count stored as a whole number, never below zero. */
 const Count = S.Int.check(S.isGreaterThanOrEqualTo(0))
 
@@ -133,7 +136,11 @@ export class UserRow extends S.Opaque<UserRow, { readonly brand: unique symbol }
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the account was made" })),
     updatedAt: D1Instant.pipe(S.annotateKey({ description: "When the account last changed" })),
     language: optionalText("The language the person chose to read in, or none"),
-    timeZone: optionalText("The named time zone the person's dates are shown in, or none")
+    timeZone: optionalText("The named time zone the person's dates are shown in, or none"),
+    role: optionalText("Better Auth's account role. None: an ordinary account. An organization role never fills it"),
+    banned: optionalBit("Whether a named operator has banned the account. None: not banned"),
+    banReason: optionalText("Why the account was banned, or none"),
+    banExpires: optionalMoment("When a ban ends. None: the ban does not expire, or the account is not banned")
   }).pipe($I.annotate("UserRow", { description: "One user row as D1 stores it" }))
 ) {}
 
@@ -154,6 +161,10 @@ export declare namespace UserRow {
     readonly updatedAt: D1Instant.Encoded
     readonly language: string | null
     readonly timeZone: string | null
+    readonly role: string | null
+    readonly banned: 0 | 1 | null
+    readonly banReason: string | null
+    readonly banExpires: D1Instant.Encoded | null
   }
 }
 
@@ -179,7 +190,8 @@ export class SessionRow extends S.Opaque<SessionRow, { readonly brand: unique sy
     activeOrganizationId: OrganizationId.pipe(
       S.annotateKey({ description: "The organization it acts in. None: none chosen yet" }),
       S.OptionFromNullOr
-    )
+    ),
+    impersonatedBy: optionalText("The operator signed in as this person. None: the person signed in themselves")
   }).pipe($I.annotate("SessionRow", { description: "One session row as D1 stores it" }))
 ) {}
 
@@ -199,6 +211,7 @@ export declare namespace SessionRow {
     readonly userAgent: string | null
     readonly userId: UserId.Encoded
     readonly activeOrganizationId: OrganizationId.Encoded | null
+    readonly impersonatedBy: string | null
   }
 }
 
@@ -359,5 +372,43 @@ export declare namespace RateLimitRow {
     readonly key: string
     readonly count: number
     readonly lastRequest: number
+  }
+}
+
+/**
+ * One operator activity row as D1 stores it
+ *
+ * **Details**
+ *
+ * One `operatorActivity` row: a named operator's account action, naming the operator and the person.
+ *
+ * @category models
+ */
+export class OperatorActionRow extends S.Opaque<OperatorActionRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.pipe(S.annotateKey({ description: "The row's id" })),
+    operatorId: S.String.pipe(S.annotateKey({ description: "The named operator who did it" })),
+    operatorName: S.String.pipe(S.annotateKey({ description: "The operator's name as it was then" })),
+    memberId: S.String.pipe(S.annotateKey({ description: "The person the action was about" })),
+    memberName: S.String.pipe(S.annotateKey({ description: "The person's name as it was then" })),
+    action: S.String.pipe(S.annotateKey({ description: "What the operator did, in a short name" })),
+    createdAt: D1Instant.pipe(S.annotateKey({ description: "When it was recorded" }))
+  }).pipe($I.annotate("OperatorActionRow", { description: "One operator activity row as D1 stores it" }))
+) {}
+
+export declare namespace OperatorActionRow {
+  /**
+   * The operator and the person named on one account action.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly operatorId: string
+    readonly operatorName: string
+    readonly memberId: string
+    readonly memberName: string
+    readonly action: string
+    readonly createdAt: D1Instant.Encoded
   }
 }

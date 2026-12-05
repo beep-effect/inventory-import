@@ -16,6 +16,7 @@ import { defineRelations } from "drizzle-orm"
 import { account } from "./Account.table.ts"
 import { invitation } from "./Invitation.table.ts"
 import { member } from "./Member.table.ts"
+import { operatorActivity } from "./OperatorActivity.table.ts"
 import { organization } from "./Organization.table.ts"
 import { rateLimit } from "./RateLimit.table.ts"
 import { session } from "./Session.table.ts"
@@ -27,7 +28,17 @@ import { verification } from "./Verification.table.ts"
  *
  * @category models
  */
-export const authTables = { user, session, account, verification, organization, member, invitation, rateLimit }
+export const authTables = {
+  user,
+  session,
+  account,
+  verification,
+  organization,
+  member,
+  invitation,
+  rateLimit,
+  operatorActivity
+}
 
 /**
  * The joins Better Auth's adapter reads: a user's sessions, accounts, memberships and the invitations they sent; an

@@ -28,7 +28,11 @@ export const user = pgTable("user", {
     .$onUpdate(() => sql`CURRENT_TIMESTAMP`)
     .notNull(),
   language: text("language", { enum: Shipped.literals }),
-  timeZone: text("timeZone")
+  timeZone: text("timeZone"),
+  role: text("role"),
+  banned: boolean("banned").default(false),
+  banReason: text("banReason"),
+  banExpires: timestamp("banExpires")
 })
 
 /**
@@ -49,6 +53,25 @@ export const accountRecovery = pgTable(
 )
 
 /**
+ * An account action by a named operator, naming the operator and the person.
+ *
+ * @category constants
+ */
+export const operatorActivity = pgTable(
+  "operatorActivity",
+  {
+    id: text("id").primaryKey(),
+    operatorId: text("operatorId").notNull(),
+    operatorName: text("operatorName").notNull(),
+    memberId: text("memberId").notNull(),
+    memberName: text("memberName").notNull(),
+    action: text("action").notNull(),
+    createdAt: timestamp("createdAt").notNull()
+  },
+  (table) => [index("operatorActivity_member_created_idx").on(table.memberId, table.createdAt)]
+)
+
+/**
  * Columns shared by the session table and the directory's updatable session view.
  *
  * @category constructors
@@ -66,7 +89,8 @@ export const sessionColumns = () => ({
   userId: text("userId")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
-  activeOrganizationId: text("activeOrganizationId")
+  activeOrganizationId: text("activeOrganizationId"),
+  impersonatedBy: text("impersonatedBy")
 })
 
 /**
