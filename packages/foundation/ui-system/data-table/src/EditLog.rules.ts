@@ -2,6 +2,8 @@
  * This visit's saved edits and their undo, pure: what a save or an undo sent does to the log, which undo is sent next
  * or why none is, and the line's sentences of each.
  *
+ * **Details**
+ *
  * The log is a chain. An entry may be undone only while every write to its row since it was this visit's, each sent at
  * the revision the one before it wrote. A save sent at a revision this visit did not last write (someone wrote in
  * between) takes the row's earlier entries out; an undo is sent at the revision this visit last wrote, and is refused
@@ -176,6 +178,8 @@ export const afterSent: {
 /**
  * The undo to send next, or why none: the newest entry's values swapped, sent at the revision this visit last wrote to
  * its row. `rows` is each row's revision as the table holds it; a row it does not hold is gone.
+ *
+ * **Details**
  *
  * - Nothing: the log is empty.
  * - StillSaving: a save or an undo of this visit is on its way; an undo sent now would race it.

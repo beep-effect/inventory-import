@@ -176,7 +176,9 @@ export class ValueType<A, T extends PropertyTypeKind> {
    * it carries the identifier of the schema whose fields it reads; the adapter matches a field by that identifier and
    * reads each value the field holds through the codec (`Metadata`), and the table's guards check the decoded value.
    *
-   * @example ValueType.reading(CatalogDay, { dataType: "Date" }) // a catalog day held as midnight UTC, read as a Day
+   * **Details**
+   *
+   * A catalog day held as midnight UTC and read as a day is `ValueType.reading(CatalogDay, { dataType: "Date" })`.
    */
   static readonly reading: {
     <T extends PropertyTypeKind>(

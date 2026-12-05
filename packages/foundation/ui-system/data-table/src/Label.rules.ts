@@ -18,8 +18,8 @@ import { readLowerCased } from "./Text.rules.ts"
  *
  * **Example** (Label a field by its name)
  *
- * ```ts import.meta.vitest name="Label a field by its name"
- * import { defaultLabel } from "./Label.rules.ts"
+ * ```ts
+ * import { defaultLabel } from "@inventory/data-table/Label.rules"
  *
  * const labels = [defaultLabel("quantityOnHand"), defaultLabel("sku"), defaultLabel("StoredItem")]
  * labels // => ["Quantity on hand", "Sku", "Stored item"]

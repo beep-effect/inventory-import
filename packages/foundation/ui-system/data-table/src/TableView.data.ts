@@ -36,6 +36,8 @@ export const widthMost = 800
 /**
  * The step a resize handle's arrow keys size a column by, in pixels.
  *
+ * **Details**
+ *
  * Decided (F2 reaches a column's resize handle, and a key press is 8 px): 8 pixels a press.
  *
  * @category constants

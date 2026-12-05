@@ -83,6 +83,8 @@ const fromTableAnnotation: {
 /**
  * Reads the row's own default table, using the caller's choice of where to keep its state.
  *
+ * **Details**
+ *
  * The row declares any values it already supplies as fields. This path adds no named derivations.
  *
  * @category getters

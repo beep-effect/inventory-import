@@ -22,6 +22,8 @@ const hides = (facts: HeadingFacts): boolean => !facts.plain && facts.hideable
  * Format or Group by applies), so a heading that is its label alone (Tags, Dimensions, Vendors) stays its label alone
  * and its column is moved from the View list.
  *
+ * **Details**
+ *
  * Decided (headings with a menu move and pin, and every column resizes): moving and pinning give no heading a menu it
  * does not have; a label-only column is moved from View, as it is hidden there.
  *
@@ -36,6 +38,8 @@ export const movesWithItsMenu = (facts: HeadingFacts): boolean =>
  * the view) and the facts its menu is made from (a heading whose menu holds nothing is its label alone: Tags,
  * Dimensions, Vendors). The screen asks this of every heading it draws, display columns included, and draws a handle
  * only where it answers yes.
+ *
+ * **Details**
  *
  * Decided with {@link movesWithItsMenu} (headings with a menu move and pin, and every column resizes): every column of
  * the view may be sized, a label-only heading's too, since sizing changes no heading's look at rest.

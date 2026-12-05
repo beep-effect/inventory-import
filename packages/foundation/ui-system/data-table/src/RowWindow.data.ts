@@ -17,6 +17,8 @@ export const virtualFrom = 500
 /**
  * The lines drawn beyond the view on each side, so a quick scroll or a key that moves a line or two finds them drawn.
  *
+ * **Details**
+ *
  * PROVISIONAL, a tuning value that was not asked: ten lines (370 pixels) are taken to cover a frame's scroll between
  * two draws.
  *

@@ -9,6 +9,8 @@
  * toggle and the several-values list are not carried. Every part an editor draws, portaled or not, is marked
  * `data-cell-editor`, so the grid and the menus leave its keys alone and focus moving among its parts is not a leave.
  *
+ * **Details**
+ *
  * Beside the editors: the cell while it saves, a refusal's and a conflict's words in a popover on the focused cell,
  * and the line under the toolbar.
  *

@@ -336,6 +336,8 @@ export interface GridRegionKit {
 /**
  * The grid of one frame, over its state in `registry`.
  *
+ * **Details**
+ *
  * The key listener runs in the capture phase, before a heading's menu button sees the key (Radix opens its menu on
  * Down), and acts only on a key pressed on a cell, its control or its resize handle: a key from a menu that a heading
  * opened (drawn outside the region, though React passes its keys through) or from any other control is left alone.

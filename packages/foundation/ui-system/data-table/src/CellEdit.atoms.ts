@@ -1,9 +1,11 @@
 /**
- * A table's editing in cells, as atoms: one machine a cell (`CellEdit.state.ts`), keyed by table, row and property and
+ * A table's editing in cells, as atoms: one machine a cell, keyed by table, row and property and
  * kept while the page is, so a row the window stops drawing keeps its save; this visit's log of saved edits; the line
  * under the toolbar; the cell the last editor opened on (the harness acts on it); and the one cell waiting to open until
  * its row's save answers. Every message goes through `update`, and the work a step asks for is run here: a save sent
  * through the table's write side, its answer turned into the cell's, the log's and the line's.
+ *
+ * **Details**
  *
  * Decisions a-row-with-a-save-out-opens-no-other-editor, the-line-after-a-save-sits-under-the-toolbar-and-names-the-record,
  * a-save-to-a-record-that-is-gone-says-so and a-saved-edit-is-undone-while-the-record-is-unchanged.

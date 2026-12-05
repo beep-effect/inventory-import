@@ -3,6 +3,8 @@
  * the record, the line's Undo where the newest saved edit may be undone, and what else the answer meant (earlier edits
  * that can no longer be undone).
  *
+ * **Details**
+ *
  * Decision the-line-after-a-save-sits-under-the-toolbar-and-names-the-record.
  *
  * @packageDocumentation

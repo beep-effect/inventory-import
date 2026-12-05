@@ -376,6 +376,8 @@ export const groupByPin = (view: TableView): TableView =>
  * defined in the view, offering no Pin to start, no Unpin and no Move, and no column moves past it. A frame too narrow
  * to hold it draws it scrolling with the rest ({@link heldInRoom}), which changes only the drawing, never the view.
  *
+ * **Details**
+ *
  * PROVISIONAL (build 3's rule 2): a column the definition pins is part of the table's design, as the end's row actions
  * are, so a person neither unpins nor moves it. Assumes a definition pins only what must stay (Every type's String).
  * That a definition may hold a column at the end, though a link may not, is decided (a link cannot pin a column to the
@@ -561,6 +563,8 @@ const widestFree = (view: TableView): number =>
  * Whether every value can still be scrolled clear of the held columns in `room` pixels (the frame's width less what
  * the table cannot use): the held columns at both edges and the widest column that is not held fit in it together.
  *
+ * **Details**
+ *
  * Decided (Pin to start is offered while the pins and the widest column fit): checked when a column is pinned and when
  * a column is sized, and, for a frame narrower than the one the view was made in, by {@link heldInRoom} as the frame is
  * drawn. A value is taken to be no wider than its column.
@@ -582,6 +586,8 @@ export const leavesRoom: {
  * drawn first (one held at the end before those at the start); and the ones let go, in the order they were let go. The
  * view itself (and so the address) keeps them held; only the drawing scrolls them with the rest, and the screen says
  * which. With every column let go nothing is held, so the view drawn always leaves room.
+ *
+ * **Details**
  *
  * Decided (pins a narrower screen cannot hold scroll with the rest; a column the definition pins scrolls too where a
  * screen cannot hold it): a view held where it was made can open in a narrower frame (a shared link, a phone turned, a
@@ -663,6 +669,8 @@ export const pinColumn: {
  * A heading's "Unpin": a column a person held at the start is held nowhere again, back in its place among the columns
  * held nowhere as the definition orders them (before the first of them the definition puts after it), so pinning and
  * unpinning with nothing else changed gives the view back. None for a column the definition holds or one not held.
+ *
+ * **Details**
  *
  * Decided (an unpinned column returns to its defined place).
  *

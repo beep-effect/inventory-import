@@ -71,6 +71,8 @@ const lineAt: {
  * wherever it is, as a run of its own when it lies apart (beside the run it joins it). Each run carries the room above
  * it; `tail` is the room below the last. A view past either end is held at it. No lines, no runs.
  *
+ * **Details**
+ *
  * Decided (a long list is windowed by a rule of our own): the window is this pure rule driven by atoms, not
  * `@tanstack/react-virtual`, so no table state lives in React hooks and the grid's keys and the tests read the rule
  * directly.

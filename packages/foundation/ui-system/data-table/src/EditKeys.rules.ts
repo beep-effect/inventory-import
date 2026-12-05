@@ -4,6 +4,8 @@
  * the column does not edit, undo, or what the grid does), and the keys an open editor reads (Enter, Tab, Shift+Tab,
  * Escape).
  *
+ * **Details**
+ *
  * Decision editing-a-cell-starts-with-enter-f2-or-a-double-click: Enter or F2 opens a body cell's editor. A viewer's
  * Enter does what it does without editing, and nothing is said.
  *
@@ -57,6 +59,8 @@ export const editKeyOf: {
 
 /**
  * What `key` does with focus at `at` in `outline`, for `access`.
+ *
+ * **Details**
  *
  * - Enter or F2 on an item's cell: an editor's opens the cell's editor where its column edits, and says why where it
  *   does not; a viewer's Enter does what the grid does, and F2 is left to the browser.
@@ -123,6 +127,8 @@ export const editorKeyOf: {
  * column edits and says why where it does not; on a heading, the totals, a group's row, a control or a resize handle,
  * and for a viewer, it does nothing new (`Pass`).
  *
+ * **Details**
+ *
  * Decision editing-a-cell-starts-with-enter-f2-or-a-double-click.
  *
  * @category getters
@@ -138,6 +144,8 @@ export const doubleClickIntent: {
  * Where Tab or Shift+Tab takes focus after an editor saves: the nearest column of `columns` (the row's columns in their
  * drawn order) after or before `column` that edits; none at a row's last (or first) column that edits, where focus stays
  * on the cell, so a second Tab leaves the grid. Any other way of leaving moves nothing.
+ *
+ * **Details**
  *
  * Decision tab-at-a-rows-last-cell-stays-then-leaves-the-grid.
  *

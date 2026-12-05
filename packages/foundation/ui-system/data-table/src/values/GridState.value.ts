@@ -231,6 +231,8 @@ export declare namespace GridAt {
 /**
  * What a key does in the grid.
  *
+ * **Details**
+ *
  * - `Focus`: focus moves to the cell.
  * - `Open`, `Close`: the group's row opens or closes, focus staying on it.
  * - `Stay`: nothing moves, and the key is kept from the browser and the control (an arrow at the grid's edge never

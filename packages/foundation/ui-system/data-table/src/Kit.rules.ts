@@ -686,8 +686,6 @@ export class Kit<Cells extends CellsShape = {}> {
    * after the value types they name. A schema the adapter cannot type is not registered (`CellShapeRefused`); a name
    * already taken keeps its first cell (`CellNamedTwice`); a name that is not PascalCase is not registered
    * (`NotACellName`). Each is listed in the kit's problems.
-   *
-   * @example Kit.withCells(kit, { Code: NamedCell.of(S.String, Cell.Code) })
    */
   static readonly withCells: {
     <const Added extends NamedCells>(

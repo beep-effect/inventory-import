@@ -4,6 +4,8 @@
  * drawn, how many lines a screen holds, and how far the region scrolls so a focused cell is never under a held heading,
  * a held column or the totals.
  *
+ * **Details**
+ *
  * The keys follow the ARIA grid pattern on the table's own semantics: one tab stop for the whole grid, the arrows move
  * a cell at a time, Home and End go to the row's first and last cell, Ctrl+Home and Ctrl+End to the grid's first and
  * last, Page Up and Page Down a screen of rows. A group's row is one stop: Left closes it and Right opens it. Enter and
@@ -175,6 +177,8 @@ export const pageLines: {
 
 /**
  * What `key` does with focus at `at` in `outline`.
+ *
+ * **Details**
  *
  * - On a heading's resize handle, Left, Right, Enter and Escape are the handle's own (it sizes, resets and leaves);
  *   any other key the grid reads stays.

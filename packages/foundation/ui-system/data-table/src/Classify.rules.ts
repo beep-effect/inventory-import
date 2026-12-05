@@ -333,6 +333,8 @@ const agree: {
 /**
  * Gives the decoded side of one node the port's data type, or refuses it with its path. The mapping:
  *
+ * **Details**
+ *
  * | Decoded AST node (after `SchemaAST.toType`) | Data type |
  * | --- | --- |
  * | any node whose `identifier` names a known value type | that value type's tag, if it fits the structure |

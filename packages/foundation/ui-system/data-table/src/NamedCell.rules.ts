@@ -3,6 +3,8 @@
  * fields of the row it reads beside its value, if any. A kit holds named cells (`Kit.withCells`), and a definition
  * names one where a column is drawn by more than its type's cell: "Code", "CommaList", "AddedBy".
  *
+ * **Details**
+ *
  * Decision a-named-cell-declares-the-fields-it-reads: a cell that reads more than its value says which fields, so the
  * check can refuse a column whose row lacks one.
  *
@@ -83,7 +85,9 @@ export class NamedCell<A> {
   /**
    * A cell of its value alone: `NamedCell.of(S.String, Cell.Code)`. The cell receives the schema's decoded type.
    *
-   * @example NamedCell.of(S.Array(S.String), CommaList) // a list of texts in one comma line
+   * **Details**
+   *
+   * A list of texts drawn in one comma line is `NamedCell.of(S.Array(S.String), CommaList)`.
    */
   static readonly of: {
     <A>(schema: S.Codec<A, unknown>, cell: Component<CellProps<NoInfer<A>>>): NamedCell<A>

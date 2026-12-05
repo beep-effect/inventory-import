@@ -7,6 +7,8 @@
 /**
  * The marks the frame puts on the drawn table, read here.
  *
+ * **Details**
+ *
  * - `line`, `kind` and `open` on a row: its line key, its kind (`Heading`, `Group`, `Item`, `Totals`) and, on a group's
  *   row, whether it is open.
  * - `column` on a cell: its column's id.

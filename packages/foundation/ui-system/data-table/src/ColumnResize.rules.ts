@@ -16,6 +16,8 @@ import type { ResizeKeyAt } from "./values/ResizeKeyAt.value.ts"
  * What `key` does where it was pressed; none where the handle leaves it alone (Home, End, Tab and the rest), so the
  * page's own keys still work.
  *
+ * **Details**
+ *
  * Decided (F2 reaches a column's resize handle, and a key press is 8 px): F2 enters the handle from its heading and F2
  * or Escape leave it, since the grid's one tab stop and Enter opening the heading's menu leave no other key to reach
  * it; Enter resets, as a double click does. The grid's keys (`gridKeyOf`, build B) read no F2 and pass Left, Right, Enter and Escape on the
