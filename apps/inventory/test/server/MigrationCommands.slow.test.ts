@@ -175,7 +175,12 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
           extra,
           'import {sqliteTable,text} from "drizzle-orm/sqlite-core"; export const probe = sqliteTable("probe",{id:text("id")})'
         )
-        expect((yield* run("make-migrations", "--check")).stderr).toContain("probe")
+        expect((yield* run("make-migrations", "--check")).stderr).toContain("Give probe.id a named check")
+        yield* fs.writeFileString(
+          extra,
+          'import {sql} from "drizzle-orm"; import {check,sqliteTable,text} from "drizzle-orm/sqlite-core"; export const probe = sqliteTable("probe",{id:text("id")},()=>[check("probe_id",sql`id IS NOT NULL`)])'
+        )
+        expect((yield* run("make-migrations", "--check")).stderr).toContain("Name the check probe_id of probe")
         yield* fs.remove(extra)
         const user = path.join(root, "packages/access/host/src/User.table.ts")
         const source = yield* fs.readFileString(user)
