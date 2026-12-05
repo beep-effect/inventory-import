@@ -8,27 +8,26 @@ import * as S from "effect/Schema"
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const roundTrips = <T, E>(
-  name: string,
-  schema: S.Codec<T, E>,
-  arbitrary: Arbitrary.Arbitrary<T> = Arbitrary.schema(schema)
-): void => {
+const roundTrips: {
+  <T, E>(schema: S.Codec<T, E>, arbitrary: Arbitrary.Arbitrary<T>): (name: string) => void
+  <T, E>(name: string, schema: S.Codec<T, E>, arbitrary: Arbitrary.Arbitrary<T>): void
+} = dual(3, <T, E>(name: string, schema: S.Codec<T, E>, arbitrary: Arbitrary.Arbitrary<T>): void => {
   it.effect.prop(
     `${name}: encode/decode preserves values and never fails`,
     [arbitrary],
-    ([value]) =>
-      Effect.gen(function* () {
-        assertTrue(S.is(schema)(value))
-        const encoded = yield* S.encodeEffect(schema)(value)
-        const decoded = yield* S.decodeEffect(schema)(encoded)
-        assertTrue(S.toEquivalence(schema)(decoded, value))
-        const value1 = yield* S.encodeEffect(schema)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      assertTrue(S.is(schema)(value))
+      const encoded = yield* S.encodeEffect(schema)(value)
+      const decoded = yield* S.decodeEffect(schema)(encoded)
+      assertTrue(S.toEquivalence(schema)(decoded, value))
+      const value1 = yield* S.encodeEffect(schema)(decoded)
+      assert.deepStrictEqual(value1, encoded)
+    }),
     runs
   )
-}
+})
 
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -50,12 +49,15 @@ const harvestedArbitrary = Arbitrary.all({ reference: referenceArbitrary, span: 
   Arbitrary.map(({ reference, span }) => ({ ...reference, ...span }))
 )
 
-const Sample = S.Struct({
-  keyword: G.ListKeyword,
-  issues: S.NonEmptyArray(S.Int.check(S.isBetween({ minimum: 0, maximum: 999999 }))),
-  separator: S.Literals([",", ", ", " and ", ", and ", "\tand\t"]),
-  colon: S.Boolean
-})
+class Sample extends S.Opaque<Sample, { readonly brand: unique symbol }>()(
+  S.Struct({
+    keyword: G.ListKeyword,
+    issues: S.NonEmptyArray(S.Int.check(S.isBetween({ minimum: 0, maximum: 999999 }))),
+    // literal-case: the list separators as a pull request body writes them
+    separator: S.Literals([",", ", ", " and ", ", and ", "\tand\t"]),
+    colon: S.Boolean
+  })
+) {}
 const stringifyList = (value: G.ClosingList | G.ReferenceList): string =>
   value.keyword +
   " " +
@@ -75,11 +77,10 @@ const stringifyHarvest = (values: ReadonlyArray<G.HarvestedReferenceList>): stri
   }
   return text
 }
-const singleProperty = <T>(
-  name: string,
-  parse: (text: string) => O.Option<T>,
-  stringify: (value: T) => string
-): void => {
+const singleProperty: {
+  <T>(parse: (text: string) => O.Option<T>, stringify: (value: T) => string): (name: string) => void
+  <T>(name: string, parse: (text: string) => O.Option<T>, stringify: (value: T) => string): void
+} = dual(3, <T>(name: string, parse: (text: string) => O.Option<T>, stringify: (value: T) => string): void => {
   it.effect.prop(
     `${name}: canonicalization is idempotent and parse/stringify is faithful`,
     [Arbitrary.schema(Sample), Arbitrary.schema(S.String)],
@@ -104,36 +105,50 @@ const singleProperty = <T>(
       }),
     runs
   )
-}
-const arrayProperty = <T>(
-  name: string,
-  parse: (text: string) => ReadonlyArray<T>,
-  stringify: (values: ReadonlyArray<T>) => string
-): void => {
-  it.effect.prop(
-    `${name}: canonicalization is idempotent and parse/stringify is faithful`,
-    [Arbitrary.schema(Sample), Arbitrary.schema(S.String)],
-    ([sample, noise]) =>
-      Effect.sync(() => {
-        const items = A.join(
-          A.map(sample.issues, (issue) => `#00${issue}`),
-          sample.separator
-        )
-        const line = `${Str.toUpperCase(sample.keyword) + (sample.colon ? ":" : "")}\t${items}`
-        for (const text of [line, `ignored\n${line}\r\n${line}`, `prose ${sample.keyword} ${items}. fixes #7`, noise]) {
-          const parsed = parse(text)
-          const canonical = stringify(parsed)
-          assert.deepStrictEqual(parse(canonical), parsed)
-          assert.strictEqual(stringify(parse(canonical)), canonical)
-        }
-      }),
-    runs
-  )
-}
+})
+const arrayProperty: {
+  <T>(
+    parse: (text: string) => ReadonlyArray<T>,
+    stringify: (values: ReadonlyArray<T>) => string
+  ): (name: string) => void
+  <T>(name: string, parse: (text: string) => ReadonlyArray<T>, stringify: (values: ReadonlyArray<T>) => string): void
+} = dual(
+  3,
+  <T>(
+    name: string,
+    parse: (text: string) => ReadonlyArray<T>,
+    stringify: (values: ReadonlyArray<T>) => string
+  ): void => {
+    it.effect.prop(
+      `${name}: canonicalization is idempotent and parse/stringify is faithful`,
+      [Arbitrary.schema(Sample), Arbitrary.schema(S.String)],
+      ([sample, noise]) =>
+        Effect.sync(() => {
+          const items = A.join(
+            A.map(sample.issues, (issue) => `#00${issue}`),
+            sample.separator
+          )
+          const line = `${Str.toUpperCase(sample.keyword) + (sample.colon ? ":" : "")}\t${items}`
+          for (const text of [
+            line,
+            `ignored\n${line}\r\n${line}`,
+            `prose ${sample.keyword} ${items}. fixes #7`,
+            noise
+          ]) {
+            const parsed = parse(text)
+            const canonical = stringify(parsed)
+            assert.deepStrictEqual(parse(canonical), parsed)
+            assert.strictEqual(stringify(parse(canonical)), canonical)
+          }
+        }),
+      runs
+    )
+  }
+)
 describe("ClosingList property floor", () => {
-  roundTrips("ReferenceKeyword", G.ReferenceKeyword)
-  roundTrips("ListKeyword", G.ListKeyword)
-  roundTrips("ClosingList", G.ClosingList)
+  roundTrips("ReferenceKeyword", G.ReferenceKeyword, Arbitrary.schema(G.ReferenceKeyword))
+  roundTrips("ListKeyword", G.ListKeyword, Arbitrary.schema(G.ListKeyword))
+  roundTrips("ClosingList", G.ClosingList, Arbitrary.schema(G.ClosingList))
   roundTrips("ReferenceList", G.ReferenceList, referenceArbitrary)
   roundTrips("HarvestedReferenceList", G.HarvestedReferenceList, harvestedArbitrary)
   it.effect.prop(

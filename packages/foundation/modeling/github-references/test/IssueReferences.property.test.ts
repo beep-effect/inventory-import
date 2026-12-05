@@ -8,28 +8,26 @@ import * as S from "effect/Schema"
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const roundTrips = <T, E>(
-  name: string,
-  schema: S.Codec<T, E>,
-  arbitrary: Arbitrary.Arbitrary<T> = Arbitrary.schema(schema)
-): void => {
+const roundTrips: {
+  <T, E>(schema: S.Codec<T, E>, arbitrary: Arbitrary.Arbitrary<T>): (name: string) => void
+  <T, E>(name: string, schema: S.Codec<T, E>, arbitrary: Arbitrary.Arbitrary<T>): void
+} = dual(3, <T, E>(name: string, schema: S.Codec<T, E>, arbitrary: Arbitrary.Arbitrary<T>): void => {
   it.effect.prop(
     `${name}: encode/decode preserves values and never fails`,
     [arbitrary],
-    ([value]) =>
-      Effect.gen(function* () {
-        assertTrue(S.is(schema)(value))
-        const encoded = yield* S.encodeEffect(schema)(value)
-        const decoded = yield* S.decodeEffect(schema)(encoded)
-        assertTrue(S.toEquivalence(schema)(decoded, value))
-        const value1 = yield* S.encodeEffect(schema)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      assertTrue(S.is(schema)(value))
+      const encoded = yield* S.encodeEffect(schema)(value)
+      const decoded = yield* S.decodeEffect(schema)(encoded)
+      assertTrue(S.toEquivalence(schema)(decoded, value))
+      const value1 = yield* S.encodeEffect(schema)(decoded)
+      assert.deepStrictEqual(value1, encoded)
+    }),
     runs
   )
-}
+})
 
-import { constant } from "effect/Function"
+import { constant, dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -47,11 +45,13 @@ const referenceArbitrary = Arbitrary.all({
   issueNumber: Arbitrary.schema(G.IssueReference.fields.issueNumber),
   span: spanArbitrary
 }).pipe(Arbitrary.map(({ keyword, issueNumber, span }) => ({ keyword, issueNumber, ...span })))
-const Sample = S.Struct({
-  keyword: G.ClosingKeyword,
-  issue: S.Int.check(S.isBetween({ minimum: 0, maximum: 999999 })),
-  colon: S.Boolean
-})
+class Sample extends S.Opaque<Sample, { readonly brand: unique symbol }>()(
+  S.Struct({
+    keyword: G.ClosingKeyword,
+    issue: S.Int.check(S.isBetween({ minimum: 0, maximum: 999999 })),
+    colon: S.Boolean
+  })
+) {}
 const stringifyBare = (value: Pick<G.BareLineReference, "keyword" | "issueNumber">): string =>
   `${value.keyword} #${value.issueNumber}`
 const stringifyHarvest = (values: ReadonlyArray<G.IssueReference>): string => {
@@ -64,7 +64,7 @@ const stringifyHarvest = (values: ReadonlyArray<G.IssueReference>): string => {
   return text
 }
 describe("IssueReferences property floor", () => {
-  roundTrips("ClosingKeyword", G.ClosingKeyword)
+  roundTrips("ClosingKeyword", G.ClosingKeyword, Arbitrary.schema(G.ClosingKeyword))
   roundTrips("IssueReference", G.IssueReference, referenceArbitrary)
   it.effect.prop(
     "schema-derived issue references have ordered spans",
@@ -72,7 +72,7 @@ describe("IssueReferences property floor", () => {
     ([reference]) => Effect.sync(() => assertTrue(reference.end > reference.start)),
     runs
   )
-  roundTrips("BareLineReference", G.BareLineReference)
+  roundTrips("BareLineReference", G.BareLineReference, Arbitrary.schema(G.BareLineReference))
   it.effect.prop(
     "parseBareLineReference: canonicalization idempotence and parse/stringify fidelity",
     [Arbitrary.schema(Sample), Arbitrary.schema(S.String)],
@@ -138,7 +138,7 @@ describe("IssueReferences property floor", () => {
         )
         for (const text of [...structured, noise]) {
           const parsed = G.harvestIssueReferences(text)
-          if (structured.includes(text)) {
+          if (A.contains(structured, text)) {
             const secondStart = O.getOrElse(Str.indexOf(" and ")(text), constant(-1)) + 5
             assert.deepStrictEqual(parsed, [
               G.IssueReference.make({

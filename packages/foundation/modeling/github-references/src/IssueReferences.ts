@@ -53,6 +53,7 @@ import { $I } from "./internal/identity.ts"
  *
  * @category models
  */
+// literal-case: the closing keywords as GitHub documents and reads them
 export const ClosingKeyword = LiteralKit([
   "close",
   "closes",
@@ -73,6 +74,15 @@ export const ClosingKeyword = LiteralKit([
  * @category models
  */
 export type ClosingKeyword = typeof ClosingKeyword.Type
+
+export declare namespace ClosingKeyword {
+  /**
+   * A closing keyword as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "close" | "closes" | "closed" | "fix" | "fixes" | "fixed" | "resolve" | "resolves" | "resolved"
+}
 
 /**
  * The nine closing keywords GitHub documents, lowercased.
@@ -122,10 +132,10 @@ export class IssueReference extends S.Opaque<IssueReference, { readonly brand: u
     end: S.Natural.pipe(S.annotateKey({ description: "The offset one past the last character of the whole match." }))
   })
     .check(
-      S.makeFilter((reference) => reference.end > reference.start, {
-        description: "The exclusive end offset exceeds the start offset of the harvested match.",
-        message: "Expected end to be greater than start."
-      })
+      S.makeFilter(
+        (reference) => (reference.end > reference.start ? undefined : "Expected end to be greater than start."),
+        { description: "The exclusive end offset exceeds the start offset of the harvested match." }
+      )
     )
     .pipe(
       $I.annotate("IssueReference", {
@@ -133,6 +143,20 @@ export class IssueReference extends S.Opaque<IssueReference, { readonly brand: u
       })
     )
 ) {}
+
+export declare namespace IssueReference {
+  /**
+   * `IssueReference` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly issueNumber: number
+    readonly keyword: ClosingKeyword.Encoded
+    readonly start: number
+    readonly end: number
+  }
+}
 
 /**
  * The closing issue reference carried by a whole bare line.
@@ -167,6 +191,18 @@ export class BareLineReference extends S.Opaque<BareLineReference, { readonly br
     $I.annotate("BareLineReference", { description: "The closing issue reference carried by a whole bare line." })
   )
 ) {}
+
+export declare namespace BareLineReference {
+  /**
+   * `BareLineReference` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly issueNumber: number
+    readonly keyword: ClosingKeyword.Encoded
+  }
+}
 
 const CLOSING_KEYWORD_ALTERNATION = A.join(CLOSING_KEYWORDS, "|")
 

@@ -33,11 +33,21 @@ import { $I } from "./internal/identity.ts"
  *
  * @category models
  */
+// literal-case: the keyword stems as GitHub spells the keywords
 export const KeywordFamily = LiteralKit(["close", "fix", "resolve", "ref"]).pipe(
   $I.annotate("KeywordFamily", { description: "The tense-collapsed stem of a closing or reference keyword." })
 )
 
 export type KeywordFamily = typeof KeywordFamily.Type
+
+export declare namespace KeywordFamily {
+  /**
+   * A keyword family as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "close" | "fix" | "resolve" | "ref"
+}
 
 const FAMILY_BY_KEYWORD: Record<ListKeyword, KeywordFamily> = {
   close: "close",

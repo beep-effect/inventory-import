@@ -74,6 +74,7 @@ import { $I } from "./internal/identity.ts"
  *
  * @category models
  */
+// literal-case: the reference keywords as GitHub reads them in prose
 export const ReferenceKeyword = LiteralKit(["ref", "refs", "references"]).pipe(
   $I.annotate("ReferenceKeyword", { description: "A non-closing reference keyword in canonical lowercase form." })
 )
@@ -84,6 +85,15 @@ export const ReferenceKeyword = LiteralKit(["ref", "refs", "references"]).pipe(
  * @category models
  */
 export type ReferenceKeyword = typeof ReferenceKeyword.Type
+
+export declare namespace ReferenceKeyword {
+  /**
+   * A reference keyword as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "ref" | "refs" | "references"
+}
 
 /**
  * Lists the non-closing reference keywords in canonical lowercase form.
@@ -122,6 +132,27 @@ export const ListKeyword = LiteralKit([...ClosingKeyword.literals, ...ReferenceK
 
 export type ListKeyword = typeof ListKeyword.Type
 
+export declare namespace ListKeyword {
+  /**
+   * A list keyword as it is written.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "close"
+    | "closes"
+    | "closed"
+    | "fix"
+    | "fixes"
+    | "fixed"
+    | "resolve"
+    | "resolves"
+    | "resolved"
+    | "ref"
+    | "refs"
+    | "references"
+}
+
 const LIST_KEYWORD_BY_NAME: R.ReadonlyRecord<string, ListKeyword> = ListKeyword.Enum
 const CLOSING_KEYWORD_BY_NAME: R.ReadonlyRecord<string, ClosingKeyword> = ClosingKeyword.Enum
 
@@ -154,13 +185,24 @@ export class ClosingList extends S.Opaque<ClosingList, { readonly brand: unique 
   }).pipe($I.annotate("ClosingList", { description: "The issues named by a whole closing-list line." }))
 ) {}
 
+export declare namespace ClosingList {
+  /**
+   * `ClosingList` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly keyword: ClosingKeyword.Encoded
+    readonly issueNumbers: readonly [number, ...Array<number>]
+  }
+}
+
 const ClosingFlagMatchesKeyword = S.makeFilter(
   (list: { readonly keyword: ListKeyword; readonly closing: boolean }) =>
-    list.closing === S.is(ClosingKeyword)(list.keyword),
-  {
-    description: "The closing flag equals membership in the closing keyword domain.",
-    message: "Expected closing to match the keyword's closing classification."
-  }
+    list.closing === S.is(ClosingKeyword)(list.keyword)
+      ? undefined
+      : "Expected closing to match the keyword's closing classification.",
+  { description: "The closing flag equals membership in the closing keyword domain." }
 )
 
 /**
@@ -198,6 +240,19 @@ export class ReferenceList extends S.Opaque<ReferenceList, { readonly brand: uni
     )
 ) {}
 
+export declare namespace ReferenceList {
+  /**
+   * `ReferenceList` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly keyword: ListKeyword.Encoded
+    readonly closing: boolean
+    readonly issueNumbers: readonly [number, ...Array<number>]
+  }
+}
+
 const HASH = "#"
 const COLON = ":"
 const COMMA = ","
@@ -219,18 +274,29 @@ const skipSpaceTab: {
 })
 
 const ItemScan = S.TaggedUnion({
-  item: {
+  Item: {
     value: S.Natural.pipe(S.annotateKey({ description: "The safely parsed issue number." })),
     next: S.Natural.pipe(S.annotateKey({ description: "The offset after the item." }))
   },
-  unsafe: {
+  Unsafe: {
     next: S.Natural.pipe(S.annotateKey({ description: "The offset after the unsafe digit run." }))
   },
-  miss: {}
+  Miss: {}
 }).pipe($I.annotate("ItemScan", { description: "An item, unsafe digit run or absent item in the internal scanner." }))
 type ItemScan = typeof ItemScan.Type
-const SHARED_ITEM_MISS: ItemScan = { _tag: "miss" }
-type ItemFound = Exclude<ItemScan, { readonly _tag: "miss" }>
+declare namespace ItemScan {
+  interface Item {
+    readonly _tag: "Item"
+    readonly value: number
+    readonly next: number
+  }
+  interface Unsafe {
+    readonly _tag: "Unsafe"
+    readonly next: number
+  }
+}
+const SHARED_ITEM_MISS: ItemScan = ItemScan.cases.Miss.make({})
+type ItemFound = ItemScan.Item | ItemScan.Unsafe
 
 const readItem: {
   (line: string, from: number): ItemScan
@@ -245,14 +311,19 @@ const readItem: {
     index += 1
   }
   if (index === start) return SHARED_ITEM_MISS
-  return Number.isSafeInteger(value) ? { _tag: "item", value, next: index } : { _tag: "unsafe", next: index }
+  return Number.isSafeInteger(value)
+    ? ItemScan.cases.Item.make({ value, next: index })
+    : ItemScan.cases.Unsafe.make({ next: index })
 })
 
-const afterAndWithTrailingSpaceTabElse = (line: string, from: number, fallback: number): number => {
+const afterAndWithTrailingSpaceTabElse: {
+  (from: number, fallback: number): (line: string) => number
+  (line: string, from: number, fallback: number): number
+} = dual(3, (line: string, from: number, fallback: number): number => {
   if (Str.slice(from, from + 3)(line) !== "and") return fallback
   const afterAnd = skipSpaceTab(line, from + 3)
   return afterAnd > from + 3 ? afterAnd : fallback
-}
+})
 
 const scanLowercaseOnlySeparator: {
   (line: string, from: number): number
@@ -271,14 +342,14 @@ const parseItems: {
   (from: number): (line: string) => O.Option<A.NonEmptyReadonlyArray<number>>
 } = dual(2, (line: string, from: number): O.Option<A.NonEmptyReadonlyArray<number>> => {
   const first = readItem(line, from)
-  if (first._tag !== "item") return O.none()
+  if (!ItemScan.guards.Item(first)) return O.none()
   const issueNumbers: A.NonEmptyArray<number> = [first.value]
   let cursor = first.next
   while (cursor < line.length) {
     const next = scanLowercaseOnlySeparator(line, cursor)
     if (next === cursor) return O.none()
     const item = readItem(line, next)
-    if (item._tag !== "item") return O.none()
+    if (!ItemScan.guards.Item(item)) return O.none()
     issueNumbers.push(item.value)
     cursor = item.next
   }
@@ -543,9 +614,8 @@ export class HarvestedReferenceList extends S.Opaque<HarvestedReferenceList, { r
   })
     .check(
       ClosingFlagMatchesKeyword,
-      S.makeFilter((list) => list.end > list.start, {
-        description: "The exclusive end offset exceeds the start offset of the harvested match.",
-        message: "Expected end to be greater than start."
+      S.makeFilter((list) => (list.end > list.start ? undefined : "Expected end to be greater than start."), {
+        description: "The exclusive end offset exceeds the start offset of the harvested match."
       })
     )
     .pipe(
@@ -555,75 +625,119 @@ export class HarvestedReferenceList extends S.Opaque<HarvestedReferenceList, { r
     )
 ) {}
 
-const letterRunEnd = (text: string, from: number): number => {
+export declare namespace HarvestedReferenceList {
+  /**
+   * `HarvestedReferenceList` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly keyword: ListKeyword.Encoded
+    readonly closing: boolean
+    readonly issueNumbers: readonly [number, ...Array<number>]
+    readonly start: number
+    readonly end: number
+  }
+}
+
+const letterRunEnd: {
+  (from: number): (text: string) => number
+  (text: string, from: number): number
+} = dual(2, (text: string, from: number): number => {
   let runEnd = from + 1
   while (runEnd < text.length && isAsciiLetter(text[runEnd])) runEnd += 1
   return runEnd
-}
+})
 
-const isWordEmbedded = (text: string, runStart: number, runEnd: number): boolean =>
-  (runStart > 0 && isWordChar(text[runStart - 1])) || (runEnd < text.length && isWordChar(text[runEnd]))
+const isWordEmbedded: {
+  (runStart: number, runEnd: number): (text: string) => boolean
+  (text: string, runStart: number, runEnd: number): boolean
+} = dual(
+  3,
+  (text: string, runStart: number, runEnd: number): boolean =>
+    (runStart > 0 && isWordChar(text[runStart - 1])) || (runEnd < text.length && isWordChar(text[runEnd]))
+)
 
-const freeStandingKeywordAt = (text: string, runStart: number, runEnd: number): O.Option<ListKeyword> =>
+const freeStandingKeywordAt: {
+  (runStart: number, runEnd: number): (text: string) => O.Option<ListKeyword>
+  (text: string, runStart: number, runEnd: number): O.Option<ListKeyword>
+} = dual(3, (text: string, runStart: number, runEnd: number): O.Option<ListKeyword> =>
   isWordEmbedded(text, runStart, runEnd)
     ? O.none()
     : R.get(LIST_KEYWORD_BY_NAME, Str.toLowerCase(Str.slice(runStart, runEnd)(text)))
+)
 
-const readFirstItemAfterAnyWhitespaceGap = (text: string, runEnd: number): ItemScan => {
+const readFirstItemAfterAnyWhitespaceGap: {
+  (runEnd: number): (text: string) => ItemScan
+  (text: string, runEnd: number): ItemScan
+} = dual(2, (text: string, runEnd: number): ItemScan => {
   let cursor = runEnd
   while (cursor < text.length && isJsRegexWhitespaceWithoutARegex(text[cursor])) cursor += 1
   return cursor === runEnd ? SHARED_ITEM_MISS : readItem(text, cursor)
-}
+})
 
-const readContinuationToListEndOrPoisoningUnsafe = (
-  text: string,
-  first: ItemFound,
-  issueNumbers: A.NonEmptyArray<number>
-): ItemFound => {
+const readContinuationToListEndOrPoisoningUnsafe: {
+  (first: ItemFound, issueNumbers: A.NonEmptyArray<number>): (text: string) => ItemFound
+  (text: string, first: ItemFound, issueNumbers: A.NonEmptyArray<number>): ItemFound
+} = dual(3, (text: string, first: ItemFound, issueNumbers: A.NonEmptyArray<number>): ItemFound => {
   let last: ItemFound = first
-  while (last._tag === "item") {
+  while (ItemScan.guards.Item(last)) {
     const next = scanLowercaseOnlySeparator(text, last.next)
     if (next === last.next) break
     const item = readItem(text, next)
-    if (item._tag === "miss") break
-    if (item._tag === "item") issueNumbers.push(item.value)
+    if (ItemScan.guards.Miss(item)) break
+    if (ItemScan.guards.Item(item)) issueNumbers.push(item.value)
     last = item
   }
   return last
-}
+})
 
-const harvestCandidateReturningResumeOffset = (
-  text: string,
-  runStart: number,
-  runEnd: number,
-  keyword: ListKeyword,
-  lists: Array<HarvestedReferenceList>
-): number => {
-  const first = readFirstItemAfterAnyWhitespaceGap(text, runEnd)
-  if (first._tag === "miss") return runEnd
-  if (first._tag === "unsafe") return first.next
-  const issueNumbers: A.NonEmptyArray<number> = [first.value]
-  const tail = readContinuationToListEndOrPoisoningUnsafe(text, first, issueNumbers)
-  if (tail._tag === "unsafe") return tail.next
-  lists.push(
-    HarvestedReferenceList.make({
-      keyword,
-      closing: R.has(CLOSING_KEYWORD_BY_NAME, keyword),
-      issueNumbers,
-      start: runStart,
-      end: tail.next
-    })
-  )
-  return tail.next
-}
+const harvestCandidateReturningResumeOffset: {
+  (
+    runStart: number,
+    runEnd: number,
+    keyword: ListKeyword,
+    lists: Array<HarvestedReferenceList>
+  ): (text: string) => number
+  (text: string, runStart: number, runEnd: number, keyword: ListKeyword, lists: Array<HarvestedReferenceList>): number
+} = dual(
+  5,
+  (
+    text: string,
+    runStart: number,
+    runEnd: number,
+    keyword: ListKeyword,
+    lists: Array<HarvestedReferenceList>
+  ): number => {
+    const first = readFirstItemAfterAnyWhitespaceGap(text, runEnd)
+    if (ItemScan.guards.Miss(first)) return runEnd
+    if (ItemScan.guards.Unsafe(first)) return first.next
+    const issueNumbers: A.NonEmptyArray<number> = [first.value]
+    const tail = readContinuationToListEndOrPoisoningUnsafe(text, first, issueNumbers)
+    if (ItemScan.guards.Unsafe(tail)) return tail.next
+    lists.push(
+      HarvestedReferenceList.make({
+        keyword,
+        closing: R.has(CLOSING_KEYWORD_BY_NAME, keyword),
+        issueNumbers,
+        start: runStart,
+        end: tail.next
+      })
+    )
+    return tail.next
+  }
+)
 
-const harvestAtLetterRun = (text: string, runStart: number, lists: Array<HarvestedReferenceList>): number => {
+const harvestAtLetterRun: {
+  (runStart: number, lists: Array<HarvestedReferenceList>): (text: string) => number
+  (text: string, runStart: number, lists: Array<HarvestedReferenceList>): number
+} = dual(3, (text: string, runStart: number, lists: Array<HarvestedReferenceList>): number => {
   const runEnd = letterRunEnd(text, runStart)
   return O.match(freeStandingKeywordAt(text, runStart, runEnd), {
     onNone: () => runEnd,
     onSome: (keyword) => harvestCandidateReturningResumeOffset(text, runStart, runEnd, keyword, lists)
   })
-}
+})
 
 /**
  * Every reference list found inline in `text`, in document order.
