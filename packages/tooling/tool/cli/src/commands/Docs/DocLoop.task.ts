@@ -154,12 +154,14 @@ const fixesFor = Effect.fn("Docs.loopFixesFor")(function* (
   batch: ReadonlyArray<FindingWithVerdict>
 ): Effect.fn.Return<
   ReadonlyArray<ConfirmedCommentEdit & { readonly file: string }>,
-  RepoError,
-  Repo | FileSystem.FileSystem
+  RepoError | Config.ConfigError,
+  Repo | ChildProcessSpawner.ChildProcessSpawner
 > {
+  const repo = yield* Repo
   const confirmed = A.filter(batch, ({ verdict }) => verdict.decision === "Confirmed")
-  const replacements = yield* proposeDocFixes(
-    A.map(confirmed, ({ target, finding, verdict }) => ({
+  const replacements = yield* proposeDocFixes({
+    cwd: repo.root,
+    findings: A.map(confirmed, ({ target, finding, verdict }) => ({
       id: finding.id,
       text: target.text,
       code: target.code,
@@ -168,7 +170,7 @@ const fixesFor = Effect.fn("Docs.loopFixesFor")(function* (
       reason: finding.reason,
       verification: verdict.reason
     }))
-  )
+  })
   return yield* Effect.forEach(
     confirmed,
     Effect.fnUntraced(function* ({

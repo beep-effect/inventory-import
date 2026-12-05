@@ -88,10 +88,11 @@ blocks were written or reviewed. This command reads source and Git history witho
 `bun run beep docs stale --seed --package <package>`.
 
 To review a package, fetch `origin/main` and start in a clean worktree at that commit. Run
-`bun run beep docs loop <package>` on the workstation with its Claude Code and Codex subscriptions. The
+`bun run beep docs loop <package>` on the workstation with its Claude Code subscription. The
 documentation lens reads the queued blocks and the package’s unreviewed prose comments. A separate Opus
-session verifies each finding against the source. Codex writes replacements for confirmed excerpts. Hazard
-comments and **Gotchas** sections stay protected.
+session verifies each finding against the source, and a third writes replacements for the confirmed excerpts
+([decision](../explorations/documentation/decisions/2026-12-05-the-loop-fixer-runs-on-opus-on-the-anthropic-subscription.md)).
+Hazard comments and **Gotchas** sections stay protected.
 
 The command checks the changes and opens one pull request for the package with the findings and their verdicts.
 It records the reviewed fingerprints alongside the edits. Run the same command again to check for fresh work.

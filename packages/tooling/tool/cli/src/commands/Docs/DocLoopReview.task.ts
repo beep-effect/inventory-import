@@ -133,7 +133,18 @@ const decodeSubscription = S.decodeEffect(S.fromJsonString(ClaudeSubscription))
 const readEnvelope = S.decodeOption(S.fromJsonString(ClaudeEnvelope))
 const writeJson = S.encodeEffect(S.fromJsonString(S.Unknown))
 
-const structuredReview = Effect.fn("DocLoop.structuredReview")(function* (call: {
+/**
+ * Runs one tool-free Opus session on the Claude Code subscription and returns its structured answer, not yet decoded.
+ *
+ * **Details**
+ *
+ * The session has no tools, no project settings, no MCP servers and keeps no session. The input goes in as JSON on
+ * standard input, the instruction as the system prompt, and the answer must match the JSON schema of `output`. It
+ * refuses off the workstation, without the subscription sign-in, after five minutes, and on a run that ends in error.
+ *
+ * @category programs
+ */
+export const structuredReview = Effect.fn("DocLoop.structuredReview")(function* (call: {
   readonly cwd: string
   readonly purpose: string
   readonly instruction: string

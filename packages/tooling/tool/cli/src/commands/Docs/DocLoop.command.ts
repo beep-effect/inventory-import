@@ -41,7 +41,7 @@ export const docsLoopCommand = Command.make(
 ).pipe(
   Command.withShortDescription("Review and fix one package's documentation on the workstation"),
   Command.withDescription(
-    "On a workstation with flock, start in a clean worktree at origin/main with the package's export ledger seeded by docs stale. Review stale export blocks and unreviewed source prose, verify findings on Opus and apply only confirmed comment replacements from Codex. Record reviewed fingerprints with the changes. Run the publication checks and open one normal pull request for the package. With --apply-only, start at any clean commit, apply the changes in place, and print the verdicts for the owning pull request. Add --written-categories for a migration pass over current written categories and documented functions still missing one. If interrupted, rerun with the same flags in its worktree to resume from the saved edits and verdicts."
+    "On a workstation with flock, start in a clean worktree at origin/main with the package's export ledger seeded by docs stale. Review stale export blocks and unreviewed source prose, verify findings on Opus and apply only the replacements Opus writes for confirmed findings. Record reviewed fingerprints with the changes. Run the publication checks and open one normal pull request for the package. With --apply-only, start at any clean commit, apply the changes in place, and print the verdicts for the owning pull request. Add --written-categories for a migration pass over current written categories and documented functions still missing one. If interrupted, rerun with the same flags in its worktree to resume from the saved edits and verdicts."
   ),
   example({
     words: "@inventory/catalog-domain",

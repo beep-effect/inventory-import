@@ -184,6 +184,14 @@ fixtures("docs loop through public command", (spec) => {
               let payload = auth
               if (A.some(command.args, (word) => P.isString(word) && Str.includes("Independently verify")(word))) {
                 payload = structured({ verdicts })
+              } else if (
+                A.some(command.args, (word) => P.isString(word) && Str.includes("Resolve the confirmed")(word))
+              ) {
+                const stdin = command.options.stdin
+                const raw = Stream.isStream(stdin) ? yield* stdin.pipe(Stream.decodeText(), Stream.mkString) : ""
+                expect(raw).toContain("addition")
+                expect(raw).not.toContain('"id":"prose"')
+                payload = structured({ replacements: [{ id: "addition", replacement: "Adds two." }] })
               } else if (!A.contains(command.args, "auth")) {
                 const stdin = command.options.stdin
                 if (Stream.isStream(stdin)) {
@@ -263,16 +271,7 @@ fixtures("docs loop through public command", (spec) => {
                       : repo.run(command, args, options)
                   )
                 )
-              if (command !== "codex") return repo.run(command, args, options)
-              if (A.contains(args, "login")) return Effect.succeed(ok("Logged in using ChatGPT"))
-              expect(options?.stdin).toContain("addition")
-              expect(options?.stdin).not.toContain('"id":"prose"')
-              const output = A.get(args, A.length(args) - 2)
-              return O.match(output, {
-                onNone: () => Effect.succeed(toolAnswer({ ...ok(), code: 1 })),
-                onSome: (file) =>
-                  repo.write(file, json([{ id: "addition", replacement: "Adds two." }])).pipe(Effect.as(ok()))
-              })
+              return repo.run(command, args, options)
             }
           )
           const resumedGitHub = GitHub.of({
