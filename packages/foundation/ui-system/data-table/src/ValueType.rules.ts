@@ -146,9 +146,35 @@ export class ValueType<A, T extends PropertyTypeKind> {
 
   /** Names a value type: `ValueType.of(UnitCost, { dataType: "Decimal" })`, or in a pipe. */
   static readonly of: {
+    /**
+     * Data-last: the options first, for a pipe from the schema.
+     *
+     * **Example** (Name a whole-number value type)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as S from "effect/Schema"
+     * import { ValueType } from "@inventory/data-table/ValueType.rules"
+     *
+     * pipe(S.Int, ValueType.of({ dataType: "Integer" })).dataType // => "Integer"
+     * ```
+     */
     <T extends PropertyTypeKind>(
       options: ValueTypeOptions<T> & OneDataType<NoInfer<T>>
     ): <A extends AdmittedValue[T]>(schema: S.Schema<A> & NotAny<A>) => ValueType<A, T>
+    /**
+     * Data-first: the schema and the options.
+     *
+     * **Example** (A schema with no identifier names no identity)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import * as S from "effect/Schema"
+     * import { ValueType } from "@inventory/data-table/ValueType.rules"
+     *
+     * O.isNone(ValueType.of(S.String, { dataType: "String" }).identity) // => true
+     * ```
+     */
     <A extends AdmittedValue[T], T extends PropertyTypeKind>(
       schema: S.Schema<A> & NotAny<A>,
       options: ValueTypeOptions<T> & OneDataType<NoInfer<T>>
@@ -181,9 +207,35 @@ export class ValueType<A, T extends PropertyTypeKind> {
    * A catalog day held as midnight UTC and read as a day is `ValueType.reading(CatalogDay, { dataType: "Date" })`.
    */
   static readonly reading: {
+    /**
+     * Data-last: the options first, for a pipe from the codec.
+     *
+     * **Example** (A number held as text)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as O from "effect/Option"
+     * import * as S from "effect/Schema"
+     * import { ValueType } from "@inventory/data-table/ValueType.rules"
+     *
+     * O.isSome(pipe(S.FiniteFromString, ValueType.reading({ dataType: "Double" })).read) // => true
+     * ```
+     */
     <T extends PropertyTypeKind>(
       options: ValueTypeOptions<T> & OneDataType<NoInfer<T>>
     ): <A extends AdmittedValue[T], I>(codec: S.Codec<A, I> & NotAny<A>) => ValueType<A, T>
+    /**
+     * Data-first: the codec and the options.
+     *
+     * **Example** (The data type it is read as)
+     *
+     * ```ts
+     * import * as S from "effect/Schema"
+     * import { ValueType } from "@inventory/data-table/ValueType.rules"
+     *
+     * ValueType.reading(S.FiniteFromString, { dataType: "Double" }).dataType // => "Double"
+     * ```
+     */
     <A extends AdmittedValue[T], I, T extends PropertyTypeKind>(
       codec: S.Codec<A, I> & NotAny<A>,
       options: ValueTypeOptions<T> & OneDataType<NoInfer<T>>
@@ -237,9 +289,35 @@ export class ValueTypes {
   // at run time, as the decision "a value types identity is checked at run time" says.
   /** Adds one value type; `taken` says whether it was added or listed as a problem. */
   static readonly add: {
+    /**
+     * Data-last: the value type first, for a pipe from the value types.
+     *
+     * **Example** (A value type with no identity is listed as a problem)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as S from "effect/Schema"
+     * import { ValueType, ValueTypes } from "@inventory/data-table/ValueType.rules"
+     *
+     * const plain = ValueType.of(S.String, { dataType: "String" })
+     * pipe(ValueTypes.empty, ValueTypes.add(plain)).valueTypes.problems.length // => 1
+     * ```
+     */
     (
       type: ValueType<unknown, PropertyTypeKind>
     ): (self: ValueTypes) => { readonly valueTypes: ValueTypes; readonly taken: boolean }
+    /**
+     * Data-first: the value types and the value type.
+     *
+     * **Example** (Not taken without an identity)
+     *
+     * ```ts
+     * import * as S from "effect/Schema"
+     * import { ValueType, ValueTypes } from "@inventory/data-table/ValueType.rules"
+     *
+     * ValueTypes.add(ValueTypes.empty, ValueType.of(S.String, { dataType: "String" })).taken // => false
+     * ```
+     */
     (
       self: ValueTypes,
       type: ValueType<unknown, PropertyTypeKind>

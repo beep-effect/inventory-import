@@ -338,10 +338,43 @@ export class Metadata<Row> {
    * the row before them, and data-last needs the row's schema named as a type argument.
    */
   static readonly fromSchema: {
+    /**
+     * Data-last: the value types and the options first, with the row's schema named as a type argument, for a pipe from the schema.
+     *
+     * **Example** (A row of two text fields)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     * import * as S from "effect/Schema"
+     * import { Metadata } from "@inventory/data-table/Metadata.rules"
+     * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+     *
+     * const Item = S.Struct({ sku: S.String, name: S.String })
+     * const derive = Metadata.fromSchema<typeof Item>(ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+     * pipe(Item, derive, Result.isSuccess) // => true
+     * ```
+     */
     <Sch extends S.Top & { readonly fields: S.Struct.Fields }, const Omitted extends ColumnName<Sch["Type"]> = never>(
       valueTypes: ValueTypes,
       options: DeriveOptions<Sch["Type"], Omitted>
     ): (row: Sch) => Result.Result<Metadata<Without<Sch["Type"], Omitted>>, A.NonEmptyReadonlyArray<UntypedField>>
+    /**
+     * Data-first: the row's schema, the value types and the options.
+     *
+     * **Example** (Every field becomes a property)
+     *
+     * ```ts
+     * import * as Result from "effect/Result"
+     * import * as S from "effect/Schema"
+     * import { Metadata } from "@inventory/data-table/Metadata.rules"
+     * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+     *
+     * const Item = S.Struct({ sku: S.String, name: S.String })
+     * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+     * Result.map(metadata, (found) => found.ordered.length) // => Result.succeed(2)
+     * ```
+     */
     <Sch extends S.Top & { readonly fields: S.Struct.Fields }, const Omitted extends ColumnName<Sch["Type"]> = never>(
       row: Sch,
       valueTypes: ValueTypes,
