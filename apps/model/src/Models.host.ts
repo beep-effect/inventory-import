@@ -1,16 +1,7 @@
 /**
- * The model's Worker as it is put together, apart from the platform it runs on: every model it hosts, the Worker's
- * own session in front of each, and the Worker's answer built from them. The Worker gives it Cloudflare's Durable
- * Objects and the one session lookup over its D1 binding (`ModelWorker.main.ts`), and its test gives it `Domain.InMemory`
- * and the same lookup over stores in memory (`sessionsOver`, `SignIn.layer.ts`), so the test calls the Worker's own
- * composition and not one put together beside it: only the platform and the stores differ, and what the Worker reads
- * from its bindings is the harness test's (`apps/inventory/test/stack`). The one thing not to break: every model of
- * the Worker is provided the one platform it is given, so they share one platform and one workflow engine
- * (`@alchemy.run/domain/src/Cloudflare/index.ts`, `layerDurableObjects`), and the session in front of them is the
- * Worker's (`Session.layer.ts`), never one a caller chooses. And each model is built in a context of its own: a built
- * model is one service, `Model.Internals` (`@alchemy.run/domain/src/Model.ts:83-123`), which its Apis read when they
- * are resolved (`@alchemy.run/domain/src/Api.ts:730-734`), so two models merged into one context would leave the
- * first one's Apis reading the second's (seen: "TakeCall is served, but no hosted aggregate handles it").
+ * Builds each model’s APIs in a separate context. Resolving two models in the same context can make the first API
+ * dispatch commands against the second model’s aggregates. All models share one platform, workflow engine and
+ * Worker-owned session lookup. Tests exercise this composition with the in-memory platform and stores.
  *
  * @packageDocumentation
  */

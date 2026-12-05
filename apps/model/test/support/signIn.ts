@@ -1,9 +1,9 @@
 /**
- * The site's sign-in, as a test of the model's Worker has it: the site's own construction of Better Auth
- * (`authOptions`, the one options module) on a store in memory, which the model's construction (`SignIn.layer.ts`) is given
- * too, as both Workers are given the one D1 database. A person signs up and in on the site's construction, and the
- * cookie they are handed is what the site's Worker forwards to the model's ("Forward the cookie", Benjamin,
- * 2026-11-26). Nothing here is the model's: what the model reads, it reads with its own construction.
+ * Signs a person in through the site’s Better Auth configuration. The site and model share a test store and secret,
+ * but each constructs its own session service. The fixture hands the site-issued cookie to the model so the test
+ * exercises the same identity check as a call across the service binding.
+ *
+ * decision: 2026-11-26-forward-the-cookie-to-the-model-worker
  *
  * @packageDocumentation
  */
