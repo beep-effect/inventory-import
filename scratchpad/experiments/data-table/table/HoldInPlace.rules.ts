@@ -80,12 +80,8 @@ export const holdInPlace = <A>(input: {
   readonly keyOf: (item: A) => O.Option<string>
 }): ReadonlyArray<A> => {
   const others = A.filter(input.items, (item) => !O.exists(input.keyOf(item), (key) => key === input.held.key))
-  const atPlace = A.insertAt(
-    others,
-    Num.clamp(input.held.index, { minimum: 0, maximum: others.length }),
-    input.held.item
-  )
-  return O.isSome(atPlace) ? atPlace.value : A.append(others, input.held.item)
+  const at = Num.clamp(input.held.index, { minimum: 0, maximum: others.length })
+  return A.appendAll(A.append(A.take(others, at), input.held.item), A.drop(others, at))
 }
 
 /**

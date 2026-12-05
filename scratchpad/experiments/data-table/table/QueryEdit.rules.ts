@@ -451,8 +451,9 @@ export const facetChosen: {
   (property: PropertyApiName): (query: TableQuery) => FacetChoice
   (query: TableQuery, property: PropertyApiName): FacetChoice
 } = dual(2, (query: TableQuery, property: PropertyApiName): FacetChoice => {
-  const chosen = A.findFirst(conditionsOf(query), facetChoiceOf(property))
-  return O.isSome(chosen) ? chosen.value : nothingChosen
+  // The facet's own conditions, first to last: the first says what is ticked; with none, nothing is.
+  const own = A.getSomes(A.map(conditionsOf(query), facetChoiceOf(property)))
+  return A.match(own, { onEmpty: () => nothingChosen, onNonEmpty: A.headNonEmpty })
 })
 
 /**

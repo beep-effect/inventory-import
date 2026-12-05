@@ -97,12 +97,18 @@ const cellProblems: {
     O.match(R.get(row.objectType.properties, field), {
       onNone: (): Problems => [problem.CellReadsMissing.make({ column, cell: entry.name, field })],
       onSome: ({ dataType: actual, presence: actualPresence }): Problems => {
-        const held = R.get(row.held, field)
-        const found: HeldField = O.isSome(held) ? held.value : "Unknown"
-        const mismatch =
+        const fits =
           samePropertyType(actual, expected) && (actualPresence !== "Optional" || expectedPresence === "Optional")
+        // How the field the row holds differs from the one the cell reads; a field the row does not say it holds is
+        // held in an unknown way.
+        const mismatchWith = (found: HeldField) =>
+          fits
             ? heldMismatch(wanted, found, expected, [])
             : O.some({ expectedHeld: heldRepresentation(wanted), actualHeld: heldRepresentation(found), path: [] })
+        const mismatch = O.match(R.get(row.held, field), {
+          onNone: () => mismatchWith("Unknown"),
+          onSome: mismatchWith
+        })
         return mismatch.pipe(
           O.toArray,
           A.map((held) =>
