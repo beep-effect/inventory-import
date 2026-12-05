@@ -1512,7 +1512,30 @@ export function getIsEditableTarget(target: EventTarget | null) {
  * @category predicates
  */
 export const getIsPointOnScrollbar: {
+  /**
+   * Data-last. Reusing pointer coordinates before the grid mounts.
+   *
+   * **Example** (Reusing pointer coordinates before the grid mounts)
+   *
+   * ```ts
+   * import { getIsPointOnScrollbar } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const atPointer = getIsPointOnScrollbar(12, 20)
+   * atPointer(null) // => false
+   * ```
+   */
   (clientX: number, clientY: number): (container: HTMLElement | null) => boolean
+  /**
+   * Data-first. Ignoring an unmounted grid during a pointer event.
+   *
+   * **Example** (Ignoring an unmounted grid during a pointer event)
+   *
+   * ```ts
+   * import { getIsPointOnScrollbar } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * getIsPointOnScrollbar(null, 4, 10) // => false
+   * ```
+   */
   (container: HTMLElement | null, clientX: number, clientY: number): boolean
 } = dual(3, (container: HTMLElement | null, clientX: number, clientY: number): boolean => {
   if (container === null) return false

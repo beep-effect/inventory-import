@@ -41,7 +41,62 @@ export const followNavigate = (follow: () => void): (() => void) => {
  * @category programs
  */
 export const navigate: {
+  /**
+   * Data-last. Replacing the current address including its query.
+   *
+   * **Example** (Replacing the current address including its query)
+   *
+   * ```ts
+   * import { navigate } from "@inventory/ui/Route.browser"
+   * import { vi } from "vitest"
+   * import { addressNow } from "@inventory/ui/Route.browser"
+   *
+   * const address = new URL("https://example.test/start")
+   * const writes: string[] = []
+   * const history = {
+   *   pushState: (_state: unknown, _title: string, to: string) => { address.href = new URL(to, address).href; writes.push("push") },
+   *   replaceState: (_state: unknown, _title: string, to: string) => { address.href = new URL(to, address).href; writes.push("replace") }
+   * }
+   *
+   * vi.stubGlobal("window", { location: address, history })
+   * try {
+   *   navigate({ replace: true })("/items?page=2")
+   *   addressNow() // => "/items?page=2"
+   *   writes // => ["replace"]
+   * } finally {
+   *   vi.unstubAllGlobals()
+   * }
+   * ```
+   */
   (options: { readonly replace: boolean }): (to: string) => void
+  /**
+   * Data-first. Leaving a repeated navigation out of the history.
+   *
+   * **Example** (Leaving a repeated navigation out of the history)
+   *
+   * ```ts
+   * import { navigate } from "@inventory/ui/Route.browser"
+   * import { vi } from "vitest"
+   * import { addressNow } from "@inventory/ui/Route.browser"
+   *
+   * const address = new URL("https://example.test/start")
+   * const writes: string[] = []
+   * const history = {
+   *   pushState: (_state: unknown, _title: string, to: string) => { address.href = new URL(to, address).href; writes.push("push") },
+   *   replaceState: (_state: unknown, _title: string, to: string) => { address.href = new URL(to, address).href; writes.push("replace") }
+   * }
+   *
+   * vi.stubGlobal("window", { location: address, history })
+   * try {
+   *   navigate("/items", { replace: false })
+   *   navigate("/items", { replace: false })
+   *   addressNow() // => "/items"
+   *   writes // => ["push"]
+   * } finally {
+   *   vi.unstubAllGlobals()
+   * }
+   * ```
+   */
   (to: string, options: { readonly replace: boolean }): void
 } = dual(2, (to: string, options: { readonly replace: boolean }) => {
   if (to === addressNow()) return

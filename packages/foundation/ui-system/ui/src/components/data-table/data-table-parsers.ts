@@ -80,9 +80,33 @@ export function getSortingStateParser<TColumnId extends string = string>(
  * @category constructors
  */
 export const getColumnFilterParser: {
+  /**
+   * Data-last. Dropping an empty search value.
+   *
+   * **Example** (Dropping an empty search value)
+   *
+   * ```ts
+   * import { getColumnFilterParser } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * const parser = getColumnFilterParser("text")("sku")
+   * parser.parse([""]) // => []
+   * ```
+   */
   (
     variant: FilterVariant
   ): <TColumnId extends string>(id: TColumnId) => ReturnType<typeof parseAsNativeArrayOf<ColumnFilterItem<TColumnId>>>
+  /**
+   * Data-first. Reading a search term for a specific column.
+   *
+   * **Example** (Reading a search term for a specific column)
+   *
+   * ```ts
+   * import { getColumnFilterParser } from "@inventory/ui/components/data-table/data-table-parsers"
+   *
+   * const parser = getColumnFilterParser("sku", "text")
+   * parser.parse(["bolt"])?.[0]?.id // => "sku"
+   * ```
+   */
   <TColumnId extends string>(
     id: TColumnId,
     variant: FilterVariant

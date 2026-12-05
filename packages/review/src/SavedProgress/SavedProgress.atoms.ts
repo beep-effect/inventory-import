@@ -59,7 +59,52 @@ const registryOf = Atom.readable((get) => get.registry)
  * @category getters
  */
 export const progressUnticked: {
+  /**
+   * Data-last. Discarding a selection made before there is a member.
+   *
+   * **Example** (Discarding a selection made before there is a member)
+   *
+   * ```ts
+   * import { progressUnticked } from "@inventory/review/SavedProgress/SavedProgress.atoms"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
+   *
+   * const registry = AtomRegistry.make()
+   * const loading = Atom.make(O.none<ProgressScope>())
+   * const now = () => DateTime.makeUnsafe(0)
+   *
+   * const rows = progressUnticked(now)(loading)
+   * registry.set(rows, { "fix-uom": ["row-3"] })
+   * registry.get(rows) // => {}
+   * registry.dispose()
+   * ```
+   */
   (now: NowIn): (scope: Atom.Atom<O.Option<ProgressScope>>) => Atom.Writable<UntickedRows>
+  /**
+   * Data-first. Reading an empty selection while the member is loading.
+   *
+   * **Example** (Reading an empty selection while the member is loading)
+   *
+   * ```ts
+   * import { progressUnticked } from "@inventory/review/SavedProgress/SavedProgress.atoms"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
+   *
+   * const registry = AtomRegistry.make()
+   * const loading = Atom.make(O.none<ProgressScope>())
+   * const now = () => DateTime.makeUnsafe(0)
+   *
+   * const rows = progressUnticked(loading, now)
+   * registry.get(rows) // => {}
+   * registry.dispose()
+   * ```
+   */
   (scope: Atom.Atom<O.Option<ProgressScope>>, now: NowIn): Atom.Writable<UntickedRows>
 } = dual(2, (scope: Atom.Atom<O.Option<ProgressScope>>, now: NowIn): Atom.Writable<UntickedRows> =>
   Atom.writable(

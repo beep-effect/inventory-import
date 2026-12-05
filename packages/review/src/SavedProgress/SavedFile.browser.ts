@@ -138,7 +138,52 @@ const inFiles: {
  * @category programs
  */
 export const saveFile: {
+  /**
+   * Data-last. Keeping the file available when saving it for a scope fails.
+   *
+   * **Example** (Keeping the file available when saving it for a scope fails)
+   *
+   * ```ts
+   * import { saveFile } from "@inventory/review/SavedProgress/SavedFile.browser"
+   * import * as Effect from "effect/Effect"
+   * import { vi } from "vitest"
+   *
+   * const scope = { organizationId: "prairie", memberId: "dana", screen: "import" }
+   * const file = new File(["SKU,Quantity"], "items.csv")
+   *
+   * vi.stubGlobal("indexedDB", undefined)
+   * try {
+   *   const refusal = await saveFile(file)(scope).pipe(Effect.flip, Effect.runPromise)
+   *   refusal._tag // => "FileNotKept"
+   *   await file.text() // => "SKU,Quantity"
+   * } finally {
+   *   vi.unstubAllGlobals()
+   * }
+   * ```
+   */
   (file: File): (scope: ProgressScope) => Effect.Effect<void, FileNotKept>
+  /**
+   * Data-first. Reporting a storage refusal for the selected file.
+   *
+   * **Example** (Reporting a storage refusal for the selected file)
+   *
+   * ```ts
+   * import { saveFile } from "@inventory/review/SavedProgress/SavedFile.browser"
+   * import * as Effect from "effect/Effect"
+   * import { vi } from "vitest"
+   *
+   * const scope = { organizationId: "prairie", memberId: "dana", screen: "import" }
+   * const file = new File(["SKU,Quantity"], "items.csv")
+   *
+   * vi.stubGlobal("indexedDB", undefined)
+   * try {
+   *   const refusal = await saveFile(scope, file).pipe(Effect.flip, Effect.runPromise)
+   *   refusal._tag // => "FileNotKept"
+   * } finally {
+   *   vi.unstubAllGlobals()
+   * }
+   * ```
+   */
   (scope: ProgressScope, file: File): Effect.Effect<void, FileNotKept>
 } = dual(
   2,

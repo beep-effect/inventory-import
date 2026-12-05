@@ -1,8 +1,5 @@
 {
   "packages/review/src/Grid/ReviewGrid.runtime.ts": 2,
   "packages/review/src/Region/RegionTable.runtime.ts": 5,
-  "packages/review/src/Region/ReviewRegion.runtime.ts": 2,
-  "packages/review/src/SavedProgress/SavedFile.browser.ts": 2,
-  "packages/review/src/SavedProgress/SavedProgress.atoms.ts": 2,
   "packages/review/src/SavedProgress/SavedProgress.hook.ts": 2
 }

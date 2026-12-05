@@ -64,7 +64,42 @@ type TextWidthOptions = { readonly medium: boolean; readonly mono: boolean }
  * @category getters
  */
 export const textWidth: {
+  /**
+   * Data-last. Estimating SKU width without a canvas.
+   *
+   * **Example** (Estimating SKU width without a canvas)
+   *
+   * ```ts
+   * import { textWidth } from "@inventory/ui/TextWidth.browser"
+   * import { vi } from "vitest"
+   *
+   * vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) })
+   * try {
+   *   const measure = textWidth({ medium: true, mono: true })
+   *   measure("A123") // => 30
+   * } finally {
+   *   vi.unstubAllGlobals()
+   * }
+   * ```
+   */
   (options: TextWidthOptions): (text: string) => number
+  /**
+   * Data-first. Giving an empty label zero width.
+   *
+   * **Example** (Giving an empty label zero width)
+   *
+   * ```ts
+   * import { textWidth } from "@inventory/ui/TextWidth.browser"
+   * import { vi } from "vitest"
+   *
+   * vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) })
+   * try {
+   *   textWidth("", { medium: false, mono: false }) // => 0
+   * } finally {
+   *   vi.unstubAllGlobals()
+   * }
+   * ```
+   */
   (text: string, options: TextWidthOptions): number
 } = dual(2, (text: string, options: TextWidthOptions): number => {
   const medium = options.medium

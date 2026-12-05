@@ -368,7 +368,59 @@ const facetsOf: {
  * @category constructors
  */
 export const makeRegion: {
+  /**
+   * Data-last. Beginning in proposal mode before any rule is applied.
+   *
+   * **Example** (Beginning in proposal mode before any rule is applied)
+   *
+   * ```ts
+   * import { makeRegion, type RegionInput } from "./ReviewRegion.runtime.ts"
+   * import { proposing } from "@inventory/review/Draft/DraftStart.rules"
+   * import { deciding, noActs, noRecheck, noRowAction, noWordsGiven, proposes } from "@inventory/review/Region/ReviewRegion.atoms"
+   * import * as O from "effect/Option"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   *
+   * const registry = AtomRegistry.make()
+   * const decisions = Atom.make(proposing([]))
+   * const input: RegionInput = {
+   *   id: "import-review", rows: Atom.make([]), columns: Atom.make([]), decisions, keepState: decisions,
+   *   keepAct: noActs, history: O.none(), problemKinds: Atom.make([]), recheck: noRecheck, ruleFixes: proposes,
+   *   words: noWordsGiven, rowAction: noRowAction, readOnly: deciding
+   * }
+   *
+   * const region = makeRegion(registry)(input)
+   * registry.get(region.rejects) // => false
+   * registry.dispose()
+   * ```
+   */
   (registry: AtomRegistry.AtomRegistry): (input: RegionInput) => Region
+  /**
+   * Data-first. Opening a review queue with no outstanding decisions.
+   *
+   * **Example** (Opening a review queue with no outstanding decisions)
+   *
+   * ```ts
+   * import { makeRegion, type RegionInput } from "./ReviewRegion.runtime.ts"
+   * import { proposing } from "@inventory/review/Draft/DraftStart.rules"
+   * import { deciding, noActs, noRecheck, noRowAction, noWordsGiven, proposes } from "@inventory/review/Region/ReviewRegion.atoms"
+   * import * as O from "effect/Option"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   *
+   * const registry = AtomRegistry.make()
+   * const decisions = Atom.make(proposing([]))
+   * const input: RegionInput = {
+   *   id: "import-review", rows: Atom.make([]), columns: Atom.make([]), decisions, keepState: decisions,
+   *   keepAct: noActs, history: O.none(), problemKinds: Atom.make([]), recheck: noRecheck, ruleFixes: proposes,
+   *   words: noWordsGiven, rowAction: noRowAction, readOnly: deciding
+   * }
+   *
+   * const region = makeRegion(input, registry)
+   * registry.get(region.left) // => 0
+   * registry.dispose()
+   * ```
+   */
   (input: RegionInput, registry: AtomRegistry.AtomRegistry): Region
 } = dual(2, (input: RegionInput, registry: AtomRegistry.AtomRegistry): Region => {
   const { problemKinds } = input

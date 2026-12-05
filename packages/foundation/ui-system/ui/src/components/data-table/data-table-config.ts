@@ -210,9 +210,32 @@ export function getIsDataTableConfig(
  * @category combinators
  */
 export const applyColumnConfig: {
+  /**
+   * Data-last. Enabling a configured text filter.
+   *
+   * **Example** (Enabling a configured text filter)
+   *
+   * ```ts
+   * import { applyColumnConfig } from "@inventory/ui/components/data-table/data-table-config"
+   *
+   * const column = applyColumnConfig({ sku: { variant: "text" } })({ id: "sku" })
+   * column.enableColumnFilter // => true
+   * ```
+   */
   (
     configs: DataTableColumnConfigs
   ): <TData extends RowData>(column: ColumnDef<DataTableFeatures, TData>) => ColumnDef<DataTableFeatures, TData>
+  /**
+   * Data-first. Disabling sorting for an unconfigured column.
+   *
+   * **Example** (Disabling sorting for an unconfigured column)
+   *
+   * ```ts
+   * import { applyColumnConfig } from "@inventory/ui/components/data-table/data-table-config"
+   *
+   * applyColumnConfig({ id: "price" }, {}).enableSorting // => false
+   * ```
+   */
   <TData extends RowData>(
     column: ColumnDef<DataTableFeatures, TData>,
     configs: DataTableColumnConfigs
@@ -269,9 +292,31 @@ export function getColumnConfigs<TData extends RowData>(columns: readonly Column
  * @category converting
  */
 export const getConfigInputKey: {
+  /**
+   * Data-last. Distinguishing two table identities.
+   *
+   * **Example** (Distinguishing two table identities)
+   *
+   * ```ts
+   * import { getConfigInputKey } from "@inventory/ui/components/data-table/data-table-config"
+   *
+   * getConfigInputKey({ id: "items" })([]) === getConfigInputKey({ id: "vendors" })([]) // => false
+   * ```
+   */
   (
     config: DataTableConfigInput
   ): <TData extends RowData>(columns: readonly ColumnDef<DataTableFeatures, TData>[]) => string
+  /**
+   * Data-first. Writing an empty configuration with an empty column map.
+   *
+   * **Example** (Writing an empty configuration with an empty column map)
+   *
+   * ```ts
+   * import { getConfigInputKey } from "@inventory/ui/components/data-table/data-table-config"
+   *
+   * getConfigInputKey([], {}) // => '{"columns":{}}'
+   * ```
+   */
   <TData extends RowData>(columns: readonly ColumnDef<DataTableFeatures, TData>[], config: DataTableConfigInput): string
 } = dual(
   2,
@@ -326,9 +371,31 @@ export function createConfigFromInputKey(key: string) {
  * @category getters
  */
 export const getUnmatchedConfigIds: {
+  /**
+   * Data-last. Ignoring an entry whose column exists.
+   *
+   * **Example** (Ignoring an entry whose column exists)
+   *
+   * ```ts
+   * import { getUnmatchedConfigIds } from "@inventory/ui/components/data-table/data-table-config"
+   *
+   * getUnmatchedConfigIds([{ id: "sku" }])({ sku: {} }) // => []
+   * ```
+   */
   <TData extends RowData>(
     columns: readonly ColumnDef<DataTableFeatures, TData>[]
   ): (configs: DataTableColumnConfigs) => string[]
+  /**
+   * Data-first. Reporting a removed column still present in the configuration.
+   *
+   * **Example** (Reporting a removed column still present in the configuration)
+   *
+   * ```ts
+   * import { getUnmatchedConfigIds } from "@inventory/ui/components/data-table/data-table-config"
+   *
+   * getUnmatchedConfigIds({ sku: {}, price: {} }, [{ id: "sku" }]) // => ["price"]
+   * ```
+   */
   <TData extends RowData>(
     configs: DataTableColumnConfigs,
     columns: readonly ColumnDef<DataTableFeatures, TData>[]
