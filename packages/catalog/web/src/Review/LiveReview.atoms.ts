@@ -61,9 +61,9 @@ import { catalogModel } from "../Catalog.runtime.ts"
 import { tabQueueOf } from "../Draft/Draft.atoms.ts"
 import { rememberReviewWaiting } from "../Draft/Draft.runtime.ts"
 import type { LineShown } from "../Draft/DraftHolds.rules.ts"
-import { retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
+import { retryAfterRematch, retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
 import { readerActFailure } from "../Draft/ReviewActFailure.rules.ts"
-import { acknowledgeAct, resumeActs } from "../Draft/ReviewActQueue.rules.ts"
+import { acknowledgeAct, applyReviewReceipt, resumeActs, waitingReviewPress } from "../Draft/ReviewActQueue.rules.ts"
 import {
   ReviewQueueNotKept,
   claimReviewAct,
@@ -237,15 +237,17 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
               ({ rejection }) => readerActFailure(get(readerWording))({ command, rejection }).sentence
             )
           : O.none()
-        const held = ReviewActEntry.guards.Held(entry)
+        const overtaken =
+          ReviewActEntry.guards.Held(entry) &&
+          !O.exists(entry.refusal, ({ outcome }) => Outcome.is.SentAgainWithout(outcome))
         const side = Side.make({
           decision,
           madeOn: command.madeOn,
           here: O.match(entry.act.originTab, { onNone: () => true, onSome: (origin) => O.contains(tab, origin) }),
-          overtaken: held,
+          overtaken,
           refused
         })
-        return O.some({ row: command.row, side, saved, held })
+        return O.some({ row: command.row, side, saved, overtaken })
       })
     )
     return R.map(
@@ -256,7 +258,7 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
           sides: A.map(entries, ({ side }) => side),
           theirs: O.some(latest.saved),
           going: O.none(),
-          since: latest.held
+          since: latest.overtaken
         }
       }
     )
@@ -551,7 +553,8 @@ const runQueue = apiRuntime.fn<Input>()(
         if (O.isSome(act)) {
           yield* lock.withPermit(
             Effect.suspend(() => {
-              const queue = A.append(queueIn({ registry, key }), ActWaiting.make({ act: act.value }))
+              const current = queueIn({ registry, key })
+              const queue = A.append(current, waitingReviewPress(current, act.value))
               return keep({ key, registry, queue }).pipe(
                 Effect.tapError(() => Effect.sync(() => remember({ registry, key, queue })))
               )
@@ -682,19 +685,24 @@ const runQueue = apiRuntime.fn<Input>()(
         const sent = yield* catalogModel
           .ask((client) =>
             attemptQueuedReviewAct({ client, act }).pipe(
-              Effect.flatMap((receipt) => client.ImportReview({ importId: id }, { atLeast: receipt.commits }))
+              Effect.flatMap((receipt) =>
+                client
+                  .ImportReview({ importId: id }, { atLeast: receipt.commits })
+                  .pipe(Effect.map((read) => ({ read, change: receipt.reply.change })))
+              )
             )
           )
           .pipe(Effect.result)
         if (stillHere() && Result.isSuccess(sent)) {
-          registry.set(importReviewOf(id), sent.success)
-          sayWhatStays({ registry, act, before, after: sent.success })
+          registry.set(importReviewOf(id), sent.success.read)
+          sayWhatStays({ registry, act, before, after: sent.success.read })
         }
+        const rematch = yield* retryAfterRematch({ client, act, failure: Result.getFailure(sent) })
         yield* lock.withPermit(
           Effect.suspend(() => {
             const queue = queueIn({ registry, key })
             if (Result.isSuccess(sent)) {
-              const acknowledged = acknowledgeAct(queue, act.commandId)
+              const acknowledged = applyReviewReceipt(queue, act, sent.success.change)
               if (O.isNone(act.settles)) return keep({ key, registry, queue: acknowledged })
               const settled = HashSet.fromIterable(act.settles.value)
               return keep({
@@ -718,6 +726,19 @@ const runQueue = apiRuntime.fn<Input>()(
             return Outcome.matchOrElse(
               refused.outcome,
               {
+                SentAgainWithout: () =>
+                  Retry.match(rematch, {
+                    Hold: () => kept(ActHeld.make({ act, refusal })),
+                    Drop: dropped,
+                    Send: ({ act: next }) =>
+                      keep({
+                        key,
+                        registry,
+                        queue: A.map(queue, (entry) =>
+                          entry.act.commandId === act.commandId ? ActWaiting.make({ act: next }) : entry
+                        )
+                      })
+                  }),
                 NamedAndDropped: dropped,
                 PressAgain: dropped,
                 NotSaved: () => kept(ActNotSaved.make({ act, refusal }))
