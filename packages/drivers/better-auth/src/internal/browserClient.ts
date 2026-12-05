@@ -7,6 +7,7 @@
 
 import * as R from "effect/Record"
 
+import { oauthProviderClient } from "@better-auth/oauth-provider/client"
 import { passkeyClient } from "@better-auth/passkey/client"
 import { createAuthClient } from "better-auth/client"
 import { emailOTPClient, organizationClient, twoFactorClient, usernameClient } from "better-auth/client/plugins"
@@ -26,6 +27,7 @@ export const makeBrowserClient = (options: ClientOptions) =>
   createAuthClient({
     ...options,
     plugins: [
+      oauthProviderClient(),
       passkeyClient(),
       organizationClient({ teams: { enabled: true }, dynamicAccessControl: { enabled: true } }),
       emailOTPClient(),
