@@ -15,7 +15,9 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "./internal/identity.ts"
 
 /**
- * The folder for checked experiments that use repository packages outside the application build.
+ * The scratchpad's folder, from the root: a workspace package where an idea is tried against the repository's
+ * packages. The build and a deploy never read it; the check holds it to the same formatter, Effect diagnostics, lint
+ * and source laws as a package, so code graduates without rework.
  *
  * @category models
  */
@@ -132,7 +134,7 @@ export declare namespace ContextLayer {
  * **Details**
  *
  * The layers of a ui-system package, as the two there are name them: the review kit takes endings, and `ui` is a
- * library (`layerOf` in `Laws/Kinds.schema.ts`).
+ * library. The naming law reads this classification through `layerOf`.
  *
  * @category models
  */

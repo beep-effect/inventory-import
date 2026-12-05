@@ -1,22 +1,13 @@
 /**
- * No Effect diagnostic suppression comment is written.
- * Such a comment turns one of the Effect language service's rules off for a file or a line, so what
- * the type-check says of that code is no longer what it says of every other: the code is changed until the rule
- * holds. A layer is built at the entry point (`Layer.build`, then `Effect.provideContext`, or
- * `Effect.provideServiceEffect`), a file is read through the `FileSystem` service, a request through `HttpClient`.
+ * Finds Effect diagnostic suppression directives in code that Git would commit. The scan includes string
+ * literals because the language service recognizes directive text there too. Fixtures that need a directive
+ * assemble it from separate strings.
  *
  * **Details**
  *
- * What is refused: the diagnostic directive, optionally with its next-line suffix, followed by a rule and a setting
- * (`strictEffectProvide:off`), in every code file git would commit. The text is matched, not parsed, because the
- * checker reads the directive in a string too: a test that needs one puts it together (`ScratchTemplates.data.ts`,
- * `diagnosticDirective`), so its file holds none.
- *
- * Not read, each by name: `.agents/`, `vendor/` and `docs/`, as the rule has it.
- * `ledgers/diagnostics.json` names the files that hold one today, each with how many, which only falls, held against
- * the files there are and against main (`internal/ledger.ts`).
- * A listed file with none left is refused
- * until its line is taken off, and `test/Diagnostics.test.ts` holds the list at its length.
+ * The law excludes agent configuration, vendored files and documentation; scratchpad code is read like any other.
+ * For the remaining files, the ledger records the exact count per file and permits only
+ * decreases against main. Remove the entry when a file 19s last suppression is gone.
  *
  * @packageDocumentation
  */

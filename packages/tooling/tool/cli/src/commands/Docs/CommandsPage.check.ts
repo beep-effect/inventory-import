@@ -1,12 +1,6 @@
 /**
- * The part of `docs check` that holds `docs/commands.md` to what is generated, and `docs commands --write`, which
- * writes it. The page is written from the three CLIs' help and the `package.json` files it tables
- * (`CommandsPage.rules.ts`); every law's line must run a command of a CLI, so the laws' table names what each holds.
- *
- * **Details**
- *
- * No lane edits the page: a command's words change beside the command, the page's own words in
- * `CommandsPage.data.ts`, so two lanes never meet on it.
+ * Compares the committed commands reference with the page generated from CLI help and package scripts.
+ * `docs commands --write` writes that page. Each law in the table must resolve to a CLI command.
  *
  * @packageDocumentation
  */

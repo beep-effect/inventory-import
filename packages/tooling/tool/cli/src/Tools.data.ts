@@ -1,6 +1,6 @@
 /**
- * The tools the root's `package.json` lines ran with no command (goals/root-scripts, step 4), each as its command now
- * runs it: the same program, words, folder and variables as the line had.
+ * Defines the external tools used by CLI commands, including each executable, its arguments, its working
+ * directory and any extra environment variables.
  *
  * @packageDocumentation
  */

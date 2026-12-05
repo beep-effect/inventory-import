@@ -108,11 +108,46 @@ export const child: {
   (node: Node, key: string): O.Option<Node>
 } = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
 /**
+ * The string in a syntax record's named field, including an empty string.
+ *
+ * @category getters
+ */
+export const stringField: {
+  /**
+   * Data-last. Reading a string from a syntax record without source offsets.
+   *
+   * **Example** (Reading an empty string literal)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { stringField } from "./tryCode.ts"
+   *
+   * stringField("value")({ type: "Literal", value: "" }) // => O.some("")
+   * ```
+   */
+  (key: string): (node: Readonly<Record<string, unknown>>) => O.Option<string>
+  /**
+   * Data-first. Ignoring a numeric literal when looking for text.
+   *
+   * **Example** (Reading a numeric literal as text)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { stringField } from "./tryCode.ts"
+   *
+   * stringField({ type: "Literal", value: 3 }, "value") // => O.none()
+   * ```
+   */
+  (node: Readonly<Record<string, unknown>>, key: string): O.Option<string>
+} = dual(2, (node: Readonly<Record<string, unknown>>, key: string): O.Option<string> =>
+  O.liftPredicate(node[key], P.isString)
+)
+/**
  * The `name` of a node (an identifier's), or "" when it has none.
  *
  * @category getters
  */
-export const nameOf = (node: Node): string => O.getOrElse(O.liftPredicate(node["name"], P.isString), () => "")
+export const nameOf = (node: Node): string => O.getOrElse(stringField(node, "name"), () => "")
 /** A node that holds a text `value`: a string literal, an import's source. */
 class StringValued extends S.Opaque<StringValued, { readonly brand: unique symbol }>()(
   S.Struct({ value: S.String }).pipe(

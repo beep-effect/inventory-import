@@ -1,7 +1,9 @@
 /**
- * A value our own code made, or our own tables hold, that its own Schema refuses: right code rules it out, so it is a
- * defect named at its place with the kernel's `Invariant` (decision of 2026-12-01, "a defect is named at its place"),
- * never `Effect.orDie`.
+ * Reports an invariant defect at the operation that produced or stored a value its own schema refuses.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-a-defect-is-named-at-its-place
  *
  * @packageDocumentation
  */

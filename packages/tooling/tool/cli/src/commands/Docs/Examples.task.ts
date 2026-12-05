@@ -30,10 +30,9 @@ import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { decodeJsonc, readEntries, readLine } from "../../Text.schema.ts"
+import { decodeJsonc } from "../../Text.schema.ts"
 import { ProjectFiles } from "../Laws/FallowProjects.check.ts"
-import { shapesLeftOut } from "../Laws/Shapes.check.ts"
-import { hashedKitFiles } from "../Laws/internal/kit.ts"
+import { generatedTestSources } from "../Laws/internal/generatedTestSources.ts"
 import { linesOf } from "../Laws/internal/lines.ts"
 import { parsedAs } from "../Laws/internal/tryCode.ts"
 import type { FenceAt } from "./Examples.rules.ts"
@@ -83,8 +82,6 @@ export const examplesSentence: (finding: ExamplesFinding) => Line = ExamplesFind
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   NoPackage: ({ folder }) => err(`examples FAIL  ${folder} holds no package, so no example was written`)
 })
-
-const isSource = (file: string): boolean => O.isSome(Str.match(/\.tsx?$/)(file)) && !Str.endsWith(".d.ts")(file)
 
 /** What one package's sources make: the files wanted, by path from the root, and what was counted or refused. */
 interface Wanted {
@@ -152,25 +149,9 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
 ): Effect.fn.Return<ReadonlyArray<ExamplesFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const only = O.map(run.only, (folder) => repo.relative(repo.resolve(folder), repo.root))
-  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
-  if (git.code !== 0) {
-    const why = yield* readLine(git.stderr)
-    return [ExamplesFinding.cases.Unlisted.make({ why })]
-  }
-  const hashed = yield* hashedKitFiles()
-  const entries = yield* readEntries(git.stdout)
-  const tracked = A.filter(
-    entries,
-    (file) => !A.some(shapesLeftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
-  )
-  const everyPackage = A.sort(
-    A.flatMap(tracked, (file) =>
-      file === "package.json" || !Str.endsWith("/package.json")(file)
-        ? []
-        : [Str.slice(0, file.length - "/package.json".length)(file)]
-    ),
-    Order.String
-  )
+  const inventory = yield* generatedTestSources()
+  if (Result.isFailure(inventory)) return [ExamplesFinding.cases.Unlisted.make({ why: inventory.failure })]
+  const { tracked, everyPackage, sourcesFor } = inventory.success
   if (O.isSome(only) && !A.contains(everyPackage, only.value)) {
     return [ExamplesFinding.cases.NoPackage.make({ folder: only.value })]
   }
@@ -181,9 +162,6 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
     A.filter(workspaces, ({ manifest }) => R.has(manifest.scripts, "examples:write")),
     ({ dir }) => repo.relative(dir, repo.root)
   )
-  // A file belongs to the deepest package whose folder holds it.
-  const ownerOf = (file: string): O.Option<string> =>
-    A.last(A.filter(everyPackage, (folder) => Str.startsWith(`${folder}/`)(file)))
   // A path from one folder, always written as relative, as an import names it.
   const importPath = (to: { readonly file: string; readonly from: string }): string => {
     const path = repo.relative(to.file, to.from)
@@ -192,10 +170,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
   const found = yield* Effect.forEach(
     packages,
     Effect.fnUntraced(function* (folder: string): Effect.fn.Return<ReadonlyArray<ExamplesFinding>, RepoError, Repo> {
-      const sources = A.filter(
-        tracked,
-        (file) => Str.startsWith(`${folder}/src/`)(file) && isSource(file) && O.contains(ownerOf(file), folder)
-      )
+      const sources = sourcesFor(folder)
       const target = repo.join(repo.root, folder, examplesFolder)
       const helper = repo.join(target, "assert.ts")
       const perSource = yield* Effect.forEach(

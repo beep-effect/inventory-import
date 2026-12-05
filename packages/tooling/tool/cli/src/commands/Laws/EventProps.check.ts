@@ -1,27 +1,16 @@
 /**
- * A prop named `on<X>` is a function, never an atom; a prop that takes an atom is named for the atom. A name that
- * starts `on` tells the caller the component calls it when something happens; a prop that hands the component an atom
- * to write is a value, and is named for that value.
+ * Checks that an event prop named `on<X>` takes a function. A component that receives a writable atom names
+ * the prop for that value, so callers can distinguish passing state from passing a callback.
  *
  * **Details**
  *
- * The law reads the source of every UI package (`internal/uiPackages.ts`): a package's `src/`, an app's `src/web/`;
- * its tests and the kit's vendored folders are left out. Which props it reads, which types pass, and what it cannot
- * see are in `internal/eventPropsCode.ts`. Each refused prop is one place.
- *
- * `ledgers/event-props.json`, in each package: the files that held places when the law came, each with how many, which
- * only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused
- * for its first place. No package holds one now: the review region's `onState` and `onAct` became `keepState` and
- * `keepAct`. The law has no exception.
- *
- * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
+ * The check reads owned UI source and counts each refused prop once. Tests and vendored files are excluded.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -34,18 +23,10 @@ import { $I } from "../../internal/identity.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { EventPropKind, readEventProps } from "./internal/eventPropsCode.ts"
 import { isTest } from "./internal/idiomsCode.ts"
-import type { Ledger } from "./internal/ledger.ts"
-import {
-  Standing,
-  ledgerAgainst,
-  ledgerFiles,
-  ledgerShard,
-  readLedger,
-  standingOf,
-  standingWords
-} from "./internal/ledger.ts"
+import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
   codeFiles,
+  heldFindings,
   ledgerFindingLines,
   ledgerLawCases,
   listedPlaces,
@@ -66,8 +47,7 @@ export const eventPropsLedger = ledgerShard("event-props")
 const standard = "docs/standards/building-screens.md"
 
 /**
- * Whether the law reads a file. Includes scratchpad experiment source and UI package source outside tests,
- * declarations, and the kit's vendored folders.
+ * Selects owned UI source files and scratchpad experiment source while excluding tests.
  *
  * **Example** (Checking the event props of a review component)
  *
@@ -196,22 +176,6 @@ const answered = (input: {
       )
     : A.of(EventPropsFinding.cases.Clean.make({ listed: input.listed }))
 
-/** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
-const againstLedger =
-  (ledger: Ledger) => (at: { readonly file: string; readonly found: ReadonlyArray<EventPropsFinding> }) =>
-    O.match(standingOf(ledger, { file: at.file, now: A.length(at.found) }), {
-      onNone: () => at.found,
-      onSome: (standing) =>
-        O.match(standingWords(standing, eventPropsLedger), {
-          onNone: () => A.empty<EventPropsFinding>(),
-          // A file that gained a place shows them all, so the new one is found among them.
-          onSome: (words) => {
-            const said = EventPropsFinding.cases.Standing.make({ file: at.file, words, standing })
-            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<EventPropsFinding>(said)
-          }
-        })
-    })
-
 /** The places in one file, each as a finding at its line, or why it was not read. */
 const placesIn = Effect.fn("EventProps.placesIn")(function* (
   file: string
@@ -256,16 +220,14 @@ export const eventProps = Effect.fn("EventProps.eventProps")(function* (): Effec
     )
   }
   const files = listed.success
-  const found = yield* Effect.forEach(
+  const held = yield* heldFindings({
     files,
-    (file) => Effect.map(placesIn(file), (places) => ({ file, found: places })),
-    { concurrency: 16 }
-  )
-  // A file the law could not read says only that: its places are unknown, so it is never held to the ledger, where it
-  // would read as clean and be told to take its line off, which the ledger cannot give back.
-  const held = A.flatMap(found, ({ file, found: places }) =>
-    A.some(places, EventPropsFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
-  )
+    ledger: ledger.success,
+    path: eventPropsLedger,
+    read: placesIn,
+    isUnread: EventPropsFinding.guards.Unread,
+    report: (at) => EventPropsFinding.cases.Standing.make(at)
+  })
   const against = yield* ledgerAgainst({ path: eventPropsLedger, now: ledger.success, files })
   return answered({
     problems: A.appendAll(

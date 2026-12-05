@@ -1,6 +1,6 @@
 /**
  * `vendor alchemy ceiling [--installed]`: whether the newest release of each Alchemy package the code imports, as npm
- * serves it under its `latest` tag, holds every block the code imports from it (goals/reference-grade, step 12). The
+ * serves it under its `latest` tag, holds every block the code imports from it. The
  * day it does, the pin in `vendor/alchemy` can give way to npm's releases, as its README says ("The way out").
  *
  * **Details**
@@ -50,9 +50,8 @@ import { tarMembers } from "./AlchemyTar.rules.ts"
 import { Deflate } from "./Deflate.service.ts"
 
 /**
- * The folders whose TypeScript is not read: not the code's own (`vendor/`, `.repos/`), and the patches'
- * tests (`packages/patches/`), which read what their patch adds. Whether a patch still applies to a release, or is no
- * longer needed, is `beep patches check` and `beep patches prove` on that release, as a move of the pin runs them.
+ * Scan application imports and exclude vendored sources and tests of patched APIs.
+ * Patch applicability and necessity are checked separately by `beep patches check` and `beep patches prove`.
  */
 const leftOut = ["vendor/", ".repos/", "packages/patches/"]
 

@@ -3,6 +3,8 @@ type: Decision
 title: "Drizzle tables live in each context's host"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts#tablesOnly
 ---
 
 Raised by [goals/drizzle](../../../goals/drizzle/SPEC.md). One D1 database serves both contexts. Of the 65 foreign

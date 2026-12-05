@@ -1,5 +1,5 @@
 /**
- * Geometry from @beep/brand (MIT, Copyright (c) 2026 beep-effect); the notice is in public/LICENSE-brand.txt.
+ * Geometry from @beep/brand (MIT, Copyright (c) 2026 beep-effect); the app distributes the attribution in `LICENSE-brand.txt`.
  *
  * @packageDocumentation
  */
@@ -12,7 +12,7 @@
 export type BrandMarkProps = { readonly className?: string }
 
 /**
- * Benjamin's mark: a lambda wearing pixel glasses, on a 24-unit grid. The lambda is drawn in `--brand`; the glasses
+ * The brand mark shows a lambda wearing pixel glasses on a 24-unit grid. The lambda is drawn in `--brand`; the glasses
  * take the page's ink (`--foreground`) and paper (`--background`), so the mark reads in both themes. Decorative beside
  * the app's name, so it is hidden from screen readers. Size it with a class (`size-7`).
  *

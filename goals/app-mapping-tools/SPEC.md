@@ -71,8 +71,8 @@ Pull request 1b:
       captured, each worker's socket seen by the guard or the session refused, and the scrub check clean.
 - [ ] `packages/tooling/tool/app-map/test/Watchdog.slow.test.ts` passes: it kills the guard's process and finds
       the browser dead.
-- [ ] `bun run beep map cleanup --target <own-app target>` leaves no listed record, and leaves a record a test
-      edited after the agent did.
+- [x] `bun run beep map cleanup --target <own-app target>` leaves no listed record, and leaves a record a test
+      edited after the agent did. [Two disposable Inventory runs](history/2026-12-05-cleanup-inspection.md#own-app-cleanup-command).
 
 Pull request 2:
 

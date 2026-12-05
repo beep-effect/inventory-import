@@ -1,0 +1,68 @@
+/**
+ * Keep the API host's rolling budget and the operator's action interval for the lifetime of a mapping session.
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as Semaphore from "effect/Semaphore"
+
+import { Decision } from "./Guard.rules.ts"
+import type { Target } from "./Target.schema.ts"
+
+const minute = 60_000_000_000n
+
+/** A request is judged again after waiting. Actions and background API requests use independent clocks.
+ * @category models
+ */
+export interface SessionPace {
+  readonly request: (url: string, decide: (apiRequestsLastMinute: number) => Decision) => Effect.Effect<Decision>
+  readonly action: <A, E, R>(perform: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+}
+
+/** Create one budget shared by the guard before and after the profile restart.
+ * @category programs
+ */
+export const makeSessionPace = Effect.fn("Map.makeSessionPace")(function* (
+  target: Pick<Target, "pace" | "apiHost">
+): Effect.fn.Return<SessionPace> {
+  const clock = yield* Clock.Clock
+  const actions = yield* Semaphore.make(1)
+  const interval = BigInt(target.pace.actionIntervalMs) * 1_000_000n
+  let previousAction: bigint | undefined
+  let released: ReadonlyArray<bigint> = []
+  const request = Effect.fn("Map.admitRequest")(function* (
+    url: string,
+    decide: (count: number) => Decision
+  ): Effect.fn.Return<Decision> {
+    if (URL.parse(url)?.host !== target.apiHost) return decide(0)
+    while (true) {
+      // Read the clock, judge and reserve without yielding. Wait outside this section so a refusal can return immediately.
+      const now = clock.monotonicTimeNanosUnsafe()
+      released = A.filter(released, (started) => started > now - minute)
+      const decision = decide(released.length)
+      if (Decision.guards.Refuse(decision) || Decision.guards.PersistedQueryNotFound(decision)) return decision
+      const oldest = released[0]
+      if (oldest === undefined || released.length < target.pace.requestsPerMinute) {
+        if (Decision.guards.Pass(decision)) released = A.append(released, now)
+        return decision
+      }
+      yield* clock.sleep(Duration.nanos(oldest + minute - now))
+    }
+  })
+  const action = <A, E, R>(perform: Effect.Effect<A, E, R>) =>
+    actions.withPermit(
+      Effect.gen(function* () {
+        while (previousAction !== undefined) {
+          const remaining = previousAction + interval - clock.monotonicTimeNanosUnsafe()
+          if (remaining <= 0n) break
+          yield* clock.sleep(Duration.nanos(remaining))
+        }
+        previousAction = clock.monotonicTimeNanosUnsafe()
+        return yield* perform
+      })
+    )
+  return { request, action }
+})

@@ -96,6 +96,7 @@ export const trialTurnstile = Effect.gen(function* () {
  */
 export const authIntegration = Effect.gen(function* () {
   const credential = yield* Config.Redacted("AUTH_INTEGRATION_SCIM_TOKEN")
+  const operators = yield* Config.Redacted("AUTH_INTEGRATION_OPERATOR_EMAILS").pipe(Config.option)
   const orgId = yield* Config.NonEmptyString("AUTH_INTEGRATION_NEON_ORG")
   const path = yield* Path.Path
   const project = yield* Neon.Project("AuthTrialProject", { orgId, defaultBranchName: "synthetic-parent" })
@@ -109,5 +110,5 @@ export const authIntegration = Effect.gen(function* () {
     origin: branch.origin,
     caching: { disabled: true }
   })
-  return { project, branch, connection, credential }
+  return { project, branch, connection, credential, operators }
 }).pipe(Effect.withSpan("AuthIntegration.stack"))

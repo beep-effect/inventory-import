@@ -1,8 +1,6 @@
 /**
- * Every import follows `docs/standards/effect-imports.md` and `docs/standards/imports.md`, held to account. The Effect
- * rules are beep-effect's (`standards/effect-laws-v1.md` laws 1 and 2, `.patterns/effect-module-paths.md`); its own
- * checker is its CLI's `laws effect-imports`, and this is the same law. The rules of `imports.md` it holds are the
- * paths and React's names (`internal/importPathsCode.ts`): IM-4, IM-5, IM-7 and IM-8.
+ * Checks Effect module imports and the repository’s IM-4, IM-5, IM-7 and IM-8 rules for test, package,
+ * React and application imports.
  *
  * **Details**
  *
@@ -15,7 +13,7 @@
  *   the module's own name for every other), unless that name is already taken in the file;
  * - `named-import`: a value picked by name from a module's own path; only `effect/Function` is imported that way;
  * - `unknown-path`: a path the installed package does not have;
- * - `test-relative`: a test that reaches a file its package exports by `../src/` (IM-4);
+ * - `test-relative`: a test that reaches a file its package exports by a relative source path (IM-4);
  * - `own-name`: a package's `src` that imports its own name (IM-5);
  * - `react-named`: a value or a type picked by name out of `react` or `react-dom` (IM-7);
  * - `app-path`: in the app's web code, `../` out of a folder, `@/` with an extension, or `@/` beside (IM-8).
@@ -220,8 +218,7 @@ export const effectImports: {
       web,
       aliased
     }
-    // The standing documents: what an agent or a person reads as current guidance. Evidence (docs/session, docs/qa),
-    // research and vendored skills are other people's words or a record, and are not rewritten.
+    // Read current guidance. Session records, QA evidence, research and vendored skills are outside this check.
     const documents = yield* tracked(["*.md", "docs/**/*.md", ".claude/agents/*.md"])
     const textFiles = A.filter(documents, (file) => !PathFilter.excludes(standingDocuments, file) && wanted(file))
 

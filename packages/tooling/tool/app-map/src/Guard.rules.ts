@@ -5,12 +5,14 @@
  */
 
 import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { openRequests } from "./RecordList.rules.ts"
 import { RecordList, Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -120,6 +122,8 @@ const authorizeWrite = (input: RuleInput): Decision => {
   if (Target.action.guards.Call(action)) return pass
   const prefix = writePrefix(input)
   if (prefix === undefined) return refuse("Write scope is missing")
+  if (!HashMap.isEmpty(openRequests(records)))
+    return refuse("Reconcile the pending write before changing another record")
   if (Target.action.guards.Create(action))
     return createNameAllowed({ args, field: action.nameField, prefix }) ? pass : refuse("Missing record prefix")
   return authorizeOwner({

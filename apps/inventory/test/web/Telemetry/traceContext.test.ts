@@ -16,9 +16,9 @@ import { Api } from "../../../src/api/v1/Api.contract.ts"
 import { sendTraceContext, traceContextGate } from "../../../src/web/Telemetry/TraceContext.layer.ts"
 import { recordingTracer } from "../../server/support/spans.ts"
 
-// The page's trace context (src/web/Telemetry/TraceContext.layer.ts). A request sends `traceparent` only once the exporters are
+// A page request sends `traceparent` only once the exporters are
 // plugged in: before that its span is never sent, and the Worker's spans would name a parent no collector receives.
-// The client here is built apart from the runtime, as the API client is (src/web/Runtime/Api.runtime.ts): the gate must reach it.
+// The client here is built apart from the runtime, as the API client is: the gate must reach it.
 // Requests go to a stand-in at http://app.test, an HTTP client answered in Effect that keeps whether each carried one.
 
 const seen: Array<boolean> = []

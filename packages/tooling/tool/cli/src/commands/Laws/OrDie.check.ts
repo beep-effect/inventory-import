@@ -37,18 +37,10 @@ import { $I } from "../../internal/identity.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
-import type { Ledger } from "./internal/ledger.ts"
-import {
-  Standing,
-  ledgerAgainst,
-  ledgerFiles,
-  ledgerShard,
-  readLedger,
-  standingOf,
-  standingWords
-} from "./internal/ledger.ts"
+import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
   codeFiles,
+  heldFindings,
   ledgerFindingLines,
   ledgerLawCases,
   listedPlaces,
@@ -163,22 +155,6 @@ const answered = (input: {
       )
     : A.of(OrDieFinding.cases.Clean.make({ listed: input.listed }))
 
-/** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
-const againstLedger =
-  (ledger: Ledger) => (at: { readonly file: string; readonly found: ReadonlyArray<OrDieFinding> }) =>
-    O.match(standingOf(ledger, { file: at.file, now: A.length(at.found) }), {
-      onNone: () => at.found,
-      onSome: (standing) =>
-        O.match(standingWords(standing, orDieLedger), {
-          onNone: () => A.empty<OrDieFinding>(),
-          // A file that gained a place shows them all, so the new one is found among them.
-          onSome: (words) => {
-            const said = OrDieFinding.cases.Standing.make({ file: at.file, words, standing })
-            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<OrDieFinding>(said)
-          }
-        })
-    })
-
 /** The places in one file, each as a finding at its line, or why it was not read. */
 const placesIn = Effect.fn("OrDie.placesIn")(function* (
   file: string
@@ -216,16 +192,14 @@ export const orDie = Effect.fn("OrDie.orDie")(function* (): Effect.fn.Return<
     return A.make(OrDieFinding.cases.Unheld.make({}), OrDieFinding.cases.Unlisted.make({ why: listed.failure }))
   }
   const read = listed.success
-  const found = yield* Effect.forEach(
-    read,
-    (file) => Effect.map(placesIn(file), (places) => ({ file, found: places })),
-    { concurrency: 16 }
-  )
-  // A file the law could not read says only that, as `Waits.check.ts` does: its places are unknown, so it is never
-  // held to the ledger, where it would read as clean and be told to take its line off.
-  const held = A.flatMap(found, ({ file, found: places }) =>
-    A.some(places, OrDieFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
-  )
+  const held = yield* heldFindings({
+    files: read,
+    ledger: ledger.success,
+    path: orDieLedger,
+    read: placesIn,
+    isUnread: OrDieFinding.guards.Unread,
+    report: (at) => OrDieFinding.cases.Standing.make(at)
+  })
   const against = yield* ledgerAgainst({ path: orDieLedger, now: ledger.success, files: read })
   return answered({
     problems: A.appendAll(

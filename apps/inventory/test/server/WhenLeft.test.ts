@@ -1,5 +1,5 @@
 /**
- * What a request does when its client leaves (src/server/WhenLeft.rules.ts), told by the method its endpoint declares:
+ * What a request does when its client leaves, told by the method its endpoint declares:
  * a GET or a HEAD stops; every other endpoint, and one the contract does not declare, runs to its end. The Worker's
  * own run of it is WhenLeft.slow.test.ts.
  *

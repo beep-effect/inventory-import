@@ -1,6 +1,5 @@
 /**
- * `infra setup`: the steps the repository's owner used to do by hand before anything is deployed
- * (`goals/infra/PLAN.md`, "What Benjamin does by hand"), as one command he runs on his workstation.
+ * `infra setup`: prepares a test stage, the repository deployment settings or production from the owner’s workstation.
  *
  * **Details**
  *
@@ -12,7 +11,7 @@
  *
  * Must not break:
  * - No secret is read, printed, logged or put in an argument list. The preview password is made by 1Password with
- *   its output thrown away, and only its `op://` reference is written to `packages/infra/env/op.env`. A line of
+ *   its output thrown away, and only its `op://` reference is written to the stack’s reference file. A line of
  *   that file is never printed. The model key's line is the owner's to fill; this command only looks whether it is
  *   a reference.
  * - Every deploy is `plan`, shown on his terminal, then his yes, then `deploy`. A no deploys nothing.

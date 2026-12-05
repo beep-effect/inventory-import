@@ -18,6 +18,7 @@ import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 import { trialTurnstile } from "@inventory/access-host/TrialTurnstile"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { choices, secret } from "./support/authOptions.ts"
 
@@ -55,7 +56,7 @@ it.effect(
         rules,
         store: AuthStore.Enum.Postgres,
         declared: authPlugins({
-          usernames: O.some(Effect.die("A missing challenge must stop username lookup.")),
+          usernames: O.some(Effect.die(Invariant.make({ message: "A missing challenge must stop username lookup." }))),
           challenge,
           signInCodes: O.some({ deliver: () => Effect.void }),
           directory: O.none()

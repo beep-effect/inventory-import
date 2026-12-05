@@ -114,9 +114,8 @@ export const settingsLayer = (values: Record<string, string>) =>
   ConfigProvider.layer(ConfigProvider.fromUnknown(values))
 
 /**
- * Effect DevTools for the Node test runtime, where it works (the Worker cannot hold the connection: see
- * src/server/Observability.layer.ts). Off unless EFFECT_DEVTOOLS_URL is set, for example
- * `EFFECT_DEVTOOLS_URL=ws://localhost:34437 bun run test -- test/server` with the DevTools panel listening.
+ * Connects the Node test runtime to DevTools when `EFFECT_DEVTOOLS_URL` is set. Point the variable at the
+ * listening panel before running the server tests. Node can keep the connection open for the suite.
  */
 export const DevToolsWhenAsked = Layer.unwrap(
   Effect.gen(function* () {
@@ -275,7 +274,7 @@ const InMemoryStores = Layer.mergeAll(
  * The catalog's stores for the in-memory app: its twins, on one state of their own. The model and the allowance are
  * the real adapters, on the test's model service and the in-memory models. Confirm, Take back and Remove send their
  * commands to the in-memory models as the Worker's do, over the same twins of the model's rows; an upload here is not
- * recorded in the model, so each falls back to today's write (Benjamin, 2026-11-30).
+ * recorded in the model, so each uses the fallback write when the model has no record.
  */
 const InMemoryStorage = Layer.mergeAll(
   InMemoryStores,
@@ -296,7 +295,7 @@ export const inMemoryAppLimited = <E, R>({
   member,
   settings
 }: {
-  /** The coarse limit's counter (src/server/AddressLimit.service.ts): a test about the limit supplies its own. */
+  /** A test that exercises the address limit supplies its own counter. */
   readonly limit: Layer.Layer<AddressLimit>
   readonly member: Member
   readonly ai: Layer.Layer<OpenRouter, E, R>

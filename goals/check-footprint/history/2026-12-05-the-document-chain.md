@@ -122,3 +122,18 @@ worktrees. Whether the two now replay in the primary clone is for the measure-ag
   on main, each after a `turbo run docs:model`.
 - That the primary clone's `fallow-projects:check` and `refs:check` replay: run `bun run check` twice there with a
   worktree changed in between, and read the two tasks' cache status in the second run's summary.
+
+## What ran on main before and after the merge
+
+The documentation-laws jobs on the first parent of #1137 (`616796fd9`) and its merge (`513cd3bdb`) both passed.
+Both forced the tasks to run. The logs identify the package, the command line, and the number of places each law
+extracted. The 42 packages each reported all seven laws. Comparing by package and law, **all 294 counts matched**.
+
+| Documentation-laws job | Package extraction commands started | Successful Turbo tasks | Replayed tasks | Turbo wall time |
+| --- | ---: | ---: | ---: | ---: |
+| [First parent](https://github.com/beep-effect/inventory-import/actions/runs/47483077506/job/145558321653) | 294 | 381 | 0 | 6m 52.344s |
+| [Merged change](https://github.com/beep-effect/inventory-import/actions/runs/47483795344/job/145560617396) | 42 | 129 | 0 | 5m 12.167s |
+
+This pair shows 252 fewer CLI starts for extraction and 100.177 seconds less wall time in the documentation job's
+Turbo run. The logs report counts rather than the contents of the findings, and each revision has one timing on a
+different hosted runner. The workstation timing and the primary checkout's cache replay remain separate measurements.

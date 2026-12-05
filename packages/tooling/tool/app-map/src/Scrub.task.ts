@@ -38,10 +38,18 @@ const pairSecrets = ({ group, pair }: { readonly group: string; readonly pair: S
 
 const partSecrets = (part: S.Json | undefined): ReadonlyArray<string> => {
   if (!isJsonObject(part)) return []
-  return A.flatMap(["cookies", "headers", "queryString"], (group) => {
+  const url = P.isString(part.url) ? URL.parse(part.url) : null
+  const signed =
+    url === null
+      ? []
+      : A.flatMap([...url.searchParams], ([key, value]) =>
+          sensitive.test(key) && Str.isNonEmpty(value) ? [value] : []
+        )
+  const pairsFromHar = A.flatMap(["cookies", "headers", "queryString"], (group) => {
     const pairs = part[group]
     return isJsonArray(pairs) ? A.flatMap(pairs, (pair) => pairSecrets({ group, pair })) : []
   })
+  return [...signed, ...pairsFromHar]
 }
 
 const harSecrets = (entries: ReadonlyArray<S.JsonObject>) =>
@@ -58,7 +66,7 @@ const cleanLink = (link: string): string => {
 }
 
 const cleanLinks = (text: string): string => {
-  const links = /https?:\/\/[^\s"<>\\]+/gi
+  const links = /(?:https?|wss?):\/\/[^\s"<>\\]+/gi
   let start = 0
   let output = ""
   for (const match of Str.matchAll(links)(text)) {
@@ -82,7 +90,16 @@ const cleanFields = (obj: S.JsonObject): S.JsonObject => {
   return R.map(obj, (item, key) => {
     if (A.contains(["cookies", "queryString"], key)) return []
     if (sensitive.test(key) || (named && key === "value")) return hidden
-    if (key === "text" && P.isString(item)) return cleanBody(item)
+    if (
+      P.isString(item) &&
+      (key === "text" ||
+        (key === "data" &&
+          (obj.kind === "event-source" ||
+            obj.kind === "socket-sent" ||
+            obj.kind === "socket-received" ||
+            (obj.opcode === 1 && (obj.type === "send" || obj.type === "receive")))))
+    )
+      return cleanBody(item)
     return sanitize(item)
   })
 }
@@ -92,6 +109,19 @@ const sanitize = (value: S.Json): S.Json => {
   if (P.isString(value)) return cleanLinks(value)
   return isJsonObject(value) ? cleanFields(value) : value
 }
+
+// A caller may supply one stream row or the complete JSONL artifact.
+const cleanStream = Effect.fn("Map.cleanStream")(function* (text: string): Effect.fn.Return<string, S.SchemaError> {
+  const single = decodedText(text)
+  if (O.isSome(single)) return yield* encode(sanitize(single.value))
+  const lines = Str.split(Str.trimEnd(text), "\n")
+  const parsed = A.map(lines, (line) => decodedText(line))
+  if (lines.length > 1 && A.every(parsed, O.isSome)) {
+    const cleaned = yield* Effect.forEach(parsed, (line) => encode(sanitize(line.value)), { concurrency: 1 })
+    return A.join(cleaned, "\n")
+  }
+  return yield* encode(sanitize(text))
+})
 
 /**
  * Produce the serialized bundle only after each file and the complete serialization pass the value check.
@@ -120,11 +150,8 @@ export const scrub = Effect.fn("Map.scrub")(function* (
   const har = yield* clean({ file: "har", value: yield* encode(sanitize(input.har)) })
   const streams = yield* Effect.forEach(
     input.streams,
-    (stream, index) => {
-      const parsed = decodedText(stream)
-      const content = O.isSome(parsed) ? parsed.value : stream
-      return Effect.flatMap(encode(sanitize(content)), (encoded) => clean({ file: "stream-" + index, value: encoded }))
-    },
+    (stream, index) =>
+      Effect.flatMap(cleanStream(stream), (encoded) => clean({ file: "stream-" + index, value: encoded })),
     { concurrency: 1 }
   )
   const result = yield* encode({ har, streams })

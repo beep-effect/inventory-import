@@ -16,22 +16,19 @@ import { Spinner } from "@inventory/ui/components/spinner"
 
 import { membershipsOf } from "./SignIn.rules.ts"
 
+type TestAccountsCardProps = {
+  readonly offer: TestAccountsOffer
+  readonly pending: boolean
+  readonly busy: (account: TestAccount) => boolean
+  readonly submit: (account: TestAccount) => void
+}
+
 /**
  * Sign in as one of the test accounts offered by the server.
  *
  * @category constructors
  */
-export function TestAccountsCard({
-  offer,
-  pending,
-  busy,
-  submit
-}: {
-  readonly offer: TestAccountsOffer
-  readonly pending: boolean
-  readonly busy: (account: TestAccount) => boolean
-  readonly submit: (account: TestAccount) => void
-}) {
+export function TestAccountsCard({ offer, pending, busy, submit }: TestAccountsCardProps) {
   return (
     <Card>
       <CardHeader>

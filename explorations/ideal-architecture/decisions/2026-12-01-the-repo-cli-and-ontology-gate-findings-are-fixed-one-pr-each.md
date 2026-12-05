@@ -3,6 +3,11 @@ type: Decision
 title: "The repository CLI's and the ontology gate's 39 held findings are fixed, one pull request each"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/ontology/src/Reason.service.ts#parsesAsWritten
+  - packages/ontology/src/Reason.service.ts#Release
+  - packages/ontology/src/ReasonMachine.service.ts
+  - packages/ontology/test/Lift.test.ts
 ---
 
 **Decision:** 39 developer-only findings in the repository CLI (@beep/repo-cli, 24) and the ontology gate (@inventory/ontology, 15), for example repo-cli DatabaseDump.task.ts:343: an interrupted database dump leaves behind a file holding every password hash, and says it was removed even when removal failed. Others: a quality check passes with no evidence when its tool prints nothing (Strict.check.ts:387); a ledger law skips on a git error; concurrent runs share scratch folders; pr body and pr footer accept out-of-range PR numbers. In ontology, Reason.service.ts:589: a stopped reasoner can pass an expected-inconsistent check, and a stalled jar download hangs gate 9 (ReasonMachine.service.ts:132). Apply? Held by the package quality loop; shortlist round 7 ([shortlist](../../../goals/package-quality-loop/shortlist.md), "Tooling").

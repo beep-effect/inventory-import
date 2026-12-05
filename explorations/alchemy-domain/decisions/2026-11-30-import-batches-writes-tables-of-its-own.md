@@ -3,6 +3,9 @@ type: Decision
 title: "Move 3: ImportBatches writes D1 tables of its own, and today's confirm keeps writing today's"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/catalog/host/src/ImportBatchStore.adapter.ts
+  - packages/catalog/host/src/ImportResultStore.adapter.ts
 ---
 
 | Asked | Options (recommended first) | Answer |

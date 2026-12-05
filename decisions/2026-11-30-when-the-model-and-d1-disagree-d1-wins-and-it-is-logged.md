@@ -3,6 +3,8 @@ type: Decision
 title: "When the model's counts and D1's disagree at Confirm or Take back, D1 wins and the disagreement is logged"
 date: 2026-11-30
 state: answered
+governs:
+  - apps/inventory/src/server/Models.service.ts#ImportCommandsOverCatalog
 ---
 
 **Decision:** Until the review's own acts move to the model, decisions and matches made in the review are saved only

@@ -1,26 +1,11 @@
 /**
- * A screen declares one component, named for its stem, and every component a component file exports starts with its
- * stem (`docs/standards/building-screens.md`): a screen file holds one component; a house compound component is
- * spelled flat; a lazyScreen constant, and a component declared inside a screen's component, is a second component;
- * every capitalised function at the top of a UI .tsx is a component; a skeleton is held by its name, not a slot, and
- * a screen's skeleton is a component file named for the screen. `ItemsPage.screen.tsx`
- * declares `ItemsPage` and nothing else, at any depth; `PageHeader.component.tsx` exports `PageHeader`,
- * `PageHeaderContent` and `PageHeaderSkeleton`. A component's skeleton is `<Component>Skeleton` in that component's
- * file; a screen's is `<Screen>Skeleton.component.tsx` in the screen's module, exporting `<Screen>Skeleton`.
+ * Checks that a screen declares one component named for its file stem and that each exported component in a
+ * component file starts with its stem. For example, a PageHeader component file can export PageHeaderContent.
  *
  * **Details**
  *
- * What is read: every `.screen.tsx` and `.component.tsx` git would commit in a UI package's `src/` and in an app's
- * `src/web/` (`internal/uiPackages.ts`, the one answer to which files are UI), `internal/` included; not a test
- * (`isTest`), and not the kit's vendored folders. A `.tsx` of no such ending (the app's entry, a file under
- * `internal/` with no ending) is not read: which ending a file takes is `laws block-files`'. Which components a
- * file declares is the one finder's answer (`internal/uiComponentsCode.ts`): at the top of the module, and in a screen
- * at every depth too, where only a declared function component counts; what one file breaks, and what that reading
- * does not see, is in `internal/componentNamesCode.ts`.
- *
- * `ledgers/component-names.json` in each package lists the files that broke the rule when the law came, each with how
- * many components, which only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file
- * not listed is refused for its first place. A file's line comes off in the commit that moves or renames its last one.
+ * A nested function component counts as another component in a screen. A component skeleton shares the component
+ * file. A screen skeleton lives in its own component file in the screen’s module. Tests and vendored files are excluded.
  *
  * @packageDocumentation
  */
@@ -40,18 +25,10 @@ import { $I } from "../../internal/identity.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { ComponentNamesAt, NameFault, namedFileOf, readComponentNames } from "./internal/componentNamesCode.ts"
 import { isTest } from "./internal/idiomsCode.ts"
-import type { Ledger } from "./internal/ledger.ts"
-import {
-  Standing,
-  ledgerAgainst,
-  ledgerFiles,
-  ledgerShard,
-  readLedger,
-  standingOf,
-  standingWords
-} from "./internal/ledger.ts"
+import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
   codeFiles,
+  heldFindings,
   ledgerFindingLines,
   ledgerLawCases,
   listedPlaces,
@@ -72,8 +49,7 @@ export const componentNamesLedger = ledgerShard("component-names")
 const standard = "docs/standards/building-screens.md"
 
 /**
- * Whether the law reads a `.screen.tsx` or `.component.tsx` in scratchpad experiment or UI package source.
- * The law excludes tests and the kit's vendored folders.
+ * Selects owned screen and component source files, scratchpad experiments included, while excluding tests.
  *
  * **Example** (Checking the name of a catalog screen)
  *
@@ -241,22 +217,6 @@ const answered = (input: {
       )
     : A.of(ComponentNamesFinding.cases.Clean.make({ listed: input.listed }))
 
-/** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
-const againstLedger =
-  (ledger: Ledger) => (at: { readonly file: string; readonly found: ReadonlyArray<ComponentNamesFinding> }) =>
-    O.match(standingOf(ledger, { file: at.file, now: A.length(at.found) }), {
-      onNone: () => at.found,
-      onSome: (standing) =>
-        O.match(standingWords(standing, componentNamesLedger), {
-          onNone: () => A.empty<ComponentNamesFinding>(),
-          // A file that gained a place shows them all, so the new one is found among them.
-          onSome: (words) => {
-            const said = ComponentNamesFinding.cases.Standing.make({ file: at.file, words, standing })
-            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<ComponentNamesFinding>(said)
-          }
-        })
-    })
-
 /** The places in one file, each as a finding at its line, or why it was not read. */
 const placesIn = Effect.fn("ComponentNames.placesIn")(function* (
   file: string
@@ -318,18 +278,14 @@ export const componentNames = Effect.fn("ComponentNames.componentNames")(functio
     )
   }
   const files = listed.success
-  const found = yield* Effect.forEach(
+  const held = yield* heldFindings({
     files,
-    (file) => Effect.map(placesIn(file), (places) => ({ file, found: places })),
-    { concurrency: 16 }
-  )
-  // A file the law could not read says only that: its places are unknown, so it is never held to the ledger, where it
-  // would read as clean and be told to take its line off, which the ledger cannot give back.
-  const held = A.flatMap(found, ({ file, found: places }) =>
-    A.some(places, ComponentNamesFinding.guards.Unread)
-      ? places
-      : againstLedger(ledger.success)({ file, found: places })
-  )
+    ledger: ledger.success,
+    path: componentNamesLedger,
+    read: placesIn,
+    isUnread: ComponentNamesFinding.guards.Unread,
+    report: (at) => ComponentNamesFinding.cases.Standing.make(at)
+  })
   const against = yield* ledgerAgainst({ path: componentNamesLedger, now: ledger.success, files })
   return answered({
     problems: A.appendAll(

@@ -28,7 +28,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -41,17 +40,15 @@ import { isCoveredBy } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
-import type { Ledger } from "./internal/ledger.ts"
+import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
-  Standing,
-  ledgerAgainst,
-  ledgerFiles,
-  ledgerShard,
-  readLedger,
-  standingOf,
-  standingWords
-} from "./internal/ledger.ts"
-import { codeFiles, ledgerLawCases, listedPlaces, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+  codeFiles,
+  heldFindings,
+  ledgerLawCases,
+  listedPlaces,
+  standingFindingFields,
+  unreadFindingCase
+} from "./internal/listed.ts"
 import { WaitKind, readWaits } from "./internal/waitsCode.ts"
 
 /**
@@ -205,22 +202,6 @@ const answered = (input: {
       )
     : A.of(WaitsFinding.cases.Clean.make({ listed: input.listed }))
 
-/** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
-const againstLedger =
-  (ledger: Ledger) => (at: { readonly file: string; readonly found: ReadonlyArray<WaitsFinding> }) =>
-    O.match(standingOf(ledger, { file: at.file, now: A.length(at.found) }), {
-      onNone: () => at.found,
-      onSome: (standing) =>
-        O.match(standingWords(standing, waitsLedger), {
-          onNone: () => A.empty<WaitsFinding>(),
-          // A file that gained a place shows them all, so the new one is found among them.
-          onSome: (words) => {
-            const said = WaitsFinding.cases.Standing.make({ file: at.file, words, standing })
-            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<WaitsFinding>(said)
-          }
-        })
-    })
-
 /** The places in one file, each as a finding at its line, or why it was not read. */
 const placesIn = Effect.fn("Waits.placesIn")(function* (
   file: string
@@ -268,16 +249,14 @@ export const waits = Effect.fn("Waits.waits")(function* (
         )
   )
   const read = A.filter(files, (file) => !excepted(file))
-  const found = yield* Effect.forEach(
-    read,
-    (file) => Effect.map(placesIn(file), (places) => ({ file, found: places })),
-    { concurrency: 16 }
-  )
-  // A file the law could not read says only that, as `Promises.check.ts` does: its places are unknown, so it is never
-  // held to the ledger, where it would read as clean and be told to take its line off, which the ledger cannot give back.
-  const held = A.flatMap(found, ({ file, found: places }) =>
-    A.some(places, WaitsFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
-  )
+  const held = yield* heldFindings({
+    files: read,
+    ledger: ledger.success,
+    path: waitsLedger,
+    read: placesIn,
+    isUnread: WaitsFinding.guards.Unread,
+    report: (at) => WaitsFinding.cases.Standing.make(at)
+  })
   const against = yield* ledgerAgainst({ path: waitsLedger, now: ledger.success, files: read })
   return answered({
     problems: A.appendAll(

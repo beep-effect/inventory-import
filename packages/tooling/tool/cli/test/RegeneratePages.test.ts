@@ -23,6 +23,7 @@ const regenerate = Effect.fnUntraced(function* (input: {
   readonly automatic: boolean
   readonly failMap?: boolean
 }): Effect.fn.Return<void, RepoError, Repo> {
+  const { failMap = false } = input
   const repo = yield* Repo
   const run: Repo["Service"]["run"] = dual(
     (args) => P.isString(args[0]),
@@ -31,7 +32,7 @@ const regenerate = Effect.fnUntraced(function* (input: {
       const page = args[3]
       expect(args).toEqual(["run", "beep", "docs", page, "--write"])
       expect(["commands", "map"]).toContain(page)
-      if (input.failMap && page === "map")
+      if (failMap && page === "map")
         return Effect.succeed(toolAnswer({ code: 1, stdout: "map stopped", stderr: "", bytes: new Uint8Array() }))
       return repo
         .write(repo.join(repo.root, `docs/${page}.md`), `new ${page}`)

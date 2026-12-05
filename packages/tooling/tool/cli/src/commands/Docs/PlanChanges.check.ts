@@ -1,6 +1,5 @@
 /**
- * The part of `docs check` that holds a plan against `main`: a `goals/<goal>/PLAN.md` already on `main` changes, on a
- * branch, only in its status cells and in rows added to its tables. A row's other cells, a table's heading and every
+ * Compares an existing goal plan with its version on main. A branch may change status cells and append table rows. A row's other cells, a table's heading and every
  * line of prose stay as `main` has them, and no line of prose is added. A lane's counts, totals and notes go in a file
  * of the goal's `history/` folder, which a status cell may link to.
  *
