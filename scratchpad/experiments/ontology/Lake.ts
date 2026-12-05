@@ -1,10 +1,14 @@
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
-import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { SqlClient } from "effect/sql/SqlClient"
+import * as Str from "effect/String"
+import * as SqlClient from "effect/sql/SqlClient"
 
 /**
  * An ontology in a lake: one table that is only ever appended to, a row
@@ -56,7 +60,7 @@ export const Row = S.Struct({
   op: S.Literals(["assert", "retract", "declare", "undeclare", "event"]),
   text: S.NullOr(S.String),
   integer: S.NullOr(S.Int),
-  decimal: S.NullOr(S.Number),
+  decimal: S.NullOr(S.Finite),
   boolean: S.NullOr(S.Boolean),
   /**
    * The row's place among the rows of its term and subject: a later row
@@ -94,14 +98,16 @@ export interface Options {
   readonly events?: ReadonlyArray<{ readonly events: ReadonlyArray<Event.Any> }>
 }
 
-const text = (value: string) => `'${value.replaceAll("'", "''")}'`
+const jsonString = S.fromJsonString(S.Unknown)
+
+const text = (value: string) => `'${Str.replaceAll("'", "''")(value)}'`
 
 const subjectOf = (individual: unknown): string =>
   typeof individual === "string"
     ? individual
     : typeof individual === "number" || typeof individual === "bigint"
       ? String(individual)
-      : (JSON.stringify(individual) ?? "null")
+      : O.getOrElse(S.encodeUnknownOption(jsonString)(individual), () => "null")
 
 /** The column a value of a type is kept in. */
 const columnOf = (type: ValueType): "text" | "integer" | "decimal" | "boolean" =>
@@ -119,10 +125,10 @@ const valueOf = (value: unknown, type: ValueType): Pick<Row, "text" | "integer" 
     case "string":
       return {
         ...none,
-        text: typeof value === "string" ? value : (JSON.stringify(value) ?? "null")
+        text: typeof value === "string" ? value : O.getOrElse(S.encodeUnknownOption(jsonString)(value), () => "null")
       }
     case "json":
-      return { ...none, text: JSON.stringify(value) ?? "null" }
+      return { ...none, text: O.getOrElse(S.encodeUnknownOption(jsonString)(value), () => "null") }
   }
 }
 
@@ -258,7 +264,7 @@ const layoutOf = (compiled: Compiled, options: Options): Layout => {
     if (pairs !== undefined) return current(pairs.property, pairs.subject, pairs.value)
     const cls = classOf.get(laid.name)
     const id = laid.key[0]!.type
-    const isKind = laid.columns.some((column) => column.name === "_declared")
+    const isKind = A.some(laid.columns, (column) => column.name === "_declared")
     if (!isKind) {
       // A view's column needs a type, which a bare NULL does not have everywhere.
       return cls === undefined
@@ -268,7 +274,7 @@ const layoutOf = (compiled: Compiled, options: Options): Layout => {
         : said(cls.name, id)
     }
     const columns = columnsOf.get(laid.name) ?? []
-    const terms = [...columns.map(({ property }) => property.name), ...(cls ? [cls.name] : [])]
+    const terms = [...A.map(columns, ({ property }) => property.name), ...(cls !== undefined ? [cls.name] : [])]
     const selected = [`s.id AS "id"`]
     const joins: Array<string> = []
     if (cls === undefined) {
@@ -277,25 +283,26 @@ const layoutOf = (compiled: Compiled, options: Options): Layout => {
       selected.push(`CASE WHEN d.id IS NULL THEN 0 ELSE 1 END AS "_declared"`)
       joins.push(`LEFT JOIN (${said(cls.name, id)}) d ON d.id = s.id`)
     }
-    columns.forEach(({ property, column, type }, index) => {
+    A.forEach(columns, ({ property, column, type }, index) => {
       selected.push(`c${index}.value AS ${quoted(column)}`)
       joins.push(`LEFT JOIN (${current(property, id, type)}) c${index} ON c${index}.subject = s.id`)
     })
+    const termList = A.join(A.map(terms, text), ", ")
     return (
-      `SELECT ${selected.join(", ")} FROM (SELECT DISTINCT ${subject("a", id)} AS id FROM ${facts} a ` +
-      `WHERE a."term" IN (${terms.map(text).join(", ") || "NULL"})) s ${joins.join(" ")}`
+      `SELECT ${A.join(selected, ", ")} FROM (SELECT DISTINCT ${subject("a", id)} AS id FROM ${facts} a ` +
+      `WHERE a."term" IN (${Str.isNonEmpty(termList) ? termList : "NULL"})) s ${A.join(joins, " ")}`
     )
   }
 
   /** One field of an event's JSON, as a column of its type. */
   const field = (name: string, type: ValueType): string => {
-    const key = name.replaceAll("'", "''")
+    const key = Str.replaceAll("'", "''")(name)
     const json = `a."text"`
     const cast = (scalar: string) =>
       type === "string" || type === "json" ? scalar : `CAST(${scalar} AS ${types[type]})`
     switch (dialect) {
       case "mysql": {
-        const found = `JSON_EXTRACT(${json}, '$."${key.replaceAll('"', '\\"')}"')`
+        const found = `JSON_EXTRACT(${json}, '$."${Str.replaceAll('"', '\\"')(key)}"')`
         return type === "json"
           ? `CAST(${found} AS CHAR)`
           : type === "boolean"
@@ -344,8 +351,9 @@ const layoutOf = (compiled: Compiled, options: Options): Layout => {
   for (const projection of options.events ?? []) {
     for (const event of projection.events) recorded.set(event.tag, event)
   }
-  const eventViews = [...recorded.values()].map((event) => {
-    const fields = Object.entries((event as unknown as { readonly fields: Record<string, S.Top> }).fields).filter(
+  const eventViews = A.map([...recorded.values()], (event) => {
+    const fields = A.filter(
+      R.toEntries((event as unknown as { readonly fields: Record<string, S.Top> }).fields),
       ([name]) => name !== "_tag"
     )
     for (const [name] of fields) {
@@ -357,19 +365,22 @@ const layoutOf = (compiled: Compiled, options: Options): Layout => {
       name: sqlName(event.tag),
       select:
         `SELECT DISTINCT a."subject" AS "subject", a."seq" AS "seq", a."at" AS "at"` +
-        fields.map(([name, schema]) => `, ${field(name, typeOfSchema(schema))} AS ${quoted(sqlName(name))}`).join("") +
+        A.join(
+          A.map(fields, ([name, schema]) => `, ${field(name, typeOfSchema(schema))} AS ${quoted(sqlName(name))}`),
+          ""
+        ) +
         ` FROM ${facts} a WHERE a."term" = ${text(event.tag)} AND a."op" = 'event'`
     }
   })
   for (const view of eventViews) {
-    if ([...compiled.tables, ...compiled.views].some((taken) => taken.name === view.name)) {
+    if (A.some([...compiled.tables, ...compiled.views], (taken) => taken.name === view.name)) {
       problems.push(`a term and an event would both be the view ${view.name}`)
     }
   }
 
   const views = [
-    ...compiled.tables.map((laid) => ({ name: laid.name, select: viewOf(laid) })),
-    ...compiled.views.map((view) => ({ name: view.name, select: view.select })),
+    ...A.map(compiled.tables, (laid) => ({ name: laid.name, select: viewOf(laid) })),
+    ...A.map(compiled.views, (view) => ({ name: view.name, select: view.select })),
     ...eventViews
   ]
   const cascade = dialect === "postgres" ? " CASCADE" : ""
@@ -446,10 +457,11 @@ const layoutOf = (compiled: Compiled, options: Options): Layout => {
       dialect === "postgres" || dialect === "sqlite"
         ? [
             // A view may read another: every one goes before any is made again.
-            ...views.toReversed().map((view) => `DROP VIEW IF EXISTS ${quoted(view.name)}${cascade}`),
-            ...views.map((view) => `CREATE VIEW ${quoted(view.name)} AS ${view.select}`)
+            ...A.map(A.reverse(views), (view) => `DROP VIEW IF EXISTS ${quoted(view.name)}${cascade}`),
+            ...A.map(views, (view) => `CREATE VIEW ${quoted(view.name)} AS ${view.select}`)
           ]
-        : views.map(
+        : A.map(
+            views,
             (view) =>
               // A view of Spanner says whose rights it reads with.
               `CREATE OR REPLACE VIEW ${quoted(view.name)}${dialect === "spanner" ? " SQL SECURITY INVOKER" : ""} AS ${view.select}`
@@ -471,30 +483,53 @@ const layoutOf = (compiled: Compiled, options: Options): Layout => {
  * // CREATE VIEW "overdrawn" AS SELECT …
  * ```
  */
-export const layout = (ontology: Terms, dialect: Dialect, options: Options = {}): Layout =>
-  layoutOf(compile(ontology, dialect), options)
+export const layout: {
+  (dialect: Dialect, options?: Options): (ontology: Terms) => Layout
+  (ontology: Terms, dialect: Dialect, options?: Options): Layout
+} = dual(
+  (args: IArguments) => typeof args[0] !== "string" && args.length >= 2,
+  (ontology: Terms, dialect: Dialect, options: Options = {}): Layout => layoutOf(compile(ontology, dialect), options)
+)
 
 /**
  * The statements that make an ontology's table of statements and the views
  * over it, for a migration file. Every one is safe to run again.
  */
-export const ddl = (
-  ontology: Terms,
-  dialect: Dialect,
-  options: Options & {
-    /** The BigQuery dataset the table and views are in, as `project.dataset`. */
-    readonly schema?: string
-  } = {}
-): ReadonlyArray<string> => {
-  const made = layout(ontology, dialect, options)
-  return [...made.createTable, ...made.createViews].map((statement) => render(statement, dialect, options.schema))
-}
+export const ddl: {
+  (
+    dialect: Dialect,
+    options?: Options & {
+      /** The BigQuery dataset the table and views are in, as `project.dataset`. */
+      readonly schema?: string
+    }
+  ): (ontology: Terms) => ReadonlyArray<string>
+  (
+    ontology: Terms,
+    dialect: Dialect,
+    options?: Options & {
+      /** The BigQuery dataset the table and views are in, as `project.dataset`. */
+      readonly schema?: string
+    }
+  ): ReadonlyArray<string>
+} = dual(
+  (args: IArguments) => typeof args[0] !== "string" && args.length >= 2,
+  (
+    ontology: Terms,
+    dialect: Dialect,
+    options: Options & {
+      readonly schema?: string
+    } = {}
+  ): ReadonlyArray<string> => {
+    const made = layout(ontology, dialect, options)
+    return A.map([...made.createTable, ...made.createViews], (statement) => render(statement, dialect, options.schema))
+  }
+)
 
 /** The rows could not be written to the lake. */
-export class WriteError extends Data.TaggedError("Lake.WriteError")<{
-  readonly message: string
-  readonly cause?: unknown
-}> {}
+export class WriteError extends S.TaggedError<WriteError, { readonly brand: unique symbol }>()("Lake.WriteError", {
+  message: S.String,
+  cause: S.optionalKey(S.Unknown)
+}) {}
 
 /**
  * Where a lake's rows are written: a stream into an Iceberg table, or a
@@ -505,7 +540,7 @@ export class Writer extends Context.Service<
   {
     readonly write: (rows: ReadonlyArray<Row>) => Effect.Effect<void, WriteError, RuntimeContext>
   }
->()("alchemy/Ontology/Lake/Writer") {}
+>()("@inventory/scratchpad/experiments/ontology/Lake/Writer") {}
 
 /**
  * The Layer of a `Facts.Projection` that writes to a lake: each event
@@ -521,56 +556,91 @@ export class Writer extends Context.Service<
  * export const AccountHistoryLive = Lake.toLayer(AccountHistory, BankOntology);
  * ```
  */
-export const toLayer = <
-  P extends DomainProjection.Any & {
-    readonly sources: FactsProjection["sources"]
-    readonly toLayer: (build: never) => unknown
-  }
->(
-  projection: P,
-  ontology: Terms,
-  options: Options & {
-    /** How many inputs of one key are written at once, and how long to wait for them. */
-    readonly batch?: DomainProjection.Options["batch"]
-  } = {}
-) =>
-  (projection as unknown as FactsProjection).toLayer(
-    Effect.gen(function* () {
-      const writer = yield* Writer
-      // The rows are the same for every engine: only the views differ.
-      const lake = layout(ontology, "postgres", options)
-      const sources = projection.sources()
-      return Effect.fn(function* (
-        batch: ReadonlyArray<{
-          readonly key: unknown
-          readonly event: { readonly _tag: string }
-          readonly envelope: { readonly at: DateTime.Utc }
-          readonly state: unknown
-          readonly position: number
-        }>
-      ) {
-        const rows: Array<Row> = []
-        for (const { key, event, envelope, state, position } of batch) {
-          // An aggregate key is a ref; a schema key is the value itself.
-          const subject = typeof key === "object" && key !== null ? (key as { readonly id: unknown }).id : key
-          const order = { seq: position, at: DateTime.toEpochMillis(envelope.at) }
-          for (const { property, source } of sources) {
-            if (source._tag === "AssertedBy" && source.event.tag !== event._tag) continue
-            const value =
-              source._tag === "AssertedBy"
-                ? source.value(event as never)
-                : state === null || state === undefined
-                  ? undefined
-                  : source.value(state as never)
-            rows.push(lake.stated(property, subject, value, order))
+export const toLayer: {
+  (
+    ontology: Terms,
+    options?: Options & {
+      /** How many inputs of one key are written at once, and how long to wait for them. */
+      readonly batch?: DomainProjection.Options["batch"]
+    }
+  ): <
+    P extends DomainProjection.Any & {
+      readonly sources: FactsProjection["sources"]
+      readonly toLayer: (build: never) => unknown
+    }
+  >(
+    projection: P
+  ) => Layer.Layer<DomainProjection.Identifier<P>, never, Writer>
+  <
+    P extends DomainProjection.Any & {
+      readonly sources: FactsProjection["sources"]
+      readonly toLayer: (build: never) => unknown
+    }
+  >(
+    projection: P,
+    ontology: Terms,
+    options?: Options & {
+      /** How many inputs of one key are written at once, and how long to wait for them. */
+      readonly batch?: DomainProjection.Options["batch"]
+    }
+  ): Layer.Layer<DomainProjection.Identifier<P>, never, Writer>
+} = dual(
+  (args: IArguments) =>
+    args.length >= 3 ||
+    (args.length >= 2 &&
+      (typeof args[0] === "object" || typeof args[0] === "function") &&
+      args[0] !== null &&
+      "sources" in args[0]),
+  <
+    P extends DomainProjection.Any & {
+      readonly sources: FactsProjection["sources"]
+      readonly toLayer: (build: never) => unknown
+    }
+  >(
+    projection: P,
+    ontology: Terms,
+    options: Options & {
+      readonly batch?: DomainProjection.Options["batch"]
+    } = {}
+  ) =>
+    (projection as unknown as FactsProjection).toLayer(
+      Effect.gen(function* () {
+        const writer = yield* Writer
+        // The rows are the same for every engine: only the views differ.
+        const lake = layout(ontology, "postgres", options)
+        const sources = projection.sources()
+        return Effect.fn(function* (
+          batch: ReadonlyArray<{
+            readonly key: unknown
+            readonly event: { readonly _tag: string }
+            readonly envelope: { readonly at: DateTime.Utc }
+            readonly state: unknown
+            readonly position: number
+          }>
+        ) {
+          const rows: Array<Row> = []
+          for (const { key, event, envelope, state, position } of batch) {
+            // An aggregate key is a ref; a schema key is the value itself.
+            const subject = typeof key === "object" && key !== null ? (key as { readonly id: unknown }).id : key
+            const order = { seq: position, at: DateTime.toEpochMillis(envelope.at) }
+            for (const { property, source } of sources) {
+              if (source._tag === "AssertedBy" && source.event.tag !== event._tag) continue
+              const value =
+                source._tag === "AssertedBy"
+                  ? source.value(event as never)
+                  : state === null || state === undefined
+                    ? undefined
+                    : source.value(state as never)
+              rows.push(lake.stated(property, subject, value, order))
+            }
           }
-        }
-        // The lake is this projection's own: a write it refuses is a defect, and is retried.
-        if (rows.length > 0) yield* writer.write(rows).pipe(Effect.orDie)
-      }) as never
-    }),
-    options.batch ? { batch: options.batch } : {}
-  ) as Layer.Layer<DomainProjection.Identifier<P>, never, Writer>
+          // The lake is this projection's own: a write it refuses is a defect, and is retried.
+          if (rows.length > 0) yield* writer.write(rows).pipe(Effect.orDie)
+        }) as never
+      }),
+      options.batch !== undefined ? { batch: options.batch } : {}
+    ) as Layer.Layer<DomainProjection.Identifier<P>, never, Writer>
+)
 
 /** A projection that keeps a model's events in a lake as they were recorded. */
 export type EventsProjection<
@@ -601,9 +671,8 @@ export type EventsProjection<
  * SELECT subject, amount, balance_after FROM money_moved ORDER BY seq;
  * ```
  */
-export const Events = <const Name extends string, S extends Aggregate.Any>(
-  name: Name,
-  given: {
+export const Events: {
+  <S extends Aggregate.Any>(given: {
     /** The aggregate whose events are kept. */
     readonly from: S
     /**
@@ -611,75 +680,127 @@ export const Events = <const Name extends string, S extends Aggregate.Any>(
      * @default every event of the aggregate
      */
     readonly events?: ReadonlyArray<Event.Any>
+  }): <const Name extends string>(name: Name) => EventsProjection<Name, S>
+  <const Name extends string, S extends Aggregate.Any>(
+    name: Name,
+    given: {
+      /** The aggregate whose events are kept. */
+      readonly from: S
+      /**
+       * The kinds of event to keep.
+       * @default every event of the aggregate
+       */
+      readonly events?: ReadonlyArray<Event.Any>
+    }
+  ): EventsProjection<Name, S>
+} = dual(
+  2,
+  <const Name extends string, S extends Aggregate.Any>(
+    name: Name,
+    given: {
+      readonly from: S
+      readonly events?: ReadonlyArray<Event.Any>
+    }
+  ): EventsProjection<Name, S> => {
+    const events = given.events ?? given.from.definition.events
+    const projection = DomainProjection.make(name, () => ({
+      from: [given.from],
+      key: given.from as never,
+      on: [...events]
+    })) as unknown as EventsProjection<Name, S>
+    return Object.assign(projection, { events })
   }
-): EventsProjection<Name, S> => {
-  const events = given.events ?? given.from.definition.events
-  const projection = DomainProjection.make(name, () => ({
-    from: [given.from],
-    key: given.from as never,
-    on: [...events]
-  })) as unknown as EventsProjection<Name, S>
-  return Object.assign(projection, { events })
-}
+)
 
 /**
  * The Layer of a `Lake.Events` projection: each event becomes a row of the
  * lake's table. It needs a `Lake.Writer`.
  */
-export const eventsToLayer = <
-  P extends DomainProjection.Any & {
-    readonly events: ReadonlyArray<Event.Any>
-    readonly toLayer: (build: never) => unknown
-  }
->(
-  projection: P,
-  options: {
+export const eventsToLayer: {
+  (options?: {
     /** How many inputs of one key are written at once, and how long to wait for them. */
     readonly batch?: DomainProjection.Options["batch"]
-  } = {}
-) =>
-  (projection as unknown as EventsProjection).toLayer(
-    Effect.gen(function* () {
-      const writer = yield* Writer
-      const encoders = new Map(
-        projection.events.map((event) => [
-          event.tag,
-          S.encodeUnknownEffect(S.toCodecJson(event) as unknown as S.Codec<unknown, unknown>)
-        ])
-      )
-      return Effect.fn(function* (
-        batch: ReadonlyArray<{
-          readonly key: unknown
-          readonly event: { readonly _tag: string }
-          readonly envelope: { readonly at: DateTime.Utc }
-          readonly position: number
-        }>
-      ) {
-        const rows: Array<Row> = []
-        for (const { key, event, envelope, position } of batch) {
-          const encode = encoders.get(event._tag)
-          if (encode === undefined) continue
-          const { _tag, ...fields } = (yield* encode(event)) as { readonly _tag: string }
-          rows.push({
-            term: _tag,
-            // An aggregate key is a ref: its id is the subject.
-            subject: subjectOf(typeof key === "object" && key !== null ? (key as { readonly id: unknown }).id : key),
-            op: "event",
-            text: JSON.stringify(fields),
-            integer: null,
-            decimal: null,
-            boolean: null,
-            seq: position,
-            at: DateTime.toEpochMillis(envelope.at)
-          })
-        }
-        if (rows.length > 0) yield* writer.write(rows)
-        // An event the model recorded is one its own schema encodes, and the lake is
-        // this projection's own: a write it refuses is a defect, and is retried.
-      }, Effect.orDie) as never
-    }),
-    options.batch ? { batch: options.batch } : {}
-  ) as Layer.Layer<DomainProjection.Identifier<P>, never, Writer>
+  }): <
+    P extends DomainProjection.Any & {
+      readonly events: ReadonlyArray<Event.Any>
+      readonly toLayer: (build: never) => unknown
+    }
+  >(
+    projection: P
+  ) => Layer.Layer<DomainProjection.Identifier<P>, never, Writer>
+  <
+    P extends DomainProjection.Any & {
+      readonly events: ReadonlyArray<Event.Any>
+      readonly toLayer: (build: never) => unknown
+    }
+  >(
+    projection: P,
+    options?: {
+      /** How many inputs of one key are written at once, and how long to wait for them. */
+      readonly batch?: DomainProjection.Options["batch"]
+    }
+  ): Layer.Layer<DomainProjection.Identifier<P>, never, Writer>
+} = dual(
+  (args: IArguments) =>
+    args.length >= 2 ||
+    ((typeof args[0] === "object" || typeof args[0] === "function") &&
+      args[0] !== null &&
+      "events" in args[0] &&
+      "toLayer" in args[0]),
+  <
+    P extends DomainProjection.Any & {
+      readonly events: ReadonlyArray<Event.Any>
+      readonly toLayer: (build: never) => unknown
+    }
+  >(
+    projection: P,
+    options: {
+      readonly batch?: DomainProjection.Options["batch"]
+    } = {}
+  ) =>
+    (projection as unknown as EventsProjection).toLayer(
+      Effect.gen(function* () {
+        const writer = yield* Writer
+        const encoders = new Map(
+          A.map(projection.events, (event) => [
+            event.tag,
+            S.encodeUnknownEffect(S.toCodecJson(event) as unknown as S.Codec<unknown, unknown>)
+          ])
+        )
+        return Effect.fn(function* (
+          batch: ReadonlyArray<{
+            readonly key: unknown
+            readonly event: { readonly _tag: string }
+            readonly envelope: { readonly at: DateTime.Utc }
+            readonly position: number
+          }>
+        ) {
+          const rows: Array<Row> = []
+          for (const { key, event, envelope, position } of batch) {
+            const encode = encoders.get(event._tag)
+            if (encode === undefined) continue
+            const { _tag, ...fields } = (yield* encode(event)) as { readonly _tag: string }
+            rows.push({
+              term: _tag,
+              // An aggregate key is a ref: its id is the subject.
+              subject: subjectOf(typeof key === "object" && key !== null ? (key as { readonly id: unknown }).id : key),
+              op: "event",
+              text: yield* S.encodeUnknownEffect(jsonString)(fields),
+              integer: null,
+              decimal: null,
+              boolean: null,
+              seq: position,
+              at: DateTime.toEpochMillis(envelope.at)
+            })
+          }
+          if (rows.length > 0) yield* writer.write(rows)
+          // An event the model recorded is one its own schema encodes, and the lake is
+          // this projection's own: a write it refuses is a defect, and is retried.
+        }, Effect.orDie) as never
+      }),
+      options.batch !== undefined ? { batch: options.batch } : {}
+    ) as Layer.Layer<DomainProjection.Identifier<P>, never, Writer>
+)
 
 const insert = (facts: string, dialect: Dialect, row: Row, seq: string, from = "") => {
   const boolean =
@@ -700,19 +821,19 @@ const insert = (facts: string, dialect: Dialect, row: Row, seq: string, from = "
  * @layer
  * @provides Lake.Writer
  */
-export const SqlWriter = (options: Options = {}): Layer.Layer<Writer, NotCompilable, SqlClient> =>
+export const SqlWriter = (options: Options = {}): Layer.Layer<Writer, NotCompilable, SqlClient.SqlClient> =>
   Layer.effect(
     Writer,
     Effect.gen(function* () {
-      const sql = yield* SqlClient
+      const sql = yield* SqlClient.SqlClient
       const dialect = dialectOf(sql)
       if (dialect === undefined) {
-        return yield* new NotCompilable({
+        return yield* NotCompilable.make({
           message: "A lake's table is made for Postgres, MySQL and SQLite, and the SqlClient speaks none of them."
         })
       }
       const table = options.table ?? "facts"
-      const refused = (cause: unknown) => new WriteError({ message: `The database refused a row of ${table}.`, cause })
+      const refused = (cause: unknown) => WriteError.make({ message: `The database refused a row of ${table}.`, cause })
       // Its shape does not depend on the ontology.
       const { createTable } = layoutOf(
         compile({ name: table, classes: new Map(), properties: new Map() } as unknown as Terms, dialect),
@@ -721,7 +842,8 @@ export const SqlWriter = (options: Options = {}): Layer.Layer<Writer, NotCompila
       const setup = yield* setupFor(dialect, executorOf(sql, dialect).run).pipe(
         Effect.flatMap((written) =>
           Effect.forEach(createTable, (statement) => sql.unsafe(render(written(statement), dialect)), {
-            discard: true
+            discard: true,
+            concurrency: 1
           })
         ),
         Effect.mapError(refused),
@@ -754,29 +876,52 @@ export const SqlWriter = (options: Options = {}): Layer.Layer<Writer, NotCompila
  * @layer
  * @provides Ontology.Store
  */
-export const Store = <Name extends string>(
-  ontology: Ontology<Name, any>,
-  options: Options & {
-    /**
-     * Make the table if it is missing, and the views again, on first use.
-     * @default true
-     */
-    readonly setup?: boolean
-  } = {}
-): Layer.Layer<StoreKey<Name>, NotCompilable, SqlClient> =>
-  Layer.effect(
-    ontology.Store,
-    Effect.gen(function* () {
-      const sql = yield* SqlClient
-      const dialect = dialectOf(sql)
-      if (dialect === undefined) {
-        return yield* new NotCompilable({
-          message: `The ontology ${termOf(ontology).name} has a compiler for Postgres, MySQL and SQLite, and the SqlClient speaks none of them.`
-        })
-      }
-      return yield* over(ontology, dialect, executorOf(sql, dialect), options)
-    })
-  )
+export const Store: {
+  (
+    options?: Options & {
+      /**
+       * Make the table if it is missing, and the views again, on first use.
+       * @default true
+       */
+      readonly setup?: boolean
+    }
+  ): <Name extends string>(
+    ontology: Ontology<Name, any>
+  ) => Layer.Layer<StoreKey<Name>, NotCompilable, SqlClient.SqlClient>
+  <Name extends string>(
+    ontology: Ontology<Name, any>,
+    options?: Options & {
+      /**
+       * Make the table if it is missing, and the views again, on first use.
+       * @default true
+       */
+      readonly setup?: boolean
+    }
+  ): Layer.Layer<StoreKey<Name>, NotCompilable, SqlClient.SqlClient>
+} = dual(
+  (args: IArguments) =>
+    args.length >= 2 ||
+    ((typeof args[0] === "object" || typeof args[0] === "function") && args[0] !== null && "Store" in args[0]),
+  <Name extends string>(
+    ontology: Ontology<Name, any>,
+    options: Options & {
+      readonly setup?: boolean
+    } = {}
+  ): Layer.Layer<StoreKey<Name>, NotCompilable, SqlClient.SqlClient> =>
+    Layer.effect(
+      ontology.Store,
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient
+        const dialect = dialectOf(sql)
+        if (dialect === undefined) {
+          return yield* NotCompilable.make({
+            message: `The ontology ${termOf(ontology).name} has a compiler for Postgres, MySQL and SQLite, and the SqlClient speaks none of them.`
+          })
+        }
+        return yield* over(ontology, dialect, executorOf(sql, dialect), options)
+      })
+    )
+)
 
 /** A lake's store over whatever runs its dialect's statements. */
 const over = Effect.fn(function* <Name extends string>(
@@ -788,8 +933,8 @@ const over = Effect.fn(function* <Name extends string>(
   const compiled = compile(ontology, dialect)
   const lake = layoutOf(compiled, options)
   if (lake.problems.length > 0) {
-    return yield* new NotCompilable({
-      message: `The ontology ${termOf(ontology).name} cannot be laid out in a lake: ${lake.problems.join("; ")}.`
+    return yield* NotCompilable.make({
+      message: `The ontology ${termOf(ontology).name} cannot be laid out in a lake: ${A.join(lake.problems, "; ")}.`
     })
   }
   // A row written here follows every row there is.
@@ -807,14 +952,14 @@ const over = Effect.fn(function* <Name extends string>(
       return {
         assert: (property, subject, value) =>
           value === undefined
-            ? Effect.fail(new StoreError({ message: `${property.name} cannot be given no value.` }))
+            ? Effect.fail(StoreError.make({ message: `${property.name} cannot be given no value.` }))
             : Effect.flatMap(now, (at) => append(lake.stated(property, subject, value, at))),
         retract: (property, subject, value) =>
           Effect.flatMap(now, (at) => append(lake.retracted(property, subject, value, at))),
         declare: (cls, individual) =>
           compiled.declaredIn(cls) === undefined
             ? Effect.fail(
-                new StoreError({
+                StoreError.make({
                   message: `${cls.name} is computed from an expression: nothing can be said to be of it.`
                 })
               )
@@ -854,7 +999,7 @@ export class Engine extends Context.Service<
     /** Run one statement and give back its rows, each by column name. */
     readonly query: (sql: string) => Effect.Effect<ReadonlyArray<Readonly<Record<string, unknown>>>, StoreError>
   }
->()("alchemy/Ontology/Lake/Engine") {}
+>()("@inventory/scratchpad/experiments/ontology/Lake/Engine") {}
 
 /**
  * An ontology's store over a lake, read by the lake's own engine: every
@@ -875,63 +1020,99 @@ export class Engine extends Context.Service<
  * @layer
  * @provides Ontology.Store
  */
-export const EngineStore = <Name extends string>(
-  ontology: Ontology<Name, any>,
-  options: Omit<Options, "from"> & {
-    /**
-     * The table as the engine names it, when that is more than its name.
-     * @default the engine's own `table`, when it has one
-     */
-    readonly from?: string
-    /**
-     * Make the table if it is missing, and the views again, on first use.
-     * @default true
-     */
-    readonly setup?: boolean
-  } = {}
-): Layer.Layer<StoreKey<Name>, NotCompilable, Engine> =>
-  Layer.effect(
-    ontology.Store,
-    Effect.gen(function* () {
-      const engine = yield* Engine
-      const from = options.from ?? engine.table
-      const schema = yield* Effect.cached(engine.schema ?? Effect.succeed(undefined))
-      const written = (text: string) => Effect.map(schema, (within) => render(text, engine.dialect, within))
-      if (from === undefined || typeof from === "string") {
+export const EngineStore: {
+  (
+    options?: Omit<Options, "from"> & {
+      /**
+       * The table as the engine names it, when that is more than its name.
+       * @default the engine's own `table`, when it has one
+       */
+      readonly from?: string
+      /**
+       * Make the table if it is missing, and the views again, on first use.
+       * @default true
+       */
+      readonly setup?: boolean
+    }
+  ): <Name extends string>(ontology: Ontology<Name, any>) => Layer.Layer<StoreKey<Name>, NotCompilable, Engine>
+  <Name extends string>(
+    ontology: Ontology<Name, any>,
+    options?: Omit<Options, "from"> & {
+      /**
+       * The table as the engine names it, when that is more than its name.
+       * @default the engine's own `table`, when it has one
+       */
+      readonly from?: string
+      /**
+       * Make the table if it is missing, and the views again, on first use.
+       * @default true
+       */
+      readonly setup?: boolean
+    }
+  ): Layer.Layer<StoreKey<Name>, NotCompilable, Engine>
+} = dual(
+  (args: IArguments) =>
+    args.length >= 2 ||
+    ((typeof args[0] === "object" || typeof args[0] === "function") && args[0] !== null && "Store" in args[0]),
+  <Name extends string>(
+    ontology: Ontology<Name, any>,
+    options: Omit<Options, "from"> & {
+      readonly from?: string
+      readonly setup?: boolean
+    } = {}
+  ): Layer.Layer<StoreKey<Name>, NotCompilable, Engine> =>
+    Layer.effect(
+      ontology.Store,
+      Effect.gen(function* () {
+        const engine = yield* Engine
+        const from = options.from ?? engine.table
+        const schema = yield* Effect.cached(engine.schema ?? Effect.undefined)
+        const written = (text: string) => Effect.map(schema, (within) => render(text, engine.dialect, within))
+        const engineSetup = engine.setup
+        if (from === undefined || typeof from === "string") {
+          return yield* over(
+            ontology,
+            engine.dialect,
+            // An engine that reads a lake has no transactions: a lake's writes need none.
+            {
+              run: (text) => Effect.flatMap(written(text), engine.query),
+              transaction: (effect) => effect,
+              ...(engineSetup !== undefined
+                ? {
+                    setup: (texts: ReadonlyArray<string>) =>
+                      Effect.flatMap(Effect.forEach(texts, written, { concurrency: 1 }), engineSetup)
+                  }
+                : {})
+            },
+            { ...options, ...(from !== undefined ? { from } : {}) }
+          )
+        }
+        // The statements are written with a mark where the table's name goes.
+        const named = yield* Effect.cached(from)
         return yield* over(
           ontology,
           engine.dialect,
-          // An engine that reads a lake has no transactions: a lake's writes need none.
           {
-            run: (text) => Effect.flatMap(written(text), engine.query),
+            run: (text) =>
+              Effect.flatMap(Effect.all([named, written(text)], { concurrency: 1 }), ([name, statement]) =>
+                engine.query(Str.replaceAll(marked, name)(statement))
+              ),
             transaction: (effect) => effect,
-            setup: engine.setup && ((texts) => Effect.flatMap(Effect.forEach(texts, written), engine.setup!))
+            ...(engineSetup !== undefined
+              ? {
+                  setup: (texts: ReadonlyArray<string>) =>
+                    Effect.flatMap(
+                      Effect.all([named, Effect.forEach(texts, written, { concurrency: 1 })], { concurrency: 1 }),
+                      ([name, all]) => engineSetup(A.map(all, (statement) => Str.replaceAll(marked, name)(statement)))
+                    )
+                }
+              : {})
           },
-          { ...options, from }
+          { ...options, from: unnamed }
         )
-      }
-      // The statements are written with a mark where the table's name goes.
-      const named = yield* Effect.cached(from)
-      return yield* over(
-        ontology,
-        engine.dialect,
-        {
-          run: (text) =>
-            Effect.flatMap(Effect.all([named, written(text)]), ([name, statement]) =>
-              engine.query(statement.replaceAll(marked, name))
-            ),
-          transaction: (effect) => effect,
-          setup:
-            engine.setup &&
-            ((texts) =>
-              Effect.flatMap(Effect.all([named, Effect.forEach(texts, written)]), ([name, all]) =>
-                engine.setup!(all.map((statement) => statement.replaceAll(marked, name)))
-              ))
-        },
-        { ...options, from: unnamed }
-      )
-    })
-  )
+      })
+    )
+)
 
 /** Where a table's name goes in a statement written before the name is known. */
 const unnamed = `"\u0000lake\u0000"`

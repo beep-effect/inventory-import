@@ -1,4 +1,3 @@
-import type { DataRange } from "./Datatype.ts"
 /**
  * An ontology as OWL 2, in functional syntax and in Turtle. Each node of an
  * expression becomes the OWL node it is named after.
@@ -11,13 +10,21 @@ import type { DataRange } from "./Datatype.ts"
  *
  * @module
  */
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import type { DataRange } from "./Datatype.ts"
 import { dataRangeOf } from "./Datatype.ts"
-import type { ClassExpression, NamedProperty, PropertyExpression } from "./Expression.ts"
+import type { ClassExpression, PropertyExpression } from "./Expression.ts"
 import { isDataProperty } from "./Expression.ts"
 import type { Terms } from "./Vocabulary.ts"
 import { iriOf } from "./Vocabulary.ts"
 
-const quoted = (value: string): string => JSON.stringify(value)
+const jsonString = S.fromJsonString(S.Unknown)
+
+const quoted = (value: string): string => O.getOrElse(S.encodeUnknownOption(jsonString)(value), () => '""')
 
 const typedLiteral = (value: unknown): string =>
   typeof value === "string"
@@ -26,10 +33,13 @@ const typedLiteral = (value: unknown): string =>
       ? `"${value}"^^xsd:boolean`
       : typeof value === "number"
         ? `"${value}"^^${Number.isInteger(value) ? "xsd:integer" : "xsd:decimal"}`
-        : quoted(JSON.stringify(value))
+        : S.encodeUnknownOption(jsonString)(value).pipe(
+            O.getOrElse(() => "null"),
+            quoted
+          )
 
 /** What a name becomes after the `:` prefix: only characters a prefixed name may hold. */
-const local = (name: string): string => name.replace(/[^A-Za-z0-9_-]/g, "_")
+const local = (name: string): string => Str.replace(/[^A-Za-z0-9_-]/g, "_")(name)
 
 interface Names {
   readonly term: (term: { readonly name: string; readonly annotations: { readonly iri?: string } }) => string
@@ -37,17 +47,20 @@ interface Names {
 }
 
 const namesOf = (ontology: Terms): Names => ({
-  term: (term) => (term.annotations.iri ? `<${term.annotations.iri}>` : `:${local(term.name)}`),
+  term: (term) =>
+    term.annotations.iri !== undefined && Str.isNonEmpty(term.annotations.iri)
+      ? `<${term.annotations.iri}>`
+      : `:${local(term.name)}`,
   individual: (value) => `<${ontology.namespace}${encodeURIComponent(String(value))}>`
 })
 
 // ---------------------------------------------------------------- functional
 
 const functionalRange = (range: DataRange): string => {
-  if (range.oneOf) return `DataOneOf(${range.oneOf.map(typedLiteral).join(" ")})`
+  if (range.oneOf !== undefined) return `DataOneOf(${A.join(A.map(range.oneOf, typedLiteral), " ")})`
   if (range.facets.length === 0) return range.datatype
-  const facets = range.facets.map(({ facet, value }) => `xsd:${facet} ${typedLiteral(value)}`)
-  return `DatatypeRestriction(${range.datatype} ${facets.join(" ")})`
+  const facets = A.map(range.facets, ({ facet, value }) => `xsd:${facet} ${typedLiteral(value)}`)
+  return `DatatypeRestriction(${range.datatype} ${A.join(facets, " ")})`
 }
 
 const functionalProperty = (names: Names, expression: PropertyExpression): string => {
@@ -57,7 +70,10 @@ const functionalProperty = (names: Names, expression: PropertyExpression): strin
     case "InverseOf":
       return `ObjectInverseOf(${functionalProperty(names, expression.property)})`
     case "PropertyChain":
-      return `ObjectPropertyChain(${expression.properties.map((p) => functionalProperty(names, p)).join(" ")})`
+      return `ObjectPropertyChain(${A.join(
+        A.map(expression.properties, (p) => functionalProperty(names, p)),
+        " "
+      )})`
   }
 }
 
@@ -73,13 +89,13 @@ const functionalClass = (names: Names, expression: ClassExpression): string => {
       return functionalRange(range)
     }
     case "IntersectionOf":
-      return `ObjectIntersectionOf(${expression.operands.map(cls).join(" ")})`
+      return `ObjectIntersectionOf(${A.join(A.map(expression.operands, cls), " ")})`
     case "UnionOf":
-      return `ObjectUnionOf(${expression.operands.map(cls).join(" ")})`
+      return `ObjectUnionOf(${A.join(A.map(expression.operands, cls), " ")})`
     case "ComplementOf":
       return `ObjectComplementOf(${cls(expression.operand)})`
     case "OneOf":
-      return `ObjectOneOf(${expression.individuals.map(names.individual).join(" ")})`
+      return `ObjectOneOf(${A.join(A.map(expression.individuals, names.individual), " ")})`
     case "SomeValuesFrom":
       return `${kind}SomeValuesFrom(${property} ${cls(expression.filler)})`
     case "AllValuesFrom":
@@ -92,7 +108,7 @@ const functionalClass = (names: Names, expression: ClassExpression): string => {
       return `ObjectHasSelf(${property})`
     default:
       return `${kind}${expression._tag}(${expression.cardinality} ${property}${
-        expression.filler ? ` ${cls(expression.filler)}` : ""
+        expression.filler !== undefined ? ` ${cls(expression.filler)}` : ""
       })`
   }
 }
@@ -106,7 +122,7 @@ const header = (ontology: Terms): ReadonlyArray<readonly [string, string]> => [
 ]
 
 /** The IRI of the ontology itself: its namespace without the trailing `#` or `/`. */
-const ontologyIri = (ontology: Terms): string => ontology.namespace.replace(/[#/]$/, "")
+const ontologyIri = (ontology: Terms): string => Str.replace(/[#/]$/, "")(ontology.namespace)
 
 /**
  * The ontology in OWL 2 functional syntax, the form the OWL specification
@@ -127,7 +143,7 @@ export const toFunctional = (ontology: Terms): string => {
     readonly name: string
     readonly annotations: { readonly iri?: string; readonly description?: string }
   }) => {
-    if (term.annotations.description) {
+    if (term.annotations.description !== undefined && Str.isNonEmpty(term.annotations.description)) {
       axioms.push(`AnnotationAssertion(rdfs:comment ${names.term(term)} ${quoted(term.annotations.description)})`)
     }
   }
@@ -153,14 +169,17 @@ export const toFunctional = (ontology: Terms): string => {
     for (const other of term.superPropertyOf) axioms.push(`Sub${kind}PropertyOf(${prop(other)} ${name})`)
     for (const other of term.inverseOf) axioms.push(`InverseObjectProperties(${name} ${prop(other)})`)
   }
-  return [
-    ...header(ontology).map(([prefix, iri]) => `Prefix(${prefix}:=<${iri}>)`),
-    "",
-    `Ontology(<${ontologyIri(ontology)}>`,
-    ...axioms,
-    ")",
-    ""
-  ].join("\n")
+  return A.join(
+    [
+      ...A.map(header(ontology), ([prefix, iri]) => `Prefix(${prefix}:=<${iri}>)`),
+      "",
+      `Ontology(<${ontologyIri(ontology)}>`,
+      ...axioms,
+      ")",
+      ""
+    ],
+    "\n"
+  )
 }
 
 // -------------------------------------------------------------------- turtle
@@ -169,10 +188,11 @@ const turtleLiteral = (value: unknown): string =>
   typeof value === "number" || typeof value === "boolean" ? String(value) : typedLiteral(value)
 
 const turtleRange = (range: DataRange): string => {
-  if (range.oneOf) return `[ a rdfs:Datatype ; owl:oneOf ( ${range.oneOf.map(turtleLiteral).join(" ")} ) ]`
+  if (range.oneOf !== undefined)
+    return `[ a rdfs:Datatype ; owl:oneOf ( ${A.join(A.map(range.oneOf, turtleLiteral), " ")} ) ]`
   if (range.facets.length === 0) return range.datatype
-  const facets = range.facets.map(({ facet, value }) => `[ xsd:${facet} ${turtleLiteral(value)} ]`)
-  return `[ a rdfs:Datatype ; owl:onDatatype ${range.datatype} ; owl:withRestrictions ( ${facets.join(" ")} ) ]`
+  const facets = A.map(range.facets, ({ facet, value }) => `[ xsd:${facet} ${turtleLiteral(value)} ]`)
+  return `[ a rdfs:Datatype ; owl:onDatatype ${range.datatype} ; owl:withRestrictions ( ${A.join(facets, " ")} ) ]`
 }
 
 const turtleProperty = (names: Names, expression: PropertyExpression): string =>
@@ -180,7 +200,10 @@ const turtleProperty = (names: Names, expression: PropertyExpression): string =>
     ? names.term(expression)
     : expression._tag === "InverseOf"
       ? `[ owl:inverseOf ${turtleProperty(names, expression.property)} ]`
-      : `( ${expression.properties.map((p) => turtleProperty(names, p)).join(" ")} )`
+      : `( ${A.join(
+          A.map(expression.properties, (p) => turtleProperty(names, p)),
+          " "
+        )} )`
 
 const count = (n: number) => `"${n}"^^xsd:nonNegativeInteger`
 
@@ -199,13 +222,13 @@ const turtleClass = (names: Names, expression: ClassExpression): string => {
       return turtleRange(range)
     }
     case "IntersectionOf":
-      return `[ a owl:Class ; owl:intersectionOf ( ${expression.operands.map(cls).join(" ")} ) ]`
+      return `[ a owl:Class ; owl:intersectionOf ( ${A.join(A.map(expression.operands, cls), " ")} ) ]`
     case "UnionOf":
-      return `[ a owl:Class ; owl:unionOf ( ${expression.operands.map(cls).join(" ")} ) ]`
+      return `[ a owl:Class ; owl:unionOf ( ${A.join(A.map(expression.operands, cls), " ")} ) ]`
     case "ComplementOf":
       return `[ a owl:Class ; owl:complementOf ${cls(expression.operand)} ]`
     case "OneOf":
-      return `[ a owl:Class ; owl:oneOf ( ${expression.individuals.map(names.individual).join(" ")} ) ]`
+      return `[ a owl:Class ; owl:oneOf ( ${A.join(A.map(expression.individuals, names.individual), " ")} ) ]`
     case "SomeValuesFrom":
       return restriction(`owl:someValuesFrom ${cls(expression.filler)}`)
     case "AllValuesFrom":
@@ -227,7 +250,7 @@ const turtleClass = (names: Names, expression: ClassExpression): string => {
   }
 }
 
-const characteristicClass = (property: NamedProperty, characteristic: string): string => `owl:${characteristic}Property`
+const characteristicClass = (characteristic: string): string => `owl:${characteristic}Property`
 
 /**
  * The ontology as OWL 2 in Turtle, the form RDF tools and triple stores
@@ -247,51 +270,59 @@ export const toTurtle = (ontology: Terms): string => {
   const prop = (e: PropertyExpression) => turtleProperty(names, e)
   const statements: Array<string> = []
   const statement = (subject: string, predicates: ReadonlyArray<string>) =>
-    statements.push(`${subject} ${predicates.join(" ;\n    ")} .`)
+    statements.push(`${subject} ${A.join(predicates, " ;\n    ")} .`)
   statement(`<${ontologyIri(ontology)}>`, ["a owl:Ontology"])
   for (const term of ontology.classes.values()) {
     statement(names.term(term), [
       "a owl:Class",
-      ...(term.annotations.description ? [`rdfs:comment ${quoted(term.annotations.description)}`] : []),
-      ...term.equivalentTo.map((other) => `owl:equivalentClass ${cls(other)}`),
-      ...term.subClassOf.map((other) => `rdfs:subClassOf ${cls(other)}`),
-      ...term.disjointWith.map((other) => `owl:disjointWith ${cls(other)}`)
+      ...(term.annotations.description !== undefined && Str.isNonEmpty(term.annotations.description)
+        ? [`rdfs:comment ${quoted(term.annotations.description)}`]
+        : []),
+      ...A.map(term.equivalentTo, (other) => `owl:equivalentClass ${cls(other)}`),
+      ...A.map(term.subClassOf, (other) => `rdfs:subClassOf ${cls(other)}`),
+      ...A.map(term.disjointWith, (other) => `owl:disjointWith ${cls(other)}`)
     ])
   }
   for (const term of ontology.properties.values()) {
     const name = names.term(term)
     const types = [
       isDataProperty(term) ? "owl:DatatypeProperty" : "owl:ObjectProperty",
-      ...term.characteristics.map((characteristic) => characteristicClass(term, characteristic))
+      ...A.map(term.characteristics, characteristicClass)
     ]
     statement(name, [
-      `a ${types.join(", ")}`,
-      ...(term.annotations.description ? [`rdfs:comment ${quoted(term.annotations.description)}`] : []),
+      `a ${A.join(types, ", ")}`,
+      ...(term.annotations.description !== undefined && Str.isNonEmpty(term.annotations.description)
+        ? [`rdfs:comment ${quoted(term.annotations.description)}`]
+        : []),
       `rdfs:domain ${cls(term.domain)}`,
       `rdfs:range ${cls(term.range)}`,
-      ...term.subPropertyOf.map((other) => `rdfs:subPropertyOf ${prop(other)}`),
-      ...term.superPropertyOf
-        .filter((other) => other._tag === "PropertyChain")
-        .map((other) => `owl:propertyChainAxiom ${prop(other)}`),
-      ...term.inverseOf.map((other) => `owl:inverseOf ${prop(other)}`)
+      ...A.map(term.subPropertyOf, (other) => `rdfs:subPropertyOf ${prop(other)}`),
+      ...A.map(
+        A.filter(term.superPropertyOf, (other) => other._tag === "PropertyChain"),
+        (other) => `owl:propertyChainAxiom ${prop(other)}`
+      ),
+      ...A.map(term.inverseOf, (other) => `owl:inverseOf ${prop(other)}`)
     ])
     for (const other of term.superPropertyOf) {
       if (other._tag !== "PropertyChain") statement(prop(other), [`rdfs:subPropertyOf ${name}`])
     }
   }
-  return [
-    ...header(ontology).map(([prefix, iri]) => `@prefix ${prefix}: <${iri}> .`),
-    "",
-    statements.join("\n\n"),
-    ""
-  ].join("\n")
+  return A.join(
+    [
+      ...A.map(header(ontology), ([prefix, iri]) => `@prefix ${prefix}: <${iri}> .`),
+      "",
+      A.join(statements, "\n\n"),
+      ""
+    ],
+    "\n"
+  )
 }
 
 /** Every check on an Effect Schema that an export leaves out, by the property whose range has it. */
 export const unstated = (
   ontology: Terms
 ): ReadonlyArray<{ readonly property: string; readonly checks: ReadonlyArray<string> }> =>
-  [...ontology.properties.values()].flatMap((property) => {
+  A.flatMap([...ontology.properties.values()], (property) => {
     const checks = property.range._tag === "Datatype" ? dataRangeOf(property.range.schema).unstated : []
     return checks.length === 0 ? [] : [{ property: property.name, checks }]
   })

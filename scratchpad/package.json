@@ -11,9 +11,9 @@
     "types": "tsrs -p tsconfig.json"
   },
   "dependencies": {
-    "@alchemy.run/aws": "2.0.0-beta.88-480c28e",
-    "@alchemy.run/cloudflare": "2.0.0-beta.88-480c28e",
-    "@alchemy.run/gcp": "2.0.0-beta.88-480c28e"
+    "@alchemy.run/aws": "https://pkg.alchemy.run/@alchemy.run/aws/pr:3873:f57a919",
+    "@alchemy.run/gcp": "https://pkg.alchemy.run/@alchemy.run/gcp/pr:3873:f57a919",
+    "neo4j-driver": "^6.3.2"
   },
   "devDependencies": {}
 }

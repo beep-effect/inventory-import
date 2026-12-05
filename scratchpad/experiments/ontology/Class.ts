@@ -5,6 +5,7 @@
  *
  * @module
  */
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
 
 import type {
@@ -41,16 +42,22 @@ import { classNode, isProperty, termOf, toClass } from "./Expression.ts"
  * ) {}
  * ```
  */
-export const make = <const Name extends string>(name: Name, annotations: Annotations = {}): NamedClass<Name, unknown> =>
-  classNode<NamedClass<Name, unknown>>({
-    _tag: "Class",
-    name,
-    id: undefined,
-    subClassOf: [],
-    equivalentTo: [],
-    disjointWith: [],
-    annotations
-  })
+export const make: {
+  (annotations?: Annotations): <const Name extends string>(name: Name) => NamedClass<Name, unknown>
+  <const Name extends string>(name: Name, annotations?: Annotations): NamedClass<Name, unknown>
+} = dual(
+  (args: IArguments) => typeof args[0] === "string",
+  <const Name extends string>(name: Name, annotations: Annotations = {}): NamedClass<Name, unknown> =>
+    classNode<NamedClass<Name, unknown>>({
+      _tag: "Class",
+      name,
+      id: undefined,
+      subClassOf: [],
+      equivalentTo: [],
+      disjointWith: [],
+      annotations
+    })
+)
 
 /** A named class, or an aggregate standing for one. */
 type Named<Name extends string = string, I = unknown> =
@@ -128,7 +135,7 @@ const flatten = (
   tag: "IntersectionOf" | "UnionOf",
   inputs: ReadonlyArray<ClassInput>
 ): ReadonlyArray<ClassExpression> =>
-  inputs.map(toClass).flatMap((operand) => (operand._tag === tag ? operand.operands : [operand]))
+  A.flatMap(A.map(inputs, toClass), (operand: ClassExpression) => (operand._tag === tag ? operand.operands : [operand]))
 
 /**
  * The individuals that are not of the class (OWL `ObjectComplementOf`,
@@ -155,7 +162,7 @@ type Fits<C, R> = [IndividualOf<C>] extends [R] ? unknown : NotInRange<R>
  */
 export const some: {
   <C extends ClassInput>(filler: C): <D, R>(property: PropertyExpression<D, R> & Fits<C, R>) => SomeValuesFrom<D>
-  <D, R, C extends ClassInput>(property: PropertyExpression<D, R>, filler: C & Fits<C, R>): SomeValuesFrom<D>
+  <D, R, C extends ClassInput>(property: PropertyExpression<D, R> & Fits<C, R>, filler: C): SomeValuesFrom<D>
 } = dual(2, (property: PropertyExpression, filler: ClassInput) =>
   classNode<SomeValuesFrom>({
     _tag: "SomeValuesFrom",
@@ -171,7 +178,7 @@ export const some: {
  */
 export const only: {
   <C extends ClassInput>(filler: C): <D, R>(property: PropertyExpression<D, R> & Fits<C, R>) => AllValuesFrom<D>
-  <D, R, C extends ClassInput>(property: PropertyExpression<D, R>, filler: C & Fits<C, R>): AllValuesFrom<D>
+  <D, R, C extends ClassInput>(property: PropertyExpression<D, R> & Fits<C, R>, filler: C): AllValuesFrom<D>
 } = dual(2, (property: PropertyExpression, filler: ClassInput) =>
   classNode<AllValuesFrom>({
     _tag: "AllValuesFrom",
@@ -185,7 +192,10 @@ export const value: {
   <const V>(
     value: V
   ): <D, R>(property: PropertyExpression<D, R> & ([V] extends [R] ? unknown : NotInRange<R>)) => HasValue<D>
-  <D, R>(property: PropertyExpression<D, R>, value: R): HasValue<D>
+  <D, R, const V>(
+    property: PropertyExpression<D, R> & ([V] extends [R] ? unknown : NotInRange<R>),
+    value: V
+  ): HasValue<D>
 } = dual(2, (property: PropertyExpression, value: unknown) =>
   classNode<HasValue>({ _tag: "HasValue", property: termOf(property), value })
 )
@@ -212,9 +222,9 @@ interface Count {
     filler?: C
   ): <D, R>(property: PropertyExpression<D, R> & ([C] extends [never] ? unknown : Fits<C, R>)) => Cardinality<D>
   <D, R, C extends ClassInput = never>(
-    property: PropertyExpression<D, R>,
+    property: PropertyExpression<D, R> & ([C] extends [never] ? unknown : Fits<C, R>),
     count: number,
-    filler?: C & Fits<C, R>
+    filler?: C
   ): Cardinality<D>
 }
 

@@ -8,6 +8,7 @@
  *
  * @module
  */
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
@@ -23,7 +24,7 @@ import type { Ontology, StoreKey } from "./Vocabulary.ts"
  * The caller may not read this: the individual is outside what the kind's
  * `readable` rule gives them, or the kind has no rule.
  */
-export class NotReadable extends S.TaggedError<NotReadable>()("NotReadable", {
+export class NotReadable extends S.TaggedError<NotReadable, { readonly brand: unique symbol }>()("NotReadable", {
   /** The kind of thing that was asked for. */
   kind: S.String
 }) {}
@@ -36,9 +37,11 @@ const readableOf = Effect.fn(function* <R>(ontology: Ontology<string, R>, expres
   for (const kind of kinds) {
     const rule = ontology.readable.get(kind.name)
     if (rule === undefined) return yield* NotReadable.make({ kind: kind.name })
-    allowed.push(and(kind, toClass(yield* rule.rule)))
+    const resolved = yield* rule.rule
+    allowed.push(and(kind, toClass(resolved)))
   }
-  return allowed.reduce((all, one) => or(all, one))
+  if (!A.isReadonlyArrayNonEmpty(allowed)) return yield* NotReadable.make({ kind: "an expression of no kind" })
+  return A.reduce(A.tailNonEmpty(allowed), A.headNonEmpty(allowed), (all, one) => or(all, one))
 })
 
 /**
@@ -64,7 +67,8 @@ export const members: {
   Effect.fn(function* <R>(self: ClassInput, ontology: Ontology<string, R>) {
     const store = yield* ontology.Store
     const expression = toClass(self)
-    return yield* store.members(and(expression, yield* readableOf(ontology, expression)))
+    const allowed = yield* readableOf(ontology, expression)
+    return yield* store.members(and(expression, allowed))
   })
 )
 
@@ -101,9 +105,10 @@ const mayRead = Effect.fn(function* <R>(
   const allowed = yield* readableOf(ontology, expression)
   if (!(yield* store.has(allowed, individual))) {
     return yield* NotReadable.make({
-      kind: kindsOf(ontology, expression)
-        .map((kind) => kind.name)
-        .join(" or ")
+      kind: A.join(
+        A.map(kindsOf(ontology, expression), (kind) => kind.name),
+        " or "
+      )
     })
   }
 })

@@ -1,4 +1,3 @@
-import type { Pipeable } from "effect/Pipeable"
 /**
  * The ontology's two kinds of value: class expressions and property
  * expressions. Each node is named after its node in the OWL 2 structural
@@ -10,7 +9,11 @@ import type { Pipeable } from "effect/Pipeable"
  *
  * @module
  */
-import { pipeArguments } from "effect/Pipeable"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Pipeable from "effect/Pipeable"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
 
 /** Marks a class expression. */
 export const ClassTypeId = "~alchemy/Ontology/Class"
@@ -37,7 +40,7 @@ export interface Declared {
   readonly [TermTypeId]?: never
 }
 
-interface ClassBase<I> extends Pipeable {
+interface ClassBase<I> extends Pipeable.Pipeable {
   readonly [ClassTypeId]: typeof ClassTypeId
   /** Phantom: the type of the class's individuals (an id, or a data value). */
   readonly Type: I
@@ -52,7 +55,7 @@ export interface NamedClass<Name extends string = string, I = unknown> extends C
   readonly _tag: "Class"
   readonly name: Name
   /** The schema of its individuals' ids, when it is a kind of thing. */
-  readonly id: Schema.Top | undefined
+  readonly id: S.Top | undefined
   /** Every individual of the class is one of each of these (`SubClassOf`). */
   readonly subClassOf: ReadonlyArray<ClassExpression>
   /** The class has exactly the individuals of each of these (`EquivalentClasses`). */
@@ -67,7 +70,7 @@ export interface NamedClass<Name extends string = string, I = unknown> extends C
 /** The values of an Effect Schema (OWL `Datatype`, with its checks as facets). */
 export interface Datatype<I = unknown> extends ClassBase<I> {
   readonly _tag: "Datatype"
-  readonly schema: Schema.Top
+  readonly schema: S.Top
 }
 
 /** The individuals of every operand (`ObjectIntersectionOf`). */
@@ -152,7 +155,7 @@ export type Characteristic =
   | "Asymmetric"
   | "Irreflexive"
 
-interface PropertyBase<D, R> extends Pipeable {
+interface PropertyBase<D, R> extends Pipeable.Pipeable {
   readonly [PropertyTypeId]: typeof PropertyTypeId
   /** Phantom: the type of the individuals the property is of. */
   readonly Domain: D
@@ -209,15 +212,15 @@ export type PropertyExpression<D = unknown, R = unknown> =
 export interface AggregateLike<I = unknown> {
   readonly kind: "Aggregate"
   readonly aggregateName: string
-  readonly definition: { readonly id: Schema.Top & { readonly Type: I } }
+  readonly definition: { readonly id: S.Top & { readonly Type: I } }
 }
 
 /** What may stand where a class is expected: an expression, an Effect Schema, or an aggregate. */
-export type ClassInput<I = unknown> = ClassExpression<I> | AggregateLike<I> | (Schema.Top & { readonly Type: I })
+export type ClassInput<I = unknown> = ClassExpression<I> | AggregateLike<I> | (S.Top & { readonly Type: I })
 
 /** The type of a class's individuals. */
 export type IndividualOf<C> =
-  C extends ClassBase<infer I> ? I : C extends AggregateLike<infer I> ? I : C extends Schema.Top ? C["Type"] : never
+  C extends ClassBase<infer I> ? I : C extends AggregateLike<infer I> ? I : C extends S.Top ? C["Type"] : never
 
 /** Is this a class expression? */
 export const isClass = (u: unknown): u is ClassExpression =>
@@ -235,7 +238,7 @@ const isAggregate = (u: unknown): u is AggregateLike =>
 
 const proto = {
   pipe() {
-    return pipeArguments(this, arguments)
+    return Pipeable.pipeArguments(this, arguments)
   }
 }
 
@@ -260,7 +263,7 @@ export const termOf = <T>(value: T): T =>
  */
 export const declarable = <T>(fields: object): T => {
   const term = class {}
-  for (const key of Object.keys(fields)) {
+  for (const key of R.keys(fields as Record<string, unknown>)) {
     Object.defineProperty(term, key, {
       value: (fields as Record<string, unknown>)[key],
       enumerable: true,
@@ -269,7 +272,7 @@ export const declarable = <T>(fields: object): T => {
   }
   Object.defineProperty(term, "pipe", {
     value(this: unknown) {
-      return pipeArguments(termOf(this), arguments)
+      return Pipeable.pipeArguments(termOf(this), arguments)
     }
   })
   Object.defineProperty(term, TermTypeId, { value: term })
@@ -300,7 +303,7 @@ export const toClass = <I>(input: ClassInput<I>): ClassExpression<I> => {
   if (isClass(input)) return termOf(input) as ClassExpression<I>
   if (isAggregate(input)) {
     const known = aggregates.get(input)
-    if (known) return known as NamedClass<string, I>
+    if (known !== undefined) return known as NamedClass<string, I>
     const made = classNode<NamedClass<string, I>>({
       _tag: "Class",
       name: input.aggregateName,
@@ -314,8 +317,8 @@ export const toClass = <I>(input: ClassInput<I>): ClassExpression<I> => {
     return made
   }
   const known = datatypes.get(input)
-  if (known) return known as Datatype<I>
-  const made = classNode<Datatype<I>>({ _tag: "Datatype", schema: input as Schema.Top })
+  if (known !== undefined) return known as Datatype<I>
+  const made = classNode<Datatype<I>>({ _tag: "Datatype", schema: input as S.Top })
   datatypes.set(input, made)
   return made
 }
@@ -339,20 +342,30 @@ export const rangeOf = (property: PropertyExpression): ClassExpression =>
 /** Whether a property's values are data (an Effect Schema's), not individuals. */
 export const isDataProperty = (property: PropertyExpression): boolean => rangeOf(property)._tag === "Datatype"
 
+const jsonString = S.fromJsonString(S.Unknown)
+
 /** Whether two values are the same individual or the same data value. */
-export const sameValue = (a: unknown, b: unknown): boolean => keyOf(a) === keyOf(b)
+export const sameValue: {
+  (b: unknown): (a: unknown) => boolean
+  (a: unknown, b: unknown): boolean
+} = dual(2, (a: unknown, b: unknown): boolean => keyOf(a) === keyOf(b))
 
 /** A value as a map key: a string as itself, anything else as its type and JSON. */
 export const keyOf = (value: unknown): string =>
-  typeof value === "string" ? `s:${value}` : `${typeof value}:${JSON.stringify(value)}`
+  typeof value === "string"
+    ? `s:${value}`
+    : `${typeof value}:${O.getOrElse(S.encodeUnknownOption(jsonString)(value), () => "undefined")}`
 
 /** Does a value satisfy an Effect Schema? Cached per schema. */
 const guards = new WeakMap<object, (u: unknown) => boolean>()
-export const satisfies = (schema: Schema.Top, value: unknown): boolean => {
+export const satisfies: {
+  (value: unknown): (schema: S.Top) => boolean
+  (schema: S.Top, value: unknown): boolean
+} = dual(2, (schema: S.Top, value: unknown): boolean => {
   let guard = guards.get(schema)
-  if (!guard) {
-    guard = Schema.is(schema as Schema.Top & { readonly DecodingServices: never })
+  if (guard === undefined) {
+    guard = S.is(schema as S.Top & { readonly DecodingServices: never })
     guards.set(schema, guard)
   }
   return guard(value)
-}
+})

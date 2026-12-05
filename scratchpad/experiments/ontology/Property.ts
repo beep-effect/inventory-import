@@ -4,6 +4,7 @@
  *
  * @module
  */
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
 
 import type {
@@ -29,30 +30,45 @@ import { propertyNode, termOf, toClass } from "./Expression.ts"
  * ) {}
  * ```
  */
-export const make = <const Name extends string, D extends ClassInput, R extends ClassInput>(
-  name: Name,
-  domain: D,
-  range: R,
-  annotations: Annotations = {}
-): NamedProperty<Name, IndividualOf<D>, IndividualOf<R>> =>
-  propertyNode<NamedProperty<Name, IndividualOf<D>, IndividualOf<R>>>({
-    _tag: "Property",
-    name,
-    domain: toClass(domain as ClassInput<IndividualOf<D>>),
-    range: toClass(range as ClassInput<IndividualOf<R>>),
-    characteristics: [],
-    subPropertyOf: [],
-    superPropertyOf: [],
-    inverseOf: [],
-    sources: [],
-    annotations
-  })
+export const make: {
+  <D extends ClassInput, R extends ClassInput>(
+    domain: D,
+    range: R,
+    annotations?: Annotations
+  ): <const Name extends string>(name: Name) => NamedProperty<Name, IndividualOf<D>, IndividualOf<R>>
+  <const Name extends string, D extends ClassInput, R extends ClassInput>(
+    name: Name,
+    domain: D,
+    range: R,
+    annotations?: Annotations
+  ): NamedProperty<Name, IndividualOf<D>, IndividualOf<R>>
+} = dual(
+  (args: IArguments) => typeof args[0] === "string" && args.length >= 3,
+  <const Name extends string, D extends ClassInput, R extends ClassInput>(
+    name: Name,
+    domain: D,
+    range: R,
+    annotations: Annotations = {}
+  ): NamedProperty<Name, IndividualOf<D>, IndividualOf<R>> =>
+    propertyNode<NamedProperty<Name, IndividualOf<D>, IndividualOf<R>>>({
+      _tag: "Property",
+      name,
+      domain: toClass(domain as ClassInput<IndividualOf<D>>),
+      range: toClass(range as ClassInput<IndividualOf<R>>),
+      characteristics: [],
+      subPropertyOf: [],
+      superPropertyOf: [],
+      inverseOf: [],
+      sources: [],
+      annotations
+    })
+)
 
 const characteristic =
   (added: Characteristic) =>
   <P extends NamedProperty<string, any, any>>(self: P): P => {
     const term = termOf(self)
-    return term.characteristics.includes(added)
+    return A.contains(term.characteristics, added)
       ? term
       : (propertyNode<NamedProperty>({
           ...term,
@@ -89,7 +105,7 @@ export const compose: {
 } = dual(2, (self: PropertyExpression, that: PropertyExpression) =>
   propertyNode<PropertyChain>({
     _tag: "PropertyChain",
-    properties: [self, that].flatMap((p) => (p._tag === "PropertyChain" ? p.properties : [termOf(p)]))
+    properties: A.flatMap([self, that], (p) => (p._tag === "PropertyChain" ? p.properties : [termOf(p)]))
   })
 )
 
@@ -105,7 +121,7 @@ const add = <P extends NamedProperty<string, any, any>>(
 /** Every pair of the property is a pair of `other` (OWL `SubObjectPropertyOf`). */
 export const subPropertyOf: {
   <D, R>(other: PropertyExpression<D, R>): <P extends NamedProperty<string, D, R>>(self: P) => P
-  <P extends NamedProperty<string, any, any>>(self: P, other: PropertyExpression<P["Domain"], P["Range"]>): P
+  <P extends NamedProperty<string, D, R>, D, R>(self: P, other: PropertyExpression<D, R>): P
 } = dual(2, (self: NamedProperty, other: PropertyExpression) => add(self, "subPropertyOf", other))
 
 /**
@@ -115,13 +131,13 @@ export const subPropertyOf: {
  */
 export const superPropertyOf: {
   <D, R>(other: PropertyExpression<D, R>): <P extends NamedProperty<string, D, R>>(self: P) => P
-  <P extends NamedProperty<string, any, any>>(self: P, other: PropertyExpression<P["Domain"], P["Range"]>): P
+  <P extends NamedProperty<string, D, R>, D, R>(self: P, other: PropertyExpression<D, R>): P
 } = dual(2, (self: NamedProperty, other: PropertyExpression) => add(self, "superPropertyOf", other))
 
 /** The property is `other` the other way round (OWL `InverseObjectProperties`). */
 export const inverseOf: {
   <D, R>(other: PropertyExpression<R, D>): <P extends NamedProperty<string, D, R>>(self: P) => P
-  <P extends NamedProperty<string, any, any>>(self: P, other: PropertyExpression<P["Range"], P["Domain"]>): P
+  <P extends NamedProperty<string, D, R>, D, R>(self: P, other: PropertyExpression<R, D>): P
 } = dual(2, (self: NamedProperty, other: PropertyExpression) => add(self, "inverseOf", other))
 
 /** An event class of `@alchemy.run/domain`, read by its shape. */
@@ -160,16 +176,19 @@ export const on: {
     value: (event: InstanceType<E>) => V
   ): <P extends NamedProperty<string, any, any>>(self: P & InRange<P, V>) => P
   <P extends NamedProperty<string, any, any>, E extends EventLike, V>(
-    self: P,
+    self: P & InRange<P, V>,
     event: E,
-    value: ((event: InstanceType<E>) => V) & InRange<P, V>
+    value: (event: InstanceType<E>) => V
   ): P
 } = dual(3, (self: NamedProperty<string, any, any>, event: EventLike, value: (event: never) => unknown) =>
   withSource(self, { _tag: "AssertedBy", event, value } satisfies AssertedBy)
 )
 
 /** Say where a property's pairs come from. Read by whatever binds the ontology to data. @internal */
-export const withSource = <P extends NamedProperty<string, any, any>>(self: P, source: unknown): P => {
+export const withSource: {
+  (source: unknown): <P extends NamedProperty<string, any, any>>(self: P) => P
+  <P extends NamedProperty<string, any, any>>(self: P, source: unknown): P
+} = dual(2, <P extends NamedProperty<string, any, any>>(self: P, source: unknown): P => {
   const term = termOf(self)
   return propertyNode<NamedProperty>({ ...term, sources: [...term.sources, source] }) as P
-}
+})

@@ -1,4 +1,3 @@
-import type { DataRange } from "./Datatype.ts"
 /**
  * An ontology's expressions in OWL's Manchester syntax, the form people
  * read and write: `Account and (Balance some integer[< 0])`. It is what a
@@ -6,6 +5,12 @@ import type { DataRange } from "./Datatype.ts"
  *
  * @module
  */
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import type { DataRange } from "./Datatype.ts"
 import { dataRangeOf } from "./Datatype.ts"
 import type { ClassExpression, ClassInput, NamedClass, NamedProperty, PropertyExpression } from "./Expression.ts"
 import { isProperty, termOf, toClass } from "./Expression.ts"
@@ -20,16 +25,19 @@ const facetSymbol: Record<DataRange["facets"][number]["facet"], string> = {
   pattern: "pattern"
 }
 
-const literal = (value: unknown): string => (typeof value === "string" ? JSON.stringify(value) : String(value))
+const jsonString = S.fromJsonString(S.Unknown)
+
+const literal = (value: unknown): string =>
+  typeof value === "string" ? O.getOrElse(S.encodeUnknownOption(jsonString)(value), () => String(value)) : String(value)
 
 const dataRange = (range: DataRange): string => {
-  if (range.oneOf) return `{${range.oneOf.map(literal).join(", ")}}`
-  const name = range.datatype === "rdfs:Literal" ? "Literal" : range.datatype.slice(4)
+  if (range.oneOf !== undefined) return `{${A.join(A.map(range.oneOf, literal), ", ")}}`
+  const name = range.datatype === "rdfs:Literal" ? "Literal" : Str.slice(4)(range.datatype)
   const facets = [
-    ...range.facets.map(({ facet, value }) => `${facetSymbol[facet]} ${literal(value)}`),
+    ...A.map(range.facets, ({ facet, value }) => `${facetSymbol[facet]} ${literal(value)}`),
     ...range.unstated
   ]
-  return facets.length === 0 ? name : `${name}[${facets.join(", ")}]`
+  return facets.length === 0 ? name : `${name}[${A.join(facets, ", ")}]`
 }
 
 const property = (expression: PropertyExpression): string => {
@@ -39,7 +47,7 @@ const property = (expression: PropertyExpression): string => {
     case "InverseOf":
       return `inverse (${property(expression.property)})`
     case "PropertyChain":
-      return expression.properties.map(property).join(" o ")
+      return A.join(A.map(expression.properties, property), " o ")
   }
 }
 
@@ -58,13 +66,13 @@ const cls = (expression: ClassExpression): string => {
       return dataRange(range)
     }
     case "IntersectionOf":
-      return expression.operands.map(nested).join(" and ")
+      return A.join(A.map(expression.operands, nested), " and ")
     case "UnionOf":
-      return expression.operands.map(nested).join(" or ")
+      return A.join(A.map(expression.operands, nested), " or ")
     case "ComplementOf":
       return `not ${nested(expression.operand)}`
     case "OneOf":
-      return `{${expression.individuals.map(literal).join(", ")}}`
+      return `{${A.join(A.map(expression.individuals, literal), ", ")}}`
     case "SomeValuesFrom":
       return `${property(expression.property)} some ${nested(expression.filler)}`
     case "AllValuesFrom":
@@ -75,7 +83,7 @@ const cls = (expression: ClassExpression): string => {
       return `${property(expression.property)} Self`
     default:
       return `${property(expression.property)} ${cardinality[expression._tag]} ${expression.cardinality}${
-        expression.filler ? ` ${nested(expression.filler)}` : ""
+        expression.filler !== undefined ? ` ${nested(expression.filler)}` : ""
       }`
   }
 }
@@ -95,10 +103,16 @@ export const toManchester = (expression: ClassInput<any> | PropertyExpression<an
 }
 
 const frame = (head: string, lines: ReadonlyArray<readonly [string, ReadonlyArray<string>]>) =>
-  [
-    head,
-    ...lines.filter(([, items]) => items.length > 0).map(([key, items]) => `    ${key}: ${items.join(", ")}`)
-  ].join("\n")
+  A.join(
+    [
+      head,
+      ...A.map(
+        A.filter(lines, ([, items]) => items.length > 0),
+        ([key, items]) => `    ${key}: ${A.join(items, ", ")}`
+      )
+    ],
+    "\n"
+  )
 
 /**
  * Everything said of a named class or property, as a Manchester frame: what
@@ -113,21 +127,37 @@ const frame = (head: string, lines: ReadonlyArray<readonly [string, ReadonlyArra
  */
 export const describe = (given: NamedClass<string, any> | NamedProperty<string, any, any>): string => {
   const term = termOf(given)
+  const annotation =
+    term.annotations.description !== undefined && Str.isNonEmpty(term.annotations.description)
+      ? [literal(term.annotations.description)]
+      : []
   return term._tag === "Class"
     ? frame(`Class: ${term.name}`, [
-        ["Annotations", term.annotations.description ? [literal(term.annotations.description)] : []],
-        ["EquivalentTo", term.equivalentTo.map(cls)],
-        ["SubClassOf", term.subClassOf.map(cls)],
-        ["DisjointWith", term.disjointWith.map(cls)]
+        ["Annotations", annotation],
+        ["EquivalentTo", A.map(term.equivalentTo, cls)],
+        ["SubClassOf", A.map(term.subClassOf, cls)],
+        ["DisjointWith", A.map(term.disjointWith, cls)]
       ])
     : frame(`${term.range._tag === "Datatype" ? "DataProperty" : "ObjectProperty"}: ${term.name}`, [
-        ["Annotations", term.annotations.description ? [literal(term.annotations.description)] : []],
+        ["Annotations", annotation],
         ["Domain", [cls(term.domain)]],
         ["Range", [cls(term.range)]],
         ["Characteristics", [...term.characteristics]],
-        ["SubPropertyOf", term.subPropertyOf.map(property)],
-        ["SubPropertyChain", term.superPropertyOf.filter((p) => p._tag === "PropertyChain").map(property)],
-        ["SuperPropertyOf", term.superPropertyOf.filter((p) => p._tag !== "PropertyChain").map(property)],
-        ["InverseOf", term.inverseOf.map(property)]
+        ["SubPropertyOf", A.map(term.subPropertyOf, property)],
+        [
+          "SubPropertyChain",
+          A.map(
+            A.filter(term.superPropertyOf, (p) => p._tag === "PropertyChain"),
+            property
+          )
+        ],
+        [
+          "SuperPropertyOf",
+          A.map(
+            A.filter(term.superPropertyOf, (p) => p._tag !== "PropertyChain"),
+            property
+          )
+        ],
+        ["InverseOf", A.map(term.inverseOf, property)]
       ])
 }

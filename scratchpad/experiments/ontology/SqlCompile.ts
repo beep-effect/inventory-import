@@ -10,7 +10,11 @@
  *
  * @module
  */
-import type * as S from "effect/Schema"
+import * as A from "effect/Array"
+import { dual, pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { dataRangeOf } from "./Datatype.ts"
 import { kindsOf } from "./Evaluate.ts"
@@ -132,15 +136,14 @@ export interface Compiled {
   readonly typeOf: (expression: ClassExpression) => ValueType
 }
 
+const jsonString = S.fromJsonString(S.Unknown)
+
 /** A term's name as a SQL name: `HeldBy` is `held_by`. */
 export const sqlName = (name: string): string =>
-  name
-    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-    .replace(/[^A-Za-z0-9]+/g, "_")
-    .toLowerCase()
+  pipe(name, Str.replace(/([a-z0-9])([A-Z])/g, "$1_$2"), Str.replace(/[^A-Za-z0-9]+/g, "_"), Str.toLowerCase)
 
 /** A SQL name, quoted. */
-export const quoted = (name: string): string => `"${name.replaceAll('"', '""')}"`
+export const quoted = (name: string): string => `"${Str.replaceAll('"', '""')(name)}"`
 
 /** Whether a dialect follows a property to a fixpoint (`WITH RECURSIVE`). */
 const recurses = (dialect: Dialect): boolean => dialect === "postgres" || dialect === "sqlite" || dialect === "mysql"
@@ -162,109 +165,154 @@ const nameOf: Record<Dialect, string> = {
  * The SQL type of a column, per dialect. `keyed` is a column of a key or an
  * index, which MySQL makes only of a text with a longest length.
  */
-export const columnType = (type: ValueType, dialect: Dialect, keyed = false): string => {
-  switch (dialect) {
-    case "mysql":
-      // MySQL compares text without regard to case unless told to compare its bytes.
-      return type === "integer"
-        ? "BIGINT"
-        : type === "decimal"
-          ? "DOUBLE"
-          : type === "boolean"
-            ? "BOOLEAN"
-            : `${keyed ? "VARCHAR(255)" : "LONGTEXT"} CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin`
-    case "sqlite":
-      return type === "integer" || type === "boolean" ? "INTEGER" : type === "decimal" ? "REAL" : "TEXT"
-    case "postgres":
-      return type === "integer"
-        ? "BIGINT"
-        : type === "decimal"
-          ? "DOUBLE PRECISION"
-          : type === "boolean"
-            ? "BOOLEAN"
-            : "TEXT"
-    case "trino":
-      return type === "integer" ? "BIGINT" : type === "decimal" ? "DOUBLE" : type === "boolean" ? "BOOLEAN" : "VARCHAR"
-    case "clickhouse":
-      return type === "integer" ? "Int64" : type === "decimal" ? "Float64" : type === "boolean" ? "Bool" : "String"
-    case "bigquery":
-      return type === "integer" ? "INT64" : type === "decimal" ? "FLOAT64" : type === "boolean" ? "BOOL" : "STRING"
-    case "spanner":
-      return type === "integer" ? "INT64" : type === "decimal" ? "FLOAT64" : type === "boolean" ? "BOOL" : "STRING(MAX)"
-    case "snowflake":
-      return type === "integer" ? "BIGINT" : type === "decimal" ? "DOUBLE" : type === "boolean" ? "BOOLEAN" : "VARCHAR"
-    case "redshift":
-      // Redshift's TEXT is 256 characters: the longest text it keeps is asked for.
-      return type === "integer"
-        ? "BIGINT"
-        : type === "decimal"
-          ? "DOUBLE PRECISION"
-          : type === "boolean"
-            ? "BOOLEAN"
-            : "VARCHAR(65535)"
+export const columnType: {
+  (dialect: Dialect, keyed?: boolean): (type: ValueType) => string
+  (type: ValueType, dialect: Dialect, keyed?: boolean): string
+} = dual(
+  (args: IArguments) => args.length >= 3 || (args.length === 2 && typeof args[1] === "string"),
+  (type: ValueType, dialect: Dialect, keyed: boolean = false): string => {
+    switch (dialect) {
+      case "mysql":
+        // MySQL compares text without regard to case unless told to compare its bytes.
+        return type === "integer"
+          ? "BIGINT"
+          : type === "decimal"
+            ? "DOUBLE"
+            : type === "boolean"
+              ? "BOOLEAN"
+              : `${keyed ? "VARCHAR(255)" : "LONGTEXT"} CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin`
+      case "sqlite":
+        return type === "integer" || type === "boolean" ? "INTEGER" : type === "decimal" ? "REAL" : "TEXT"
+      case "postgres":
+        return type === "integer"
+          ? "BIGINT"
+          : type === "decimal"
+            ? "DOUBLE PRECISION"
+            : type === "boolean"
+              ? "BOOLEAN"
+              : "TEXT"
+      case "trino":
+        return type === "integer"
+          ? "BIGINT"
+          : type === "decimal"
+            ? "DOUBLE"
+            : type === "boolean"
+              ? "BOOLEAN"
+              : "VARCHAR"
+      case "clickhouse":
+        return type === "integer" ? "Int64" : type === "decimal" ? "Float64" : type === "boolean" ? "Bool" : "String"
+      case "bigquery":
+        return type === "integer" ? "INT64" : type === "decimal" ? "FLOAT64" : type === "boolean" ? "BOOL" : "STRING"
+      case "spanner":
+        return type === "integer"
+          ? "INT64"
+          : type === "decimal"
+            ? "FLOAT64"
+            : type === "boolean"
+              ? "BOOL"
+              : "STRING(MAX)"
+      case "snowflake":
+        return type === "integer"
+          ? "BIGINT"
+          : type === "decimal"
+            ? "DOUBLE"
+            : type === "boolean"
+              ? "BOOLEAN"
+              : "VARCHAR"
+      case "redshift":
+        // Redshift's TEXT is 256 characters: the longest text it keeps is asked for.
+        return type === "integer"
+          ? "BIGINT"
+          : type === "decimal"
+            ? "DOUBLE PRECISION"
+            : type === "boolean"
+              ? "BOOLEAN"
+              : "VARCHAR(65535)"
+    }
   }
-}
+)
+
+const dialects = new Set<string>([
+  "postgres",
+  "mysql",
+  "sqlite",
+  "trino",
+  "clickhouse",
+  "bigquery",
+  "redshift",
+  "snowflake",
+  "spanner"
+])
+const isDialect = (u: unknown): u is Dialect => typeof u === "string" && dialects.has(u)
 
 /**
  * A statement as a dialect writes it. The compiler quotes every name with
  * double quotes; BigQuery, Spanner and MySQL read those as text, and quote
  * names with backticks. `schema` is the dataset a BigQuery table or view is in.
  */
-export const render = (sql: string, dialect: Dialect, schema?: string): string => {
-  if (dialect !== "bigquery" && dialect !== "spanner" && dialect !== "mysql") return sql
-  // BigQuery and Spanner speak GoogleSQL.
-  const big = dialect !== "mysql"
-  // A BigQuery view names the dataset of every table and view it reads.
-  const within = schema === undefined ? undefined : `\`${schema.replaceAll("`", "")}\`.`
-  let out = ""
-  let code = ""
-  // BigQuery has no bare UNION: the kind that drops repeats is named.
-  const flush = () => {
-    const united = big ? code.replaceAll(/\bUNION\b(?!\s+(?:ALL|DISTINCT)\b)/g, "UNION DISTINCT") : code
-    out +=
-      within === undefined
-        ? united
-        : united.replaceAll(
-            /\b(FROM|JOIN|INTO|VIEW(?: IF EXISTS)?|TABLE(?: IF (?:NOT )?EXISTS)?) (`[^`]+`)(?!\.)/g,
-            (_, keyword: string, name: string) => `${keyword} ${within}${name}`
-          )
-    code = ""
-  }
-  for (let i = 0; i < sql.length; i++) {
-    const c = sql[i]!
-    if (c === "'") {
-      // A text literal: '' inside it is a quote.
-      const start = i
-      i++
-      while (i < sql.length && (sql[i] !== "'" || sql[i + 1] === "'")) i += sql[i] === "'" ? 2 : 1
-      flush()
-      if (!big) {
-        // MySQL reads a backslash in a text as an escape.
-        out += `'${sql.slice(start + 1, i).replaceAll("\\", "\\\\")}'`
-        continue
-      }
-      // BigQuery escapes with a backslash, and takes no doubled quote or bare line break.
-      out += `'${sql
-        .slice(start + 1, i)
-        .replaceAll("''", "'")
-        .replaceAll("\\", "\\\\")
-        .replaceAll("'", "\\'")
-        .replaceAll("\n", "\\n")
-        .replaceAll("\r", "\\r")}'`
-    } else if (c === '"') {
-      const start = i + 1
-      i++
-      while (i < sql.length && (sql[i] !== '"' || sql[i + 1] === '"')) i += sql[i] === '"' ? 2 : 1
-      const name = sql.slice(start, i).replaceAll('""', '"')
-      // No name of Spanner starts with an underscore: the store's own column ends with it.
-      code += `\`${dialect === "spanner" && name.startsWith("_") ? `${name.slice(1)}_` : name}\``
-    } else {
-      code += c
+export const render: {
+  (dialect: Dialect, schema?: string): (sql: string) => string
+  (sql: string, dialect: Dialect, schema?: string): string
+} = dual(
+  (args: IArguments) => args.length >= 3 || (args.length === 2 && !isDialect(args[0]) && isDialect(args[1])),
+  (sql: string, dialect: Dialect, schema?: string): string => {
+    if (dialect !== "bigquery" && dialect !== "spanner" && dialect !== "mysql") return sql
+    // BigQuery and Spanner speak GoogleSQL.
+    const big = dialect !== "mysql"
+    // A BigQuery view names the dataset of every table and view it reads.
+    const within = schema === undefined ? undefined : `\`${Str.replaceAll("`", "")(schema)}\`.`
+    let out = ""
+    let code = ""
+    // BigQuery has no bare UNION: the kind that drops repeats is named.
+    const flush = () => {
+      const united = big ? Str.replaceAll(/\bUNION\b(?!\s+(?:ALL|DISTINCT)\b)/g, "UNION DISTINCT")(code) : code
+      out +=
+        within === undefined
+          ? united
+          : Str.replaceAll(
+              /\b(FROM|JOIN|INTO|VIEW(?: IF EXISTS)?|TABLE(?: IF (?:NOT )?EXISTS)?) (`[^`]+`)(?!\.)/g,
+              `$1 ${Str.replaceAll("$", "$$")(within)}$2`
+            )(united)
+      code = ""
     }
+    for (let i = 0; i < sql.length; i++) {
+      const c = sql[i]!
+      if (c === "'") {
+        // A text literal: '' inside it is a quote.
+        const start = i
+        i++
+        while (i < sql.length && (sql[i] !== "'" || sql[i + 1] === "'")) i += sql[i] === "'" ? 2 : 1
+        flush()
+        const inner = Str.slice(start + 1, i)(sql)
+        if (!big) {
+          // MySQL reads a backslash in a text as an escape.
+          out += `'${Str.replaceAll("\\", "\\\\")(inner)}'`
+          continue
+        }
+        // BigQuery escapes with a backslash, and takes no doubled quote or bare line break.
+        out += `'${pipe(
+          inner,
+          Str.replaceAll("''", "'"),
+          Str.replaceAll("\\", "\\\\"),
+          Str.replaceAll("'", "\\'"),
+          Str.replaceAll("\n", "\\n"),
+          Str.replaceAll("\r", "\\r")
+        )}'`
+      } else if (c === '"') {
+        const start = i + 1
+        i++
+        while (i < sql.length && (sql[i] !== '"' || sql[i + 1] === '"')) i += sql[i] === '"' ? 2 : 1
+        const name = Str.replaceAll('""', '"')(Str.slice(start, i)(sql))
+        // No name of Spanner starts with an underscore: the store's own column ends with it.
+        code += `\`${dialect === "spanner" && Str.startsWith("_")(name) ? `${Str.slice(1)(name)}_` : name}\``
+      } else {
+        code += c
+      }
+    }
+    flush()
+    return out
   }
-  flush()
-  return out
-}
+)
 
 const never = "1 = 0"
 const always = "1 = 1"
@@ -289,7 +337,10 @@ export const typeOfSchema = (schema: S.Top): ValueType => {
  * Compile an ontology for a dialect: where its facts are kept, and how each
  * of its expressions is asked of them.
  */
-export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
+export const compile: {
+  (dialect: Dialect): (ontology: Terms) => Compiled
+  (ontology: Terms, dialect: Dialect): Compiled
+} = dual(2, (ontology: Terms, dialect: Dialect): Compiled => {
   const classOf = (name: string): NamedClass | undefined => ontology.classes.get(name)
   const isNamed = (name: string) => (expression: ClassExpression | PropertyExpression) =>
     (expression._tag === "Class" || expression._tag === "Property") && expression.name === name
@@ -298,7 +349,7 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
     if (expression._tag === "Datatype") return typeOfSchema(expression.schema)
     const kind =
       expression._tag === "Class" ? (classOf(expression.name) ?? expression) : kindsOf(ontology, expression)[0]
-    const id = kind?.id ?? kindsOf(ontology, expression).find((k) => k.id !== undefined)?.id
+    const id = kind?.id ?? O.getOrUndefined(A.findFirst(kindsOf(ontology, expression), (k) => k.id !== undefined))?.id
     if (id === undefined) return "string"
     const type = typeOfSchema(id)
     return type === "json" ? "string" : type
@@ -332,7 +383,7 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
   for (const cls of ontology.classes.values()) if (cls.id !== undefined) addKind(cls)
   for (const property of ontology.properties.values()) {
     const domain = property.domain._tag === "Class" ? classOf(property.domain.name) : undefined
-    if (property.characteristics.includes("Functional") && domain !== undefined && !isComputed(domain)) {
+    if (A.contains(property.characteristics, "Functional") && domain !== undefined && !isComputed(domain)) {
       addKind(domain)
       const column = sqlName(property.name)
       kindOf(domain.name)!.columns.set(property.name, {
@@ -360,9 +411,10 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
       name: kind.table,
       key: [{ name: "id", type: kind.id }],
       columns: [{ name: "_declared", type: "integer" }, ...columns],
-      indexed: [...kind.columns.entries()]
-        .filter(([name]) => rangeOf(ontology.properties.get(name)!)._tag !== "Datatype")
-        .map(([, column]) => column.name)
+      indexed: A.map(
+        A.filter([...kind.columns.entries()], ([name]) => rangeOf(ontology.properties.get(name)!)._tag !== "Datatype"),
+        ([, column]) => column.name
+      )
     })
   }
   for (const pairs of pairTables.values()) {
@@ -394,10 +446,11 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
 
   const literalOf = (context: Context, value: unknown, type: ValueType): string => {
     const text = (s: string) => {
-      if (s.includes("\u0000")) context.problems.push("a string with a NUL character")
-      return `'${s.replaceAll("'", "''")}'`
+      if (Str.includes("\u0000")(s)) context.problems.push("a string with a NUL character")
+      return `'${Str.replaceAll("'", "''")(s)}'`
     }
-    if (type === "json") return text(JSON.stringify(value) ?? "null")
+    const jsonText = () => O.getOrElse(S.encodeUnknownOption(jsonString)(value), () => "null")
+    if (type === "json") return text(jsonText())
     if (typeof value === "boolean") {
       return dialect === "sqlite" ? (value ? "1" : "0") : value ? "TRUE" : "FALSE"
     }
@@ -408,7 +461,7 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
     }
     if (typeof value === "bigint") return String(value)
     if (typeof value === "string") return text(value)
-    return text(JSON.stringify(value) ?? "null")
+    return text(jsonText())
   }
 
   // Spanner reads a view's columns only by the name of what they are of, so
@@ -427,12 +480,12 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
   /** A named property's stated pairs. */
   const stated = (property: NamedProperty): string => {
     const pairs = pairTables.get(property.name)
-    if (pairs) {
+    if (pairs !== undefined) {
       return `SELECT ${col("t", "subject")}, ${col("t", "value")} FROM ${from(quoted(pairs.table), "t")}`
     }
     for (const kind of kinds.values()) {
       const column = kind.columns.get(property.name)
-      if (column) {
+      if (column !== undefined) {
         const name = col("t", quoted(column.name))
         return `SELECT ${col("t", `"id"`)} AS subject, ${name} AS value FROM ${from(quoted(kind.table), "t")} WHERE ${name} IS NOT NULL`
       }
@@ -455,8 +508,8 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
     for (const sub of property.superPropertyOf) parts.push(pairsOf(context, sub, within))
     for (const other of ontology.properties.values()) {
       if (other.name === name) continue
-      if (other.subPropertyOf.some(isNamed(name))) parts.push(extension(context, other.name, within))
-      if (other.inverseOf.some(isNamed(name))) {
+      if (A.some(other.subPropertyOf, isNamed(name))) parts.push(extension(context, other.name, within))
+      if (A.some(other.inverseOf, isNamed(name))) {
         parts.push(swapped(context, extension(context, other.name, within)))
       }
     }
@@ -464,22 +517,23 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
       parts.push(swapped(context, pairsOf(context, other, within)))
     }
     const union = (selects: ReadonlyArray<string>) =>
-      selects
-        .map((select) => {
+      A.join(
+        A.map(selects, (select) => {
           const u = alias(context, "u")
           return `SELECT ${col(u, "subject")}, ${col(u, "value")} FROM (${select}) ${u}`
-        })
-        .join(" UNION ")
+        }),
+        " UNION "
+      )
     let pairs = parts.length === 1 ? parts[0]! : union(parts)
-    if (property.characteristics.includes("Symmetric")) {
+    if (A.contains(property.characteristics, "Symmetric")) {
       pairs = union([pairs, swapped(context, pairs)])
     }
-    if (property.characteristics.includes("Transitive") && !recurses(dialect)) {
+    if (A.contains(property.characteristics, "Transitive") && !recurses(dialect)) {
       // Trino unrolls a recursive query a fixed number of times, and a
       // warehouse takes one only at the top of a statement: neither has a
       // closure to state inside a view.
       context.problems.push(`the transitive property ${property.name}, which ${nameOf[dialect]} cannot close`)
-    } else if (property.characteristics.includes("Transitive")) {
+    } else if (A.contains(property.characteristics, "Transitive")) {
       const closure = alias(context, "c")
       const step = alias(context, "t")
       pairs =
@@ -498,14 +552,16 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
         return extension(context, expression.name, busy)
       case "InverseOf":
         return swapped(context, pairsOf(context, expression.property, busy))
-      case "PropertyChain":
-        return expression.properties
-          .map((property) => pairsOf(context, property, busy))
-          .reduce((left, right) => {
-            const a = alias(context, "a")
-            const b = alias(context, "b")
-            return `SELECT ${a}.subject AS subject, ${b}.value AS value FROM (${left}) ${a} JOIN (${right}) ${b} ON ${a}.value = ${b}.subject`
-          })
+      case "PropertyChain": {
+        const mapped = A.map(expression.properties, (property) => pairsOf(context, property, busy))
+        return A.isReadonlyArrayNonEmpty(mapped)
+          ? A.reduce(A.tailNonEmpty(mapped), A.headNonEmpty(mapped), (left, right) => {
+              const a = alias(context, "a")
+              const b = alias(context, "b")
+              return `SELECT ${a}.subject AS subject, ${b}.value AS value FROM (${left}) ${a} JOIN (${right}) ${b} ON ${a}.value = ${b}.subject`
+            })
+          : noPairs
+      }
     }
   }
 
@@ -518,14 +574,17 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
     if (range.oneOf !== undefined) {
       return range.oneOf.length === 0
         ? never
-        : `${of} IN (${range.oneOf.map((one) => literalOf(context, one, type)).join(", ")})`
+        : `${of} IN (${A.join(
+            A.map(range.oneOf, (one) => literalOf(context, one, type)),
+            ", "
+          )})`
     }
     if (type === "json") {
       context.problems.push("a schema that is not a number, a string or a boolean")
       return never
     }
     for (const check of range.unstated) context.problems.push(`the check "${check}"`)
-    const conditions = range.facets.map(({ facet, value }) => {
+    const conditions = A.map(range.facets, ({ facet, value }) => {
       const v = literalOf(context, value, typeof value === "number" ? "decimal" : "string")
       switch (facet) {
         case "minInclusive":
@@ -545,7 +604,7 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
           return never
       }
     })
-    return conditions.length === 0 ? always : `(${conditions.join(" AND ")})`
+    return conditions.length === 0 ? always : `(${A.join(conditions, " AND ")})`
   }
 
   const exists = (context: Context, property: PropertyExpression, condition: (row: string) => string): string => {
@@ -562,22 +621,27 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
     kind.columns.has(property.name) &&
     property.superPropertyOf.length === 0 &&
     property.inverseOf.length === 0 &&
-    !property.characteristics.includes("Symmetric") &&
-    !property.characteristics.includes("Transitive") &&
-    ![...ontology.properties.values()].some(
+    !A.contains(property.characteristics, "Symmetric") &&
+    !A.contains(property.characteristics, "Transitive") &&
+    !A.some(
+      [...ontology.properties.values()],
       (other) =>
         other.name !== property.name &&
-        (other.subPropertyOf.some(isNamed(property.name)) || other.inverseOf.some(isNamed(property.name)))
+        (A.some(other.subPropertyOf, isNamed(property.name)) || A.some(other.inverseOf, isNamed(property.name)))
     )
 
   /** What makes a row of a kind's table one of the kind: it was said to be, or it has a value. */
   const present = (kind: KindTable, row: string): string =>
-    [
-      `${row}"_declared" = 1`,
-      ...[...kind.columns.entries()]
-        .filter(([name]) => onOwnRow(ontology.properties.get(name)!, kind))
-        .map(([, column]) => `${row}${quoted(column.name)} IS NOT NULL`)
-    ].join(" OR ")
+    A.join(
+      [
+        `${row}"_declared" = 1`,
+        ...A.map(
+          A.filter([...kind.columns.entries()], ([name]) => onOwnRow(ontology.properties.get(name)!, kind)),
+          ([, column]) => `${row}${quoted(column.name)} IS NOT NULL`
+        )
+      ],
+      " OR "
+    )
 
   /** Whether the SQL expression `of` is of a named class. */
   const memberOf = (context: Context, name: string, of: string, busy: ReadonlySet<string>): string => {
@@ -585,14 +649,14 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
     const within = new Set(busy).add(name)
     const parts: Array<string> = []
     const kind = kindOf(name)
-    if (kind) {
+    if (kind !== undefined) {
       const row = alias(context, "k")
       parts.push(
         `EXISTS (SELECT 1 FROM ${quoted(kind.table)} ${row} WHERE ${row}."id" = ${of} AND (${present(kind, `${row}.`)}))`
       )
     }
     const said = declared.get(name)
-    if (said) {
+    if (said !== undefined) {
       const row = alias(context, "d")
       parts.push(`EXISTS (SELECT 1 FROM ${quoted(said.table)} ${row} WHERE ${row}."id" = ${of})`)
     }
@@ -601,7 +665,7 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
     }
     for (const other of ontology.classes.values()) {
       if (other.name === name) continue
-      if (other.subClassOf.some(isNamed(name)) || other.equivalentTo.some(isNamed(name))) {
+      if (A.some(other.subClassOf, isNamed(name)) || A.some(other.equivalentTo, isNamed(name))) {
         parts.push(memberOf(context, other.name, of, within))
       }
     }
@@ -613,8 +677,8 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
         parts.push(exists(context, property, (row) => `${row}.value = ${of}`))
       }
     }
-    const real = parts.filter((part) => part !== never)
-    return real.length === 0 ? never : `(${real.join(" OR ")})`
+    const real = A.filter(parts, (part) => part !== never)
+    return real.length === 0 ? never : `(${A.join(real, " OR ")})`
   }
 
   const conditionOf = (
@@ -631,18 +695,27 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
       case "IntersectionOf":
         return expression.operands.length === 0
           ? always
-          : `(${expression.operands.map((operand) => conditionOf(context, operand, of, busy)).join(" AND ")})`
+          : `(${A.join(
+              A.map(expression.operands, (operand) => conditionOf(context, operand, of, busy)),
+              " AND "
+            )})`
       case "UnionOf":
         return expression.operands.length === 0
           ? never
-          : `(${expression.operands.map((operand) => conditionOf(context, operand, of, busy)).join(" OR ")})`
+          : `(${A.join(
+              A.map(expression.operands, (operand) => conditionOf(context, operand, of, busy)),
+              " OR "
+            )})`
       case "ComplementOf":
         return `NOT (${conditionOf(context, expression.operand, of, busy)})`
       case "OneOf": {
         const type = typeOf(expression)
         return expression.individuals.length === 0
           ? never
-          : `${of} IN (${expression.individuals.map((one) => literalOf(context, one, type)).join(", ")})`
+          : `${of} IN (${A.join(
+              A.map(expression.individuals, (one) => literalOf(context, one, type)),
+              ", "
+            )})`
       }
       case "SomeValuesFrom":
         return exists(
@@ -684,12 +757,13 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
   const unionOfIds = (context: Context, selects: ReadonlyArray<string>): string =>
     selects.length === 0
       ? nothing
-      : selects
-          .map((select) => {
+      : A.join(
+          A.map(selects, (select) => {
             const l = alias(context, "l")
             return `SELECT ${col(l, "id")} FROM (${select}) ${l}`
-          })
-          .join(" UNION ")
+          }),
+          " UNION "
+        )
 
   /** The individuals of a named class, as rows of `id`. */
   const listNamed = (context: Context, name: string, busy: ReadonlySet<string>): string => {
@@ -697,13 +771,13 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
     const within = new Set(busy).add(name)
     const parts: Array<string> = []
     const kind = kindOf(name)
-    if (kind) {
+    if (kind !== undefined) {
       parts.push(
         `SELECT ${col("t", `"id"`)} AS id FROM ${from(quoted(kind.table), "t")} WHERE ${present(kind, strict ? "t." : "")}`
       )
     }
     const said = declared.get(name)
-    if (said) {
+    if (said !== undefined) {
       parts.push(`SELECT ${col("t", `"id"`)} AS id FROM ${from(quoted(said.table), "t")}`)
     }
     for (const definition of classOf(name)?.equivalentTo ?? []) {
@@ -712,7 +786,7 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
     }
     for (const other of ontology.classes.values()) {
       if (other.name === name) continue
-      if (other.subClassOf.some(isNamed(name)) || other.equivalentTo.some(isNamed(name))) {
+      if (A.some(other.subClassOf, isNamed(name)) || A.some(other.equivalentTo, isNamed(name))) {
         parts.push(listNamed(context, other.name, within))
       }
     }
@@ -774,19 +848,22 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
         const type = typeOf(expression)
         return expression.individuals.length === 0
           ? nothing
-          : expression.individuals.map((one) => `SELECT ${literalOf(context, one, type)} AS id`).join(" UNION ")
+          : A.join(
+              A.map(expression.individuals, (one) => `SELECT ${literalOf(context, one, type)} AS id`),
+              " UNION "
+            )
       }
       case "IntersectionOf": {
         for (const operand of expression.operands) {
           const listed = listOf(context, operand, busy)
           if (listed === undefined) continue
           // What was listed is of that operand already: only the others are asked.
-          const others = expression.operands.filter((other) => other !== operand)
+          const others = A.filter(expression.operands, (other) => other !== operand)
           const row = alias(context, "m")
-          const conditions = others.map((other) => conditionOf(context, other, `${row}.id`, busy))
+          const conditions = A.map(others, (other) => conditionOf(context, other, `${row}.id`, busy))
           return conditions.length === 0
             ? listed
-            : `SELECT ${row}.id AS id FROM (${listed}) ${row} WHERE ${conditions.join(" AND ")}`
+            : `SELECT ${row}.id AS id FROM (${listed}) ${row} WHERE ${A.join(conditions, " AND ")}`
         }
         return undefined
       }
@@ -830,7 +907,7 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
     if (listed.problems.length > 0) {
       withoutView.push({
         term: cls.name,
-        reason: `SQL cannot state ${listed.problems.join(", ")}`
+        reason: `SQL cannot state ${A.join(listed.problems, ", ")}`
       })
     } else {
       views.push({ name: take(sqlName(cls.name), cls.name), term: cls.name, select: listed.sql })
@@ -847,10 +924,10 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
     typeOf,
     storageOf: (property) => {
       const pairs = pairTables.get(property.name)
-      if (pairs) return { _tag: "Pairs", table: pairs }
+      if (pairs !== undefined) return { _tag: "Pairs", table: pairs }
       for (const kind of kinds.values()) {
         const column = kind.columns.get(property.name)
-        if (column) return { _tag: "Column", table: kind.table, column, id: kind.id }
+        if (column !== undefined) return { _tag: "Column", table: kind.table, column, id: kind.id }
       }
       // A property the ontology does not list is kept as pairs of text.
       return {
@@ -860,9 +937,9 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
     },
     declaredIn: (cls) => {
       const kind = kindOf(cls.name)
-      if (kind) return { _tag: "Kind", table: kind.table, id: kind.id }
+      if (kind !== undefined) return { _tag: "Kind", table: kind.table, id: kind.id }
       const said = declared.get(cls.name)
-      return said ? { _tag: "Declared", table: said.table, id: said.id } : undefined
+      return said !== undefined ? { _tag: "Declared", table: said.table, id: said.id } : undefined
     },
     literal: (value, type) => query((context) => literalOf(context, value, type)),
     members: (expression) => {
@@ -882,7 +959,7 @@ export const compile = (ontology: Terms, dialect: Dialect): Compiled => {
     pairs: (property) => query((context) => pairsOf(context, property, new Set())),
     condition: (expression, of) => query((context) => conditionOf(context, expression, of, new Set()))
   }
-}
+})
 
 /**
  * The statements that make an ontology's tables, indexes and views in an
@@ -893,24 +970,36 @@ export const statements = (compiled: Compiled): ReadonlyArray<string> => {
   const out: Array<string> = []
   for (const table of compiled.tables) {
     const columns = [
-      ...table.key.map((column) => `${quoted(column.name)} ${columnType(column.type, dialect, true)} NOT NULL`),
-      ...table.columns.map((column) =>
+      ...A.map(table.key, (column) => `${quoted(column.name)} ${columnType(column.type, dialect, true)} NOT NULL`),
+      ...A.map(table.columns, (column) =>
         column.name === "_declared"
           ? dialect === "spanner"
             ? `"_declared" INT64 NOT NULL DEFAULT (0)`
             : `"_declared" INTEGER NOT NULL DEFAULT 0`
-          : `${quoted(column.name)} ${columnType(column.type, dialect, table.indexed.includes(column.name))}`
+          : `${quoted(column.name)} ${columnType(column.type, dialect, A.contains(table.indexed, column.name))}`
       ),
       // Spanner names a table's key after its columns, not among them.
-      ...(dialect === "spanner" ? [] : [`PRIMARY KEY (${table.key.map((column) => quoted(column.name)).join(", ")})`]),
+      ...(dialect === "spanner"
+        ? []
+        : [
+            `PRIMARY KEY (${A.join(
+              A.map(table.key, (column) => quoted(column.name)),
+              ", "
+            )})`
+          ]),
       // MySQL has no CREATE INDEX IF NOT EXISTS: its indexes are made with the table.
       ...(dialect === "mysql"
-        ? table.indexed.map((column) => `INDEX ${quoted(`${table.name}_${column}`)} (${quoted(column)})`)
+        ? A.map(table.indexed, (column) => `INDEX ${quoted(`${table.name}_${column}`)} (${quoted(column)})`)
         : [])
     ]
     out.push(
-      `CREATE TABLE IF NOT EXISTS ${quoted(table.name)} (${columns.join(", ")})` +
-        (dialect === "spanner" ? ` PRIMARY KEY (${table.key.map((column) => quoted(column.name)).join(", ")})` : "")
+      `CREATE TABLE IF NOT EXISTS ${quoted(table.name)} (${A.join(columns, ", ")})` +
+        (dialect === "spanner"
+          ? ` PRIMARY KEY (${A.join(
+              A.map(table.key, (column) => quoted(column.name)),
+              ", "
+            )})`
+          : "")
     )
     for (const column of dialect === "mysql" ? [] : table.indexed) {
       out.push(

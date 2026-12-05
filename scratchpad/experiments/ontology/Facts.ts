@@ -1,5 +1,7 @@
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as R from "effect/Record"
 
 /**
  * An ontology's facts from a `@alchemy.run/domain` model: say which event
@@ -64,11 +66,7 @@ export const readFrom: {
     view: W,
     value: (state: View.StateOf<W>) => V
   ): <P extends AnyProperty>(self: P & Fits<P, V>) => P
-  <P extends AnyProperty, W extends View.Any, V>(
-    self: P,
-    view: W,
-    value: ((state: View.StateOf<W>) => V) & Fits<P, V>
-  ): P
+  <P extends AnyProperty, W extends View.Any, V>(self: P & Fits<P, V>, view: W, value: (state: View.StateOf<W>) => V): P
 } = dual(3, (self: AnyProperty, view: View.Any, value: (state: never) => unknown) =>
   withSource(self, { _tag: "ReadFrom", view, value } satisfies ReadFrom)
 )
@@ -93,10 +91,10 @@ export type FactsProjection<
 const emittedBy = (view: View.Any): ReadonlyArray<Event.Any> => {
   const declared = view.definition.events ?? []
   if (declared.length > 0) return declared
-  const applied = new Set(Object.keys(view.definition.evolve ?? {}))
+  const applied = new Set(R.keys(view.definition.evolve ?? {}))
   const from = (source: Aggregate.Any | View.Any): ReadonlyArray<Event.Any> =>
     source.kind === "Aggregate" ? source.definition.events : emittedBy(source)
-  return view.definition.from.flatMap(from).filter((event) => applied.has(event.tag))
+  return A.filter(A.flatMap(view.definition.from, from), (event) => applied.has(event.tag))
 }
 
 /**
@@ -115,80 +113,116 @@ const emittedBy = (view: View.Any): ReadonlyArray<Event.Any> => {
  * export const AccountFactsLive = Facts.toLayer(AccountFacts, BankOntology);
  * ```
  */
-export const Projection = <const Name extends string, S extends Aggregate.Any | View.Any>(
-  name: Name,
-  given: { readonly from: S; readonly properties: ReadonlyArray<AnyProperty> }
-): FactsProjection<Name, S> => {
-  const { from } = given
-  const properties = given.properties.map(termOf)
-  // A property may also be stated by other aggregates: only this source's are read here.
-  const sources = () =>
-    properties.flatMap((property) =>
-      property.sources
-        .filter(isSource)
-        .flatMap((source) =>
-          (
-            source._tag === "ReadFrom"
-              ? source.view === (from as unknown)
-              : from.kind === "Aggregate" && from.definition.events.includes(source.event)
-          )
-            ? [{ property, source }]
-            : []
+export const Projection: {
+  <S extends Aggregate.Any | View.Any>(given: {
+    readonly from: S
+    readonly properties: ReadonlyArray<AnyProperty>
+  }): <const Name extends string>(name: Name) => FactsProjection<Name, S>
+  <const Name extends string, S extends Aggregate.Any | View.Any>(
+    name: Name,
+    given: { readonly from: S; readonly properties: ReadonlyArray<AnyProperty> }
+  ): FactsProjection<Name, S>
+} = dual(
+  2,
+  <const Name extends string, S extends Aggregate.Any | View.Any>(
+    name: Name,
+    given: { readonly from: S; readonly properties: ReadonlyArray<AnyProperty> }
+  ): FactsProjection<Name, S> => {
+    const { from } = given
+    const properties = A.map(given.properties, (p): AnyProperty => termOf(p))
+    // A property may also be stated by other aggregates: only this source's are read here.
+    const sources = (): ReadonlyArray<{ readonly property: AnyProperty; readonly source: Source }> =>
+      A.flatMap(properties, (property) =>
+        A.flatMap(
+          A.filter(property.sources, (u): u is Source => isSource(u)),
+          (source: Source) =>
+            (
+              source._tag === "ReadFrom"
+                ? source.view === (from as unknown)
+                : from.kind === "Aggregate" && A.contains(from.definition.events, source.event)
+            )
+              ? [{ property, source }]
+              : []
         )
-    )
-  const projection = DomainProjection.make(name, () => ({
-    from: [from],
-    key: (from.kind === "Aggregate" ? from : from.definition.key) as never,
-    on:
-      from.kind === "Aggregate"
-        ? [...new Set(sources().flatMap(({ source }) => (source._tag === "AssertedBy" ? [source.event] : [])))]
-        : emittedBy(from)
-  })) as unknown as FactsProjection<Name, S>
-  return Object.assign(projection, { properties, sources })
-}
+      )
+    const projection = DomainProjection.make(name, () => ({
+      from: [from],
+      key: (from.kind === "Aggregate" ? from : from.definition.key) as never,
+      on:
+        from.kind === "Aggregate"
+          ? [...new Set(A.flatMap(sources(), ({ source }) => (source._tag === "AssertedBy" ? [source.event] : [])))]
+          : emittedBy(from)
+    })) as unknown as FactsProjection<Name, S>
+    return Object.assign(projection, { properties, sources })
+  }
+)
 
 /**
  * The Layer of a `Facts.Projection`: it writes to the ontology's store,
  * which the Layer requires.
  */
-export const toLayer = <
-  P extends DomainProjection.Any & {
-    readonly sources: FactsProjection["sources"]
-    readonly toLayer: (build: never) => unknown
-  },
-  Name extends string
->(
-  projection: P,
-  ontology: Ontology<Name, any>
-) =>
-  (projection as unknown as FactsProjection).toLayer(
-    Effect.gen(function* () {
-      const store = yield* ontology.Store
-      const sources = projection.sources()
-      return Effect.fn(function* (
-        batch: ReadonlyArray<{
-          readonly key: unknown
-          readonly event: { readonly _tag: string }
-          readonly state: unknown
-        }>
-      ) {
-        for (const { key, event, state } of batch) {
-          // An aggregate key is a ref; a schema key is the value itself.
-          const subject = typeof key === "object" && key !== null ? (key as { readonly id: unknown }).id : key
-          for (const { property, source } of sources) {
-            if (source._tag === "AssertedBy" && source.event.tag !== event._tag) continue
-            const value =
-              source._tag === "AssertedBy"
-                ? source.value(event as never)
-                : state === null || state === undefined
-                  ? undefined
-                  : source.value(state as never)
-            // The store is this projection's own: a write it refuses is a defect, and is retried.
-            yield* (
-              value === undefined ? store.retract(property, subject) : store.assert(property, subject, value)
-            ).pipe(Effect.orDie)
+export const toLayer: {
+  <Name extends string>(
+    ontology: Ontology<Name, any>
+  ): <
+    P extends DomainProjection.Any & {
+      readonly sources: FactsProjection["sources"]
+      readonly toLayer: (build: never) => unknown
+    }
+  >(
+    projection: P
+  ) => import("effect/Layer").Layer<DomainProjection.Identifier<P>, never, StoreKey<Name>>
+  <
+    P extends DomainProjection.Any & {
+      readonly sources: FactsProjection["sources"]
+      readonly toLayer: (build: never) => unknown
+    },
+    Name extends string
+  >(
+    projection: P,
+    ontology: Ontology<Name, any>
+  ): import("effect/Layer").Layer<DomainProjection.Identifier<P>, never, StoreKey<Name>>
+} = dual(
+  2,
+  <
+    P extends DomainProjection.Any & {
+      readonly sources: FactsProjection["sources"]
+      readonly toLayer: (build: never) => unknown
+    },
+    Name extends string
+  >(
+    projection: P,
+    ontology: Ontology<Name, any>
+  ) =>
+    (projection as unknown as FactsProjection).toLayer(
+      Effect.gen(function* () {
+        const store = yield* ontology.Store
+        const sources = projection.sources()
+        return Effect.fn(function* (
+          batch: ReadonlyArray<{
+            readonly key: unknown
+            readonly event: { readonly _tag: string }
+            readonly state: unknown
+          }>
+        ) {
+          for (const { key, event, state } of batch) {
+            // An aggregate key is a ref; a schema key is the value itself.
+            const subject = typeof key === "object" && key !== null ? (key as { readonly id: unknown }).id : key
+            for (const { property, source } of sources) {
+              if (source._tag === "AssertedBy" && source.event.tag !== event._tag) continue
+              const value =
+                source._tag === "AssertedBy"
+                  ? source.value(event as never)
+                  : state === null || state === undefined
+                    ? undefined
+                    : source.value(state as never)
+              // The store is this projection's own: a write it refuses is a defect, and is retried.
+              yield* (
+                value === undefined ? store.retract(property, subject) : store.assert(property, subject, value)
+              ).pipe(Effect.orDie)
+            }
           }
-        }
-      }) as never
-    })
-  ) as import("effect/Layer").Layer<DomainProjection.Identifier<P>, never, StoreKey<Name>>
+        }) as never
+      })
+    ) as import("effect/Layer").Layer<DomainProjection.Identifier<P>, never, StoreKey<Name>>
+)

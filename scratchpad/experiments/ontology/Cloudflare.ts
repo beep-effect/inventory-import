@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as Redacted from "effect/Redacted"
+import * as Str from "effect/String"
 
 /**
  * An ontology's lake on Cloudflare: its rows go through a Pipelines stream
@@ -66,8 +67,11 @@ export const DataLake = Effect.fn(function* (
   }
 ) {
   const { name } = termOf(ontology)
-  const namespace = name.toLowerCase().replaceAll(/[^a-z0-9_]/g, "_")
-  const bucket = yield* Bucket(`${name}Lake`, { forceDestroy: props.forceDestroy })
+  const namespace = Str.replaceAll(/[^a-z0-9_]/g, "_")(Str.toLowerCase(name))
+  const bucket = yield* Bucket(
+    `${name}Lake`,
+    props.forceDestroy === undefined ? {} : { forceDestroy: props.forceDestroy }
+  )
   const catalog = yield* DataCatalog(`${name}Catalog`, { bucket })
   const stream = yield* Stream(`${name}Statements`, {
     schema: Lake.Row,
@@ -133,8 +137,11 @@ export const Writer = <E = never, R = never>(
     Effect.gen(function* () {
       const statements = yield* WriteStream(stream)
       return {
-        write: (rows) =>
-          statements.send(rows).pipe(Effect.mapError((cause) => new Lake.WriteError({ message: cause.message, cause })))
+        write: Effect.fn("Lake.Writer.write")(function* (rows) {
+          yield* statements
+            .send(rows)
+            .pipe(Effect.mapError((cause) => Lake.WriteError.make({ message: cause.message, cause })))
+        })
       }
     })
   )

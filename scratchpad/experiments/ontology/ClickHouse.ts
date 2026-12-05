@@ -11,11 +11,15 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import * as Lake from "./Lake.ts"
 import { StoreError } from "./Store.ts"
+
+const jsonString = S.fromJsonString(S.Unknown)
 
 /**
  * A `Lake.Engine` on a ClickHouse server, over its HTTP interface: ClickHouse
@@ -68,7 +72,7 @@ export const Engine = <E = never, R = never>(options: {
         dialect: "clickhouse" as const,
         query: Effect.fn(function* (sql: string) {
           const refused = (cause: unknown, detail = "") =>
-            new StoreError({ message: `ClickHouse refused${detail}: ${sql}`, cause })
+            StoreError.make({ message: `ClickHouse refused${detail}: ${sql}`, cause })
           const response = yield* client
             .execute(
               HttpClientRequest.post(options.url).pipe(
@@ -94,13 +98,13 @@ export const Engine = <E = never, R = never>(options: {
             )
             .pipe(Effect.mapError((cause) => refused(cause)))
           const body = yield* response.text.pipe(Effect.mapError((cause) => refused(cause)))
-          if (response.status !== 200) return yield* refused(body, ` (${body.trim()})`)
+          if (response.status !== 200) return yield* refused(body, ` (${Str.trim(body)})`)
           // A statement that returns no rows answers with no body.
-          if (body.trim() === "") return []
-          return yield* Effect.try({
-            try: () => (JSON.parse(body) as { readonly data?: ReadonlyArray<Record<string, unknown>> }).data ?? [],
-            catch: (cause) => refused(cause, " with what is not JSON")
-          })
+          if (Str.trim(body) === "") return []
+          const parsed = yield* S.decodeEffect(jsonString)(body).pipe(
+            Effect.mapError((cause) => refused(cause, " with what is not JSON"))
+          )
+          return (parsed as { readonly data?: ReadonlyArray<Record<string, unknown>> }).data ?? []
         })
       }
     })

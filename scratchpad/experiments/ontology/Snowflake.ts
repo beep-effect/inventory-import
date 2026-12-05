@@ -1,3 +1,4 @@
+import * as A from "effect/Array"
 /**
  * An ontology in Snowflake: every statement is a row of one table, and the
  * tables and class views are views Snowflake answers over it.
@@ -12,8 +13,11 @@
  */
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Schedule from "effect/Schedule"
+import * as Str from "effect/String"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
@@ -103,8 +107,8 @@ export const Engine = <E = never, R = never>(options: {
         dialect: "snowflake" as const,
         query: Effect.fn(function* (sql: string) {
           const refused = (cause: unknown, detail?: string) =>
-            new StoreError({
-              message: `Snowflake refused${detail ? ` (${detail})` : ""}: ${sql}`,
+            StoreError.make({
+              message: `Snowflake refused${P.isNotUndefined(detail) ? ` (${detail})` : ""}: ${sql}`,
               cause
             })
           const answerOf = (request: HttpClientRequest.HttpClientRequest) =>
@@ -112,11 +116,13 @@ export const Engine = <E = never, R = never>(options: {
               Effect.mapError((cause) => refused(cause)),
               Effect.flatMap((response) =>
                 response.json.pipe(
-                  Effect.mapError((cause) => refused(cause, `status ${response.status}`)),
-                  Effect.map((body) => ({
-                    status: response.status,
-                    body: body as unknown as Answer
-                  }))
+                  Effect.mapBoth({
+                    onFailure: (cause) => refused(cause, `status ${response.status}`),
+                    onSuccess: (body) => ({
+                      status: response.status,
+                      body: body as unknown as Answer
+                    })
+                  })
                 )
               )
             )
@@ -160,10 +166,10 @@ export const Engine = <E = never, R = never>(options: {
             )
             rows.push(...(next.body.data ?? []))
           }
-          return rows.map((row) =>
-            Object.fromEntries(
+          return A.map(rows, (row) =>
+            R.fromEntries(
               // A name the statement did not quote comes back in capitals.
-              columns.map((column, i) => [column.name.toLowerCase(), cellOf(row[i]!, column.type)])
+              A.map(columns, (column, i) => [Str.toLowerCase(column.name), cellOf(row[i]!, column.type)])
             )
           )
         })

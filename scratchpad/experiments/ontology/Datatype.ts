@@ -4,6 +4,7 @@
  *
  * @module
  */
+import * as A from "effect/Array"
 import type * as S from "effect/Schema"
 
 /** One XSD constraining facet. */
@@ -67,10 +68,10 @@ export const dataRangeOf = (schema: S.Top): DataRange => {
   if (ast._tag === "Literal" && isPrimitive(ast.literal)) {
     return { datatype: datatypeOf(ast.literal), facets: [], oneOf: [ast.literal], unstated: [] }
   }
-  if (ast._tag === "Union" && ast.types && ast.types.length > 0) {
-    const literals = ast.types.map((type) => (type._tag === "Literal" ? type.literal : undefined))
-    if (literals.every(isPrimitive)) {
-      const datatypes = new Set(literals.map(datatypeOf))
+  if (ast._tag === "Union" && ast.types !== undefined && ast.types.length > 0) {
+    const literals = A.map(ast.types, (type) => (type._tag === "Literal" ? type.literal : undefined))
+    if (A.every(literals, isPrimitive)) {
+      const datatypes = new Set(A.map(literals, datatypeOf))
       return {
         datatype: datatypes.size === 1 ? [...datatypes][0]! : "rdfs:Literal",
         facets: [],
@@ -97,7 +98,10 @@ export const dataRangeOf = (schema: S.Top): DataRange => {
     return true
   }
   const read = (check: Check): void => {
-    if (check.checks) return check.checks.forEach(read)
+    if (check.checks !== undefined) {
+      for (const child of check.checks) read(child)
+      return
+    }
     const representation = check.annotations?.representation
     const payload = (representation?.payload ?? {}) as Record<string, unknown>
     const stated = (() => {
@@ -128,6 +132,6 @@ export const dataRangeOf = (schema: S.Top): DataRange => {
     })()
     if (!stated) unstated.push(check.annotations?.expected ?? "a check with no description")
   }
-  ;(ast.checks ?? []).forEach(read)
+  for (const check of ast.checks ?? []) read(check)
   return { datatype, facets, oneOf: undefined, unstated }
 }

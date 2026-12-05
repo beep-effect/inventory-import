@@ -4,8 +4,10 @@
  *
  * @module
  */
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 
 import type {
   AggregateLike,
@@ -72,10 +74,18 @@ export interface Ontology<Name extends string = string, R = never> extends Terms
  * );
  * ```
  */
-export const readable = <R>(
-  kind: NamedClass<string, any> | AggregateLike<any>,
-  rule: Effect.Effect<ClassInput<any>, never, R>
-): Readable<R> => ({ kind: toClass(kind as ClassInput) as NamedClass, rule })
+export const readable: {
+  <R>(
+    rule: Effect.Effect<ClassInput<any>, never, R>
+  ): (kind: NamedClass<string, any> | AggregateLike<any>) => Readable<R>
+  <R>(kind: NamedClass<string, any> | AggregateLike<any>, rule: Effect.Effect<ClassInput<any>, never, R>): Readable<R>
+} = dual(
+  2,
+  <R>(
+    kind: NamedClass<string, any> | AggregateLike<any>,
+    rule: Effect.Effect<ClassInput<any>, never, R>
+  ): Readable<R> => ({ kind: toClass(kind as ClassInput) as NamedClass, rule })
+)
 
 const unique = <A>(items: ReadonlyArray<A>): ReadonlyArray<A> => [...new Set(items)]
 
@@ -94,116 +104,145 @@ const unique = <A>(items: ReadonlyArray<A>): ReadonlyArray<A> => [...new Set(ite
  * }) {}
  * ```
  */
-export const make = <const Name extends string, R = never>(
-  name: Name,
-  given: {
+export const make: {
+  <R = never>(given: {
     readonly namespace?: string
     readonly classes?: ReadonlyArray<ClassInput<any>>
     readonly properties?: ReadonlyArray<NamedProperty<string, any, any>>
     readonly readable?: ReadonlyArray<Readable<R>>
-  }
-): Ontology<Name, R> => {
-  const classes = new Map<string, NamedClass>()
-  const properties = new Map<string, NamedProperty>()
-  const seen = new Set<object>()
-
-  const visitClass = (expression: ClassExpression): void => {
-    if (seen.has(expression)) return
-    seen.add(expression)
-    switch (expression._tag) {
-      case "Class": {
-        const known = classes.get(expression.name)
-        classes.set(
-          expression.name,
-          known === undefined
-            ? expression
-            : classNode<NamedClass>({
-                ...known,
-                id: known.id ?? expression.id,
-                subClassOf: unique([...known.subClassOf, ...expression.subClassOf]),
-                equivalentTo: unique([...known.equivalentTo, ...expression.equivalentTo]),
-                disjointWith: unique([...known.disjointWith, ...expression.disjointWith]),
-                annotations: { ...expression.annotations, ...known.annotations }
-              })
-        )
-        ;[...expression.subClassOf, ...expression.equivalentTo, ...expression.disjointWith].forEach(visitClass)
-        return
-      }
-      case "Datatype":
-      case "OneOf":
-        return
-      case "IntersectionOf":
-      case "UnionOf":
-        expression.operands.forEach(visitClass)
-        return
-      case "ComplementOf":
-        visitClass(expression.operand)
-        return
-      case "SomeValuesFrom":
-      case "AllValuesFrom":
-        visitProperty(expression.property)
-        visitClass(expression.filler)
-        return
-      case "HasValue":
-      case "HasSelf":
-        visitProperty(expression.property)
-        return
-      case "MinCardinality":
-      case "MaxCardinality":
-      case "ExactCardinality":
-        visitProperty(expression.property)
-        if (expression.filler) visitClass(expression.filler)
-        return
+  }): <const Name extends string>(name: Name) => Ontology<Name, R>
+  <const Name extends string, R = never>(
+    name: Name,
+    given: {
+      readonly namespace?: string
+      readonly classes?: ReadonlyArray<ClassInput<any>>
+      readonly properties?: ReadonlyArray<NamedProperty<string, any, any>>
+      readonly readable?: ReadonlyArray<Readable<R>>
     }
-  }
-
-  const visitProperty = (expression: PropertyExpression): void => {
-    if (seen.has(expression)) return
-    seen.add(expression)
-    switch (expression._tag) {
-      case "Property": {
-        const known = properties.get(expression.name)
-        properties.set(
-          expression.name,
-          known === undefined
-            ? expression
-            : propertyNode<NamedProperty>({
-                ...known,
-                characteristics: unique([...known.characteristics, ...expression.characteristics]),
-                subPropertyOf: unique([...known.subPropertyOf, ...expression.subPropertyOf]),
-                superPropertyOf: unique([...known.superPropertyOf, ...expression.superPropertyOf]),
-                inverseOf: unique([...known.inverseOf, ...expression.inverseOf]),
-                sources: unique([...known.sources, ...expression.sources]),
-                annotations: { ...expression.annotations, ...known.annotations }
-              })
-        )
-        visitClass(expression.domain)
-        visitClass(expression.range)
-        ;[...expression.subPropertyOf, ...expression.superPropertyOf, ...expression.inverseOf].forEach(visitProperty)
-        return
-      }
-      case "InverseOf":
-        visitProperty(expression.property)
-        return
-      case "PropertyChain":
-        expression.properties.forEach(visitProperty)
-        return
+  ): Ontology<Name, R>
+} = dual(
+  2,
+  <const Name extends string, R = never>(
+    name: Name,
+    given: {
+      readonly namespace?: string
+      readonly classes?: ReadonlyArray<ClassInput<any>>
+      readonly properties?: ReadonlyArray<NamedProperty<string, any, any>>
+      readonly readable?: ReadonlyArray<Readable<R>>
     }
-  }
+  ): Ontology<Name, R> => {
+    const classes = new Map<string, NamedClass>()
+    const properties = new Map<string, NamedProperty>()
+    const seen = new Set<object>()
 
-  ;(given.classes ?? []).forEach((input) => visitClass(toClass(input)))
-  ;(given.properties ?? []).map(termOf).forEach(visitProperty)
-  ;(given.readable ?? []).forEach((rule) => visitClass(rule.kind))
-  return declarable<Ontology<Name, R>>({
-    name,
-    namespace: given.namespace ?? `urn:${name}#`,
-    classes,
-    properties,
-    readable: new Map((given.readable ?? []).map((rule) => [rule.kind.name, rule])),
-    Store: Context.Service<StoreKey<Name>, Store>()(`alchemy/Ontology/Store/${name}`)
-  })
-}
+    const visitClass = (expression: ClassExpression): void => {
+      if (seen.has(expression)) return
+      seen.add(expression)
+      switch (expression._tag) {
+        case "Class": {
+          const known = classes.get(expression.name)
+          classes.set(
+            expression.name,
+            known === undefined
+              ? expression
+              : classNode<NamedClass>({
+                  ...known,
+                  id: known.id ?? expression.id,
+                  subClassOf: unique([...known.subClassOf, ...expression.subClassOf]),
+                  equivalentTo: unique([...known.equivalentTo, ...expression.equivalentTo]),
+                  disjointWith: unique([...known.disjointWith, ...expression.disjointWith]),
+                  annotations: { ...expression.annotations, ...known.annotations }
+                })
+          )
+          for (const parent of [...expression.subClassOf, ...expression.equivalentTo, ...expression.disjointWith]) {
+            visitClass(parent)
+          }
+          return
+        }
+        case "Datatype":
+        case "OneOf":
+          return
+        case "IntersectionOf":
+        case "UnionOf":
+          for (const operand of expression.operands) visitClass(operand)
+          return
+        case "ComplementOf":
+          visitClass(expression.operand)
+          return
+        case "SomeValuesFrom":
+        case "AllValuesFrom":
+          visitProperty(expression.property)
+          visitClass(expression.filler)
+          return
+        case "HasValue":
+        case "HasSelf":
+          visitProperty(expression.property)
+          return
+        case "MinCardinality":
+        case "MaxCardinality":
+        case "ExactCardinality":
+          visitProperty(expression.property)
+          if (expression.filler !== undefined) visitClass(expression.filler)
+          return
+      }
+    }
+
+    const visitProperty = (expression: PropertyExpression): void => {
+      if (seen.has(expression)) return
+      seen.add(expression)
+      switch (expression._tag) {
+        case "Property": {
+          const known = properties.get(expression.name)
+          properties.set(
+            expression.name,
+            known === undefined
+              ? expression
+              : propertyNode<NamedProperty>({
+                  ...known,
+                  characteristics: unique([...known.characteristics, ...expression.characteristics]),
+                  subPropertyOf: unique([...known.subPropertyOf, ...expression.subPropertyOf]),
+                  superPropertyOf: unique([...known.superPropertyOf, ...expression.superPropertyOf]),
+                  inverseOf: unique([...known.inverseOf, ...expression.inverseOf]),
+                  sources: unique([...known.sources, ...expression.sources]),
+                  annotations: { ...expression.annotations, ...known.annotations }
+                })
+          )
+          visitClass(expression.domain)
+          visitClass(expression.range)
+          for (const related of [...expression.subPropertyOf, ...expression.superPropertyOf, ...expression.inverseOf]) {
+            visitProperty(related)
+          }
+          return
+        }
+        case "InverseOf":
+          visitProperty(expression.property)
+          return
+        case "PropertyChain":
+          for (const part of expression.properties) visitProperty(part)
+          return
+      }
+    }
+
+    for (const input of given.classes ?? []) visitClass(toClass(input))
+    for (const property of A.map(given.properties ?? [], termOf)) visitProperty(property)
+    for (const rule of given.readable ?? []) visitClass(rule.kind)
+    return declarable<Ontology<Name, R>>({
+      name,
+      namespace: given.namespace ?? `urn:${name}#`,
+      classes,
+      properties,
+      readable: new Map(A.map(given.readable ?? [], (rule) => [rule.kind.name, rule] as const)),
+      Store: Context.Service<StoreKey<Name>, Store>()(`alchemy/Ontology/Store/${name}`)
+    })
+  }
+)
 
 /** A term's IRI: its own, or the ontology's namespace followed by its name. */
-export const iriOf = (ontology: Terms, term: NamedClass | NamedProperty): string =>
-  term.annotations.iri ?? `${ontology.namespace}${term.name}`
+export const iriOf: {
+  (term: NamedClass | NamedProperty): (ontology: Terms) => string
+  (ontology: Terms, term: NamedClass | NamedProperty): string
+} = dual(
+  2,
+  (ontology: Terms, term: NamedClass | NamedProperty): string =>
+    term.annotations.iri ?? `${ontology.namespace}${term.name}`
+)

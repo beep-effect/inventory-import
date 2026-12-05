@@ -8,9 +8,14 @@
  *
  * @module
  */
-import * as Data from "effect/Data"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
@@ -18,14 +23,19 @@ import { termOf } from "./Expression.ts"
 import { describe } from "./Manchester.ts"
 import type { Terms } from "./Vocabulary.ts"
 
+const jsonString = S.fromJsonString(S.Unknown)
+
 /** Unity Catalog could not be reached, or refused a call. */
-export class UnityCatalogError extends Data.TaggedError("UnityCatalogError")<{
-  readonly message: string
-  readonly cause?: unknown
-}> {}
+export class UnityCatalogError extends S.TaggedError<UnityCatalogError, { readonly brand: unique symbol }>()(
+  "UnityCatalogError",
+  {
+    message: S.String,
+    cause: S.optionalKey(S.Unknown)
+  }
+) {}
 
 /** The columns of a lake's table, as Unity Catalog describes a column. */
-const columns = (
+const columns = A.map(
   [
     ["term", "string", "STRING", false, "The property, or the class, the row is about."],
     ["subject", "string", "STRING", false, "The individual, as text."],
@@ -36,20 +46,21 @@ const columns = (
     ["boolean", "boolean", "BOOLEAN", true, "The value, when it is a boolean."],
     ["seq", "long", "LONG", false, "The row's place among the rows of its term and subject."],
     ["at", "long", "LONG", false, "When it was said, in milliseconds since the epoch."]
-  ] as const
-).map(([name, type, typeName, nullable, comment], position) => ({
-  name,
-  type_text: type === "long" ? "bigint" : type,
-  type_json: JSON.stringify({ name, type, nullable, metadata: {} }),
-  type_name: typeName,
-  position,
-  nullable,
-  comment
-}))
+  ] as const,
+  ([name, type, typeName, nullable, comment], position) => ({
+    name,
+    type_text: type === "long" ? "bigint" : type,
+    type_json: O.getOrElse(S.encodeUnknownOption(jsonString)({ name, type, nullable, metadata: {} }), () => "{}"),
+    type_name: typeName,
+    position,
+    nullable,
+    comment
+  })
+)
 
 /** Whether two records say the same of the same keys. */
 const sameEntries = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>) =>
-  Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) => b[key] === value)
+  R.keys(a).length === R.keys(b).length && A.every(R.toEntries(a), ([key, value]) => b[key] === value)
 
 interface Registered {
   readonly comment?: string | null
@@ -115,8 +126,8 @@ export const publish = Effect.fn(function* (
 ) {
   const client = yield* HttpClient.HttpClient
   const { name, namespace, classes, properties } = termOf(ontology)
-  const base = `${options.url.replace(/\/+$/, "")}/api/2.1/unity-catalog`
-  const schema = options.schema ?? name.toLowerCase().replaceAll(/[^a-z0-9_]/g, "_")
+  const base = `${Str.replace(/\/+$/, "")(options.url)}/api/2.1/unity-catalog`
+  const schema = options.schema ?? Str.replaceAll(/[^a-z0-9_]/g, "_")(Str.toLowerCase(name))
   const table = options.table ?? "facts"
   const token =
     options.token !== undefined && Redacted.isRedacted(options.token) ? Redacted.value(options.token) : options.token
@@ -127,8 +138,8 @@ export const publish = Effect.fn(function* (
     missing: ReadonlyArray<string> = []
   ) {
     const refused = (cause: unknown, detail?: string) =>
-      new UnityCatalogError({
-        message: `Unity Catalog refused to ${what}${detail ? `: ${detail}` : "."}`,
+      UnityCatalogError.make({
+        message: `Unity Catalog refused to ${what}${detail !== undefined && Str.isNonEmpty(detail) ? `: ${detail}` : "."}`,
         cause
       })
     const response = yield* client
@@ -136,16 +147,22 @@ export const publish = Effect.fn(function* (
       .pipe(Effect.mapError((cause) => refused(cause)))
     const text = yield* response.text.pipe(Effect.mapError((cause) => refused(cause)))
     const ok = response.status >= 200 && response.status < 300
-    const body = yield* Effect.try({
-      try: () => (text === "" ? {} : JSON.parse(text)) as Record<string, unknown>,
-      catch: (cause) => refused(cause, `status ${response.status}`)
-    }).pipe(
+    const body = yield* (
+      Str.isEmpty(text)
+        ? Effect.succeed({} as Record<string, unknown>)
+        : S.decodeEffect(jsonString)(text).pipe(
+            Effect.mapBoth({
+              onFailure: (cause) => refused(cause, `status ${response.status}`),
+              onSuccess: (parsed) => parsed as Record<string, unknown>
+            })
+          )
+    ).pipe(
       // A call that returns nothing of use, such as a delete, may answer with text.
       Effect.catch((error) => (ok ? Effect.succeed({} as Record<string, unknown>) : Effect.fail(error)))
     )
     if (ok) return body
     // What is not there is an answer, not a failure.
-    if (typeof body.error_code === "string" && missing.includes(body.error_code)) return undefined
+    if (typeof body.error_code === "string" && A.contains(missing, body.error_code)) return undefined
     return yield* refused(body, typeof body.message === "string" ? body.message : `status ${response.status}`)
   })
   const json = (request: HttpClientRequest.HttpClientRequest, body: unknown) =>
@@ -176,9 +193,10 @@ export const publish = Effect.fn(function* (
 
   const defined: Record<string, string> = { ontology: name, "ontology.namespace": namespace }
   for (const term of [...classes.values(), ...properties.values()]) {
-    defined[`term.${term.name}`] = [term.annotations.description, describe(term)]
-      .filter((part) => part !== undefined)
-      .join("\n\n")
+    defined[`term.${term.name}`] = A.join(
+      A.filter([term.annotations.description, describe(term)], (part) => part !== undefined),
+      "\n\n"
+    )
   }
   const wanted = {
     name: table,
@@ -200,7 +218,8 @@ export const publish = Effect.fn(function* (
     registered !== undefined &&
     registered.comment === wanted.comment &&
     registered.data_source_format === wanted.data_source_format &&
-    registered.storage_location?.replace(/\/+$/, "") === wanted.storage_location.replace(/\/+$/, "") &&
+    (P.isNotNullish(registered.storage_location) ? Str.replace(/\/+$/, "")(registered.storage_location) : undefined) ===
+      Str.replace(/\/+$/, "")(wanted.storage_location) &&
     sameEntries(registered.properties ?? {}, defined)
   if (!same) {
     // Unity Catalog changes nothing of a table: it is registered again. Its files are not touched.

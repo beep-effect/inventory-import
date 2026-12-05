@@ -1,4 +1,3 @@
-import type { ClassExpression, NamedClass, NamedProperty, PropertyExpression } from "./Expression.ts"
 /**
  * What an ontology's expressions mean over a set of facts, evaluated
  * closed-world: only what the facts say, or what follows from them, is
@@ -10,6 +9,11 @@ import type { ClassExpression, NamedClass, NamedProperty, PropertyExpression } f
  *
  * @module
  */
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as Order from "effect/Order"
+
+import type { ClassExpression, NamedClass, NamedProperty, PropertyExpression } from "./Expression.ts"
 import { domainOf, keyOf, satisfies, termOf } from "./Expression.ts"
 import type { Terms } from "./Vocabulary.ts"
 
@@ -46,12 +50,12 @@ class Pairs {
     const s = keyOf(subject)
     const v = keyOf(value)
     let values = this.bySubject.get(s)
-    if (values?.has(v)) return false
-    if (!values) this.bySubject.set(s, (values = new Map()))
+    if (values?.has(v) === true) return false
+    if (values === undefined) this.bySubject.set(s, (values = new Map()))
     const pair = [subject, value] as const
     values.set(v, pair)
     let subjects = this.byValue.get(v)
-    if (!subjects) this.byValue.set(v, (subjects = new Map()))
+    if (subjects === undefined) this.byValue.set(v, (subjects = new Map()))
     subjects.set(s, pair)
     this.size++
     return true
@@ -63,10 +67,10 @@ class Pairs {
     for (const values of this.bySubject.values()) yield* values.values()
   }
   values(subject: unknown): ReadonlyArray<unknown> {
-    return [...(this.bySubject.get(keyOf(subject))?.values() ?? [])].map(([, value]) => value)
+    return A.map([...(this.bySubject.get(keyOf(subject))?.values() ?? [])], ([, value]) => value)
   }
   subjects(value: unknown): ReadonlyArray<unknown> {
-    return [...(this.byValue.get(keyOf(value))?.values() ?? [])].map(([subject]) => subject)
+    return A.map([...(this.byValue.get(keyOf(value))?.values() ?? [])], ([subject]) => subject)
   }
 }
 
@@ -89,13 +93,16 @@ export interface Evaluation {
 }
 
 /** Evaluate an ontology over a set of facts. Answers are computed once and kept. */
-export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
+export const evaluate: {
+  (facts: Facts): (ontology: Terms) => Evaluation
+  (ontology: Terms, facts: Facts): Evaluation
+} = dual(2, (ontology: Terms, facts: Facts): Evaluation => {
   // ------------------------------------------------------------ properties
   // Every named property's pairs, grown until nothing a characteristic, an
   // inverse, a sub-property or a chain implies is missing.
   let extensions: Map<string, Pairs> | undefined
   const extensionsOf = (): Map<string, Pairs> => {
-    if (extensions) return extensions
+    if (extensions !== undefined) return extensions
     const made = new Map<string, Pairs>()
     for (const name of ontology.properties.keys()) {
       const pairs = new Pairs()
@@ -107,13 +114,13 @@ export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
         case "Property":
           return [...(made.get(expression.name) ?? [])]
         case "InverseOf":
-          return [...read(expression.property)].map(([s, v]) => [v, s] as const)
+          return A.map([...read(expression.property)], ([s, v]) => [v, s] as const)
         case "PropertyChain": {
           let pairs = [...read(expression.properties[0]!)]
-          for (const next of expression.properties.slice(1)) {
+          for (const next of A.drop(expression.properties, 1)) {
             const step = new Pairs()
             for (const [s, v] of read(next)) step.add(s, v)
-            pairs = pairs.flatMap(([s, middle]) => step.values(middle).map((v) => [s, v] as const))
+            pairs = A.flatMap(pairs, ([s, middle]) => A.map(step.values(middle), (v) => [s, v] as const))
           }
           return pairs
         }
@@ -121,25 +128,25 @@ export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
     }
     const addAll = (to: Pairs | undefined, pairs: Iterable<readonly [unknown, unknown]>): boolean => {
       let grew = false
-      if (to) for (const [s, v] of pairs) grew = to.add(s, v) || grew
+      if (to !== undefined) for (const [s, v] of pairs) grew = to.add(s, v) || grew
       return grew
     }
     for (let grew = true; grew;) {
       grew = false
       for (const property of ontology.properties.values()) {
         const own = made.get(property.name)!
-        if (property.characteristics.includes("Symmetric")) {
+        if (A.contains(property.characteristics, "Symmetric")) {
           grew =
             addAll(
               own,
-              [...own].map(([s, v]) => [v, s] as const)
+              A.map([...own], ([s, v]) => [v, s] as const)
             ) || grew
         }
-        if (property.characteristics.includes("Transitive")) {
+        if (A.contains(property.characteristics, "Transitive")) {
           grew =
             addAll(
               own,
-              [...own].flatMap(([s, middle]) => own.values(middle).map((v) => [s, v] as const))
+              A.flatMap([...own], ([s, middle]) => A.map(own.values(middle), (v) => [s, v] as const))
             ) || grew
         }
         for (const sub of property.superPropertyOf) grew = addAll(own, read(sub)) || grew
@@ -150,13 +157,13 @@ export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
           grew =
             addAll(
               own,
-              [...read(other)].map(([s, v]) => [v, s] as const)
+              A.map([...read(other)], ([s, v]) => [v, s] as const)
             ) || grew
           if (other._tag === "Property") {
             grew =
               addAll(
                 made.get(other.name),
-                [...own].map(([s, v]) => [v, s] as const)
+                A.map([...own], ([s, v]) => [v, s] as const)
               ) || grew
           }
         }
@@ -171,15 +178,15 @@ export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
       return extensionsOf().get(expression.name) ?? new Pairs()
     }
     const known = derived.get(expression)
-    if (known) return known
+    if (known !== undefined) return known
     const pairs = new Pairs()
     if (expression._tag === "InverseOf") {
       for (const [s, v] of pairsOf(expression.property)) pairs.add(v, s)
     } else {
       let current = [...pairsOf(expression.properties[0]!)]
-      for (const next of expression.properties.slice(1)) {
+      for (const next of A.drop(expression.properties, 1)) {
         const step = pairsOf(next)
-        current = current.flatMap(([s, middle]) => step.values(middle).map((v) => [s, v] as const))
+        current = A.flatMap(current, ([s, middle]) => A.map(step.values(middle), (v) => [s, v] as const))
       }
       for (const [s, v] of current) pairs.add(s, v)
     }
@@ -194,7 +201,7 @@ export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
   /** The individuals of a named class, by key. */
   const membersOfNamed = (name: string): Map<string, unknown> => {
     const known = namedMembers.get(name)
-    if (known) return known
+    if (known !== undefined) return known
     // A class defined through itself contributes nothing more to itself.
     if (inProgress.has(name)) return new Map()
     inProgress.add(name)
@@ -212,14 +219,14 @@ export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
     // What is said to be a subclass of it, or equivalent to it, is of it.
     for (const other of ontology.classes.values()) {
       if (other.name === name) continue
-      if (other.subClassOf.some(isNamed) || other.equivalentTo.some(isNamed)) {
+      if (A.some(other.subClassOf, isNamed) || A.some(other.equivalentTo, isNamed)) {
         add(membersOfNamed(other.name).values())
       }
     }
     // The subject of a property is of its domain, and its value of its range.
     for (const property of ontology.properties.values()) {
-      if (isNamed(property.domain)) add([...pairsOf(property)].map(([subject]) => subject))
-      if (isNamed(property.range)) add([...pairsOf(property)].map(([, value]) => value))
+      if (isNamed(property.domain)) add(A.map([...pairsOf(property)], ([subject]) => subject))
+      if (isNamed(property.range)) add(A.map([...pairsOf(property)], ([, value]) => value))
     }
     inProgress.delete(name)
     // Only an answer no class in progress was left out of is kept.
@@ -230,12 +237,12 @@ export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
   const count = (expression: Extract<ClassExpression, { readonly cardinality: number }>, subject: unknown) => {
     const values = pairsOf(expression.property).values(subject)
     const filler = expression.filler
-    return filler === undefined ? values.length : values.filter((value) => has(filler, value)).length
+    return filler === undefined ? values.length : A.filter(values, (value) => has(filler, value)).length
   }
 
   const subjectsOf = (property: PropertyExpression): ReadonlyArray<unknown> => {
     const pairs = pairsOf(property)
-    return [...pairs.bySubject.values()].map((values) => values.values().next().value![0])
+    return A.map([...pairs.bySubject.values()], (values) => values.values().next().value![0])
   }
 
   const has = (expression: ClassExpression, individual: unknown): boolean => {
@@ -245,21 +252,17 @@ export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
       case "Datatype":
         return satisfies(expression.schema, individual)
       case "IntersectionOf":
-        return expression.operands.every((operand) => has(operand, individual))
+        return A.every(expression.operands, (operand) => has(operand, individual))
       case "UnionOf":
-        return expression.operands.some((operand) => has(operand, individual))
+        return A.some(expression.operands, (operand) => has(operand, individual))
       case "ComplementOf":
         return !has(expression.operand, individual)
       case "OneOf":
-        return expression.individuals.some((one) => keyOf(one) === keyOf(individual))
+        return A.some(expression.individuals, (one) => keyOf(one) === keyOf(individual))
       case "SomeValuesFrom":
-        return pairsOf(expression.property)
-          .values(individual)
-          .some((value) => has(expression.filler, value))
+        return A.some(pairsOf(expression.property).values(individual), (value) => has(expression.filler, value))
       case "AllValuesFrom":
-        return pairsOf(expression.property)
-          .values(individual)
-          .every((value) => has(expression.filler, value))
+        return A.every(pairsOf(expression.property).values(individual), (value) => has(expression.filler, value))
       case "HasValue":
         return pairsOf(expression.property).has(individual, expression.value)
       case "HasSelf":
@@ -279,7 +282,8 @@ export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
     keep: (individual: unknown) => boolean
   ): ReadonlyArray<unknown> | undefined => {
     const domain = domainOf(property)
-    return membersOf(domain)?.filter(keep)
+    const listed = membersOf(domain)
+    return listed === undefined ? undefined : A.filter(listed, keep)
   }
 
   const membersOf = (expression: ClassExpression): ReadonlyArray<unknown> | undefined => {
@@ -293,11 +297,14 @@ export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
         return expression.individuals
       case "IntersectionOf": {
         // List the smallest operand that can be listed, and keep what the rest hold of.
-        const listed = expression.operands
-          .map((operand) => membersOf(operand))
-          .filter((members) => members !== undefined)
-          .sort((a, b) => a.length - b.length)[0]
-        return listed?.filter((individual) => has(expression, individual))
+        const listed = A.sort(
+          A.filter(
+            A.map(expression.operands, (operand) => membersOf(operand)),
+            (members): members is ReadonlyArray<unknown> => members !== undefined
+          ),
+          Order.mapInput(Order.Number, (members: ReadonlyArray<unknown>) => members.length)
+        )[0]
+        return listed === undefined ? undefined : A.filter(listed, (individual) => has(expression, individual))
       }
       case "UnionOf": {
         const found = new Map<string, unknown>()
@@ -309,11 +316,17 @@ export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
         return [...found.values()]
       }
       case "SomeValuesFrom":
-        return subjectsOf(expression.property).filter((subject) => has(expression, subject))
+        return expression.property.pipe(
+          subjectsOf,
+          A.filter((subject) => has(expression, subject))
+        )
       case "HasValue":
         return pairsOf(expression.property).subjects(expression.value)
       case "HasSelf":
-        return subjectsOf(expression.property).filter((subject) => has(expression, subject))
+        return expression.property.pipe(
+          subjectsOf,
+          A.filter((subject) => has(expression, subject))
+        )
       case "AllValuesFrom":
       case "MaxCardinality":
         // One with no value at all is among them, so the whole domain is asked.
@@ -322,7 +335,10 @@ export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
       case "ExactCardinality":
         return expression.cardinality === 0
           ? ofDomain(expression.property, (individual) => has(expression, individual))
-          : subjectsOf(expression.property).filter((subject) => has(expression, subject))
+          : expression.property.pipe(
+              subjectsOf,
+              A.filter((subject) => has(expression, subject))
+            )
     }
   }
 
@@ -363,7 +379,7 @@ export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
               said(
                 "Functional",
                 all[0]![0],
-                all.map(([, value]) => value)
+                A.map(all, ([, value]) => value)
               )
             }
           }
@@ -374,7 +390,7 @@ export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
               said(
                 "InverseFunctional",
                 all[0]![1],
-                all.map(([subject]) => subject)
+                A.map(all, ([subject]) => subject)
               )
             }
           }
@@ -408,10 +424,13 @@ export const evaluate = (ontology: Terms, facts: Facts): Evaluation => {
     },
     violations
   }
-}
+})
 
 /** The named classes an expression's individuals are kinds of: what they are, before any restriction. */
-export const kindsOf = (ontology: Terms, expression: ClassExpression): ReadonlyArray<NamedClass> => {
+export const kindsOf: {
+  (expression: ClassExpression): (ontology: Terms) => ReadonlyArray<NamedClass>
+  (ontology: Terms, expression: ClassExpression): ReadonlyArray<NamedClass>
+} = dual(2, (ontology: Terms, expression: ClassExpression): ReadonlyArray<NamedClass> => {
   const found = new Map<string, NamedClass>()
   const seen = new Set<string>()
   const visit = (expression: ClassExpression): void => {
@@ -426,12 +445,12 @@ export const kindsOf = (ontology: Terms, expression: ClassExpression): ReadonlyA
         }
         const parents = [...cls.equivalentTo, ...cls.subClassOf]
         if (parents.length === 0) found.set(cls.name, cls)
-        else parents.forEach(visit)
+        else for (const parent of parents) visit(parent)
         return
       }
       case "IntersectionOf":
       case "UnionOf":
-        expression.operands.forEach(visit)
+        for (const operand of expression.operands) visit(operand)
         return
       case "ComplementOf":
       case "Datatype":
@@ -446,4 +465,4 @@ export const kindsOf = (ontology: Terms, expression: ClassExpression): ReadonlyA
   const term = termOf(expression)
   visit(term)
   return [...found.values()]
-}
+})

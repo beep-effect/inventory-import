@@ -9,7 +9,7 @@
  *
  * @module
  */
-import * as Data from "effect/Data"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
@@ -21,17 +21,17 @@ import { keyOf, termOf } from "./Expression.ts"
 import type { Ontology, StoreKey } from "./Vocabulary.ts"
 
 /** The store could not be reached, or refused a call. */
-export class StoreError extends Data.TaggedError("StoreError")<{
-  readonly message: string
-  readonly cause?: unknown
-}> {}
+export class StoreError extends S.TaggedError<StoreError, { readonly brand: unique symbol }>()("StoreError", {
+  message: S.String,
+  cause: S.optionalKey(S.Unknown)
+}) {}
 
 /**
  * The expression describes individuals without naming any, so its members
  * cannot be listed: a datatype or a complement on its own. Intersect it
  * with a class that can be.
  */
-export class NotListable extends S.TaggedError<NotListable>()("NotListable", {}) {}
+export class NotListable extends S.TaggedError<NotListable, { readonly brand: unique symbol }>()("NotListable", {}) {}
 
 /** An ontology's facts, and the answers its expressions have over them. */
 export interface Store {
@@ -105,7 +105,7 @@ export const MemoryStore = <Name extends string>(ontology: Ontology<Name, any>):
     let current: Evaluation | undefined
     const evaluation = (): Evaluation =>
       (current ??= evaluate(ontology, {
-        pairs: (property) => [...(pairs.get(property)?.values() ?? [])].flatMap((values) => [...values.values()]),
+        pairs: (property) => A.flatMap([...(pairs.get(property)?.values() ?? [])], (values) => [...values.values()]),
         individuals: (cls) => individuals.get(cls)?.values() ?? []
       }))
     const write = (change: () => void) =>
@@ -115,14 +115,14 @@ export const MemoryStore = <Name extends string>(ontology: Ontology<Name, any>):
       })
     const of = <V>(map: Map<string, Map<string, V>>, key: string): Map<string, V> => {
       let found = map.get(key)
-      if (!found) map.set(key, (found = new Map()))
+      if (found === undefined) map.set(key, (found = new Map()))
       return found
     }
     return ofTerms({
       assert: (property, subject, value) =>
         write(() => {
           const values = of(of(pairs, property.name), keyOf(subject))
-          if (property.characteristics.includes("Functional")) values.clear()
+          if (A.contains(property.characteristics, "Functional")) values.clear()
           values.set(keyOf(value), [subject, value])
         }),
       retract: (property, subject, value) =>

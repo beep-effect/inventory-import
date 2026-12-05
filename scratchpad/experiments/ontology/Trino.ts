@@ -1,3 +1,4 @@
+import * as A from "effect/Array"
 /**
  * An ontology's lake read by Trino: the engine that queries Iceberg tables
  * wherever they are kept, and the SQL Athena and Starburst speak too.
@@ -10,7 +11,10 @@
  */
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
+import * as Str from "effect/String"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
@@ -78,8 +82,8 @@ export const Engine = <E = never, R = never>(options: {
         dialect: "trino" as const,
         query: Effect.fn(function* (sql: string) {
           const refused = (cause: unknown, detail?: string) =>
-            new StoreError({
-              message: `Trino refused${detail ? ` (${detail})` : ""}: ${sql}`,
+            StoreError.make({
+              message: `Trino refused${P.isNotUndefined(detail) ? ` (${detail})` : ""}: ${sql}`,
               cause
             })
           const page = (request: HttpClientRequest.HttpClientRequest) =>
@@ -96,7 +100,7 @@ export const Engine = <E = never, R = never>(options: {
               Effect.map((body) => body as unknown as Page)
             )
           let current = yield* page(
-            HttpClientRequest.post(`${options.url.replace(/\/+$/, "")}/v1/statement`).pipe(
+            HttpClientRequest.post(`${Str.replace(/\/+$/, "")(options.url)}/v1/statement`).pipe(
               HttpClientRequest.setHeaders({
                 "X-Trino-User": options.user,
                 "X-Trino-Catalog": options.catalog,
@@ -114,7 +118,7 @@ export const Engine = <E = never, R = never>(options: {
             rows.push(...(current.data ?? []))
           }
           if (current.error !== undefined) return yield* refused(current, current.error.message)
-          return rows.map((row) => Object.fromEntries((columns ?? []).map((column, i) => [column.name, row[i]])))
+          return A.map(rows, (row) => R.fromEntries(A.map(columns ?? [], (column, i) => [column.name, row[i]])))
         })
       }
     })

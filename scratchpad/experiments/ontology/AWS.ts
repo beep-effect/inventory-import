@@ -1,7 +1,11 @@
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Schedule from "effect/Schedule"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
 
 /**
  * An ontology on AWS: its lake's rows are written straight into an Iceberg
@@ -54,7 +58,7 @@ import type { Terms } from "./Vocabulary.ts"
 const rowsOf = (query: string, text: string) =>
   Effect.try({
     try: () => (JSON.parse(text) as { readonly results?: ReadonlyArray<PropertyGraph.Row> }).results ?? [],
-    catch: (cause) => new StoreError({ message: `Neptune answered ${query} with what is not JSON.`, cause })
+    catch: (cause) => StoreError.make({ message: `Neptune answered ${query} with what is not JSON.`, cause })
   })
 
 /**
@@ -84,12 +88,13 @@ export const Neptune = <E = never, R = never>(
     Effect.gen(function* () {
       const executeQuery = yield* ExecuteQuery(Effect.isEffect(graph) ? yield* graph : graph)
       return {
-        query: (query, parameters) =>
-          executeQuery({ queryString: query, language: "OPEN_CYPHER", parameters }).pipe(
+        query: Effect.fn("query")(function (query, parameters) {
+          return executeQuery({ queryString: query, language: "OPEN_CYPHER", parameters }).pipe(
             Effect.flatMap((response) => response.payload.pipe(Stream.decodeText, Stream.mkString)),
-            Effect.mapError((cause) => new StoreError({ message: `Neptune refused: ${query}`, cause })),
+            Effect.mapError((cause) => StoreError.make({ message: `Neptune refused: ${query}`, cause })),
             Effect.flatMap((text) => rowsOf(query, text))
           )
+        })
       }
     })
   )
@@ -135,11 +140,14 @@ export const NeptuneCluster = <E = never, R = never>(
     Effect.gen(function* () {
       const execute = yield* ExecuteOpenCypherQuery(Effect.isEffect(cluster) ? yield* cluster : cluster, options)
       return {
-        query: (query, parameters) =>
-          execute({ openCypherQuery: query, parameters }).pipe(
-            Effect.mapError((cause) => new StoreError({ message: `Neptune refused: ${query}`, cause })),
-            Effect.map((response) => (response.results ?? []) as ReadonlyArray<PropertyGraph.Row>)
+        query: Effect.fn("query")(function (query, parameters) {
+          return execute({ openCypherQuery: query, parameters }).pipe(
+            Effect.mapBoth({
+              onFailure: (cause) => StoreError.make({ message: `Neptune refused: ${query}`, cause }),
+              onSuccess: (response) => (response.results ?? []) as ReadonlyArray<PropertyGraph.Row>
+            })
           )
+        })
       }
     })
   )
@@ -200,15 +208,16 @@ export const Writer = <E = never, R = never>(
       const putRows = yield* PutRows(Effect.isEffect(table) ? yield* table : table)
       const encoder = new TextEncoder()
       return {
-        write: (rows) =>
-          putRows({
+        write: Effect.fn("Lake.Writer.write")(function (rows) {
+          return putRows({
             payloadFormat: "JSON",
             // One row to a line.
             payload: encoder.encode(rows.map((row) => JSON.stringify(row)).join("\n"))
           }).pipe(
             Effect.asVoid,
-            Effect.mapError((cause) => new Lake.WriteError({ message: `S3 Tables refused the rows.`, cause }))
+            Effect.mapError((cause) => Lake.WriteError.make({ message: `S3 Tables refused the rows.`, cause }))
           )
+        })
       }
     })
   )
@@ -348,7 +357,7 @@ export const DataZoneGlossary = Effect.fn(function* (
 export const DataLake = Effect.fn(function* (ontology: Terms) {
   const { name } = termOf(ontology)
   // Athena sees only lowercase names through the catalog.
-  const namespaceName = name.toLowerCase().replaceAll(/[^a-z0-9_]/g, "_")
+  const namespaceName = Str.replaceAll(Str.toLowerCase(name), /[^a-z0-9_]/g, "_")
 
   yield* CatalogIntegration(`${name}Catalog`)
   const bucket = yield* TableBucket(`${name}Lake`, {})
@@ -368,7 +377,7 @@ export const DataLake = Effect.fn(function* (ontology: Terms) {
     targetDatabase: {
       // arn:aws:s3tables:<region>:<account>:bucket/<name>
       catalogId: bucket.tableBucketArn.pipe(
-        Output.map((arn) => `${arn.split(":")[4]}:s3tablescatalog/${arn.split("/")[1]}`)
+        Output.map((arn) => `${Str.split(":")(arn)[4]}:s3tablescatalog/${Str.split("/")(arn)[1]}`)
       ),
       databaseName: namespace.namespace
     }
@@ -428,7 +437,7 @@ export const Athena = (options: {
       const { table, link } = options
       const linkName = yield* link.databaseName
       const tableName = yield* table.name
-      if (!globalThis.__ALCHEMY_RUNTIME__) {
+      if (P.isUndefined(globalThis.__ALCHEMY_RUNTIME__)) {
         const bind = yield* AWSBindings.Bind
         // arn:aws:glue:<region>:<account>:database/<name>
         const glue = options.views.databaseArn.pipe(Output.map((arn) => arn.slice(0, arn.indexOf(":database/"))))
@@ -482,18 +491,17 @@ export const Athena = (options: {
             QueryString: sql,
             QueryExecutionContext: { Database: yield* database }
           }).pipe(
-            Effect.mapError(
-              (cause) =>
-                new StoreError({
-                  message: `Athena refused${cause._tag === "AthenaQueryFailed" && cause.reason ? ` (${cause.reason})` : ""}: ${sql}`,
-                  cause
-                })
+            Effect.mapError((cause) =>
+              StoreError.make({
+                message: `Athena refused${cause._tag === "AthenaQueryFailed" && cause.reason ? ` (${cause.reason})` : ""}: ${sql}`,
+                cause
+              })
             )
           )
           const { columns } = result
           // A SELECT's first row repeats its column names.
           const rows = result.rows[0]?.every((cell, i) => cell === columns[i]) ? result.rows.slice(1) : result.rows
-          return rows.map((row) => Object.fromEntries(columns.map((column, i) => [column, row[i]])))
+          return A.map(rows, (row) => R.fromEntries(A.map(columns, (column, i) => [column, row[i]])))
         })
       }
     })
@@ -572,8 +580,8 @@ export const Redshift = (
         dialect: "redshift" as const,
         query: Effect.fn(function* (sql: string) {
           const refused = (cause: unknown, detail?: string) =>
-            new StoreError({
-              message: `Redshift refused${detail ? ` (${detail})` : ""}: ${sql}`,
+            StoreError.make({
+              message: `Redshift refused${P.isNotUndefined(detail) ? ` (${detail})` : ""}: ${sql}`,
               cause
             })
           const { Id } = yield* statements.execute({ Sql: sql }).pipe(Effect.mapError((cause) => refused(cause)))
@@ -592,9 +600,9 @@ export const Redshift = (
           let token: string | undefined
           do {
             const page = yield* statements.getResult(Id!, token).pipe(Effect.mapError((cause) => refused(cause)))
-            const names = (page.ColumnMetadata ?? []).map((column) => column.name ?? "")
+            const names = A.map(page.ColumnMetadata ?? [], (column) => column.name ?? "")
             for (const record of page.Records) {
-              rows.push(Object.fromEntries(record.map((field, i) => [names[i]!, cellOf(field)])))
+              rows.push(R.fromEntries(A.map(record, (field, i) => [names[i]!, cellOf(field)])))
             }
             token = page.NextToken
           } while (token !== undefined)

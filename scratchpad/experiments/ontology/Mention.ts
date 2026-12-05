@@ -1,7 +1,10 @@
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 /**
  * An ontology's classes and properties as things an `AI.Process` can
@@ -43,7 +46,9 @@ export interface Mention<R = never, As = never> {
 }
 
 /** What the session of a tool call acts as (`AI.Acting`), read by its key. */
-class Acting extends Context.Service<Acting, { readonly as: RequestContext.Json }>()("AI.Acting") {}
+class Acting extends Context.Service<Acting, { readonly as: RequestContext.Json }>()(
+  "@inventory/scratchpad/experiments/ontology/Mention/Acting"
+) {}
 
 type Term = NamedClass<string, any> | NamedProperty<string, any, any>
 
@@ -86,7 +91,7 @@ const readsOf = <Name extends string, R>(ontology: Ontology<Name, R>, term: Term
         description: `Whether an individual is of ${term.name}.\n${meaning}`,
         parameters: S.Struct({ individual }),
         success: S.Struct({ value: S.Boolean }),
-        run: (payload: { readonly individual: never }) =>
+        run: (payload: { readonly individual: unknown }) =>
           term.pipe(
             has(payload.individual, ontology),
             Effect.map((value) => ({ value }))
@@ -102,7 +107,7 @@ const readsOf = <Name extends string, R>(ontology: Ontology<Name, R>, term: Term
       description: `Get a subject's values of ${term.name}.\n${meaning}`,
       parameters: S.Struct({ subject }),
       success: S.Struct({ values: S.Array(value) }),
-      run: (payload: { readonly subject: never }) =>
+      run: (payload: { readonly subject: unknown }) =>
         term.pipe(
           values(payload.subject, ontology),
           Effect.map((values) => ({ values }))
@@ -113,7 +118,7 @@ const readsOf = <Name extends string, R>(ontology: Ontology<Name, R>, term: Term
       description: `List the subjects you may read that have a value of ${term.name}.\n${meaning}`,
       parameters: S.Struct({ value }),
       success: S.Struct({ subjects: S.Array(subject) }),
-      run: (payload: { readonly value: never }) =>
+      run: (payload: { readonly value: unknown }) =>
         term.pipe(
           subjects(payload.value, ontology),
           Effect.map((subjects) => ({ subjects }))
@@ -148,16 +153,23 @@ export const mention = <Name extends string, R>(
   ...terms: ReadonlyArray<Term>
 ): Mention<StoreKey<Name>, R> => {
   const ontology = termOf(given)
-  const reads = terms.map(termOf).flatMap((term) =>
-    readsOf(ontology, term).map((read) => ({
-      ...read,
-      term,
-      toolName: `${ontology.name}_${term.name}_${read.operation}`.replace(unsafe, "_")
-    }))
+  const reads = pipe(
+    terms,
+    A.map((term): Term => termOf(term)),
+    A.flatMap((term) =>
+      A.map(readsOf(ontology, term), (read) => ({
+        ...read,
+        term,
+        toolName: Str.replace(unsafe, "_")(`${ontology.name}_${term.name}_${read.operation}`)
+      }))
+    )
   )
   return {
     "~alchemy/AI/Mention": {
-      name: reads.map((read) => `\`${read.toolName}\``).join(", "),
+      name: A.join(
+        A.map(reads, (read) => `\`${read.toolName}\``),
+        ", "
+      ),
       // Only a rule can ask who is calling. With none, a session acts as nobody.
       as:
         ontology.readable.size > 0
@@ -165,7 +177,7 @@ export const mention = <Name extends string, R>(
           : undefined,
       tools: Effect.gen(function* () {
         const context = yield* Effect.context<StoreKey<Name>>()
-        return reads.map((read) => ({
+        return A.map(reads, (read) => ({
           "~alchemy/AI/Tool": "inline",
           toolName: read.toolName,
           // What a plan lists the mention as: a piece of the ontology, not a tool.
@@ -180,17 +192,17 @@ export const mention = <Name extends string, R>(
             success: S.toCodecJson(read.success),
             failure: S.toCodecJson(S.Union([NotReadable, NotListable]))
           },
-          handler: (payload: never) =>
-            Effect.gen(function* () {
-              const session = O.getOrUndefined(yield* Effect.serviceOption(Acting))
-              const acting = yield* RequestContext.restore(session?.as ?? {})
-              return yield* read.run(payload).pipe(
-                // Not being allowed is the tool's answer; a store that fails is a defect.
-                Effect.catchTag("StoreError", Effect.die),
-                // What a rule asks for is what the session was started as: `~as` requires it.
-                Effect.provideContext(acting as Context.Context<R>)
-              )
-            }).pipe(Effect.provideContext(context))
+          handler: Effect.fn("handler")(function* (payload: never) {
+            const sessionOption = yield* Effect.serviceOption(Acting)
+            const session = O.getOrUndefined(sessionOption)
+            const acting = yield* RequestContext.restore(session?.as ?? {})
+            return yield* read.run(payload).pipe(
+              // Not being allowed is the tool's answer; a store that fails is a defect.
+              Effect.catchTag("StoreError", Effect.die),
+              // What a rule asks for is what the session was started as: `~as` requires it.
+              Effect.provideContext(acting as Context.Context<R>)
+            )
+          }, Effect.provideContext(context))
         })) as unknown as ReadonlyArray<never>
       })
     }

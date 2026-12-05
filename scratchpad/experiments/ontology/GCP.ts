@@ -1,5 +1,10 @@
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 /**
  * An ontology on Google Cloud: its lake's rows are streamed into a BigQuery
@@ -102,8 +107,8 @@ export const DataLake = Effect.fn(function* (
 ) {
   const { name } = termOf(ontology)
   const dataset = yield* Dataset(`${name}Lake`, {
-    location: props.location,
-    forceDestroy: props.forceDestroy
+    ...(props.location === undefined ? {} : { location: props.location }),
+    ...(props.forceDestroy === undefined ? {} : { forceDestroy: props.forceDestroy })
   })
   if (props.iceberg !== true) {
     const table = yield* Table(`${name}Facts`, {
@@ -114,11 +119,11 @@ export const DataLake = Effect.fn(function* (
     return { dataset, table, bucket: undefined, connection: undefined }
   }
   const bucket = yield* Bucket(`${name}Files`, {
-    location: props.location,
-    forceDestroy: props.forceDestroy
+    ...(props.location === undefined ? {} : { location: props.location }),
+    ...(props.forceDestroy === undefined ? {} : { forceDestroy: props.forceDestroy })
   })
   const connection = yield* Connection(`${name}Connection`, {
-    location: props.location,
+    ...(props.location === undefined ? {} : { location: props.location }),
     cloudResource: {}
   })
   // BigQuery writes the table's files as the connection's service account.
@@ -168,27 +173,29 @@ export const Writer = <E = never, R = never>(
   Layer.effect(
     Lake.Writer,
     Effect.gen(function* () {
-      const insertAll = yield* InsertAll(Effect.isEffect(table) ? yield* table : table)
+      const resolved = Effect.isEffect(table) ? yield* table : table
+      const insertAll = yield* InsertAll(resolved)
       return {
-        write: (rows) =>
-          insertAll({
-            rows: rows.map((row) => ({
+        write: Effect.fn("Lake.Writer.write")(function* (rows) {
+          return yield* insertAll({
+            rows: A.map(rows, (row) => ({
               insertId: `${row.term}/${row.subject}/${row.seq}`,
               json: row
             }))
           }).pipe(
-            Effect.mapError((cause) => new Lake.WriteError({ message: `BigQuery refused the rows.`, cause })),
+            Effect.mapError((cause) => Lake.WriteError.make({ message: `BigQuery refused the rows.`, cause })),
             Effect.flatMap((response) =>
-              (response.insertErrors ?? []).length > 0
+              response.insertErrors !== undefined && response.insertErrors.length > 0
                 ? Effect.fail(
-                    new Lake.WriteError({
-                      message: `BigQuery refused ${response.insertErrors!.length} of the rows.`,
+                    Lake.WriteError.make({
+                      message: `BigQuery refused ${response.insertErrors.length} of the rows.`,
                       cause: response.insertErrors
                     })
                   )
                 : Effect.void
             )
           )
+        })
       }
     })
   )
@@ -222,7 +229,8 @@ export const BigQuery = (options: {
     Effect.gen(function* () {
       const { dataset } = options
       const runQuery = yield* Query(dataset)
-      if (!globalThis.__ALCHEMY_RUNTIME__) {
+      const phantom = yield* RuntimeContext.phantom.pipe(Layer.build, Effect.scoped)
+      if (globalThis.__ALCHEMY_RUNTIME__ !== true) {
         const bind = yield* GCPBindings.Bind
         // The views are made, and the store's own writes land, in the dataset.
         yield* bind`Ontology.BigQuery(${dataset})`({
@@ -233,25 +241,24 @@ export const BigQuery = (options: {
       const datasetId = yield* dataset.datasetId
       return {
         dialect: "bigquery" as const,
-        schema: Effect.all([project, datasetId]).pipe(Effect.map(([p, d]) => `${p}.${d}`)),
+        schema: Effect.all([project, datasetId], { concurrency: 1 }).pipe(Effect.map(([p, d]) => `${p}.${d}`)),
         query: Effect.fn(function* (sql: string) {
           const response = yield* runQuery({ query: sql, timeoutMs: 120_000 }).pipe(
-            Effect.mapError(
-              (cause) =>
-                new StoreError({
-                  message: `BigQuery refused${"message" in cause && cause.message ? ` (${String(cause.message)})` : ""}: ${sql}`,
-                  cause
-                })
+            Effect.mapError((cause) =>
+              StoreError.make({
+                message: `BigQuery refused${"message" in cause && P.isNotNullish(cause.message) && Str.isNonEmpty(String(cause.message)) ? ` (${String(cause.message)})` : ""}: ${sql}`,
+                cause
+              })
             )
           )
           if (response.jobComplete !== true) {
-            return yield* new StoreError({
+            return yield* StoreError.make({
               message: `BigQuery did not answer in two minutes: ${sql}`
             })
           }
           return decodeRows(response.schema, response.rows)
           // A store's reads are asked where the store runs.
-        }, Effect.provide(RuntimeContext.phantom))
+        }, Effect.provideContext(phantom))
       }
     })
   )
@@ -285,70 +292,96 @@ export const BigQuery = (options: {
  * @peer @alchemy.run/gcp
  * @product Spanner
  */
-export const SpannerStore = <Name extends string>(
-  ontology: Ontology<Name, any>,
-  database: Database,
-  options: {
-    /**
-     * Make missing tables, columns, indexes and views on first use.
-     * @default true
-     */
-    readonly setup?: boolean
-  } = {}
-): Layer.Layer<StoreKey<Name>, NotCompilable, ExecuteSql | ExecuteDml | UpdateDdl> =>
-  Layer.effect(
-    ontology.Store,
-    Effect.gen(function* () {
-      const executeSql = yield* ExecuteSql(database)
-      const executeDml = yield* ExecuteDml(database)
-      const updateDdl = yield* UpdateDdl(database)
-      const compiled = compile(ontology, "spanner")
-      if (compiled.problems.length > 0) {
-        return yield* new NotCompilable({
-          message: `The ontology ${termOf(ontology).name} cannot be laid out in tables: ${compiled.problems.join("; ")}.`
-        })
-      }
-      const refused = (sql: string) => (cause: { readonly message?: unknown }) =>
-        new StoreError({
-          message: `Spanner refused${typeof cause.message === "string" && cause.message ? ` (${cause.message})` : ""}: ${sql}`,
-          cause
-        })
-      // Spanner changes its schema, writes and reads by three different calls.
-      const run = Effect.fn(function* (text: string) {
-        const sql = render(text, "spanner")
-        if (/^\s*(CREATE|DROP|ALTER)\b/i.test(sql)) {
-          yield* updateDdl([sql]).pipe(Effect.mapError(refused(sql)))
-          return []
+export const SpannerStore: {
+  (
+    database: Database,
+    options?: {
+      /**
+       * Make missing tables, columns, indexes and views on first use.
+       * @default true
+       */
+      readonly setup?: boolean
+    }
+  ): <Name extends string>(
+    ontology: Ontology<Name, any>
+  ) => Layer.Layer<StoreKey<Name>, NotCompilable, ExecuteSql | ExecuteDml | UpdateDdl>
+  <Name extends string>(
+    ontology: Ontology<Name, any>,
+    database: Database,
+    options?: {
+      /**
+       * Make missing tables, columns, indexes and views on first use.
+       * @default true
+       */
+      readonly setup?: boolean
+    }
+  ): Layer.Layer<StoreKey<Name>, NotCompilable, ExecuteSql | ExecuteDml | UpdateDdl>
+} = dual(
+  (args: IArguments) =>
+    args.length >= 3 ||
+    ((typeof args[0] === "object" || typeof args[0] === "function") && args[0] !== null && "Store" in args[0]),
+  <Name extends string>(
+    ontology: Ontology<Name, any>,
+    database: Database,
+    options: {
+      readonly setup?: boolean
+    } = {}
+  ): Layer.Layer<StoreKey<Name>, NotCompilable, ExecuteSql | ExecuteDml | UpdateDdl> =>
+    Layer.effect(
+      ontology.Store,
+      Effect.gen(function* () {
+        const executeSql = yield* ExecuteSql(database)
+        const executeDml = yield* ExecuteDml(database)
+        const updateDdl = yield* UpdateDdl(database)
+        const phantom = yield* RuntimeContext.phantom.pipe(Layer.build, Effect.scoped)
+        const compiled = compile(ontology, "spanner")
+        if (compiled.problems.length > 0) {
+          return yield* NotCompilable.make({
+            message: `The ontology ${termOf(ontology).name} cannot be laid out in tables: ${A.join(compiled.problems, "; ")}.`
+          })
         }
-        if (/^\s*(INSERT|UPDATE|DELETE)\b/i.test(sql)) {
-          yield* executeDml([sql]).pipe(Effect.mapError(refused(sql)))
-          return []
-        }
-        const result = yield* executeSql({ sql }).pipe(Effect.mapError(refused(sql)))
-        const fields = (result.metadata?.rowType?.fields ?? []).map((field) => field.name ?? "")
-        return (result.rows ?? []).map((row) =>
-          Object.fromEntries(fields.map((name, i) => [name, (row as ReadonlyArray<unknown>)[i] ?? null]))
-        )
-        // A store's statements run where the store does.
-      }, Effect.provide(RuntimeContext.phantom))
-      return yield* make(
-        compiled,
-        {
-          run,
-          // The one write of two statements gives the new value first.
-          transaction: (effect) => effect,
-          setup: (texts) => {
-            const statements = texts.map((text) => render(text, "spanner"))
-            return updateDdl(statements).pipe(
-              Effect.mapError(refused(statements.join("; "))),
-              Effect.provide(RuntimeContext.phantom)
-            )
+        const refused = (sql: string) => (cause: { readonly message?: unknown }) =>
+          StoreError.make({
+            message: `Spanner refused${typeof cause.message === "string" && Str.isNonEmpty(cause.message) ? ` (${cause.message})` : ""}: ${sql}`,
+            cause
+          })
+        // Spanner changes its schema, writes and reads by three different calls.
+        const run = Effect.fn(function* (text: string) {
+          const sql = render(text, "spanner")
+          if (/^\s*(CREATE|DROP|ALTER)\b/i.test(sql)) {
+            yield* updateDdl([sql]).pipe(Effect.mapError(refused(sql)))
+            return []
           }
-        },
-        options.setup ?? true
-      )
-    })
-  )
+          if (/^\s*(INSERT|UPDATE|DELETE)\b/i.test(sql)) {
+            yield* executeDml([sql]).pipe(Effect.mapError(refused(sql)))
+            return []
+          }
+          const result = yield* executeSql({ sql }).pipe(Effect.mapError(refused(sql)))
+          const fields = A.map(result.metadata?.rowType?.fields ?? [], (field) => field.name ?? "")
+          return A.map(result.rows ?? [], (row) =>
+            R.fromEntries(A.map(fields, (name, i) => [name, (row as ReadonlyArray<unknown>)[i] ?? null]))
+          )
+          // A store's statements run where the store does.
+        }, Effect.provideContext(phantom))
+        return yield* make(
+          compiled,
+          {
+            run,
+            // The one write of two statements gives the new value first.
+            transaction: (effect) => effect,
+            setup: (texts) => {
+              const statements = A.map(texts, (text) => render(text, "spanner"))
+              return updateDdl(statements).pipe(
+                Effect.mapError(refused(A.join(statements, "; "))),
+                Effect.provideContext(phantom)
+              )
+            }
+          },
+          options.setup ?? true
+        )
+      })
+    )
+)
 
 /**
  * An ontology as a business glossary of Dataplex Universal Catalog: one
@@ -382,15 +415,18 @@ export const Glossary = Effect.fn(function* (
   const { name, classes, properties } = termOf(ontology)
   const glossary = yield* DataplexGlossary(`${name}Glossary`, {
     displayName: name,
-    description: props.description,
-    location: props.location
+    ...(props.description === undefined ? {} : { description: props.description }),
+    ...(props.location === undefined ? {} : { location: props.location })
   })
   const terms: Record<string, GlossariesTerm> = {}
   for (const term of [...classes.values(), ...properties.values()]) {
     terms[term.name] = yield* GlossariesTerm(`${name}-${term.name}`, {
       glossary: glossary.name,
       displayName: term.name,
-      description: [term.annotations.description, describe(term)].filter((part) => part !== undefined).join("\n\n")
+      description: A.join(
+        A.filter([term.annotations.description, describe(term)], (part) => part !== undefined),
+        "\n\n"
+      )
     })
   }
   return { glossary, terms }

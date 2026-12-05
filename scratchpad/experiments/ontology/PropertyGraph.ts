@@ -1,3 +1,4 @@
+import * as A from "effect/Array"
 /**
  * An ontology's facts as a property graph, in any database that speaks
  * openCypher: a node per individual, an edge per pair of a property between
@@ -12,7 +13,10 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
+import * as Str from "effect/String"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
@@ -22,6 +26,7 @@ import { isDataProperty } from "./Expression.ts"
 import type { Store as OntologyStore } from "./Store.ts"
 import { NotListable, StoreError, ofTerms } from "./Store.ts"
 import type { Ontology, StoreKey } from "./Vocabulary.ts"
+import { $I } from "./internal/identity.ts"
 
 /** One row of a query's result: what its `RETURN` names, by name. */
 export type Row = Readonly<Record<string, unknown>>
@@ -38,7 +43,7 @@ export class Database extends Context.Service<
       parameters?: Readonly<Record<string, unknown>>
     ) => Effect.Effect<ReadonlyArray<Row>, StoreError>
   }
->()("alchemy/Ontology/PropertyGraph/Database") {}
+>()($I.id("Database")) {}
 
 /** The label every individual's node has: a node is found by it and its `id`. */
 export const Individual = "Individual"
@@ -46,7 +51,7 @@ export const Individual = "Individual"
 export const Literal = "Literal"
 
 /** A name as an openCypher identifier. */
-const named = (name: string): string => `\`${name.replaceAll("`", "")}\``
+const named = (name: string): string => `\`${Str.replaceAll("`", "")(name)}\``
 
 /** The node property that says an individual was declared to be of a class. */
 const declaredAs = (cls: string): string => named(`declared ${cls}`)
@@ -104,7 +109,7 @@ export const Store = <Name extends string>(
         isValue(value)
           ? Effect.succeed(value)
           : Effect.fail(
-              new StoreError({
+              StoreError.make({
                 message: `A graph keeps text, numbers and booleans: ${what} is none of them.`
               })
             )
@@ -121,16 +126,16 @@ export const Store = <Name extends string>(
         const individuals = new Map<string, Array<unknown>>()
         const add = <V>(map: Map<string, Array<V>>, key: string, value: V) => {
           const found = map.get(key)
-          if (found) found.push(value)
+          if (P.isNotUndefined(found)) found.push(value)
           else map.set(key, [value])
         }
         for (const edge of edges) {
           add(pairs, String(edge.property), [edge.subject, edge.literal === true ? edge.value : edge.individual])
         }
         for (const { id, said } of nodes) {
-          for (const [key, value] of Object.entries((said ?? {}) as Record<string, unknown>)) {
+          for (const [key, value] of R.toEntries((said ?? {}) as Record<string, unknown>)) {
             if (key === "id") continue
-            if (key.startsWith("declared ")) add(individuals, key.slice("declared ".length), id)
+            if (Str.startsWith("declared ")(key)) add(individuals, Str.slice("declared ".length)(key), id)
             else add(pairs, key, [id, value])
           }
         }
@@ -248,12 +253,12 @@ export const Neo4j = <E = never, R = never>(options: {
       const client = yield* HttpClient.HttpClient
       const given = Effect.isEffect(options.password) ? yield* options.password : options.password
       const password = given !== undefined && Redacted.isRedacted(given) ? Redacted.value(given) : given
-      const endpoint = `${options.url.replace(/\/+$/, "")}/db/${options.database ?? "neo4j"}/query/v2`
+      const endpoint = `${Str.replace(/\/+$/, "")(options.url)}/db/${options.database ?? "neo4j"}/query/v2`
       return {
         query: Effect.fn(function* (statement: string, parameters = {}) {
           const refused = (cause: unknown, detail?: string) =>
-            new StoreError({
-              message: `Neo4j refused${detail ? ` (${detail})` : ""}: ${statement}`,
+            StoreError.make({
+              message: `Neo4j refused${P.isNotUndefined(detail) ? ` (${detail})` : ""}: ${statement}`,
               cause
             })
           const request = HttpClientRequest.post(endpoint).pipe(
@@ -275,9 +280,9 @@ export const Neo4j = <E = never, R = never>(options: {
             readonly errors?: ReadonlyArray<{ readonly code: string; readonly message: string }>
           }
           const [error] = body.errors ?? []
-          if (error) return yield* refused(body, `${error.code}: ${error.message}`)
+          if (P.isNotUndefined(error)) return yield* refused(body, `${error.code}: ${error.message}`)
           const { fields = [], values = [] } = body.data ?? {}
-          return values.map((row) => Object.fromEntries(fields.map((field, i) => [field, row[i]])))
+          return A.map(values, (row) => R.fromEntries(A.map(fields, (field, i) => [field, row[i]])))
         })
       }
     })

@@ -9,10 +9,14 @@
  *
  * @module
  */
-import * as Data from "effect/Data"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
-import { SqlClient } from "effect/sql/SqlClient"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as SqlClient from "effect/sql/SqlClient"
 
 import type { Violation } from "./Evaluate.ts"
 import type { ClassExpression, ClassInput, NamedProperty, PropertyExpression } from "./Expression.ts"
@@ -25,13 +29,15 @@ import type { Ontology, StoreKey, Terms } from "./Vocabulary.ts"
 
 export type { Dialect } from "./SqlCompile.ts"
 
+const jsonString = S.fromJsonString(S.Unknown)
+
 /**
  * The ontology cannot be kept in this database: its client speaks a dialect
  * there is no compiler for, or two of its terms would share a table.
  */
-export class NotCompilable extends Data.TaggedError("NotCompilable")<{
-  readonly message: string
-}> {}
+export class NotCompilable extends S.TaggedError<NotCompilable, { readonly brand: unique symbol }>()("NotCompilable", {
+  message: S.String
+}) {}
 
 /**
  * The statements that make an ontology's tables, indexes and views, for a
@@ -45,8 +51,12 @@ export class NotCompilable extends Data.TaggedError("NotCompilable")<{
  * // CREATE OR REPLACE VIEW "overdrawn" AS SELECT …
  * ```
  */
-export const ddl = (ontology: Terms, dialect: Dialect): ReadonlyArray<string> =>
-  statements(compile(ontology, dialect)).map((statement) => render(statement, dialect))
+export const ddl: {
+  (dialect: Dialect): (ontology: Terms) => ReadonlyArray<string>
+  (ontology: Terms, dialect: Dialect): ReadonlyArray<string>
+} = dual(2, (ontology: Terms, dialect: Dialect): ReadonlyArray<string> =>
+  A.map(statements(compile(ontology, dialect)), (statement) => render(statement, dialect))
+)
 
 /**
  * The query that lists a class's individuals, as rows of one column, `id`.
@@ -57,10 +67,13 @@ export const ddl = (ontology: Terms, dialect: Dialect): ReadonlyArray<string> =>
  * OntologySql.select(BankOntology, Overdrawn, "postgres");
  * ```
  */
-export const select = (ontology: Terms, expression: ClassInput<any>, dialect: Dialect): string | undefined => {
+export const select: {
+  (expression: ClassInput<any>, dialect: Dialect): (ontology: Terms) => string | undefined
+  (ontology: Terms, expression: ClassInput<any>, dialect: Dialect): string | undefined
+} = dual(3, (ontology: Terms, expression: ClassInput<any>, dialect: Dialect): string | undefined => {
   const query = compile(ontology, dialect).members(toClass(expression))
   return query === undefined || query.problems.length > 0 ? undefined : render(query.sql, dialect)
-}
+})
 
 /** A value as it comes back from a column, as the value that was stated. */
 const decode = (value: unknown, type: ValueType): unknown => {
@@ -72,7 +85,7 @@ const decode = (value: unknown, type: ValueType): unknown => {
     case "boolean":
       return value === true || value === 1 || value === "1" || value === "t" || value === "true"
     case "json":
-      return typeof value === "string" ? JSON.parse(value) : value
+      return typeof value === "string" ? O.getOrElse(S.decodeOption(jsonString)(value), () => value) : value
     case "string":
       return value
   }
@@ -108,37 +121,58 @@ const decode = (value: unknown, type: ValueType): unknown => {
  * @layer
  * @provides Ontology.Store
  */
-export const Store = <Name extends string>(
-  ontology: Ontology<Name, any>,
-  options: {
+export const Store: {
+  (options?: {
     /**
      * Make missing tables, columns and views on first use.
      * @default true
      */
     readonly setup?: boolean
-  } = {}
-): Layer.Layer<StoreKey<Name>, NotCompilable, SqlClient> =>
-  Layer.effect(
-    ontology.Store,
-    Effect.gen(function* () {
-      const sql = yield* SqlClient
-      const dialect = dialectOf(sql)
-      if (dialect === undefined) {
-        return yield* new NotCompilable({
-          message: `The ontology ${termOf(ontology).name} has a compiler for Postgres, MySQL and SQLite, and the SqlClient speaks none of them.`
-        })
-      }
-      const compiled = compile(ontology, dialect)
-      if (compiled.problems.length > 0) {
-        return yield* new NotCompilable({
-          message: `The ontology ${termOf(ontology).name} cannot be laid out in tables: ${compiled.problems.join("; ")}.`
-        })
-      }
-      return yield* make(compiled, executorOf(sql, dialect), options.setup ?? true)
-    })
-  )
+  }): <Name extends string>(
+    ontology: Ontology<Name, any>
+  ) => Layer.Layer<StoreKey<Name>, NotCompilable, SqlClient.SqlClient>
+  <Name extends string>(
+    ontology: Ontology<Name, any>,
+    options?: {
+      /**
+       * Make missing tables, columns and views on first use.
+       * @default true
+       */
+      readonly setup?: boolean
+    }
+  ): Layer.Layer<StoreKey<Name>, NotCompilable, SqlClient.SqlClient>
+} = dual(
+  (args: IArguments) =>
+    args.length >= 2 ||
+    ((typeof args[0] === "object" || typeof args[0] === "function") && args[0] !== null && "Store" in args[0]),
+  <Name extends string>(
+    ontology: Ontology<Name, any>,
+    options: {
+      readonly setup?: boolean
+    } = {}
+  ): Layer.Layer<StoreKey<Name>, NotCompilable, SqlClient.SqlClient> =>
+    Layer.effect(
+      ontology.Store,
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient
+        const dialect = dialectOf(sql)
+        if (dialect === undefined) {
+          return yield* NotCompilable.make({
+            message: `The ontology ${termOf(ontology).name} has a compiler for Postgres, MySQL and SQLite, and the SqlClient speaks none of them.`
+          })
+        }
+        const compiled = compile(ontology, dialect)
+        if (compiled.problems.length > 0) {
+          return yield* NotCompilable.make({
+            message: `The ontology ${termOf(ontology).name} cannot be laid out in tables: ${A.join(compiled.problems, "; ")}.`
+          })
+        }
+        return yield* make(compiled, executorOf(sql, dialect), options.setup ?? true)
+      })
+    )
+)
 
-const failed = (message: string) => (cause: unknown) => new StoreError({ message, cause })
+const failed = (message: string) => (cause: unknown) => StoreError.make({ message, cause })
 const refusedTransaction = failed("The database refused a transaction.")
 
 type Row = Record<string, unknown>
@@ -162,7 +196,7 @@ export interface Keeping {
 }
 
 /** @internal */
-export const dialectOf = (sql: SqlClient): Dialect | undefined =>
+export const dialectOf = (sql: SqlClient.SqlClient): Dialect | undefined =>
   sql.onDialectOrElse({
     pg: (): Dialect | undefined => "postgres",
     mysql: (): Dialect | undefined => "mysql",
@@ -185,7 +219,10 @@ export interface Executor {
 }
 
 /** @internal */
-export const executorOf = (sql: SqlClient, dialect: Dialect): Executor => ({
+export const executorOf: {
+  (dialect: Dialect): (sql: SqlClient.SqlClient) => Executor
+  (sql: SqlClient.SqlClient, dialect: Dialect): Executor
+} = dual(2, (sql: SqlClient.SqlClient, dialect: Dialect): Executor => ({
   run: (text) => sql.unsafe<Row>(render(text, dialect)).pipe(Effect.mapError(failed(`The database refused: ${text}`))),
   transaction: (effect) =>
     // D1 has no transaction a client can hold open: its statements run one by one.
@@ -194,7 +231,7 @@ export const executorOf = (sql: SqlClient, dialect: Dialect): Executor => ({
       : sql
           .withTransaction(effect)
           .pipe(Effect.mapError((cause) => (cause._tag === "StoreError" ? cause : refusedTransaction(cause))))
-})
+}))
 
 /**
  * How a setup statement is written for the database at hand. Aurora DSQL
@@ -203,19 +240,25 @@ export const executorOf = (sql: SqlClient, dialect: Dialect): Executor => ({
  *
  * @internal
  */
-export const setupFor = (
-  dialect: Dialect,
-  run: (text: string) => Effect.Effect<ReadonlyArray<Row>, StoreError>
-): Effect.Effect<(statement: string) => string, StoreError> =>
+export const setupFor: {
+  (
+    run: (text: string) => Effect.Effect<ReadonlyArray<Row>, StoreError>
+  ): (dialect: Dialect) => Effect.Effect<(statement: string) => string, StoreError>
+  (
+    dialect: Dialect,
+    run: (text: string) => Effect.Effect<ReadonlyArray<Row>, StoreError>
+  ): Effect.Effect<(statement: string) => string, StoreError>
+} = dual(2, (dialect: Dialect, run: (text: string) => Effect.Effect<ReadonlyArray<Row>, StoreError>) =>
   dialect !== "postgres"
-    ? Effect.succeed((statement) => statement)
+    ? Effect.succeed((statement: string) => statement)
     : Effect.map(
         run(`SELECT 1 AS dsql FROM information_schema.tables WHERE table_schema = 'sys' AND table_name = 'jobs'`),
-        (rows) => (statement) =>
+        (rows) => (statement: string) =>
           rows.length === 0
             ? statement
-            : statement.replace(/^CREATE INDEX IF NOT EXISTS /, "CREATE INDEX ASYNC IF NOT EXISTS ")
+            : Str.replace(/^CREATE INDEX IF NOT EXISTS /, "CREATE INDEX ASYNC IF NOT EXISTS ")(statement)
       )
+)
 
 /** @internal */
 export const make = Effect.fn(function* (compiled: Compiled, sql: Executor, withSetup: boolean, keeping?: Keeping) {
@@ -225,7 +268,7 @@ export const make = Effect.fn(function* (compiled: Compiled, sql: Executor, with
   /** Run a query, unless SQL could not state part of it. */
   const ask = (query: Query) =>
     query.problems.length > 0
-      ? Effect.fail(new StoreError({ message: `SQL cannot state ${query.problems.join(", ")}.` }))
+      ? Effect.fail(StoreError.make({ message: `SQL cannot state ${A.join(query.problems, ", ")}.` }))
       : run(query.sql)
 
   // Tables, columns added since, and views: each statement is safe to run again.
@@ -235,9 +278,10 @@ export const make = Effect.fn(function* (compiled: Compiled, sql: Executor, with
       : keeping !== undefined
         ? Effect.flatMap(setupFor(dialect, run), (written) =>
             sql.setup !== undefined
-              ? sql.setup(keeping.setup.map(written))
+              ? sql.setup(A.map(keeping.setup, written))
               : Effect.forEach(keeping.setup, (statement) => run(written(statement)), {
-                  discard: true
+                  discard: true,
+                  concurrency: 1
                 })
           )
         : dialect === "spanner"
@@ -245,40 +289,42 @@ export const make = Effect.fn(function* (compiled: Compiled, sql: Executor, with
               // Spanner changes its schema as one operation: the tables, the columns
               // added since, then the indexes and views that read them.
               const all = statements(compiled)
-              const isTable = (statement: string) => statement.startsWith("CREATE TABLE")
+              const isTable = (statement: string) => Str.startsWith("CREATE TABLE")(statement)
               const batch = [
-                ...all.filter(isTable),
-                ...compiled.tables.flatMap((table) =>
-                  table.columns
-                    .filter((column) => column.name !== "_declared")
-                    .map(
+                ...A.filter(all, isTable),
+                ...A.flatMap(compiled.tables, (table) =>
+                  pipe(
+                    table.columns,
+                    A.filter((column) => column.name !== "_declared"),
+                    A.map(
                       (column) =>
                         `ALTER TABLE ${quoted(table.name)} ADD COLUMN IF NOT EXISTS ${quoted(column.name)} ${columnType(column.type, dialect)}`
                     )
+                  )
                 ),
-                ...all.filter((statement) => !isTable(statement))
+                ...A.filter(all, (statement) => !isTable(statement))
               ]
-              return sql.setup !== undefined ? sql.setup(batch) : Effect.forEach(batch, run, { discard: true })
+              return sql.setup !== undefined
+                ? sql.setup(batch)
+                : Effect.forEach(batch, run, { discard: true, concurrency: 1 })
             })
           : Effect.gen(function* () {
               const written = yield* setupFor(dialect, run)
               for (const statement of statements(compiled)) yield* run(written(statement))
               for (const table of compiled.tables) {
-                const named = `'${table.name.replaceAll("'", "''")}'`
-                const present =
-                  dialect === "sqlite"
-                    ? new Set(
-                        (yield* run(`SELECT name FROM pragma_table_info(${named})`)).map((row) => String(row.name))
-                      )
-                    : dialect === "mysql"
-                      ? new Set(
-                          (yield* run(
-                            `SELECT column_name AS name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ${named}`
-                          )).map((row) => String(row.name))
-                        )
-                      : undefined
+                const named = `'${Str.replaceAll("'", "''")(table.name)}'`
+                let present: Set<string> | undefined
+                if (dialect === "sqlite") {
+                  const rows = yield* run(`SELECT name FROM pragma_table_info(${named})`)
+                  present = new Set(A.map(rows, (row) => String(row.name)))
+                } else if (dialect === "mysql") {
+                  const rows = yield* run(
+                    `SELECT column_name AS name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ${named}`
+                  )
+                  present = new Set(A.map(rows, (row) => String(row.name)))
+                }
                 for (const column of table.columns) {
-                  if (column.name === "_declared" || present?.has(column.name)) continue
+                  if (column.name === "_declared" || (present !== undefined && present.has(column.name))) continue
                   const indexed = table.indexed.includes(column.name)
                   yield* run(
                     `ALTER TABLE ${quoted(table.name)} ADD COLUMN ${dialect === "postgres" ? "IF NOT EXISTS " : ""}${quoted(column.name)} ${columnType(column.type, dialect, indexed)}`
@@ -299,7 +345,7 @@ export const make = Effect.fn(function* (compiled: Compiled, sql: Executor, with
     Effect.suspend(() => {
       const made = compiled.literal(value, type)
       return made.problems.length > 0
-        ? Effect.fail(new StoreError({ message: `SQL cannot keep ${made.problems.join(", ")}.` }))
+        ? Effect.fail(StoreError.make({ message: `SQL cannot keep ${A.join(made.problems, ", ")}.` }))
         : Effect.succeed(made.sql)
     })
 
@@ -361,7 +407,7 @@ export const make = Effect.fn(function* (compiled: Compiled, sql: Executor, with
     Effect.fn(function* (cls: Parameters<OntologyStore["declare"]>[0], individual: unknown) {
       const where = compiled.declaredIn(cls)
       if (where === undefined) {
-        return yield* new StoreError({
+        return yield* StoreError.make({
           message: `${cls.name} is computed from an expression: nothing can be said to be of it.`
         })
       }
@@ -386,7 +432,8 @@ export const make = Effect.fn(function* (compiled: Compiled, sql: Executor, with
     const query = compiled.members(expression)
     if (query === undefined) return yield* NotListable.make({})
     const type = compiled.typeOf(expression)
-    return (yield* ask(query)).map((row) => decode(row.id, type))
+    const rows = yield* ask(query)
+    return A.map(rows, (row) => decode(row.id, type))
   })
 
   const pairsWhere = Effect.fn(function* (property: PropertyExpression, column: "subject" | "value", is: unknown) {
@@ -400,7 +447,7 @@ export const make = Effect.fn(function* (compiled: Compiled, sql: Executor, with
       sql: `SELECT DISTINCT q.${other} AS found FROM (${pairs.sql}) q WHERE q.${column} = ${yield* literal(is, types[column])}`,
       problems: pairs.problems
     })
-    return rows.map((row) => decode(row.found, types[other]))
+    return A.map(rows, (row) => decode(row.found, types[other]))
   })
 
   const violations = Effect.gen(function* () {
@@ -416,7 +463,7 @@ export const make = Effect.fn(function* (compiled: Compiled, sql: Executor, with
           sql: `SELECT v.id AS id FROM (${listed.sql}) v WHERE ${holds ? "" : "NOT "}(${condition.sql})`,
           problems: [...listed.problems, ...condition.problems]
         })
-        return rows.map((row) => decode(row.id, type))
+        return A.map(rows, (row) => decode(row.id, type))
       })
       for (const required of cls.subClassOf) {
         for (const individual of yield* breaking(required, false)) {
@@ -440,7 +487,7 @@ export const make = Effect.fn(function* (compiled: Compiled, sql: Executor, with
           sql: `SELECT v.subject AS subject, v.value AS value FROM (${pairs.sql}) v ${rest}`,
           problems: pairs.problems
         })
-        return rows.map((row) => [decode(row.subject, types.subject), decode(row.value, types.value)] as const)
+        return A.map(rows, (row) => [decode(row.subject, types.subject), decode(row.value, types.value)] as const)
       })
       const said = (rule: Violation["rule"], individual: unknown, detail: ReadonlyArray<unknown>) =>
         found.push({ term: property.name, rule, individual, detail })
@@ -448,16 +495,19 @@ export const make = Effect.fn(function* (compiled: Compiled, sql: Executor, with
       if (range._tag === "Datatype") {
         const condition = compiled.condition(range, "v.value")
         // A check SQL cannot state is made here, on every pair.
-        const breaking =
-          condition.problems.length === 0
-            ? yield* rowsOf(`WHERE NOT (${condition.sql})`)
-            : (yield* rowsOf("")).filter(([, value]) => !satisfies(range.schema, value))
+        let breaking: ReadonlyArray<readonly [unknown, unknown]>
+        if (condition.problems.length === 0) {
+          breaking = yield* rowsOf(`WHERE NOT (${condition.sql})`)
+        } else {
+          const allRows = yield* rowsOf("")
+          breaking = A.filter(allRows, ([, value]) => !satisfies(range.schema, value))
+        }
         for (const [subject, value] of breaking) said("Range", subject, [value])
       }
       const grouped = (rows: ReadonlyArray<readonly [unknown, unknown]>, by: 0 | 1) => {
         const groups = new Map<string, { key: unknown; rest: Array<unknown> }>()
         for (const row of rows) {
-          const key = JSON.stringify(row[by])
+          const key = O.getOrElse(S.encodeUnknownOption(jsonString)(row[by]), () => "undefined")
           const group = groups.get(key) ?? { key: row[by], rest: [] }
           group.rest.push(row[by === 0 ? 1 : 0])
           groups.set(key, group)

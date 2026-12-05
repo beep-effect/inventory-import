@@ -1,3 +1,4 @@
+import * as A from "effect/Array"
 /**
  * An ontology in DataHub: its classes and properties are the terms of a
  * business glossary there.
@@ -8,24 +9,34 @@
  *
  * @module
  */
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import { termOf } from "./Expression.ts"
 import { describe } from "./Manchester.ts"
 import type { Terms } from "./Vocabulary.ts"
+import { $I } from "./internal/identity.ts"
+
+const jsonString = S.fromJsonString(S.Unknown)
 
 /** DataHub could not be reached, or refused a call. */
-export class DataHubError extends Data.TaggedError("DataHubError")<{
-  readonly message: string
-  readonly cause?: unknown
-}> {}
+export class DataHubError extends S.TaggedError<DataHubError, { readonly brand: unique symbol }>($I.id("DataHubError"))(
+  "DataHubError",
+  {
+    message: S.String,
+    cause: S.Defect()
+  }
+) {}
 
 /** A name as part of a DataHub urn: letters, digits, and what joins them. */
-const urnPart = (name: string): string => name.replaceAll(/[^A-Za-z0-9_.-]/g, "_")
+const urnPart = (name: string): string => Str.replaceAll(/[^A-Za-z0-9_.-]/g, "_")(name)
 
 /**
  * Publish an ontology to DataHub's business glossary: a term group named
@@ -63,14 +74,14 @@ export const publish = Effect.fn(function* (
 ) {
   const client = yield* HttpClient.HttpClient
   const { name, namespace, classes, properties } = termOf(ontology)
-  const base = options.url.replace(/\/+$/, "")
+  const base = Str.replace(/\/+$/, "")(options.url)
   const token =
     options.token !== undefined && Redacted.isRedacted(options.token) ? Redacted.value(options.token) : options.token
 
   const call = Effect.fn(function* (what: string, request: HttpClientRequest.HttpClientRequest) {
     const refused = (cause: unknown, detail?: string) =>
-      new DataHubError({
-        message: `DataHub refused to ${what}${detail ? `: ${detail}` : "."}`,
+      DataHubError.make({
+        message: `DataHub refused to ${what}${P.isNotNullish(detail) ? `: ${detail}` : "."}`,
         cause
       })
     const response = yield* client
@@ -78,7 +89,7 @@ export const publish = Effect.fn(function* (
       .pipe(Effect.mapError((cause) => refused(cause)))
     const text = yield* response.text.pipe(Effect.mapError((cause) => refused(cause)))
     if (response.status < 200 || response.status >= 300) {
-      return yield* refused(text, `status ${response.status}: ${text.slice(0, 500)}`)
+      return yield* refused(text, `status ${response.status}: ${Str.slice(0, 500)(text)}`)
     }
     return text
   })
@@ -87,8 +98,13 @@ export const publish = Effect.fn(function* (
   const urnOf = (term: string) => `urn:li:glossaryTerm:${urnPart(name)}.${urnPart(term)}`
 
   /** Write one aspect of one entity. */
-  const write = (entityType: string, urn: string, aspectName: string, aspect: unknown) =>
-    call(
+  const write = Effect.fn(function* (entityType: string, urn: string, aspectName: string, aspect: unknown) {
+    const value = yield* S.encodeUnknownEffect(jsonString)(aspect).pipe(
+      Effect.mapError((cause) =>
+        DataHubError.make({ message: `DataHub could not encode ${aspectName} for ${urn}.`, cause })
+      )
+    )
+    return yield* call(
       `write ${urn}`,
       HttpClientRequest.post(`${base}/aspects`).pipe(
         HttpClientRequest.setUrlParams({ action: "ingestProposal" }),
@@ -99,13 +115,14 @@ export const publish = Effect.fn(function* (
             entityUrn: urn,
             changeType: "UPSERT",
             aspectName,
-            aspect: { contentType: "application/json", value: JSON.stringify(aspect) }
+            aspect: { contentType: "application/json", value }
           },
           // The term is there to read when the call returns.
           async: "false"
         })
       )
     )
+  })
 
   yield* write("glossaryNode", group, "glossaryNodeInfo", {
     name,
@@ -118,7 +135,10 @@ export const publish = Effect.fn(function* (
     terms[term.name] = urn
     yield* write("glossaryTerm", urn, "glossaryTermInfo", {
       name: term.name,
-      definition: [term.annotations.description, describe(term)].filter((part) => part !== undefined).join("\n\n"),
+      definition: A.join(
+        A.filter([term.annotations.description, describe(term)], (part) => part !== undefined),
+        "\n\n"
+      ),
       termSource: "INTERNAL",
       sourceRef: "alchemy",
       sourceUrl: `${namespace}${term.name}`,
@@ -134,15 +154,18 @@ export const publish = Effect.fn(function* (
       HttpClientRequest.setUrlParams({ count: "1000", aspects: "glossaryTermKey" })
     )
   )
-  const known = yield* Effect.try({
-    try: () =>
-      ((JSON.parse(listed) as { readonly entities?: ReadonlyArray<{ readonly urn: string }> }).entities ?? []).map(
-        (entity) => entity.urn
-      ),
-    catch: (cause) => new DataHubError({ message: "DataHub listed its terms as what is not JSON.", cause })
-  })
-  const wanted = new Set(Object.values(terms))
-  const removed = known.filter((urn) => urn.startsWith(prefix) && !wanted.has(urn))
+  const known = yield* S.decodeEffect(jsonString)(listed).pipe(
+    Effect.mapBoth({
+      onFailure: (cause) => DataHubError.make({ message: "DataHub listed its terms as what is not JSON.", cause }),
+      onSuccess: (parsed) =>
+        pipe(
+          (parsed as { readonly entities?: ReadonlyArray<{ readonly urn: string }> }).entities ?? [],
+          A.map((entity) => entity.urn)
+        )
+    })
+  )
+  const wanted = new Set(R.values(terms))
+  const removed = A.filter(known, (urn) => Str.startsWith(prefix)(urn) && !wanted.has(urn))
   for (const urn of removed) {
     yield* call(
       `delete ${urn}`,
