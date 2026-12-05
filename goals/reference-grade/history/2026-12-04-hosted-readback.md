@@ -346,7 +346,8 @@ shows the draft closed unmerged at 01:34:58 UTC on December 5.
 [Draft #1151](https://github.com/beep-effect/inventory-import/pull/1151) puts the recovery instruction first in
 the fallback diagnostic. It also checks the captured item-row fixture against the decoded row type so TypeScript
 can name a missing field. [Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47462652318)
-is pending at `023f98914`. The draft stays held until [#1148](https://github.com/beep-effect/inventory-import/pull/1148)
+passed at `023f98914`, including the required build and test aggregate. The draft stays held until
+[#1148](https://github.com/beep-effect/inventory-import/pull/1148)
 lands and the audit fixture can receive its recovery message.
 
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
