@@ -22,9 +22,9 @@ import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
 import type { Presence } from "../core/Property/Property.model.ts"
 import { PropertyDefinition } from "../core/Property/Property.model.ts"
 import type { DecodedValue } from "../core/Value/Value.behavior.ts"
-import { classify, heldRepresentation, symbolKey } from "./Classify.rules.ts"
+import type { HeldField } from "./Classify.rules.ts"
+import { classify, symbolKey } from "./Classify.rules.ts"
 import type { Derived as DerivedProperties } from "./Derived.ts"
-import type { HeldRepresentation } from "./HeldRepresentation.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import type { DerivedProperty } from "./TableDefinition.ts"
 import { UntypedField } from "./UntypedField.schema.ts"
@@ -157,7 +157,7 @@ export interface Spec<Properties extends { readonly [name: string]: PropertySpec
 }
 
 // One field of a row: its name decoded as a property's, then its type classified; its words read from its key.
-type ClassifiedField = readonly [PropertyApiName, PropertyDefinition, HeldRepresentation]
+type ClassifiedField = readonly [PropertyApiName, PropertyDefinition, HeldField]
 
 const field = (
   name: string,
@@ -178,7 +178,7 @@ const field = (
           presence: SchemaAST.isOptional(signature.type) ? "Optional" : classified.presence,
           options: classified.options
         })
-        return [apiName, definition, heldRepresentation(signature.type)] as const
+        return [apiName, definition, signature.type] as const
       })
   })
 
@@ -239,14 +239,14 @@ export class Metadata<Row> {
   /** The computations applied to the table's rows, in the order they were added. */
   readonly derived: ReadonlyArray<DerivedProperty>
   /** The decoded representation of fields whose held shape is declared. */
-  readonly held: Readonly<Record<PropertyApiName, HeldRepresentation>>
+  readonly held: Readonly<Record<PropertyApiName, HeldField>>
   private constructor(
     objectType: ObjectType,
     properties: { readonly [K in ColumnName<Row>]: Property<Row, K> },
     ordered: ReadonlyArray<PropertyReader<Row, unknown>>,
     valueTypes: ValueTypes,
     derived: ReadonlyArray<DerivedProperty>,
-    held: Readonly<Record<PropertyApiName, HeldRepresentation>>
+    held: Readonly<Record<PropertyApiName, HeldField>>
   ) {
     this.objectType = objectType
     this.properties = properties
@@ -270,7 +270,7 @@ export class Metadata<Row> {
     objectType: ObjectType,
     valueTypes: ValueTypes,
     derived: ReadonlyArray<DerivedProperty> = [],
-    held: Readonly<Record<PropertyApiName, HeldRepresentation>> = {}
+    held: Readonly<Record<PropertyApiName, HeldField>> = {}
   ): Metadata<Row> {
     const read = readingOf(valueTypes)
     const ordered = A.map(R.toEntries(objectType.properties), ([name, definition]): PropertyReader<Row, unknown> => {
@@ -386,7 +386,7 @@ export class Metadata<Row> {
       A.appendAll(metadata.derived, derived.entries),
       {
         ...metadata.held,
-        ...R.map(added, (property): HeldRepresentation => property.presence === "Required" ? "Plain" : "Option")
+        ...R.map(added, (property): HeldField => property.presence === "Required" ? "Plain" : "Option")
       }
     )
   }

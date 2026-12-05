@@ -28,8 +28,8 @@ import type { DecodedValue } from "../core/Value/Value.behavior.ts"
 import { isValue } from "../core/Value/Value.behavior.ts"
 import type { FormatRefusedReason } from "../core/ValueFormat/ValueFormat.behavior.ts"
 import type { ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
-import { classify, classifyStructFields, heldRepresentation } from "./Classify.rules.ts"
-import type { HeldRepresentation } from "./HeldRepresentation.ts"
+import type { HeldField } from "./Classify.rules.ts"
+import { classify, classifyStructFields } from "./Classify.rules.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import { CellProblem } from "./NamedCell.ts"
 import type { NamedCell } from "./NamedCell.ts"
@@ -248,7 +248,7 @@ export interface CellRead {
   readonly field: PropertyApiName
   readonly type: PropertyType
   readonly presence: Presence
-  readonly held: HeldRepresentation
+  readonly held: HeldField
 }
 
 /**
@@ -402,8 +402,8 @@ const register = (
               type: dataType,
               presence,
               held: O.match(A.findFirst(cell.reads.propertySignatures, (signature) => signature.name === apiName), {
-                onNone: (): HeldRepresentation => "Unknown",
-                onSome: ({ type }) => heldRepresentation(type)
+                onNone: (): HeldField => "Unknown",
+                onSome: ({ type }) => type
               })
             })),
             (drawn, property, row) =>

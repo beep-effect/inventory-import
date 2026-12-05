@@ -174,6 +174,57 @@ describe("a definition held against its row and kit", () => {
       ])
   })
 
+  it("checks the decoded representation through struct siblings and arrays of structs", () => {
+    const WithOption = S.Struct({ flag: S.OptionFromOptionalKey(S.Boolean) })
+    const WithNull = S.Struct({ flag: S.NullOr(S.Boolean) })
+    const OptionalRow = S.Struct({
+      id: S.String,
+      name: S.String,
+      settings: WithOption,
+      history: S.Array(WithOption)
+    })
+    const NullableRow = S.Struct({
+      id: S.String,
+      name: S.String,
+      settings: WithNull,
+      history: S.Array(WithNull)
+    })
+    const flagWord = (flag: O.Option<boolean>) =>
+      O.match(flag, { onNone: () => "missing", onSome: (yes) => yes ? "yes" : "no" })
+    const kit = Kit.withCells(everyTypeKit, {
+      SettingsFlag: NamedCell.reading({ settings: WithOption }, S.String, ({ fields }) => flagWord(fields.settings.flag)),
+      HistoryFlags: NamedCell.reading({ history: S.Array(WithOption) }, S.String, ({ fields }) =>
+        A.join(A.map(fields.history, ({ flag }) => flagWord(flag)), ", ")
+      )
+    })
+    const pick = { primaryKey: "id", titleProperty: "name" } as const
+    const optionMetadata = Result.getOrThrow(Metadata.fromSchema(OptionalRow, kit.valueTypes, pick))
+    const nullableMetadata = Result.getOrThrow(Metadata.fromSchema(NullableRow, kit.valueTypes, pick))
+    const input = {
+      objectType: "Row",
+      columns: [
+        { property: "id", drawing: { _tag: "Cell", name: "SettingsFlag" } },
+        { property: "name", drawing: { _tag: "Cell", name: "HistoryFlags" } }
+      ]
+    }
+    const proof = Result.getOrThrow(decodeDefinition(input, optionMetadata, kit))
+    const table = Result.getOrThrow(Table.fromDefinition(optionMetadata, kit, proof))
+    const row = OptionalRow.make({
+      id: "a", name: "a", settings: { flag: O.some(true) },
+      history: [{ flag: O.none() }, { flag: O.some(false) }]
+    })
+    expect(A.map(table.columns, (column) => {
+      const drawn = column.draw(row)
+      return drawn._tag === "Shown" ? ReactDOMServer.renderToStaticMarkup(drawn.element) : drawn._tag
+    })).toEqual(["yes", "missing, no"])
+    expect(decodeDefinition(input, nullableMetadata, kit).pipe(Result.flip, Result.getOrThrow)).toMatchObject([
+      { _tag: "CellReadIncompatible", column: "id", field: "settings", path: ["flag"],
+        expectedHeld: "Option", actualHeld: "Nullable" },
+      { _tag: "CellReadIncompatible", column: "name", field: "history", path: ["[]", "flag"],
+        expectedHeld: "Option", actualHeld: "Nullable" }
+    ])
+  })
+
   it("checks the opening and removals against each property's actual policy", () => {
     expect(readProblems(every([
       { property: "name", opening: { filterKind: "Date" } },

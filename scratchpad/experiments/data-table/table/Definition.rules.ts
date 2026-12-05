@@ -18,7 +18,8 @@ import { orderable } from "../core/Ordering/Ordering.policy.ts"
 import type { PropertyDefinition } from "../core/Property/Property.model.ts"
 import { PropertyType } from "../core/Property/Property.model.ts"
 import { checkFormat, checkFormatSibling } from "../core/ValueFormat/index.ts"
-import type { HeldRepresentation } from "./HeldRepresentation.ts"
+import type { HeldField } from "./Classify.rules.ts"
+import { heldMismatch, heldRepresentation } from "./Classify.rules.ts"
 import type { CellEntry, Kit } from "./Kit.ts"
 import { conditionKindOf } from "./QueryEdit.rules.ts"
 import { inheritedOffers } from "./Resolve.ts"
@@ -34,7 +35,7 @@ import { ColumnDrawing, DefinitionNote, DefinitionProblem, TableDefinition } fro
 export interface RowFacts {
   readonly objectType: ObjectType
   readonly derived: ReadonlyArray<DerivedProperty>
-  readonly held: Readonly<Record<PropertyApiName, HeldRepresentation>>
+  readonly held: Readonly<Record<PropertyApiName, HeldField>>
 }
 
 /** A definition checked against a specific row and kit, with the notes that do not refuse it. */
@@ -77,12 +78,6 @@ const derivedProblems = (definition: TableDefinition, row: RowFacts): Problems =
   })
 }
 
-const acceptsHeld = (expected: HeldRepresentation, actual: HeldRepresentation): boolean =>
-  expected !== "Unknown" &&
-  (expected === actual ||
-    (actual === "Plain" && expected !== "Option") ||
-    (expected === "Nullish" && (actual === "Nullable" || actual === "Undefinable")))
-
 const cellProblems = (
   column: PropertyApiName,
   type: PropertyType,
@@ -92,18 +87,18 @@ const cellProblems = (
   ...(samePropertyType(type, entry.type)
     ? []
     : [problem.CellForAnotherType.make({ column, cell: entry.name, registered: entry.type, property: type })]),
-  ...A.flatMap(entry.reads, ({ field, type: expected, presence: expectedPresence, held: expectedHeld }) =>
+  ...A.flatMap(entry.reads, ({ field, type: expected, presence: expectedPresence, held: wanted }) =>
     O.match(R.get(row.objectType.properties, field), {
       onNone: (): Problems => [problem.CellReadsMissing.make({ column, cell: entry.name, field })],
       onSome: ({ dataType: actual, presence: actualPresence }): Problems => {
-        const actualHeld = O.getOrElse(R.get(row.held, field), (): HeldRepresentation => "Unknown")
-        return samePropertyType(actual, expected) &&
-          (actualPresence !== "Optional" || expectedPresence === "Optional") &&
-          acceptsHeld(expectedHeld, actualHeld)
-          ? []
-          : [problem.CellReadIncompatible.make({
-              column, cell: entry.name, field, expected, actual, expectedPresence, actualPresence, expectedHeld, actualHeld
-            })]
+        const found = O.getOrElse(R.get(row.held, field), (): HeldField => "Unknown")
+        const mismatch = samePropertyType(actual, expected) &&
+          (actualPresence !== "Optional" || expectedPresence === "Optional")
+          ? heldMismatch(wanted, found, expected, [])
+          : O.some({ expectedHeld: heldRepresentation(wanted), actualHeld: heldRepresentation(found), path: [] })
+        return A.map(O.toArray(mismatch), (held) => problem.CellReadIncompatible.make({
+          column, cell: entry.name, field, expected, actual, expectedPresence, actualPresence, ...held
+        }))
       }
     })
   )

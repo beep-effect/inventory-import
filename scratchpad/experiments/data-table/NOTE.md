@@ -1880,3 +1880,19 @@ fields, and compile-time refusals for wrong placement and misspelled column name
 `bun run beep scratch test data-table` passed all 951 tests in 70 files with one worker. `bun run beep scratch check`
 reported no data-table diagnostics. The full check exited 1 on the existing scratchpad configuration differences
 and diagnostics in documentation-site and ts-morph-probe.
+
+### Step 4 follow-up, nested sibling representations
+
+The final source review found that a named cell could accept a sibling struct whose inner flag was nullable when its
+read expected an Effect Option. The two fields had equal table property types and a plain outer representation. The
+guard would then refuse the row during drawing. The check now retains the decoded AST and follows struct fields and
+list elements. A refusal names the sibling and its nested path. Composite shapes that cannot be inspected are refused
+unless the row and registration share the decoded AST. Individual value refinements still belong to the draw guard.
+
+The regression materializes a checked table and renders its Option-backed struct and list siblings, including an
+absent flag in a list element. The equivalent null-backed row is refused at the inner flag and at the inner flag
+of a list element.
+
+`bun run beep scratch test data-table` passed all 952 tests in 70 files with one worker. `bun run beep scratch check`
+reported no data-table diagnostics and exited 1 on the existing scratchpad configuration differences and
+diagnostics in other experiments.

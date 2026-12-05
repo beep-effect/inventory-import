@@ -639,6 +639,8 @@ export const DefinitionProblem = S.TaggedUnion({
     actual: PropertyType.pipe(S.annotateKey({ description: "The type the row has." })),
     expectedPresence: Presence.pipe(S.annotateKey({ description: "Whether the cell requires the field." })),
     actualPresence: Presence.pipe(S.annotateKey({ description: "Whether the row requires the field." })),
+    path: S.Array(S.String.annotateKey({ description: "A field name or list element marker." }))
+      .pipe(S.annotateKey({ description: "The path inside the read field where the mismatch occurs." })),
     expectedHeld: HeldRepresentation.pipe(S.annotateKey({ description: "How the cell expects the field to be held." })),
     actualHeld: HeldRepresentation.pipe(S.annotateKey({ description: "How the row holds the field, when known." }))
   },
@@ -893,6 +895,7 @@ export declare namespace DefinitionProblem {
       readonly actual: PropertyType.Encoded
       readonly expectedPresence: Presence.Encoded
       readonly actualPresence: Presence.Encoded
+      readonly path: ReadonlyArray<string>
       readonly expectedHeld: HeldRepresentation.Encoded
       readonly actualHeld: HeldRepresentation.Encoded
     }
