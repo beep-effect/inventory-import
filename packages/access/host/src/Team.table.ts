@@ -11,23 +11,14 @@ import { date } from "@beep/d1/DrizzleColumn"
 
 import { organization } from "./Organization.table.ts"
 import { authChecks } from "./internal/authChecks.ts"
+import { teamColumns } from "./internal/groupColumns.ts"
 
 /**
  * `team`: one named group in an organization.
  *
  * @category models
  */
-export const team = sqliteTable(
-  "team",
-  {
-    id: text("id").primaryKey(),
-    name: text("name").notNull(),
-    memberCount: integer("memberCount").notNull().default(0),
-    organizationId: text("organizationId")
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    createdAt: date("createdAt").notNull(),
-    updatedAt: date("updatedAt")
-  },
-  (t) => [...authChecks({ table: "team", columns: t }), index("team_organizationId_idx").on(t.organizationId)]
-)
+export const team = sqliteTable("team", teamColumns(text, integer, date, organization), (t) => [
+  ...authChecks({ table: "team", columns: t }),
+  index("team_organizationId_idx").on(t.organizationId)
+])

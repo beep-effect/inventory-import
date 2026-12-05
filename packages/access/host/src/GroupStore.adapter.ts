@@ -107,6 +107,10 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
         Effect.flatMap((fact) => batch([note({ line: input.line, fact })])),
         writeRefused("GroupStore.activity")
       )
+    const teamWhere = (id: TeamId, organization: OrganizationId) =>
+      and(eq(team.id, id), eq(team.organizationId, organization))
+    const TeamNamed = S.Struct({ id: TeamId, organization: OrganizationId, name: DisplayName, at: S.DateTimeUtc })
+    const TeamKey = S.Array(S.Struct({ id: TeamId }))
 
     const teamLines = SqlSchema.findAll({
       Request: OrganizationId,
@@ -151,10 +155,19 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
         }),
         readRefused("GroupStore.listTeams")
       )
+    const teamNow = (organization: OrganizationId, id: TeamId) =>
+      listTeams(organization).pipe(
+        Effect.flatMap((found) =>
+          Effect.fromOption(
+            A.findFirst(found, (one) => one.id === id),
+            () => missing("That team is not in this organization.")
+          )
+        )
+      )
 
     const insertTeam = yield* Drizzle.statement({
-      Request: S.Struct({ id: TeamId, organization: OrganizationId, name: DisplayName, at: S.DateTimeUtc }),
-      Result: S.Array(S.Struct({ id: TeamId })),
+      Request: TeamNamed,
+      Result: TeamKey,
       build: ({ request: r, db }) =>
         db
           .insert(team)
@@ -176,13 +189,13 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
     })
 
     const rename = yield* Drizzle.statement({
-      Request: S.Struct({ id: TeamId, organization: OrganizationId, name: DisplayName, at: S.DateTimeUtc }),
-      Result: S.Array(S.Struct({ id: TeamId })),
+      Request: TeamNamed,
+      Result: TeamKey,
       build: ({ request: r, db }) =>
         db
           .update(team)
           .set({ name: r.name, updatedAt: DateTime.formatIso(r.at) })
-          .where(and(eq(team.id, r.id), eq(team.organizationId, r.organization)))
+          .where(teamWhere(r.id, r.organization))
           .returning({ id: team.id })
     })
 
@@ -191,24 +204,13 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
       const [rows] = yield* batch([rename({ ...input, at })]).pipe(writeRefused("GroupStore.renameTeam"))
       if (rows.length === 0) return yield* missing("That team is not in this organization.")
       yield* record(input)
-      return yield* listTeams(input.organization).pipe(
-        Effect.flatMap((teams) =>
-          Effect.fromOption(
-            A.findFirst(teams, (one) => one.id === input.id),
-            () => missing("That team is not in this organization.")
-          )
-        )
-      )
+      return yield* teamNow(input.organization, input.id)
     })
 
     const removeTeam = yield* Drizzle.statement({
       Request: S.Struct({ id: TeamId, organization: OrganizationId }),
       Result: S.Array(S.Struct({ id: TeamId })),
-      build: ({ request: r, db }) =>
-        db
-          .delete(team)
-          .where(and(eq(team.id, r.id), eq(team.organizationId, r.organization)))
-          .returning({ id: team.id })
+      build: ({ request: r, db }) => db.delete(team).where(teamWhere(r.id, r.organization)).returning({ id: team.id })
     })
 
     const deleteTeam: GroupStoreShape["deleteTeam"] = Effect.fn("GroupStore.deleteTeam")(function* (input) {
@@ -274,14 +276,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
         })
       ]).pipe(writeRefused("GroupStore.addMember"))
       yield* record(input)
-      return yield* listTeams(input.organization).pipe(
-        Effect.flatMap((teams) =>
-          Effect.fromOption(
-            A.findFirst(teams, (one) => one.id === input.id),
-            () => missing("That team is not in this organization.")
-          )
-        )
-      )
+      return yield* teamNow(input.organization, input.id)
     })
 
     const deleteMember = yield* Drizzle.statement({
@@ -304,14 +299,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
         )
         yield* record(input)
       }
-      return yield* listTeams(input.organization).pipe(
-        Effect.flatMap((teams) =>
-          Effect.fromOption(
-            A.findFirst(teams, (one) => one.id === input.id),
-            () => missing("That team is not in this organization.")
-          )
-        )
-      )
+      return yield* teamNow(input.organization, input.id)
     })
 
     const roleLines = SqlSchema.findAll({

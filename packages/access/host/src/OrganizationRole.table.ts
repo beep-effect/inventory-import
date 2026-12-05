@@ -13,6 +13,7 @@ import { date } from "@beep/d1/DrizzleColumn"
 
 import { organization } from "./Organization.table.ts"
 import { authChecks } from "./internal/authChecks.ts"
+import { organizationRoleColumns } from "./internal/groupColumns.ts"
 
 /**
  * `organizationRole`: one admin-defined role.
@@ -21,19 +22,14 @@ import { authChecks } from "./internal/authChecks.ts"
  */
 export const organizationRole = sqliteTable(
   "organizationRole",
-  {
-    id: text("id").primaryKey(),
-    organizationId: text("organizationId")
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    role: text("role").notNull(),
-    permission: text("permission").notNull(),
-    base: text("base").notNull(),
-    createdAt: date("createdAt")
+  organizationRoleColumns(
+    text,
+    organization,
+    date("createdAt")
       .notNull()
       .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
-    updatedAt: date("updatedAt")
-  },
+    date("updatedAt")
+  ),
   (t) => [
     ...authChecks({ table: "organizationRole", columns: t }),
     index("organizationRole_organizationId_idx").on(t.organizationId),

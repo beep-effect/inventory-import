@@ -6,7 +6,6 @@
  */
 
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -25,15 +24,13 @@ import { DefinedRole as DefinedRoleSchema } from "@inventory/access-contract/Peo
 import type { Team } from "@inventory/access-contract/People/values/Team.value"
 import { TeamId } from "@inventory/access-contract/People/values/Team.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
-import { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import type { MemberId } from "@inventory/kernel/Ids"
-import { ActivityId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName, Sentence } from "@inventory/kernel/Text"
 
-import type { GroupRecord } from "../internal/groupsAudit.ts"
+import { activityLine } from "../internal/activityLine.ts"
 import { GroupChange, recordedOf } from "../internal/groupsAudit.ts"
 import { GroupStore } from "./GroupStore.port.ts"
 import { PeopleStore } from "./PeopleStore.port.ts"
@@ -60,23 +57,18 @@ const teamAndPerson = Effect.fnUntraced(function* (input: {
   return { team: team.value.name, name: person.value.name }
 })
 
-const lineFor = Effect.fnUntraced(function* (
+const lineFor = (actor: Member, record: { readonly action: string; readonly detail: string }) =>
+  activityLine({ actor, action: record.action, detail: record.detail })
+
+const teamNamed = Effect.fnUntraced(function* (
   actor: Member,
-  record: GroupRecord
-): Effect.fn.Return<Activity, never, SecureRandom.SecureRandom> {
-  const random = yield* SecureRandom.SecureRandom
-  const id = yield* random.uuidV4()
-  const createdAt = yield* DateTime.now
-  return Activity.make({
-    id: ActivityId.make(id),
-    organizationId: actor.organizationId,
-    actorId: actor.id,
-    actorName: actor.name,
-    action: record.action,
-    detail: record.detail,
-    agent: O.none(),
-    createdAt
-  })
+  id: TeamId
+): Effect.fn.Return<Team, GroupNotFound | StorageUnavailable, GroupStore> {
+  const store = yield* GroupStore
+  const teams = yield* store.listTeams(actor.organizationId)
+  const current = A.findFirst(teams, (team) => team.id === id)
+  if (O.isNone(current)) return yield* missingTeam
+  return current.value
 })
 
 /**
@@ -133,10 +125,8 @@ export const renameTeam = Effect.fnUntraced(function* (input: {
 > {
   const actor = yield* requireRole("admin")
   const store = yield* GroupStore
-  const teams = yield* store.listTeams(actor.organizationId)
-  const current = A.findFirst(teams, (team) => team.id === input.id)
-  if (O.isNone(current)) return yield* missingTeam
-  const record = recordedOf(GroupChange.cases.TeamRenamed.make({ from: current.value.name, to: input.command.name }))
+  const current = yield* teamNamed(actor, input.id)
+  const record = recordedOf(GroupChange.cases.TeamRenamed.make({ from: current.name, to: input.command.name }))
   const line = yield* lineFor(actor, record)
   return yield* store.renameTeam({
     organization: actor.organizationId,
@@ -161,10 +151,8 @@ export const deleteTeam = Effect.fnUntraced(function* (
 > {
   const actor = yield* requireRole("admin")
   const store = yield* GroupStore
-  const teams = yield* store.listTeams(actor.organizationId)
-  const current = A.findFirst(teams, (team) => team.id === id)
-  if (O.isNone(current)) return yield* missingTeam
-  const record = recordedOf(GroupChange.cases.TeamDeleted.make({ team: current.value.name }))
+  const current = yield* teamNamed(actor, id)
+  const record = recordedOf(GroupChange.cases.TeamDeleted.make({ team: current.name }))
   const line = yield* lineFor(actor, record)
   return yield* store.deleteTeam({ organization: actor.organizationId, id, line, fact: record.fact })
 })
