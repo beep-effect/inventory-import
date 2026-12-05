@@ -5,10 +5,8 @@ import * as DateTime from "effect/DateTime"
 import * as Result from "effect/Result"
 import * as Base64Url from "effect/encoding/Base64Url"
 
+import type { RehearsalAuthorization, RehearsalRun, RehearsalScope } from "../src/internal/rehearsalEnvelope.ts"
 import {
-  type RehearsalAuthorization,
-  type RehearsalRun,
-  type RehearsalScope,
   encodeRehearsalSnapshot,
   openRehearsalSnapshot,
   sealRehearsalSnapshot,
@@ -59,7 +57,9 @@ it("refuses unexpected run, model, object, expiry, ciphertext or key before open
   await expect(openRehearsalSnapshot({ ...target, expiresAt: target.expiresAt + 1 }, scope, envelope)).rejects.toThrow()
   await expect(openRehearsalSnapshot({ ...target, expiresAt: 0 }, scope, envelope)).rejects.toThrow()
   await expect(openRehearsalSnapshot({ ...target, secret: "" }, scope, envelope)).rejects.toThrow()
-  await expect(openRehearsalSnapshot({ ...target, secret: source.authorizationSecret }, scope, envelope)).rejects.toThrow()
+  await expect(
+    openRehearsalSnapshot({ ...target, secret: source.authorizationSecret }, scope, envelope)
+  ).rejects.toThrow()
   const tampered = (envelope.startsWith("A") ? "B" : "A") + envelope.slice(1)
   await expect(openRehearsalSnapshot(target, scope, tampered)).rejects.toThrow()
 })
@@ -73,9 +73,7 @@ it("authorizes only the signed operation, binding, logical identity and restore 
   await expect(
     verifyRehearsalRequest(source, { ...scope, logicalName: "different-object" }, capture, sourceGrant)
   ).rejects.toThrow()
-  await expect(
-    verifyRehearsalRequest({ ...source, expiresAt: 0 }, scope, capture, sourceGrant)
-  ).rejects.toThrow()
+  await expect(verifyRehearsalRequest({ ...source, expiresAt: 0 }, scope, capture, sourceGrant)).rejects.toThrow()
 
   const envelope = await sealRehearsalSnapshot(source, scope, { rows: [] })
   const restore = {

@@ -5,12 +5,8 @@
 
 import { DurableObject } from "cloudflare:workers"
 
-import {
-  type RehearsalBindings,
-  type RehearsalRestoreReceipt,
-  type RehearsalRestoreRequest,
-  restoreRehearsalObject
-} from "./rehearsalEntrypoints.ts"
+import type { RehearsalBindings, RehearsalRestoreReceipt, RehearsalRestoreRequest } from "./rehearsalEntrypoints.ts"
+import { restoreRehearsalObject } from "./rehearsalEntrypoints.ts"
 
 /** The isolated catalog restore object.
  * @category services

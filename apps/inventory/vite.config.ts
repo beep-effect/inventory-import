@@ -143,8 +143,8 @@ const usedSourcesOnly = (): Plugin => ({
     if (!Str.includes('@source "./";')(code)) return this.error('index.css must name its sources with @source "./";')
     // Vite awaits the transform. A SourcesUnreachable failure rejects it and stops the build.
     // decision: 2026-11-29-commands-only-vite-config-is-a-promise-entry-point
-    return Effect.runPromise(
-      Effect.flatMap(ReachableSources, (walk) =>
+    return ReachableSources.pipe(
+      Effect.flatMap((walk) =>
         walk.reachable(
           Walk.make({
             entry: `${web}/web.main.tsx`,
@@ -154,19 +154,19 @@ const usedSourcesOnly = (): Plugin => ({
             except: developmentPages
           })
         )
-      ).pipe(
-        Effect.map((files) => {
-          const sources = A.join(
-            A.map(files, (file) => `@source "${file}";`),
-            "\n"
-          )
-          const narrowed = Str.replace(/^@source "\.\.\/\.\.\/\.\.\/\.\.\/packages\/[^"]+";\n/gm, "")(code)
-          return Str.replace('@source "./";', sources)(narrowed)
-        }),
-        // Rollup's own way for a plugin to fail, as for the stylesheet above: it names the plugin and the file.
-        Effect.catchTag("SourcesUnreachable", (unreachable) => Effect.sync(() => this.error(unreachable.message))),
-        Effect.provide(walkOnDisk)
-      )
+      ),
+      Effect.map((files) => {
+        const sources = A.join(
+          A.map(files, (file) => `@source "${file}";`),
+          "\n"
+        )
+        const narrowed = Str.replace(/^@source "\.\.\/\.\.\/\.\.\/\.\.\/packages\/[^"]+";\n/gm, "")(code)
+        return Str.replace('@source "./";', sources)(narrowed)
+      }),
+      // Rollup's own way for a plugin to fail, as for the stylesheet above: it names the plugin and the file.
+      Effect.catchTag("SourcesUnreachable", (unreachable) => Effect.sync(() => this.error(unreachable.message))),
+      Effect.provide(walkOnDisk),
+      Effect.runPromise
     )
   }
 })

@@ -125,7 +125,7 @@ const confirmEnrollment = createAuthMiddleware((ctx) =>
     if (member?.user.emailVerified !== true || Boolean(member.user.twoFactorEnabled))
       return yield* Effect.fail(enrollmentRefused())
     const account = yield* Effect.promise(() => ctx.context.internalAdapter.findCredentialAccount(member.user.id))
-    if (Boolean(account?.password)) return
+    if (account?.password) return
     const proof = yield* Effect.promise(() =>
       ctx.context.internalAdapter.consumeVerificationValue(proofFor(member.session.id))
     )

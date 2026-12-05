@@ -18,7 +18,8 @@ import { harUrlFilter } from "./Har.rules.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
 import type { AttachStreamTarget } from "./Streams.task.ts"
 import { writeStreams } from "./Streams.task.ts"
-import { CaptureManifest, type Target } from "./Target.schema.ts"
+import type { Target } from "./Target.schema.ts"
+import { CaptureManifest } from "./Target.schema.ts"
 import { withWorkerGuard } from "./WorkerGuard.task.ts"
 
 /**

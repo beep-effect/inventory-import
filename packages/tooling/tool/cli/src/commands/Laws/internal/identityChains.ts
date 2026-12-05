@@ -44,7 +44,10 @@ export const preservesName = (at: {
 }): boolean => {
   const callee = O.map(bareAt(at.node, "callee"), at.bindings.resolve)
   const receiver = O.flatMap(callee, (c) => (c.type === "MemberExpression" ? bareAt(c, "object") : O.some(c)))
-  const entry = O.flatMap(O.flatMap(receiver, at.bindings.unboundName), (name) => HashMap.get(at.imports, name))
+  const entry = receiver.pipe(
+    O.flatMap(at.bindings.unboundName),
+    O.flatMap((name) => HashMap.get(at.imports, name))
+  )
   if (O.isNone(entry) || O.isNone(callee)) return false
   const name =
     callee.value.type === "MemberExpression"
@@ -297,16 +300,20 @@ export const describedIn = (record: O.Option<Node>): Described =>
  * @category getters
  */
 export const recordSlot = (record: Node): Slot =>
-  O.match(O.flatMap(O.flatMap(propertyIn(record, "identifier"), bareAt("value")), textOf), {
-    onNone: () => ({ ...unnamed, described: describedIn(O.some(record)) }),
-    onSome: (text) => ({
-      naming: "Literal",
-      given: O.some(lastSegment(text)),
-      node: O.some(record),
-      nameNode: O.flatMap(propertyIn(record, "identifier"), bareAt("value")),
-      described: describedIn(O.some(record))
+  propertyIn(record, "identifier").pipe(
+    O.flatMap(bareAt("value")),
+    O.flatMap(textOf),
+    O.match({
+      onNone: () => ({ ...unnamed, described: describedIn(O.some(record)) }),
+      onSome: (text) => ({
+        naming: "Literal",
+        given: O.some(lastSegment(text)),
+        node: O.some(record),
+        nameNode: O.flatMap(propertyIn(record, "identifier"), bareAt("value")),
+        described: describedIn(O.some(record))
+      })
     })
-  })
+  )
 
 /**
  * The parts of the file a slot is read against: which names are the composer, the modules, the imports.
@@ -367,7 +374,10 @@ export const moduleOf: {
    */
   (name: string, context: Context): O.Option<string>
 } = dual(2, (name: string, context: Context): O.Option<string> =>
-  O.map(HashMap.get(context.imports, name), (imported) => imported.module)
+  context.imports.pipe(
+    HashMap.get(name),
+    O.map((imported) => imported.module)
+  )
 )
 
 /**
@@ -417,9 +427,9 @@ export const isModule: {
    */
   (name: string, modules: ReadonlyArray<string>, context: Context): boolean
 } = dual(3, (name: string, modules: ReadonlyArray<string>, context: Context): boolean =>
-  O.exists(
-    HashMap.get(context.imports, name),
-    (imported) => O.isNone(imported.imported) && A.contains(modules, imported.module)
+  context.imports.pipe(
+    HashMap.get(name),
+    O.exists((imported) => O.isNone(imported.imported) && A.contains(modules, imported.module))
   )
 )
 
@@ -536,8 +546,11 @@ export const composerVerb: {
 } = dual(2, (node: Node, context: Context): O.Option<string> => {
   const call = bare(node)
   if (call.type !== "CallExpression") return O.none()
-  return O.flatMap(O.flatMap(bareAt(call, "callee"), memberNames), ({ object, property }) =>
-    isComposer(object, context) && A.contains(["id", "annotate", "named"], property) ? O.some(property) : O.none()
+  return bareAt(call, "callee").pipe(
+    O.flatMap(memberNames),
+    O.flatMap(({ object, property }) =>
+      isComposer(object, context) && A.contains(["id", "annotate", "named"], property) ? O.some(property) : O.none()
+    )
   )
 })
 
@@ -765,11 +778,9 @@ export interface Step {
 export const stepName = (step: Node): string => {
   const at = bare(step)
   if (at.type !== "CallExpression") return at.type
-  return O.getOrElse(
-    O.flatMap(bareAt(at, "callee"), (callee) =>
-      callee.type === "MemberExpression" ? propertyOf(callee) : identifierOf(callee)
-    ),
-    () => "call"
+  return bareAt(at, "callee").pipe(
+    O.flatMap((callee) => (callee.type === "MemberExpression" ? propertyOf(callee) : identifierOf(callee))),
+    O.getOrElse(() => "call")
   )
 }
 
@@ -881,11 +892,19 @@ export const chainOf: {
   // `pipe(schema, ...steps)` from effect/Function.
   if (
     O.exists(identifierOf(callee), (name) =>
-      O.exists(HashMap.get(context.imports, name), (imported) => imported.module === functionModule)
+      context.imports.pipe(
+        HashMap.get(name),
+        O.exists((imported) => imported.module === functionModule)
+      )
     ) &&
     O.exists(
       identifierOf(callee),
-      (name) => name === "pipe" || O.exists(HashMap.get(context.imports, name), (i) => O.contains(i.imported, "pipe"))
+      (name) =>
+        name === "pipe" ||
+        context.imports.pipe(
+          HashMap.get(name),
+          O.exists((i) => O.contains(i.imported, "pipe"))
+        )
     )
   )
     return O.match(A.head(args), {
@@ -902,7 +921,10 @@ export const chainOf: {
   const onModule = O.exists(
     identifierOf(object),
     (name) =>
-      O.exists(HashMap.get(context.imports, name), (imported) => imported.namespace) || isComposer(name, context)
+      context.imports.pipe(
+        HashMap.get(name),
+        O.exists((imported) => imported.namespace)
+      ) || isComposer(name, context)
   )
   if (onModule) return { base: at, steps: [] }
   const inner = object.type === syntaxNodeTypes.Identifier ? { base: object, steps: [] } : chainOf(object, context)
@@ -992,15 +1014,16 @@ export const isSchemaValue: {
   )
   const literalKit =
     chain.base.type === "CallExpression" &&
-    O.exists(O.flatMap(bareAt(chain.base, "callee"), identifierOf), (name) => name === "LiteralKit")
+    bareAt(chain.base, "callee").pipe(
+      O.flatMap(identifierOf),
+      O.exists((name) => name === "LiteralKit")
+    )
   const named = A.some(chain.steps, (step) => step.slot.naming !== "None")
   const schemaStep = A.some(chain.steps, (step) =>
-    O.exists(
-      O.flatMap(
-        O.orElse(bareAt(step.node, "callee"), () => O.some(step.node)),
-        memberNames
-      ),
-      ({ object }) => isModule(object, [schemaModule], context)
+    bareAt(step.node, "callee").pipe(
+      O.orElse(() => O.some(step.node)),
+      O.flatMap(memberNames),
+      O.exists(({ object }) => isModule(object, [schemaModule], context))
     )
   )
   // A method only a schema has here: `.annotate({ ... })` with a record, `.mapFields`, `.mapMembers`, `.check`.
@@ -1068,9 +1091,9 @@ export const namedIn = (chain: Chain): { readonly slot: Slot; readonly after: Re
       after: []
     }),
     onSome: (at) => ({
-      slot: O.getOrElse(
-        O.map(A.get(chain.steps, at), (step) => step.slot),
-        () => unnamed
+      slot: A.get(chain.steps, at).pipe(
+        O.map((step) => step.slot),
+        O.getOrElse(() => unnamed)
       ),
       after: A.drop(chain.steps, at + 1)
     })

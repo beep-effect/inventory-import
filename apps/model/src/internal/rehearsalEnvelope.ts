@@ -88,7 +88,10 @@ const unsupported = () => new Error("The rehearsal snapshot contains a value the
 const matches = (value: unknown, pattern: RegExp): value is string => P.isString(value) && pattern.test(value)
 
 const validLogicalScope = (scope: RehearsalScope): boolean =>
-  isModel(scope.model) && P.isString(scope.logicalName) && scope.logicalName.length > 0 && scope.logicalName.length <= 2048
+  isModel(scope.model) &&
+  P.isString(scope.logicalName) &&
+  scope.logicalName.length > 0 &&
+  scope.logicalName.length <= 2048
 
 const active = (run: Omit<RehearsalAuthorizationRun, "authorizationSecret">, scope: RehearsalScope): boolean =>
   matches(run?.runId, /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/) &&

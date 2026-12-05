@@ -11,7 +11,8 @@ import type { DurableObjectNamespace } from "@cloudflare/workers-types"
 import { createTestHarness } from "wrangler"
 
 import type { CatalogRehearsalTarget, UsageRehearsalTarget } from "../src/internal/rehearsalDestination.ts"
-import { type RehearsalScope, signRehearsalRequest } from "../src/internal/rehearsalEnvelope.ts"
+import type { RehearsalScope } from "../src/internal/rehearsalEnvelope.ts"
+import { signRehearsalRequest } from "../src/internal/rehearsalEnvelope.ts"
 import type {
   "Catalog.Domain" as CatalogSource,
   "Usage.Domain" as UsageSource

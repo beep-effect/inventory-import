@@ -1,5 +1,5 @@
 /** The staging rehearsal transports encrypted snapshots through two independent D1 buffers. */
-import { fileURLToPath, URL } from "node:url"
+import { URL, fileURLToPath } from "node:url"
 
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"

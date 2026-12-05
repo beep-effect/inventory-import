@@ -5,7 +5,8 @@
  * @packageDocumentation
  */
 
-import { type WorkflowEvent, WorkflowEntrypoint, type WorkflowStep } from "cloudflare:workers"
+import { WorkflowEntrypoint } from "cloudflare:workers"
+import type { WorkflowEvent, WorkflowStep } from "cloudflare:workers"
 
 import * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
@@ -14,7 +15,8 @@ import type { D1Database } from "@cloudflare/workers-types"
 
 import { readCapsule, storeCapsule } from "./rehearsalCapsules.ts"
 import type { RehearsalCaptureReceipt, RehearsalRestoreReceipt } from "./rehearsalEntrypoints.ts"
-import { RehearsalModel, type RehearsalScope, signRehearsalRequest } from "./rehearsalEnvelope.ts"
+import type { RehearsalScope } from "./rehearsalEnvelope.ts"
+import { RehearsalModel, signRehearsalRequest } from "./rehearsalEnvelope.ts"
 
 const logicalName = S.NonEmptyString.check(S.makeFilter((value) => new TextEncoder().encode(value).length <= 1024))
 const digest = S.String.check(S.isPattern(/^[a-f0-9]{64}$/))

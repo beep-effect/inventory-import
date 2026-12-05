@@ -6,14 +6,8 @@
 
 import type { DurableObject } from "cloudflare:workers"
 
-import {
-  type RehearsalBinding,
-  type RehearsalRun,
-  type RehearsalScope,
-  openRehearsalSnapshot,
-  sealRehearsalSnapshot,
-  verifyRehearsalRequest
-} from "./rehearsalEnvelope.ts"
+import type { RehearsalBinding, RehearsalRun, RehearsalScope } from "./rehearsalEnvelope.ts"
+import { openRehearsalSnapshot, sealRehearsalSnapshot, verifyRehearsalRequest } from "./rehearsalEnvelope.ts"
 import { capture, restore, schemaSha256, storageCounts } from "./rehearsalStorage.ts"
 
 /** Deployment-local settings for one expiring rehearsal. The authorization key is different on each side.

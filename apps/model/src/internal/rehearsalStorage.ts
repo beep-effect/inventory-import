@@ -125,7 +125,10 @@ class Refused extends S.TaggedError<Refused, { readonly brand: unique symbol }>(
 
 function refused(message: string): never {
   // Convert the typed refusal at the native callback boundary so transactionSync rolls back SQL and KV.
-  return Result.getOrThrowWith(Result.fail(Refused.make({ message })), (failure) => failure)
+  return Refused.make({ message }).pipe(
+    Result.fail,
+    Result.getOrThrowWith((failure) => failure)
+  )
 }
 
 const encoded = (value: unknown): string =>

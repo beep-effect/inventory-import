@@ -567,7 +567,9 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
             Effect.map((found) =>
               A.flatMap(found, (file) => {
                 const inside = repo.relative(file, dir)
-                return inside === encodedTestFile || Str.startsWith(inside, `${examplesFolder}/`) || A.contains(listed, inside)
+                return inside === encodedTestFile ||
+                  Str.startsWith(inside, `${examplesFolder}/`) ||
+                  A.contains(listed, inside)
                   ? A.empty<VendorCheckFinding>()
                   : A.of<VendorCheckFinding>(VendorCheckFinding.cases.Stray.make({ file: `${where}/${inside}` }))
               })

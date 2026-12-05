@@ -17,7 +17,8 @@ import { bytesToHex } from "@noble/hashes/utils.js"
 
 import { outsideGit, rawRoot } from "./RawFolder.task.ts"
 import { CaptureInput } from "./Scrub.schema.ts"
-import { CaptureManifest, type Target } from "./Target.schema.ts"
+import type { Target } from "./Target.schema.ts"
+import { CaptureManifest } from "./Target.schema.ts"
 
 const decodeRow = S.decodeOption(
   S.fromJsonString(

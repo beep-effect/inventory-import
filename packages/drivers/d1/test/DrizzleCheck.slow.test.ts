@@ -488,9 +488,31 @@ layer(Database, { timeout: "120 seconds" })("the check helper on D1", (it) => {
       )
       const outcomes = yield* Effect.forEach(writes, (write) => written(write), { concurrency: 1 })
       expect(A.map(writes, (write) => write.accepts)).toEqual([
-        ...[true, true, true, true, true, true, true, true],
-        ...[false, false, false, false, false, false, false, false, false, false],
-        ...[true, true, true, true, false, false, false]
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false
       ])
       expect(outcomes).toEqual(
         A.map(writes, (write) =>
