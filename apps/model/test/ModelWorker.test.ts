@@ -23,6 +23,7 @@ import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 import type * as RpcMessage from "effect/rpc/RpcMessage"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
@@ -30,12 +31,14 @@ import * as Domain from "@alchemy.run/domain"
 import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import type { HttpEffect } from "alchemy/Http"
 
+import { UsernameServerApi, usernameServerPath } from "@inventory/access-domain/Username/UsernameServer.api"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import { UserId } from "@inventory/kernel/Ids"
 import type { ApiSegment } from "@inventory/model-app/HostedModel"
 import { HostedModel, addressedMemberHeader, memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
 import type { HostedModels } from "@inventory/model-app/Models"
@@ -204,6 +207,18 @@ describe("the model's Worker", () => {
       modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, catalogStores: CatalogTwins })
     )
   )("behind a session", (it) => {
+    it.effect(
+      "reads an unclaimed username through the HTTP RPC client on the private binding",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, HostedModels | Scope.Scope> {
+        const client = yield* binding
+        const registry = yield* UsernameServerApi.clientHttp(at(usernameServerPath)).pipe(
+          Effect.provideService(HttpClient.HttpClient, client)
+        )
+        const username = yield* registry.CurrentUsername({ userId: UserId.make("usr_dana") })
+        expect(username).toBeNull()
+      }, Effect.scoped)
+    )
+
     it.effect(
       "keeps HTTP RPC metadata from choosing the session address or the server trace",
       Effect.fnUntraced(function* (): Effect.fn.Return<
