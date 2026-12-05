@@ -7,6 +7,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import * as Formatters from "@beep/locale/Formatters"
+import { Reader } from "@beep/locale/Reader"
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
 import { formatMoney } from "../primitives/CellFormat.rules.ts"
@@ -21,8 +23,7 @@ const uom = PropertyApiName.make("uom")
 const zone = PropertyApiName.make("zone")
 
 const contextWith = (siblings: Readonly<Record<string, string>>, readerZone = "UTC", now = "2024-01-04T10:00:00.000Z"): FormatContext => ({
-  locale: "en-US",
-  zone: readerZone,
+  formatters: Formatters.make(Reader.make({ tag: "en", zone: DateTime.zoneMakeNamedUnsafe(readerZone) })),
   now: DateTime.makeUnsafe(now),
   sibling: (name) => O.fromUndefinedOr(siblings[name])
 })

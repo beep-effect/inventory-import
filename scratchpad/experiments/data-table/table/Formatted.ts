@@ -14,6 +14,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import * as Formatters from "@beep/locale/Formatters"
+import { Reader } from "@beep/locale/Reader"
 import * as React from "react"
 
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
@@ -79,25 +81,30 @@ const textOf = (value: unknown): O.Option<string> =>
       : O.none()
 
 /**
- * The reader's settings a rule reads besides the row: the app's locale, the reader's zone, and now.
+ * The reader's settings a rule reads besides the row: the reader's formatters (the app's language and the reader's
+ * zone), and now.
  *
  * @category models
  */
 export interface ReaderSettings {
-  readonly locale: string
-  readonly zone: string
+  readonly formatters: Formatters.Formatters
   readonly now: DateTime.Utc
 }
 
 const readerZone = new Intl.DateTimeFormat("en-US").resolvedOptions().timeZone
 
+// The formatters of whoever reads the screen: English, as every cell of the app is written, in the browser's zone.
+const readerFormatters = Formatters.make(
+  Reader.make({ tag: "en", zone: DateTime.zoneMakeNamedUnsafe(readerZone) })
+)
+
 /**
- * The settings of whoever reads the screen: en-US, as every cell of the app is written, the browser's zone, and the
+ * The settings of whoever reads the screen: English, as every cell of the app is written, the browser's zone, and the
  * moment of drawing.
  *
  * @category constructors
  */
-export const readerSettings = (): ReaderSettings => ({ locale: "en-US", zone: readerZone, now: DateTime.nowUnsafe() })
+export const readerSettings = (): ReaderSettings => ({ formatters: readerFormatters, now: DateTime.nowUnsafe() })
 
 /**
  * The context a rule prints in for one row: the reader's settings, and each sibling read from the row by name.

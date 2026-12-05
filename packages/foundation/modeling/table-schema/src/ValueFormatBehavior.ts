@@ -17,6 +17,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
+import * as Formatters from "@beep/locale/Formatters"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { PropertyApiName } from "./Identifier.ts"
@@ -265,15 +266,14 @@ export declare namespace FormatRefused {
 }
 
 /**
- * What printing reads besides the value and the rule: the locale, the reader's zone, the moment now (for "5 minutes
- * ago"), and the text of a sibling property of the same row, by name. The rule reads the sibling; the cell never
- * receives the row.
+ * What printing reads besides the value and the rule: the reader's formatters (their language and their zone), the
+ * moment now (for "5 minutes ago"), and the text of a sibling property of the same row, by name. The rule reads the
+ * sibling; the cell never receives the row.
  *
  * @category models
  */
 export interface FormatContext {
-  readonly locale: string
-  readonly zone: string
+  readonly formatters: Formatters.Formatters
   readonly now: DateTime.Utc
   readonly sibling: (name: PropertyApiName) => O.Option<string>
 }
@@ -301,13 +301,13 @@ export const siblingText: {
    * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
    * import { pipe } from "effect/Function"
+   * import * as English from "@beep/locale/English"
    * import type { FormatContext } from "@beep/table-schema/ValueFormatBehavior"
    * import { siblingText } from "@beep/table-schema/ValueFormatBehavior"
    * import { PropertyOrConstant } from "@beep/table-schema/ValueFormat"
    *
    * const context: FormatContext = {
-   *   locale: "en-US",
-   *   zone: "UTC",
+   *   formatters: English.formatters,
    *   now: DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"),
    *   sibling: (name) => (name === "uom" ? O.some("BX") : O.none())
    * }
@@ -325,13 +325,13 @@ export const siblingText: {
    * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import * as English from "@beep/locale/English"
    * import type { FormatContext } from "@beep/table-schema/ValueFormatBehavior"
    * import { siblingText } from "@beep/table-schema/ValueFormatBehavior"
    * import { PropertyOrConstant } from "@beep/table-schema/ValueFormat"
    *
    * const context: FormatContext = {
-   *   locale: "en-US",
-   *   zone: "UTC",
+   *   formatters: English.formatters,
    *   now: DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"),
    *   sibling: (name) => (name === "uom" ? O.some("BX") : O.none())
    * }
@@ -358,84 +358,57 @@ const refused: {
 // Numbers
 // -----------------------------------------------------------------------------
 
-const numericText = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i
-const isNumericText = (text: string): text is `${number}` => numericText.test(text)
+// The rule's settings as the reader's number formatter takes them, each only where the rule sets it.
+const writtenOptions: {
+  (options: NumberFormatOptions, style: Formatters.NumberStyle): Formatters.NumberOptions
+  (style: Formatters.NumberStyle): (options: NumberFormatOptions) => Formatters.NumberOptions
+} = dual(2, (options: NumberFormatOptions, style: Formatters.NumberStyle): Formatters.NumberOptions =>
+  Formatters.NumberOptions.make({
+    style,
+    grouping: options.useGrouping,
+    minimumIntegerDigits: options.minimumIntegerDigits,
+    minimumFractionDigits: options.minimumFractionDigits,
+    maximumFractionDigits: options.maximumFractionDigits,
+    minimumSignificantDigits: options.minimumSignificantDigits,
+    maximumSignificantDigits: options.maximumSignificantDigits,
+    notation: options.notation,
+    rounding: options.roundingMode
+  })
+)
 
-const notations = {
-  Standard: "standard",
-  Scientific: "scientific",
-  Engineering: "engineering",
-  Compact: "compact"
-} as const
+const plainStyle = Formatters.NumberStyle.cases.Plain.make({})
 
-const roundings = { Ceil: "ceil", Floor: "floor", RoundClosest: "halfExpand" } as const
-
-// The rule's settings as Intl's, each only where the rule sets it.
-const intlOptions = (options: NumberFormatOptions): Intl.NumberFormatOptions => ({
-  ...O.match(options.useGrouping, { onNone: () => ({}), onSome: (useGrouping) => ({ useGrouping }) }),
-  ...O.match(options.minimumIntegerDigits, {
-    onNone: () => ({}),
-    onSome: (minimumIntegerDigits) => ({ minimumIntegerDigits })
-  }),
-  ...O.match(options.minimumFractionDigits, {
-    onNone: () => ({}),
-    onSome: (minimumFractionDigits) => ({ minimumFractionDigits })
-  }),
-  ...O.match(options.maximumFractionDigits, {
-    onNone: () => ({}),
-    onSome: (maximumFractionDigits) => ({ maximumFractionDigits })
-  }),
-  ...O.match(options.minimumSignificantDigits, {
-    onNone: () => ({}),
-    onSome: (minimumSignificantDigits) => ({ minimumSignificantDigits })
-  }),
-  ...O.match(options.maximumSignificantDigits, {
-    onNone: () => ({}),
-    onSome: (maximumSignificantDigits) => ({ maximumSignificantDigits })
-  }),
-  ...O.match(options.notation, { onNone: () => ({}), onSome: (notation) => ({ notation: notations[notation] }) }),
-  ...O.match(options.roundingMode, { onNone: () => ({}), onSome: (mode) => ({ roundingMode: roundings[mode] }) })
-})
-
-// A decimal's own digits through Intl, so nothing passes through a float; a negative in parentheses where the rule
-// says. Intl rejecting the settings, the currency or the unit is a refusal of `reason`, never a throw.
-const throughIntl: {
+// A decimal's own digits through the reader's number formatter, so nothing passes through a float; a negative in
+// parentheses where the rule says. The formatter refusing the settings, the currency or the unit is a refusal of
+// `reason`, never a throw.
+const throughFormatter: {
   (
     value: BigDecimal.BigDecimal,
     options: NumberFormatOptions,
-    extra: Intl.NumberFormatOptions,
+    written: Formatters.NumberOptions,
     context: FormatContext,
-    reason: FormatRefusedReason,
-    fault: string
+    refusal: FormatRefused
   ): Result.Result<string, FormatRefused>
   (
     options: NumberFormatOptions,
-    extra: Intl.NumberFormatOptions,
+    written: Formatters.NumberOptions,
     context: FormatContext,
-    reason: FormatRefusedReason,
-    fault: string
+    refusal: FormatRefused
   ): (value: BigDecimal.BigDecimal) => Result.Result<string, FormatRefused>
 } = dual(
-  6,
+  5,
   (
     value: BigDecimal.BigDecimal,
     options: NumberFormatOptions,
-    extra: Intl.NumberFormatOptions,
+    written: Formatters.NumberOptions,
     context: FormatContext,
-    reason: FormatRefusedReason,
-    fault: string
+    refusal: FormatRefused
   ): Result.Result<string, FormatRefused> => {
     const parenthesis = O.contains(options.convertNegativeToParenthesis, true) && BigDecimal.isNegative(value)
-    const shown = parenthesis ? BigDecimal.abs(value) : value
-    const digits = BigDecimal.format(shown)
-    return Result.mapError(
-      Result.try(() => {
-        const format = new Intl.NumberFormat(context.locale, { ...intlOptions(options), ...extra })
-        const text = isNumericText(digits) ? format.format(digits) : digits
-        return parenthesis ? `(${text})` : text
-      }),
-      () => FormatRefused.make({ reason, text: fault })
-    )
+    return O.match(context.formatters.number(parenthesis ? BigDecimal.abs(value) : value, written), {
+      onNone: () => Result.fail(refusal),
+      onSome: (text) => Result.succeed(parenthesis ? `(${text})` : text)
+    })
   }
 )
 
@@ -452,10 +425,14 @@ const scaleWords = { Thousands: [3, "K"], Millions: [6, "M"], Billions: [9, "B"]
 // Changed in the port: a scale that caps its decimals and sets no significant digits keeps two significant digits
 // where the cap would give fewer, so 2,455 in millions reads 0.0025M, never 0M (a wrong number on screen); 2,455 in
 // thousands still reads 2.5K.
-const keptNonZero = (options: NumberFormatOptions): Intl.NumberFormatOptions =>
+const keptNonZero = (options: NumberFormatOptions): Formatters.NumberOptions =>
   O.isSome(options.maximumFractionDigits) && O.isNone(options.maximumSignificantDigits)
-    ? { maximumSignificantDigits: 2, roundingPriority: "morePrecision" }
-    : {}
+    ? Formatters.NumberOptions.make({
+        ...writtenOptions(options, plainStyle),
+        maximumSignificantDigits: O.some(2),
+        precisionWins: O.some("MorePrecision")
+      })
+    : writtenOptions(options, plainStyle)
 
 const ratioWords = { Percentage: [-2, "%"], PerMille: [-3, "‰"], BasisPoints: [-4, " bp"] } as const
 
@@ -515,7 +492,9 @@ const formatNumber: {
     format: NumberFormat,
     context: FormatContext
   ): Result.Result<string, FormatRefused> => {
-    const plain = (options: NumberFormatOptions) => throughIntl(value, options, {}, context, "BadSettings", "")
+    const badSettings = FormatRefused.make({ reason: "BadSettings", text: "" })
+    const plain = (options: NumberFormatOptions) =>
+      throughFormatter(value, options, writtenOptions(options, plainStyle), context, badSettings)
 
     return NumberFormat.match(format, {
       Standard: (format) => plain(format.baseFormatOptions),
@@ -528,21 +507,33 @@ const formatNumber: {
       Currency: (format) =>
         O.match(siblingText(format.currencyCode, context), {
           onNone: () => plain(format.baseFormatOptions),
-          onSome: (code) =>
-            throughIntl(
+          onSome: (code) => {
+            const written = writtenOptions(
+              format.baseFormatOptions,
+              Formatters.NumberStyle.cases.Currency.make({ code })
+            )
+            return throughFormatter(
               value,
               format.baseFormatOptions,
-              { style: "currency", currency: code, ...(format.style === "Compact" ? { notation: "compact" } : {}) },
+              format.style === "Compact"
+                ? Formatters.NumberOptions.make({ ...written, notation: O.some("Compact") })
+                : written,
               context,
-              "NotACurrencyCode",
-              code
+              FormatRefused.make({ reason: "NotACurrencyCode", text: code })
             )
+          }
         }),
       StandardUnit: (format) =>
         O.match(siblingText(format.unit, context), {
           onNone: () => plain(format.baseFormatOptions),
           onSome: (unit) =>
-            throughIntl(value, format.baseFormatOptions, { style: "unit", unit }, context, "NotAUnit", unit)
+            throughFormatter(
+              value,
+              format.baseFormatOptions,
+              writtenOptions(format.baseFormatOptions, Formatters.NumberStyle.cases.Unit.make({ unit })),
+              context,
+              FormatRefused.make({ reason: "NotAUnit", text: unit })
+            )
         }),
       CustomUnit: (format) =>
         Result.map(plain(format.baseFormatOptions), (number) =>
@@ -564,7 +555,7 @@ const formatNumber: {
         const [places, suffix] = scaleWords[format.scaleType]
         return value.pipe(
           movePoint(places),
-          throughIntl(format.baseFormatOptions, keptNonZero(format.baseFormatOptions), context, "BadSettings", ""),
+          throughFormatter(format.baseFormatOptions, keptNonZero(format.baseFormatOptions), context, badSettings),
           Result.map((number) => `${number}${suffix}`)
         )
       },
@@ -572,7 +563,12 @@ const formatNumber: {
         const [places, suffix] = ratioWords[format.ratioType]
         return value.pipe(
           movePoint(places),
-          throughIntl(format.baseFormatOptions, {}, context, "BadSettings", ""),
+          throughFormatter(
+            format.baseFormatOptions,
+            writtenOptions(format.baseFormatOptions, plainStyle),
+            context,
+            badSettings
+          ),
           Result.map((number) => `${number}${suffix}`)
         )
       }
@@ -645,69 +641,28 @@ const dayMoment = (day: Day): Moment => ({
 })
 
 // The day at midnight UTC: printed in UTC, a day reads as itself in every zone.
-const dayMillis = (day: string): number => DateTime.toEpochMillis(DateTime.makeUnsafe(`${day}T00:00:00.000Z`))
+const dayInstant = (day: string): DateTime.Utc => DateTime.makeUnsafe(`${day}T00:00:00.000Z`)
 
-const dayParts = { weekday: "short", year: "numeric", month: "short", day: "numeric" } as const
-const yearAndMonth = { year: "numeric", month: "long" } as const
-const dateTimeParts = { ...dayParts, hour: "numeric", minute: "2-digit", second: "2-digit" } as const
+const utc = DateTime.zoneMakeNamedUnsafe("UTC")
 
-const intlDate: {
-  (
-    context: FormatContext,
-    zone: string,
-    millis: number,
-    options: Intl.DateTimeFormatOptions
-  ): Result.Result<string, FormatRefused>
-  (
-    zone: string,
-    millis: number,
-    options: Intl.DateTimeFormatOptions
-  ): (context: FormatContext) => Result.Result<string, FormatRefused>
-} = dual(
-  4,
-  (
-    context: FormatContext,
-    zone: string,
-    millis: number,
-    options: Intl.DateTimeFormatOptions
-  ): Result.Result<string, FormatRefused> =>
-    Result.mapError(
-      Result.try(() => new Intl.DateTimeFormat(context.locale, { ...options, timeZone: zone }).format(millis)),
-      () => FormatRefused.make({ reason: "NotAZone", text: zone })
-    )
-)
-
-// The year, month, day and clock of an instant in a zone, as two-digit text. A zone the time-zone database does not
-// know is refused.
+// The year, month, day and clock of an instant in a zone, as two-digit text.
 const zonedMoment: {
-  (zone: string, millis: number): Result.Result<Moment, FormatRefused>
-  (millis: number): (zone: string) => Result.Result<Moment, FormatRefused>
-} = dual(2, (zone: string, millis: number): Result.Result<Moment, FormatRefused> =>
-  O.match(DateTime.makeZoned(millis, { timeZone: zone }), {
-    onNone: () => Result.fail(FormatRefused.make({ reason: "NotAZone", text: zone })),
-    onSome: (zoned) => {
-      const parts = DateTime.toParts(zoned)
-      const twoDigits = (part: number) => Str.padStart(`${part}`, 2, "0")
-      return Result.succeed({
-        year: `${parts.year}`,
-        month: twoDigits(parts.month),
-        day: twoDigits(parts.day),
-        hour: twoDigits(parts.hour),
-        minute: twoDigits(parts.minute),
-        second: twoDigits(parts.second)
-      })
-    }
-  })
-)
+  (instant: DateTime.Utc, zone: DateTime.TimeZone.Named): Moment
+  (zone: DateTime.TimeZone.Named): (instant: DateTime.Utc) => Moment
+} = dual(2, (instant: DateTime.Utc, zone: DateTime.TimeZone.Named): Moment => {
+  const parts = instant.pipe(DateTime.setZone(zone), DateTime.toParts)
+  const twoDigits = (part: number) => Str.padStart(`${part}`, 2, "0")
+  return {
+    year: `${parts.year}`,
+    month: twoDigits(parts.month),
+    day: twoDigits(parts.day),
+    hour: twoDigits(parts.hour),
+    minute: twoDigits(parts.minute),
+    second: twoDigits(parts.second)
+  }
+})
 
 const dayMs = 86_400_000
-
-const relative: {
-  (context: FormatContext, amount: number, unit: Intl.RelativeTimeFormatUnit): string
-  (amount: number, unit: Intl.RelativeTimeFormatUnit): (context: FormatContext) => string
-} = dual(3, (context: FormatContext, amount: number, unit: Intl.RelativeTimeFormatUnit): string =>
-  new Intl.RelativeTimeFormat(context.locale, { numeric: "auto" }).format(amount, unit)
-)
 
 const formatDay: {
   (context: FormatContext, day: Day, format: DatetimeFormat): Result.Result<string, FormatRefused>
@@ -718,49 +673,69 @@ const formatDay: {
   return DatetimePreset.matchOrElse(
     preset,
     {
-      DateFormatDate: () => intlDate(context, "UTC", dayMillis(day), dayParts),
-      DateFormatYearAndMonth: () => intlDate(context, "UTC", dayMillis(day), yearAndMonth),
+      DateFormatDate: () => Result.succeed(context.formatters.dateIn(dayInstant(day), utc, "Day")),
+      DateFormatYearAndMonth: () => Result.succeed(context.formatters.dateIn(dayInstant(day), utc, "YearAndMonth")),
       // Within a day of today (in the reader's zone): "yesterday", "today", "tomorrow"; else the day written out.
-      DateFormatRelativeToNow: () =>
-        Result.flatMap(zonedMoment(context.zone, DateTime.toEpochMillis(context.now)), (today) => {
-          const days = Math.round((dayMillis(day) - dayMillis(`${today.year}-${today.month}-${today.day}`)) / dayMs)
-          return Math.abs(days) <= 1
-            ? Result.succeed(relative(context, days, "day"))
-            : intlDate(context, "UTC", dayMillis(day), dayParts)
-        })
+      DateFormatRelativeToNow: () => {
+        const today = zonedMoment(context.now, context.formatters.reader.zone)
+        const days = Math.round(
+          (DateTime.toEpochMillis(dayInstant(day)) -
+            DateTime.toEpochMillis(dayInstant(`${today.year}-${today.month}-${today.day}`))) /
+            dayMs
+        )
+        return Result.succeed(
+          Math.abs(days) <= 1
+            ? context.formatters.relative(days, "Day")
+            : context.formatters.dateIn(dayInstant(day), utc, "Day")
+        )
+      }
     },
     // A day has no time of day: the policy offers none of these on a day.
     () => refused("NotItsValue", day)
   )
 })
 
-// The zone a rule fixes: a static zone's text, none for the reader's own (or a sibling that holds no zone).
+// The zone a rule fixes: a static zone's text read as a zone, none for the reader's own (or a sibling that holds no
+// zone). A text that names no zone is refused.
 const fixedZoneOf: {
-  (timezone: DatetimeTimezone, context: FormatContext): O.Option<string>
-  (context: FormatContext): (timezone: DatetimeTimezone) => O.Option<string>
-} = dual(2, (timezone: DatetimeTimezone, context: FormatContext): O.Option<string> =>
-  DatetimeTimezone.match(timezone, {
-    User: () => O.none(),
-    Static: ({ zoneId }) => siblingText(zoneId, context)
-  })
+  (timezone: DatetimeTimezone, context: FormatContext): Result.Result<O.Option<DateTime.TimeZone.Named>, FormatRefused>
+  (
+    context: FormatContext
+  ): (timezone: DatetimeTimezone) => Result.Result<O.Option<DateTime.TimeZone.Named>, FormatRefused>
+} = dual(
+  2,
+  (
+    timezone: DatetimeTimezone,
+    context: FormatContext
+  ): Result.Result<O.Option<DateTime.TimeZone.Named>, FormatRefused> =>
+    DatetimeTimezone.match(timezone, {
+      User: () => Result.succeed(O.none()),
+      Static: ({ zoneId }) =>
+        O.match(siblingText(zoneId, context), {
+          onNone: () => Result.succeed(O.none()),
+          onSome: (text) =>
+            O.match(DateTime.zoneMakeNamed(text), {
+              onNone: () => Result.fail(FormatRefused.make({ reason: "NotAZone", text })),
+              onSome: (zone) => Result.succeed(O.some(zone))
+            })
+        })
+    })
 )
 
 // Within a day of now: the largest whole unit ("5 minutes ago", "in 2 hours"); else the date and time written out.
 const relativeInstant: {
-  (instant: DateTime.Utc, zone: string, context: FormatContext): Result.Result<string, FormatRefused>
-  (zone: string, context: FormatContext): (instant: DateTime.Utc) => Result.Result<string, FormatRefused>
-} = dual(3, (instant: DateTime.Utc, zone: string, context: FormatContext): Result.Result<string, FormatRefused> => {
+  (instant: DateTime.Utc, zone: DateTime.TimeZone.Named, context: FormatContext): string
+  (zone: DateTime.TimeZone.Named, context: FormatContext): (instant: DateTime.Utc) => string
+} = dual(3, (instant: DateTime.Utc, zone: DateTime.TimeZone.Named, context: FormatContext): string => {
   const seconds = Math.round((DateTime.toEpochMillis(instant) - DateTime.toEpochMillis(context.now)) / 1000)
   const size = Math.abs(seconds)
   return size >= 86_400
-    ? intlDate(context, zone, DateTime.toEpochMillis(instant), dateTimeParts)
-    : Result.succeed(
-        size >= 3600
-          ? relative(context, Math.trunc(seconds / 3600), "hour")
-          : size >= 60
-            ? relative(context, Math.trunc(seconds / 60), "minute")
-            : relative(context, seconds, "second")
-      )
+    ? context.formatters.dateIn(instant, zone, "DayAndTime")
+    : size >= 3600
+      ? context.formatters.relative(Math.trunc(seconds / 3600), "Hour")
+      : size >= 60
+        ? context.formatters.relative(Math.trunc(seconds / 60), "Minute")
+        : context.formatters.relative(seconds, "Second")
 })
 
 const formatInstant: {
@@ -783,20 +758,22 @@ const formatInstant: {
     timezone: DatetimeTimezone,
     context: FormatContext
   ): Result.Result<string, FormatRefused> => {
-    const millis = DateTime.toEpochMillis(instant)
-    const printIn = (zone: string): Result.Result<string, FormatRefused> =>
+    const printIn = (zone: DateTime.TimeZone.Named): string =>
       DatetimeFormat.guards.StringFormat(format)
-        ? Result.map(zonedMoment(zone, millis), (moment) => byPattern(format.pattern, moment))
+        ? byPattern(format.pattern, zonedMoment(instant, zone))
         : DatetimePreset.match(format.preset, {
-            DateFormatDate: () => intlDate(context, zone, millis, dayParts),
-            DateFormatYearAndMonth: () => intlDate(context, zone, millis, yearAndMonth),
-            DateFormatDateTime: () => intlDate(context, zone, millis, dateTimeParts),
-            DateFormatDateTimeShort: () => intlDate(context, zone, millis, { dateStyle: "medium", timeStyle: "short" }),
-            DateFormatTime: () => intlDate(context, zone, millis, { timeStyle: "medium" }),
-            DateFormatIsoInstant: () => Result.succeed(pipe(instant, DateTime.formatIso)),
+            DateFormatDate: () => context.formatters.dateIn(instant, zone, "Day"),
+            DateFormatYearAndMonth: () => context.formatters.dateIn(instant, zone, "YearAndMonth"),
+            DateFormatDateTime: () => context.formatters.dateIn(instant, zone, "DayAndTime"),
+            DateFormatDateTimeShort: () => context.formatters.dateIn(instant, zone, "DayAndShortTime"),
+            DateFormatTime: () => context.formatters.dateIn(instant, zone, "Time"),
+            DateFormatIsoInstant: () => pipe(instant, DateTime.formatIso),
             DateFormatRelativeToNow: () => relativeInstant(instant, zone, context)
           })
-    return O.match(fixedZoneOf(timezone, context), { onNone: () => printIn(context.zone), onSome: printIn })
+    return Result.map(
+      fixedZoneOf(timezone, context),
+      O.match({ onNone: () => printIn(context.formatters.reader.zone), onSome: printIn })
+    )
   }
 )
 
@@ -810,7 +787,7 @@ const inputText = (input: FormatInput): string =>
   })
 
 /**
- * Prints a value by a formatting rule, or says why it cannot. A number goes to `Intl.NumberFormat` as its own decimal
+ * Prints a value by a formatting rule, or says why it cannot. A number goes to the reader's number formatter as its own decimal
  * digits, and a scale or a ratio moves its decimal point exactly, so no value passes through a float; a duration is
  * written by hand; a day is printed from its own year, month and day (no zone); an instant in the rule's zone. A
  * value of another kind than the rule prints (a day to a number's rule) is refused `NotItsValue`.
@@ -830,13 +807,13 @@ export const formatValue: {
    * import { pipe } from "effect/Function"
    * import * as Result from "effect/Result"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import * as English from "@beep/locale/English"
    * import type { FormatContext } from "@beep/table-schema/ValueFormatBehavior"
    * import { FormatInput, formatValue } from "@beep/table-schema/ValueFormatBehavior"
    * import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
    *
    * const context: FormatContext = {
-   *   locale: "en-US",
-   *   zone: "UTC",
+   *   formatters: English.formatters,
    *   now: DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"),
    *   sibling: (name) => (name === "uom" ? O.some("BX") : O.none())
    * }
@@ -864,13 +841,13 @@ export const formatValue: {
    * import * as O from "effect/Option"
    * import * as Result from "effect/Result"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import * as English from "@beep/locale/English"
    * import type { FormatContext } from "@beep/table-schema/ValueFormatBehavior"
    * import { FormatInput, formatValue } from "@beep/table-schema/ValueFormatBehavior"
    * import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
    *
    * const context: FormatContext = {
-   *   locale: "en-US",
-   *   zone: "UTC",
+   *   formatters: English.formatters,
    *   now: DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"),
    *   sibling: (name) => (name === "uom" ? O.some("BX") : O.none())
    * }
