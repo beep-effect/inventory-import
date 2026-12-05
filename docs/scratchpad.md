@@ -11,8 +11,8 @@ tags: [tooling, experiments, scratchpad]
 bun keeps one `node_modules` at the root, which holds every package and every library, and an experiment imports
 them from there. An idea is tried there in a
 folder of its own, with its tests under `experiments/<name>/test/`, mirroring source subfolders. `bun run check` and
-CI type-check its TypeScript with the shared Effect profile, check its formatting, and apply the source laws to
-experiments and their tests. Run `bun run beep scratch check` to check the scratchpad configuration, notes and
+CI type-check its TypeScript with the shared Effect profile, check its formatting, lint it, apply the source laws to
+experiments and their tests, and run those tests, as they do for a package. Run `bun run beep scratch check` to check the scratchpad configuration, notes and
 dependencies as well. The application build and deployment stay independent of experiments. End an experiment by
 graduating its code into a package or dropping it. Keep one line of what it taught.
 
@@ -141,8 +141,9 @@ import the packages, and `bun run beep scratch list` shows that it is still ther
 - **It is no workspace** (decision "the scratchpad", its install): the root's `bun install`, on CI and in a deploy,
   never installs anything of it, and a new package is importable from it as soon as `bun install` has run at the root.
 - **`bun run check` and CI type-check experiments** through `configs:check`, which verifies TypeScript project coverage
-  and runs the shared Effect diagnostics. The formatter, lint and the source laws read the scratchpad too.
+  and runs the shared Effect diagnostics. The formatter, lint and the source laws read the scratchpad too, and every
+  pull request runs the experiments' tests (`scratch-tests:check`), as it runs a package's.
 - **Its configuration is the CLI's** (`packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts`):
   `bun run beep scratch new` writes a file that is missing, `bun run beep scratch check` names one that differs, and the CLI's slow test of the
   templates builds its scratchpad from those texts, so the template suite also exercises these files.
-- The repository CLI owns the Turbo task `scratch:check`. Run one experiment’s tests with `bun run beep scratch test <name>`.
+- The repository CLI owns the Turbo tasks `scratch:check`, `scratch-lint:check` and `scratch-tests:check`. Run one experiment’s tests with `bun run beep scratch test <name>`.

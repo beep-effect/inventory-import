@@ -90,6 +90,7 @@
     "schema-types:check": "bun src/bin.main.ts laws schema-types",
     "scopes:check": "bun src/bin.main.ts laws scopes",
     "scratch-lint:check": "bun src/bin.main.ts scratch lint",
+    "scratch-tests:check": "bun src/bin.main.ts scratch test",
     "scratch:check": "bun src/bin.main.ts scratch check",
     "screens:check": "bun src/bin.main.ts laws screens",
     "scripts:check": "bun src/bin.main.ts laws scripts",

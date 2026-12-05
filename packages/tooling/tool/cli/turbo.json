@@ -1032,6 +1032,19 @@
       "outputs": []
     },
     // The compiler follows imports across workspaces and inspects the installed dependencies.
+    // The experiments' tests, run on every pull request as a package's tests are: they read every file of the
+    // scratchpad, and the root's install and profile it runs on.
+    "scratch-tests:check": {
+      "passThroughEnv": ["VITEST_MAX_WORKERS"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scratchpad/**",
+        "!$TURBO_ROOT$/scratchpad/**/{.state,node_modules,dist}/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/bun.lock"
+      ],
+      "outputs": []
+    },
     "scratch:check": { "cache": false },
     // Every package with screens is in both lists Tailwind reads class names from (`beep laws screens`).
     "screens:check": {
