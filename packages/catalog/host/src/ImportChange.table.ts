@@ -11,6 +11,7 @@ import { organization } from "@inventory/access-host/Organization.table"
 
 import { importBatch } from "./ImportBatch.table.ts"
 import { importDraft } from "./ImportDraft.table.ts"
+import { catalogChecks } from "./internal/catalogChecks.ts"
 
 /**
  * One changed field in a confirm, with its source and the decision that accepted it.
@@ -39,6 +40,7 @@ export const importChange = sqliteTable(
     basisFormat: text("basisFormat")
   },
   (t) => [
+    ...catalogChecks({ table: "importChange", columns: t }),
     primaryKey({ columns: [t.organizationId, t.batchId, t.rowNumber, t.part, t.field] }),
     foreignKey({
       columns: [t.organizationId, t.batchId],
