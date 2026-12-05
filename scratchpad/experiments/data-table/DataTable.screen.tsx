@@ -185,13 +185,7 @@ const columnNamed = <Row,>(binding: TableBinding<Row>, name: string): O.Option<R
   A.findFirst(binding.columns, (column) => column.property.name === name)
 
 const wordsFor = <Row,>(column: O.Option<ResolvedColumn<Row>>, value: unknown): string =>
-  O.getOrElse(
-    O.flatMap(
-      O.flatMap(column, (found) => found.words),
-      (say) => say(value)
-    ),
-    () => String(value)
-  )
+  column.pipe(O.flatMap(found => found.words), O.flatMap(say => say(value)), O.getOrElse(() => String(value)))
 
 // The search box, over the query's search.
 const BoundSearch = (props: { readonly placeholder: string }) => {
@@ -215,10 +209,7 @@ const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly
   const setQuery = useAtomSet(props.binding.query)
   const facets = useAtomValue(props.binding.facets)
   const column = columnNamed(props.binding, props.property)
-  const facet = O.filter(
-    A.findFirst(AsyncResult.getOrElse(facets, () => []), (found) => found.property === props.property),
-    Facet.guards.Values
-  )
+  const facet = facets.pipe(AsyncResult.getOrElse(A.empty<Facet>), A.findFirst(found => found.property === props.property), O.filter(Facet.guards.Values))
   const values = O.match(facet, { onNone: () => [], onSome: (found) => found.values })
   const chosen = facetChosen(query, props.property)
   const listed = A.map(values, (entry) => ({
@@ -235,7 +226,7 @@ const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly
     ? A.prepend(ordered, {
         label: queryWords.notSet,
         value: notSetKey,
-        count: O.getOrUndefined(O.map(facet, (found) => found.blank))
+        count: facet.pipe(O.map(found => found.blank), O.getOrUndefined)
       })
     : ordered
   const selected = A.appendAll(A.map(chosen.values, String), chosen.blank ? [notSetKey] : [])
@@ -382,25 +373,13 @@ const useSlots = <Row,>(binding: TableBinding<Row>) => {
   const properties = A.filterMap(
     A.zip(shownWidths(view, room - displayWidth, binding.around), shownColumns(view)),
     ([[property, width], shown]) =>
-      Result.fromOption(
-        O.map(
-          columnNamed(binding, property),
-          (column): Slot<Row> => ({
-            kind: "Property",
-            id: property,
-            width: O.getOrElse(
-              O.map(
-                O.filter(draft, (sizing) => sizing.column === property),
-                (sizing) => sizing.width
-              ),
-              () => width
-            ),
-            pin: shown.pin,
-            column: withFormat(column, shown.format)
-          })
-        ),
-        () => undefined
-      )
+      columnNamed(binding, property).pipe(O.map((column): Slot<Row> => ({
+    kind: "Property",
+    id: property,
+    width: draft.pipe(O.filter(sizing => sizing.column === property), O.map(sizing => sizing.width), O.getOrElse(() => width)),
+    pin: shown.pin,
+    column: withFormat(column, shown.format)
+})), Result.fromOption(() => undefined))
   )
   return placeHeld(
     A.appendAll(
@@ -577,12 +556,7 @@ const DerivedTable = <Row,>(props: {
       }),
       onChoose: (id) => setView(chooseFormat(view, PropertyApiName.make(name), O.map(id, FormatChoiceId.make)))
     })
-    const ariaSort = O.getOrUndefined(
-      O.map(
-        O.filter(first, (key) => key.property === name),
-        (key) => (O.getOrElse(key.direction, () => "Asc") === "Desc" ? "descending" : "ascending")
-      )
-    )
+    const ariaSort = first.pipe(O.filter(key => key.property === name), O.map(key => (O.getOrElse(key.direction, () => "Asc") === "Desc" ? "descending" : "ascending")), O.getOrUndefined)
     const header: DataTableColumnHeaderProps = {
       label: column.label,
       plain: HeadingMode.is.Label(kind),
@@ -645,15 +619,12 @@ const DerivedTable = <Row,>(props: {
               columns={A.filterMap(view.columns, (entry) =>
                 A.contains(binding.alwaysShown, entry.property)
                   ? Result.failVoid
-                  : Result.fromOption(
-                      O.map(columnNamed(binding, entry.property), (column) => ({
-                        id: entry.property,
-                        label: column.label,
-                        shown: !entry.hidden,
-                        run: runOf(view, opened, entry.property)
-                      })),
-                      () => undefined
-                    )
+                  : columnNamed(binding, entry.property).pipe(O.map(column => ({
+    id: entry.property,
+    label: column.label,
+    shown: !entry.hidden,
+    run: runOf(view, opened, entry.property)
+})), Result.fromOption(() => undefined))
               )}
               onToggle={(id) =>
                 O.match(
@@ -681,12 +652,7 @@ const DerivedTable = <Row,>(props: {
         {/* Additions after today's quick filters: the slider and the calendar (today's Items has neither). */}
         <React.Suspense
           fallback={A.filterMap(binding.rangeFilters, (name) =>
-            Result.fromOption(
-              O.map(columnNamed(binding, name), (column) => (
-                <StandIn key={name} icon={<CirclePlus className="text-muted-foreground" />} label={column.label} />
-              )),
-              () => undefined
-            )
+            columnNamed(binding, name).pipe(O.map(column => (<StandIn key={name} icon={<CirclePlus className="text-muted-foreground"/>} label={column.label}/>)), Result.fromOption(() => undefined))
           )}
         >
           <LazyRangeStrip table={binding} />
@@ -734,13 +700,7 @@ const DerivedTable = <Row,>(props: {
     slot.kind === "Display" ? slot.display.blank(row) : Drawn.$is("Blank")(slot.column.draw(row))
   // The calculation chosen under a column, when the column offers it (an address's other choice is refused there).
   const chosenOf = (column: ResolvedColumn<Row>): O.Option<Calculation> =>
-    O.filter(
-      O.flatMap(
-        A.findFirst(view.columns, (entry) => entry.property === column.property.name),
-        (entry) => entry.total
-      ),
-      (total) => offers(column, total)
-    )
+    A.findFirst(view.columns, entry => entry.property === column.property.name).pipe(O.flatMap(entry => entry.total), O.filter(total => offers(column, total)))
   const resultOf = (column: ResolvedColumn<Row>): O.Option<TotalValue> =>
     O.flatMap(summary, (found) =>
       O.map(
@@ -796,14 +756,7 @@ const DerivedTable = <Row,>(props: {
         >
           {slot.kind === "Display"
             ? null
-            : O.getOrNull(
-                O.flatMap(summary, (found) =>
-                  O.map(
-                    A.findFirst(found.coverage, (entry) => entry.property === slot.column.property.name),
-                    (entry) => `${formatWhole(entry.filled)} ${totalsWords.of} ${formatWhole(found.rows)}`
-                  )
-                )
-              )}
+            : summary.pipe(O.flatMap(found => O.map(A.findFirst(found.coverage, entry => entry.property === slot.column.property.name), entry => `${formatWhole(entry.filled)} ${totalsWords.of} ${formatWhole(found.rows)}`)), O.getOrNull)}
         </DataTableSubhead>
       ))
     : undefined
@@ -832,7 +785,7 @@ const DerivedTable = <Row,>(props: {
   const rowsOf = (node: GroupNode): ReadonlyArray<Row> =>
     A.map(
       A.sort(
-        A.filterMap(node.rows, (key) => Result.fromOption(HashMap.get(placed, key), () => undefined)),
+        A.filterMap(node.rows, (key) => placed.pipe(HashMap.get(key), Result.fromOption(() => undefined))),
         queryOrder
       ),
       (found) => found.row
@@ -849,10 +802,7 @@ const DerivedTable = <Row,>(props: {
       return A.prepend(inner, { kind: "Group", node, path, depth, open })
     })
   const grouping = A.isReadonlyArrayNonEmpty(view.groupBy)
-    ? O.filter(
-        O.map(summary, (found) => found.groups),
-        A.isReadonlyArrayNonEmpty
-      )
+    ? summary.pipe(O.map(found => found.groups), O.filter(A.isReadonlyArrayNonEmpty))
     : O.none()
   const queried: ReadonlyArray<Entry<Row>> = O.match(grouping, {
     onNone: () => A.map(props.rows, (row): Entry<Row> => ({ kind: "Row", row })),
@@ -972,14 +922,7 @@ const DerivedTable = <Row,>(props: {
   const subtotalOf = (node: GroupNode, slot: Slot<Row>): React.ReactNode =>
     slot.kind === "Display"
       ? null
-      : O.getOrNull(
-          O.flatMap(chosenOf(slot.column), () =>
-            O.map(
-              A.findFirst(node.subtotals, (total) => total.property === slot.column.property.name),
-              (total) => totalContent(slot.column, total.result)
-            )
-          )
-        )
+      : chosenOf(slot.column).pipe(O.flatMap(() => O.map(A.findFirst(node.subtotals, total => total.property === slot.column.property.name), total => totalContent(slot.column, total.result))), O.getOrNull)
   // A card's heading is the table's title column where it is shown, else the first column drawn (`titleAt`); its lines
   // are the other columns in the table's order, so a moved or pinned column moves its line and never becomes the
   // heading (decided: a card's heading stays the name and its lines follow the order).
@@ -1066,14 +1009,14 @@ const DerivedTable = <Row,>(props: {
     keyOf: (index) => keys[index] ?? "",
     openOf: (index) => O.exists(A.get(entries, index), (entry) => entry.kind === "Group" && entry.open),
     draw: (index, rowIndex) =>
-      O.getOrElse(MutableHashMap.get(drawnLines, index), () => {
-        const element = O.match(A.get(entries, index), {
-          onNone: () => null,
-          onSome: (entry) => drawEntry(entry, rowIndex)
-        })
-        MutableHashMap.set(drawnLines, index, element)
-        return element
-      })
+      drawnLines.pipe(MutableHashMap.get(index), O.getOrElse(() => {
+    const element = O.match(A.get(entries, index), {
+        onNone: () => null,
+        onSome: entry => drawEntry(entry, rowIndex)
+    });
+    MutableHashMap.set(drawnLines, index, element);
+    return element;
+}))
   }
   if (narrow)
     return (
@@ -1147,10 +1090,7 @@ const HeldLetGo = <Row,>(props: { readonly binding: TableBinding<Row> }) => {
     <p role="status" className="text-sm text-muted-foreground">
       {heldLetGoSentence(
         A.filterMap(released, (property) =>
-          Result.fromOption(
-            O.map(columnNamed(binding, property), (column) => column.label),
-            () => undefined
-          )
+          columnNamed(binding, property).pipe(O.map(column => column.label), Result.fromOption(() => undefined))
         )
       )}
     </p>

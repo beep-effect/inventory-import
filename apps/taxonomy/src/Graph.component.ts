@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -91,7 +92,7 @@ const Graph = Html.component({
     Zoom: ($, { factor }) =>
       GraphViewport.make({
         ...$.model,
-        zoom: Math.max(0.5, Math.min(4, $.model.zoom * factor))
+        zoom: Num.clamp($.model.zoom * factor, { minimum: 0.5, maximum: 4 })
       }),
     Fit: ($) => GraphViewport.make({ properties: $.model.properties }),
     Pan: ($, { x, y }) => GraphViewport.make({ ...$.model, x: $.model.x + x, y: $.model.y + y }),

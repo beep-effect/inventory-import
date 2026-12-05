@@ -185,7 +185,12 @@ const widened = (options: NumberFormatOptions, digits: number, least: number): N
     ? options
     : NumberFormatOptions.make({
         ...options,
-        maximumFractionDigits: O.some(Math.min(100, Math.max(digits, O.getOrElse(options.minimumFractionDigits, () => least))))
+        maximumFractionDigits: options.minimumFractionDigits.pipe(
+          O.getOrElse(() => least),
+          (minimum) => Math.max(digits, minimum),
+          (digitsToShow) => Math.min(100, digitsToShow),
+          O.some
+        )
       })
 
 /**

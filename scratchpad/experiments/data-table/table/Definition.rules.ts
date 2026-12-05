@@ -98,9 +98,16 @@ const cellProblems = (
           (actualPresence !== "Optional" || expectedPresence === "Optional")
           ? heldMismatch(wanted, found, expected, [])
           : O.some({ expectedHeld: heldRepresentation(wanted), actualHeld: heldRepresentation(found), path: [] })
-        return A.map(O.toArray(mismatch), (held) => problem.CellReadIncompatible.make({
-          column, cell: entry.name, field, expected, actual, expectedPresence, actualPresence, ...held
-        }))
+        return mismatch.pipe(O.toArray, A.map(held => problem.CellReadIncompatible.make({
+    column,
+    cell: entry.name,
+    field,
+    expected,
+    actual,
+    expectedPresence,
+    actualPresence,
+    ...held
+})))
       }
     })
   )
@@ -145,10 +152,10 @@ const columnProblems = (
           problem.FormatRefused.make({ column, violation })
         ),
       Cell: ({ name }): Problems =>
-        O.match(HashMap.get(kit.cells, name), {
-          onNone: () => [problem.CellNotRegistered.make({ column, cell: name })],
-          onSome: (entry) => cellProblems(column, type, entry, row)
-        })
+        kit.cells.pipe(HashMap.get(name), O.match({
+    onNone: () => [problem.CellNotRegistered.make({ column, cell: name })],
+    onSome: entry => cellProblems(column, type, entry, row)
+}))
     }),
     ...A.map(A.flatMap(parameterSiblings, checkFormatSibling(column, properties)), (violation) =>
       problem.ParameterRefused.make({ column, violation })

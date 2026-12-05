@@ -167,16 +167,16 @@ const toRetype = (input: {
     (document) =>
       Frontmatter.match(document.frontmatter, {
         Mapping: ({ keys }) =>
-          O.match(
-            O.filter(document.type, (type) => type !== input.to && A.contains(input.from, type)),
-            {
+          document.type.pipe(
+            O.filter((type) => type !== input.to && A.contains(input.from, type)),
+            O.match({
               onNone: () => Result.failVoid,
               onSome: (from) =>
                 O.match(R.get(keys, "type"), {
                   onNone: () => Result.failVoid,
                   onSome: (line) => Result.succeed({ file: document.path, line, from })
                 })
-            }
+            })
           ),
         Absent: () => Result.failVoid,
         NotMapping: () => Result.failVoid,

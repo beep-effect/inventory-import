@@ -116,12 +116,12 @@ const troubleSentence =
   (reader: WordsShape) =>
   (kind: string): string => {
     const sentences = installedTroubles(reader)
-    return O.match(
-      O.orElse(R.get(sentences, kind), () => R.get(sentences, "down")),
-      {
+    return R.get(sentences, kind).pipe(
+      O.orElse(() => R.get(sentences, "down")),
+      O.match({
         onNone: () => reader.say(FailureText.cases.ModelDown.make({}), failures),
         onSome: (sentence) => sentence
-      }
+      })
     )
   }
 
@@ -243,15 +243,18 @@ export const sayRequestIssue: {
   (path: ReadonlyArray<unknown>, options: FailureOptions): string
 } = dual(2, (path: ReadonlyArray<unknown>, options: FailureOptions): string => {
   const key = A.findLast(path, P.isString)
-  const label = O.orElse(
-    O.match(key, { onNone: () => R.get(options.fields, ""), onSome: (key) => R.get(options.fields, key) }),
-    () => O.flatMap(key, S.decodeOption(ReadableFieldKey))
+  const label = key.pipe(
+    O.match({ onNone: () => R.get(options.fields, ""), onSome: (key) => R.get(options.fields, key) }),
+    O.orElse(() => O.flatMap(key, S.decodeOption(ReadableFieldKey)))
   )
   const sayFailure = renderForReader((reader) => reader.say(failures))(options)
-  return O.match(O.flatMap(label, S.decodeOption(ProblemLabel)), {
-    onNone: () => sayFailure(FailureText.cases.ValueRefused.make({})),
-    onSome: (label) => sayFailure(FailureText.cases.FieldRefused.make({ label }))
-  })
+  return label.pipe(
+    O.flatMap(S.decodeOption(ProblemLabel)),
+    O.match({
+      onNone: () => sayFailure(FailureText.cases.ValueRefused.make({})),
+      onSome: (label) => sayFailure(FailureText.cases.FieldRefused.make({ label }))
+    })
+  )
 })
 
 /** A refused request's issues, as its problem document lists them. */
@@ -306,10 +309,13 @@ export const formIssuesOfRequest = (
   const issues = typed
     ? A.map(error.errors, (issue) => ({ path: pathOf(issue.path), message: sayLocatedIssue(issue, {}) }))
     : S.is(HttpApiError.BadRequestProblem)(error)
-      ? A.map(legacyRequestPaths(error), (path) => ({
-          path: pathOf(path),
-          message: sayRequestIssue(path, { fields: {} })
-        }))
+      ? error.pipe(
+          legacyRequestPaths,
+          A.map((path) => ({
+            path: pathOf(path),
+            message: sayRequestIssue(path, { fields: {} })
+          }))
+        )
       : A.empty()
   if (typed && error.more) {
     const first = A.findFirst(issues, (issue) => A.isReadonlyArrayEmpty(issue.path))
@@ -483,22 +489,25 @@ const problemSaid =
       : S.is(RequestRejected)(error)
         ? O.some(rejectedRequest({ rejected: error, reader, fields }))
         : O.map(O.liftPredicate(error, S.is(HttpApiError.BadRequestProblem)), (refused) =>
-            A.match(requestProblems(options)(refused), {
-              onEmpty: () =>
-                said(
-                  sayFailure(FailureText.cases.RequestTitle.make({})),
-                  sayFailure(FailureText.cases.ReloadRequest.make({}))
-                ),
-              onNonEmpty: (problems): Said => ({
-                title: sayFailure(FailureText.cases.RequestTitle.make({})),
-                sentence:
-                  problems.length === 1
-                    ? A.headNonEmpty(problems)
-                    : sayFailure(FailureText.cases.SeveralProblems.make({ count: problems.length })),
-                problems: problems.length > 1 ? problems : [],
-                reference: O.none()
+            refused.pipe(
+              requestProblems(options),
+              A.match({
+                onEmpty: () =>
+                  said(
+                    sayFailure(FailureText.cases.RequestTitle.make({})),
+                    sayFailure(FailureText.cases.ReloadRequest.make({}))
+                  ),
+                onNonEmpty: (problems): Said => ({
+                  title: sayFailure(FailureText.cases.RequestTitle.make({})),
+                  sentence:
+                    problems.length === 1
+                      ? A.headNonEmpty(problems)
+                      : sayFailure(FailureText.cases.SeveralProblems.make({ count: problems.length })),
+                  problems: problems.length > 1 ? problems : [],
+                  reference: O.none()
+                })
               })
-            })
+            )
           )
   }
 
@@ -526,14 +535,17 @@ const worded =
                 })
               ),
             Forbidden: (error) =>
-              O.match(reasonOf(reader)(error), {
-                onNone: () =>
-                  said(
-                    sayFailure(FailureText.cases.RoleTitle.make({})),
-                    sayFailure(FailureText.cases.AskEditor.make({}))
-                  ),
-                onSome: (reason) => said(sayFailure(FailureText.cases.RoleTitle.make({})), reason)
-              }),
+              error.pipe(
+                reasonOf(reader),
+                O.match({
+                  onNone: () =>
+                    said(
+                      sayFailure(FailureText.cases.RoleTitle.make({})),
+                      sayFailure(FailureText.cases.AskEditor.make({}))
+                    ),
+                  onSome: (reason) => said(sayFailure(FailureText.cases.RoleTitle.make({})), reason)
+                })
+              ),
             // The records could not be reached: whether nothing was loaded or nothing was saved, by the step that failed.
             StorageUnavailable: (unreached) =>
               said(sayFailure(FailureText.cases.StorageTitle.make({})), reader.say(unreached.during, storageSteps)),
@@ -667,13 +679,14 @@ export const sayCause: {
    * import { StorageUnavailable } from "@inventory/kernel/Storage"
    *
    * const cause = Cause.fail(StorageUnavailable.make({ during: "Write" }))
-   * O.getOrThrow(sayCause(cause, { fields: {} })).sentence
+   * const said = sayCause(cause, { fields: {} })
+   * O.getOrThrow(said).sentence
    * // => "Nothing was saved. Try again in a moment."
    * ```
    */
   <E>(cause: Cause.Cause<E>, options: FailureOptions): O.Option<Said>
 } = dual(2, <E>(cause: Cause.Cause<E>, options: FailureOptions): O.Option<Said> =>
-  O.map(failureOf(cause), sayError(options))
+  cause.pipe(failureOf, O.map(sayError(options)))
 )
 
 // The words a request's failure is said in, today's for the app's own HTTP requests, and the same for a model's call.
@@ -845,14 +858,16 @@ const metOf = (error: unknown): O.Option<Met> => {
   const http = httpReason(error)
   if (O.isSome(http)) return O.map(http, metOfReason)
   if (!S.is(RpcClientError.RpcClientError)(error)) return O.none()
-  return O.map(
-    O.liftPredicate(error.reason, S.is(RpcReason)),
-    RpcReason.matchOrElse(
-      {
-        RpcClientDefect: (defect): Met =>
-          S.is(LostLiveRead)(defect.message) ? Met.cases.LiveReadLost.make({}) : Met.cases.Unreadable.make({})
-      },
-      (): Met => Met.cases.Unreached.make({})
+  return error.reason.pipe(
+    O.liftPredicate(S.is(RpcReason)),
+    O.map(
+      RpcReason.matchOrElse(
+        {
+          RpcClientDefect: (defect): Met =>
+            S.is(LostLiveRead)(defect.message) ? Met.cases.LiveReadLost.make({}) : Met.cases.Unreadable.make({})
+        },
+        (): Met => Met.cases.Unreached.make({})
+      )
     )
   )
 }

@@ -672,7 +672,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const w = world()
       const result = yield* run(w, { stage: "staging; rm -rf ~" })
-      assertTrue(O.exists(result.stopped, Str.includes("is no stage's name")))
+      result.stopped.pipe(O.exists(Str.includes("is no stage's name")), assertTrue)
       expect(w.current.log).toEqual([])
     })
   )
@@ -696,10 +696,10 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
         })
       })
       const second = yield* run(odd, {})
-      assertTrue(O.exists(second.stopped, Str.includes("has no database ID and account this command can read")))
+      second.stopped.pipe(O.exists(Str.includes("has no database ID and account this command can read")), assertTrue)
       const stateCalls = started(failed)
       expect(A.length(stateCalls)).toBe(1)
-      assertTrue(O.exists(A.head(stateCalls), Str.includes("env CI=true bunx alchemy state read")))
+      A.head(stateCalls).pipe(O.exists(Str.includes("env CI=true bunx alchemy state read")), assertTrue)
       expect(A.some(stateCalls, Str.includes("--yes"))).toBe(false)
       expect(A.length(started(odd))).toBe(1)
       expect(second.there).toBe(false)
@@ -711,7 +711,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const refused = world({ tables: workstationAnswer({ stdout: "", stderr: "Not logged in.\n", code: 1 }) })
       const first = yield* run(refused, {})
-      assertTrue(O.exists(first.stopped, Str.includes("Wrangler in the selected staging account")))
+      first.stopped.pipe(O.exists(Str.includes("Wrangler in the selected staging account")), assertTrue)
       const odd = world({
         tables: workstationAnswer({
           stdout: json([{ results: [{ name: "item --remote", sql: "CREATE TABLE x" }] }]),
@@ -755,7 +755,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const exporting = yield* Deferred.make<void>()
       const w = world({ ends: O.none(), onExport: () => Deferred.succeed(exporting, undefined) })
-      const fiber = yield* Effect.forkChild(run(w, {}))
+      const fiber = yield* w.pipe(run({}), Effect.forkChild)
       yield* Deferred.await(exporting)
       yield* Effect.yieldNow
       yield* TestClock.adjust(exportLimit)
@@ -902,7 +902,7 @@ INSERT INTO "item" ("id") VALUES ('`
         expect(contents).toBe("independent dump")
       })
       const result = yield* run(w, { afterDump })
-      assertTrue(O.exists(result.stopped, Str.includes("could not be published")))
+      result.stopped.pipe(O.exists(Str.includes("could not be published")), assertTrue)
       expect(result.files).toEqual([filename])
       expect(A.some(w.current.log, Str.startsWith("say: A dump"))).toBe(false)
     })
@@ -988,14 +988,13 @@ INSERT INTO "item" ("id") VALUES ('`
       const result = yield* run(w, { withFileSystem })
       expect(result.files).toEqual([expect.stringMatching(/^\.incomplete-/)])
       const folder = path.join("~", dumpFolder, A.join(result.files, ""))
-      assertTrue(
-        O.exists(
-          result.stopped,
-          Str.startsWith("wrangler ended with 1, and the unfinished file could not be removed (")
-        )
+      result.stopped.pipe(
+        O.exists(Str.startsWith("wrangler ended with 1, and the unfinished file could not be removed (")),
+        assertTrue
       )
-      assertTrue(
-        O.exists(result.stopped, Str.endsWith(`delete the private temporary directory ${folder}. No dump was taken.`))
+      result.stopped.pipe(
+        O.exists(Str.endsWith(`delete the private temporary directory ${folder}. No dump was taken.`)),
+        assertTrue
       )
     })
   )
@@ -1007,8 +1006,8 @@ INSERT INTO "item" ("id") VALUES ('`
       // The export ends well but its file is gone, so the last chmod fails.
       const w = world({ onExport: (file) => fs.remove(file).pipe(Effect.orDie) })
       const result = yield* run(w, {})
-      assertTrue(O.exists(result.stopped, Str.startsWith("The dump could not be made readable by you alone (")))
-      assertTrue(O.exists(result.stopped, Str.endsWith("), so its file was removed. No dump was taken.")))
+      result.stopped.pipe(O.exists(Str.startsWith("The dump could not be made readable by you alone (")), assertTrue)
+      result.stopped.pipe(O.exists(Str.endsWith("), so its file was removed. No dump was taken.")), assertTrue)
       expect(A.filter(w.current.log, Str.startsWith("say: "))).toEqual([])
       expect(result.files).toEqual([])
     })

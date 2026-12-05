@@ -73,7 +73,12 @@ const localValues = (declarations: ReadonlyArray<Node>) => {
     if (Str.isEmpty(name) || !isNode(value)) return values
     return HashMap.set(values, name, HashMap.has(values, name) ? O.none() : O.some(value))
   })
-  return (node: Node) => O.getOrElse(O.flatten(HashMap.get(values, nameOf(node))), () => node)
+  return (node: Node) =>
+    values.pipe(
+      HashMap.get(nameOf(node)),
+      O.flatten,
+      O.getOrElse(() => node)
+    )
 }
 
 const intlConstructor =
@@ -221,7 +226,8 @@ const usesMoney = (fn: Node) => {
         return O.filter(
           child(node, "callee"),
           (callee) =>
-            (Str.isNonEmpty(nameOf(callee)) && nameOf(callee) === specifierName(O.flatMap(money, child("value")))) ||
+            (Str.isNonEmpty(nameOf(callee)) &&
+              nameOf(callee) === money.pipe(O.flatMap(child("value")), specifierName)) ||
             (member(callee) === "money" &&
               O.exists(
                 child(callee, "object"),
@@ -300,7 +306,7 @@ const catalogPlaces = (program: Node) => (read: ListedSource) => {
         yield field.start
         return
       }
-      if (!O.contains(HashMap.get(checked, spread.value.start), type)) yield spread.value.start
+      if (!checked.pipe(HashMap.get(spread.value.start), O.contains(type))) yield spread.value.start
       pending.push(spread.value)
     }
     for (let object = pending.pop(); object !== undefined; object = pending.pop()) {
@@ -310,7 +316,10 @@ const catalogPlaces = (program: Node) => (read: ListedSource) => {
     }
   }
   const cases = A.map(roots, ({ node }) => {
-    const type = O.getOrElse(HashMap.get(checked, node.start), () => "")
+    const type = checked.pipe(
+      HashMap.get(node.start),
+      O.getOrElse(() => "")
+    )
     const mark = Str.isEmpty(type) ? [node.start] : []
     const fields = nodes(node["properties"])
     if (!A.some(fields, (field) => property(field) === "cases")) {
@@ -324,7 +333,7 @@ const catalogPlaces = (program: Node) => (read: ListedSource) => {
       child("value")
     )
     const names = HashSet.fromIterable(
-      A.flatMap(O.toArray(O.flatMap(params, literal)), (table) =>
+      A.flatMap(params.pipe(O.flatMap(literal), O.toArray), (table) =>
         A.flatMap(nodes(table["properties"]), (field) =>
           O.exists(child(field, "value"), usesMoney) ? [property(field)] : []
         )
@@ -398,7 +407,8 @@ export const formatOffsets: {
    * const file = "src/price.ts"
    * const { program, comments } = parseFile(file, source)
    * const read = { file, source, comments }
-   * formatOffsets(O.getOrThrow(program), read).length // => 1
+   * const parsed = O.getOrThrow(program)
+   * formatOffsets(parsed, read).length // => 1
    * ```
    */
   (program: Node, read: ListedSource): ReadonlyArray<number>
@@ -519,7 +529,8 @@ export const pluralOffsets: {
    * const file = "src/price.ts"
    * const { program, comments } = parseFile(file, source)
    * const read = { file, source, comments }
-   * pluralOffsets(O.getOrThrow(program), read).length // => 1
+   * const parsed = O.getOrThrow(program)
+   * pluralOffsets(parsed, read).length // => 1
    * ```
    */
   (program: Node, read: ListedSource): ReadonlyArray<number>
@@ -661,7 +672,8 @@ export const messageOffsets: {
    * const file = "src/price.ts"
    * const { program, comments } = parseFile(file, source)
    * const read = { file, source, comments }
-   * messageOffsets(O.getOrThrow(program), read).length // => 1
+   * const parsed = O.getOrThrow(program)
+   * messageOffsets(parsed, read).length // => 1
    * ```
    */
   (program: Node, read: ListedSource): ReadonlyArray<number>
@@ -780,7 +792,8 @@ export const directionOffsets: {
    * const file = "src/price.ts"
    * const { program, comments } = parseFile(file, source)
    * const read = { file, source, comments }
-   * directionOffsets(O.getOrThrow(program), read).length // => 1
+   * const parsed = O.getOrThrow(program)
+   * directionOffsets(parsed, read).length // => 1
    * ```
    */
   (program: Node, read: ListedSource): ReadonlyArray<number>

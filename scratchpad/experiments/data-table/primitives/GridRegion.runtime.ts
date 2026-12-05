@@ -115,18 +115,10 @@ export const readOutline: {
     ]
   })
   const heading = A.findFirst(drawn, (row) => row.getAttribute(gridMarks.kind) === "Heading")
-  const columns = O.getOrElse(
-    O.map(heading, (row) =>
-      A.getSomes(A.map(A.fromIterable(row.children), (cell) => O.fromNullishOr(cell.getAttribute(gridMarks.column))))
-    ),
-    () => []
-  )
+  const columns = heading.pipe(O.map(row => A.getSomes(A.map(A.fromIterable(row.children), cell => O.fromNullishOr(cell.getAttribute(gridMarks.column))))), O.getOrElse(() => []))
   const first = A.findFirst(drawn, isBodyRow)
   const room = region.clientHeight - heightOf(region.querySelector("thead")) - heightOf(region.querySelector("tfoot"))
-  const line = O.getOrElse(
-    O.filter(O.map(first, heightOf), (height) => height > 0),
-    () => estimatedLine
-  )
+  const line = first.pipe(O.map(heightOf), O.filter(height => height > 0), O.getOrElse(() => estimatedLine))
   return A.isReadonlyArrayNonEmpty(lines) && A.isReadonlyArrayNonEmpty(columns)
     ? O.some({ lines, columns, page: pageLines(room, line) })
     : O.none()
@@ -294,13 +286,7 @@ export const gridRegion: {
   // The cell focus is in: a group's row is one stop, its button under the title column, so on it the stop keeps the
   // column it was entered from (Down then goes on in that column).
   const cellOf = (at: { readonly cell: GridCell; readonly group: boolean }): GridCell =>
-    O.getOrElse(
-      O.map(
-        O.filter(registry.get(state).stop, (stop) => at.group && stop.cell.line === at.cell.line),
-        (stop) => stop.cell
-      ),
-      () => at.cell
-    )
+    registry.get(state).stop.pipe(O.filter(stop => at.group && stop.cell.line === at.cell.line), O.map(stop => stop.cell), O.getOrElse(() => at.cell))
   const take = (region: Element, focus: GridFocus) =>
     O.map(targetOf(region, focus.cell), (target) => {
       markStop(region, target)
@@ -429,11 +415,12 @@ export const gridRegion: {
     onFocus: (event, edit) => {
       const region = event.currentTarget
       const target = event.target
-      O.match(
-        O.flatMap(target instanceof Element && region.contains(target) ? cellAt(region, target) : O.none(), (at) =>
+      const focused = target instanceof Element && region.contains(target) ? cellAt(region, target) : O.none()
+      focused.pipe(
+        O.flatMap((at) =>
           O.map(readOutline(region, O.none()), (outline) => settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 })))
         ),
-        {
+        O.match({
           // Focus in a menu opened from a cell (drawn outside the region): the grid still holds it.
           onNone: () => update((now) => GridState.make({ ...now, holding: true })),
           onSome: (focus) => {
@@ -441,7 +428,7 @@ export const gridRegion: {
             take(region, focus)
             update(() => GridState.make({ stop: O.some(focus), holding: true, pending: O.none() }))
           }
-        }
+        })
       )
     },
     onBlur: (event, edit) => {

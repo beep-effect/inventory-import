@@ -327,12 +327,7 @@ describe("a definition held against its row and kit", () => {
             ? { property, drawing: { _tag: "Format", rule: { type: "Number", format: { type: "Standard", baseFormatOptions: {} } } } }
             : { property }
       )), everyType, codeKit)
-      return Result.getOrElse(
-        Result.map(Result.flatMap(checked, (proof) => Table.fromDefinition(everyType, codeKit, proof)), (table) =>
-          sameNames(A.map(table.columns, ({ property }) => property.name), properties)
-        ),
-        () => false
-      )
+      return checked.pipe(Result.flatMap(proof => Table.fromDefinition(everyType, codeKit, proof)), Result.map(table => sameNames(A.map(table.columns, ({ property }) => property.name), properties)), Result.getOrElse(() => false))
     }, { runs: 50 })
     expect(Arbitrary.formatCheckFailure(result)).toBeUndefined()
   }))

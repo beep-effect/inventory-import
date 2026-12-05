@@ -1,3 +1,4 @@
+import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -20,7 +21,7 @@ const handlers = ScratchItems.toLayer(
         after === undefined
           ? 0
           : A.findFirstIndex(rows, (row) => row.id === after).pipe(
-              O.map((index) => index + 1),
+              O.map(Num.increment),
               O.getOrElse(() => rows.length)
             )
       const entries = A.take(A.drop(rows, start), take)

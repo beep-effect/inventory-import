@@ -84,7 +84,7 @@ const only = <T>(rows: ReadonlyArray<T>) => (rows.length === 1 ? A.head(rows) : 
 export const loopSpanDays = (dates: ReadonlyArray<DateTime.Utc>): number => {
   const times = A.sort(dates, DateTime.Order)
   return O.all({ first: A.head(times), last: A.last(times) }).pipe(
-    O.map(({ first, last }) => Math.floor(Duration.toDays(DateTime.distance(first, last)))),
+    O.map(({ first, last }) => Math.floor(first.pipe(DateTime.distance(last), Duration.toDays))),
     O.getOrElse(() => 0)
   )
 }
@@ -107,8 +107,8 @@ export const witnessedLoopCases = (input: {
   const distinct = A.filter(
     candidates,
     (candidate) =>
-      O.isSome(O.flatMap(R.get(bySession, sessionId(candidate.session)), only)) &&
-      O.isSome(O.flatMap(R.get(byMerge, candidate.merge), only))
+      R.get(bySession, sessionId(candidate.session)).pipe(O.flatMap(only), O.isSome) &&
+      R.get(byMerge, candidate.merge).pipe(O.flatMap(only), O.isSome)
   )
   const witnessed = pipe(
     distinct,
@@ -175,7 +175,7 @@ export const assessLoop = (input: {
           reverted,
           notJudged,
           spanDays,
-          settleBy: DateTime.formatIsoDateUtc(DateTime.addDuration(input.now, Duration.days(31)))
+          settleBy: input.now.pipe(DateTime.addDuration(Duration.days(31)), DateTime.formatIsoDateUtc)
         })
   return { sessionsRead, candidatesRead, reworked, reverted, notJudged, spanDays, proposal }
 }

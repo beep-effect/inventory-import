@@ -148,12 +148,7 @@ export const settle: {
       const line = O.getOrElse(
         A.findFirstIndex(outline.lines, (line) => lineKey(line) === focus.cell.line),
         () =>
-          O.getOrElse(
-            O.map(O.all([firstBody, lastBody]), ([first, last]) =>
-              Num.clamp(focus.line, { minimum: first, maximum: last })
-            ),
-            () => 0
-          )
+          O.all([firstBody, lastBody]).pipe(O.map(([first, last]) => Num.clamp(focus.line, { minimum: first, maximum: last })), O.getOrElse(() => 0))
       )
       return placeOf(outline, line, column)
     }
@@ -212,13 +207,10 @@ export const gridIntent: {
   const page = (direction: -1 | 1): GridIntent => {
     const firstBody = A.findFirstIndex(outline.lines, isBody)
     const lastBody = A.findLastIndex(outline.lines, isBody)
-    return O.getOrElse(
-      O.flatMap(O.all([firstBody, lastBody]), ([first, last]) => {
-        const target = Num.clamp(here.line + direction * outline.page, { minimum: first, maximum: last })
-        return (direction === 1 ? target > here.line : target < here.line) ? O.some(to(target, here.column)) : O.none()
-      }),
-      () => stay
-    )
+    return O.all([firstBody, lastBody]).pipe(O.flatMap(([first, last]) => {
+    const target = Num.clamp(here.line + direction * outline.page, { minimum: first, maximum: last });
+    return (direction === 1 ? target > here.line : target < here.line) ? O.some(to(target, here.column)) : O.none();
+}), O.getOrElse(() => stay))
   }
   switch (key) {
     case "Up":

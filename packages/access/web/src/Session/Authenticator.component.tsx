@@ -10,8 +10,6 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
-import { useState } from "react"
-
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { Button } from "@inventory/ui/components/button"
 import { Checkbox } from "@inventory/ui/components/checkbox"
@@ -21,10 +19,16 @@ import { Input } from "@inventory/ui/components/input"
 import { Label } from "@inventory/ui/components/label"
 
 import { TurnstileChallenge } from "../SignIn/TurnstileChallenge.component.tsx"
-import { authenticatorOpen, enrollmentActions, secondFactorAction } from "./Authenticator.atoms.ts"
+import {
+  authenticatorOpen,
+  browserTrusted,
+  enrollment,
+  recoveryCodeChosen,
+  secondFactor
+} from "./Authenticator.atoms.ts"
 import { RecoveryHistory } from "./RecoveryHistory.component.tsx"
 
-type Enrollment = ReturnType<typeof enrollmentActions>
+type Enrollment = typeof enrollment
 type Secret = Redacted.Redacted<string>
 type AuthenticatorDialogProps = { readonly features: O.Option<SignInFeatures> }
 
@@ -143,7 +147,7 @@ function EmailEnrollment({
 }
 
 function EnrollmentSettings(props: AuthenticatorDialogProps) {
-  const [actions] = useState(enrollmentActions)
+  const actions = enrollment
   const status = useAtomValue(actions.status)
   if (AsyncResult.isFailure(status)) return <p role="alert">Could not load authenticator settings.</p>
   if (!AsyncResult.isSuccess(status)) return <p role="status">Loading authenticator settings…</p>
@@ -163,7 +167,7 @@ export function AuthenticatorDialog(props: AuthenticatorDialogProps) {
   const [open, setOpen] = useAtom(authenticatorOpen)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="max-h-screen overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Authenticator app</DialogTitle>
           <DialogDescription>Use your authenticator for a second sign-in step.</DialogDescription>
@@ -185,11 +189,10 @@ export function AuthenticatorDialog(props: AuthenticatorDialogProps) {
  * @category constructors
  */
 export function AuthenticatorSignIn() {
-  const [action] = useState(secondFactorAction)
-  const [recovery, setRecovery] = useState(false)
-  const [trustBrowser, setTrustBrowser] = useState(false)
-  const result = useAtomValue(action)
-  const verify = useAtomSet(action)
+  const [recovery, setRecovery] = useAtom(recoveryCodeChosen)
+  const [trustBrowser, setTrustBrowser] = useAtom(browserTrusted)
+  const result = useAtomValue(secondFactor)
+  const verify = useAtomSet(secondFactor)
   return (
     <main className="mx-auto grid w-full max-w-sm gap-4 p-6">
       <h1 className="text-xl font-semibold">Confirm your sign-in</h1>

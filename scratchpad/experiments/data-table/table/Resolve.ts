@@ -265,7 +265,7 @@ const matchingType = (entry: O.Option<ValueEntry>, tag: PropertyTypeKind): O.Opt
   O.filter(entry, (found) => found.type.dataType === tag)
 
 const offersFrom = (kit: Kit, tag: PropertyTypeKind, entry: O.Option<ValueEntry>): Offers =>
-  O.getOrElse(O.flatMap(entry, (found) => found.offers), () => kit.offersByDataType(tag))
+  entry.pipe(O.flatMap(found => found.offers), O.getOrElse(() => kit.offersByDataType(tag)))
 
 /**
  * The offers a property inherits before a column takes any of them away.
@@ -313,16 +313,12 @@ export const resolveReader: {
       onSome: (entry) =>
         entry.type.dataType === tag
           ? []
-          : A.map(O.toArray(property.definition.valueTypeApiName), (identity) =>
-              ColumnProblem.ValueTypeOnOtherDataType({ identity, entry: entry.type.dataType, property: tag })
-            )
+          : property.definition.valueTypeApiName.pipe(O.toArray, A.map(identity => ColumnProblem.ValueTypeOnOtherDataType({ identity, entry: entry.type.dataType, property: tag })))
     }),
     // A nested value the floor cannot draw is a problem only when the floor draws it: a property's own cell, written
     // or named, draws the whole value itself.
     !drawsItself
-      ? A.map(O.toArray(nestedNotDrawn(kit, property.definition.dataType, [property.name])), (path) =>
-          ColumnProblem.NestedNotDrawn({ path })
-        )
+      ? nestedNotDrawn(kit, property.definition.dataType, [property.name]).pipe(O.toArray, A.map(path => ColumnProblem.NestedNotDrawn({ path })))
       : []
   )
   const typeOffers = O.flatMap(byType, (entry) => entry.offers)
@@ -356,14 +352,8 @@ export const resolveReader: {
         (value: unknown): O.Option<string> =>
           isHeld(value) ? O.some(say(value)) : O.none()
     ),
-    O.map(
-      O.flatMap(named, (entry) => entry.words),
-      ofOwn
-    ),
-    O.map(
-      O.flatMap(byType, (entry) => entry.words),
-      ofOwn
-    ),
+    named.pipe(O.flatMap(entry => entry.words), O.map(ofOwn)),
+    byType.pipe(O.flatMap(entry => entry.words), O.map(ofOwn)),
     kit.wordsByDataType(tag)
   ])
   const format = O.fromUndefinedOr(override.format)
@@ -381,10 +371,7 @@ export const resolveReader: {
         : Drawn.Mismatch({ expected: tag })
     )
   const previewAs = (row: Row, rule: ValueFormat): O.Option<string> =>
-    O.flatMap(
-      O.filter(reader.value(row), (value) => !isBlank(O.some(value)) && isOwn(value)),
-      (value) => Result.getSuccess(printFormatted({ tag, value }, rule, rowContext(row, readerSettings())))
-    )
+    reader.value(row).pipe(O.filter(value => !isBlank(O.some(value)) && isOwn(value)), O.flatMap(value => Result.getSuccess(printFormatted({ tag, value }, rule, rowContext(row, readerSettings())))))
   // An override's cell reads the row as it is held (`get`), once the table's reading of it is of the column's type; a
   // named cell draws the table's value, and reads of the row only the fields it declares.
   const draw = (row: Row): Drawn =>
@@ -413,64 +400,49 @@ export const resolveReader: {
             })
         })
   const drawTotal = (value: unknown, as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn =>
-    O.match(O.orElse(rule, () => format), {
-      onSome: (found) => drawTotalFormatted({ tag: as, value }, found, unit),
-      onNone: () => {
+    rule.pipe(O.orElse(() => format), O.match({
+    onSome: found => drawTotalFormatted({ tag: as, value }, found, unit),
+    onNone: () => {
         // The column read as the data type the total is drawn as, its name and label kept.
-        const floor = () =>
-          kit.drawByDataType(
-            as,
-            value,
-            as === tag
-              ? property
-              : O.match(drawnAs(as), {
-                  onNone: () => property,
-                  onSome: (dataType) => ({
-                    name: property.name,
-                    definition: PropertyDefinition.make({ ...property.definition, dataType })
-                  })
-                })
-          )
-        return as !== tag
-          ? floor()
-          : O.match(byType, {
-              onNone: floor,
-              onSome: (entry) => {
-                const drawn = entry.draw(value, property, kit.byDataType)
-                if (drawn._tag !== "Mismatch") return drawn
-                // A total its value type refuses: the entry's total cell, else the floor.
-                const total = entry.drawTotal(value, property)
-                return total._tag === "Mismatch" ? floor() : total
-              }
+        const floor = () => kit.drawByDataType(as, value, as === tag ? property : O.match(drawnAs(as), {
+            onNone: () => property,
+            onSome: dataType => ({
+                name: property.name,
+                definition: PropertyDefinition.make({ ...property.definition, dataType })
             })
-      }
-    })
+        }));
+        return as !== tag ? floor() : O.match(byType, {
+            onNone: floor,
+            onSome: entry => {
+                const drawn = entry.draw(value, property, kit.byDataType);
+                if (drawn._tag !== "Mismatch") return drawn;
+                // A total its value type refuses: the entry's total cell, else the floor.
+                const total = entry.drawTotal(value, property);
+                return total._tag === "Mismatch" ? floor() : total;
+            }
+        });
+    }
+}))
   const drawValue = (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn =>
     isBlank(O.some(value))
       ? Drawn.Blank()
       : !isOwn(value)
         ? Drawn.Mismatch({ expected: tag })
-        : O.match(O.orElse(rule, () => format), {
-            onSome: (found) => drawFormatted({ tag, value }, found, { ...readerSettings(), sibling: () => unit }),
-            onNone: () => {
-              // The cell the column draws with when no override's cell does: the same as `draw`.
-              const ownCell = () =>
-                O.match(byType, {
-                  onNone: () => kit.drawByDataType(tag, value, property),
-                  onSome: (entry) => entry.draw(value, property, kit.byDataType)
-                })
-              // The column's own cell may read the row, so its words stand in for it (a code reads in its owner's words).
-              return !drawsItself
-                ? ownCell()
-                : O.match(
-                    O.flatMap(words, (say) => say(value)),
-                    {
-                      onSome: (text) => Drawn.Shown({ element: React.createElement(React.Fragment, null, text) }),
-                      onNone: ownCell
-                    }
-                  )
-            }
-          })
+        : rule.pipe(O.orElse(() => format), O.match({
+    onSome: found => drawFormatted({ tag, value }, found, { ...readerSettings(), sibling: () => unit }),
+    onNone: () => {
+        // The cell the column draws with when no override's cell does: the same as `draw`.
+        const ownCell = () => O.match(byType, {
+            onNone: () => kit.drawByDataType(tag, value, property),
+            onSome: entry => entry.draw(value, property, kit.byDataType)
+        });
+        // The column's own cell may read the row, so its words stand in for it (a code reads in its owner's words).
+        return !drawsItself ? ownCell() : words.pipe(O.flatMap(say => say(value)), O.match({
+    onSome: text => Drawn.Shown({ element: React.createElement(React.Fragment, null, text) }),
+    onNone: ownCell
+}));
+    }
+}))
   return {
     property,
     label: O.getOrElse(O.fromUndefinedOr(override.label), () =>

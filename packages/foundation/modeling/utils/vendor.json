@@ -2,7 +2,7 @@
   "$comment": "Written by bun run beep vendor sync; checked by bun run beep vendor check. sha256 is of each file without its first (provenance) line; it equals sourceSha256 unless the file lists rewrites (tests) or patches (deliberate source patches, each with its reason, against source.commit). local files are written here, not copied.",
   "source": {
     "repository": "beep-effect",
-    "commit": "ca239781a9105a18a51f0a3f160c492e78b6470d",
+    "commit": "aad74bf165beb46cf6039d5a4b9797cd85338849",
     "path": "packages/foundation/modeling/utils",
     "license": "MIT"
   },
@@ -64,8 +64,8 @@
     },
     {
       "path": "src/DrainableWorker.ts",
-      "sourceSha256": "7eb72f907dadacc4b058c3082ec3832bef525c731b1b5158d7fbbb64d334597c",
-      "sha256": "7eb72f907dadacc4b058c3082ec3832bef525c731b1b5158d7fbbb64d334597c",
+      "sourceSha256": "d0314818e4564b30faf55f349d3b6b1cdf7495c26a7eab25169a663866d7dd21",
+      "sha256": "d0314818e4564b30faf55f349d3b6b1cdf7495c26a7eab25169a663866d7dd21",
       "rewrites": []
     },
     {
@@ -82,8 +82,8 @@
     },
     {
       "path": "src/FileSystem.ts",
-      "sourceSha256": "3c34c06dea27814811840ba5b80be38239419a1012e1394769cc48e2082a2834",
-      "sha256": "b75f0550c0efb5b00fe4f9225b963ec370bbda60fb903676136b7c15f62c07bd",
+      "sourceSha256": "60b93b7828c711f8256ba731da0c5c67c78c04e04236f6c5faf34b4e49f1c787",
+      "sha256": "5f2bc237af175e2ab96feaa88b33298b005cc8eccc85afb41080460d680d1247",
       "rewrites": [],
       "patches": [
         {
@@ -392,8 +392,8 @@
     },
     {
       "path": "test/FileSystem.test.ts",
-      "sourceSha256": "8c4858571d5b7e2dccdc441e35d234a64113c97e7420b641b1d007f250cb02f7",
-      "sha256": "aed6020bafab44e29befc7d87f7e51921ac656cbf0a1e24635f3f6e504a34387",
+      "sourceSha256": "b039ed26b9ea3e65d0de94a41a06eca3014a1df1c4df3dca1594ef0085620827",
+      "sha256": "eaff0bfc2f3c0cf82a1dcedd44459abf629e2ae41efb0976df87ed57d11a1a27",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest"
       ],
@@ -475,22 +475,22 @@
     },
     {
       "path": "test/Struct.test.ts",
-      "sourceSha256": "1375925d2ea94a9096b334df1bcdc2d5f04b088624309da44c8d01c0db719c2a",
-      "sha256": "989f6adddeb218dfaa3b6776ef32f0e8cdfae1010aa30b9525df532665b6bfac",
+      "sourceSha256": "65c24f9315c9778e90966111a7a5e53d0f86207ae64019fcf784d28dd04997a6",
+      "sha256": "798dc8bfb25e7c96db9d4a3b1ef32a2420a2ef379407392e5a4747911ec663bf",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest"
       ]
     },
     {
       "path": "test/TaggedError.equivalence.test.ts",
-      "sourceSha256": "6af4ac6414499a275c17f3c68bcae30ee7d210dd4da19ed8899dbdee4935fd9c",
-      "sha256": "4a87279b513a61528854ff20936902037e89957e95662985b4ad7ac0fcc85022",
+      "sourceSha256": "b82eca514d4571af0c4acb4d32218d7ac73ad273c6217126121e81f12f34ee92",
+      "sha256": "c5a25b2043b1f0e5d86d53c833f9783280dd9e9f5186c03b042855672117c13a",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest"
       ],
       "patches": [
         {
-          "change": "      try {\n        const fileSystemFirst = yield* Effect.map(\n          captureEffectDefect(FileSystem.existsSync(\"missing\")),\n          unwrapPlatformError\n        );\n        const fileSystemSecond = yield* Effect.map(\n          captureEffectDefect(FileSystem.existsSync(\"missing\")),\n          unwrapPlatformError\n        );\n        const pathFirst = capture(() => Path.join(\"one\", \"two\"));\n        const pathSecond = capture(() => Path.join(\"one\", \"two\"));\n        const urlFirst = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n        const urlSecond = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n\n        expectPrivateEquivalence(fileSystemFirst, fileSystemSecond, pathFirst);\n        expectPrivateEquivalence(pathFirst, pathSecond, urlFirst);\n        expectPrivateEquivalence(urlFirst, urlSecond, fileSystemFirst);\n      } finally {\n        if (P.isNotUndefined(descriptor)) {\n          Reflect.defineProperty(globalThis.process, \"getBuiltinModule\", descriptor);\n        }\n      } ->       yield* Effect.gen(function* () {\n        const fileSystemFirst = yield* Effect.map(\n          captureEffectDefect(FileSystem.existsSync(\"missing\")),\n          unwrapPlatformError\n        );\n        const fileSystemSecond = yield* Effect.map(\n          captureEffectDefect(FileSystem.existsSync(\"missing\")),\n          unwrapPlatformError\n        );\n        const pathFirst = capture(() => Path.join(\"one\", \"two\"));\n        const pathSecond = capture(() => Path.join(\"one\", \"two\"));\n        const urlFirst = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n        const urlSecond = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n\n        expectPrivateEquivalence(fileSystemFirst, fileSystemSecond, pathFirst);\n        expectPrivateEquivalence(pathFirst, pathSecond, urlFirst);\n        expectPrivateEquivalence(urlFirst, urlSecond, fileSystemFirst);\n      }).pipe(\n        Effect.ensuring(\n          Effect.sync(() => {\n            if (P.isNotUndefined(descriptor)) {\n              Reflect.defineProperty(globalThis.process, \"getBuiltinModule\", descriptor);\n            }\n          })\n        )\n      );",
+          "change": "      try {\n        const fileSystemFirst = yield* FileSystem.existsSync(\"missing\").pipe(\n          captureEffectDefect,\n          Effect.map(unwrapPlatformError)\n        );\n        const fileSystemSecond = yield* FileSystem.existsSync(\"missing\").pipe(\n          captureEffectDefect,\n          Effect.map(unwrapPlatformError)\n        );\n        const pathFirst = capture(() => Path.join(\"one\", \"two\"));\n        const pathSecond = capture(() => Path.join(\"one\", \"two\"));\n        const urlFirst = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n        const urlSecond = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n\n        expectPrivateEquivalence(fileSystemFirst, fileSystemSecond, pathFirst);\n        expectPrivateEquivalence(pathFirst, pathSecond, urlFirst);\n        expectPrivateEquivalence(urlFirst, urlSecond, fileSystemFirst);\n      } finally {\n        if (P.isNotUndefined(descriptor)) {\n          Reflect.defineProperty(globalThis.process, \"getBuiltinModule\", descriptor);\n        }\n      } ->       yield* Effect.gen(function* () {\n        const fileSystemFirst = yield* FileSystem.existsSync(\"missing\").pipe(\n          captureEffectDefect,\n          Effect.map(unwrapPlatformError)\n        );\n        const fileSystemSecond = yield* FileSystem.existsSync(\"missing\").pipe(\n          captureEffectDefect,\n          Effect.map(unwrapPlatformError)\n        );\n        const pathFirst = capture(() => Path.join(\"one\", \"two\"));\n        const pathSecond = capture(() => Path.join(\"one\", \"two\"));\n        const urlFirst = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n        const urlSecond = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n\n        expectPrivateEquivalence(fileSystemFirst, fileSystemSecond, pathFirst);\n        expectPrivateEquivalence(pathFirst, pathSecond, urlFirst);\n        expectPrivateEquivalence(urlFirst, urlSecond, fileSystemFirst);\n      }).pipe(\n        Effect.ensuring(\n          Effect.sync(() => {\n            if (P.isNotUndefined(descriptor)) {\n              Reflect.defineProperty(globalThis.process, \"getBuiltinModule\", descriptor);\n            }\n          })\n        )\n      );",
           "reason": "This repository bans the `try` statement (Benjamin, 2026-11-22: failures are Effects or effect/Result), the vendored kit included. The process is restored with Effect.ensuring where upstream has try and finally. Unnecessary once beep-effect's test does."
         }
       ]

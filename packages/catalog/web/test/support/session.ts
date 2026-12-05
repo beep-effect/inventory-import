@@ -81,7 +81,7 @@ export const sessionStandIn = (first: Who) => {
           return Deferred.await(question)
         }).pipe(
           Effect.flatMap((answer) => {
-            const had = O.flatten(O.flatMap(before, AsyncResult.value))
+            const had = before.pipe(O.flatMap(AsyncResult.value), O.flatten)
             const to = chosen.current.organization
             // Over with this answer, whatever it is: as the app's own switch is.
             chosen.current = { ...chosen.current, organization: undefined }

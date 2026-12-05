@@ -545,8 +545,9 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
             const runOptions = yield* S.decodeEffect(RunOptions)(input).pipe(
               Effect.mapError((cause) => failure({ path: command, message: cause.message }))
             )
+            const threadArgs = yield* toolThreadArgs({ tool: path.basename(command), args })
             const handle = yield* spawner.spawn(
-              ChildProcess.make(command, yield* toolThreadArgs({ tool: path.basename(command), args }), {
+              ChildProcess.make(command, threadArgs, {
                 cwd: O.getOrElse(runOptions.cwd, () => root),
                 ...(O.isNone(runOptions.stdin)
                   ? {}

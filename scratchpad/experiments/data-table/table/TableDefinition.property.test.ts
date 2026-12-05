@@ -72,12 +72,7 @@ describe("a table's definition as a schema", () => {
                 (column) => column.property), 1)
             })
           })
-          return isDefinition(definition) && Result.getOrElse(
-            Result.map(Result.flatMap(S.encodeResult(TableDefinition)(definition), decode), (back) =>
-              equivalent(back, definition)
-            ),
-            () => false
-          )
+          return isDefinition(definition) && S.encodeResult(TableDefinition)(definition).pipe(Result.flatMap(decode), Result.map(back => equivalent(back, definition)), Result.getOrElse(() => false))
         },
         { runs: 50 }
       )

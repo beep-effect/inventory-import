@@ -48,7 +48,7 @@ it.effect(
     for (const copy of R.values(byCopy)) expect(repeats(A.map(copy, (item) => item.name))).toBe(heldRepeats)
     expect(repeats(A.map(long, (item) => item.name))).toBe(heldRepeats * 97)
     const owner = HashMap.fromIterable(A.map(long, (item) => [item.name, copyOf(item)] as const))
-    expect(A.every(long, (item) => O.getOrUndefined(HashMap.get(owner, item.name)) === copyOf(item))).toBe(true)
+    expect(A.every(long, (item) => owner.pipe(HashMap.get(item.name), O.getOrUndefined) === copyOf(item))).toBe(true)
     // Every row decodes as a stored item, and the sums are 97 times the messy sample's.
     const items = S.Array(StoredItem)
     const encoded = yield* S.encodeEffect(items)(long)

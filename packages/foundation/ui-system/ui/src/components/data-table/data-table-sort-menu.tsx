@@ -290,7 +290,7 @@ function DataTableSortItem({
   const fieldListboxId = `${sortItemId}-field-listbox`
   const fieldTriggerId = `${sortItemId}-field-trigger`
   const directionListboxId = `${sortItemId}-direction-listbox`
-  const label = O.match(HashMap.get(columnLabels, sort.id), { onNone: () => sort.id, onSome: (found) => found })
+  const label = columnLabels.pipe(HashMap.get(sort.id), O.match({ onNone: () => sort.id, onSome: (found) => found }))
 
   const [{ field: showFieldSelector, direction: showDirectionSelector }, setSelectors] = useAtom(
     itemSelectors(React.useId())

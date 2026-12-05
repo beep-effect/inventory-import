@@ -327,7 +327,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
                   connection: Effect.succeed(pool),
                   production: false,
                   credential: Redacted.make(credential),
-                  delivery: emailCodes ? O.some(Context.get(mail, SignInCodeDelivery)) : O.none()
+                  delivery: emailCodes ? mail.pipe(Context.get(SignInCodeDelivery), O.some) : O.none()
                 })
               }).pipe(Layer.provide(outcomeSettings), Layer.provideMerge(Layer.succeed(Console.Console, console)))
             )
@@ -415,8 +415,10 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(oldRole).toBe("admin")
       const blocked = yield* modelRead
       expect(Result.isFailure(blocked) && S.is(NotSignedIn)(blocked.failure)).toBe(true)
-      const authority = yield* Layer.build(
-        Layer.merge(AccessAdaptersD1.pipe(Layer.provide(shared.database)), SecureRandom.layerWebCrypto)
+      const authority = yield* AccessAdaptersD1.pipe(
+        Layer.provide(shared.database),
+        Layer.merge(SecureRandom.layerWebCrypto),
+        Layer.build
       )
       const reconcile = applyDirectoryIntent({ pool, bindingId: "prairie-staff-1" }).pipe(
         Effect.provideContext(authority),

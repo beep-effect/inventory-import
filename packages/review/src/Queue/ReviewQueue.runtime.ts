@@ -65,7 +65,8 @@ export const makeQueue = (region: Region): Queue => {
     ),
     card: Atom.readable((get): Card => {
       const list = get(decisions)
-      const shown = A.get(list, Math.min(get(place).at, Math.max(0, list.length - 1)))
+      const lastIndex = Math.max(0, list.length - 1)
+      const shown = A.get(list, Math.min(get(place).at, lastIndex))
       const before = get.self<Card>()
       return O.match(shown, {
         onNone: () => Card.make({}),

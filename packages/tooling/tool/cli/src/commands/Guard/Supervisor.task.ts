@@ -178,7 +178,7 @@ const ownerDeadline = Effect.fnUntraced(function* ({
   const launcher = yield* stateOf(order.launcher.value)
   if (launcher !== "Dead") return until
   const accepted = yield* sendToProcess({ identity: order.owner, signal: "SIGTERM" })
-  return accepted ? O.some(DateTime.addDuration(now, Duration.sum(order.grace, ownerMargin))) : until
+  return accepted ? now.pipe(DateTime.addDuration(Duration.sum(order.grace, ownerMargin)), O.some) : until
 })
 
 const signalOutsideGroup = ({

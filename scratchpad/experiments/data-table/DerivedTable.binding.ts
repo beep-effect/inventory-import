@@ -152,10 +152,7 @@ export const openingOf = <Row>(table: DefinedTable<Row>) => {
   const heading = (plain: boolean, numeric: boolean): HeadingMode => plain ? "Label" : numeric ? "MenuEnd" : "Menu"
   const propertyText = (name: string) => {
     const reader = A.findFirst(metadata.ordered, (column) => column.name === name)
-    return (row: Row): string => O.getOrElse(
-      O.filter(O.flatMap(reader, (found) => found.value(row)), P.isString),
-      () => ""
-    )
+    return (row: Row): string => reader.pipe(O.flatMap(found => found.value(row)), O.filter(P.isString), O.getOrElse(() => ""))
   }
   return {
     quickFacets: definition.opening.quickFacets,

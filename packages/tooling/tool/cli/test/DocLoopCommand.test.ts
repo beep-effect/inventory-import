@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
@@ -179,7 +180,7 @@ fixtures("docs loop through public command", (spec) => {
             ): Effect.fn.Return<ChildProcessSpawner.ChildProcessHandle, PlatformError.PlatformError, Scope.Scope> {
               if (!ChildProcess.isStandardCommand(command) || command.command !== "claude")
                 return yield* spawner.spawn(command)
-              yield* Ref.update(calls, (count) => count + 1)
+              yield* Ref.update(calls, Num.increment)
               const current = yield* Ref.get(mode)
               let payload = auth
               if (A.some(command.args, (word) => P.isString(word) && Str.includes("Independently verify")(word))) {
@@ -199,15 +200,10 @@ fixtures("docs loop through public command", (spec) => {
                     prose
                   )
                   const code = (id: string) =>
-                    O.getOrElse(
-                      O.map(
-                        O.flatMap(
-                          supplied,
-                          A.findFirst((target) => target.id === id)
-                        ),
-                        (target) => target.code
-                      ),
-                      () => ""
+                    supplied.pipe(
+                      O.flatMap(A.findFirst((target) => target.id === id)),
+                      O.map((target) => target.code),
+                      O.getOrElse(() => "")
                     )
                   expect(code(aliasId)).toContain("function readImpl(value: number): number")
                   expect(code(aliasId)).toContain("value + 2")
@@ -223,9 +219,9 @@ fixtures("docs loop through public command", (spec) => {
                     },
                     {
                       id: "prose",
-                      targetId: O.getOrElse(
-                        O.map(proseTarget, (target) => target.id),
-                        () => ""
+                      targetId: proseTarget.pipe(
+                        O.map((target) => target.id),
+                        O.getOrElse(() => "")
                       ),
                       kind: "RestatesCode",
                       evidence: prose,

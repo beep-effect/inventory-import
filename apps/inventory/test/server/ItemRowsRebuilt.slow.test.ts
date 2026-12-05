@@ -184,7 +184,7 @@ const recordHistory = Effect.gen(function* () {
 
 /** Runs every delivery and backfill job the platform holds, the clock moving on between. */
 const settle = (platform: ReturnType<typeof InMemory.make>) =>
-  Effect.repeat(Effect.andThen(platform.control.drain, TestClock.adjust("1 second")), { times: 20 })
+  platform.control.drain.pipe(Effect.andThen(TestClock.adjust("1 second")), Effect.repeat({ times: 20 }))
 
 class HeldRow extends S.Opaque<HeldRow, { readonly brand: unique symbol }>()(
   S.Struct({
