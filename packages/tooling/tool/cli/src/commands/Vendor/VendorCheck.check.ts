@@ -31,7 +31,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { emptyExamplesFile } from "../Docs/Examples.task.ts"
+import { examplesFolder } from "../Docs/Examples.task.ts"
 import { encodedTestFile } from "../Laws/Encoded.check.ts"
 import type { VendorFile } from "./Vendor.schema.ts"
 import { ExportsOnly, VendorRecord } from "./Vendor.schema.ts"
@@ -567,7 +567,7 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
             Effect.map((found) =>
               A.flatMap(found, (file) => {
                 const inside = repo.relative(file, dir)
-                return inside === encodedTestFile || inside === emptyExamplesFile || A.contains(listed, inside)
+                return inside === encodedTestFile || Str.startsWith(inside, `${examplesFolder}/`) || A.contains(listed, inside)
                   ? A.empty<VendorCheckFinding>()
                   : A.of<VendorCheckFinding>(VendorCheckFinding.cases.Stray.make({ file: `${where}/${inside}` }))
               })
