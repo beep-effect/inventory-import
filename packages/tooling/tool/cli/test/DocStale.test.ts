@@ -4,12 +4,16 @@
  * @packageDocumentation
  */
 
-import { expect, it } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
+import { docsStale } from "../src/commands/Docs/DocStale.task.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
 const bin = new URL("../src/bin.main.ts", import.meta.url).pathname
@@ -53,6 +57,13 @@ const stale = Effect.fn("DocStaleTest.stale")(function* (
   expect(result.code, result.stderr).toBe(0)
   return Str.trim(result.stdout)
 })
+
+const readQueues = { asked: O.none<string>(), seed: false, write: false, reviewed: A.empty<string>() }
+const queueLines = (options: Parameters<typeof docsStale>[0]) =>
+  docsStale(options).pipe(
+    Effect.provide(DocExtractorLive),
+    Effect.map((lines) => A.map(lines, (line) => line.text))
+  )
 
 const assertQueue = Effect.fn("DocStaleTest.assertQueue")(function* (input: {
   readonly expected: string
@@ -236,6 +247,7 @@ it.effect(
         ])
         expect(merged.code, merged.stderr).toBe(0)
         yield* assertQueue({ expected: `${first}:2  ${oneId}` })
+        expect(yield* queueLines(readQueues)).toEqual([`${first}:2  ${oneId}`])
       })
     ),
   60_000
@@ -310,8 +322,10 @@ it.effect(
         yield* repo.write(repo.join(repo.root, dest), body)
         const expected = `${dest}:2  RootDeclaration:Value:@fixture/first/renamed.one`
         yield* assertQueue({ expected })
+        expect(yield* queueLines(readQueues)).toEqual([expected])
         yield* commitAll("Rename and change body")
         yield* assertQueue({ expected })
+        expect(yield* queueLines(readQueues)).toEqual([expected])
         yield* stale([
           "--package",
           "@fixture/first",
@@ -325,7 +339,80 @@ it.effect(
         yield* assertQueue({ expected: emptyQueue })
         yield* commitAll("Rename a reviewed export without changes")
         yield* assertQueue({ expected: emptyQueue })
+        expect(yield* queueLines(readQueues)).toEqual([emptyQueue])
       })
     ),
   60_000
 )
+
+describe("the documentation queue task", () => {
+  it.effect(
+    "reports every missing ledger and updates only the selected package's review",
+    () =>
+      inTree(
+        fixture,
+        Effect.gen(function* () {
+          yield* onMain()
+          const repo = yield* Repo
+          const selected = { ...readQueues, asked: O.some("@fixture/first") }
+          expect(yield* queueLines(readQueues)).toEqual([
+            `docs stale  missing ${firstLedger}. Run with --seed to initialize it.`,
+            `docs stale  missing ${secondLedger}. Run with --seed to initialize it.`
+          ])
+          expect(yield* queueLines({ ...selected, seed: true })).toEqual([`docs stale  wrote ${firstLedger}`])
+          yield* repo.write(repo.join(repo.root, first), Str.replace("return value + 1", "return value + 2")(original))
+          expect(yield* queueLines({ ...readQueues, asked: O.some("packages/first") })).toEqual([
+            `${first}:2  ${oneId}`
+          ])
+          expect(
+            yield* queueLines({
+              ...selected,
+              asked: O.some(repo.join(repo.root, "packages/first")),
+              write: true,
+              reviewed: [oneId]
+            })
+          ).toEqual([`docs stale  wrote ${firstLedger}`])
+          expect(yield* queueLines(selected)).toEqual([emptyQueue])
+          expect(yield* repo.exists(repo.join(repo.root, secondLedger))).toBe(false)
+        })
+      ),
+    60_000
+  )
+
+  it.effect.each([
+    { scope: "an unscoped write", options: { ...readQueues, write: true } },
+    {
+      scope: "a seed combined with a write",
+      options: { ...readQueues, asked: O.some("@fixture/first"), seed: true, write: true }
+    },
+    { scope: "a read carrying acknowledgments", options: { ...readQueues, reviewed: [oneId] } }
+  ])("refuses $scope", ({ options }) =>
+    inTree(
+      fixture,
+      Effect.gen(function* () {
+        const failure = yield* Effect.flip(queueLines(options))
+        expect(failure).toMatchObject({
+          path: "docs stale",
+          message: "--write needs --package and cannot be combined with --seed. --reviewed needs --write."
+        })
+      })
+    )
+  )
+
+  it.effect.each(["@fixture/missing", "@fixture/first"])("requires exactly one match for %s", (name) =>
+    inTree(
+      { ...fixture, "packages/second/package.json": json({ name: "@fixture/first" }) },
+      Effect.gen(function* () {
+        yield* onMain()
+        const failure = yield* Effect.flip(queueLines({ ...readQueues, asked: O.some(name), seed: true }))
+        expect(failure).toMatchObject({
+          path: name,
+          message: "give the folder or name of one package under apps/ or packages/"
+        })
+        const repo = yield* Repo
+        expect(yield* repo.exists(repo.join(repo.root, firstLedger))).toBe(false)
+        expect(yield* repo.exists(repo.join(repo.root, secondLedger))).toBe(false)
+      })
+    )
+  )
+})
