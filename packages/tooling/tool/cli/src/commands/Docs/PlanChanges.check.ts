@@ -9,8 +9,9 @@
  *
  * A plan's owner still reshapes it: a branch whose changed files are all Markdown (a closing note, a new blocker, a
  * re-planned step) is not compared. The comparison is with where the branch left `main` (the merge base of HEAD and
- * `origin/main`, else `main`; of two merge bases, the one on main's own line), and the tree as it is on disk, so a
- * check before a commit sees what the commit holds: `AgainstMain.task.ts` finds it, for this law and the freeze of the
+ * `origin/main`, else `main`; of two merge bases, the one on main's own line; in a merge group, the commit the group
+ * was built on, so the groups queued ahead are not counted as this one's), and the tree as it is on disk, so a check
+ * before a commit sees what the commit holds: `AgainstMain.task.ts` finds it, for this law and the freeze of the
  * decisions alike. A plan `main` does not hold (a goal graduating on the branch) comes in whole. Outside a git
  * repository nothing is compared; a checkout with no `main`, or a shallow one, is refused, since the comparison would
  * pass in silence.
