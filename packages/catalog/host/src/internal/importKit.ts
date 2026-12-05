@@ -322,13 +322,6 @@ export declare namespace ItemsGuard {
   }
 }
 
-// One save: the rows it sets and clears are its lists.
-class SaveWrite extends S.Opaque<SaveWrite, { readonly brand: unique symbol }>()(
-  S.Struct({ org: OrganizationId, id: S.String, choices: S.String, ...ItemsGuard.fields }).pipe(
-    $I.annotate("SaveWrite", { description: "The import and choices to save with the counts that guard the write." })
-  )
-) {}
-
 class ReopenRequest extends S.Opaque<ReopenRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     ...Acting.fields,
@@ -402,7 +395,6 @@ const shared = {
   now,
   UploadScope,
   ItemsGuard,
-  SaveWrite,
   ReopenRequest,
   RemoveRequest,
   CommitScope,
