@@ -16,12 +16,19 @@ permissions:
   contents: read
 
 # A pull request's new push cancels its run in progress. Retain every main push so a burst of queue merges cannot
-# replace pending CI runs. Release branches and merge groups retain their per-ref groups.
+# replace pending CI runs. A merge group is keyed by its pull request, read from its head commit's message ("Merge pull
+# request #<n> from ..."), and a newer group of the same pull request cancels the older's run: the queue deletes a
+# group's branch before it builds that pull request's next one (goals/check-footprint, step 11), so the older group is
+# no longer in the queue. Two pull requests never share a key, so the run of a group still in the queue is never
+# cancelled. A group without a message, and a release branch, keep their per-ref groups.
 concurrency:
   group: >-
     ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-    format('ci-main-push-{0}', github.run_id) || format('ci-{0}', github.ref) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    format('ci-main-push-{0}', github.run_id) ||
+    github.event_name == 'merge_group' && github.event.merge_group.head_commit.message &&
+    format('ci-merge-group-{0}', toJSON(github.event.merge_group.head_commit.message)) ||
+    format('ci-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
 
 jobs:
   # The check is jobs that start at once, so a run lasts as long as its longest part and not as long as their sum on

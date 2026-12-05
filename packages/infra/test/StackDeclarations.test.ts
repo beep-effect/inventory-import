@@ -5,7 +5,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -49,6 +49,7 @@ import {
 import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
 
 import ciWorkflow from "../../../.github/workflows/ci.yml?raw"
+import holdWorkflow from "../../../.github/workflows/hold.yml?raw"
 import { refusalsAsConfig } from "../src/internal/deployment.ts"
 import { assertRefusedAsConfig } from "./assertRefused.ts"
 
@@ -266,6 +267,12 @@ layer(
       )
       assertTrue(O.isSome(matched), "ci.yml must name the check and proofs jobs")
       const [, checkName, proofsName] = matched.value
+      const holdName = "Not held"
+      const holdJob = Str.match(/^  not-held:\r?\n    name: ([^\r\n]+)/m)(holdWorkflow)
+      assertSome(
+        O.map(holdJob, ([, name]) => name),
+        holdName
+      )
       expect([checkName, proofsName]).toEqual(["Check, test and build", "Proofs and search of the model"])
       expect(resourceProps(stack, "Main")).toMatchObject({
         target: "branch",
@@ -273,8 +280,8 @@ layer(
         conditions: { include: ["~DEFAULT_BRANCH"] },
         bypassActors: adminBypass,
         pullRequest: { requiredApprovingReviewCount: 0 },
-        mergeQueue: { mergeMethod: "MERGE" },
-        requiredStatusChecks: { checks: [{ context: checkName }, { context: proofsName }] },
+        mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 2, groupingStrategy: "ALLGREEN" },
+        requiredStatusChecks: { checks: [{ context: checkName }, { context: proofsName }, { context: holdName }] },
         deletion: true,
         nonFastForward: true
       })

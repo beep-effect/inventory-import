@@ -1,7 +1,8 @@
 /**
  * The search triggers on the database the migrations build: an item written, renamed and removed is found, found
  * under its new name only, and no longer found, through `itemSearch` by the item's own rowid. The items rebuild drops
- * `item` and makes its three triggers again; this says they are there and do their work.
+ * `item` and makes its three triggers again; this says they are there and do their work, and that the rebuild of
+ * `confirmPlan` made its generation trigger again.
  *
  * @packageDocumentation
  */
@@ -46,15 +47,16 @@ const removeItem = Effect.gen(function* () {
 
 layer(TestDatabase, { timeout: "60 seconds" })("the search triggers on the migrated item table", (it) => {
   it.effect(
-    "are the three the search needs",
+    "are the three the search needs and the plan's generation trigger, all a migrated database holds",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
       const sql = yield* SqlClient.SqlClient
       const triggers = yield* SqlSchema.findAll({
         Request: S.Void,
         Result: S.Struct({ name: S.String }),
-        execute: () => sql`SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'item' ORDER BY name`
+        execute: () => sql`SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name`
       })(undefined)
       expect(A.map(triggers, (trigger) => trigger.name)).toEqual([
+        "confirmPlanGeneration",
         "item_search_delete",
         "item_search_insert",
         "item_search_update"
