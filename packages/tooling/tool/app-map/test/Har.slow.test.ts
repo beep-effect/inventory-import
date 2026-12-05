@@ -22,6 +22,7 @@ import * as Hex from "effect/encoding/Hex"
 import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { recordHar } from "../src/Har.task.ts"
 import { Target } from "../src/Target.schema.ts"
@@ -40,7 +41,7 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       HttpServerError.ServeError | string | ReadonlyArray<string> | PlatformError.PlatformError | S.SchemaError,
-      FileSystem.FileSystem | Path.Path | Scope.Scope
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
     > {
       const fs = yield* FileSystem.FileSystem
       const paths = yield* Path.Path
