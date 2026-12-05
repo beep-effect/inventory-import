@@ -1,0 +1,25 @@
+---
+type: Plan
+title: Security audit plan
+description: The dependency repairs, verification and successive reviewer rounds for the inventory security audit.
+---
+
+# Security audit plan
+
+| # | Step | Status |
+| --- | --- | --- |
+| 1 | Repair the two dependency advisories and establish the checked baseline. | doing |
+| 2 | Resolve the staging credential finding against the deployment decision. | todo |
+| 3 | Run all ten reviewer roles, fix each verified item and commit before the next review. | todo |
+| 4 | Verify the final round and publish the one pull request. | todo |
+
+The first audit ran on `1ac8f3083`. This branch began at `c72e1e9aa`. The earlier pass found the affected ws and minimatch packages in the lockfile. It verified the shared preview and staging credential in source. Its sixteen security tests and three tenancy tests passed locally.
+
+## Staging cutover
+
+Benjamin chose to [preserve existing staging records](../../explorations/ideal-architecture/decisions/2026-12-04-preserve-staging-at-account-cutover.md). Preview and staging currently have the same account ID in GitHub. Automatic cutover is blocked. A passing source review cannot verify the provider boundary.
+
+1. Identify three distinct accounts in the provider control plane. Verify the preview token belongs exclusively to its account. Record the result without token values or account identifiers. Keep staging credentials in the protected staging environment.
+2. Inventory the source database, model namespaces, bindings and migration versions. Rehearse a restore into isolated storage. The repository's D1 export does not cover model history in Durable Objects. Establish a supported transfer for the catalog and usage models, including command receipts and pending work, before switching traffic.
+3. For the final transfer, quiesce old writes and drain pending work. Compare a consistent source checkpoint with the destination, including per-table counts and content integrity, model history, receipts and projection positions. Record only aggregate verification results. Reconcile the app and model Workers' database bindings and verify sign-in, tenant isolation and existing imports on the isolated stage.
+4. Enable deployment only after the account policy and continuity checks pass. Keep the legacy resources until their disposition is separately authorized. If validation fails before activation, use the intact legacy stage. If the new stage has taken writes, reconcile them before redirecting traffic back.
