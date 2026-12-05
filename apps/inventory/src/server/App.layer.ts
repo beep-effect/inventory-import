@@ -35,6 +35,7 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { CatalogLive } from "@inventory/catalog-host/Host"
 import type { Identity } from "@inventory/kernel/Identity"
+import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
@@ -183,7 +184,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
     Effect.gen(function* () {
       const imports = yield* ImportStore
       return {
-        list: (organizationId) =>
+        list: (organizationId: OrganizationId) =>
           imports.items(organizationId).pipe(
             Effect.flatMap((rows) =>
               StoredItem.Collection.encodeEffect(rows).pipe(
@@ -195,7 +196,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
             )
           )
       }
-    })
+    }).pipe(Effect.withSpan("App.mcpItems"))
   ).pipe(Layer.provide(catalog))
   // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1.
   const commands = ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1)))
