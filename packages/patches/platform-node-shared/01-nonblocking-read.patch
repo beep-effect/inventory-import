@@ -1,0 +1,104 @@
+Package: @effect/platform-node-shared
+Applies-to: 4.2.0
+Upstream: not yet reported
+Why: The capture journal must inspect a read-only descriptor before reading it. Opening a FIFO without a writer blocks even when noFollow is set. Expose a scoped POSIX read which combines O_NOFOLLOW and O_NONBLOCK and lets the caller check the opened inode.
+Remove-when: The shared Node and Bun platform offers this scoped open with both flags.
+Test: test/platform-node-shared/01-nonblocking-read/NonBlockingRead.test.ts
+
+diff --git a/dist/NodeFileSystem.d.ts b/dist/NodeFileSystem.d.ts
+index 7288f11..794a05b 100644
+--- a/dist/NodeFileSystem.d.ts
++++ b/dist/NodeFileSystem.d.ts
+@@ -1,2 +1,5 @@
++import type * as Effect from "effect/Effect";
++import type * as PlatformError from "effect/PlatformError";
++import type * as Scope from "effect/Scope";
+ import * as FileSystem from "effect/FileSystem";
+ import * as Layer from "effect/Layer";
+@@ -10,3 +13,5 @@ import * as Layer from "effect/Layer";
+  */
+ export declare const layer: Layer.Layer<FileSystem.FileSystem>;
++/** Open a read-only POSIX descriptor without following a symlink or waiting for a FIFO writer. Callers can inspect file.stat before reading the same descriptor. */
++export declare const openReadOnlyNoFollow: (path: string) => Effect.Effect<FileSystem.File, PlatformError.PlatformError, Scope.Scope>;
+ //# sourceMappingURL=NodeFileSystem.d.ts.map
+\ No newline at end of file
+diff --git a/dist/NodeFileSystem.js b/dist/NodeFileSystem.js
+index c419d1b..9f075fb 100644
+--- a/dist/NodeFileSystem.js
++++ b/dist/NodeFileSystem.js
+@@ -176,5 +176,5 @@ const openFlagBits = flag => {
+ };
+ // Reject unsupported platforms: libuv silently ignores unknown flags on Windows.
+-const noFollowFlags = (method, flag) => Effect.suspend(() => {
++const noFollowFlags = (method, flag, nonBlockingRead) => Effect.suspend(() => {
+   const {
+     O_NOFOLLOW
+@@ -187,12 +187,17 @@ const noFollowFlags = (method, flag) => Effect.suspend(() => {
+     }));
+   }
+-  return Effect.succeed(openFlagBits(flag) | O_NOFOLLOW);
++  if (nonBlockingRead && !NFS.constants.O_NONBLOCK) {
++    return Effect.fail(Error.badArgument({ module: "FileSystem", method, description: "Nonblocking read is unavailable" }));
++  }
++  return Effect.succeed(openFlagBits(flag) | O_NOFOLLOW | (nonBlockingRead ? NFS.constants.O_NONBLOCK : 0));
+ });
+-const openFactory = method => {
++const openFactory = (method, nonBlockingRead = false) => {
+   const nodeOpen = effectify(NFS.open, handleErrnoException("FileSystem", method), handleBadArgument(method));
+   const nodeClose = effectify(NFS.close, handleErrnoException("FileSystem", method), handleBadArgument(method));
+-  return (path, options) => pipe(Effect.acquireRelease(options?.noFollow === true ? Effect.flatMap(noFollowFlags(method, options.flag ?? "r"), flags => nodeOpen(path, flags, options.mode)) : nodeOpen(path, options?.flag ?? "r", options?.mode), fd => Effect.orDie(nodeClose(fd))), Effect.map(fd => makeFile(fd, options?.flag?.startsWith("a") ?? false)));
++  return (path, options) => pipe(Effect.acquireRelease(options?.noFollow === true ? Effect.flatMap(noFollowFlags(method, options.flag ?? "r", nonBlockingRead), flags => nodeOpen(path, flags, options.mode)) : nodeOpen(path, options?.flag ?? "r", options?.mode), fd => Effect.orDie(nodeClose(fd))), Effect.map(fd => makeFile(fd, options?.flag?.startsWith("a") ?? false)));
+ };
+ const open = /*#__PURE__*/openFactory("open");
++const openNonBlocking = openFactory("openReadOnlyNoFollow", true);
++export const openReadOnlyNoFollow = path => openNonBlocking(path, { flag: "r", noFollow: true });
+ const isEspipe = error => error.reason.cause?.code === "ESPIPE";
+ const negativePosition = method => Error.badArgument({
+diff --git a/src/NodeFileSystem.ts b/src/NodeFileSystem.ts
+index 4af9932..b6efb29 100644
+--- a/src/NodeFileSystem.ts
++++ b/src/NodeFileSystem.ts
+@@ -248,5 +248,5 @@ const openFlagBits = (flag: FileSystem.OpenFlag): number => {
+-
++
+ // Reject unsupported platforms: libuv silently ignores unknown flags on Windows.
+-const noFollowFlags = (method: string, flag: FileSystem.OpenFlag) =>
++const noFollowFlags = (method: string, flag: FileSystem.OpenFlag, nonBlockingRead: boolean) =>
+   Effect.suspend(() => {
+     const { O_NOFOLLOW } = NFS.constants
+@@ -258,8 +258,11 @@ const noFollowFlags = (method: string, flag: FileSystem.OpenFlag) =>
+       }))
+     }
+-    return Effect.succeed(openFlagBits(flag) | O_NOFOLLOW)
++    if (nonBlockingRead && !NFS.constants.O_NONBLOCK) {
++      return Effect.fail(Error.badArgument({ module: "FileSystem", method, description: "Nonblocking read is unavailable" }))
++    }
++    return Effect.succeed(openFlagBits(flag) | O_NOFOLLOW | (nonBlockingRead ? NFS.constants.O_NONBLOCK : 0))
+   })
+-
++
+-const openFactory = (method: string): FileSystem.FileSystem["open"] => {
++const openFactory = (method: string, nonBlockingRead = false): FileSystem.FileSystem["open"] => {
+   const nodeOpen = effectify(
+     NFS.open,
+@@ -277,5 +280,5 @@ const openFactory = (method: string): FileSystem.FileSystem["open"] => {
+       Effect.acquireRelease(
+         options?.noFollow === true
+-          ? Effect.flatMap(noFollowFlags(method, options.flag ?? "r"), (flags) => nodeOpen(path, flags, options.mode))
++          ? Effect.flatMap(noFollowFlags(method, options.flag ?? "r", nonBlockingRead), (flags) => nodeOpen(path, flags, options.mode))
+           : nodeOpen(path, options?.flag ?? "r", options?.mode),
+         (fd) => Effect.orDie(nodeClose(fd))
+@@ -286,4 +289,12 @@ const openFactory = (method: string): FileSystem.FileSystem["open"] => {
+ const open = openFactory("open")
+-
++
++const openNonBlocking = openFactory("openReadOnlyNoFollow", true)
++
++/** Open a read-only POSIX descriptor without following a symlink or waiting for a FIFO writer. Callers can inspect file.stat before reading the same descriptor.
++ * @category constructors
++ */
++export const openReadOnlyNoFollow = (path: string) =>
++  openNonBlocking(path, { flag: "r", noFollow: true })
++
+ const isEspipe = (error: Error.PlatformError) =>
+   (error.reason.cause as NodeJS.ErrnoException | undefined)?.code === "ESPIPE"

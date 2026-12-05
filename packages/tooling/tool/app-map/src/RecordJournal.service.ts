@@ -4,20 +4,23 @@
  * @packageDocumentation
  */
 
-import * as Crypto from "node:crypto"
-import * as Fs from "node:fs"
-import * as FsPromises from "node:fs/promises"
 import * as Os from "node:os"
-import * as Path from "node:path"
 
+import * as NodeFileSystem from "@effect/platform-node-shared/NodeFileSystem"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Semaphore from "effect/Semaphore"
 import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { Decision } from "./Guard.rules.ts"
 import { RecordList, Target } from "./Target.schema.ts"
@@ -88,59 +91,74 @@ export interface RecordJournalShape {
   readonly write: <E, R>(input: JournalWrite<E, R>) => Effect.Effect<RecordList, RecordJournalError | E, R>
 }
 
-const failure = (message: string) => new RecordJournalError({ message })
-const disk = <A>(run: () => Promise<A>) =>
-  Effect.tryPromise({ try: run, catch: () => failure("Could not access the record journal") })
-const missing = (cause: unknown) => P.hasProperty(cause, "code") && cause.code === "ENOENT"
-
-const close = (file: FsPromises.FileHandle) => disk(() => file.close()).pipe(Effect.ignore)
+const failure = (message: string) => RecordJournalError.make({ message })
+interface JournalDisk {
+  readonly fs: FileSystem.FileSystem
+  readonly paths: Path.Path
+}
 
 const journalPath = Effect.fn("RecordJournal.path")(function* (
+  { fs, paths }: JournalDisk,
   configured: string
-): Effect.fn.Return<string, RecordJournalError> {
-  const path = Str.startsWith(configured, "~/") ? Path.join(Os.homedir(), Str.slice(configured, 2)) : configured
-  if (!Path.isAbsolute(path) || Path.resolve(path) === Path.parse(path).root)
+): Effect.fn.Return<string, RecordJournalError | PlatformError.PlatformError> {
+  const path = Str.startsWith(configured, "~/") ? paths.join(Os.homedir(), Str.slice(configured, 2)) : configured
+  if (!paths.isAbsolute(path) || paths.resolve(path) === paths.parse(path).root)
     return yield* failure("The journal needs an absolute file path")
-  const dir = yield* disk(() => FsPromises.realpath(Path.dirname(path)))
-  const stat = yield* disk(() => FsPromises.stat(dir))
-  if (!stat.isDirectory() || (stat.mode & 0o077) !== 0 || stat.uid !== process.getuid?.())
+  const dir = yield* fs.realPath(paths.dirname(path))
+  const stat = yield* fs.stat(dir)
+  if (stat.type !== "Directory" || (stat.mode & 0o077) !== 0 || !O.contains(stat.uid, process.getuid?.() ?? -1))
     return yield* failure("Use an owner-only directory for the record journal")
-  const inRepository = yield* Effect.try({
-    try: () => {
-      let ancestor = dir
-      while (true) {
-        const exists = (name: string) =>
-          Fs.lstatSync(Path.join(ancestor, name), { throwIfNoEntry: false }) !== undefined
-        if (exists(".git") || (exists("HEAD") && exists("objects") && exists("refs"))) return true
-        const parent = Path.dirname(ancestor)
-        if (parent === ancestor) return false
-        ancestor = parent
-      }
-    },
-    catch: () => failure("Could not verify that the record journal is outside git")
-  })
-  if (inRepository) return yield* failure("The record journal must be outside git")
-  return Path.join(dir, Path.basename(path))
+  let ancestor = dir
+  const exists = (name: string) =>
+    fs.lstat(paths.join(ancestor, name)).pipe(
+      Effect.as(true),
+      Effect.catchIf(
+        (err) => err.reason._tag === "NotFound",
+        () => Effect.succeed(false)
+      )
+    )
+  while (true) {
+    if ((yield* exists(".git")) || ((yield* exists("HEAD")) && (yield* exists("objects")) && (yield* exists("refs"))))
+      return yield* failure("The record journal must be outside git")
+    const parent = paths.dirname(ancestor)
+    if (parent === ancestor) break
+    ancestor = parent
+  }
+  return paths.join(dir, paths.basename(path))
 })
 
 const load = Effect.fn("RecordJournal.load")(function* (input: {
   readonly path: string
   readonly target: string
 }): Effect.fn.Return<RecordList | undefined, RecordJournalError> {
-  const contents = yield* Effect.acquireUseRelease(
-    Effect.tryPromise({
-      try: () => FsPromises.open(input.path, Fs.constants.O_RDONLY | Fs.constants.O_NOFOLLOW | Fs.constants.O_NONBLOCK),
-      catch: (cause) => (missing(cause) ? undefined : failure("Could not open the record journal"))
-    }).pipe(Effect.catchIf(P.isUndefined, () => Effect.succeed(undefined))),
-    (file) =>
-      Effect.gen(function* () {
-        if (file === undefined) return undefined
-        const stat = yield* disk(() => file.stat())
-        if (!stat.isFile() || (stat.mode & 0o077) !== 0 || stat.nlink !== 1 || stat.uid !== process.getuid?.())
-          return yield* failure("Use an owner-only regular file for the record journal")
-        return yield* disk(() => file.readFile("utf8"))
-      }),
-    (file) => (file === undefined ? Effect.void : close(file))
+  const contents = yield* Effect.scoped(
+    Effect.gen(function* () {
+      const file = yield* NodeFileSystem.openReadOnlyNoFollow(input.path).pipe(
+        Effect.catchIf(
+          (error) => error.reason._tag === "NotFound",
+          () => Effect.undefined
+        ),
+        Effect.mapError(() => failure("Could not open the record journal"))
+      )
+      if (file === undefined) return undefined
+      const stat = yield* file.stat.pipe(Effect.mapError(() => failure("Could not inspect the record journal")))
+      if (
+        stat.type !== "File" ||
+        (stat.mode & 0o077) !== 0 ||
+        !O.contains(stat.nlink, 1n) ||
+        !O.contains(stat.uid, process.getuid?.() ?? -1)
+      )
+        return yield* failure("Use an owner-only regular file for the record journal")
+      const decoder = new TextDecoder()
+      let text = ""
+      while (true) {
+        const chunk = yield* file
+          .readAlloc(64 * 1024)
+          .pipe(Effect.mapError(() => failure("Could not read the record journal")))
+        if (O.isNone(chunk)) return text + decoder.decode()
+        text += decoder.decode(chunk.value, { stream: true })
+      }
+    })
   )
   if (contents === undefined) return undefined
   const records = yield* S.decodeEffect(journalJson, { onExcessProperty: "error" })(contents).pipe(
@@ -150,34 +168,30 @@ const load = Effect.fn("RecordJournal.load")(function* (input: {
   return records
 })
 
-const persist = Effect.fn("RecordJournal.persist")(function* (input: {
-  readonly path: string
-  readonly records: RecordList
-}): Effect.fn.Return<void, RecordJournalError> {
+const persist = Effect.fn("RecordJournal.persist")(function* (
+  { fs, paths }: JournalDisk,
+  input: {
+    readonly path: string
+    readonly records: RecordList
+  }
+): Effect.fn.Return<void, RecordJournalError | PlatformError.PlatformError, Scope.Scope> {
   const contents = yield* S.encodeEffect(journalJson)(input.records).pipe(
     Effect.mapError(() => failure("Could not encode the record journal"))
   )
-  const dir = Path.dirname(input.path)
-  yield* Effect.acquireUseRelease(
-    disk(() => FsPromises.mkdtemp(Path.join(dir, ".records-"))),
-    (staging) =>
-      Effect.gen(function* () {
-        const temp = Path.join(staging, "journal")
-        yield* Effect.acquireUseRelease(
-          disk(() => FsPromises.open(temp, "wx", 0o600)),
-          (file) => disk(() => file.writeFile(contents)).pipe(Effect.andThen(disk(() => file.sync()))),
-          close
-        )
-        yield* disk(() => FsPromises.rename(temp, input.path))
-        yield* Effect.acquireUseRelease(
-          disk(() => FsPromises.open(dir, "r")),
-          (file) => disk(() => file.sync()),
-          close
-        )
-      }),
-    (staging) => disk(() => FsPromises.rm(staging, { recursive: true, force: true })).pipe(Effect.ignore)
+  const dir = paths.dirname(input.path)
+  const staging = yield* fs.makeTempDirectoryScoped({ directory: dir, prefix: ".records-" })
+  const temp = paths.join(staging, "journal")
+  yield* Effect.scoped(
+    Effect.gen(function* () {
+      const file = yield* fs.open(temp, { flag: "wx", mode: 0o600 })
+      yield* file.writeAll(new TextEncoder().encode(contents))
+      yield* file.sync
+    })
   )
-})
+  yield* fs.rename(temp, input.path)
+  const directory = yield* fs.open(dir, { flag: "r" })
+  yield* directory.sync
+}, Effect.scoped)
 
 const append = (input: { readonly records: RecordList; readonly entries: RecordList["entries"] }) =>
   RecordList.make({ target: input.records.target, entries: [...input.records.entries, ...input.entries] })
@@ -188,12 +202,19 @@ const complete = Effect.fn("RecordJournal.complete")(function* (
   const { requestId, operation, action, ids, reply } = input
   const invalidReply = () => failure("The target reply did not confirm the write")
   const entries = Target.action.guards.Delete(action)
-    ? A.map(yield* S.decodeUnknownEffect(removedReply)(reply).pipe(Effect.mapError(invalidReply)), ({ id }) =>
-        RecordList.entry.cases.Removed.make({ requestId, id })
+    ? yield* S.decodeUnknownEffect(removedReply)(reply).pipe(
+        Effect.mapBoth({
+          onFailure: invalidReply,
+          onSuccess: A.map(({ id }) => RecordList.entry.cases.Removed.make({ requestId, id }))
+        })
       )
-    : A.map(
-        yield* S.decodeUnknownEffect(confirmedReply)(reply).pipe(Effect.mapError(invalidReply)),
-        ({ id, version }) => RecordList.entry.cases.Confirmed.make({ requestId, operation, id, version })
+    : yield* S.decodeUnknownEffect(confirmedReply)(reply).pipe(
+        Effect.mapBoth({
+          onFailure: invalidReply,
+          onSuccess: A.map(({ id, version }) =>
+            RecordList.entry.cases.Confirmed.make({ requestId, operation, id, version })
+          )
+        })
       )
   const returned = A.map(entries, (entry) => entry.id)
   const newRecord = Target.action.guards.Create(action) || Target.action.guards.Child(action)
@@ -217,22 +238,30 @@ const complete = Effect.fn("RecordJournal.complete")(function* (
  */
 export class RecordJournal extends Context.Service<RecordJournal, RecordJournalShape>()($I.id("RecordJournal")) {
   /** Open the target's configured journal, creating it only when absent. */
-  static readonly layer = (target: Target): Layer.Layer<RecordJournal, RecordJournalError> =>
+  static readonly layer = (
+    target: Target
+  ): Layer.Layer<RecordJournal, RecordJournalError, FileSystem.FileSystem | Path.Path> =>
     Layer.effect(
       RecordJournal,
       Effect.gen(function* () {
         const prefix = target.prefix
         if (prefix === undefined || target.folders.records === undefined)
           return yield* failure("The target needs a record prefix and journal path")
-        const path = yield* journalPath(target.folders.records)
+        const storage = { fs: yield* FileSystem.FileSystem, paths: yield* Path.Path }
+        const path = yield* journalPath(storage, target.folders.records).pipe(
+          Effect.mapError((e) =>
+            e._tag === "RecordJournalError" ? e : failure("Could not check the record journal path")
+          )
+        )
+        const save = (records: RecordList) =>
+          persist(storage, { path, records }).pipe(
+            Effect.mapError(() => failure("Could not persist the record journal"))
+          )
         const location = { path, target: target.id }
-        if ((yield* load(location)) === undefined)
-          yield* persist({ path, records: RecordList.make({ target: target.id, entries: [] }) })
+        if ((yield* load(location)) === undefined) yield* save(RecordList.make({ target: target.id, entries: [] }))
         const gate = yield* Semaphore.make(1)
         const current = load(location).pipe(
-          Effect.flatMap((list) =>
-            list === undefined ? failure("The record journal disappeared") : Effect.succeed(list)
-          )
+          Effect.filterOrFail(P.isNotUndefined, () => failure("The record journal disappeared"))
         )
         const read: RecordJournalShape["read"] = gate.withPermit(current)
         const write: RecordJournalShape["write"] = Effect.fn("RecordJournal.write")(function* <E, R>(
@@ -244,7 +273,7 @@ export class RecordJournal extends Context.Service<RecordJournal, RecordJournalS
                 const records = yield* current
                 if (A.some(records.entries, (entry) => entry.requestId === input.requestId))
                   return yield* failure("The request already has a journal entry")
-                const ids = yield* S.decodeUnknownEffect(selectedIds)(input.ids).pipe(
+                const ids = yield* S.decodeEffect(selectedIds)(input.ids).pipe(
                   Effect.mapError(() => failure("Invalid selected record identifiers"))
                 )
                 const create = Target.action.guards.Create(input.action)
@@ -255,28 +284,28 @@ export class RecordJournal extends Context.Service<RecordJournal, RecordJournalS
                   (child && ids.length !== 1)
                 )
                   return yield* failure("The selected record identifiers do not match the write")
-                const pending = yield* S.decodeUnknownEffect(RecordList.entry.cases.Pending)({
+                const pending = yield* S.decodeEffect(RecordList.entry.cases.Pending)({
                   _tag: "Pending",
                   operation: input.operation,
                   requestId: input.requestId,
                   ids,
-                  ...(create ? { name: prefix + Crypto.randomUUID() } : {})
+                  ...(create ? { name: prefix + SecureRandom.uuidV4Unsafe() } : {})
                 }).pipe(Effect.mapError(() => failure("Invalid write intent")))
                 const prepared = input.prepare({
                   records,
                   ...(pending.name === undefined ? {} : { name: pending.name })
                 })
                 if (!Decision.guards.Pass(prepared.decision))
-                  return yield* new RecordJournalError({
+                  return yield* RecordJournalError.make({
                     message: "The guard did not release the write",
                     decision: prepared.decision
                   })
                 const started = append({ records, entries: [pending] })
-                yield* persist({ path, records: started })
+                yield* save(started)
                 const reply = yield* restore(prepared.send)
                 const entries = yield* complete({ ...input, ids, reply })
                 const finished = append({ records: started, entries })
-                yield* persist({ path, records: finished })
+                yield* save(finished)
                 return finished
               })
             )
