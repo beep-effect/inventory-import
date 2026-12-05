@@ -38,3 +38,11 @@ export const catalogUnreadWords = {
   cost: "is not an amount in dollars with up to 4 decimals. Write it as digits, for example 12.50.",
   day: unreadWords.Day
 } as const
+
+/**
+ * What follows a column's heading when the store's own check refuses the value a save sent, before the value as the
+ * box showed it.
+ *
+ * @category data
+ */
+export const cannotHoldWords = "cannot hold"

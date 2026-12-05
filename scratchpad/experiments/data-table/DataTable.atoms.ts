@@ -7,11 +7,13 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Atom from "effect/reactivity/Atom"
 
 import { itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
+import { HeldItems } from "./source/HeldItems.service.ts"
 import { ItemsSource } from "./source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
@@ -29,11 +31,20 @@ export const selectedSample = Atom.make<ItemSample>(ItemSample.Enum.Messy)
 
 const runtime = Atom.runtime(scratchItemsLayer)
 
-/** Collect every query page so the row count covers the selected file. */
+/**
+ * Collect every query page so the row count covers the selected file, and again each time the held items change: the
+ * store starts the stream with what it holds, and a save is what the next collection reads. Read only: the write
+ * service is the store's one writer.
+ */
 export const sampleRows = runtime.atom((get) => {
   const sample = get(selectedSample)
-  return ScratchItemsApi.clientInProcess.pipe(
-    Effect.flatMap((client) => Stream.runCollect(client.ScratchItems.entries({ sample })))
+  return Stream.unwrap(HeldItems.pipe(Effect.map(SubscriptionRef.changes))).pipe(
+    Stream.mapEffect(() =>
+      ScratchItemsApi.clientInProcess.pipe(
+        Effect.flatMap((client) => Stream.runCollect(client.ScratchItems.entries({ sample }))),
+        Effect.scoped
+      )
+    )
   )
 })
 
