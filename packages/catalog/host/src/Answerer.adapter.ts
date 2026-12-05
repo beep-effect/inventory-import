@@ -123,7 +123,8 @@ export const askModel: {
    * })
    * const offline = OpenRouterTest.off("NoKey", ModelId.make("scripted/primary"))
    * const result = await Effect.runPromise(refusal.pipe(Effect.provide(offline)))
-   * [result.kind, result.retryable] // => ["NoKey", false]
+   * result.kind // => "NoKey"
+   * result.retryable // => false
    * ```
    */
   <Sc extends AnswerSchema>(
@@ -149,7 +150,8 @@ export const askModel: {
    * })
    * const offline = OpenRouterTest.off("Disabled", ModelId.make("scripted/primary"))
    * const result = await Effect.runPromise(refusal.pipe(Effect.provide(offline)))
-   * [result.kind, result.retryable] // => ["Off", false]
+   * result.kind // => "Off"
+   * result.retryable // => false
    * ```
    */
   <Sc extends AnswerSchema>(
