@@ -361,6 +361,13 @@ enforcement migrations unapplied. Hosted CI passed on the first attempt at `938c
 required checks. Fallow and Preview passed, and no unresolved review threads remained. The exact head went
 to the orchestrator for queue submission. [Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47469020973)
 
+The orchestrator reported that the worker preflight for `938cae48` exited 1 after the two-reviewer
+journey waited 30 seconds for “Sample files”. The [hosted two-reviewer job](https://github.com/beep-effect/inventory-import/actions/runs/47469020973/job/145512791691)
+passed on the same PR head. The cause of the worker timeout remains unconfirmed. Benjamin chose
+“Ready directly, queue checks” for green drafts. GitHub then showed [#1151](https://github.com/beep-effect/inventory-import/pull/1151)
+ready and queued at that head. The next item-field trial still requires a passing main push and a
+promoted reference containing the fix.
+
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
 Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
 normalization and flagged a test file for formatting. The agent used an exact match on trimmed text and
