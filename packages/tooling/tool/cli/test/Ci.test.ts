@@ -33,6 +33,7 @@ import { securityMarker, sharedCache } from "../src/commands/Ci/Ci.rules.ts"
 import { IssueComment, OpenIssue } from "../src/commands/Ci/Ci.schema.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
+import { PullRequestLabels } from "../src/commands/Ci/Hold.schema.ts"
 import { RunnerLive } from "../src/commands/Ci/Runner.service.ts"
 import { inTree, json, repoRunLayer, testHost } from "./support/tree.ts"
 
@@ -54,6 +55,10 @@ const standIn = (input: {
     O.fromUndefinedOr(input.given.passingPushHeads),
     () => unexpected("passingPushHeads")
   )
+  const pullRequestLabels: CiGitHubShape["pullRequestLabels"] = O.getOrElse(
+    O.fromUndefinedOr(input.given.pullRequestLabels),
+    () => unexpected("pullRequestLabels")
+  )
   const comments: CiGitHubShape["comments"] = O.getOrElse(O.fromUndefinedOr(input.given.comments), () =>
     unexpected("comments")
   )
@@ -68,7 +73,7 @@ const standIn = (input: {
     kept(`open "${issue.title}" labelled ${issue.label} in ${issue.repository}: ${issue.body}`)
   return Layer.succeed(
     CiGitHub,
-    CiGitHub.of({ passingPushHeads, comments, editComment, addComment, openWithLabel, openIssue })
+    CiGitHub.of({ passingPushHeads, pullRequestLabels, comments, editComment, addComment, openWithLabel, openIssue })
   )
 }
 
@@ -868,6 +873,64 @@ layer(TestConsole.layer)("ci mask-deploy-emails", (it) => {
         })
         expect(workstation).toMatchObject({ out: [], err: [], ended: "ok" })
       })
+    )
+  )
+})
+
+layer(TestConsole.layer)("ci not-held", (it) => {
+  const repository = "beep-effect/inventory-import"
+  const pullRef = "refs/pull/42/merge"
+  const queueRef = `refs/heads/gh-readonly-queue/main/pr-42-${Str.repeat("a", 40)}`
+
+  const checkHold = (ref: string) => (labels: CiGitHubShape["pullRequestLabels"]) =>
+    inTree(
+      {},
+      step({
+        args: ["not-held"],
+        vars: { GITHUB_REPOSITORY: repository, GITHUB_REF: ref },
+        github: {
+          pullRequestLabels: (pull) => {
+            expect(pull).toMatchObject({ repository, number: 42 })
+            return labels(pull)
+          }
+        }
+      })
+    )
+
+  const held: CiGitHubShape["pullRequestLabels"] = () =>
+    Effect.succeed(PullRequestLabels.make({ labels: [{ name: "hold" }] }))
+
+  it.effect("fails a pull request with the hold label", () =>
+    checkHold(pullRef)(held).pipe(
+      Effect.map((ran) =>
+        expect(ran.ended).toBe("Pull request #42 is held. Remove its hold label to allow it to merge.")
+      )
+    )
+  )
+
+  it.effect("passes when the pull request has no hold label", () =>
+    checkHold(pullRef)(() => Effect.succeed(PullRequestLabels.make({ labels: [{ name: "bug" }] }))).pipe(
+      Effect.map((ran) => expect(ran).toMatchObject({ ended: "ok", out: ["Pull request #42 is not held."] }))
+    )
+  )
+
+  it.effect("fails a merge group for a held pull request", () =>
+    checkHold(queueRef)(held).pipe(
+      Effect.map((ran) =>
+        expect(ran.ended).toBe("Pull request #42 is held. Remove its hold label to allow it to merge.")
+      )
+    )
+  )
+
+  it.effect("fails a merge group whose pull request GitHub cannot find", () =>
+    checkHold(queueRef)(() => RepoError.make({ path: "gh", message: "HTTP 404: pull request not found" })).pipe(
+      Effect.map((ran) => expect(ran.ended).toBe("HTTP 404: pull request not found"))
+    )
+  )
+
+  it.effect("fails a merge group ref that does not identify a pull request", () =>
+    checkHold("refs/heads/gh-readonly-queue/main/unknown")(held).pipe(
+      Effect.map((ran) => expect(ran.ended).toContain("GITHUB_REF"))
     )
   )
 })
