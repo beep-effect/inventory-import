@@ -8,7 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    "./Redaction": "./src/Redaction.service.ts"
+    "./Redaction": "./src/Redaction.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",

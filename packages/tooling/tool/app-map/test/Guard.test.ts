@@ -4,12 +4,18 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { buildSchema } from "graphql"
 
-import { guard } from "../src/Guard.behavior.ts"
+import { Decision } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
-import { Target, RecordList } from "../src/Target.schema.ts"
+import { guard } from "../src/RequestGuard.rules.ts"
+import { RecordList, Target } from "../src/Target.schema.ts"
+
+const json = (input: S.Json) => Result.getOrThrow(S.encodeResult(S.fromJsonString(S.Json))(input))
 
 const schema = buildSchema(`
   input Link { owner: ID! }
@@ -32,47 +38,48 @@ const target = Target.make({
   secrets: [],
   rules: [
     {
-      address: { _tag: "Graphql", field: "add" },
-      action: { _tag: "Create", nameField: "input.name" },
+      address: Target.address.cases.Graphql.make({ field: "add" }),
+      action: Target.action.cases.Create.make({ nameField: "input.name" }),
       fields: ["input.name", "input.link.owner"],
       idFields: []
     },
     {
-      address: { _tag: "Graphql", field: "edit" },
-      action: { _tag: "Update", idField: "ids" },
+      address: Target.address.cases.Graphql.make({ field: "edit" }),
+      action: Target.action.cases.Update.make({ idField: "ids" }),
       fields: ["ids"],
       idFields: []
     },
     {
-      address: { _tag: "Graphql", field: "remove" },
-      action: { _tag: "Delete", idField: "id" },
+      address: Target.address.cases.Graphql.make({ field: "remove" }),
+      action: Target.action.cases.Delete.make({ idField: "id" }),
       fields: ["id"],
       idFields: []
     },
     {
-      address: { _tag: "Graphql", field: "child" },
-      action: { _tag: "Child", parentField: "parent" },
+      address: Target.address.cases.Graphql.make({ field: "child" }),
+      action: Target.action.cases.Child.make({ parentField: "parent" }),
       fields: ["parent"],
       idFields: []
     },
     {
-      address: { _tag: "Http", method: "POST", route: "/refresh" },
-      action: { _tag: "Call" },
+      address: Target.address.cases.Http.make({ method: "POST", route: "/refresh" }),
+      action: Target.action.cases.Call.make({}),
       fields: [],
       idFields: []
     },
     {
-      address: { _tag: "Http", method: "PATCH", route: "/items/:id" },
-      action: { _tag: "Update", idField: "route.id" },
+      address: Target.address.cases.Http.make({ method: "PATCH", route: "/items/:id" }),
+      action: Target.action.cases.Update.make({ idField: "route.id" }),
       fields: ["route.id", "body.link"],
       idFields: ["body.link"]
     }
   ]
 })
-const records = RecordList.make({
+const journal: RecordList.Encoded = {
   target: "fixture",
-  entries: [{ _tag: "Confirmed", id: "own", version: "1", operation: "add", requestId: "a" }]
-})
+  entries: [RecordList.entry.cases.Confirmed.make({ id: "own", version: "1", operation: "add", requestId: "a" })]
+}
+const records = RecordList.make(journal)
 const base = {
   url: "https://fixture.test/graphql",
   method: "POST",
@@ -88,104 +95,124 @@ const run = ({
   readonly changes: Partial<GuardRequest>
   readonly policy?: Target
   readonly list?: RecordList
-}) => guard({ target: policy, records: list, req: GuardRequest.make({ ...base, ...changes }), schema })._tag
-const document = (query: string) => ({ body: JSON.stringify({ query }) })
+}): Decision.Encoded =>
+  guard({ target: policy, records: list, req: GuardRequest.make({ ...base, ...changes }), schema })
+const document = (query: string) => ({ body: json({ query }) })
 const foreignEdit = 'mutation { edit(ids:["other"]) }'
 
 describe("request policy", () => {
   it("denies an unlisted root field behind an alias and operation name", () =>
-    expect(run({ changes: document("mutation Read { items: sendNotice }") })).toBe("Refuse"))
+    expect(Decision.guards.Refuse(run({ changes: document("mutation Read { items: sendNotice }") }))).toBe(true))
   it("judges the operation kind independently of its name", () =>
-    expect(run({ changes: document("mutation Query { sendNotice }") })).toBe("Refuse"))
+    expect(Decision.guards.Refuse(run({ changes: document("mutation Query { sendNotice }") }))).toBe(true))
   it("denies two operations in one document", () =>
-    expect(run({ changes: document("query A { items } query B { items }") })).toBe("Refuse"))
+    expect(Decision.guards.Refuse(run({ changes: document("query A { items } query B { items }") }))).toBe(true))
   it("denies a batch containing a refused member", () =>
-    expect(run({ changes: { body: JSON.stringify([{ query: "{items}" }, { query: foreignEdit }]) } })).toBe("Refuse"))
+    expect(
+      Decision.guards.Refuse(run({ changes: { body: json([{ query: "{items}" }, { query: foreignEdit }]) } }))
+    ).toBe(true))
   it("denies multipart uploads", () =>
-    expect(run({ changes: { headers: { "content-type": "multipart/form-data" }, body: "fixture" } })).toBe("Refuse"))
+    expect(
+      Decision.guards.Refuse(run({ changes: { headers: { "content-type": "multipart/form-data" }, body: "fixture" } }))
+    ).toBe(true))
   it("denies a write by GET", () =>
     expect(
-      run({
-        changes: {
-          url: "https://fixture.test/graphql?query=" + encodeURIComponent('mutation { remove(id:"own") }'),
-          method: "GET"
-        }
-      })
-    ).toBe("Refuse"))
-  it("denies a foreign edit", () => expect(run({ changes: document(foreignEdit) })).toBe("Refuse"))
+      Decision.guards.Refuse(
+        run({
+          changes: {
+            url: "https://fixture.test/graphql?query=" + encodeURIComponent('mutation { remove(id:"own") }'),
+            method: "GET"
+          }
+        })
+      )
+    ).toBe(true))
+  it("denies a foreign edit", () => expect(Decision.guards.Refuse(run({ changes: document(foreignEdit) }))).toBe(true))
   it("denies a foreign delete", () =>
-    expect(run({ changes: document('mutation { remove(id:"other") }') })).toBe("Refuse"))
+    expect(Decision.guards.Refuse(run({ changes: document('mutation { remove(id:"other") }') }))).toBe(true))
   it("checks every ID in a list", () =>
-    expect(run({ changes: document('mutation { edit(ids:["own","other"]) }') })).toBe("Refuse"))
+    expect(Decision.guards.Refuse(run({ changes: document('mutation { edit(ids:["own","other"]) }') }))).toBe(true))
   it("denies filter-based writes", () =>
-    expect(run({ changes: document('mutation { edit(ids:["own"],where:"all") }') })).toBe("Refuse"))
+    expect(Decision.guards.Refuse(run({ changes: document('mutation { edit(ids:["own"],where:"all") }') }))).toBe(true))
   it("denies a foreign parent", () =>
-    expect(run({ changes: document('mutation { child(parent:"other") }') })).toBe("Refuse"))
+    expect(Decision.guards.Refuse(run({ changes: document('mutation { child(parent:"other") }') }))).toBe(true))
   it("requires the prefix on the configured field", () =>
-    expect(run({ changes: document('mutation Fixture1 { add(input:{name:"ordinary"}) }') })).toBe("Refuse"))
+    expect(
+      Decision.guards.Refuse(run({ changes: document('mutation Fixture1 { add(input:{name:"ordinary"}) }') }))
+    ).toBe(true))
   it("checks nested IDs by schema type", () =>
-    expect(run({ changes: document('mutation { add(input:{name:"Fixture1-one",link:{owner:"other"}}) }') })).toBe(
-      "Refuse"
-    ))
+    expect(
+      Decision.guards.Refuse(
+        run({ changes: document('mutation { add(input:{name:"Fixture1-one",link:{owner:"other"}}) }') })
+      )
+    ).toBe(true))
   it("denies writes with no prefix", () => {
     const { prefix, ...without } = target
     expect(prefix).toBeDefined()
-    expect(run({ changes: document('mutation { remove(id:"own") }'), policy: Target.make(without) })).toBe("Refuse")
+    expect(
+      Decision.guards.Refuse(run({ changes: document('mutation { remove(id:"own") }'), policy: Target.make(without) }))
+    ).toBe(true)
   })
-  it("denies an unspecified POST", () => expect(run({ changes: { url: "https://fixture.test/other" } })).toBe("Refuse"))
+  it("denies an unspecified POST", () =>
+    expect(Decision.guards.Refuse(run({ changes: { url: "https://fixture.test/other" } }))).toBe(true))
   it("matches refresh routes exactly", () =>
-    expect(run({ changes: { url: "https://fixture.test/refresh/more" } })).toBe("Refuse"))
+    expect(Decision.guards.Refuse(run({ changes: { url: "https://fixture.test/refresh/more" } }))).toBe(true))
   it("passes a query aliased to a mutation name", () =>
-    expect(run({ changes: document("{ sendNotice: items }") })).toBe("Pass"))
+    expect(Decision.guards.Pass(run({ changes: document("{ sendNotice: items }") }))).toBe(true))
   it("passes a read by POST under a call rule", () =>
-    expect(run({ changes: { url: "https://fixture.test/refresh" } })).toBe("Pass"))
+    expect(Decision.guards.Pass(run({ changes: { url: "https://fixture.test/refresh" } }))).toBe(true))
   it("passes a polling read", () =>
-    expect(run({ changes: { url: "https://fixture.test/items", method: "GET" } })).toBe("Pass"))
+    expect(Decision.guards.Pass(run({ changes: { url: "https://fixture.test/items", method: "GET" } }))).toBe(true))
   it("accepts a create using variables and a linked owned ID", () =>
     expect(
-      run({
-        changes: {
-          body: JSON.stringify({
-            query: "mutation ($input: NewItem!) { add(input:$input) }",
-            variables: { input: { name: "Fixture1-item", link: { owner: "own" } } }
-          })
-        }
-      })
-    ).toBe("Pass"))
+      Decision.guards.Pass(
+        run({
+          changes: {
+            body: json({
+              query: "mutation ($input: NewItem!) { add(input:$input) }",
+              variables: { input: { name: "Fixture1-item", link: { owner: "own" } } }
+            })
+          }
+        })
+      )
+    ).toBe(true))
   it("accepts listed update, delete and child records", () => {
     for (const query of [
       'mutation { edit(ids:["own"]) }',
       'mutation { remove(id:"own") }',
       'mutation { child(parent:"own") }'
     ])
-      expect(run({ changes: document(query) })).toBe("Pass")
+      expect(Decision.guards.Pass(run({ changes: document(query) }))).toBe(true)
   })
   it("uses route bindings and every declared HTTP body reference", () => {
     const patch = { method: "PATCH", url: "https://fixture.test/items/own" }
-    expect(run({ changes: { ...patch, body: '{"link":"own"}' } })).toBe("Pass")
-    expect(run({ changes: { ...patch, body: '{"link":"other"}' } })).toBe("Refuse")
+    expect(Decision.guards.Pass(run({ changes: { ...patch, body: '{"link":"own"}' } }))).toBe(true)
+    expect(Decision.guards.Refuse(run({ changes: { ...patch, body: '{"link":"other"}' } }))).toBe(true)
   })
   it("denies a removed record and a list for another target", () => {
     const remove = document('mutation { remove(id:"own") }')
-    expect(run({ changes: remove, policy: target, list: RecordList.make({ ...records, target: "other" }) })).toBe(
-      "Refuse"
-    )
     expect(
-      run({
-        changes: remove,
-        policy: target,
-        list: RecordList.make({
-          ...records,
-          entries: [...records.entries, { _tag: "Removed", requestId: "b", id: "own" }]
+      Decision.guards.Refuse(
+        run({ changes: remove, policy: target, list: RecordList.make({ ...records, target: "other" }) })
+      )
+    ).toBe(true)
+    expect(
+      Decision.guards.Refuse(
+        run({
+          changes: remove,
+          policy: target,
+          list: RecordList.make({
+            ...records,
+            entries: [...records.entries, RecordList.entry.cases.Removed.make({ requestId: "b", id: "own" })]
+          })
         })
-      })
-    ).toBe("Refuse")
+      )
+    ).toBe(true)
   })
   it("holds API requests and agent actions on separate clocks", () => {
-    expect(run({ changes: { ...document("{items}"), apiRequestsLastMinute: 2 } })).toBe("Hold")
+    expect(Decision.guards.Hold(run({ changes: { ...document("{items}"), apiRequestsLastMinute: 2 } }))).toBe(true)
     const asset = { url: "https://assets.fixture.test/image", method: "GET", apiRequestsLastMinute: 2 }
-    expect(run({ changes: asset })).toBe("Pass")
-    expect(run({ changes: { ...asset, elapsedSincePreviousActionMs: 50 } })).toBe("Hold")
+    expect(Decision.guards.Pass(run({ changes: asset }))).toBe(true)
+    expect(Decision.guards.Hold(run({ changes: { ...asset, elapsedSincePreviousActionMs: 50 } }))).toBe(true)
   })
   it("rejects source maps, unlisted hosts, support hosts and denied paths", () => {
     for (const url of [
@@ -194,20 +221,25 @@ describe("request policy", () => {
       "https://support.fixture.test/",
       "https://fixture.test/settings/a"
     ])
-      expect(run({ changes: { url, method: "GET" } })).toBe("Refuse")
+      expect(Decision.guards.Refuse(run({ changes: { url, method: "GET" } }))).toBe(true)
   })
   it("requests a document for a persisted hash", () =>
     expect(
-      run({
-        changes: {
-          body: JSON.stringify({ extensions: { persistedQuery: { version: 1, sha256Hash: "a".repeat(64) } } })
-        }
-      })
-    ).toBe("PersistedQueryNotFound"))
-  it("denies malformed documents", () => expect(run({ changes: document("not a document") })).toBe("Refuse"))
+      Decision.guards.PersistedQueryNotFound(
+        run({
+          changes: {
+            body: json({ extensions: { persistedQuery: { version: 1, sha256Hash: Str.repeat("a", 64) } } })
+          }
+        })
+      )
+    ).toBe(true))
+  it("denies malformed documents", () =>
+    expect(Decision.guards.Refuse(run({ changes: document("not a document") }))).toBe(true))
   it("accepts GET queries and all-read batches", () => {
-    expect(run({ changes: { url: "https://fixture.test/graphql?query=%7Bitems%7D", method: "GET" } })).toBe("Pass")
-    expect(run({ changes: { body: '[{"query":"{items}"},{"query":"{items}"}]' } })).toBe("Pass")
+    expect(
+      Decision.guards.Pass(run({ changes: { url: "https://fixture.test/graphql?query=%7Bitems%7D", method: "GET" } }))
+    ).toBe(true)
+    expect(Decision.guards.Pass(run({ changes: { body: '[{"query":"{items}"},{"query":"{items}"}]' } }))).toBe(true)
   })
   it("accepts socket subscriptions and refuses socket writes", () => {
     const socket = (query: string) =>
@@ -215,10 +247,10 @@ describe("request policy", () => {
         changes: {
           socket: true,
           url: "wss://fixture.test/graphql",
-          body: JSON.stringify({ type: "subscribe", payload: { query } })
+          body: json({ type: "subscribe", payload: { query } })
         }
       })
-    expect(socket("subscription { items }")).toBe("Pass")
-    expect(socket('mutation { remove(id:"own") }')).toBe("Refuse")
+    expect(Decision.guards.Pass(socket("subscription { items }"))).toBe(true)
+    expect(Decision.guards.Refuse(socket('mutation { remove(id:"own") }'))).toBe(true)
   })
 })

@@ -21,10 +21,43 @@ const address = S.TaggedUnion({
   }
 })
 
+const action = S.TaggedUnion({
+  Create: {
+    nameField: field.pipe(S.annotateKey({ description: "Argument path carrying the new record name" }))
+  },
+  Update: {
+    idField: field.pipe(S.annotateKey({ description: "Argument path selecting the owned record IDs" }))
+  },
+  Delete: {
+    idField: field.pipe(S.annotateKey({ description: "Argument path selecting the owned record IDs" }))
+  },
+  Child: {
+    parentField: field.pipe(S.annotateKey({ description: "Argument path selecting the owned parent" }))
+  },
+  Call: {}
+})
+
+const entry = S.TaggedUnion({
+  Pending: {
+    requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
+    operation: text.pipe(S.annotateKey({ description: "Operation recorded in the journal" }))
+  },
+  Confirmed: {
+    requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
+    operation: text.pipe(S.annotateKey({ description: "Operation recorded in the journal" })),
+    id: text.pipe(S.annotateKey({ description: "Stable identifier within the target" })),
+    version: text.pipe(S.annotateKey({ description: "Version returned by the server" }))
+  },
+  Removed: {
+    requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
+    id: text.pipe(S.annotateKey({ description: "Stable identifier within the target" }))
+  }
+})
+
 /**
  * Policy for one application's hosts, request rules, capture settings and storage.
  *
- * @category schemas
+ * @category models
  */
 export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -36,21 +69,7 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
     rules: S.Array(
       S.Struct({
         address: address.pipe(S.annotateKey({ description: "HTTP route or schema root field" })),
-        action: S.TaggedUnion({
-          Create: {
-            nameField: field.pipe(S.annotateKey({ description: "Argument path carrying the new record name" }))
-          },
-          Update: {
-            idField: field.pipe(S.annotateKey({ description: "Argument path selecting the owned record IDs" }))
-          },
-          Delete: {
-            idField: field.pipe(S.annotateKey({ description: "Argument path selecting the owned record IDs" }))
-          },
-          Child: {
-            parentField: field.pipe(S.annotateKey({ description: "Argument path selecting the owned parent" }))
-          },
-          Call: {}
-        }).pipe(S.annotateKey({ description: "Operation permitted by the target owner" })),
+        action: action.pipe(S.annotateKey({ description: "Operation permitted by the target owner" })),
         idFields: S.Array(field).pipe(S.annotateKey({ description: "Argument paths that reference existing records" })),
         // Explicit leaf paths prevent unknown filters, links and selectors in REST and custom inputs.
         fields: S.Array(field).pipe(S.annotateKey({ description: "Permitted scalar argument paths" }))
@@ -86,12 +105,21 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
       map: text.pipe(S.annotateKey({ description: "Folder for scrubbed mapping artifacts" }))
     }).pipe(S.annotateKey({ description: "Storage locations for this target" }))
   }).pipe($I.annotate("Target", { description: "The request authority, pace and capture settings of one target" }))
-) {}
+) {
+  /** Constructors and guards for the address variants.
+   * @category models
+   */
+  static readonly address = address
+  /** Constructors and guards for the action variants.
+   * @category models
+   */
+  static readonly action = action
+}
 
 /**
  * Paths and SHA-256 hashes of the original capture files.
  *
- * @category schemas
+ * @category models
  */
 export class CaptureManifest extends S.Opaque<CaptureManifest, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -108,39 +136,32 @@ export class CaptureManifest extends S.Opaque<CaptureManifest, { readonly brand:
 /**
  * Journal of writes for one target. A pending request records intent before a server supplies IDs and versions.
  *
- * @category schemas
+ * @category models
  */
 export class RecordList extends S.Opaque<RecordList, { readonly brand: unique symbol }>()(
   S.Struct({
     target: text.pipe(S.annotateKey({ description: "Target identifier" })),
-    entries: S.Array(
-      S.TaggedUnion({
-        Pending: {
-          requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
-          operation: text.pipe(S.annotateKey({ description: "Operation recorded in the journal" }))
-        },
-        Confirmed: {
-          requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
-          operation: text.pipe(S.annotateKey({ description: "Operation recorded in the journal" })),
-          id: text.pipe(S.annotateKey({ description: "Stable identifier within the target" })),
-          version: text.pipe(S.annotateKey({ description: "Version returned by the server" }))
-        },
-        Removed: {
-          requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
-          id: text.pipe(S.annotateKey({ description: "Stable identifier within the target" }))
-        }
-      })
-    ).pipe(S.annotateKey({ description: "Entries in capture order" }))
+    entries: S.Array(entry).pipe(S.annotateKey({ description: "Entries in capture order" }))
   }).pipe(
     $I.annotate("RecordList", { description: "Pending writes and the record IDs and versions confirmed by the server" })
   )
-) {}
+) {
+  /** Constructors and guards for the entry variants.
+   * @category models
+   */
+  static readonly entry = entry
+}
 
 /** The target settings as written in JSON. */
 export declare namespace Target {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
-    readonly hosts: readonly [string, ...Array<string>]
+    readonly hosts: readonly [string, ...ReadonlyArray<string>]
     readonly apiHost: string
     readonly graphqlPaths: ReadonlyArray<string>
     readonly denyPaths: ReadonlyArray<string>
@@ -171,6 +192,11 @@ export declare namespace Target {
 }
 /** Digest manifest on disk. */
 export declare namespace CaptureManifest {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly target: string
     readonly files: ReadonlyArray<{ readonly path: string; readonly sha256: string }>
@@ -178,6 +204,11 @@ export declare namespace CaptureManifest {
 }
 /** On-disk journal entries in chronological order. */
 export declare namespace RecordList {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly target: string
     readonly entries: ReadonlyArray<

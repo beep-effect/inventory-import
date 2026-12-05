@@ -82,7 +82,7 @@ const entropyFloor = 4.2
  */
 export const entropy = (text: string): number => {
   const counts = A.reduce(Str.split(text, ""), HashMap.empty<string, number>(), (acc, char) =>
-    HashMap.set(acc, char, O.getOrElse(HashMap.get(acc, char), () => 0) + 1)
+    HashMap.set(acc, char, O.match(HashMap.get(acc, char), { onNone: () => 1, onSome: (count) => count + 1 }))
   )
   return counts.pipe(
     HashMap.values,
@@ -122,7 +122,7 @@ export const machineSecretsIn = (environment: Readonly<Record<string, string | u
   A.sort(
     A.dedupe(
       A.flatMap(R.toEntries(environment), ([name, value]) =>
-        value !== undefined && secretName.test(name) && value.length >= shortestSecret ? [value] : []
+        P.isString(value) && secretName.test(name) && value.length >= shortestSecret ? [value] : []
       )
     ),
     (a: string, b: string) => (a.length === b.length ? 0 : a.length > b.length ? -1 : 1)
@@ -134,9 +134,9 @@ const variablesUnder = Effect.fnUntraced(function* (input: {
   readonly path: ConfigProvider.Path
 }): Effect.fn.Return<ReadonlyArray<readonly [string, string]>, ConfigProvider.SourceError> {
   const node = yield* input.provider.load(input.path)
-  if (node === undefined) return A.empty()
+  if (P.isUndefined(node)) return A.empty()
   const name = A.join(A.map(input.path, String), "_")
-  const here: ReadonlyArray<readonly [string, string]> = node.value === undefined ? A.empty() : [[name, node.value]]
+  const here: ReadonlyArray<readonly [string, string]> = P.isString(node.value) ? [[name, node.value]] : A.empty()
   const children: ReadonlyArray<string | number> = P.hasProperty(node, "keys")
     ? A.fromIterable(node.keys)
     : P.hasProperty(node, "length")
@@ -182,7 +182,7 @@ const replaceAll = (input: {
 }): Pass => {
   const taken = A.filter(A.fromIterable(Str.matchAll(input.pattern)(input.text)), (match) => input.takes(match[0]))
   const done = A.reduce(taken, { text: "", at: 0 }, (acc, match) => {
-    const from = match.index ?? acc.at
+    const from = P.isNumber(match.index) ? match.index : acc.at
     return {
       text: acc.text + Str.slice(acc.at, from)(input.text) + placeholder(input.kind),
       at: from + match[0].length
@@ -229,7 +229,10 @@ export const makeRedactor = (options: {
             : HashMap.set(
                 acc.counts,
                 pass.kind,
-                O.getOrElse(HashMap.get(acc.counts, pass.kind), () => 0) + replaced.count
+                O.match(HashMap.get(acc.counts, pass.kind), {
+                  onNone: () => replaced.count,
+                  onSome: (count) => count + replaced.count
+                })
               )
       }
     })

@@ -8,7 +8,7 @@ import * as S from "effect/Schema"
 import { $I } from "./internal/identity.ts"
 
 /** Input supplied by the capture owner, including the complete in-memory session value list.
- * @category schemas
+ * @category models
  */
 export class CaptureInput extends S.Opaque<CaptureInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -43,6 +43,11 @@ export class ScrubHit extends S.TaggedError<ScrubHit, { readonly brand: unique s
 
 /** The capture envelope supplied by the session owner. */
 export declare namespace CaptureInput {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly har: { readonly log: { readonly entries: ReadonlyArray<S.JsonObject> } }
     readonly streams: ReadonlyArray<string>
@@ -51,6 +56,11 @@ export declare namespace CaptureInput {
 }
 /** Safe fields for reporting a withheld output. */
 export declare namespace ScrubHit {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ScrubHit"
     readonly file: string

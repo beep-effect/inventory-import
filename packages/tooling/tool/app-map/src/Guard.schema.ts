@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 import { $I } from "./internal/identity.ts"
 
 /** Input to the pure request guard.
- * @category schemas
+ * @category models
  */
 export class GuardRequest extends S.Opaque<GuardRequest, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -29,6 +29,11 @@ export class GuardRequest extends S.Opaque<GuardRequest, { readonly brand: uniqu
 
 /** Request as captured by the transport adapter. */
 export declare namespace GuardRequest {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly url: string
     readonly method: string

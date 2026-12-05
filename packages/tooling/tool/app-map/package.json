@@ -27,10 +27,12 @@
     "@beep/identity": "workspace:*",
     "@beep/redaction": "workspace:*",
     "@effect/platform-bun": "catalog:",
+    "@noble/hashes": "catalog:",
     "effect": "catalog:",
     "graphql": "16.11.0"
   },
   "devDependencies": {
+    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"

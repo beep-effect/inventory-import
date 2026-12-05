@@ -78,7 +78,7 @@ export const ontologyCommand = forwarding({
 /**
  * Forward the capture tools to the app-map CLI.
  *
- * @category commands
+ * @category programs
  */
 export const mapCommand = forwarding({
   cli: "map",

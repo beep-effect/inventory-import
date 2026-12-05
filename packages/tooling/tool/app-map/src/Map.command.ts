@@ -15,7 +15,6 @@ import * as Flag from "effect/cli/Flag"
 
 import { examplesAt, helpTreeCommand } from "@beep/cli-help/Mount"
 
-import type { ScrubHit } from "./Scrub.schema.ts"
 import { CaptureInput } from "./Scrub.schema.ts"
 import { scrub } from "./Scrub.task.ts"
 import { Target } from "./Target.schema.ts"
@@ -32,18 +31,18 @@ const scrubCommand = Command.make(
     target
   }): Effect.fn.Return<
     void,
-    string | ScrubHit | S.SchemaError | PlatformError.PlatformError,
+    string | S.SchemaError | PlatformError.PlatformError,
     FileSystem.FileSystem | Stdio.Stdio
   > {
     const fs = yield* FileSystem.FileSystem
     const file = yield* fs.readFileString(target)
-    yield* S.decodeUnknownEffect(S.fromJsonString(Target))(file).pipe(Effect.mapError(() => "Invalid target file"))
+    yield* S.decodeEffect(S.fromJsonString(Target))(file).pipe(Effect.mapError(() => "Invalid target file"))
     const stdio = yield* Stdio.Stdio
     const text = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)
-    const input = yield* S.decodeUnknownEffect(S.fromJsonString(CaptureInput))(text).pipe(
+    const input = yield* S.decodeEffect(S.fromJsonString(CaptureInput))(text).pipe(
       Effect.mapError(() => "Invalid capture input")
     )
-    const bundle = yield* scrub(input)
+    const bundle = yield* scrub(input).pipe(Effect.catchTag("ScrubHit", (hit) => Effect.fail(hit.message)))
     yield* Console.log(bundle)
   })
 ).pipe(
@@ -57,7 +56,7 @@ const scrubCommand = Command.make(
 )
 
 /** The package CLI forwarded by beep.
- * @category commands
+ * @category programs
  */
 export const mapCommand = Command.make("map").pipe(
   Command.withDescription("Guard application mapping requests and scrub captures"),

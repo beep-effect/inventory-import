@@ -6,10 +6,13 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { makeRedactor } from "@beep/redaction/Redaction"
 
@@ -22,58 +25,79 @@ const isNamedSecret = (v: S.JsonObject) => P.isString(v.name) && sensitive.test(
 const json = S.fromJsonString(S.Json)
 const encode = S.encodeEffect(json)
 
-const harSecrets = (entries: ReadonlyArray<S.JsonObject>): ReadonlyArray<string> => {
-  const values: Array<string> = []
-  for (const entry of entries) {
-    for (const part of [entry.request, entry.response]) {
-      if (!S.is(S.JsonObject)(part)) continue
-      for (const group of ["cookies", "headers", "queryString"]) {
-        const pairs = part[group]
-        if (!A.isArray(pairs)) continue
-        for (const pair of pairs) {
-          if (!S.is(S.JsonObject)(pair) || !P.isString(pair.name) || !P.isString(pair.value)) continue
-          if (group !== "cookies" && !sensitive.test(pair.name)) continue
-          if (pair.value.length) values.push(pair.value)
-          const bearer = /^Bearer (.+)$/i.exec(pair.value)?.[1]
-          if (bearer) values.push(bearer)
-        }
-      }
-    }
-  }
-  return values
+const isJsonObject = S.is(S.JsonObject)
+const isJsonArray = S.is(S.Array(S.Json))
+const isPair = S.is(S.Struct({ name: S.String, value: S.NonEmptyString }))
+
+const pairSecrets = ({ group, pair }: { readonly group: string; readonly pair: S.Json }): ReadonlyArray<string> => {
+  if (!isPair(pair)) return []
+  if (group !== "cookies" && !sensitive.test(pair.name)) return []
+  const token = /^Bearer (.+)$/i.exec(pair.value)?.[1]
+  return token === undefined ? [pair.value] : [pair.value, token]
 }
 
-const sanitize = (v: S.Json): S.Json => {
-  if (A.isArray(v)) return A.map(v, sanitize)
-  if (P.isString(v)) {
-    // Also covers signed links in header values, redirects, stream text and encoded JSON bodies.
-    return v.replace(/https?:\/\/[^\s"<>\\]+/gi, (link) => {
-      const url = URL.parse(link)
-      if (!url) return hidden
-      url.username = ""
-      url.password = ""
-      url.hash = ""
-      for (const key of [...url.searchParams.keys()]) url.searchParams.set(key, hidden)
-      return url.href
-    })
+const partSecrets = (part: S.Json | undefined): ReadonlyArray<string> => {
+  if (!isJsonObject(part)) return []
+  return A.flatMap(["cookies", "headers", "queryString"], (group) => {
+    const pairs = part[group]
+    return isJsonArray(pairs) ? A.flatMap(pairs, (pair) => pairSecrets({ group, pair })) : []
+  })
+}
+
+const harSecrets = (entries: ReadonlyArray<S.JsonObject>) =>
+  A.flatMap(entries, (entry) => [...partSecrets(entry.request), ...partSecrets(entry.response)])
+
+const cleanLink = (link: string): string => {
+  const url = URL.parse(link)
+  if (url === null) return hidden
+  url.username = ""
+  url.password = ""
+  url.hash = ""
+  for (const key of [...url.searchParams.keys()]) url.searchParams.set(key, hidden)
+  return url.href
+}
+
+const cleanLinks = (text: string): string => {
+  const links = /https?:\/\/[^\s"<>\\]+/gi
+  let start = 0
+  let output = ""
+  for (const match of Str.matchAll(links)(text)) {
+    const at = match.index ?? start
+    output += Str.slice(text, start, at) + cleanLink(match[0])
+    start = at + match[0].length
   }
-  if (!S.is(S.JsonObject)(v)) return v
-  const named = isNamedSecret(v)
-  return R.map(v, (item, key) => {
-    if (key === "cookies" || key === "queryString") return []
+  return output + Str.slice(start)(text)
+}
+
+const decodedText = S.decodeOption(json)
+const cleanBody = (text: string): S.Json => {
+  const body = decodedText(text)
+  if (O.isNone(body)) return cleanLinks(text)
+  const encoded = S.encodeResult(json)(sanitize(body.value))
+  return Result.isSuccess(encoded) ? encoded.success : hidden
+}
+
+const cleanFields = (obj: S.JsonObject): S.JsonObject => {
+  const named = isNamedSecret(obj)
+  return R.map(obj, (item, key) => {
+    if (A.contains(["cookies", "queryString"], key)) return []
     if (sensitive.test(key) || (named && key === "value")) return hidden
-    if (key === "text" && P.isString(item)) {
-      const body = S.decodeUnknownOption(json)(item)
-      if (body._tag === "Some") {
-        const encoded = S.encodeResult(json)(sanitize(body.value))
-        return encoded._tag === "Success" ? encoded.success : hidden
-      }
-    }
+    if (key === "text" && P.isString(item)) return cleanBody(item)
     return sanitize(item)
   })
 }
 
-/** Produce the serialized bundle only after each file and the complete serialization pass the value check. */
+const sanitize = (value: S.Json): S.Json => {
+  if (isJsonArray(value)) return A.map(value, sanitize)
+  if (P.isString(value)) return cleanLinks(value)
+  return isJsonObject(value) ? cleanFields(value) : value
+}
+
+/**
+ * Produce the serialized bundle only after each file and the complete serialization pass the value check.
+ *
+ * @category programs
+ */
 export const scrub = Effect.fn("Map.scrub")(function* (
   input: CaptureInput
 ): Effect.fn.Return<string, S.SchemaError | ScrubHit> {
@@ -90,17 +114,21 @@ export const scrub = Effect.fn("Map.scrub")(function* (
     const redacted = yield* redactor.redact(new TextEncoder().encode(value))
     const text = new TextDecoder().decode(redacted.bytes)
     const hit = check({ file, text })
-    if (hit) return yield* hit
+    if (hit !== undefined) return yield* hit
     return text
   })
   const har = yield* clean({ file: "har", value: yield* encode(sanitize(input.har)) })
-  const streams = yield* Effect.forEach(input.streams, (stream, index) => {
-    const parsed = S.decodeUnknownOption(json)(stream)
-    const content = parsed._tag === "Some" ? parsed.value : stream
-    return Effect.flatMap(encode(sanitize(content)), (encoded) => clean({ file: "stream-" + index, value: encoded }))
-  })
+  const streams = yield* Effect.forEach(
+    input.streams,
+    (stream, index) => {
+      const parsed = decodedText(stream)
+      const content = O.isSome(parsed) ? parsed.value : stream
+      return Effect.flatMap(encode(sanitize(content)), (encoded) => clean({ file: "stream-" + index, value: encoded }))
+    },
+    { concurrency: 1 }
+  )
   const result = yield* encode({ har, streams })
   const hit = check({ file: "bundle", text: result })
-  if (hit) return yield* hit
+  if (hit !== undefined) return yield* hit
   return result
 })

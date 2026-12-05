@@ -5,15 +5,17 @@
  */
 
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
-import type { RecordList, Target } from "./Target.schema.ts"
+import { RecordList, Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /** The transport can release, delay, refuse, or answer a persisted-query miss locally.
- * @category schemas
+ * @category models
  */
 export const Decision = S.TaggedUnion({
   Pass: {},
@@ -23,14 +25,24 @@ export const Decision = S.TaggedUnion({
 }).pipe($I.annotate("Decision", { description: "A guard decision before any request leaves the capture process" }))
 export type Decision = typeof Decision.Type
 
+/**
+ * Release the intercepted request.
+ *
+ * @category constructors
+ */
 export const pass = Decision.cases.Pass.make({})
+/**
+ * Refuse transmission with a reason safe to report.
+ *
+ * @category constructors
+ */
 export const refuse = (reason: string): Decision => Decision.cases.Refuse.make({ reason })
-export type Rule = Target["rules"][number]
+type Rule = Target["rules"][number]
 
 const owns = ({ records, id }: { readonly records: RecordList; readonly id: unknown }): boolean => {
   if (!P.isString(id)) return false
-  const last = A.findLast(records.entries, (entry) => entry._tag !== "Pending" && entry.id === id)
-  return last._tag === "Some" && last.value._tag === "Confirmed"
+  const last = A.findLast(records.entries, (entry) => !RecordList.entry.guards.Pending(entry) && entry.id === id)
+  return O.isSome(last) && RecordList.entry.guards.Confirmed(last.value)
 }
 
 const valuesAt = ({
@@ -43,7 +55,7 @@ const valuesAt = ({
   if (A.isArray(value)) return A.flatMap(value, (item) => valuesAt({ value: item, path }))
   const [key, ...rest] = path
   if (key === undefined) return [value]
-  return P.isRecord(value) && R.has(value, key) ? valuesAt({ value: value[key], path: rest }) : []
+  return P.isObject(value) && R.has(value, key) ? valuesAt({ value: value[key], path: rest }) : []
 }
 
 const allowedShape = ({
@@ -55,83 +67,179 @@ const allowedShape = ({
   readonly path: string
   readonly fields: ReadonlyArray<string>
 }): boolean => {
-  if (A.isArray(value)) return value.length > 0 && A.every(value, (item) => allowedShape({ value: item, path, fields }))
-  if (!P.isRecord(value)) return A.contains(fields, path)
-  if (R.keys(value).length === 0 && !["", "body", "route"].includes(path)) return false
+  if (A.isArray(value))
+    return A.isArrayNonEmpty(value) && A.every(value, (item) => allowedShape({ value: item, path, fields }))
+  if (!P.isObject(value)) return A.contains(fields, path)
+  if (R.isEmptyRecord(value) && !A.contains(["", "body", "route"], path)) return false
   return A.every(
     R.toEntries(value),
     ([key, item]) =>
       !/^(?:where|filter|selector|__proto__|constructor|prototype)$/i.test(key) &&
-      allowedShape({ value: item, path: path === "" ? key : path + "." + key, fields })
+      allowedShape({ value: item, path: Str.isEmpty(path) ? key : path + "." + key, fields })
   )
 }
 
-/** Apply an exact rule to the arguments that the server would receive. */
-export const judgeRule = ({
-  target,
-  records,
-  rule,
-  args,
-  schemaIds
-}: {
+interface RuleInput {
   readonly target: Target
   readonly records: RecordList
   readonly rule: Rule
   readonly args: Readonly<Record<string, unknown>>
   readonly schemaIds: ReadonlyArray<unknown>
-}): Decision => {
+}
+
+const referencesOwned = ({ target, records, rule, args, schemaIds }: RuleInput): boolean => {
+  const referenced = A.flatMap(rule.idFields, (key) => valuesAt({ value: args, path: Str.split(key, ".") }))
+  return A.every([...schemaIds, ...referenced], (id) => records.target === target.id && owns({ records, id }))
+}
+
+const createNameAllowed = ({
+  args,
+  field,
+  prefix
+}: {
+  readonly args: RuleInput["args"]
+  readonly field: string
+  readonly prefix: string
+}): boolean => {
+  const names = valuesAt({ value: args, path: Str.split(field, ".") })
+  return names.length === 1 && P.isString(names[0]) && Str.startsWith(names[0], prefix)
+}
+
+const writePrefix = ({ target, records }: RuleInput) =>
+  target.folders.records === undefined || records.target !== target.id ? undefined : target.prefix
+
+const authorizeWrite = (input: RuleInput): Decision => {
+  const { records, rule, args } = input
   const action = rule.action
-  if (
-    action._tag !== "Call" &&
-    (target.prefix === undefined || target.folders.records === undefined || records.target !== target.id)
-  )
-    return refuse("Write scope is missing")
-  if (!allowedShape({ value: args, path: "", fields: rule.fields })) return refuse("Unlisted argument or selector")
-  const referenced = A.flatMap(rule.idFields, (key) => valuesAt({ value: args, path: key.split(".") }))
-  if (!A.every([...schemaIds, ...referenced], (id) => records.target === target.id && owns({ records, id })))
-    return refuse("Foreign reference")
-  if (action._tag === "Call") return pass
-  if (action._tag === "Create") {
-    const names = valuesAt({ value: args, path: action.nameField.split(".") })
-    return names.length === 1 &&
-      P.isString(names[0]) &&
-      target.prefix !== undefined &&
-      names[0].startsWith(target.prefix)
-      ? pass
-      : refuse("Missing record prefix")
-  }
-  const key = action._tag === "Child" ? action.parentField : action.idField
-  const ids = valuesAt({ value: args, path: key.split(".") })
-  return ids.length > 0 && A.every(ids, (id) => owns({ records, id })) ? pass : refuse("Unowned record")
+  if (Target.action.guards.Call(action)) return pass
+  const prefix = writePrefix(input)
+  if (prefix === undefined) return refuse("Write scope is missing")
+  if (Target.action.guards.Create(action))
+    return createNameAllowed({ args, field: action.nameField, prefix }) ? pass : refuse("Missing record prefix")
+  return authorizeOwner({
+    records,
+    args,
+    field: Target.action.guards.Child(action) ? action.parentField : action.idField
+  })
+}
+
+const authorizeOwner = ({
+  records,
+  args,
+  field
+}: {
+  readonly records: RecordList
+  readonly args: RuleInput["args"]
+  readonly field: string
+}): Decision => {
+  const ids = valuesAt({ value: args, path: Str.split(field, ".") })
+  return A.isReadonlyArrayNonEmpty(ids) && A.every(ids, (id) => owns({ records, id })) ? pass : refuse("Unowned record")
+}
+
+/**
+ * Apply an exact rule to the arguments that the server would receive.
+ *
+ * @category getters
+ */
+export const judgeRule = (input: RuleInput): Decision => {
+  if (!allowedShape({ value: input.args, path: "", fields: input.rule.fields }))
+    return refuse("Unlisted argument or selector")
+  if (!referencesOwned(input)) return refuse("Foreign reference")
+  return authorizeWrite(input)
 }
 
 /** The transport decision on the wire. */
 export declare namespace Decision {
+  /**
+   * A request the transport may release.
+   *
+   * @category models
+   */
   export type Pass = Extract<Decision, { readonly _tag: "Pass" }>
+  /**
+   * Wire representation for this decision.
+   *
+   * @category models
+   */
   export namespace Pass {
+    /**
+     * Fields carried by the encoded representation.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Pass"
     }
   }
+  /**
+   * A request the transport must discard.
+   *
+   * @category models
+   */
   export type Refuse = Extract<Decision, { readonly _tag: "Refuse" }>
+  /**
+   * Wire representation for this decision.
+   *
+   * @category models
+   */
   export namespace Refuse {
+    /**
+     * Fields carried by the encoded representation.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refuse"
       readonly reason: string
     }
   }
+  /**
+   * A request waiting for its pace budget.
+   *
+   * @category models
+   */
   export type Hold = Extract<Decision, { readonly _tag: "Hold" }>
+  /**
+   * Wire representation for this decision.
+   *
+   * @category models
+   */
   export namespace Hold {
+    /**
+     * Fields carried by the encoded representation.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Hold"
       readonly reason: string
     }
   }
+  /**
+   * A local response asking the client for its document.
+   *
+   * @category models
+   */
   export type PersistedQueryNotFound = Extract<Decision, { readonly _tag: "PersistedQueryNotFound" }>
+  /**
+   * Wire representation for this decision.
+   *
+   * @category models
+   */
   export namespace PersistedQueryNotFound {
+    /**
+     * Fields carried by the encoded representation.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "PersistedQueryNotFound"
     }
   }
+  /**
+   * Transport decision after serialization.
+   *
+   * @category models
+   */
   export type Encoded = Pass.Encoded | Refuse.Encoded | Hold.Encoded | PersistedQueryNotFound.Encoded
 }

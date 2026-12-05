@@ -10,7 +10,7 @@ description: The steps of the app-mapping-tools goal in seven pull requests and 
 [brief](../../explorations/app-mapping-tools/BRIEF.md) holds the sketch, step by step. Status is `todo`, `doing`,
 `done` or `dropped`.
 
-Benjamin started [steps 1 to 4](../../explorations/app-mapping-tools/decisions/2026-12-04-the-goal-starts-with-steps-1-to-4.md). Hosted CI verifies this slice. Steps 1 to 4 need no browser. Every step from 5 on opens a browser or a
+Not started. Benjamin starts the goal. Steps 1 to 4 need no browser. Every step from 5 on opens a browser or a
 local server, which the compute limit on the workstation pauses: they wait until Benjamin lifts it or gives this
 goal an exception.
 
