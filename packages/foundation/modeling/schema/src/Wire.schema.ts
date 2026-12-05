@@ -171,10 +171,14 @@ export const emptyWhenLeftOut: {
 })
 
 /**
- * Unclassified boundary data and its JSON text representation. Reading text validates JSON syntax and leaves
- * the decoded value unknown for the caller's domain schema. Encoding retains Effect's JSON failure channel.
+ * A value awaiting domain validation
  *
- * @category schemas
+ * **Details**
+ *
+ * The value and its encoded side are unknown. Its FromJson view reads or writes
+ * JSON text when the caller has yet to choose the payload's domain schema.
+ *
+ * @category models
  */
 export const UnknownValue = S.Unknown.pipe(
   $I.annotate("UnknownValue", { description: "A value awaiting domain validation" }),
@@ -197,19 +201,26 @@ export const UnknownValue = S.Unknown.pipe(
   }))
 )
 
-/** The unclassified value before its domain validation. */
 export type UnknownValue = typeof UnknownValue.Type
 
-/** The encoded side before a wire representation is selected. */
 export declare namespace UnknownValue {
+  /**
+   * The input before the caller chooses its wire representation.
+   *
+   * @category models
+   */
   export type Encoded = unknown
 }
 
 /**
- * A JSON value and its text representation. The value check requires finite numbers even when parsing
- * the text alone succeeds.
+ * A JSON value whose numbers are finite
  *
- * @category schemas
+ * **Details**
+ *
+ * The encoded value obeys the same constraint. Its FromJson view also validates
+ * the parsed value, including a number that overflows while reading JSON text.
+ *
+ * @category models
  */
 export const JsonValue = S.Json.pipe(
   $I.annotate("JsonValue", { description: "A JSON value whose numbers are finite" }),
@@ -224,10 +235,8 @@ export const JsonValue = S.Json.pipe(
   }))
 )
 
-/** The value admitted by JSON. */
 export type JsonValue = typeof JsonValue.Type
 
-/** The JSON value on its encoded side. */
 export declare namespace JsonValue {
   /**
    * The JSON value before it is written as text.

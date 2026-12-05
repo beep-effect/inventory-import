@@ -575,7 +575,7 @@ export declare namespace PreviewAccount {
 }
 
 /**
- * The accounts, approver and zone holder determined by setup so far.
+ * The state discovered by the setup steps
  *
  * @category models
  */
@@ -606,14 +606,42 @@ export class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
   /** The state before the first step, including an account already read using a token. */
   static readonly initial = (input: Pick<Found, "preview">): Found => Found.make(input)
 
-  /** Reconstructs the discovered state after one setup step. */
+  /**
+   * Reconstructs the discovered state after one setup step.
+   *
+   * @category combinators
+   */
   static readonly update: {
+    /**
+     * Data-last applies changes to a state supplied later.
+     *
+     * **Example** (Applying one set of changes to a state)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { Found } from "./InfraSetup.schema.ts"
+     *
+     * const withApprover = Found.update({ approver: O.some("operator") })
+     * withApprover(Found.make({}))
+     * ```
+     */
     (changes: Partial<Found>): (found: Found) => Found
+    /**
+     * Data-first applies changes to the given state.
+     *
+     * **Example** (Adding the approving login)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { Found } from "./InfraSetup.schema.ts"
+     *
+     * Found.update(Found.make({}), { approver: O.some("operator") })
+     * ```
+     */
     (found: Found, changes: Partial<Found>): Found
   } = dual(2, (found: Found, changes: Partial<Found>): Found => Found.make({ ...found, ...changes }))
 }
 
-/** The setup state as it is written. */
 export declare namespace Found {
   /**
    * The encoded setup state and the accounts already held by each profile.

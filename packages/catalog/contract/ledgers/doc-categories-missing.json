@@ -47,7 +47,7 @@
   "packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts": 99,
   "packages/catalog/contract/src/Import/values/ReviewFailure.value.ts": 83,
   "packages/catalog/contract/src/Import/values/ReviewOutcome.value.ts": 2,
-  "packages/catalog/contract/src/Import/values/RowDecision.value.ts": 10,
+  "packages/catalog/contract/src/Import/values/RowDecision.value.ts": 7,
   "packages/catalog/contract/src/Import/values/RowKey.value.ts": 2,
   "packages/catalog/contract/src/Import/values/RowOutcome.value.ts": 19,
   "packages/catalog/contract/src/Import/values/RowPlace.value.ts": 4,

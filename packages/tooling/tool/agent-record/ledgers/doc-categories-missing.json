@@ -12,7 +12,7 @@
   "packages/tooling/tool/agent-record/src/EraseSnapshot.task.ts": 1,
   "packages/tooling/tool/agent-record/src/Fingerprint.task.ts": 2,
   "packages/tooling/tool/agent-record/src/FingerprintErase.task.ts": 1,
-  "packages/tooling/tool/agent-record/src/LocalEnrollment.schema.ts": 3,
+  "packages/tooling/tool/agent-record/src/LocalEnrollment.schema.ts": 2,
   "packages/tooling/tool/agent-record/src/Outcomes.task.ts": 1,
   "packages/tooling/tool/agent-record/src/Parquet.task.ts": 3,
   "packages/tooling/tool/agent-record/src/Rebuild.task.ts": 1,

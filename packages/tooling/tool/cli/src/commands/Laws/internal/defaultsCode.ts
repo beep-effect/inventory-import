@@ -55,7 +55,11 @@ class DefaultsPlace extends S.Opaque<DefaultsPlace, { readonly brand: unique sym
   }).pipe($I.annotate("DefaultsPlace", { description: "One default or absence idiom in a source file" }))
 ) {}
 
-/** What one file holds, or why it was not read. */
+/**
+ * What a source file holds for the defaults law
+ *
+ * @category models
+ */
 export const DefaultsRead = S.TaggedUnion({
   Read: { found: S.Array(DefaultsPlace).pipe(S.annotateKey({ description: "The places sorted by line" })) },
   Unread: {
@@ -66,8 +70,6 @@ export const DefaultsRead = S.TaggedUnion({
   withStatics((schema) => ({
     /**
      * The places a read found: none when the parser stopped, which the law says on its own.
-     *
-     * @example DefaultsRead.placesIn(readDefaults({ file: "a.ts", source: "const = ;" })) // []
      */
     placesIn: schema.match({
       Read: ({ found }) => found,
@@ -81,25 +83,58 @@ export const DefaultsRead = S.TaggedUnion({
   }))
 )
 
-/** The decoded value of `DefaultsRead`. */
 export type DefaultsRead = typeof DefaultsRead.Type
 
-/** The encoded value of `DefaultsRead`, written out, and each of its cases. */
 export declare namespace DefaultsRead {
+  /**
+   * A file that the defaults law finished reading.
+   *
+   * @category models
+   */
   export type Read = Extract<DefaultsRead, { readonly _tag: "Read" }>
+  /**
+   * The wire form of a completed defaults read.
+   *
+   * @category models
+   */
   export namespace Read {
+    /**
+     * The tag and places found, in source order.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Read"
       readonly found: ReadonlyArray<{ readonly kind: DefaultsKind; readonly line: number; readonly code: string }>
     }
   }
+  /**
+   * A file the defaults law could not read.
+   *
+   * @category models
+   */
   export type Unread = Extract<DefaultsRead, { readonly _tag: "Unread" }>
+  /**
+   * The wire form of a refused defaults read.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The tag and first parser complaint.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly complaint: string
     }
   }
+  /**
+   * A completed or refused defaults read as encoded data.
+   *
+   * @category models
+   */
   export type Encoded = Read.Encoded | Unread.Encoded
 }
 

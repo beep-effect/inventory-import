@@ -19,10 +19,13 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { CheckFailed } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { hookCommand } from "../src/commands/Hook/Hook.command.ts"
+import { within } from "../src/commands/Hook/Hook.task.ts"
 import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import { schemaOperationsCommand } from "../src/commands/Laws/Laws.command.ts"
 import { scanSchemaOperations } from "../src/commands/Laws/internal/schemaOperationsCode.ts"
@@ -269,15 +272,28 @@ layer(Repo.layer({ cwd: root }).pipe(Layer.provideMerge(platform)))((it) => {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const io = yield* HookIO
-      const directory = yield* fs.makeTempDirectoryScoped({
-        directory: path.join(root, "packages/tooling/tool/cli/test"),
-        prefix: "schema-ownership-"
-      })
-      const file = path.join(directory, "Use.ts")
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "schema-ownership-hook-" })
+      const workspace = path.join(directory, "apps", "example")
+      const file = path.join(workspace, "Use.ts")
+      const neighbor = path.join(workspace, "Neighbor.ts")
       const source = `${owner}\nexport const decode = S.decodeUnknownResult(Wire)\n`
+      const neighboringSource = `${owner}\nexport const checkNeighbor = S.is(Wire)\n`
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      const started = yield* spawner.exitCode(ChildProcess.make("git", ["init", "--quiet"], { cwd: directory }))
+      expect(started).toBe(0)
+      yield* fs.makeDirectory(workspace, { recursive: true })
+      yield* fs.writeFileString(
+        path.join(directory, "package.json"),
+        json({ name: "hook-fixture", workspaces: ["apps/*"] })
+      )
+      yield* fs.symlink(path.join(root, "node_modules"), path.join(directory, "node_modules"))
       yield* fs.writeFileString(file, source)
+      yield* fs.writeFileString(neighbor, neighboringSource)
       yield* io.reset({ stdin: "", env: {} })
-      const law = yield* commands(["laws", "schema-operations", file]).pipe(Effect.result)
+      const law = yield* commands(["laws", "schema-operations", file]).pipe(
+        within(Repo.layer({ cwd: directory })),
+        Effect.result
+      )
       assertFailure(law, CheckFailed.make({}))
       yield* io.reset({ stdin: json({ tool_input: { file_path: file } }), env: {} })
       const mark = yield* consoleMark
@@ -290,6 +306,9 @@ layer(Repo.layer({ cwd: root }).pipe(Layer.provideMerge(platform)))((it) => {
       expect(hint.hookSpecificOutput.additionalContext).toContain(
         "Use Wire.decodeUnknownResult for this schema operation."
       )
+      expect(hint.hookSpecificOutput.additionalContext).not.toContain("Neighbor.ts")
+      const stillThere = yield* fs.readFileString(neighbor)
+      expect(stillThere).toBe(neighboringSource)
     })
   )
 })

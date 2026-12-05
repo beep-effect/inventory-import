@@ -18,7 +18,6 @@
   "packages/tooling/tool/cli/src/commands/IdiomHook/IdiomHook.task.ts": 4,
   "packages/tooling/tool/cli/src/commands/IdiomIndex/IdiomIndex.task.ts": 6,
   "packages/tooling/tool/cli/src/commands/Infra/InfraSetup.rules.ts": 10,
-  "packages/tooling/tool/cli/src/commands/Infra/InfraSetup.schema.ts": 2,
   "packages/tooling/tool/cli/src/commands/Infra/InfraSetupProfile.task.ts": 6,
   "packages/tooling/tool/cli/src/commands/Infra/InfraSetupSteps.rules.ts": 12,
   "packages/tooling/tool/cli/src/commands/Infra/Workstation.service.ts": 8,

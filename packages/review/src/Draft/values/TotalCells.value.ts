@@ -33,7 +33,15 @@ const text: {
   (cells: Completed, column: string): O.Option<string>
 } = dual(2, (cells: Completed, column: string): O.Option<string> => R.get<string, string>(cells, column))
 
-/** A region row's text, already completed for its columns; its raw constructor is private. */
+/**
+ * A row's text completed for every region column
+ *
+ * **Details**
+ *
+ * The constructor completes sparse rows at entry and records ownership of the completed row.
+ *
+ * @category models
+ */
 export const TotalCells = S.declare<Completed>(
   (value): value is Completed => P.isObject(value) && completed.has(value),
   {
@@ -65,6 +73,11 @@ export const originText: {
 /** Complete row text; a sparse record cannot be assigned to this type. */
 export type TotalCells = typeof TotalCells.Type
 export declare namespace TotalCells {
+  /**
+   * The completed row the schema accepts at its boundary.
+   *
+   * @category models
+   */
   export type Encoded = Completed
 }
 

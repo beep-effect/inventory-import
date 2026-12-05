@@ -31,6 +31,11 @@ export const MOST_BELOW = 1_000_000
  */
 export const CUT = "Cut"
 
+/**
+ * Text marking where a row's retained history was let go
+ *
+ * @category models
+ */
 // literal-case: Earlier row snapshots and undo events use the lowercase sentinel.
 export const CutText = S.Literals([CUT, "cut"]).pipe(
   $I.annotate("CutText", { description: "Text marking where a row's retained history was let go" }),
@@ -40,6 +45,11 @@ export const CutText = S.Literals([CUT, "cut"]).pipe(
 )
 export type CutText = typeof CutText.Type
 export declare namespace CutText {
+  /**
+   * The current and earlier stored spellings of a cut in the row's history.
+   *
+   * @category models
+   */
   export type Encoded = "Cut" | "cut"
 }
 

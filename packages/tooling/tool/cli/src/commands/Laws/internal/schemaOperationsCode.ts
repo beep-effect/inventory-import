@@ -27,12 +27,20 @@ const kitModule = /\/schema\/src\/(?:LiteralKit|MappedLiteralKit)\//
 const schemaModule = /\/node_modules\/effect\/(?:dist|src)\/Schema(?:Parser)?(?:\.d)?\.[cm]?[jt]s$/
 const staticsModule = /\/schema\/src\/SchemaUtils\/withStatics\.ts$/
 
-/** Recognize files in the maintained source and test tree, including owned scaffolds. */
+/**
+ * Recognize files in the maintained source and test tree, including owned scaffolds.
+ *
+ * @category predicates
+ */
 export const readsSchemaOperations = (file: string): boolean =>
   /\.[cm]?[jt]sx?$/.test(file) &&
   !/(^|\/)(?:node_modules|dist|vendor|scratchpad|\.generated|\.scratch|\.claude|\.codex)(\/|$)/.test(file)
 
-/** One source position and the owner operation the caller can write. */
+/**
+ * One source position and the owner operation the caller can write.
+ *
+ * @category models
+ */
 export interface SchemaOperationIssue {
   readonly file: string
   readonly line: number

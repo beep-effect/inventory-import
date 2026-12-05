@@ -43,7 +43,7 @@
   "packages/review/src/Draft/values/RowView.value.ts": 26,
   "packages/review/src/Draft/values/SavedDecisions.value.ts": 2,
   "packages/review/src/Draft/values/Step.value.ts": 2,
-  "packages/review/src/Draft/values/TotalCells.value.ts": 3,
+  "packages/review/src/Draft/values/TotalCells.value.ts": 2,
   "packages/review/src/Draft/values/UndoStep.value.ts": 2,
   "packages/review/src/Draft/values/Variant.value.ts": 2,
   "packages/review/src/Draft/values/WorkItem.value.ts": 2,

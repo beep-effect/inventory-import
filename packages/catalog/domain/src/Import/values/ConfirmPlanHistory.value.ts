@@ -58,6 +58,11 @@ export const unrecordedPlanHistory = "Unrecorded"
 
 const unrecordedSpellings = Tuple.make(unrecordedPlanHistory, "unrecorded")
 
+/**
+ * Text marking an import's accepted plan history as unknown
+ *
+ * @category models
+ */
 // literal-case: Earlier import snapshots use the lowercase sentinel when accepted plans were unrecorded.
 export const UnrecordedPlanText = S.Literals(unrecordedSpellings).pipe(
   $I.annotate("UnrecordedPlanText", { description: "Text marking an import's accepted plan history as unknown" }),
@@ -67,10 +72,19 @@ export const UnrecordedPlanText = S.Literals(unrecordedSpellings).pipe(
 )
 export type UnrecordedPlanText = typeof UnrecordedPlanText.Type
 export declare namespace UnrecordedPlanText {
+  /**
+   * Both stored spellings of an unknown plan history.
+   *
+   * @category models
+   */
   export type Encoded = "Unrecorded" | "unrecorded"
 }
 
-/** Membership test in the form the import prover can read. */
+/**
+ * Whether an import's accepted plan history is unknown, expressed in the form the prover can read.
+ *
+ * @category predicates
+ */
 export const isUnrecordedPlanHistory = (value: unknown): value is UnrecordedPlanText =>
   P.isString(value) && A.contains(unrecordedSpellings, value)
 

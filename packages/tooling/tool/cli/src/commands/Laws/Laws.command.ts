@@ -1065,7 +1065,11 @@ export const runsCommand = Command.make("runs", { files }, (flags) =>
   example({ does: "Checks that browser code never runs an effect on the default runtime" })
 )
 
-/** `laws schema-operations [file...]` checks proven schema operation ownership. */
+/**
+ * Checks the operations and presets that source resolves to a named schema.
+ *
+ * @category programs
+ */
 export const schemaOperationsCommand = Command.make("schema-operations", { files }, (flags) =>
   Effect.flatMap(
     Effect.promise(() => import("./SchemaOperations.check.ts")),

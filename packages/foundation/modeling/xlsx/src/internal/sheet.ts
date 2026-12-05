@@ -85,7 +85,7 @@ const zero = Effect.succeed(0)
 const empty = Effect.succeed([])
 
 /**
- * What a sheet's XML says beside its rows.
+ * Counts and layout of a parsed worksheet
  *
  * @category models
  */
@@ -112,7 +112,6 @@ export class SheetLayout extends S.Opaque<SheetLayout, { readonly brand: unique 
   static readonly empty: SheetLayout = SheetLayout.make({})
 }
 
-/** The sheet layout as it is written. */
 export declare namespace SheetLayout {
   /**
    * The encoded counts, extents and column visibility of a sheet.

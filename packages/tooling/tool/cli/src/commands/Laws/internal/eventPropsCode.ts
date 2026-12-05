@@ -123,9 +123,9 @@ const atomTypes: ReadonlyArray<{ readonly module: string; readonly names: Readon
 const followSteps = 8
 
 /**
- * An event prop's name, beginning with `on` and a capital letter.
+ * An event prop's name, beginning with on and a capital letter
  *
- * @category schemas
+ * @category models
  */
 export const EventPropName = S.String.check(S.isPattern(/^on[A-Z]/)).pipe(
   $I.annotate("EventPropName", { description: "An event prop's name, beginning with on and a capital letter" }),
@@ -134,10 +134,8 @@ export const EventPropName = S.String.check(S.isPattern(/^on[A-Z]/)).pipe(
   }))
 )
 
-/** The name of an event prop after validation. */
 export type EventPropName = typeof EventPropName.Type
 
-/** The event prop's name as it is written. */
 export declare namespace EventPropName {
   /**
    * The text of the prop's name.

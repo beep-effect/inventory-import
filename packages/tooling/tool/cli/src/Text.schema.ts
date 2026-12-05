@@ -563,9 +563,9 @@ export const JsoncText = jsoncOf(S.Unknown).pipe(
 )
 
 /**
- * Text that reads as a whole number of at least one.
+ * Text containing a positive integer
  *
- * @category schemas
+ * @category models
  */
 export const PositiveIntegerText = S.NumberFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(1)).pipe(
   $I.annotate("PositiveIntegerText", { description: "Text containing a positive integer" }),
@@ -575,10 +575,8 @@ export const PositiveIntegerText = S.NumberFromString.check(S.isInt(), S.isGreat
   }))
 )
 
-/** The number read from the text. */
 export type PositiveIntegerText = typeof PositiveIntegerText.Type
 
-/** A positive integer as written. */
 export declare namespace PositiveIntegerText {
   /**
    * The text holding the number.

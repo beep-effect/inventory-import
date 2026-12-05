@@ -5,7 +5,6 @@
   "packages/access/web/src/People/values/RoleChange.value.ts": 1,
   "packages/access/web/src/Session/Session.atoms.ts": 1,
   "packages/access/web/src/Session/Session.runtime.ts": 1,
-  "packages/access/web/src/Session/SessionDecode.rules.ts": 1,
   "packages/access/web/src/Session/values/OrganizationSwitch.value.ts": 2,
   "packages/access/web/src/Session/values/SessionRefused.value.ts": 1,
   "packages/access/web/src/Session/values/SessionView.value.ts": 1,

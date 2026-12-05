@@ -54,7 +54,11 @@ const packageSources = () => {
   )
 }
 
-/** Discover the proven ownership problems in an edited file in its own checkout. */
+/**
+ * Discover the proven ownership problems in an edited file in its own checkout.
+ *
+ * @category programs
+ */
 export const schemaOperationHints = Effect.fn("SchemaOperations.hints")(function* (input: {
   readonly root: string
   readonly file: string
@@ -67,7 +71,11 @@ export const schemaOperationHints = Effect.fn("SchemaOperations.hints")(function
   return A.map(issues, words)
 })
 
-/** Check maintained code, tests and the owned rendered experiment templates. */
+/**
+ * Check maintained code, tests and the owned rendered experiment templates.
+ *
+ * @category programs
+ */
 export const schemaOperations = Effect.fn("SchemaOperations.check")(function* (
   only: ReadonlyArray<string>
 ): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
