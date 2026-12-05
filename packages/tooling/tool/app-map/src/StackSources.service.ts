@@ -23,9 +23,9 @@ import * as Retire from "retire"
 import { CategoryFile, SignatureSet, StackError, TechnologyFile, TechnologyRules } from "./Stack.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The enthec/webappanalyzer commit the fingerprint rules are read from. */
+/** The commit of the fingerprint rules project the rules are read from. */
 const rulesCommit = "7dba7bf3e8b4f25c6a5b4b2c9f5e7a0e73e6a1bf"
-/** The RetireJS/retire.js commit the library signatures are read from. */
+/** The commit of the library signatures project the signatures are read from. */
 const signaturesCommit = "6f15a3fc3c2ef225555e5d8feed6a6d846e0369e"
 const rulesAddress = `https://raw.githubusercontent.com/enthec/webappanalyzer/${rulesCommit}/src/`
 const signaturesAddress = `https://raw.githubusercontent.com/RetireJS/retire.js/${signaturesCommit}/repository/jsrepository-v5.json`

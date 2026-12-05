@@ -635,7 +635,7 @@ export declare namespace StackFinding {
     readonly version?: string
     readonly categories: ReadonlyArray<string>
     readonly vulnerabilities: ReadonlyArray<string>
-    readonly evidence: readonly [Evidence.Encoded, ...Array<Evidence.Encoded>]
+    readonly evidence: readonly [Evidence.Encoded, ...ReadonlyArray<Evidence.Encoded>]
   }
 }
 export declare namespace StackReport {

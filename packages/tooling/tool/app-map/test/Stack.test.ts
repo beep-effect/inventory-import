@@ -5,10 +5,9 @@
  * @packageDocumentation
  */
 
-// @effect-diagnostics strictEffectProvide:off
-
 import * as NodeServices from "@effect/platform-node/NodeServices"
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -18,6 +17,7 @@ import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -27,7 +27,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { apexes } from "../src/Stack.rules.ts"
 import type { StackError } from "../src/Stack.schema.ts"
-import { StackFinding, StackReport } from "../src/Stack.schema.ts"
+import { Evidence, StackFinding, StackReport } from "../src/Stack.schema.ts"
 import { readStack } from "../src/Stack.task.ts"
 import type { StackDnsShape } from "../src/StackDns.service.ts"
 import { StackDns } from "../src/StackDns.service.ts"
@@ -40,9 +40,15 @@ const signaturesCommit = "6f15a3fc3c2ef225555e5d8feed6a6d846e0369e"
 
 /** Everything the run asked of the network and of the resolver. */
 interface RequestLog {
-  readonly urls: Array<string>
-  readonly apexes: Array<string>
+  readonly urls: Ref.Ref<ReadonlyArray<string>>
+  readonly apexes: Ref.Ref<ReadonlyArray<string>>
 }
+
+const newLog = Effect.gen(function* () {
+  const urls = yield* Ref.make<ReadonlyArray<string>>([])
+  const apexes = yield* Ref.make<ReadonlyArray<string>>([])
+  return { urls, apexes } satisfies RequestLog
+})
 
 const json = S.encodeEffect(S.fromJsonString(S.Unknown))
 
@@ -59,7 +65,7 @@ const bodyFor = (url: string): Effect.Effect<O.Option<string>, S.SchemaError> =>
 
 const services = (input: { readonly cache: string; readonly log: RequestLog }) => {
   const network = HttpClient.make((request) =>
-    Effect.sync(() => input.log.urls.push(request.url)).pipe(
+    Ref.update(input.log.urls, A.append(request.url)).pipe(
       Effect.andThen(bodyFor(request.url)),
       Effect.map(
         O.match({
@@ -71,10 +77,7 @@ const services = (input: { readonly cache: string; readonly log: RequestLog }) =
     )
   )
   const txt: StackDnsShape["txt"] = (apex) =>
-    Effect.sync(() => {
-      input.log.apexes.push(apex)
-      return [Fixture.txt]
-    })
+    Ref.update(input.log.apexes, A.append(apex)).pipe(Effect.as([Fixture.txt]))
   const resolver = Layer.succeed(StackDns, StackDns.of({ txt }))
   return Layer.mergeAll(
     StackSources.layer(input.cache).pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, network))),
@@ -111,122 +114,152 @@ const saved = Effect.gen(function* () {
 })
 
 const find = ({ report, name }: { readonly report: StackReport; readonly name: string }) => {
-  const found = A.findFirst(report.findings, (finding) => finding.name === name)
-  expect(O.isSome(found), `a finding named ${name}`).toBe(true)
-  return O.getOrThrow(found)
+  const found = A.filter(report.findings, (finding) => finding.name === name)
+  assertTrue(A.isReadonlyArrayNonEmpty(found), `a finding named ${name}`)
+  return A.headNonEmpty(found)
 }
 
-describe("map stack", () => {
+/** Run the stack readers once with the fixture network and resolver, built fresh. */
+const runOnce = Effect.fnUntraced(function* (input: {
+  readonly files: Effect.Success<typeof saved>
+  readonly log: RequestLog
+}): Effect.fn.Return<StackReport, StackError, FileSystem.FileSystem | Path.Path | Scope.Scope> {
+  const context = yield* Layer.build(services({ cache: input.files.cache, log: input.log }))
+  return yield* readStack({
+    target: input.files.target,
+    capture: input.files.capture,
+    bundles: O.some(input.files.bundles)
+  }).pipe(Effect.provideContext(context))
+})
+
+layer(NodeServices.layer)("map stack", (it) => {
   it.effect(
     "names the own app's stack, each finding with its evidence",
-    Effect.fnUntraced(
-      function* (): Effect.fn.Return<
-        void,
-        StackError | S.SchemaError | PlatformError.PlatformError,
-        FileSystem.FileSystem | Path.Path | Scope.Scope
-      > {
-        const files = yield* saved
-        const log: RequestLog = { urls: [], apexes: [] }
-        const report = yield* readStack({
-          target: files.target,
-          capture: files.capture,
-          bundles: O.some(files.bundles)
-        }).pipe(Effect.provide(services({ cache: files.cache, log })))
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StackError | S.SchemaError | PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const files = yield* saved
+      const log = yield* newLog
+      const report = yield* runOnce({ files, log })
+      const paths = yield* Path.Path
+      const bundle = paths.join(files.bundles, Fixture.bundle.file)
 
-        const vite = find({ report, name: "Vite" })
-        expect(vite.kind).toBe("Observed")
-        expect(vite.evidence[0]).toMatchObject({
-          _tag: "Capture",
+      const vite = find({ report, name: "Vite" })
+      expect(vite.kind).toBe("Observed")
+      expect(vite.evidence[0]).toEqual(
+        Evidence.cases.Capture.make({
+          file: files.capture,
           entry: 0,
           part: "Html",
-          rule: "technologies/v.json#Vite.html[0]"
+          name: O.none(),
+          rule: "technologies/v.json#Vite.html[0]",
+          matched: '<script type="module" crossorigin src="/assets/index-4f2a9c.js"'
         })
-        expect(find({ report, name: "Node.js" }).evidence[0]).toMatchObject({
-          _tag: "Implied",
-          by: "Vite",
-          rule: "technologies/v.json#Vite.implies[0]"
-        })
-        expect(find({ report, name: "Node.js" }).kind).toBe("Inferred")
-        expect(find({ report, name: "React" }).evidence[0]).toMatchObject({
-          _tag: "Bundle",
+      )
+      expect(find({ report, name: "Node.js" }).evidence[0]).toEqual(
+        Evidence.cases.Implied.make({ by: "Vite", rule: "technologies/v.json#Vite.implies[0]" })
+      )
+      expect(find({ report, name: "Node.js" }).kind).toBe("Inferred")
+      expect(find({ report, name: "React" }).evidence[0]).toEqual(
+        Evidence.cases.Bundle.make({
+          file: bundle,
           part: "Script",
           rule: "technologies/r.json#React.scripts[0]",
           matched: "react-dom.production.js"
         })
-        expect(find({ report, name: "Fixture Edge" }).evidence[0]).toMatchObject({
-          _tag: "Capture",
+      )
+      expect(find({ report, name: "Fixture Edge" }).evidence[0]).toEqual(
+        Evidence.cases.Capture.make({
+          file: files.capture,
+          entry: 0,
           part: "Header",
           name: O.some("Server"),
+          rule: "technologies/f.json#Fixture Edge.headers.Server[0]",
           matched: "fixture-edge"
         })
-        expect(find({ report, name: "Fixture Mail" }).evidence[0]).toMatchObject({
-          _tag: "Dns",
+      )
+      expect(find({ report, name: "Fixture Mail" }).evidence[0]).toEqual(
+        Evidence.cases.Dns.make({
           apex: "example.test",
+          rule: "technologies/f.json#Fixture Mail.dns.TXT[0]",
           answer: Fixture.txt
         })
-        expect(find({ report, name: "Fixture Session" }).evidence[0]).toMatchObject({
-          _tag: "Capture",
+      )
+      expect(find({ report, name: "Fixture Session" }).evidence[0]).toEqual(
+        Evidence.cases.Capture.make({
+          file: files.capture,
+          entry: 0,
           part: "Cookie",
+          name: O.some("session"),
+          rule: "technologies/f.json#Fixture Session.cookies.session[0]",
           matched: "session"
         })
-        const library = find({ report, name: "react" })
-        expect(library).toMatchObject({ kind: "Observed", source: "LibrarySignature", version: O.some("19.2.0") })
-        expect(library.vulnerabilities).toEqual(["CVE-0000-0001"])
-        const key = find({ report, name: "auth.example.test" })
-        expect(key).toMatchObject({ kind: "Inferred", source: "PageKey" })
-        expect(key.evidence[0]).toMatchObject({ _tag: "Bundle", part: "Key", rule: "key#PublishableKeyHost" })
-        expect(report.dns).toEqual([{ apex: "example.test", answers: [Fixture.txt] }])
+      )
+      const library = find({ report, name: "react" })
+      expect(library).toMatchObject({ kind: "Observed", source: "LibrarySignature", version: O.some("19.2.0") })
+      expect(library.vulnerabilities).toEqual(["CVE-0000-0001"])
+      const key = find({ report, name: "auth.example.test" })
+      expect(key).toMatchObject({ kind: "Inferred", source: "PageKey" })
+      expect(key.evidence[0]).toEqual(
+        Evidence.cases.Bundle.make({
+          file: bundle,
+          part: "Key",
+          rule: "key#PublishableKeyHost",
+          matched: "pk_test_YXV0… names auth.example.test"
+        })
+      )
+      expect(report.dns).toEqual([{ apex: "example.test", answers: [Fixture.txt] }])
 
-        const printed = yield* S.encodeEffect(S.fromJsonString(StackReport))(report)
-        expect(printed).not.toContain("never-read")
-        expect(printed).not.toContain("pk_test_YXV0aC5leGFtcGxlLnRlc3Qk")
-      },
-      Effect.scoped,
-      Effect.provide(NodeServices.layer)
-    )
+      const printed = yield* S.encodeEffect(S.fromJsonString(StackReport))(report)
+      expect(printed).not.toContain("never-read")
+      expect(printed).not.toContain("pk_test_YXV0aC5leGFtcGxlLnRlc3Qk")
+    }, Effect.scoped)
   )
 
   it.effect(
     "asks only the pinned commits, once, one DNS query per apex, and nothing of the target",
-    Effect.fnUntraced(
-      function* (): Effect.fn.Return<
-        void,
-        StackError | S.SchemaError | PlatformError.PlatformError,
-        FileSystem.FileSystem | Path.Path | Scope.Scope
-      > {
-        const files = yield* saved
-        const log: RequestLog = { urls: [], apexes: [] }
-        const run = readStack({ target: files.target, capture: files.capture, bundles: O.some(files.bundles) })
-        yield* run.pipe(Effect.provide(services({ cache: files.cache, log })))
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StackError | S.SchemaError | PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const files = yield* saved
+      const log = yield* newLog
+      yield* runOnce({ files, log })
+      const urls = yield* Ref.get(log.urls)
 
-        expect(StackSources.rulesAddress).toBe(
-          `https://raw.githubusercontent.com/enthec/webappanalyzer/${rulesCommit}/src/`
+      expect(StackSources.rulesAddress).toBe(
+        `https://raw.githubusercontent.com/enthec/webappanalyzer/${rulesCommit}/src/`
+      )
+      expect(StackSources.signaturesAddress).toBe(
+        `https://raw.githubusercontent.com/RetireJS/retire.js/${signaturesCommit}/repository/jsrepository-v5.json`
+      )
+      expect(A.sort(urls, Order.String)).toEqual(
+        A.sort(
+          [
+            ...A.map(StackSources.ruleFiles, (file) => `${StackSources.rulesAddress}${file}`),
+            StackSources.signaturesAddress
+          ],
+          Order.String
         )
-        expect(StackSources.signaturesAddress).toBe(
-          `https://raw.githubusercontent.com/RetireJS/retire.js/${signaturesCommit}/repository/jsrepository-v5.json`
-        )
-        expect(A.sort(log.urls, Order.String)).toEqual(
-          A.sort(
-            [
-              ...A.map(StackSources.ruleFiles, (file) => `${StackSources.rulesAddress}${file}`),
-              StackSources.signaturesAddress
-            ],
-            Order.String
-          )
-        )
-        expect(A.filter(log.urls, (url) => A.some(Fixture.ownHosts, (host) => new URL(url).host === host))).toEqual([])
-        expect(log.apexes).toEqual(["example.test"])
+      )
+      expect(A.filter(urls, (url) => A.some(Fixture.ownHosts, (host) => new URL(url).host === host))).toEqual([])
+      const firstApexes = yield* Ref.get(log.apexes)
+      expect(firstApexes).toEqual(["example.test"])
 
-        // A second run reads the cache: no request at all, and again one DNS query for the one apex.
-        yield* run.pipe(Effect.provide(services({ cache: files.cache, log })))
-        expect(log.urls).toHaveLength(StackSources.ruleFiles.length + 1)
-        expect(log.apexes).toEqual(["example.test", "example.test"])
-      },
-      Effect.scoped,
-      Effect.provide(NodeServices.layer)
-    )
+      // A second run reads the cache: no request at all, and again one DNS query for the one apex.
+      yield* runOnce({ files, log })
+      const allUrls = yield* Ref.get(log.urls)
+      const allApexes = yield* Ref.get(log.apexes)
+      expect(allUrls).toHaveLength(StackSources.ruleFiles.length + 1)
+      expect(allApexes).toEqual(["example.test", "example.test"])
+    }, Effect.scoped)
   )
+})
 
+describe("map stack, pure parts", () => {
   it("gives no apex for an address or a one-label host", () => {
     expect(apexes(["localhost:5173", "127.0.0.1", "[::1]:8080"])).toEqual([])
     expect(apexes(["inventory.example.test", "api.inventory.example.test:8443"])).toEqual(["example.test"])
