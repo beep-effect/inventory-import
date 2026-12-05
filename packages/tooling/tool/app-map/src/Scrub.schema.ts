@@ -4,10 +4,17 @@
  */
 
 import * as S from "effect/Schema"
+import * as CliError from "effect/cli/CliError"
 
 import { $I } from "./internal/identity.ts"
 
-/** Input supplied by the capture owner, including the complete in-memory session value list.
+/**
+ * HAR entries, stream texts and session-held secret values
+ *
+ * **Details**
+ *
+ * The capture owner supplies the full secret list in memory.
+ *
  * @category models
  */
 export class CaptureInput extends S.Opaque<CaptureInput, { readonly brand: unique symbol }>()(
@@ -24,7 +31,13 @@ export class CaptureInput extends S.Opaque<CaptureInput, { readonly brand: uniqu
   }).pipe($I.annotate("CaptureInput", { description: "HAR entries, stream texts and session-held secret values" }))
 ) {}
 
-/** A proposed output still contains a session value.
+/**
+ * A session value survived scrubbing
+ *
+ * **Details**
+ *
+ * The report identifies the withheld output by its file, byte offset and digest.
+ *
  * @category errors
  */
 export class ScrubHit extends S.TaggedError<ScrubHit, { readonly brand: unique symbol }>($I.id("ScrubHit"))(
@@ -36,17 +49,17 @@ export class ScrubHit extends S.TaggedError<ScrubHit, { readonly brand: unique s
   },
   { description: "A session value survived scrubbing" }
 ) {
-  constructor(input: Omit<ScrubHit.Encoded, "_tag">, options?: S.MakeOptions) {
-    super(input, options)
-    Object.defineProperty(this, "message", {
-      value: `Withheld ${this.file} at byte ${this.offset} (SHA-256 ${this.sha256})`,
-      configurable: true,
-      writable: true
-    })
+  /** Identify the withheld bytes without including the matching value. */
+  override get message(): string {
+    return `Withheld ${this.file} at byte ${this.offset} (SHA-256 ${this.sha256})`
+  }
+
+  /** The safe diagnostic rendered by the CLI on standard error. */
+  override get [CliError.userMessage](): string {
+    return this.message
   }
 }
 
-/** The capture envelope supplied by the session owner. */
 export declare namespace CaptureInput {
   /**
    * Fields carried by the encoded representation.
@@ -59,7 +72,6 @@ export declare namespace CaptureInput {
     readonly secrets: ReadonlyArray<string>
   }
 }
-/** Safe fields for reporting a withheld output. */
 export declare namespace ScrubHit {
   /**
    * Fields carried by the encoded representation.

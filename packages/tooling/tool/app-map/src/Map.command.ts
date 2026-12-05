@@ -15,6 +15,7 @@ import * as Flag from "effect/cli/Flag"
 
 import { examplesAt, helpTreeCommand } from "@beep/cli-help/Mount"
 
+import type { ScrubHit } from "./Scrub.schema.ts"
 import { CaptureInput } from "./Scrub.schema.ts"
 import { scrub } from "./Scrub.task.ts"
 import { Target } from "./Target.schema.ts"
@@ -31,7 +32,7 @@ const scrubCommand = Command.make(
     target
   }): Effect.fn.Return<
     void,
-    string | S.SchemaError | PlatformError.PlatformError,
+    string | S.SchemaError | PlatformError.PlatformError | ScrubHit,
     FileSystem.FileSystem | Stdio.Stdio
   > {
     const fs = yield* FileSystem.FileSystem
@@ -42,7 +43,7 @@ const scrubCommand = Command.make(
     const input = yield* S.decodeEffect(S.fromJsonString(CaptureInput))(text).pipe(
       Effect.mapError(() => "Invalid capture input")
     )
-    const bundle = yield* scrub(input).pipe(Effect.catchTag("ScrubHit", (hit) => Effect.fail(hit.message)))
+    const bundle = yield* scrub(input)
     yield* Console.log(bundle)
   })
 ).pipe(

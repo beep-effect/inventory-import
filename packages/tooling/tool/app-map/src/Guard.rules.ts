@@ -14,7 +14,13 @@ import * as Str from "effect/String"
 import { RecordList, Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The transport can release, delay, refuse, or answer a persisted-query miss locally.
+/**
+ * A guard decision before any request leaves the capture process
+ *
+ * **Details**
+ *
+ * The transport can release, delay or refuse a request, or answer a persisted-query miss locally.
+ *
  * @category models
  */
 export const Decision = S.TaggedUnion({
@@ -148,7 +154,6 @@ export const judgeRule = (input: RuleInput): Decision => {
   return authorizeWrite(input)
 }
 
-/** The transport decision on the wire. */
 export declare namespace Decision {
   /**
    * A request the transport may release.

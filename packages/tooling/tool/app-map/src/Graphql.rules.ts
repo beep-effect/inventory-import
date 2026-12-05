@@ -51,8 +51,8 @@ interface Context {
 const decodeEnvelope = S.decodeUnknownOption(
   S.Struct({
     query: S.optionalKey(S.String.check(S.isMaxLength(100000))),
-    operationName: S.optionalKey(S.NullOr(S.String)),
-    variables: S.optionalKey(S.NullOr(S.JsonObject)),
+    operationName: S.String.pipe(S.NullOr, S.optionalKey),
+    variables: S.JsonObject.pipe(S.NullOr, S.optionalKey),
     extensions: S.optionalKey(
       S.Struct({
         persistedQuery: S.Struct({

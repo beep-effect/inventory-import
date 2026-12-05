@@ -55,7 +55,11 @@ const entry = S.TaggedUnion({
 })
 
 /**
- * Policy for one application's hosts, request rules, capture settings and storage.
+ * The request authority, pace and capture settings of one target
+ *
+ * **Details**
+ *
+ * The target file also names the storage locations for captures and records.
  *
  * @category models
  */
@@ -117,7 +121,11 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
 }
 
 /**
- * Paths and SHA-256 hashes of the original capture files.
+ * References to files held outside the repository
+ *
+ * **Details**
+ *
+ * The manifest records the path and SHA-256 digest of each original capture file.
  *
  * @category models
  */
@@ -134,7 +142,11 @@ export class CaptureManifest extends S.Opaque<CaptureManifest, { readonly brand:
 ) {}
 
 /**
- * Journal of writes for one target. A pending request records intent before a server supplies IDs and versions.
+ * Pending writes and the record IDs and versions confirmed by the server
+ *
+ * **Details**
+ *
+ * The journal records intent before each write, and keeps entries in chronological order.
  *
  * @category models
  */
@@ -152,7 +164,6 @@ export class RecordList extends S.Opaque<RecordList, { readonly brand: unique sy
   static readonly entry = entry
 }
 
-/** The target settings as written in JSON. */
 export declare namespace Target {
   /**
    * Fields carried by the encoded representation.
@@ -190,7 +201,6 @@ export declare namespace Target {
     readonly folders: { readonly raw: string; readonly records?: string; readonly lock: string; readonly map: string }
   }
 }
-/** Digest manifest on disk. */
 export declare namespace CaptureManifest {
   /**
    * Fields carried by the encoded representation.
@@ -202,7 +212,6 @@ export declare namespace CaptureManifest {
     readonly files: ReadonlyArray<{ readonly path: string; readonly sha256: string }>
   }
 }
-/** On-disk journal entries in chronological order. */
 export declare namespace RecordList {
   /**
    * Fields carried by the encoded representation.

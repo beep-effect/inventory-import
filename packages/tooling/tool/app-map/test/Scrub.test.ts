@@ -7,7 +7,8 @@
 import { fileURLToPath } from "node:url"
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import type * as PlatformError from "effect/PlatformError"
 import * as Redacted from "effect/Redacted"
@@ -15,6 +16,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as CliError from "effect/cli/CliError"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -79,23 +81,24 @@ describe("output value check", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, string | S.SchemaError> {
       const encoded = encodeURIComponent(secret)
       const failure = yield* Effect.flip(scrub(capture(encoded)))
-      expect(S.is(ScrubHit)(failure)).toBe(true)
-      if (S.is(ScrubHit)(failure)) {
-        const report: ScrubHit.Encoded = yield* S.encodeEffect(ScrubHit)(failure)
-        expect(report.file).toBe("stream-0")
-        expect(report.offset).toBeGreaterThanOrEqual(0)
-      }
+      assertTrue(S.is(ScrubHit)(failure))
+      const report: ScrubHit.Encoded = yield* S.encodeEffect(ScrubHit)(failure)
+      const decoded = yield* S.decodeEffect(ScrubHit)(report)
+      expect(CliError.getUserMessage(decoded)).toBe(
+        `Withheld ${report.file} at byte ${report.offset} (SHA-256 ${report.sha256})`
+      )
+      expect(report.file).toBe("stream-0")
+      expect(report.offset).toBeGreaterThanOrEqual(0)
       expect(Str.includes(String(failure), secret)).toBe(false)
       expect(Str.includes(String(failure), encoded)).toBe(false)
     })
   )
 })
 
-// Exercise the real CLI boundary: on a late rejection stdout must still be empty.
-it.effect(
-  "keeps a refused capture out of stdout and stderr",
-  Effect.fnUntraced(
-    function* (): Effect.fn.Return<
+layer(NodeServices.layer)("scrub CLI", (it) => {
+  it.effect(
+    "keeps a refused capture out of stdout and stderr",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       S.SchemaError | PlatformError.PlatformError,
       Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
@@ -131,8 +134,6 @@ it.effect(
       expect(out.length).toBe(0)
       expect(Str.includes(err, "stream-1")).toBe(true)
       expect(Str.includes(err, secret) || Str.includes(err, encoded)).toBe(false)
-    },
-    Effect.scoped,
-    Effect.provide(NodeServices.layer)
+    }, Effect.scoped)
   )
-)
+})

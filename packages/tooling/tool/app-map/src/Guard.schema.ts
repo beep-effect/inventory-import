@@ -8,7 +8,13 @@ import * as S from "effect/Schema"
 
 import { $I } from "./internal/identity.ts"
 
-/** Input to the pure request guard.
+/**
+ * The intercepted request and its pace counters
+ *
+ * **Details**
+ *
+ * The transport adapter captures the request before transmission.
+ *
  * @category models
  */
 export class GuardRequest extends S.Opaque<GuardRequest, { readonly brand: unique symbol }>()(
@@ -27,7 +33,6 @@ export class GuardRequest extends S.Opaque<GuardRequest, { readonly brand: uniqu
   }).pipe($I.annotate("GuardRequest", { description: "The intercepted request and its pace counters" }))
 ) {}
 
-/** Request as captured by the transport adapter. */
 export declare namespace GuardRequest {
   /**
    * Fields carried by the encoded representation.

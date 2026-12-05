@@ -131,11 +131,13 @@ const runCommand =
       Effect.gen(function* () {
         yield* onMain()
         const repo = yield* Repo
-        const helpByFolder = R.fromEntries(
-          yield* Effect.forEach(R.toEntries(forwardTargets), ([name, target]) =>
-            Effect.map(forwardedHelp(name), (help) => [repo.join(repo.root, target.folder), help] as const)
-          )
+        const helpEntries = yield* Effect.forEach(
+          R.toEntries(forwardTargets),
+          ([name, target]) =>
+            Effect.map(forwardedHelp(name), (help) => [repo.join(repo.root, target.folder), help] as const),
+          { concurrency: 1 }
         )
+        const helpByFolder = R.fromEntries(helpEntries)
         const runner = yield* Layer.build(
           repoRunLayer((command, args, options) =>
             A.contains(args, "help-tree")
