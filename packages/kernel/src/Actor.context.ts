@@ -14,6 +14,7 @@ import { CurrentAgent } from "./Agent.context.ts"
 import { AgentRun } from "./AgentRun.schema.ts"
 import { Member } from "./Member.schema.ts"
 import type { Role } from "./Role.schema.ts"
+import type { DisplayName } from "./Text.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -29,6 +30,22 @@ export interface CurrentActorShape extends Member {}
  * @category services
  */
 export class CurrentActor extends Context.Service<CurrentActor, CurrentActorShape>()($I.id("CurrentActor")) {}
+
+/**
+ * The operator signed in as the current person. Present only while the session is marked.
+ *
+ * @category services
+ */
+export interface ActingOperatorShape {
+  readonly name: DisplayName
+}
+
+/**
+ * The operator signed in as the current person, provided while the session is marked.
+ *
+ * @category services
+ */
+export class ActingOperator extends Context.Service<ActingOperator, ActingOperatorShape>()($I.id("ActingOperator")) {}
 
 /**
  * Fails with `Forbidden` unless the current actor has at least `minimum`, and, when an agent is acting for them,

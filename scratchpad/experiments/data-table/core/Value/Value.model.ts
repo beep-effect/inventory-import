@@ -1,3 +1,9 @@
+/**
+ * Scalar value codecs: how each scalar type tag travels on the wire and what it becomes in the domain.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import { flow, pipe } from "effect/Function"
@@ -7,12 +13,6 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-/**
- * Scalar value codecs: how each scalar type tag travels on the wire and what it becomes in the domain.
- *
- * @packageDocumentation
- * @since 0.0.0
- */
 import { CalendarDay, daysInMonth } from "@beep/schema/LocalDate"
 
 import { $I } from "../../internal/identity.ts"
@@ -24,14 +24,10 @@ import { $I } from "../../internal/identity.ts"
 // The string member is gated by a decimal grammar: JavaScript's own number coercion would also accept
 // the empty string (as 0), surrounding whitespace and hexadecimal, octal and binary literals.
 const DecimalNumberText = S.String.check(
-  S.isPattern(
-    /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/,
-    {
-      title: "Decimal number text",
-      description: "A base-10 number: optional sign, digits with an optional fraction, optional exponent.",
-      message: "Expected a base-10 number such as 31, -2.5 or 1e3"
-    }
-  )
+  S.isPattern(/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/, {
+    title: "Decimal number text",
+    description: "A base-10 number: optional sign, digits with an optional fraction, optional exponent."
+  })
 )
 
 const acceptingNumericString = <Numeric extends S.Codec<number, number>>(numeric: Numeric) =>
@@ -94,7 +90,7 @@ export declare namespace BooleanValue {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof BooleanValue.Encoded
+  export type Encoded = boolean | "true" | "false"
 }
 
 const ByteRange = S.Int.check(
@@ -102,8 +98,7 @@ const ByteRange = S.Int.check(
     { minimum: -128, maximum: 127 },
     {
       title: "Signed 8-bit range",
-      description: "An integer in the inclusive range -128 through 127.",
-      message: "Expected a signed 8-bit integer between -128 and 127"
+      description: "An integer in the inclusive range -128 through 127."
     }
   )
 )
@@ -150,7 +145,7 @@ export declare namespace ByteValue {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof ByteValue.Encoded
+  export type Encoded = string | number
 }
 
 const ShortRange = S.Int.check(
@@ -158,8 +153,7 @@ const ShortRange = S.Int.check(
     { minimum: -32_768, maximum: 32_767 },
     {
       title: "Signed 16-bit range",
-      description: "An integer in the inclusive range -32768 through 32767.",
-      message: "Expected a signed 16-bit integer between -32768 and 32767"
+      description: "An integer in the inclusive range -32768 through 32767."
     }
   )
 )
@@ -209,11 +203,10 @@ export declare namespace ShortValue {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof ShortValue.Encoded
+  export type Encoded = string | number
 }
 
-// The table's Integer is a safe integer held as a JavaScript number, any whole number from -(2^53 - 1) to 2^53 - 1,
-// not the port's 32-bit range, as explorations/data-table/decisions/2026-12-04-integer-is-a-safe-integer.md says.
+// Table integers use the full JavaScript safe-integer range, from -(2^53 - 1) to 2^53 - 1.
 const IntegerRange = S.Int
 
 /**
@@ -258,7 +251,7 @@ export declare namespace IntegerValue {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof IntegerValue.Encoded
+  export type Encoded = string | number
 }
 
 const Int64FromString = S.BigIntFromString.check(
@@ -266,8 +259,7 @@ const Int64FromString = S.BigIntFromString.check(
     { minimum: BigInt("-9223372036854775808"), maximum: BigInt("9223372036854775807") },
     {
       title: "Signed 64-bit range",
-      description: "An integer in the inclusive signed 64-bit range.",
-      message: "Expected a signed 64-bit integer"
+      description: "An integer in the inclusive signed 64-bit range."
     }
   )
 )
@@ -320,7 +312,7 @@ export declare namespace LongValue {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof LongValue.Encoded
+  export type Encoded = string | number
 }
 
 const Float32Range = S.Finite.check(
@@ -328,8 +320,7 @@ const Float32Range = S.Finite.check(
     { minimum: -3.4028234663852886e38, maximum: 3.4028234663852886e38 },
     {
       title: "32-bit float range",
-      description: "A finite number whose magnitude a 32-bit float can hold.",
-      message: "Expected a finite number within the 32-bit float range"
+      description: "A finite number whose magnitude a 32-bit float can hold."
     }
   )
 )
@@ -381,7 +372,7 @@ export declare namespace FloatValue {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof FloatValue.Encoded
+  export type Encoded = string | number
 }
 
 /**
@@ -431,12 +422,18 @@ export declare namespace DoubleValue {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof DoubleValue.Encoded
+  export type Encoded = string | number
 }
 
 // `BigDecimal.format` normalises the scale and switches to exponent notation for large scales; the wire
 // wants every digit, so decimals are written from the unscaled value and the scale directly.
-const formatPlainDecimal = (decimal: BigDecimal.BigDecimal): string => {
+/**
+ * A decimal written out in full, every digit at its own scale and never in exponent notation: "12.50" stays "12.50".
+ *
+ * @category formatting
+ * @since 0.0.0
+ */
+export const formatPlainDecimal = (decimal: BigDecimal.BigDecimal): string => {
   // Zero at a non-positive scale is just "0": padding it would write leading zeros.
   if (BigDecimal.isZero(decimal) && decimal.scale <= 0) {
     return "0"
@@ -455,14 +452,10 @@ const formatPlainDecimal = (decimal: BigDecimal.BigDecimal): string => {
 // The wire form of a decimal is a plain decimal string: no exponent. That also bounds the scale by the
 // length of the text, so re-encoding can never be asked to write an astronomically long number.
 const PlainDecimalText = S.String.check(
-  S.isPattern(
-    /^-?(?:\d+(?:\.\d*)?|\.\d+)$/,
-    {
-      title: "Plain decimal text",
-      description: "A base-10 number written out in full: optional sign, digits, optional fraction, no exponent.",
-      message: "Expected a plain decimal number such as 2.718281828"
-    }
-  )
+  S.isPattern(/^-?(?:\d+(?:\.\d*)?|\.\d+)$/, {
+    title: "Plain decimal text",
+    description: "A base-10 number written out in full: optional sign, digits, optional fraction, no exponent."
+  })
 )
 
 /**
@@ -473,25 +466,53 @@ const PlainDecimalText = S.String.check(
 export const maximumDecimalScale = 4096
 
 const BoundedDecimal = S.BigDecimal.check(
-  S.makeFilter(
-    ({ scale }) => Num.between(scale, { minimum: -maximumDecimalScale, maximum: maximumDecimalScale }),
-    {
-      title: "Bounded decimal scale",
-      description: "A decimal whose scale is small enough to be written out in full.",
-      message: "Expected a decimal whose scale is within 4096 digits"
-    }
-  )
+  S.makeFilter(({ scale }) => Num.between(scale, { minimum: -maximumDecimalScale, maximum: maximumDecimalScale }), {
+    title: "Bounded decimal scale",
+    description: "A decimal whose scale is small enough to be written out in full."
+  })
 )
 
-const DecimalFromText = PlainDecimalText.pipe(
+/**
+ * A decimal read only from its written digits: the text-only member of {@link DecimalValue}. A JSON number is
+ * refused, so a value decoded through it never went through a float.
+ *
+ * @category codecs
+ * @since 0.0.0
+ */
+export const DecimalText = PlainDecimalText.pipe(
   S.decodeTo(
     BoundedDecimal,
     SchemaTransformation.transform({
       decode: BigDecimal.fromStringUnsafe,
       encode: formatPlainDecimal
     })
-  )
+  ),
+  $I.annotate("DecimalText", { description: "A decimal read only from its written digits, never from a number." })
 )
+
+/**
+ * Runtime type of {@link DecimalText}.
+ *
+ * @category codecs
+ * @since 0.0.0
+ */
+export type DecimalText = typeof DecimalText.Type
+
+/**
+ * Companion namespace for {@link DecimalText}.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export declare namespace DecimalText {
+  /**
+   * Encoded form of {@link DecimalText}: the digits as written.
+   *
+   * @category type-level
+   * @since 0.0.0
+   */
+  export type Encoded = string
+}
 
 /**
  * Value of a `decimal` property: an arbitrary-precision decimal that travels as a plain decimal string.
@@ -519,7 +540,7 @@ const DecimalFromText = PlainDecimalText.pipe(
  * @since 0.0.0
  */
 export const DecimalValue = S.Union([
-  DecimalFromText,
+  DecimalText,
   // A JSON number goes straight to the decimal: its JavaScript text may carry an exponent ("1e-7"),
   // which the plain-text grammar rightly refuses.
   S.Finite.pipe(
@@ -558,7 +579,7 @@ export declare namespace DecimalValue {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof DecimalValue.Encoded
+  export type Encoded = string | number
 }
 
 /**
@@ -603,11 +624,10 @@ export declare namespace StringValue {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof StringValue.Encoded
+  export type Encoded = string
 }
 
-// The calendar day's brand is the experiment's own and @beep/schema's plain-string `CalendarDay` is left unchanged
-// until graduation, as explorations/data-table/decisions/2026-12-04-the-day-brand-stays-local-until-graduation.md says.
+// The experiment brands its calendar day. The shared CalendarDay stays a plain string.
 /**
  * A day on the calendar, written year-month-day: the repository's `CalendarDay` with a brand.
  *
@@ -690,16 +710,19 @@ export declare namespace DateValue {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof DateValue.Encoded
+  export type Encoded = string
 }
 
 // The JavaScript date parser rolls a day its month does not have into the next month
-// ("2021-02-30" becomes 2 March). The grammar bounds widths only, so the date part is checked here.
+// The grammar only bounds digit counts, so the date part needs a separate check.
 const hasRealCalendarDay: (text: string) => boolean = flow(
   Str.match(/^([+-]?\d{4,6})-(\d{2})-(\d{2})T/),
   O.flatMap((groups) => O.all([A.get(groups, 1), A.get(groups, 2), A.get(groups, 3)])),
   O.flatMap(([year, month, day]) => O.all([Num.parse(year), Num.parse(month), Num.parse(day)])),
-  O.exists(([year, month, day]) => Num.between(month, { minimum: 1, maximum: 12 }) && day >= 1 && day <= daysInMonth(year, month))
+  O.exists(
+    ([year, month, day]) =>
+      Num.between(month, { minimum: 1, maximum: 12 }) && day >= 1 && day <= daysInMonth(year, month)
+  )
 )
 
 /**
@@ -728,23 +751,15 @@ const hasRealCalendarDay: (text: string) => boolean = flow(
  * @since 0.0.0
  */
 export const TimestampValue = S.String.check(
-  S.isPattern(
-    /^(?:\d{4}|[+-]\d{6})-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/,
-    {
-      title: "ISO 8601 instant",
-      description:
-        "An ISO 8601 extended date-time with a time zone designator; years beyond 9999 use the signed six-digit form.",
-      message: "Expected an ISO 8601 instant such as 2021-01-04T05:00:00Z"
-    }
-  ),
-  S.makeFilter(
-    hasRealCalendarDay,
-    {
-      title: "Calendar day of an instant",
-      description: "The date part names a day that exists in its month and year.",
-      message: "Expected the date part of the instant to be a day that exists in its month"
-    }
-  )
+  S.isPattern(/^(?:\d{4}|[+-]\d{6})-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/, {
+    title: "ISO 8601 instant",
+    description:
+      "An ISO 8601 extended date-time with a time zone designator; years beyond 9999 use the signed six-digit form."
+  }),
+  S.makeFilter(hasRealCalendarDay, {
+    title: "Calendar day of an instant",
+    description: "The date part names a day that exists in its month and year."
+  })
 ).pipe(
   S.decodeTo(S.DateTimeUtcFromString),
   $I.annotate("TimestampValue", {
@@ -773,7 +788,7 @@ export declare namespace TimestampValue {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof TimestampValue.Encoded
+  export type Encoded = string
 }
 
 /**
@@ -822,5 +837,5 @@ export declare namespace ScalarValue {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof ScalarValue.Encoded
+  export type Encoded = string | number | boolean
 }

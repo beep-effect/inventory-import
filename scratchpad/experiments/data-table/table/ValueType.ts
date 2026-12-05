@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import { dual } from "effect/Function"
@@ -47,20 +48,35 @@ export interface ValueTypeOptions<T extends PropertyTypeKind> {
   readonly format?: ValueFormat
 }
 
+/**
+ * How a value type's owner reads what a person types into a cell's box: the value, or none where the text is not one;
+ * how a value is written in the box; and the sentence said of a text it does not read, naming the column.
+ *
+ * @category models
+ */
+export interface ValueReading<A> {
+  read(text: string): O.Option<A>
+  show(value: A): string
+  unread(column: string): string
+}
+
 const decodeIdentity = S.decodeOption(ValueTypeApiName)
 
 // The most decimals a value of a decimal schema may hold, read from the schema's own guard: the last number of decimals
 // at which a value (2, 1.1, 1.01, ...) is still one of its values. None when it admits a value at the table's bound on a
 // decimal's scale (it bounds none), when it refuses 2 (its guard says nothing of decimals this way), or for any other
 // data type.
-const decimalsOf = (dataType: PropertyTypeKind, schema: S.Schema<unknown>): O.Option<number> => {
+const decimalsOf: {
+  (schema: S.Schema<unknown>): (dataType: PropertyTypeKind) => O.Option<number>
+  (dataType: PropertyTypeKind, schema: S.Schema<unknown>): O.Option<number>
+} = dual(2, (dataType: PropertyTypeKind, schema: S.Schema<unknown>): O.Option<number> => {
   if (dataType !== "Decimal") return O.none()
   const is = S.is(schema)
   const admits = (decimals: number): boolean => is(BigDecimal.make(10n ** BigInt(decimals) + 1n, decimals))
   return admits(maximumDecimalScale) || !admits(0)
     ? O.none()
     : A.findFirst(A.range(0, maximumDecimalScale), (decimals) => !admits(decimals + 1))
-}
+})
 
 /**
  * A named value type: a schema, the data type it rests on, and its identity, read from the schema's `identifier`
@@ -75,7 +91,9 @@ const decimalsOf = (dataType: PropertyTypeKind, schema: S.Schema<unknown>): O.Op
  * @category models
  */
 export class ValueType<A, T extends PropertyTypeKind> {
-  readonly #valueType = "ValueType"
+  #valueType() {
+    // Its presence identifies instances in the static guard.
+  }
   readonly identity: O.Option<ValueTypeApiName>
   readonly dataType: T
   readonly schema: S.Schema<A>
@@ -91,12 +109,22 @@ export class ValueType<A, T extends PropertyTypeKind> {
    * row holds.
    */
   readonly read: O.Option<(held: unknown) => O.Option<A>>
+  /**
+   * How a table's value is written back as the row holds it, for a value type made by {@link ValueType.reading}: the
+   * codec's encoding, `None` where it refuses the value (a value not of the type). `None` for a value type whose value
+   * is what the row holds.
+   */
+  readonly write: O.Option<(value: unknown) => O.Option<unknown>>
+  /** How a person's typing in a cell's box is read, where the owner says ({@link ValueType.withReading}). */
+  readonly reading: O.Option<ValueReading<A>>
   private constructor(
     identity: O.Option<ValueTypeApiName>,
     dataType: T,
     schema: S.Schema<A>,
     format: O.Option<ValueFormat>,
-    read: O.Option<(held: unknown) => O.Option<A>>
+    read: O.Option<(held: unknown) => O.Option<A>>,
+    write: O.Option<(value: unknown) => O.Option<unknown>>,
+    reading: O.Option<ValueReading<A>>
   ) {
     this.identity = identity
     this.dataType = dataType
@@ -104,6 +132,13 @@ export class ValueType<A, T extends PropertyTypeKind> {
     this.format = format
     this.decimals = decimalsOf(dataType, schema)
     this.read = read
+    this.write = write
+    this.reading = reading
+  }
+
+  /** The same value type, with how a person's typing in a cell's box is read. */
+  withReading(reading: ValueReading<A>): ValueType<A, T> {
+    return new ValueType(this.identity, this.dataType, this.schema, this.format, this.read, this.write, O.some(reading))
   }
 
   /** Whether a value is a `ValueType` made by {@link ValueType.of}. */
@@ -130,6 +165,8 @@ export class ValueType<A, T extends PropertyTypeKind> {
         options.dataType,
         schema,
         O.fromUndefinedOr(options.format),
+        O.none(),
+        O.none(),
         O.none()
       )
   )
@@ -157,12 +194,15 @@ export class ValueType<A, T extends PropertyTypeKind> {
       options: ValueTypeOptions<T>
     ): ValueType<A, T> => {
       const decode = S.decodeUnknownOption(codec)
+      const encode = S.encodeUnknownOption(codec)
       return new ValueType(
         O.flatMap(O.fromNullishOr(SchemaAST.resolveIdentifier(codec.ast)), decodeIdentity),
         options.dataType,
         S.toType(codec),
         O.fromUndefinedOr(options.format),
-        O.some(decode)
+        O.some(decode),
+        O.some(encode),
+        O.none()
       )
     }
   )
@@ -232,7 +272,7 @@ export declare namespace ValueTypeProblem {
       readonly _tag: "OffersOutsidePolicy"
       readonly identity?: ValueTypeApiName.Encoded
       readonly dataType: PropertyTypeKind.Encoded
-      readonly offers: readonly [string, ...Array<string>]
+      readonly offers: readonly [string, ...ReadonlyArray<string>]
     }
   }
   export type Encoded = Unidentified.Encoded | DuplicateIdentity.Encoded | OffersOutsidePolicy.Encoded
@@ -245,7 +285,9 @@ export declare namespace ValueTypeProblem {
  * @category models
  */
 export class ValueTypes {
-  readonly #valueTypes = "ValueTypes"
+  #valueTypes() {
+    // Its presence identifies instances in the static guard.
+  }
   readonly known: HashMap.HashMap<ValueTypeApiName, ValueType<unknown, PropertyTypeKind>>
   readonly problems: ReadonlyArray<ValueTypeProblem>
   private constructor(
@@ -263,7 +305,7 @@ export class ValueTypes {
   static readonly empty: ValueTypes = new ValueTypes(HashMap.empty(), [])
 
   // The first value type of an identity wins, and a later one of that identity, or one with none, is listed as a problem
-  // at run time, as explorations/data-table/decisions/2026-12-04-a-value-types-identity-is-checked-at-run-time.md says.
+  // at run time.
   /** Adds one value type; `taken` says whether it was added or listed as a problem. */
   static readonly add: {
     (

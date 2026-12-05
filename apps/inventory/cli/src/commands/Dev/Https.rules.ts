@@ -16,8 +16,9 @@ export interface CertificatePair {
 /**
  * The person's own pair, when both `DEV_HTTPS_CERT` and `DEV_HTTPS_KEY` are set; none means the command makes one.
  *
- * @example
- * ownPair({ cert: O.some("a.pem"), key: O.none() }) // O.none()
+ * **Details**
+ *
+ * A certificate without its key is no pair: it gives none, as nothing set does.
  *
  * @category rules
  */

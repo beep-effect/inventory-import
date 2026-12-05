@@ -62,7 +62,6 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -77,12 +76,12 @@ import { checkedPromises } from "./internal/promiseTypes.ts"
 
 /**
  * What is not read, each from the root, a folder with its closing slash: the agent skills, copied as published and run
- * by nothing; the scratchpad, where this law applies when an experiment graduates into a package; and the Alchemy
+ * by nothing; and the Alchemy
  * packages kept as files, held byte for byte to their source by `bun run beep vendor alchemy check` (`vendor/`).
  *
  * @category constants
  */
-export const promisesLeftOut: ReadonlyArray<string> = [".agents/", `${scratchpadFolder}/`, "vendor/"]
+export const promisesLeftOut: ReadonlyArray<string> = [".agents/", "vendor/"]
 
 /**
  * Where a platform calls in and takes a Promise, with what calls it: the only files that may run an Effect as a
@@ -120,6 +119,8 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
     "the slow project's global setup, which Vitest calls and awaits",
   "packages/catalog/web/test/support/webLocks.adapter.ts":
     "the test's Web Locks stand-in, whose request and query the app's Web Locks edge calls and awaits",
+  "packages/tooling/tool/app-map/src/internal/routes.ts":
+    "Playwright's route handlers, which it calls and awaits before it releases the request or opens the WebSocket",
   "packages/client/src/Locks.browser.ts":
     "Web Locks' granted callback, which the browser calls and holds the lock until the Promise it returns settles",
   "packages/client/test/support/Fetch.fixture.ts":

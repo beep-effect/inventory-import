@@ -16,9 +16,8 @@ import { $I } from "./internal/identity.ts"
 
 /**
  * The scratchpad's folder, from the root: a workspace package where an idea is tried against the repository's
- * packages. The check, the build and a deploy never read it, and the laws on how code is written (tags, the form of
- * an import, a steady ref) leave it out by this name: they apply when code graduates into a package. Only the law
- * on secrets reads it, because publishing the repository also publishes the scratchpad.
+ * packages. The build and a deploy never read it; the check holds it to the same formatter, Effect diagnostics, lint
+ * and source laws as a package, so code graduates without rework.
  *
  * @category models
  */

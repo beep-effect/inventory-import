@@ -29,7 +29,10 @@ export const session = sqliteTable(
     userId: text("userId")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    activeOrganizationId: text("activeOrganizationId")
+    activeOrganizationId: text("activeOrganizationId"),
+    activeTeamId: text("activeTeamId"),
+    impersonatedBy: text("impersonatedBy"),
+    impersonatorName: text("impersonatorName")
   },
   (t) => [...authChecks({ table: "session", columns: t }), index("session_userId_idx").on(t.userId)]
 )

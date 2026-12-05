@@ -252,14 +252,12 @@ copied tests included, with no override.
     in a block comment, outside a body, or spelt `Hazard:`, `Warning:`, `Gotcha:`, `Caution:`, `Danger:`, `Beware:`
     or `Careful:` is refused.
 
-  Each has a ledger (`ledgers/<law>.json`, in each package), written by `bun run beep laws comment-ledgers` from the
-  tree, again on each run while main holds no part of it (a branch that merges main takes main's new places into its
-  first ledger), and left alone once main holds one; it is compared with main's as the bans' ledgers are, and only
-  falls. A ledger with no place is its root part alone, `{}`, so main holds it at nothing and a later change's
-  new ledger part is refused, not taken in whole; a ledger worked down to nothing keeps that root part too. When it
-  was written, provenance held 1,174 places in 573 files and paths 1,311 in 573; the pointer and hazard ledgers were
-  empty, each the root's `{}`. A reading of 30 hits of each found one false positive among the provenance
-  hits (a test's fixed instant written as a date) and none among the paths. What they do not see: a person named
+  Provenance and paths each keep a ledger (`ledgers/<law>.json`, in each package), compared with main's as the bans'
+  ledgers are, which only falls; a ledger worked down to nothing keeps its root part, `{}`, so main holds it at
+  nothing and a later change's new ledger part is refused. When they were written, provenance held 1,174 places in
+  573 files and paths 1,311 in 573. The pointer and hazard laws have no ledger: they never held a place, and a
+  ledger file written for them is not read, so any place fails them. A reading of 30 hits of each found one false
+  positive among the provenance hits (a test's fixed instant written as a date) and none among the paths. What they do not see: a person named
   other than Benjamin, a goal's one-word name without the word goal, a date written another way than `YYYY-MM-DD`, and
   a path with no slash (`kit.ts`).
 - **Conditions are booleans**: `if (name !== "")`, `if (count > 0)`, `if (O.isSome(row))`. Not
@@ -268,24 +266,22 @@ copied tests included, with no override.
   re-export, has a lead (`doc-blocks`). A folded twin adds no record. An ordinary member is read when it
   has a block. The layout law (`doc-layout`) checks section order and titled examples with a `ts` or
   `ts check` fence. Only `@category`, `@see`, `@default` and `@deprecated` are declaration tags
-  (`doc-tags`). Its ledger counts each file and tag together. A link resolves to a workspace record and
+  (`doc-tags`). A link resolves to a workspace record and
   each `@see` says why to follow it (`doc-links`). A dual has a shared lead and each overload names and
   demonstrates its form (`doc-overloads`), including public static and interface members. Run
   `bun run beep laws doc-blocks`, `doc-layout`, `doc-tags`, `doc-links` or `doc-overloads` under the same
   command. Each package's `doc-findings` task extracts the findings of all seven documentation laws in one start of
   the CLI (`beep-cli laws doc-findings`), each law printing under its own name, and turbo caches them. The shared
-  `doc-ledgers:check` task checks every documentation ledger
-  against those findings and Git history on every run, so a carried allowance accounts for all the packages using
-  it. A tag allowance follows its source on a Git rename and keeps the same tag on a carry. Each law lists its
-  cached findings with `--list` and writes its initial ledger from the same findings with `--write` when the
-  readable main tip has no shard for it.
+  `doc-ledgers:check` task (the name it kept from the ledgers the migration took to zero and removed) checks those
+  findings on every run: no documentation law has a ledger, so one place in any package fails it, listed with its
+  file, offset and message. Each law lists its cached findings with `--list`.
 
 - **Documentation categories** (`bun run beep laws doc-categories`). Each export, including a namespace
   export, carries one of the thirteen roles. The law counts missing, duplicate, out-of-list and differing
   tags separately. Members belong to their owners, and folded twins share a record with the value. The
   fixer copies the first documented twin's block to an undocumented value and removes only twin blocks
   whose words already appear in the retained block. Additional twin prose stays in place and counts in
-  the twin-words ledger. Preview the category edits with `bun run beep docs fix categories`.
+  as a twin-words place. Preview the category edits with `bun run beep docs fix categories`.
 - **Documentation leads** (`bun run beep laws doc-annotation-leads`). A schema or domain block with an
   annotation description uses it as the lead of its block. Wrapping may differ and punctuation must
   match. Preview the edits with `bun run beep docs fix leads`.
@@ -327,11 +323,9 @@ copied tests included, with no override.
   no `test` script, is refused and nothing is written for it. A fence opened `ts check` needs a service a test
   cannot give it: it is type-checked and not run. One opened `ts broken` fails today: it is neither, until it is fixed. The kit's hashed
   files and what the shapes laws leave out are not read; a fence of another language is no example.
-  - `bun run beep laws unrun-examples` checks each file's `ts check` and `ts broken` counts separately.
-    `bun run beep laws example-ledger` writes the first ledgers, named `ledgers/unrun-examples-check.json`
-    and `ledgers/unrun-examples-broken.json`. Each file's count for each mark can only fall against main.
-    Fixing a broken fence gives its file no additional service allowance. The doc-migration goal takes the broken
-    count to zero. The empty ledger then refuses every new `ts broken` fence.
+  - `bun run beep laws unrun-examples` checks each file's `ts check` and `ts broken` fences separately. A file's
+    `ts check` count is held by `ledgers/unrun-examples-check.json`, which can only fall against main. The
+    doc-migration goal took the broken count to zero, so `ts broken` has no ledger: the law refuses every such fence.
 - **Every runnable thing is a command, and the root keeps its closed list of names** (Benjamin, 2026-11-29 and 2026-12-03,
   explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md;
   `scripts:check`, `bun run beep laws scripts`; `docs/standards/commands-only.md`): no script file, no interpreter line
@@ -372,7 +366,7 @@ copied tests included, with no override.
   a `catch` that returns a typed error. The global `Error` is refused in an Effect's failure channel and in a `catch`
   callback (`globalErrorInEffectFailure`, `globalErrorInEffectCatch`); the type-check reads no `throw` in plain code,
   so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)). No Promise is
-  written (`promises:check`). The law reads every code file git would commit outside `.agents/`, the scratchpad
+  written (`promises:check`). The law reads every code file git would commit outside `.agents/`
   and `vendor/` by name, with oxlint's typed rules, and with TypeScript's checker. The checker refuses a Promise
   expression that no slot's own type asks for. Only the files `promiseEntryPoints` names may run an Effect as a Promise
   and name its type. These include the Worker's and the browser's roots, Better Auth's hooks and Web Locks in
@@ -410,7 +404,10 @@ copied tests included, with no override.
   `@inventory/review`), and `LintOverrides.test.ts` holds each restated list equal to the atoms rule's but for its one
   exception. The one folder left out is the components copied into `packages/foundation/ui-system/ui/src/components/`,
   kept as their registry wrote them. A cast (`as unknown as`) is the assertion ban's; the kit's eight are listed for
-  beep-effect (`goals/package-quality-loop/beep-effect.md`).
+  beep-effect (`goals/package-quality-loop/beep-effect.md`). One rule is off in every config rather than in a line:
+  `typescript/unbound-method`, which the editor's type-aware lint raises on Effect's schema makers passed on their own
+  (`PatchFile.make`), safe because they are bound when read. The root `.oxlintrc.json` says why (Benjamin,
+  2026-12-05; `explorations/ideal-architecture/decisions/2026-12-05-unbound-method-is-off-in-every-lint.md`).
 - **No switch statement** in JavaScript, TypeScript or JSDoc examples. `bun run beep laws switch` reports
   the statement and the match APIs to use. `hook idioms` gives the same guidance as an advisory hint. See
   [No switch statement](standards/no-switch.md) for coverage and the matcher choices.

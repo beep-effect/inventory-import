@@ -75,7 +75,7 @@ import { importUpload } from "./ImportUpload.table.ts"
 import { importUploadChunk } from "./ImportUploadChunk.table.ts"
 import { projectionMarker } from "./ProjectionMarker.table.ts"
 import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
-import { auditColumns } from "./internal/auditLine.ts"
+import { actingOperatorName, auditColumns } from "./internal/auditLine.ts"
 import { JournalEntry, JournalKind } from "./internal/draftJournal.ts"
 import { $I } from "./internal/identity.ts"
 import { drizzleReads } from "./internal/reads.ts"
@@ -715,7 +715,8 @@ export const DraftStoreD1 = Layer.effect(
       now: D1Instant,
       action: S.String,
       detail: S.String,
-      fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
+      fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr),
+      operator: S.NullOr(S.String)
     }
     const insertLine = yield* Drizzle.statement({
       Request: S.Struct({ at: DraftAt, id: S.String, by: S.String, ...auditFields }),
@@ -728,6 +729,7 @@ export const DraftStoreD1 = Layer.effect(
               id: sql`${r.id}`.as("id"),
               actorId: sql`${r.by}`.as("actorId"),
               actorName: sql`${memberName({ db, at: r.at, by: r.by })}`.as("actorName"),
+              operator: sql`${r.operator}`.as("operator"),
               action: sql`${r.action}`.as("action"),
               detail: sql`${r.detail}`.as("detail"),
               createdAt: sql`${r.now}`.as("createdAt"),
@@ -751,6 +753,7 @@ export const DraftStoreD1 = Layer.effect(
             id: r.id,
             actorId: r.by,
             actorName: r.byName,
+            operator: r.operator,
             action: r.action,
             detail: r.detail,
             createdAt: r.now,
@@ -947,11 +950,12 @@ export const DraftStoreD1 = Layer.effect(
         })
       })
       const now = yield* DateTime.now
+      const operator = yield* actingOperatorName
       const line = Effect.fnUntraced(function* (
         entry: DraftUploadActivity | DraftActivity
       ): Effect.fn.Return<D1Query<NoRows>, D1Error> {
         const id = yield* random.uuidV4()
-        return yield* insertLine({ at, id, by: entry.by, now, ...auditColumns(entry), fact: entry.fact })
+        return yield* insertLine({ at, id, by: entry.by, now, ...auditColumns(entry), fact: entry.fact, operator })
       })
       const draftLines = DraftWrite.linesOf(input)
       yield* batch([
@@ -977,7 +981,8 @@ export const DraftStoreD1 = Layer.effect(
             byName: matched.byName,
             now,
             ...auditColumns(matched),
-            fact: matched.fact
+            fact: matched.fact,
+            operator
           })
         ),
         ...A.map(input.facts, (payload, position) =>

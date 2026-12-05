@@ -20,7 +20,7 @@ import * as Str from "effect/String"
  *
  * **Details**
  *
- * decision: 2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row
+ * decision: db-migrate-adds-the-missing-twin-of-each-ledger-row
  *
  * @category constants
  */
@@ -44,8 +44,9 @@ export const rehousedFolders: ReadonlyArray<string> = [
 /**
  * The name wrangler's ledger gave a re-housed migration when it was a flat file: the folder's name after its time.
  *
- * @example
- * flatName("20261118191225_0001_init") // "0001_init.sql"
+ * **Details**
+ *
+ * The folder `20261118191225_0001_init` was the flat file `0001_init.sql`.
  *
  * @category rules
  */
@@ -54,8 +55,9 @@ export const flatName = (folder: string): string => `${Str.slice(15)(folder)}.sq
 /**
  * The name wrangler's ledger gives a migration in a folder: its path under `migrations/`.
  *
- * @example
- * folderName("20261118191225_0001_init") // "20261118191225_0001_init/migration.sql"
+ * **Details**
+ *
+ * The folder `20261118191225_0001_init` names its migration by the folder followed by `migration.sql`.
  *
  * @category rules
  */
@@ -115,10 +117,10 @@ const noLedger = /no such table: d1_migrations/
  * How many ledger rows the twin statement added, from what wrangler printed: none on a database with no ledger yet, and
  * nothing when wrangler refused for another reason or printed what is not its answer.
  *
- * @example
- * addedRows('[{"results":[{"name":"20261118191225_0001_init/migration.sql"}]}]') // some(1)
- * addedRows('{"error":{"text":"no such table: d1_migrations: SQLITE_ERROR"}}') // some(0)
- * addedRows('{"error":{"text":"database is locked"}}') // none()
+ * **Details**
+ *
+ * One row in wrangler's `results` gives some 1. Its error "no such table: d1_migrations" gives some 0, since a
+ * database with no ledger has nothing to twin. Any other error, such as "database is locked", gives none.
  *
  * @category rules
  */
@@ -152,9 +154,10 @@ export const seedFiles: ReadonlyArray<string> = ["seeds/organizations.sql", "see
  * How many migrations wrangler applied: the names it marked with ✅, each once. It prints its table again after each
  * migration, every one applied so far marked again, and says "✅ No migrations to apply!" when there is nothing to do.
  *
- * @example
- * appliedCount("✅ No migrations to apply!") // 0
- * appliedCount("│ 0001_init.sql │ ✅ │\n│ 0002_more.sql │ 🕒️ │\n│ 0001_init.sql │ ✅ │\n│ 0002_more.sql │ ✅ │") // 2
+ * **Details**
+ *
+ * "No migrations to apply" counts 0. Two tables that mark `0001_init.sql` twice and `0002_more.sql` once count 2,
+ * since a name marked again is the same migration.
  *
  * @category rules
  */
@@ -219,10 +222,10 @@ const blankSecret = /^\s*BETTER_AUTH_SECRET\s*=\s*$/m
  * value. Only that one line is looked for and changed: an empty `BETTER_AUTH_SECRET=` is filled in, and otherwise
  * the line is added at the end with a comment, after a line break when the file does not end with one.
  *
- * @example
- * withSecret({ current: "", secret: Redacted.make("abc") })
- * // some("# Written by `bun run dev` for local sign-in.\nBETTER_AUTH_SECRET=abc\n")
- * withSecret({ current: "BETTER_AUTH_SECRET=kept\n", secret: Redacted.make("abc") }) // none
+ * **Details**
+ *
+ * An empty file gets the comment line and `BETTER_AUTH_SECRET=abc` for the secret `abc`. A file that already says
+ * `BETTER_AUTH_SECRET=kept` gives none, so a secret the person set is never replaced.
  *
  * @category rules
  */

@@ -4,29 +4,64 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as Str from "effect/String"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 const DATA_TABLE_SELECTOR = '[data-slot="data-table"]'
 
+const CELL_EDITOR_SELECTOR = "[data-cell-editor]"
+
 const REMOVE_SHORTCUTS = ["backspace", "delete"]
 
+/** Read the invariant spelling of a shortcut, independent of Shift or keyboard layout case. */
+const lowerCaseText = S.decodeOption(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
+
+export const shortcutKey = (key: string): string => {
+  const decoded = lowerCaseText(key)
+  return O.isSome(decoded) ? decoded.value : key
+}
+
+// The tags that take typing, as an element's tag name reads in lower case.
+const EDITABLE_TAGS = ["input", "textarea", "select"]
+
 /**
- * Whether a key press lands in a box being typed in, where a menu's shortcut must not act.
+ * An element as `isEditableElement` reads it.
+ *
+ * @category models
+ */
+export interface EditableElement {
+  readonly isContentEditable: boolean
+  readonly tagName: string
+  readonly closest: (selector: string) => unknown
+}
+
+/**
+ * Whether an element takes typing, or is part of a cell's open editor: a box, a text area, a select, editable content,
+ * or anything inside an element marked `data-cell-editor` (a list's items and a calendar's days are buttons, and a
+ * menu's shortcut must not act from them either).
+ *
+ * @category predicates
+ */
+export const isEditableElement = (element: EditableElement): boolean =>
+  element.isContentEditable ||
+  O.exists(lowerCaseText(element.tagName), (tag) => A.contains(EDITABLE_TAGS, tag)) ||
+  !P.isNullish(element.closest(CELL_EDITOR_SELECTOR))
+
+/**
+ * Whether a key press lands in a box being typed in, or in a cell's open editor, where a menu's shortcut and the
+ * grid's keys must not act.
  *
  * @category predicates
  */
 export function getIsEditableTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
 
-  return (
-    target.isContentEditable ||
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  )
+  return isEditableElement(target)
 }
 
 /**
@@ -43,10 +78,42 @@ export const getIsTableShortcutTarget: {
   if (P.isNullish(root)) return true
 
   const targetRoot = target instanceof Element ? target.closest(DATA_TABLE_SELECTOR) : null
-  if (targetRoot !== null) return targetRoot === root
+  if (P.isNotNull(targetRoot)) return targetRoot === root
 
   return document.querySelector(DATA_TABLE_SELECTOR) === root
 })
+
+// A trigger that is disabled takes no shortcut, as today's `disabled` prop.
+const isDisabled = (trigger: HTMLButtonElement | null): boolean => trigger?.disabled === true
+
+/**
+ * Whether a key press reaches a menu: its trigger enabled, the menu open or the press in its table, and never in a box
+ * being typed in.
+ *
+ * @category predicates
+ */
+export const reachesMenu: {
+  (open: boolean, target: EventTarget | null): (trigger: HTMLButtonElement | null) => boolean
+  (trigger: HTMLButtonElement | null, open: boolean, target: EventTarget | null): boolean
+} = dual(
+  3,
+  (trigger: HTMLButtonElement | null, open: boolean, target: EventTarget | null): boolean =>
+    !isDisabled(trigger) && (open || getIsTableShortcutTarget(trigger, target)) && !getIsEditableTarget(target)
+)
+
+/**
+ * Whether a key press is a menu's shortcut: its letter with Shift and Ctrl (or Cmd).
+ *
+ * @category predicates
+ */
+export const isMenuShortcut: {
+  (letter: string): (event: KeyboardEvent) => boolean
+  (event: KeyboardEvent, letter: string): boolean
+} = dual(
+  2,
+  (event: KeyboardEvent, letter: string): boolean =>
+    shortcutKey(event.key) === letter && (event.ctrlKey || event.metaKey) && event.shiftKey
+)
 
 /**
  * Whether a key removes a row of a menu (Backspace or Delete), as today's.
@@ -54,4 +121,4 @@ export const getIsTableShortcutTarget: {
  * @category predicates
  */
 export const getIsRemoveKey = (event: { readonly key: string }): boolean =>
-  A.contains(REMOVE_SHORTCUTS, Str.toLowerCase(event.key))
+  A.contains(REMOVE_SHORTCUTS, shortcutKey(event.key))

@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import * as DateTime from "effect/DateTime"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
@@ -12,21 +14,27 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
-import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Category } from "@inventory/catalog-contract/values/Category.value"
+import { readDate, readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
 
 import { Day } from "../core/Value/Value.model.ts"
+import { catalogUnreadWords } from "../primitives/EditWords.data.ts"
 import { ValueType, ValueTypes } from "../table/ValueType.ts"
 
 /**
- * The catalog's cost: an exact decimal, matched by its identifier `@inventory/catalog-contract/UnitCost`.
+ * The catalog's cost: an exact decimal, matched by its identifier `@inventory/catalog-contract/UnitCost`. A box
+ * reads it as the import reads a cost, from its digits, with up to four decimals.
  *
  * @category data
  */
-export const unitCostType = ValueType.of(UnitCost, { dataType: "Decimal" })
+export const unitCostType = ValueType.of(UnitCost, { dataType: "Decimal" }).withReading({
+  read: readUnitCost,
+  show: costDigits,
+  unread: (column) => `${column} ${catalogUnreadWords.cost}`
+})
 
-// This bridge rests on the Day brand in `core/Value/Value.model.ts`, local to the experiment until graduation
-// (explorations/data-table/decisions/2026-12-04-the-day-brand-stays-local-until-graduation.md): the catalog's
+// This bridge reads the catalog’s
 // IsoDate decodes to midnight UTC on the written day (a `DateTime.Utc`), and the table's Date is the branded Day. So
 // the catalog's day is read as a Day here, under IsoDate's own identifier read from its decoded side: a field of
 // IsoDate derives as Date, and the table reads each value it holds through this codec. It goes when the brand is in
@@ -61,11 +69,16 @@ export const catalogDayOf: (held: DateTime.Utc) => O.Option<Day> = S.decodeOptio
 
 /**
  * The catalog's day (`IsoDate`), as the table's `Day`: matched by IsoDate's identifier, each held instant read as the day
- * written ({@link catalogDayOf} is the same reading).
+ * written ({@link catalogDayOf} is the same reading). A box reads it as the import reads a date: year, month and
+ * day.
  *
  * @category data
  */
-export const receivedDayType = ValueType.reading(CatalogDay, { dataType: "Date" })
+export const receivedDayType = ValueType.reading(CatalogDay, { dataType: "Date" }).withReading({
+  read: (text) => O.flatMap(readDate(text), catalogDayOf),
+  show: identity,
+  unread: (column) => `${column} ${catalogUnreadWords.day}`
+})
 
 /**
  * The catalog's category: one of its fixed codes, matched by its identifier `@inventory/catalog-contract/Category`.

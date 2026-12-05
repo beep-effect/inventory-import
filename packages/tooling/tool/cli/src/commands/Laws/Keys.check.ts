@@ -6,7 +6,7 @@
  * **Details**
  *
  * "Every file git would commit" is git's answer to give, so this asks git. That includes the scratchpad
- * (`scratchpad/`), which the laws on how code is written leave out: an experiment is committed to a public
+ * (`scratchpad/`), where an experiment is committed to a public
  * repository like everything else, so a key in one is refused like any other.
  *
  * @packageDocumentation

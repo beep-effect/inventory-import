@@ -1,7 +1,8 @@
 /**
  * The four laws on comments: provenance, paths, the decision pointer with its `governs:` list, and the hazard form.
  * Each refuses its places at their lines and passes what it does not read (code in a fence, a string, a web address,
- * a module's path, a prose comment), and each holds its ledger, which only falls.
+ * a module's path, a prose comment). Provenance and paths hold their ledgers, which only fall; pointers and hazards
+ * have none, so a ledger written by hand changes nothing.
  *
  * @packageDocumentation
  */
@@ -17,13 +18,11 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
-  commentLedgers,
   commentPathsSpec,
   decisionPointers,
   decisionPointersSentence,
   hazardsSentence,
   hazardsSpec,
-  ledgerWrittenSentence,
   provenance,
   provenanceSentence,
   provenanceSpec
@@ -199,14 +198,17 @@ describe("a decision's governs list", () => {
   })
 })
 
-/** A law's printed lines, in a repository whose main holds what `inTree` wrote, its ledger empty unless written. */
+/**
+ * A law's printed lines, in a repository whose main holds what `inTree` wrote, its ledger, if it has one, empty unless
+ * written.
+ */
 const inRepository = Effect.fn("inRepository")(function* (input: {
-  readonly ledger: string
+  readonly ledger: O.Option<string>
   readonly law: Effect.Effect<ReadonlyArray<string>, RepoError, Repo>
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
-  if (!(yield* repo.exists(repo.join(repo.root, input.ledger)))) {
-    yield* repo.write(repo.join(repo.root, input.ledger), json({}))
+  if (O.isSome(input.ledger) && !(yield* repo.exists(repo.join(repo.root, input.ledger.value)))) {
+    yield* repo.write(repo.join(repo.root, input.ledger.value), json({}))
   }
   yield* onMain()
   return yield* input.law
@@ -220,7 +222,7 @@ describe("each law over a tree", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const clean = yield* inTree(
         { "goals/ui-grammar/SPEC.md": "# x\n", "packages/x/src/a.ts": provenanceClean },
-        inRepository({ ledger: "ledgers/provenance.json", law: provenanceLaw })
+        inRepository({ ledger: O.some("ledgers/provenance.json"), law: provenanceLaw })
       )
       expect(clean).toEqual([expect.stringContaining("out: provenance:check OK")])
       const refused = yield* inTree(
@@ -229,7 +231,7 @@ describe("each law over a tree", () => {
           "packages/x/src/a.ts": "// As ui-grammar asked.\nexport const a = 1\n",
           "packages/x/test/a.test.ts": "// Benjamin's case.\nexport const b = 1\n"
         },
-        inRepository({ ledger: "ledgers/provenance.json", law: provenanceLaw })
+        inRepository({ ledger: O.some("ledgers/provenance.json"), law: provenanceLaw })
       )
       expect(refused).toEqual([
         expect.stringContaining("err: provenance:check FAIL"),
@@ -252,7 +254,7 @@ describe("each law over a tree", () => {
       const at = (count: number) =>
         inTree(
           { "packages/x/package.json": json({ name: "x" }), [ledger]: json({ [listed]: 2 }), [listed]: marked(count) },
-          inRepository({ ledger, law: provenanceLaw })
+          inRepository({ ledger: O.some(ledger), law: provenanceLaw })
         )
       const held = yield* at(2)
       expect(held).toEqual([expect.stringContaining("out: provenance:check OK")])
@@ -274,7 +276,7 @@ describe("each law over a tree", () => {
         inTree(
           { "packages/x/src/a.ts": source },
           inRepository({
-            ledger: O.getOrElse(spec.ledger, () => ""),
+            ledger: spec.ledger,
             law: Effect.map(listedLaw(spec), (found) => printed(render(listedSentence(spec))(found)))
           })
         )
@@ -308,7 +310,7 @@ export const other = () => 2
   const pointersLaw = Effect.map(Effect.suspend(decisionPointers), (found) =>
     printed(render(decisionPointersSentence)(found))
   )
-  const run = (tree: Tree) => inTree(tree, inRepository({ ledger: "ledgers/decision-pointers.json", law: pointersLaw }))
+  const run = (tree: Tree) => inTree(tree, inRepository({ ledger: O.none(), law: pointersLaw }))
   const instead = (place: string) =>
     expect.stringMatching(new RegExp(`^err: ${place}  a decision pointer that does not hold`))
 
@@ -372,99 +374,31 @@ export const other = () => 2
   )
 })
 
-describe("laws comment-ledgers", () => {
-  const written = Effect.map(Effect.suspend(commentLedgers), (found) => printed(render(ledgerWrittenSentence)(found)))
+describe("a comment law's ledger", () => {
   const hazardsLaw = Effect.map(listedLawOf({ spec: hazardsSpec, only: [] }), (found) =>
     printed(render(hazardsSentence)(found))
   )
   const hazard = "// Warning: this export is fragile.\nexport const probe = 1\n"
 
   it.effect(
-    "writes a law with no place as its root part, {}, and a law with places in each package",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const said = yield* inTree(
-        { "packages/x/package.json": json({ name: "x" }), "packages/x/src/a.ts": hazard },
-        Effect.gen(function* () {
-          yield* onMain()
-          const lines = yield* written
-          const repo = yield* Repo
-          const text = (file: string) => repo.text(repo.join(repo.root, file))
-          return {
-            lines,
-            hazards: yield* text("packages/x/ledgers/hazards.json"),
-            pointers: yield* text("ledgers/decision-pointers.json")
-          }
-        })
-      )
-      expect(said.lines).toContain(
-        "out: hazards:check  wrote ledgers/hazards.json in each package: 1 places in 1 files, which may only fall now"
-      )
-      expect(said.hazards).toBe('{\n  "packages/x/src/a.ts": 1\n}\n')
-      expect(said.pointers).toBe("{}\n")
-    })
-  )
-
-  it.effect(
-    "leaves a ledger main holds at nothing as it is, so a new place is refused, and refuses one written by hand",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const said = yield* inTree(
-        { "packages/x/package.json": json({ name: "x" }), "ledgers/hazards.json": "{}\n" },
-        Effect.gen(function* () {
-          yield* onMain()
-          const repo = yield* Repo
-          yield* repo.write(repo.join(repo.root, "packages/x/src/a.ts"), hazard)
-          const again = yield* written
-          const refused = yield* hazardsLaw
-          yield* repo.write(repo.join(repo.root, "packages/x/ledgers/hazards.json"), json({ "packages/x/src/a.ts": 1 }))
-          const byHand = yield* hazardsLaw
-          return { again, refused, byHand }
-        })
-      )
-      expect(said.again).toContain(
-        "out: hazards:check  ledgers/hazards.json is on main already, and only falls: lower a number by hand to what its file holds"
-      )
-      expect(said.refused).toEqual([
-        expect.stringContaining("err: hazards:check FAIL"),
-        `err: packages/x/src/a.ts:1  ${hazardsSpec.instead}`
-      ])
-      expect(said.byHand).toContain(
-        'err: packages/x/src/a.ts  is in packages/x/ledgers/hazards.json but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }'
-      )
-    })
-  )
-
-  it.effect(
-    "writes a ledger main does not hold again from the tree, so a branch that merges main takes its new places in",
+    "hazards has no ledger: one written by hand, at the root or in a package, lets no place through",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree(
         {
           "packages/x/package.json": json({ name: "x" }),
           "packages/x/src/a.ts": hazard,
-          "packages/x/src/moved.ts": hazard
+          "ledgers/hazards.json": json({ "packages/x/src/a.ts": 1 }),
+          "packages/x/ledgers/hazards.json": json({ "packages/x/src/a.ts": 1 })
         },
         Effect.gen(function* () {
           yield* onMain()
-          const repo = yield* Repo
-          const text = (file: string) => repo.text(repo.join(repo.root, file))
-          yield* written
-          const first = yield* text("packages/x/ledgers/hazards.json")
-          // What a merge of main brings: a new place in a listed file, a new file, and a file moved to another folder.
-          yield* repo.write(repo.join(repo.root, "packages/x/src/a.ts"), `${hazard}${hazard}`)
-          yield* repo.write(repo.join(repo.root, "packages/x/src/b.ts"), hazard)
-          yield* repo.remove(repo.join(repo.root, "packages/x/src/moved.ts"))
-          yield* repo.write(repo.join(repo.root, "packages/x/test/moved.ts"), hazard)
-          const again = yield* written
-          return { first, again, second: yield* text("packages/x/ledgers/hazards.json"), law: yield* hazardsLaw }
+          return yield* hazardsLaw
         })
       )
-      expect(said.first).toBe('{\n  "packages/x/src/a.ts": 1,\n  "packages/x/src/moved.ts": 1\n}\n')
-      expect(said.again).toContain(
-        "out: hazards:check  wrote ledgers/hazards.json in each package: 4 places in 3 files, which may only fall now"
-      )
-      expect(said.second).toBe(
-        '{\n  "packages/x/src/a.ts": 2,\n  "packages/x/src/b.ts": 1,\n  "packages/x/test/moved.ts": 1\n}\n'
-      )
-      expect(said.law).toEqual([expect.stringContaining("hazards:check OK")])
+      expect(said).toEqual([
+        expect.stringContaining("err: hazards:check FAIL"),
+        `err: packages/x/src/a.ts:1  ${hazardsSpec.instead}`
+      ])
     })
   )
 
