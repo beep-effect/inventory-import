@@ -583,7 +583,8 @@ const worded =
  * import * as O from "effect/Option"
  * import { failureOf } from "@inventory/client/SayError.rules"
  *
- * failureOf(Cause.interrupt()) // => O.none()
+ * const interrupted = Cause.interrupt()
+ * failureOf(interrupted) // => O.none()
  * ```
  */
 export const failureOf = <E>(cause: Cause.Cause<E>): O.Option<unknown> => {

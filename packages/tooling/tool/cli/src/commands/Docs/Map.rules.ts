@@ -151,10 +151,11 @@ export const standardRow = (input: { readonly file: string; readonly text: strin
  * **Example** (Including a registered law in the map)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import { lawsCommand } from "../Laws/Laws.command.ts"
  * import { lawRows } from "./Map.rules.ts"
  *
- * lawRows(lawsCommand).some((law) => law.name === "block-files") // => true
+ * A.some(lawRows(lawsCommand), (law) => law.name === "block-files") // => true
  * ```
  *
  * @category converting
@@ -270,9 +271,10 @@ const standardsTable = (rows: ReadonlyArray<StandardRow>): string =>
  * **Example** (Writing reference frontmatter even for an empty map)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import { renderMap } from "./Map.rules.ts"
  *
- * renderMap({ kinds: [], laws: [], standards: [] }).split("\n").slice(0, 2) // => ["---", "type: Reference"]
+ * Str.startsWith("---\ntype: Reference\n")(renderMap({ kinds: [], laws: [], standards: [] })) // => true
  * ```
  *
  * @category converting

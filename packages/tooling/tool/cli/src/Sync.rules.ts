@@ -179,11 +179,13 @@ export const placed =
  * **Example** (Keeping nested array entries inside their object member)
  *
  * ```ts
+ * import * as Str from "effect/String"
+ * import * as A from "effect/Array"
  * import { membersOf } from "./Sync.rules.ts"
  *
  * const text = '{ "a": [1, 2], "b": 3 }'
  * const members = membersOf({ start: 0, end: text.length })(text)
- * members.map(({ start, end }) => text.slice(start, end))
+ * A.map(members, ({ start, end }) => Str.slice(start, end)(text))
  * // => ['"a": [1, 2]', '"b": 3']
  * ```
  *

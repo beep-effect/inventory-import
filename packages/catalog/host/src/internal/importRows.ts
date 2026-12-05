@@ -470,10 +470,11 @@ const eachLabelOnce = (parts: ReadonlyArray<string>): boolean => {
  * **Example** (Keeping the quoted prefix and original category length)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import { pastReasonShortened } from "./importRows.ts"
  *
- * const text = pastReasonShortened(`Category "${"x".repeat(4000)}" is not one of the 5 categories.`)
- * text === `Category "${"x".repeat(80)}…" (4,000 characters) is not one of the 5 categories.`
+ * const text = pastReasonShortened(`Category "${Str.repeat(4000)("x")}" is not one of the 5 categories.`)
+ * text === `Category "${Str.repeat(80)("x")}…" (4,000 characters) is not one of the 5 categories.`
  * // => true
  * ```
  *

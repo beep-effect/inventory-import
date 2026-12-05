@@ -52,7 +52,8 @@ export const onceEnded: {
    * const finish = onceEnded((exit: Exit.Exit<number, never>) => {
    *   if (Exit.isSuccess(exit)) seen.push(exit.value)
    * })
-   * await Effect.runPromise(finish(Effect.succeed(7)))
+   * const ready = Effect.succeed(7)
+   * await Effect.runPromise(finish(ready))
    * seen
    * // => [7]
    * ```

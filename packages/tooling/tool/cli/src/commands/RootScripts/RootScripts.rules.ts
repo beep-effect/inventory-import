@@ -126,13 +126,15 @@ const oneCutDecision =
  * **Example** (Letting a workspace keep a command it still defines)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import * as O from "effect/Option"
  * import { RemovedScript } from "./RootScripts.schema.ts"
  * import { redirectOf } from "./RootScripts.rules.ts"
  *
  * const removed = [RemovedScript.make({ name: "docs:check", command: "bun run beep docs check", passesDashes: false })]
  * const command = "bun run docs:check"
- * O.getOrThrow(redirectOf({ command, removed, here: ["beep"] })).endsWith("  bun run beep docs check")
+ * const redirect = O.getOrThrow(redirectOf({ command, removed, here: ["beep"] }))
+ * Str.endsWith("  bun run beep docs check")(redirect)
  * // => true
  * O.isNone(redirectOf({ command, removed, here: ["docs:check"] }))
  * // => true

@@ -29,6 +29,7 @@ const heldCsvOptions: CsvWriteOptions = CsvWriteOptions.make({ bom: true, formul
  * **Example** (Exporting a held row with its reason and cells)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import { identity } from "effect/Function"
  * import * as O from "effect/Option"
  * import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
@@ -51,7 +52,7 @@ const heldCsvOptions: CsvWriteOptions = CsvWriteOptions.make({ bom: true, formul
  * })
  * const views = viewRows({ columns, recheck: O.none(), fixable: fixableBy([]), rejects: false, rows: [row], state: emptyState })
  * const file = heldCsv({ views, columns, problemKinds, words: defaultReviewWords })
- * file.split("\r\n")[1]
+ * Str.split("\r\n")(file)[1]
  * // => "12,Cost is missing,Hex bolt M6,BOLT-6"
  * ```
  */

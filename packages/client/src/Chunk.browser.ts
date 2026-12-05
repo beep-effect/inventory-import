@@ -59,7 +59,7 @@ export type ChunkLoad<A> = Parameters<typeof Effect.tryPromise<A>>[0]
  * import { loadChunk } from "@inventory/client/Chunk.browser"
  *
  * const stale = loadChunk(() => Promise.reject(new TypeError("Module unavailable")))
- * const failure = await Effect.runPromise(Effect.flip(stale))
+ * const failure = await stale.pipe(Effect.flip, Effect.runPromise)
  * failure._tag
  * // => "ChunkNotLoaded"
  * ```

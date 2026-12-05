@@ -86,7 +86,8 @@ const readers: Readonly<Record<string, (node: Node) => ReadonlyArray<number>>> =
  *
  * const source = "const rows = new Map()"
  * const { program } = parsedAs({ file: "reader.ts", source })
- * nativeCollections(O.getOrThrow(program))
+ * const tree = O.getOrThrow(program)
+ * nativeCollections(tree)
  * // => [13]
  * ```
  */
@@ -111,7 +112,8 @@ const spanOf = (node: Node) => `${node.start}:${P.isNumber(node["end"]) ? node["
  *
  * const source = "const Alias = globalThis.Set"
  * const { program } = parsedAs({ file: "reader.ts", source })
- * nativeCollectionsPassedOn(O.getOrThrow(program))
+ * const tree = O.getOrThrow(program)
+ * nativeCollectionsPassedOn(tree)
  * // => [14]
  * ```
  */
@@ -138,7 +140,8 @@ export const nativeCollectionsPassedOn = (program: Node): ReadonlyArray<number> 
  *
  * const source = "new Set(rows)"
  * const { program } = parsedAs({ file: "reader.ts", source })
- * collectionPlaces(O.getOrThrow(program))
+ * const tree = O.getOrThrow(program)
+ * collectionPlaces(tree)
  * // => [0]
  * ```
  */

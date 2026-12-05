@@ -305,7 +305,7 @@ const isGenerator = (node: Node): boolean =>
  *
  * const source = "it.effect(\"a\", () => Effect.gen(function* () {}))"
  * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
- * thunkedGenerators(program) // => [source.indexOf("() =>")]
+ * thunkedGenerators(program) // => [15]
  * ```
  *
  * @category getters

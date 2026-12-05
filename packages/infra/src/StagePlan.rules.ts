@@ -87,7 +87,7 @@ export declare namespace UnknownStage {
  * import * as Result from "effect/Result"
  * import { kindOf } from "@beep/infra/StagePlan"
  *
- * kindOf("pr-42") // => Result.succeed("Preview")
+ * Result.getOrThrow(kindOf("pr-42")) // => "Preview"
  * const unknown = kindOf("live_ben")
  * Result.isFailure(unknown) // => true
  * ```
@@ -530,7 +530,7 @@ export const accessEmailsFor = (input: {
  * import { givenPreviewAccess } from "@beep/infra/StagePlan"
  *
  * const given = Redacted.make("ben@example.test")
- * const approved = givenPreviewAccess(O.some(given)).pipe(Result.getOrThrow)
+ * const approved = given.pipe(O.some, givenPreviewAccess, Result.getOrThrow)
  * approved === given // => true
  * ```
  *

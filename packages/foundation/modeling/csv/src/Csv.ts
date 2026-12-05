@@ -798,7 +798,8 @@ export const bind: {
    * import * as S from "effect/Schema"
    * import * as Effect from "effect/Effect"
    *
-   * const rows = Csv.bind(CsvCodecOptions.default)(S.Array(S.Struct({ SKU: S.String })))
+   * const rowSchema = S.Struct({ SKU: S.String }).pipe(S.Array)
+   * const rows = Csv.bind(CsvCodecOptions.default)(rowSchema)
    * await Effect.runPromise(rows.encode([{ SKU: "A-1" }])) // => "SKU\r\nA-1\r\n"
    * ```
    */

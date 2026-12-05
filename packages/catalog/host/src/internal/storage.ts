@@ -80,7 +80,7 @@ const unreachable = ({
  *
  * const read = Effect.fail(StorageUnavailable.make({ during: "Read" }))
  * const write = read.pipe(storageRefused({ step: "Imports.save", during: "Write" }))
- * const refusal = await Effect.runPromise(Effect.flip(write))
+ * const refusal = await write.pipe(Effect.flip, Effect.runPromise)
  * refusal.during
  * // => "Read"
  * ```
