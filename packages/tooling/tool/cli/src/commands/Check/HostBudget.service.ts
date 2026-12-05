@@ -203,6 +203,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           expected: "a memory floor (GiB as a number, such as 24 or 12.5; 0 turns it off)"
         })
         const ciVariable = yield* given("CI")
+        const pushRun = yield* given(hostVariables.run)
         const where = yield* budgetPath()
         const file = yield* budgetFile(where)
         return HostReadings.make({
@@ -215,7 +216,8 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           vitestCeiling,
           budgetPath: where,
           memoryFloor,
-          ci: O.contains(ciVariable, "true")
+          ci: O.contains(ciVariable, "true"),
+          pushStep: O.isSome(pushRun)
         })
       }).pipe(Effect.withSpan("HostBudget.readings"))
 

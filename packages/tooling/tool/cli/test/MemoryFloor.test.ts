@@ -123,6 +123,10 @@ describe("the memory floor", () => {
     expect(MemoryFloor.guards.Off(memoryFloorOf({ host: HostReadings.make({ ...twelve, ci: true }), memory }))).toBe(
       true
     )
+    // A push's step sees CI=true, and is still held by the workstation's floor.
+    expect(memoryFloorOf({ host: HostReadings.make({ ...twelve, ci: true, pushStep: true }), memory })).toEqual(
+      MemoryFloor.cases.Budget.make({ gib: 24 })
+    )
     expect(
       memoryFloorOf({ host: HostReadings.make({ ...twelve, ci: true, memoryFloor: O.some("4") }), memory })
     ).toEqual(MemoryFloor.cases.Environment.make({ gib: 4 }))
