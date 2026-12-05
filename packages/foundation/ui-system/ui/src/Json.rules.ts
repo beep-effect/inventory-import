@@ -44,7 +44,7 @@ export const parse: {
    * import { parse } from "@inventory/ui/Json.rules"
    * import * as Effect from "effect/Effect"
    *
-   * Effect.runSync(parse("[2,3]")) // => [2, 3]
+   * Effect.runSync(parse("[2,3]", {})) // => [2, 3]
    * ```
    */
   (input: string, options?: SchemaAST.ParseOptions): Effect.Effect<unknown, S.SchemaError>
@@ -57,7 +57,7 @@ export const parse: {
    * import { parse } from "@inventory/ui/Json.rules"
    * import * as Effect from "effect/Effect"
    *
-   * Effect.runSync(Effect.flip(parse()("{")))._tag // => "SchemaError"
+   * Effect.runSync(Effect.flip(parse({})("{")))._tag // => "SchemaError"
    * ```
    */
   (options?: SchemaAST.ParseOptions): (input: string) => Effect.Effect<unknown, S.SchemaError>

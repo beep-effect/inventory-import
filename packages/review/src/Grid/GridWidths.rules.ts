@@ -263,14 +263,11 @@ export const xsButton: {
    *
    * ```ts
    * import { xsButton } from "@inventory/review/Grid/GridWidths.rules"
-   * import { vi } from "vitest"
+   * import { onTestFinished, vi } from "vitest"
    *
    * vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) })
-   * try {
-   *   xsButton(false)("") // => 16
-   * } finally {
-   *   vi.unstubAllGlobals()
-   * }
+   * onTestFinished(() => vi.unstubAllGlobals())
+   * xsButton(false)("") // => 16
    * ```
    */
   (outline: boolean): (words: string) => number
@@ -281,14 +278,11 @@ export const xsButton: {
    *
    * ```ts
    * import { xsButton } from "@inventory/review/Grid/GridWidths.rules"
-   * import { vi } from "vitest"
+   * import { onTestFinished, vi } from "vitest"
    *
    * vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) })
-   * try {
-   *   xsButton("Save", true) - xsButton("Save", false) // => 2
-   * } finally {
-   *   vi.unstubAllGlobals()
-   * }
+   * onTestFinished(() => vi.unstubAllGlobals())
+   * xsButton("Save", true) - xsButton("Save", false) // => 2
    * ```
    */
   (words: string, outline: boolean): number

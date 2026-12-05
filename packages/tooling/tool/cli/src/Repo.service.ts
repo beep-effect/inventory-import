@@ -285,7 +285,8 @@ export interface RepoShape {
      *   const repo = yield* Repo
      *   const file = repo.join(repo.root, "out", "sample.bin")
      *   yield* repo.writeBytes(Uint8Array.of(0))(file)
-     *   return Array.from(yield* repo.bytes(file))
+     *   const bytes = yield* repo.bytes(file)
+     *   return Array.from(bytes)
      * })
      * const result = await Effect.runPromise(inTree({}, task))
      * result // => [0]
@@ -306,7 +307,8 @@ export interface RepoShape {
      *   const repo = yield* Repo
      *   const file = repo.join(repo.root, "sample.bin")
      *   yield* repo.writeBytes(file, Uint8Array.of(255, 128))
-     *   return Array.from(yield* repo.bytes(file))
+     *   const bytes = yield* repo.bytes(file)
+     *   return Array.from(bytes)
      * })
      * const result = await Effect.runPromise(inTree({}, task))
      * result // => [255, 128]

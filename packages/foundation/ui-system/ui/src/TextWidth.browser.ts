@@ -71,15 +71,12 @@ export const textWidth: {
    *
    * ```ts
    * import { textWidth } from "@inventory/ui/TextWidth.browser"
-   * import { vi } from "vitest"
+   * import { onTestFinished, vi } from "vitest"
    *
    * vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) })
-   * try {
-   *   const measure = textWidth({ medium: true, mono: true })
-   *   measure("A123") // => 30
-   * } finally {
-   *   vi.unstubAllGlobals()
-   * }
+   * onTestFinished(() => vi.unstubAllGlobals())
+   * const measure = textWidth({ medium: true, mono: true })
+   * measure("A123") // => 30
    * ```
    */
   (options: TextWidthOptions): (text: string) => number
@@ -90,14 +87,11 @@ export const textWidth: {
    *
    * ```ts
    * import { textWidth } from "@inventory/ui/TextWidth.browser"
-   * import { vi } from "vitest"
+   * import { onTestFinished, vi } from "vitest"
    *
    * vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) })
-   * try {
-   *   textWidth("", { medium: false, mono: false }) // => 0
-   * } finally {
-   *   vi.unstubAllGlobals()
-   * }
+   * onTestFinished(() => vi.unstubAllGlobals())
+   * textWidth("", { medium: false, mono: false }) // => 0
    * ```
    */
   (text: string, options: TextWidthOptions): number

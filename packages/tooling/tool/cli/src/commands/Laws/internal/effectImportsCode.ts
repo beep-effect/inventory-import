@@ -40,10 +40,13 @@ const text: {
   (node: Node, key: string): O.Option<string>
 } = dual(2, (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString))
 /** Every node under one, each with its parent, the node first. */
-const walk: typeof walkTree = dual(3, (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void => {
-  visit(node, parent)
-  for (const next of children(node)) walk(next, O.some(node), visit)
-})
+const walk: typeof walkTree = dual(
+  3,
+  (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void => {
+    visit(node, parent)
+    for (const next of children(node)) walk(next, O.some(node), visit)
+  }
+)
 
 /**
  * The specifier an import, a re-export or a dynamic import names, when it is a string.
@@ -538,7 +541,6 @@ export const parseFile: {
    *
    * ```ts
    * import { parseFile } from "./effectImportsCode.ts"
-   * import * as O from "effect/Option"
    *
    * parseFile("// Stock count\nconst count = 2")("stock.ts").comments.length // => 1
    * ```

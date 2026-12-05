@@ -477,7 +477,7 @@ export const strict: {
    * import * as O from "effect/Option"
    * import { inTree } from "../../../test/support/tree.ts"
    *
-   * const findings = await Effect.runPromise(inTree({"tsconfig.base.json": JSON.stringify({compilerOptions:{plugins:[{name:"@effect/language-service"}]}})}, strict(false)(O.none())))
+   * const findings = await Effect.runPromise(inTree({"tsconfig.base.json": '{"compilerOptions":{"plugins":[{"name":"@effect/language-service"}]}}'}, strict(false)(O.none())))
    * findings[0]?._tag // => "NoCeilingFile"
    * ```
    */

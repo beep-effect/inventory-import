@@ -666,7 +666,7 @@ export const settle: {
    * ```ts
    * import { settle } from "./Sync.schema.ts"
    * import * as Effect from "effect/Effect"
-   * import { Plan, Problem } from "./Sync.schema.ts"
+   * import { Plan } from "./Sync.schema.ts"
    * import { inTree } from "../test/support/tree.ts"
    *
    * const plan = Plan.make({ checked: 3 })

@@ -287,7 +287,7 @@ export const idiomHookOutput: {
    *
    * const services = Layer.merge(NodeServices.layer, Digest.layerWebCrypto)
    *
-   * const input = JSON.stringify({ tool_name: "Write", session_id: "sample", tool_input: { file_path: "notes.txt", content: "notes" } })
+   * const input = '{"tool_name":"Write","session_id":"sample","tool_input":{"file_path":"notes.txt","content":"notes"}}'
    * const answer = await Effect.runPromise(idiomHookOutput(input, O.none())([]).pipe(Effect.provide(services)))
    * O.isNone(answer) // => true
    * ```

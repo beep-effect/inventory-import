@@ -465,15 +465,11 @@ export const holdsPatches: {
    * ```ts
    * import { holdsPatches } from "./PatchesRead.task.ts"
    * import * as Effect from "effect/Effect"
-   * import { Repo } from "../../Repo.service.ts"
    * import { inTree } from "../../../test/support/tree.ts"
    *
    * const patch = "--- a/label.txt\n+++ b/label.txt\n@@ -1 +1 @@\n-old\n+new\n"
    *
-   * const task = Effect.gen(function* () {
-   *   const repo = yield* Repo
-   *   return yield* holdsPatches("change.patch")("sample")
-   * })
+   * const task = holdsPatches("change.patch")("sample")
    * const result = await Effect.runPromise(inTree({"node_modules/sample/label.txt":"old\n","change.patch":patch}, task))
    * result // => false
    * ```
@@ -487,15 +483,11 @@ export const holdsPatches: {
    * ```ts
    * import { holdsPatches } from "./PatchesRead.task.ts"
    * import * as Effect from "effect/Effect"
-   * import { Repo } from "../../Repo.service.ts"
    * import { inTree } from "../../../test/support/tree.ts"
    *
    * const patch = "--- a/label.txt\n+++ b/label.txt\n@@ -1 +1 @@\n-old\n+new\n"
    *
-   * const task = Effect.gen(function* () {
-   *   const repo = yield* Repo
-   *   return yield* holdsPatches("sample", "change.patch")
-   * })
+   * const task = holdsPatches("sample", "change.patch")
    * const result = await Effect.runPromise(inTree({"node_modules/sample/label.txt":"new\n","change.patch":patch}, task))
    * result // => true
    * ```

@@ -146,19 +146,16 @@ export const saveFile: {
    * ```ts
    * import { saveFile } from "@inventory/review/SavedProgress/SavedFile.browser"
    * import * as Effect from "effect/Effect"
-   * import { vi } from "vitest"
+   * import { onTestFinished, vi } from "vitest"
    *
    * const scope = { organizationId: "prairie", memberId: "dana", screen: "import" }
    * const file = new File(["SKU,Quantity"], "items.csv")
    *
    * vi.stubGlobal("indexedDB", undefined)
-   * try {
-   *   const refusal = await saveFile(file)(scope).pipe(Effect.flip, Effect.runPromise)
-   *   refusal._tag // => "FileNotKept"
-   *   await file.text() // => "SKU,Quantity"
-   * } finally {
-   *   vi.unstubAllGlobals()
-   * }
+   * onTestFinished(() => vi.unstubAllGlobals())
+   * const refusal = await saveFile(file)(scope).pipe(Effect.flip, Effect.runPromise)
+   * refusal._tag // => "FileNotKept"
+   * await file.text() // => "SKU,Quantity"
    * ```
    */
   (file: File): (scope: ProgressScope) => Effect.Effect<void, FileNotKept>
@@ -170,18 +167,15 @@ export const saveFile: {
    * ```ts
    * import { saveFile } from "@inventory/review/SavedProgress/SavedFile.browser"
    * import * as Effect from "effect/Effect"
-   * import { vi } from "vitest"
+   * import { onTestFinished, vi } from "vitest"
    *
    * const scope = { organizationId: "prairie", memberId: "dana", screen: "import" }
    * const file = new File(["SKU,Quantity"], "items.csv")
    *
    * vi.stubGlobal("indexedDB", undefined)
-   * try {
-   *   const refusal = await saveFile(scope, file).pipe(Effect.flip, Effect.runPromise)
-   *   refusal._tag // => "FileNotKept"
-   * } finally {
-   *   vi.unstubAllGlobals()
-   * }
+   * onTestFinished(() => vi.unstubAllGlobals())
+   * const refusal = await saveFile(scope, file).pipe(Effect.flip, Effect.runPromise)
+   * refusal._tag // => "FileNotKept"
    * ```
    */
   (scope: ProgressScope, file: File): Effect.Effect<void, FileNotKept>

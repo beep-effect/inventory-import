@@ -48,7 +48,7 @@ export const navigate: {
    *
    * ```ts
    * import { navigate } from "@inventory/ui/Route.browser"
-   * import { vi } from "vitest"
+   * import { onTestFinished, vi } from "vitest"
    * import { addressNow } from "@inventory/ui/Route.browser"
    *
    * const address = new URL("https://example.test/start")
@@ -59,13 +59,10 @@ export const navigate: {
    * }
    *
    * vi.stubGlobal("window", { location: address, history })
-   * try {
-   *   navigate({ replace: true })("/items?page=2")
-   *   addressNow() // => "/items?page=2"
-   *   writes // => ["replace"]
-   * } finally {
-   *   vi.unstubAllGlobals()
-   * }
+   * onTestFinished(() => vi.unstubAllGlobals())
+   * navigate({ replace: true })("/items?page=2")
+   * addressNow() // => "/items?page=2"
+   * writes // => ["replace"]
    * ```
    */
   (options: { readonly replace: boolean }): (to: string) => void
@@ -76,7 +73,7 @@ export const navigate: {
    *
    * ```ts
    * import { navigate } from "@inventory/ui/Route.browser"
-   * import { vi } from "vitest"
+   * import { onTestFinished, vi } from "vitest"
    * import { addressNow } from "@inventory/ui/Route.browser"
    *
    * const address = new URL("https://example.test/start")
@@ -87,14 +84,11 @@ export const navigate: {
    * }
    *
    * vi.stubGlobal("window", { location: address, history })
-   * try {
-   *   navigate("/items", { replace: false })
-   *   navigate("/items", { replace: false })
-   *   addressNow() // => "/items"
-   *   writes // => ["push"]
-   * } finally {
-   *   vi.unstubAllGlobals()
-   * }
+   * onTestFinished(() => vi.unstubAllGlobals())
+   * navigate("/items", { replace: false })
+   * navigate("/items", { replace: false })
+   * addressNow() // => "/items"
+   * writes // => ["push"]
    * ```
    */
   (to: string, options: { readonly replace: boolean }): void

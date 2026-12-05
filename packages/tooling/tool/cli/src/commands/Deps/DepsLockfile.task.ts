@@ -205,9 +205,11 @@ export const fileTargets: {
    *
    * ```ts
    * import { fileTargets } from "./DepsLockfile.task.ts"
-   * import { posix } from "node:path"
+   * import * as A from "effect/Array"
    *
-   * const local = fileTargets("app", posix.join)
+   * const join = (...parts: string[]) => A.join(parts, "/")
+   *
+   * const local = fileTargets("app", join)
    * local({ core: "workspace:*", tool: "latest" }) // => []
    * ```
    */
@@ -222,9 +224,11 @@ export const fileTargets: {
    *
    * ```ts
    * import { fileTargets } from "./DepsLockfile.task.ts"
-   * import { posix } from "node:path"
+   * import * as A from "effect/Array"
    *
-   * fileTargets({ local: "file:lib.tgz", other: "2.0.0" }, "app", posix.join) // => ["app/lib.tgz"]
+   * const join = (...parts: string[]) => A.join(parts, "/")
+   *
+   * fileTargets({ local: "file:lib.tgz", other: "2.0.0" }, "app", join) // => ["app/lib.tgz"]
    * ```
    */
   (

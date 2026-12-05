@@ -55,7 +55,7 @@ export const pushHookOutput: {
    * import * as O from "effect/Option"
    * import { CheckedOut } from "./CheckedOut.service.ts"
    *
-   * const checkout = CheckedOut.of({ branchIn: () => Effect.succeed(O.some("feature")) })
+   * const checkout = CheckedOut.of({ branchIn: Effect.fn("Example.branchIn")(() => Effect.succeedSome("feature")) })
    *
    * const result = await pushHookOutput(O.none())("{}").pipe(Effect.provideService(CheckedOut, checkout), Effect.runPromise)
    * O.isNone(result) // => true
@@ -73,7 +73,7 @@ export const pushHookOutput: {
    * import * as O from "effect/Option"
    * import { CheckedOut } from "./CheckedOut.service.ts"
    *
-   * const checkout = CheckedOut.of({ branchIn: () => Effect.succeed(O.some("feature")) })
+   * const checkout = CheckedOut.of({ branchIn: Effect.fn("Example.branchIn")(() => Effect.succeedSome("feature")) })
    *
    * const result = await pushHookOutput('{"tool_name":"Bash","session_id":"example","cwd":"/work","tool_input":{"command":"git status"}}', O.none()).pipe(Effect.provideService(CheckedOut, checkout), Effect.runPromise)
    * O.isNone(result) // => true

@@ -355,6 +355,7 @@ export const vendorSync: {
    * **Example** (Reporting a missing revision in an upstream checkout)
    *
    * ```ts
+   * import * as Str from "effect/String"
    * import { vendorSync } from "./VendorSync.task.ts"
    * import * as Effect from "effect/Effect"
    * import { Repo } from "../../Repo.service.ts"
@@ -365,7 +366,7 @@ export const vendorSync: {
    *   const repo = yield* Repo
    *   yield* repo.run("git", ["init", "-q", repo.root])
    *   const failure = yield* Effect.flip(vendorSync(O.some("missing-revision"))(repo.root))
-   *   return failure.message.includes("git rev-parse missing-revision failed")
+   *   return Str.includes(failure.message, "git rev-parse missing-revision failed")
    * })
    * const result = await Effect.runPromise(inTree({}, task))
    * result // => true
@@ -378,6 +379,7 @@ export const vendorSync: {
    * **Example** (Reporting an absent upstream checkout)
    *
    * ```ts
+   * import * as Str from "effect/String"
    * import { vendorSync } from "./VendorSync.task.ts"
    * import * as Effect from "effect/Effect"
    * import { Repo } from "../../Repo.service.ts"
@@ -388,7 +390,7 @@ export const vendorSync: {
    *   const repo = yield* Repo
    *   const from = repo.join(repo.root, "absent")
    *   const failure = yield* Effect.flip(vendorSync(from, O.none()))
-   *   return failure.message.includes("git rev-parse HEAD failed")
+   *   return Str.includes(failure.message, "git rev-parse HEAD failed")
    * })
    * const result = await Effect.runPromise(inTree({}, task))
    * result // => true
