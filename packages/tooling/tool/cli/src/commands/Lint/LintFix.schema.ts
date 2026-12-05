@@ -1,6 +1,7 @@
 /**
  * What `lint:fix` runs, as a pure plan: the oxlint fixes the lint and the root's two import laws apply, then oxfmt, over
- * the changed files or, with `--full`, every file git knows. It is beep-effect's `lint:fix` (`biome check --write` on
+ * the changed files or, with `--full`, every file git knows. The imports law's repair runs before the plan, in the same
+ * process (`LintFix.task.ts`). It is beep-effect's `lint:fix` (`biome check --write` on
  * the changed files) for this repository's oxlint and oxfmt.
  *
  * @packageDocumentation
@@ -9,6 +10,8 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -42,18 +45,51 @@ export declare namespace LintFixStep {
 }
 
 /**
+ * Which files lint:fix was given
+ *
+ * **Details**
+ *
+ * `changed`: the files changed since `HEAD` and the untracked ones; `every`: every file git knows (`--full`); `staged`:
+ * the wholly staged files, for the pre-commit hook (`--staged`).
+ *
+ * @category models
+ */
+// literal-case: the scope a run names, printed in its first sentence
+export const LintFixScope = LiteralKit(["changed", "every", "staged"]).pipe(
+  $I.annotate("LintFixScope", { description: "Which files lint:fix was given" })
+)
+
+export type LintFixScope = typeof LintFixScope.Type
+
+export declare namespace LintFixScope {
+  /**
+   * `LintFixScope` encodes as `"changed"`, `"every"` or `"staged"`.
+   *
+   * @category models
+   */
+  export type Encoded = "changed" | "every" | "staged"
+}
+
+/** What the first sentence calls a scope. */
+const scopeWords = LintFixScope.match({
+  changed: () => "the files changed since HEAD, untracked ones included",
+  every: () => "every file git knows",
+  staged: () => "the wholly staged files"
+})
+
+/**
  * The files lint:fix is given
  *
  * **Details**
  *
- * The files to fix, from the repository's root, and whether they are every file or only the changed ones.
+ * The files to fix, from the repository's root, and which files they are.
  *
  * @category models
  */
 export class LintFixInput extends S.Opaque<LintFixInput, { readonly brand: unique symbol }>()(
   S.Struct({
     files: S.Array(S.String).pipe(S.annotateKey({ description: "Paths from the repository's root" })),
-    full: S.Boolean.pipe(S.annotateKey({ description: "Every file git knows, not only the changed ones" }))
+    scope: LintFixScope.pipe(S.annotateKey({ description: "Which files they are" }))
   }).pipe($I.annotate("LintFixInput", { description: "The files lint:fix is given" }))
 ) {}
 export declare namespace LintFixInput {
@@ -64,7 +100,7 @@ export declare namespace LintFixInput {
    */
   export interface Encoded {
     readonly files: ReadonlyArray<string>
-    readonly full: boolean
+    readonly scope: LintFixScope.Encoded
   }
 }
 
@@ -142,8 +178,6 @@ export const lintFixPlan = (input: LintFixInput): LintFixPlan => {
   const count = (n: number) => `${n} file${n === 1 ? "" : "s"}`
   return LintFixPlan.make({
     steps: [...oxlint, ...oxfmt],
-    sentence: `lint:fix: ${input.full ? "every file git knows" : "the files changed since HEAD, untracked ones included"}: ${count(
-      files.length
-    )}, ${linted.length} of them linted.`
+    sentence: `lint:fix: ${scopeWords(input.scope)}: ${count(files.length)}, ${linted.length} of them linted.`
   })
 }
