@@ -2,9 +2,9 @@
 type: Exploration
 title: Data table
 description: A data table derived from the model, to replace the one in the UI package; how a table's columns, cell values, faceted filters, sorting, aggregation and grouping are matched from @alchemy.run/domain blocks through a port of OSDK's core, and which React primitives draw them.
-status: active
-stage: shape
-next: "the brief matches (Benjamin, 2026-12-05), with placement, editing, names and the day brand answered; the first goal is seeded from it once main is green and new pull requests are allowed again."
+status: graduated
+stage: graduated
+next: "the goal data-table is seeded, not yet started; its first step is the schemas package, once Benjamin names the two packages."
 ---
 
 # Data table
@@ -137,6 +137,11 @@ and [the operations a column inherits](decisions/2026-12-05-a-column-inherits-it
   trimmed only where its column says. Nothing edits on a phone's card, and Items keeps its edit icon and form. The
   editors are the DataGrid's, carried over and corrected; the experiment's rows live in one store that only the
   write service changes.
+
+## Goal
+
+Graduated on 2026-12-05 to [data-table](../../goals/data-table/SPEC.md), from [the brief](BRIEF.md). The
+second goal of its Map, `data-table-items`, is seeded when that one is done and move 4 of alchemy-domain opens.
 
 ## Open questions
 
