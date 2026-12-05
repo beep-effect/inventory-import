@@ -124,9 +124,10 @@ const byLine: Order.Order<number> = Order.Number
  * **Example** (Finding a constructor that disables checks)
  *
  * ```ts
+ * import { foundIn } from "./budget.ts"
  * import { readUnchecked } from "./uncheckedCode.ts"
  *
- * readUnchecked({ file: "src/a.ts", source: "X.make(v, { disableChecks: true })" }).found // => [1]
+ * foundIn(readUnchecked({ file: "src/a.ts", source: "X.make(v, { disableChecks: true })" })) // => [1]
  * ```
  *
  * @category converting

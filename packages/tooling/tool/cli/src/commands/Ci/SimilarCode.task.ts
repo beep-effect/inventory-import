@@ -1,12 +1,13 @@
 /**
- * The pull request's similar-code gate: a discovery of fallow's similar functions counts only when it is complete, and
- * then every candidate it lists has a recorded verdict in the committed verdicts file.
+ * The pull request's similar-code gate: every candidate a discovery of fallow's similar functions lists has a recorded
+ * verdict in the committed verdicts file. A discovery fallow left partial is said as a warning, with what stopped it:
+ * fallow fixes its run limits, so a partial run fails nothing by itself.
  *
  * **Details**
  *
  * fallow's own `similar-code review` joins the discovery's candidates with the verdicts; this step reads both of its
- * documents and says, in words, what is open: the phases a partial discovery did not finish, or each candidate with no
- * verdict, its two functions and its score, and how to record one.
+ * documents and says, in words, what is open: each candidate with no
+ * verdict, its two functions and its score, and how to record one; and the phases a partial discovery did not finish.
  *
  * @packageDocumentation
  */
@@ -252,13 +253,17 @@ export declare namespace SimilarCodeFinding {
 export const similarCodeSentence: (finding: SimilarCodeFinding) => Line = SimilarCodeFinding.match({
   Reviewed: ({ count, discoveries }) =>
     out(
-      `similar-code OK  each of the ${count} candidates of ${discoveries} complete discoveries has a verdict in ${verdictsFile}`
+      `similar-code OK  each of the ${count} candidates of ${discoveries} discoveries has a verdict in ${verdictsFile}`
     ),
+  // A partial discovery warns and does not fail: fallow fixes its run limits (time, comparisons, extraction), and no
+  // flag, setting or variable raises them, so a pull request is held to a verdict for every candidate it found.
   Partial: ({ file }) =>
-    err(`similar-code FAIL  ${file} is a partial discovery, so its candidates are not all there are; what stopped it:`),
+    out(
+      `similar-code WARN  ${file} is a partial discovery: fallow stopped at limits it fixes, so other candidates may exist beyond them; what stopped it:`
+    ),
   Phase: ({ phase, status, done, why }) =>
-    err(`  phase ${phase} ${status} (${done})${Str.isEmpty(why) ? "" : `: ${why}`}`),
-  Skipped: ({ phase, reason, count }) => err(`  ${count} skipped in ${phase}: ${reason}`),
+    out(`  phase ${phase} ${status} (${done})${Str.isEmpty(why) ? "" : `: ${why}`}`),
+  Skipped: ({ phase, reason, count }) => out(`  ${count} skipped in ${phase}: ${reason}`),
   Unreviewed: ({ count, candidates }) =>
     err(
       `similar-code FAIL  ${count} candidates have no verdict in ${verdictsFile}. Inspect each (bunx fallow similar-code inspect <id> --candidates ${candidates}); consolidate a real duplicate into one implementation, or add {"candidate_id", "review_key", "candidate_worthy", "behaviorally_equivalent", "refactor_safe", "outcome", "rationale"} for it to "verdicts":`
@@ -364,8 +369,9 @@ export const answerFindings = (input: {
   })
 
 /**
- * What the discoveries say together: every finding that fails, discovery by discovery; or, when none fails, one line
- * counting the candidates of every discovery, each with its verdict.
+ * What the discoveries say together: the warnings of every partial discovery first, then every finding that fails,
+ * discovery by discovery; or, when none fails, one line counting the candidates of every discovery, each with its
+ * verdict.
  *
  * @category combinators
  */
@@ -373,10 +379,13 @@ export const joinedFindings = (
   discoveries: ReadonlyArray<ReadonlyArray<SimilarCodeFinding>>
 ): ReadonlyArray<SimilarCodeFinding> => {
   const all = A.flatten(discoveries)
-  const failing = A.filter(all, (finding) => finding._tag !== "Reviewed")
-  if (A.isReadonlyArrayNonEmpty(failing)) return failing
-  const count = A.reduce(all, 0, (sum, finding) => (finding._tag === "Reviewed" ? sum + finding.count : sum))
-  return [SimilarCodeFinding.cases.Reviewed.make({ count, discoveries: discoveries.length })]
+  const warned = A.filter(all, SimilarCodeFinding.isAnyOf(["Partial", "Phase", "Skipped"]))
+  const failing = A.filter(all, SimilarCodeFinding.isAnyOf(["Unreviewed", "Open", "ReviewFailed"]))
+  if (A.isReadonlyArrayNonEmpty(failing)) return A.appendAll(warned, failing)
+  const count = A.reduce(all, 0, (sum, finding) =>
+    SimilarCodeFinding.guards.Reviewed(finding) ? sum + finding.count : sum
+  )
+  return A.append(warned, SimilarCodeFinding.cases.Reviewed.make({ count, discoveries: discoveries.length }))
 }
 
 /**
@@ -442,7 +451,7 @@ const discoveryFindings = Effect.fn("Ci.similarCodeDiscovery")(function* (
     file
   })
   const partial = partialFindings({ discovery, file })
-  if (A.some(listed, (finding) => finding._tag !== "Reviewed")) return [...partial, ...listed]
+  if (!A.every(listed, SimilarCodeFinding.guards.Reviewed)) return [...partial, ...listed]
   const required = yield* repo.run("bunx", review({ file, verdicts: own, required: true }))
   return [...partial, ...(required.code === 0 ? listed : answerFindings({ answer: required, file }))]
 })

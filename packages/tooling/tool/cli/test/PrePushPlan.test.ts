@@ -211,23 +211,6 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     { name: "Fallow test functions", args: beep("ci", "fallow-tests", "fallow-results.json") },
     { name: "Fallow security candidates (advisory findings)", args: beep("ci", "security", "0123abc") },
     {
-      name: "Fallow similar code",
-      args: [
-        "x",
-        "--no-install",
-        "fallow",
-        "similar-code",
-        "--changed-since",
-        "0123abc",
-        "--format",
-        "json",
-        "--quiet",
-        "--output-file",
-        "similar-code.json"
-      ]
-    },
-    { name: "Fallow similar code review", args: beep("ci", "similar-code", "similar-code.json") },
-    {
       name: "Preview production bundle",
       args: turbo(["build", "--filter=@inventory/app", "--concurrency=2", "--summarize"])
     },
@@ -982,8 +965,6 @@ describe("the push's widths on this host's budget", () => {
         ["Fallow audit", "no turbo", "no turbo"],
         ["Fallow test functions", "no turbo", "no turbo"],
         ["Fallow security candidates (advisory findings)", "no turbo", "no turbo"],
-        ["Fallow similar code", "no turbo", "no turbo"],
-        ["Fallow similar code review", "no turbo", "no turbo"],
         ["Preview production bundle", "2x4", "2x2"],
         ["Preview Wrangler bundle dry run", "no turbo", "no turbo"]
       ])

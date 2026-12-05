@@ -66,9 +66,10 @@ const byLine: Order.Order<number> = Order.Number
  * **Example** (Locating a failure converted into a defect)
  *
  * ```ts
+ * import { foundIn } from "./budget.ts"
  * import { readOrDie } from "./orDieCode.ts"
  *
- * readOrDie({ file: "src/a.ts", source: "export const a = b.pipe(Effect.orDie)" }).found // => [1]
+ * foundIn(readOrDie({ file: "src/a.ts", source: "export const a = b.pipe(Effect.orDie)" })) // => [1]
  * ```
  *
  * @category converting

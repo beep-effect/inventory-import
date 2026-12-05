@@ -16,9 +16,9 @@ The Fallow pull-request audit fails newly introduced functions above 7 cyclomati
 The limit applies to each function, including individual tagged-union handlers. A clone group the pull request
 introduces fails the same audit, and `bun run beep laws clones` (part of `bun run check` and of CI's laws) fails on any
 clone group `fallow dupes` finds in the repository: consolidate it, or, where a trace shows the copies must stay apart,
-give it a reasoned `duplicates.ignore` entry in `.fallowrc.jsonc`. The pull request's similar-code job fails on a
-partial discovery and on any candidate with no verdict in `.fallow/similar-code-verdicts.json`
-(`bun run beep ci similar-code`). CRAP scores remain review findings. The
+give it a reasoned `duplicates.ignore` entry in `.fallowrc.jsonc`. The pull request's similar-code job fails on any
+candidate with no verdict in `.fallow/similar-code-verdicts.json` (`bun run beep ci similar-code`); a discovery fallow
+left partial at its fixed run limits is reported as a warning. CRAP scores remain review findings. The
 [Fallow goal](../goals/fallow-burndown/SPEC.md) records the thresholds and exceptions.
 
 ## What the type-check enforces

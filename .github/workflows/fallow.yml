@@ -10,8 +10,8 @@ name: Fallow
 # mutation testing samples the two domain packages (decision 5; `beep-cli mutants` stays the gate) and similar-code
 # discovery runs over the repository (decision 6). Both keep their JSON as an artifact and never fail. On a pull
 # request, similar-code discovery is a gate (decision 2026-12-05-fallow-gate-clones-and-similar-code): the job
-# `similar-code-review` fails on a partial discovery and on any candidate of a changed function with no verdict in
-# .fallow/similar-code-verdicts.json. The fallow version is the one the root's catalog pins, for the Action and for
+# `similar-code-review` fails on any candidate of a changed function with no verdict in
+# .fallow/similar-code-verdicts.json, and warns of a discovery fallow left partial at its fixed limits. The fallow version is the one the root's catalog pins, for the Action and for
 # `bunx` alike. Telemetry is off everywhere.
 on:
   pull_request:
@@ -106,8 +106,8 @@ jobs:
         run: bun run beep ci security "$BASE" "$PR"
 
   # Similar functions on the pull request (decision 2026-12-05-fallow-gate-clones-and-similar-code): every candidate
-  # of a pair with a function the pull request changed must have a verdict in .fallow/similar-code-verdicts.json, and
-  # the discovery must be complete, or the job fails. `--changed-since` keeps every pair with one function in a
+  # of a pair with a function the pull request changed must have a verdict in .fallow/similar-code-verdicts.json, or
+  # the job fails; a discovery fallow left partial at the run limits it fixes is a warning. `--changed-since` keeps every pair with one function in a
   # changed file, the other anywhere, so a new function like an old one is reported; the nightly job scans the whole.
   similar-code-review:
     name: Fallow similar code review
@@ -167,8 +167,8 @@ jobs:
         with:
           path: ~/.cache/fallow/similar-code/vectors
           key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha }}
-      # Fails on a partial discovery, naming what stopped it, and on each candidate with no verdict, naming its two
-      # functions and how to record one.
+      # Fails on each candidate with no verdict, naming its two functions and how to record one; warns of a partial
+      # discovery, naming what stopped it.
       - name: Every candidate has a verdict
         if: ${{ steps.profile.outputs.run != 'false' }}
         run: bun run beep ci similar-code "$RUNNER_TEMP/similar-code.json"

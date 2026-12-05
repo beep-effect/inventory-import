@@ -392,24 +392,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
           ]
         },
         { name: "Fallow test functions", args: beep("ci", "fallow-tests", "fallow-results.json") },
-        { name: "Fallow security candidates (advisory findings)", args: beep("ci", "security", base) },
-        {
-          name: "Fallow similar code",
-          args: [
-            "x",
-            "--no-install",
-            "fallow",
-            "similar-code",
-            "--changed-since",
-            base,
-            "--format",
-            "json",
-            "--quiet",
-            "--output-file",
-            "similar-code.json"
-          ]
-        },
-        { name: "Fallow similar code review", args: beep("ci", "similar-code", "similar-code.json") }
+        { name: "Fallow security candidates (advisory findings)", args: beep("ci", "security", base) }
       ]
     ],
     [
@@ -443,6 +426,10 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   yield* Console.log("HOSTED ONLY: Not held reads the live labels of the pull request or merge queue entry")
   if (selected.slow.run) yield* Console.log("HOSTED ONLY: live Have I Been Pwned request in test:live")
   if (selected.fallow.run) yield* Console.log("HOSTED ONLY: Fallow annotations and PR comments")
+  // A discovery runs the local model over every function it has no cached vector for, up to fallow's fixed bound of
+  // fifteen minutes, and needs the model installed: the pull request's job runs it, and before a push
+  // `bun run beep ci similar-code <discovery.json>` checks a discovery made by hand.
+  if (selected.fallow.run) yield* Console.log("HOSTED ONLY: Fallow similar-code discovery and its verdict review")
   if (selected.preview.run)
     yield* Console.log(
       "HOSTED ONLY: Actions email masking, Cloudflare credentials, state-backed Alchemy plan, database guard, deployment and preview access"

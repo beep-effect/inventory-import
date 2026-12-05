@@ -69,7 +69,7 @@ describe("ci similar-code", () => {
     expect(partialFindings({ discovery: complete, file: "shard-1.json" })).toEqual([])
   })
 
-  it("names each phase a partial discovery did not finish and the work it skipped", () => {
+  it("warns, without failing, of each phase a partial discovery did not finish and the work it skipped", () => {
     const partial = discovery({
       status: "partial",
       phases: [
@@ -81,17 +81,39 @@ describe("ci similar-code", () => {
     })
     expect(printed(render(similarCodeSentence)(partialFindings({ discovery: partial, file: "shard-1.json" })))).toEqual(
       [
-        "err: similar-code FAIL  shard-1.json is a partial discovery, so its candidates are not all there are; what stopped it:",
-        "err:   phase comparison partial (500 of 900): max_comparisons reached",
-        "err:   phase enrichment skipped (0)",
-        "err:   400 skipped in comparison: comparison-limit"
+        "out: similar-code WARN  shard-1.json is a partial discovery: fallow stopped at limits it fixes, so other candidates may exist beyond them; what stopped it:",
+        "out:   phase comparison partial (500 of 900): max_comparisons reached",
+        "out:   phase enrichment skipped (0)",
+        "out:   400 skipped in comparison: comparison-limit"
       ]
     )
   })
 
+  it("passes a partial discovery whose every candidate has a verdict, its warning before the count", () => {
+    const partial = discovery({
+      status: "partial",
+      phases: [{ phase: "comparison", status: "partial", processed: 500, total: null, reason: "limit" }],
+      skips: []
+    })
+    const report = render(similarCodeSentence)(
+      joinedFindings([
+        [
+          ...partialFindings({ discovery: partial, file: "a.json" }),
+          ...answerFindings({ answer: { code: 0, stdout: reviewed("candidate-id"), stderr: "" }, file: "a.json" })
+        ]
+      ])
+    )
+    expect(report.failed).toBe(false)
+    expect(printed(report)).toEqual([
+      "out: similar-code WARN  a.json is a partial discovery: fallow stopped at limits it fixes, so other candidates may exist beyond them; what stopped it:",
+      "out:   phase comparison partial (500): limit",
+      "out: similar-code OK  each of the 1 candidates of 1 discoveries has a verdict in .fallow/similar-code-verdicts.json"
+    ])
+  })
+
   it("passes when a verdict matched every candidate", () => {
     expect(findings({ code: 0, stdout: reviewed("review-key"), stderr: "" })).toEqual([
-      "out: similar-code OK  each of the 1 candidates of 1 complete discoveries has a verdict in .fallow/similar-code-verdicts.json"
+      "out: similar-code OK  each of the 1 candidates of 1 discoveries has a verdict in .fallow/similar-code-verdicts.json"
     ])
   })
 
@@ -123,7 +145,7 @@ describe("ci similar-code", () => {
       )
     )
     expect(together).toEqual([
-      "out: similar-code OK  each of the 2 candidates of 2 complete discoveries has a verdict in .fallow/similar-code-verdicts.json"
+      "out: similar-code OK  each of the 2 candidates of 2 discoveries has a verdict in .fallow/similar-code-verdicts.json"
     ])
     const open = joinedFindings([
       shard({ match: "candidate-id", file: "a.json" }),

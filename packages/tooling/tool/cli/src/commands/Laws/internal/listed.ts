@@ -554,13 +554,14 @@ export interface Answered<Finding> {
  * **Example** (Heading a place that breaks the rule)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import { ListedFinding, answeredFindings } from "./listed.ts"
  *
  * const found = answeredFindings(
  *   { problems: [ListedFinding.cases.At.make({ place: "a.ts:3" })], clean: ListedFinding.cases.Clean.make({}) },
  *   ListedFinding
  * )
- * found.map((finding) => finding._tag) // => ["Broken", "At"]
+ * A.map(found, (finding) => finding._tag) // => ["Broken", "At"]
  * ```
  *
  * @category combinators
