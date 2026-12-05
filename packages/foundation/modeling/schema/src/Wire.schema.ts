@@ -269,8 +269,9 @@ export const emptyWhenLeftOut: {
    * import { emptyWhenLeftOut } from "@beep/schema/Wire"
    * import * as A from "effect/Array"
    * import * as S from "effect/Schema"
+   * const Names = S.Array(S.String)
    * const Flags = S.Struct({
-   *   accepted: S.String.pipe(S.Array, emptyWhenLeftOut({ empty: [], isEmpty: A.isReadonlyArrayEmpty }))
+   *   accepted: emptyWhenLeftOut(Names, { empty: [], isEmpty: A.isReadonlyArrayEmpty })
    * })
    * const decoded = await Effect.runPromise(S.decodeEffect(Flags)({}))
    * decoded.accepted // => []

@@ -43,6 +43,7 @@ const enrollmentRefused = () =>
 const address = S.String.pipe(S.decode(SchemaTransformation.toLowerCase()))
 const requestedAddress = S.decodeUnknownOption(S.Struct({ email: S.RedactedFromValue(address) }))
 const memberAddress = S.decodeUnknownOption(address)
+// literal-case: Better Auth's email OTP type, which it sends and reads as written
 const signInCodeRequest = S.decodeUnknownOption(S.Struct({ type: S.Literal("sign-in") }))
 
 const enrollmentCookie = (ctx: GenericEndpointContext) =>

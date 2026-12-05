@@ -732,7 +732,7 @@ const exactLibrary = (pkg: PackageRead): boolean =>
 
 /**
  * The files that may forward another module whole, with why: the restore rehearsal's source overlay forwards every
- * export of the operator-supplied Worker artifact, whose names it cannot know (Benjamin, 2026-12-05).
+ * export of the operator-supplied Worker artifact, whose names it cannot know.
  */
 const barrelExceptions: Readonly<Record<string, string>> = {
   "apps/model/src/internal/rehearsalSource.ts":
