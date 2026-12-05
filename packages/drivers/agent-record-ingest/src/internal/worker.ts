@@ -22,6 +22,7 @@ import { IngestApi } from "@beep/agent-record-model/IngestApi"
 import type { IngestBindings } from "./bucket.ts"
 import { bucketLayer } from "./bucket.ts"
 import { eraseHandlers } from "./erase.ts"
+import { loopHandlers } from "./loop.ts"
 import type { QuietBindings } from "./quietBucket.ts"
 import { quietBucketLayer } from "./quietBucket.ts"
 import { QuietWatch } from "./quietWatch.ts"
@@ -71,6 +72,7 @@ const app = (env: IngestBindings) =>
       Layer.provide(eraseHandlers(env)),
       Layer.provide(rebuildHandlers(env)),
       Layer.provide(witnessHandlers(env)),
+      Layer.provide(loopHandlers(env)),
       Layer.provide(bucketLayer(env)),
       Layer.provide(HttpServer.layerServices)
     ),

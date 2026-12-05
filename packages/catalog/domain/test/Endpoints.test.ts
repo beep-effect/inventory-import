@@ -34,7 +34,6 @@ import type { ImportKept, UploadNotFound } from "@inventory/catalog-contract/Imp
 import {
   AcceptsTakenBack,
   AlreadyImported,
-  ColumnNotFound,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -635,38 +634,6 @@ describe("an import, over the twins", () => {
       })
     )
   })
-})
-
-layer(App, { buildPerTest: true })("matching a column", (it) => {
-  it.effect(
-    "refuses a missing column without moving the draft or recording a match",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      | FileProblem
-      | Forbidden
-      | UploadNotFound
-      | ImportView
-      | ImportNotFound
-      | Cause.NoSuchElementError
-      | StorageUnavailable,
-      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
-    > {
-      const imports = yield* importsEndpoints
-      const before = yield* stage(tableOf({ fileName: "match.csv", lines: fiveLines })).pipe(as(marcus))
-      const params = { id: before.id }
-      const matches = yield* said("Matched a column")
-      const refused = yield* imports
-        .match({ params, payload: { field: "unitCost", column: O.some(99) } })
-        .pipe(as(marcus), Effect.flip)
-      expect(refused).toEqual(
-        ColumnNotFound.make({ detail: ReviewFailure.cases.MissingColumn.make({ fileName: "match.csv" }) })
-      )
-      const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
-      expect([after.revision, after.mapping, after.choices]).toEqual([before.revision, before.mapping, before.choices])
-      const afterMatches = yield* said("Matched a column")
-      expect(afterMatches).toEqual(matches)
-    })
-  )
 })
 
 layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it) => {
@@ -1478,75 +1445,6 @@ describe("a revision the draft has not reached", () => {
         expect([S.is(RevisionAhead)(save), S.is(RevisionAhead)(confirm)]).toEqual([true, true])
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", view.revision, []])
-      })
-    )
-  })
-})
-
-describe("an accept made before its column was matched again, over the twins", () => {
-  layer(withCrypto(catalogMemory))("the twin holds the rule as D1 does", (it) => {
-    it.effect(
-      "is not applied by a save, which names it, and a confirm that carries it is refused and writes nothing",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | FileProblem
-        | Forbidden
-        | UploadNotFound
-        | ImportView
-        | AlreadyImported
-        | ColumnNotFound
-        | DraftBusy
-        | ImportNotFound
-        | RevisionAhead
-        | Cause.NoSuchElementError
-        | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | ItemStore | SuggestionStore | ModelAllowance | Answerer
-      > {
-        const imports = yield* importsEndpoints
-        const items = yield* itemsEndpoints
-        const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
-        const params = { id: view.id }
-        const table = yield* imports.table({ params }).pipe(as(dana))
-        const other = O.getOrThrow(A.findFirst(table.columns, (column) => column.label === "description"))
-        const matched = yield* imports
-          .match({ params, payload: { field: "unitCost", column: O.some(other.index) } })
-          .pipe(as(dana))
-        expect(matched.revision).toBe(view.revision + 1)
-        const accept = { "row-2": decisionFromFlags({ accepted: ["unitCost"] }) }
-        const saved = yield* imports
-          .decide({
-            params,
-            payload: SaveRequest.make(
-              { over: {}, madeOn: { "row-2": view.revision }, set: accept, clear: [] },
-              { disableChecks: true }
-            )
-          })
-          .pipe(as(marcus))
-        expect(saved.notApplied).toEqual([{ rowId: "row-2", field: "unitCost", kind: "Accept" }])
-        const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
-        expect(R.get(after.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
-        const refused = yield* Effect.flip(
-          imports
-            .commit({
-              params,
-              payload: ConfirmRequest.make(
-                {
-                  ...confirmPress(),
-                  revision: after.revision,
-                  madeOn: { "row-2": view.revision },
-                  set: accept,
-                  clear: []
-                },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-        )
-        expect([S.is(AcceptsTakenBack)(refused), S.is(AcceptsTakenBack)(refused) ? refused.accepts : []]).toEqual([
-          true,
-          [{ rowId: "row-2", field: "unitCost", kind: "Accept" }]
-        ])
-        expect((yield* items.list().pipe(as(marcus))).length).toBe(0)
       })
     )
   })

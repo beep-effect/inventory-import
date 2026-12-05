@@ -57,6 +57,7 @@ export interface IngestBindings {
   readonly ERASE_PERSON?: string
   readonly ERASE_MACHINE?: string
   readonly AGENT_RECORD_REBUILD?: string
+  readonly AGENT_LOOP?: string
   readonly AGENT_RECORD_ADMIN: string
 }
 

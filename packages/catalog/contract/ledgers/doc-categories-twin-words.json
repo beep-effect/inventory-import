@@ -14,7 +14,7 @@
   "packages/catalog/contract/src/Catalog.contract.ts": 5,
   "packages/catalog/contract/src/Import/Decision.payload.ts": 2,
   "packages/catalog/contract/src/Import/Import.read.ts": 4,
-  "packages/catalog/contract/src/Import/Import.rejection.ts": 25,
+  "packages/catalog/contract/src/Import/Import.rejection.ts": 22,
   "packages/catalog/contract/src/Import/Press.payload.ts": 7,
   "packages/catalog/contract/src/Import/values/Change.value.ts": 4,
   "packages/catalog/contract/src/Import/values/ChangeRecord.value.ts": 1,
