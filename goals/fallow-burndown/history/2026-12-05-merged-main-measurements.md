@@ -22,10 +22,20 @@ The full function output includes both first-party helpers under `apps/inventory
 
 Of the 483 over-limit functions, 460 exceed 7 cyclomatic, 267 exceed 10 cognitive, and 244 exceed both.
 The 158 dead-code findings comprise one file, six exports, 134 namespace members named `Encoded`,
-one component prop, 13 duplicate export names and three duplicate export aliases. Those counts include candidates
-that require a consumer trace and a check against the schema companion convention. The totals span all intervening
+one component prop, 13 duplicate export names and three duplicate export aliases. The totals span all intervening
 changes to main and the correction to the build-helper scan scope.
 [Opening measurements and scope](2026-12-04-baseline.md)
+
+## Retained schema companions
+
+All 134 namespace findings have an exported class or schema value, a corresponding exported namespace,
+and an `Encoded` declaration at Fallow's reported location on `f5b83a78f`. They span 86 files.
+The 130 file, parent and member combinations from the earlier trace are all present. The four additional
+members are `Leftovers.Encoded`, `SweepReport.Encoded`, `LeaseHome.Encoded` and `HeldLease.Encoded`.
+Each has its own exported `S.Opaque` class and encoded interface in the pre-push lease module.
+Rule R5 requires that interface for each class. Retain all 134, with each symbol and line recorded
+in the workspace artifact above. The CLI's generated encoded type checks use the `encoded:write` task.
+[Earlier per-symbol report](https://github.com/beep-effect/inventory-import/actions/runs/47504147634/artifacts/15926710901) · [Four schema declarations](https://github.com/beep-effect/inventory-import/blob/f5b83a78fa7b498027cb9bca30177b0690ca9101/packages/tooling/tool/cli/src/commands/Ci/PrePushLeases.schema.ts#L433-L574) · [Schema contract](../../../docs/standards/schema-first.md)
 
 ## Coverage on the merged revision
 
