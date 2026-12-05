@@ -13,6 +13,8 @@ answer: "Move to @inventory/patches"
 decides: goals/check-footprint#6
 supersedes:
   - "explorations/ideal-architecture/decisions/2026-12-03-the-laws-turbo-tasks-move-to-the-tooling-package#patches:installed among the tasks in the tooling package"
+governs:
+  - packages/tooling/tool/cli/test/TurboCache.test.ts
 ---
 
 Raised by [goals/check-footprint](../../../goals/check-footprint/PLAN.md), step 6, when the lane counted what every
