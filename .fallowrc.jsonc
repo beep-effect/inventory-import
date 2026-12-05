@@ -142,6 +142,8 @@
       "packages/foundation/testing/test-throw/tsconfig.json",
       "packages/foundation/testing/test-throw/tsconfig.test.json",
       "packages/foundation/typing/unsafe-assert/tsconfig.json",
+      "packages/foundation/ui-system/data-table/tsconfig.json",
+      "packages/foundation/ui-system/data-table/tsconfig.test.json",
       "packages/foundation/ui-system/form/tsconfig.json",
       "packages/foundation/ui-system/form/tsconfig.test.json",
       "packages/infra/tsconfig.json",

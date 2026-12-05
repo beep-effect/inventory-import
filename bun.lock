@@ -783,6 +783,28 @@
       "name": "@beep/unsafe-assert",
       "version": "0.0.0",
     },
+    "packages/foundation/ui-system/data-table": {
+      "name": "@inventory/data-table",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "oxlint": "catalog:",
+        "tsrs": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "catalog:",
+      },
+      "peerDependencies": {
+        "react": "catalog:",
+        "react-dom": "catalog:",
+      },
+    },
     "packages/foundation/ui-system/form": {
       "name": "@inventory/form",
       "version": "0.0.0",
@@ -1655,6 +1677,8 @@
     "@inventory/catalog-web": ["@inventory/catalog-web@workspace:packages/catalog/web"],
 
     "@inventory/client": ["@inventory/client@workspace:packages/client"],
+
+    "@inventory/data-table": ["@inventory/data-table@workspace:packages/foundation/ui-system/data-table"],
 
     "@inventory/docs": ["@inventory/docs@workspace:apps/docs"],
 

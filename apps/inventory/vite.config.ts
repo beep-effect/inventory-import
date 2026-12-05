@@ -105,7 +105,8 @@ const screenPackages = {
   "@inventory/form": fileURLToPath(new URL("../../packages/foundation/ui-system/form", import.meta.url)),
   "@inventory/review": fileURLToPath(new URL("../../packages/review", import.meta.url)),
   "@inventory/access-web": fileURLToPath(new URL("../../packages/access/web", import.meta.url)),
-  "@inventory/catalog-web": fileURLToPath(new URL("../../packages/catalog/web", import.meta.url))
+  "@inventory/catalog-web": fileURLToPath(new URL("../../packages/catalog/web", import.meta.url)),
+  "@inventory/data-table": fileURLToPath(new URL("../../packages/foundation/ui-system/data-table", import.meta.url))
 }
 // The data grid's page, which App.component.tsx shows only in a development build (`import.meta.env.DEV`). The walk reads
 // imports as text and cannot see that condition, so the page is named: no production screen draws the grid, and
