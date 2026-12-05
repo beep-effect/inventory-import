@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as Headers from "effect/http/Headers"
 import * as SqlClient from "effect/sql/SqlClient"
 
@@ -131,12 +132,13 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       const removed = yield* people.remove(
         RemovePersonWrite.make({
           member: MemberId.make("mem_dana_northline"),
-          audit: Activity.make({
-            ...audit(firstId),
-            organizationId: northline,
-            actorId: MemberId.make("mem_elena"),
-            actorName: "Elena Sokolova"
-          })
+          audit: Activity.make(
+            Struct.assign(audit(firstId), {
+              organizationId: northline,
+              actorId: MemberId.make("mem_elena"),
+              actorName: "Elena Sokolova"
+            })
+          )
         })
       )
       expect(removed).toEqual(RemoveWrite.cases.Removed.make({}))
@@ -148,7 +150,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       })
       const stale = yield* directory.actorFor(selected)
       assertNone(stale)
-      const fallback = yield* directory.actorFor(SignedInUser.make({ ...selected, active: O.none() }))
+      const fallback = yield* directory.actorFor(SignedInUser.make(Struct.assign(selected, { active: O.none() })))
       assertSome(fallback, prairieDana)
     })
   )
@@ -190,7 +192,10 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       const linked = yield* directory.byId(dana)
       assertSome(linked, prairieDana)
       const unlinked = yield* directory.byId(unlinkedId)
-      assertSome(unlinked, Member.make({ ...prairieDana, id: unlinkedId, name: "Unlinked member", role: "viewer" }))
+      assertSome(
+        unlinked,
+        Member.make(Struct.assign(prairieDana, { id: unlinkedId, name: "Unlinked member", role: "viewer" } as const))
+      )
     })
   )
 
@@ -256,10 +261,11 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       const winner = danaWon ? dana : marcus
       assertSome(
         A.findFirst(members, (member) => member.memberId === winner),
-        Person.make({
-          ...(danaWon ? seededDana : seededMarcus),
-          role: "editor"
-        })
+        Person.make(
+          Struct.assign(danaWon ? seededDana : seededMarcus, {
+            role: "editor"
+          } as const)
+        )
       )
       const countAfter = yield* activity.count(prairie)
       expect(countAfter).toBe(countBefore + 1)
@@ -299,7 +305,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
-      const marcusAdmin = Person.make({ ...seededMarcus, role: "admin" })
+      const marcusAdmin = Person.make(Struct.assign(seededMarcus, { role: "admin" } as const))
       const promoted = yield* people.setRole(
         SetRoleWrite.make({
           member: marcus,
@@ -464,7 +470,9 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       const second = yield* people.setRole(
         everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(4), editor: lineId(5), admin: lineId(6) } })
       )
-      const viewer = RoleWrite.cases.Changed.make({ person: Person.make({ ...seededMarcus, role: "viewer" }) })
+      const viewer = RoleWrite.cases.Changed.make({
+        person: Person.make(Struct.assign(seededMarcus, { role: "viewer" } as const))
+      })
       expect([first, second]).toEqual([viewer, viewer])
       const countAfter = yield* activity.count(prairie)
       expect(countAfter).toBe(countBefore + 1)
@@ -504,7 +512,7 @@ layer(HeaderSessions.pipe(Layer.provide(MemberDirectoryD1), Layer.provide(databa
         expect(omitted.member).toEqual(prairieDana)
         const known = yield* sessions.verdictOf(Headers.set(Headers.empty, actingAsHeader, marcus))
         expect(known.member).toEqual(
-          Member.make({ ...prairieDana, id: marcus, name: seededMarcus.name, role: seededMarcus.role })
+          Member.make(Struct.assign(prairieDana, { id: marcus, name: seededMarcus.name, role: seededMarcus.role }))
         )
         for (const value of ["!", MemberId.make("mem_unknown")]) {
           const rejected = yield* sessions

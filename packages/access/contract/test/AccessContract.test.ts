@@ -19,6 +19,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { vi } from "vitest"
@@ -274,7 +275,7 @@ describe("the session cases", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const offer = { password: "x", accounts: [] } satisfies TestAccountsOffer.Encoded
       const state = SignedOut.make({
-        features: SignInFeatures.make({ ...features, testAccounts: TestAccountsOffer.makeOption(offer) })
+        features: SignInFeatures.make(Struct.assign(features, { testAccounts: TestAccountsOffer.makeOption(offer) }))
       })
       const wire = {
         status: "SignedOut",
@@ -290,11 +291,11 @@ describe("the sign-up offer", () => {
   const decoding = new TestSchema.Asserts(SignInFeatures).decoding()
 
   it.effect("defaults to closed when an older response omits signUp", () =>
-    decoding.succeedEffect(featuresWire, SignInFeatures.make({ ...features, signUp: "Closed" }))
+    decoding.succeedEffect(featuresWire, SignInFeatures.make(Struct.assign(features, { signUp: "Closed" } as const)))
   )
 
   it.effect.each(["Open", "Invited"] satisfies ReadonlyArray<SignUpOffer>)("keeps an explicit %s offer", (signUp) =>
-    decoding.succeedEffect({ ...featuresWire, signUp }, SignInFeatures.make({ ...features, signUp }))
+    decoding.succeedEffect({ ...featuresWire, signUp }, SignInFeatures.make(Struct.assign(features, { signUp })))
   )
 })
 
@@ -454,7 +455,7 @@ describe("local test account limits", () => {
     memberships: [membership]
   })
   const offer = { password: "x", accounts: [account] }
-  const accountWire = { ...account, email: "dana@example.test" }
+  const accountWire = Struct.assign(account, { email: "dana@example.test" })
   const offerWire = { ...offer, accounts: [accountWire] }
   const offers = new TestSchema.Asserts(TestAccountsOffer).decoding()
   const accounts = new TestSchema.Asserts(TestAccount).decoding()
@@ -464,7 +465,7 @@ describe("local test account limits", () => {
     session.succeedEffect(
       { status: "SignedOut", features: { ...featuresWire, testAccounts: offerWire } },
       SignedOut.make({
-        features: SignInFeatures.make({ ...features, testAccounts: TestAccountsOffer.makeOption(offer) })
+        features: SignInFeatures.make(Struct.assign(features, { testAccounts: TestAccountsOffer.makeOption(offer) }))
       })
     )
   )
@@ -498,7 +499,7 @@ describe("local test account limits", () => {
   )
 
   it.effect("accepts 20 memberships", () => {
-    const input = { ...account, memberships: A.replicate(membership, 20) }
+    const input = Struct.assign(account, { memberships: A.replicate(membership, 20) })
     return accounts.succeedEffect({ ...input, email: accountWire.email }, TestAccount.make(input))
   })
 

@@ -8,6 +8,7 @@ import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -70,7 +71,7 @@ function AvailableAccounts({ accounts, current }: Atom.Success<typeof browserAcc
     return (
       <SignIn
         features={O.map(features, (site) =>
-          SignInFeatures.make({ ...site, signUp: SignUpOffer.Enum.Closed, testAccounts: O.none() })
+          SignInFeatures.make(Struct.assign(site, { signUp: SignUpOffer.Enum.Closed, testAccounts: O.none() }))
         )}
       />
     )

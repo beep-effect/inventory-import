@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as Struct from "effect/Struct"
 
 import {
   DefinedRoleRefused,
@@ -163,7 +164,9 @@ export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($
       }
 
       const note = (line: Activity) =>
-        Ref.update(memberships, (state) => AccessMemoryState.make({ ...state, lines: A.append(state.lines, line) }))
+        Ref.update(memberships, (state) =>
+          AccessMemoryState.make(Struct.assign(state, { lines: A.append(state.lines, line) }))
+        )
 
       const listTeams: GroupStoreShape["listTeams"] = (organization) =>
         Effect.map(Ref.get(teams), (rows) => A.map(A.filter(rows, inOrganization(organization)), teamOf))
