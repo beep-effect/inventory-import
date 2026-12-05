@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Entry } from "../../Repo.service.ts"
@@ -36,7 +37,10 @@ export const checkRuns = Effect.fn("Check.runs")(function* (): Effect.fn.Return<
 
 // Logs may include both ANSI colour and turbo's package prefix. Retain the whole diagnostic sentence.
 /** A line number as a log writes it, when an integer holds it: `Number` alone would pass 9007199254740993 on. */
-const lineNumber = S.decodeUnknownOption(S.FiniteFromString.pipe(S.decodeTo(S.Int)))
+const LogLineNumber = S.FiniteFromString.pipe(
+  S.decodeTo(S.Int),
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
 
 const clean = (text: string) =>
   Str.trim(Str.replace(/^[@\w/-]+:[a-z][\w:-]*: /i, "")(Str.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "")(text)))
@@ -152,7 +156,7 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
             )
           ),
           // A run of digits past a safe integer is no line any editor opens: the diagnostic keeps its file and text.
-          line: O.flatMap(line, lineNumber),
+          line: O.flatMap(line, LogLineNumber.decodeUnknownOption),
           text
         })
       })

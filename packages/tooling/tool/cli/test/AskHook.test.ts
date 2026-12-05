@@ -9,13 +9,14 @@ import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { askRefusal } from "../src/commands/Hook/AskHook.rules.ts"
 
 /** A PreToolUse payload for one question with these option labels. */
 const payload = (...labels: ReadonlyArray<string>): string =>
-  S.encodeUnknownResult(S.fromJsonString(S.Unknown))({
+  UnknownValue.FromJson.encodeUnknownResult({
     tool_name: "AskUserQuestion",
     tool_input: {
       questions: [

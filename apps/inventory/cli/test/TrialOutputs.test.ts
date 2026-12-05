@@ -7,7 +7,9 @@
 import { expect, it } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
+
+import { JsonValue } from "@beep/schema/Wire"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { trialOutputLines } from "../src/commands/Auth/AuthTrialOutputs.command.ts"
@@ -25,12 +27,11 @@ const input = {
   authRosterId: "roster-id"
 }
 const invalid = CommandFailed.make({ message: "The Alchemy outputs do not identify the expected workers.dev trial." })
-const json = S.encodeEffect(S.fromJsonString(S.Json))
 
 it.effect(
   "carries only the trial identifiers and binds the second apply to its widget",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed | S.SchemaError> {
-    const first = yield* json({ ...input, unrelated: "private-extra" })
+    const first = yield* JsonValue.FromJson.encodeEffect({ ...input, unrelated: "private-extra" })
     const lines = yield* trialOutputLines({ json: first, widget: false })
     expect(lines).toEqual([
       `AUTH_INTEGRATION_SITE_WORKER=${site}`,
@@ -42,7 +43,7 @@ it.effect(
       "AUTH_INTEGRATION_HYPERDRIVE_ID=hyperdrive-id",
       "AUTH_INTEGRATION_ROSTER_ID=roster-id"
     ])
-    const second = yield* json({ ...input, authTurnstileSiteKey: "widget-key" })
+    const second = yield* JsonValue.FromJson.encodeEffect({ ...input, authTurnstileSiteKey: "widget-key" })
     const widget = yield* trialOutputLines({ json: second, widget: true })
     expect(widget).toContain("AUTH_INTEGRATION_TURNSTILE_SITE_KEY=widget-key")
     const missing = yield* trialOutputLines({ json: first, widget: true }).pipe(Effect.result)
@@ -59,7 +60,7 @@ it.effect(
       { authParentBranchId: input.authBranchId },
       { authRosterId: "fixture\nEXTRA=value" }
     ]) {
-      const value = yield* json({ ...input, ...change })
+      const value = yield* JsonValue.FromJson.encodeEffect({ ...input, ...change })
       const refused = yield* trialOutputLines({ json: value, widget: false }).pipe(Effect.result)
       assertFailure(refused, invalid)
     }

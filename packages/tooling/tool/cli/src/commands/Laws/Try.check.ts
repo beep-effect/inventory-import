@@ -33,7 +33,8 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
-import type { Line } from "../../Report.schema.ts"
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
@@ -78,7 +79,28 @@ export const TryFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("TryFinding", {
     description: "No `try` statement is written, or a refusal and each place one is, or why that could not be told"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    trySentence: schema.match({
+      Clean: () => out(`try:check OK  no try statement is written (${notRead})`),
+      Refused: () => err(`try:check FAIL  a try statement is written. Write what each line says instead (${notRead}):`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ form, inExample, place }) =>
+        err(
+          inExample
+            ? `${place}  a try statement ${TryForm.formWords(form)} in a doc comment's example: show ${insteadOf(form)}`
+            : `${place}  a try statement ${TryForm.formWords(form)}: write ${insteadOf(form)}`
+        ),
+      Silenced: ({ directive, place }) =>
+        err(`${place}  a comment that turns a rule against try off (${directive}): no comment does. Remove it`),
+      Unread: ({ place, why }) => err(`${place}  ${why}`)
+    })
+  }))
 )
 
 export type TryFinding = typeof TryFinding.Type
@@ -241,32 +263,6 @@ const insteadOf: (form: TryForm) => string = TryForm.match({
   Catch: () => forCatch,
   Finally: () => forFinally,
   Both: () => `${forCatch}; ${forFinally}`
-})
-
-const formWords: (form: TryForm) => string = TryForm.match({
-  Catch: () => "with a catch",
-  Finally: () => "with a finally",
-  Both: () => "with a catch and a finally"
-})
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const trySentence: (finding: TryFinding) => Line = TryFinding.match({
-  Clean: () => out(`try:check OK  no try statement is written (${notRead})`),
-  Refused: () => err(`try:check FAIL  a try statement is written. Write what each line says instead (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ form, inExample, place }) =>
-    err(
-      inExample
-        ? `${place}  a try statement ${formWords(form)} in a doc comment's example: show ${insteadOf(form)}`
-        : `${place}  a try statement ${formWords(form)}: write ${insteadOf(form)}`
-    ),
-  Silenced: ({ directive, place }) =>
-    err(`${place}  a comment that turns a rule against try off (${directive}): no comment does. Remove it`),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
 })
 
 /**

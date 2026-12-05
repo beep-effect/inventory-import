@@ -1,4 +1,3 @@
-/** The model adapter's configured console when the SDK invokes its diagnostic callback. */
 import { expect, layer } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -12,6 +11,8 @@ import { vi } from "vitest"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+/** The model adapter's configured console when the SDK invokes its diagnostic callback. */
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { ModelLogging } from "../src/Telemetry.layer.ts"
 import { modelAuth } from "./support/modelAuth.ts"
@@ -47,7 +48,7 @@ layer(loggingOn("Warn"), { buildPerTest: true })("model sign-in with warnings en
       const lines = yield* TestConsole.logLines
       expect(lines).toHaveLength(1)
       const line = yield* S.decodeUnknownEffect(S.String)(lines[0])
-      const diagnostic = yield* S.decodeEffect(S.fromJsonString(S.Unknown))(line)
+      const diagnostic = yield* UnknownValue.FromJson.decodeEffect(line)
       expect(diagnostic).toMatchObject({ level: "WARN", message: "Better Auth reported a diagnostic" })
       expect(line).not.toContain("synthetic SDK text")
       expect(line).not.toContain("private@example.test")

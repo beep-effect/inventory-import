@@ -7,7 +7,6 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -29,7 +28,7 @@ import { checkReplay } from "./CheckReplay.command.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
 import type { RootRun } from "./CheckTier.schema.ts"
-import { CheckTier, proofsTasks, rootRunTasks } from "./CheckTier.schema.ts"
+import { CheckTier, RootRun as RootRunSchema, proofsTasks } from "./CheckTier.schema.ts"
 
 /**
  * Run a command as a tracked check, retaining its exit status even if its summary cannot be read.
@@ -162,7 +161,7 @@ export const checkProfileCommand = Command.make(
     base: Argument.String("base").pipe(Argument.withDescription("The commit the change is counted from"))
   },
   ({ job, base }) =>
-    S.decodeUnknownEffect(ProfileJob)(job).pipe(
+    ProfileJob.decodeUnknownEffect(job).pipe(
       Effect.mapError(() =>
         RepoError.make({
           path: job,
@@ -321,7 +320,7 @@ const rootRunArgs = {
 const rootRunOf =
   (run: RootRun) =>
   ({ args }: { readonly args: ReadonlyArray<string> }) =>
-    checkRun(["turbo", "run", ...rootRunTasks(run), ...args]).pipe(
+    checkRun(["turbo", "run", ...RootRunSchema.rootRunTasks(run), ...args]).pipe(
       recordedAs(startOf({ subject: RunSubject.cases.Root.make({ run }), args }))
     )
 

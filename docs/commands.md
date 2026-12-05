@@ -138,6 +138,7 @@ ledger rises once for a new rule").
 | `reporting:check` | Every error class with a 4xx httpApiStatus declares [ErrorReporter.severity]: Warn for 409 and 429, Info else |
 | `runs:check` | No Effect.runFork, runPromise or runSync on the default runtime in browser code: the page's runtime runs it |
 | `schema-messages:check` | Schema annotations describe values and a catalog words their issues |
+| `schema-operations:check` | Use named schemas' own codecs, guards, equivalences and canonical presets |
 | `schema-types:check` | Every exported schema exports its types under its own name, and no code writes typeof X.Type |
 | `scopes:check` | No scope opened by hand without the guard that closes it on every exit |
 | `scratch-lint:check` | Lint the scratchpad with the repository's browser and atom rules |
@@ -433,6 +434,7 @@ The repository's rules over its own source
 | `bun run beep laws reporting` | Every error class with a 4xx httpApiStatus declares [ErrorReporter.severity]: Warn for 409 and 429, Info else |
 | `bun run beep laws runs` | No Effect.runFork, runPromise or runSync on the default runtime in browser code: the page's runtime runs it |
 | `bun run beep laws schema-messages` | Schema annotations describe values and a catalog words their issues |
+| `bun run beep laws schema-operations` | Use named schemas' own codecs, guards, equivalences and canonical presets |
 | `bun run beep laws schema-types` | Every exported schema exports its types under its own name, and no code writes typeof X.Type |
 | `bun run beep laws scopes` | No scope opened by hand without the guard that closes it on every exit |
 | `bun run beep laws screens` | Every package with screens is in both lists the stylesheet is built from |

@@ -21,7 +21,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { ProcessIdentity, ProcessSignal, ProcessState, StopSignal } from "../src/commands/Check/ProcessTable.schema.ts"
 import { GuardEnd, GuardOrder, guardWordsOf } from "../src/commands/Guard/RunGuard.schema.ts"
-import { SupervisorOrder, WorkStatus, workExitStatus } from "../src/commands/Guard/Supervisor.schema.ts"
+import { SupervisorOrder, WorkStatus } from "../src/commands/Guard/Supervisor.schema.ts"
 
 /** A pid, as the kernel hands them out. */
 const Pid = S.Int.check(S.isBetween({ minimum: 1, maximum: 4194304 }))
@@ -54,7 +54,7 @@ describe("the guard's schemas", () => {
   )
 
   it("admits only grace periods that round trip through JSON milliseconds", () => {
-    const valid = S.is(SupervisorOrder.fields.grace)
+    const valid = SupervisorOrder.Grace.is
     assertFalse(valid(Duration.infinity))
     Duration.nanos(1n).pipe(valid, assertFalse)
     assertTrue(valid(Duration.zero))
@@ -68,11 +68,11 @@ describe("the guard's schemas", () => {
   it.effect(
     "reads the actual work's exit code or signal from the private pipe",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const code = yield* S.decodeEffect(WorkStatus)("23")
-      const signal = yield* S.decodeEffect(WorkStatus)('"SIGINT"')
+      const code = yield* WorkStatus.decodeEffect("23")
+      const signal = yield* WorkStatus.decodeEffect('"SIGINT"')
       const { Exited, Signaled } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
-      deepStrictEqual(workExitStatus(code), Exited({ code: ChildProcessSpawner.ExitCode(23) }))
-      deepStrictEqual(workExitStatus(signal), Signaled({ signal: "SIGINT" }))
+      deepStrictEqual(WorkStatus.exitStatus(code), Exited({ code: ChildProcessSpawner.ExitCode(23) }))
+      deepStrictEqual(WorkStatus.exitStatus(signal), Signaled({ signal: "SIGINT" }))
     })
   )
 })

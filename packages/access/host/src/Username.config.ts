@@ -26,16 +26,15 @@ import { UserId } from "@inventory/kernel/Ids"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 
-const decodeSubject = S.decodeEffect(UserId)
 const failed = () =>
   APIError.from("SERVICE_UNAVAILABLE", {
     code: "USERNAME_SERVICE_UNAVAILABLE",
     message: "Could not reach the username service."
   })
 const refused = (error: unknown) => {
-  if (S.is(UsernameTaken)(error))
+  if (UsernameTaken.is(error))
     return APIError.from("CONFLICT", { code: "USERNAME_UNAVAILABLE", message: "That username is unavailable." })
-  if (S.is(UsernameChanged)(error))
+  if (UsernameChanged.is(error))
     return APIError.from("PRECONDITION_FAILED", {
       code: "USERNAME_CHANGED",
       message: "Your username has changed. Open the setting again."
@@ -50,7 +49,7 @@ const usernameLookup =
       const [condition] = query.where
       if (query.model !== "user" || query.where.length !== 1 || condition?.field !== "username")
         return yield* Effect.fail(failed())
-      const canonical = yield* S.decodeUnknownEffect(TypedUsername)(condition.value).pipe(Effect.mapError(failed))
+      const canonical = yield* TypedUsername.decodeUnknownEffect(condition.value).pipe(Effect.mapError(failed))
       const registry = yield* client
       const id = yield* registry
         .UsernameOwner({ username: canonical })
@@ -74,7 +73,7 @@ export const memberUsernames = (client: UsernameClient): AuthPluginDeclaration =
   const current = Effect.fn("Username.current")(function* (
     subject: string
   ): Effect.fn.Return<{ readonly username: TypedUsername | null }, APIError, Scope.Scope> {
-    const userId = yield* decodeSubject(subject).pipe(Effect.mapError(failed))
+    const userId = yield* UserId.decodeEffect(subject).pipe(Effect.mapError(failed))
     const registry = yield* client
     const username = yield* registry.CurrentUsername({ userId }).pipe(Effect.mapError(failed))
     return { username }
@@ -84,7 +83,7 @@ export const memberUsernames = (client: UsernameClient): AuthPluginDeclaration =
     readonly username: TypedUsername
     readonly previous: O.Option<TypedUsername>
   }): Effect.fn.Return<{ readonly status: true }, APIError, Scope.Scope> {
-    const userId = yield* decodeSubject(input.subject).pipe(Effect.mapError(failed))
+    const userId = yield* UserId.decodeEffect(input.subject).pipe(Effect.mapError(failed))
     const registry = yield* client
     const replacement = input.username
     yield* O.match(input.previous, {

@@ -101,7 +101,7 @@ const countsOf = Effect.fn("test.countsOf")(function* (
   const member = yield* models.catalogMember
   return yield* member
     .ImportResultCounts({ importId: input.importId }, { headers: { [actingAsHeader]: input.memberId }, atLeast: [] })
-    .pipe(Effect.catchIf((error) => !S.is(ImportNotFound)(error), Effect.die))
+    .pipe(Effect.catchIf((error) => !ImportNotFound.is(error), Effect.die))
 })
 
 /** Wait until `ImportBatches` has written the confirm's counts, and answer them. */
@@ -131,7 +131,7 @@ const rowsOf = Effect.fn("test.rowsOf")(function* (
       { importId: input.importId },
       { headers: { [actingAsHeader]: input.memberId }, atLeast: [], take: 500 }
     )
-    .pipe(Effect.catchIf((error) => !S.is(ImportNotFound)(error), Effect.die))
+    .pipe(Effect.catchIf((error) => !ImportNotFound.is(error), Effect.die))
 })
 
 layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {

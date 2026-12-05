@@ -84,7 +84,8 @@ const columnsOf = (rows: ReadonlyArray<ItemRow>): Array<ColumnDef<DataTableFeatu
     meta: { label: labels.unitCost }
   }),
   col.accessor((row): unknown => row.quantityOnHand, { id: "quantityOnHand", meta: { label: labels.quantityOnHand } }),
-  col.accessor((row): unknown => (O.isSome(row.reorderPoint) ? row.reorderPoint.value : undefined), {
+  // No menu here reads the reorder point: the column holds it as stored.
+  col.accessor((row): unknown => row.reorderPoint, {
     id: "reorderPoint",
     meta: { label: labels.reorderPoint }
   }),
@@ -100,7 +101,7 @@ const columnsOf = (rows: ReadonlyArray<ItemRow>): Array<ColumnDef<DataTableFeatu
   }),
   col.accessor((row): unknown => A.join(row.tags, ", "), { id: "tags", meta: { label: labels.tags } }),
   col.accessor(
-    (row): unknown => (O.isSome(row.firstReceivedOn) ? DateTime.toEpochMillis(row.firstReceivedOn.value) : undefined),
+    (row): unknown => O.match(row.firstReceivedOn, { onNone: () => undefined, onSome: DateTime.toEpochMillis }),
     {
       id: "firstReceivedOn",
       meta: { label: labels.firstReceivedOn }

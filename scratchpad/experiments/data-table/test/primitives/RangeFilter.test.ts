@@ -11,7 +11,8 @@ import {
   facetedRange,
   getRangeFilterBounds,
   getRangeStep,
-  getValidRangeFilterBounds
+  getValidRangeFilterBounds,
+  unbounded
 } from "../../primitives/RangeFilter.rules.ts"
 
 describe("the slider's rules", () => {
@@ -21,11 +22,11 @@ describe("the slider's rules", () => {
     ])
   })
 
-  it("spans the column's values, one value to the next whole number, and nothing without values", () => {
+  it("spans the column's values, one value to the next whole number, and 0 to 100 without values", () => {
     expect([facetedRange(O.some([0, 4869])), facetedRange(O.some([7, 7])), facetedRange(O.none())]).toEqual([
-      O.some([0, 4869]),
-      O.some([7, 8]),
-      O.none()
+      [0, 4869],
+      [7, 8],
+      [0, 100]
     ])
   })
 
@@ -33,8 +34,8 @@ describe("the slider's rules", () => {
     expect([
       getRangeFilterBounds(["10", "500"], { bounds: [0, 4869] }),
       getRangeFilterBounds(["-5", "9000"], { bounds: [0, 4869] }),
-      getRangeFilterBounds(["600", "10"], {}),
-      getRangeFilterBounds(["", "x"], {})
+      getRangeFilterBounds(["600", "10"], unbounded),
+      getRangeFilterBounds(["", "x"], unbounded)
     ]).toEqual([
       [10, 500],
       [0, 4869],
@@ -48,8 +49,8 @@ describe("the slider's rules", () => {
       getValidRangeFilterBounds(["10", "500"], { bounds: [0, 4869] }),
       getValidRangeFilterBounds(["600", "10"], { bounds: [0, 4869] }),
       getValidRangeFilterBounds(["10", "9000"], { bounds: [0, 4869] }),
-      getValidRangeFilterBounds(["1e", ""], {}),
-      getValidRangeFilterBounds(["", "7"], {})
+      getValidRangeFilterBounds(["1e", ""], unbounded),
+      getValidRangeFilterBounds(["", "7"], unbounded)
     ]).toEqual([O.some([10, 500]), O.none(), O.none(), O.none(), O.some([undefined, 7])])
   })
 })

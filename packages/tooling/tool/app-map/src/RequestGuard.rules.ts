@@ -9,10 +9,11 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { GraphQLSchema } from "graphql"
+
+import { JsonValue } from "@beep/schema/Wire"
 
 import { judgeGraphql } from "./Graphql.rules.ts"
 import { Decision, judgeRule, pass, refuse } from "./Guard.rules.ts"
@@ -20,9 +21,8 @@ import type { GuardRequest } from "./Guard.schema.ts"
 import type { RecordList } from "./Target.schema.ts"
 import { Target } from "./Target.schema.ts"
 
-const json = S.decodeOption(S.fromJsonString(S.Json))
 const readJson = (body: string): unknown => {
-  const decoded = json(body)
+  const decoded = JsonValue.FromJson.decodeOption(body)
   return O.isSome(decoded) ? decoded.value : undefined
 }
 

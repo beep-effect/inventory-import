@@ -11,6 +11,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -307,7 +308,13 @@ export class StrictCeiling extends S.Class<StrictCeiling, { readonly brand: uniq
     ceiling: S.Int.pipe(S.annotateKey({ description: "The recorded count: it only ever falls" }))
   },
   { description: "The recorded count of style findings in a package's own code" }
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(StrictCeiling).pipe(
+    withStatics((codec) => ({
+      encodeResult: S.encodeResult(codec)
+    }))
+  )
+}
 
 export declare namespace StrictCeiling {
   /**

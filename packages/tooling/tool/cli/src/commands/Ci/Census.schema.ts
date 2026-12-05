@@ -16,6 +16,7 @@ import * as Duration from "effect/Duration"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -182,7 +183,13 @@ export class RunsPage extends S.Opaque<RunsPage, { readonly brand: unique symbol
     ),
     workflow_runs: S.Array(WorkflowRun).pipe(S.annotateKey({ description: "The runs on this page" }))
   }).pipe($I.annotate("RunsPage", { description: "A page of the run listing" }))
-) {}
+) {
+  static readonly Collection = S.Array(RunsPage).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
+    }))
+  )
+}
 
 export declare namespace RunsPage {
   /**
@@ -205,7 +212,13 @@ export class JobsPage extends S.Opaque<JobsPage, { readonly brand: unique symbol
   S.Struct({
     jobs: S.Array(WorkflowJob).pipe(S.annotateKey({ description: "The jobs on this page" }))
   }).pipe($I.annotate("JobsPage", { description: "A page of a run's jobs" }))
-) {}
+) {
+  static readonly Collection = S.Array(JobsPage).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
+    }))
+  )
+}
 
 export declare namespace JobsPage {
   /**
@@ -485,7 +498,14 @@ export class Census extends S.Opaque<Census, { readonly brand: unique symbol }>(
     answers: S.Array(AnswerTally).pipe(S.annotateKey({ description: "Each event's required names" })),
     jobs: S.Array(JobTally).pipe(S.annotateKey({ description: "Each event's jobs" }))
   }).pipe($I.annotate("Census", { description: "A census of CI runs" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(Census).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace Census {
   /**

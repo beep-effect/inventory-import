@@ -28,7 +28,6 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ts } from "ts-morph"
@@ -176,8 +175,6 @@ const emptyBlock: Pick<DocApi.Encoded, "description" | "examples" | "tags" | "se
   see: [],
   links: []
 }
-
-const isCategory = S.is(DocCategory)
 
 const rangeOf = (node: ts.Node): DocRange.Encoded => [node.getStart(), node.getEnd()]
 
@@ -609,7 +606,7 @@ const recordOf =
       form: O.getOrNull(input.facets.form),
       category: O.match(input.facets.role, {
         onSome: (role) => ({ role, from: "Generated" as const }),
-        onNone: () => (written !== null && isCategory(written) ? { role: written, from: "Written" as const } : null)
+        onNone: () => (written !== null && DocCategory.is(written) ? { role: written, from: "Written" as const } : null)
       }),
       overloads: input.facets.overloads,
       twins: [],

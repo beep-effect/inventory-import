@@ -36,13 +36,13 @@ Source: `packages/foundation/modeling/schema/src/{SchemaUtils,LiteralKit,MappedL
 |--------|----------------------|-------|-----------|
 | in-body `static readonly is = S.is(Self)` | a class body static on an `S.Opaque` or `S.Class` schema (a piped annotation drops statics) | a free-floating guard next to the class | `Md.model.ts` (`Heading.is`) |
 | in-body `static readonly largest = (picture: Picture) => ...` | a class body static taking the instance; uses only the model file's existing imports (EF-35c) | a free `largestOf(picture)` beside the class | `TSMorph.model.ts` (`withStatics` on a `S.toTaggedUnion` const) |
-| `S.is` / `S.decodeUnknownOption` / `S.toEquivalence` | upstream free functions over the schema | a hand-written guard, decoder or `===` comparison | call at the use site; Effect caches parsers per AST |
-| `SchemaUtils.withStatics` | `dual` `(self, (schema) => methods) => self & methods` | ad-hoc `Object.assign(schema, {...})` + domain helpers lost on `.annotate`; never for codecs (`SFV4-codec-static`) | `SchemaUtils/withStatics.ts` |
+| `S.is` / `S.decodeUnknownOption` / `S.toEquivalence` | upstream free functions over the schema | a hand-written guard, decoder or `===` comparison | bind the operation on its owner, then call the member |
+| `SchemaUtils.withStatics` | `dual` `(self, (schema) => methods) => self & methods` | ad-hoc companion objects and local decoder aliases | `SchemaUtils/withStatics.ts` |
 | `SchemaUtils.withLiteralKitStatics` | `(literalKit) => (self) => self & kitHelpers` | LiteralKit helpers lost by a derivation such as `S.brand`; annotations already preserve them | `SchemaUtils/withLiteralKitStatics.ts` |
 
-> Codec statics (`withCodecStatics`, codec facades attached with `withStatics`) were
-> retired under the Upstream-First Foundation/Modeling decision: a decode/guard wall
-> collapses into `S.*` calls at the use site, not into schema statics.
+> Attach each used codec under its Effect name. Read `Row.decodeUnknownOption`
+> at the call site. See [SF-8](../../../../docs/standards/schema-first.md#sf-8-call-pure-data-operations-on-the-owning-schema)
+> for named wire views, equality and canonical presets.
 
 ### Literal domains — collapse repeated variant families
 
@@ -129,10 +129,10 @@ export class Heading extends S.Opaque<Heading, { readonly brand: unique symbol }
 // Md.h1…h6 stay as thin builders that construct Heading with a level.
 ```
 
-**2. Decode/guard header wall → upstream calls at the use site.**
+**2. Decode/guard header wall → members on the schema.**
 ```ts
 // before: const isBlock = S.is(Block); const decodeBlock = S.decodeUnknownOption(Block); // ×N at file top, used once each
-// after: call sites read S.is(Block)(x) / S.decodeUnknownOption(Block)(raw); the parser is cached per AST.
+// after: call sites read Block.is(x) and Block.decodeUnknownOption(raw).
 ```
 
 **3. `*Defaults` spreads → schema-field defaults.** ~30 construction sites collapse.

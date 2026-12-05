@@ -13,7 +13,7 @@ import * as ReactDOMClient from "react-dom/client"
 import { ThemeProvider } from "@inventory/ui/Theme.component"
 import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
-import { DataTableScreen } from "./DataTable.screen.tsx"
+import { DataTableScreen } from "./DataTableScreen.screen.tsx"
 
 import "./screen.css"
 

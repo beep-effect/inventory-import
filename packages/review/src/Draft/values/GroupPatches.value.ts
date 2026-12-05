@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { Patch } from "./Patch.value.ts"
 
@@ -20,7 +22,11 @@ export const GroupPatches = Patch.pipe(
   S.fromJsonString,
   $I.annotate("GroupPatches", {
     description: "A group act's patches as one text: its distinct patches, in the order of its parts."
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 
 export type GroupPatches = typeof GroupPatches.Type

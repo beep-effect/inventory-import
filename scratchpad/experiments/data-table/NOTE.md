@@ -1224,7 +1224,7 @@ The tab keeps saying in its note above the table that it is a held list, not the
   arrows move over every line. A key that lands on a line not drawn sets the stop; the window keeps that line, and
   the grid focuses it after the next draw and scrolls it clear of the heading and the totals. The focused line stays
   drawn while the region is scrolled away from it, so focus is never lost to a scroll.
-- The screen draws each line's element once a screen draw (`drawnLines` in `DataTable.screen.tsx`), so a scroll
+- The screen draws each line's element once a screen draw (`drawnLines` in `DataTableScreen.screen.tsx`), so a scroll
   draws only the lines new to the window. Before that cache a fast scroll dropped frames (long tasks to 145 ms).
 - The totals and groups are worked out again only when what they are asked changes (`summaryOf` in
   `DataTable.atoms.ts` compares the request by its schema): moving, pinning, sizing a column or opening a group no
@@ -1343,14 +1343,14 @@ Benjamin's fifteen answers on moving, pinning, sizing, the keys and long lists, 
 | --- | --- | --- |
 | A long list is windowed by a rule of our own, not `@tanstack/react-virtual` | `rowWindow` | `table/RowWindow.rules.ts` |
 | A plain table with the arrow keys, no `role="grid"` | the `Table` | `primitives/DataTable.component.tsx` |
-| A card's heading stays the name; its lines follow the table's order | `titleAt`, the card builder | `table/TitleColumn.rules.ts`, `DataTable.screen.tsx` |
+| A card's heading stays the name; its lines follow the table's order | `titleAt`, the card builder | `table/TitleColumn.rules.ts`, `DataTableScreen.screen.tsx` |
 | Pin to start is offered while the pins and the widest other column fit | `leavesRoom` | `table/TableView.rules.ts` |
 | Pins a narrower screen cannot hold scroll with the rest, stay in the link, and a note names them | `heldInRoom` | `table/TableView.rules.ts` |
 | Headings with a menu move and pin; every column of the view resizes | `movesWithItsMenu`, `resizable` | `primitives/HeadingMenu.rules.ts` |
 | F2 on a heading reaches its resize handle; a key press is 8 px | `resizeKey`, `widthStep` | `primitives/ColumnResize.rules.ts`, `table/TableView.rules.ts` |
 | An unpinned column returns to its defined place | `unpinColumn` | `table/TableView.rules.ts` |
 | A list of more than 500 rows draws only the rows near the view | `virtualFrom` | `table/RowWindow.rules.ts` |
-| A phone's cards are not windowed; the cost stays recorded here (15,035 cards on Long, the first after 6.2 s) | the card list | `DataTable.screen.tsx` |
+| A phone's cards are not windowed; the cost stays recorded here (15,035 cards on Long, the first after 6.2 s) | the card list | `DataTableScreen.screen.tsx` |
 | Ctrl+Home and Ctrl+End move focus and leave the rows where they are | `gridIntent` | `primitives/GridMove.rules.ts` |
 | A key a link says twice reads the first; the note names the second | `secondKeys` | `table/TableAddress.rules.ts` |
 

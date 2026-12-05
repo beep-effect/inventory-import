@@ -90,6 +90,7 @@ import { FormatChoiceId } from "./table/FormatChoice.ts"
 import { groups, pathOf } from "./table/Group.rules.ts"
 import type { GroupPath } from "./table/Group.ts"
 import { drawKey } from "./table/GroupHeading.rules.ts"
+import type { Held } from "./table/HoldInPlace.rules.ts"
 import { heldMove, heldMoveSentence, holdInPlace } from "./table/HoldInPlace.rules.ts"
 import { Drawn } from "./table/Kit.ts"
 import {
@@ -105,6 +106,7 @@ import {
 } from "./table/QueryEdit.rules.ts"
 import { QueryRefused } from "./table/QueryRefused.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
+import { Said, saidOf } from "./table/Said.ts"
 import type { TableQuery } from "./table/TableQuery.ts"
 import {
   chooseFormat,
@@ -177,16 +179,16 @@ const columnNamed: {
   A.findFirst(binding.columns, (column) => column.property.name === name)
 )
 
-const wordsFor: {
-  (value: unknown): <Row>(column: O.Option<ResolvedColumn<Row>>) => string
-  <Row>(column: O.Option<ResolvedColumn<Row>>, value: unknown): string
-} = dual(2, <Row,>(column: O.Option<ResolvedColumn<Row>>, value: unknown): string => {
-  const words = column.pipe(
-    O.flatMap((found) => found.words),
-    O.flatMap((say) => say(value))
-  )
-  return O.isSome(words) ? words.value : String(value)
-})
+// What the table says of a column's value outside its cells: as the column says it, else (no such column) as written.
+const saidBy: {
+  (value: unknown): <Row>(column: O.Option<ResolvedColumn<Row>>) => Said
+  <Row>(column: O.Option<ResolvedColumn<Row>>, value: unknown): Said
+} = dual(2, <Row,>(column: O.Option<ResolvedColumn<Row>>, value: unknown): Said =>
+  O.match(column, {
+    onNone: () => Said.AsWritten({ text: String(value) }),
+    onSome: (found) => saidOf(found, value)
+  })
+)
 
 // The search box, over the query's search.
 const BoundSearch = (props: { readonly placeholder: string }) => {
@@ -218,9 +220,9 @@ const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly
   const values = A.flatMap(O.toArray(facet), (found) => found.values)
   const chosen = facetChosen(query, props.property)
   const listed = A.map(values, (entry) => ({
-    label: wordsFor(column, entry.value),
+    label: saidBy(column, entry.value).text,
     value: String(entry.value),
-    count: entry.count
+    count: O.some(entry.count)
   }))
   // In the facet's order, the one the filter menu lists too (`facetValues`: a code by the words shown, a yes or no
   // Yes first); the rows with none ("Not set") first, as today's held list puts them, and only where a held row is
@@ -231,7 +233,7 @@ const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly
     ? A.prepend(ordered, {
         label: queryWords.notSet,
         value: notSetKey,
-        count: O.isSome(facet) ? facet.value.blank : undefined
+        count: O.map(facet, (found) => found.blank)
       })
     : ordered
   const selected = A.appendAll(A.map(chosen.values, String), chosen.blank ? [notSetKey] : [])
@@ -353,7 +355,12 @@ type Slot<Row> = Data.TaggedEnum<{
     readonly id: string
     readonly width: number
     readonly pin: ColumnPin
+    /** The column as the view draws it: in the format it chose. */
     readonly column: ResolvedColumn<Row>
+    /** The column as the table defines it, before the view's format: what the Format menu previews each choice from. */
+    readonly own: ResolvedColumn<Row>
+    /** How its heading is drawn. */
+    readonly heading: HeadingMode
   }
   readonly Display: {
     readonly id: string
@@ -402,8 +409,8 @@ const useSlots = <Row,>(binding: TableBinding<Row>) => {
   const properties = A.filterMap(
     A.zip(shownWidths(view, room - displayWidth, binding.around), shownColumns(view)),
     ([[property, width], shown]) =>
-      columnNamed(binding, property).pipe(
-        O.map((column): Slot<Row> =>
+      O.all({ own: columnNamed(binding, property), heading: R.get(binding.headings, property) }).pipe(
+        O.map(({ heading, own }): Slot<Row> =>
           Slot.Property<Row>({
             id: property,
             width: draft.pipe(
@@ -414,7 +421,9 @@ const useSlots = <Row,>(binding: TableBinding<Row>) => {
               })
             ),
             pin: shown.pin,
-            column: withFormat(column, shown.format)
+            column: withFormat(own, shown.format),
+            own,
+            heading
           })
         ),
         Result.fromOption(() => undefined)
@@ -478,6 +487,131 @@ const groupingOf: {
       )
     : O.none()
 )
+
+// The held row's line, drawn as the table holds the row now: as the query has it, else as the table holds it outside
+// the query, else (the table no longer holds it) as it was when it was held.
+const heldEntryOf = <Row,>(input: {
+  readonly held: Held<Row>
+  readonly rows: ReadonlyArray<Row>
+  readonly all: O.Option<ReadonlyArray<Row>>
+  readonly rowKey: (row: Row) => string
+}): Entry<Row> => {
+  const isHeld = (row: Row) => input.rowKey(row) === input.held.key
+  return O.match(
+    A.findFirst(input.rows, isHeld).pipe(O.orElse(() => O.flatMap(input.all, (rows) => A.findFirst(rows, isHeld)))),
+    {
+      onNone: (): Entry<Row> => Entry.Row({ row: input.held.item }),
+      onSome: (row): Entry<Row> => Entry.Row({ row })
+    }
+  )
+}
+
+// A group's value as its heading says it: "Not set" for the rows with none, else as its column says the value
+// ("components"), else (no such column) as the group holds it.
+const groupSaid: {
+  <Row>(group: Data.TaggedEnum.Value<Entry<Row>, "Group">): (binding: TableBinding<Row>) => string
+  <Row>(binding: TableBinding<Row>, group: Data.TaggedEnum.Value<Entry<Row>, "Group">): string
+} = dual(2, <Row,>(binding: TableBinding<Row>, group: Data.TaggedEnum.Value<Entry<Row>, "Group">): string => {
+  const text = A.lastNonEmpty(group.path)
+  return Str.isEmpty(text) ? queryWords.notSet : saidBy(columnNamed(binding, group.node.property), text).text
+})
+
+// A slot's place in the frame: its id, width, pin and offset.
+const slotPlace = <Row,>(slot: Slot<Row> & { readonly offset: number }) => ({
+  id: slot.id,
+  width: slot.width,
+  pin: slot.pin,
+  offset: slot.offset
+})
+
+// Each slot's property, where it draws one: where the title column is drawn is read from these (`titleAt`).
+const drawnProperties = <Row,>(slots: ReadonlyArray<Slot<Row>>): ReadonlyArray<O.Option<string>> =>
+  A.map(slots, (slot) => (Slot.$is("Property")(slot) ? O.some(slot.column.property.name) : O.none()))
+
+// The coverage line, when it is on: under each column of the row, how many of the rows hold a value in it.
+const coverageCells = <Row,>(input: {
+  readonly slots: ReadonlyArray<Slot<Row> & { readonly offset: number }>
+  readonly summary: O.Option<TableSummary>
+  readonly coverage: boolean
+}) =>
+  Bool.match(input.coverage, {
+    onFalse: () => undefined,
+    onTrue: () =>
+      A.map(input.slots, (slot) => (
+        <DataTableSubhead
+          key={slot.id}
+          column={slotPlace(slot)}
+          end={Slot.$is("Property")(slot) && alignsRight(slot.column.property.definition.dataType)}
+        >
+          {Slot.$is("Display")(slot)
+            ? null
+            : input.summary.pipe(
+                O.flatMap((found) =>
+                  O.map(
+                    A.findFirst(found.coverage, (entry) => entry.property === slot.column.property.name),
+                    (entry) => `${formatWhole(entry.filled)} ${totalsWords.of} ${formatWhole(found.rows)}`
+                  )
+                ),
+                O.toArray
+              )}
+        </DataTableSubhead>
+      ))
+  })
+
+// On a phone the totals read as one block after the cards: the row count, then each calculation chosen, in the
+// column's format, each at the end of its line. The block reads them; the menus that choose them are under the
+// table's columns.
+const phoneTotalsOf = <Row,>(input: {
+  readonly slots: ReadonlyArray<Slot<Row>>
+  readonly chosenOf: (column: ResolvedColumn<Row>) => O.Option<Calculation>
+  readonly resultOf: (column: ResolvedColumn<Row>) => O.Option<TotalValue>
+}) =>
+  A.getSomes(
+    A.map(input.slots, (slot) =>
+      Slot.$is("Display")(slot)
+        ? O.none()
+        : O.map(
+            O.all({ calculation: input.chosenOf(slot.column), result: input.resultOf(slot.column) }),
+            ({ calculation, result }) => ({
+              id: slot.id,
+              label: `${slot.column.label} · ${totalsWords.calculations[calculation]}`,
+              // A total is a figure, or the words for why there is none: at the line's end, as the cards' numbers are.
+              content: <div className="text-end tabular-nums">{totalContent(slot.column, result)}</div>
+            })
+          )
+    )
+  )
+
+// The body's lines for the frame, each line's kind and key worked out once a draw, and each line drawn once: a long
+// body drawn again as it scrolls gets the same element for a line it already drew, which React does not draw again.
+const linesOf = <Row,>(input: {
+  readonly entries: ReadonlyArray<Entry<Row>>
+  readonly lineOf: (entry: Entry<Row>) => string
+  readonly drawEntry: (entry: Entry<Row>, rowIndex: number | undefined) => React.ReactNode
+}): DataTableLines => {
+  const drawnLines = MutableHashMap.empty<number, { readonly element: React.ReactNode }>()
+  const drawLine = ({ index, rowIndex }: { readonly index: number; readonly rowIndex: number | undefined }) => {
+    const element = O.match(A.get(input.entries, index), {
+      onNone: () => null,
+      onSome: (entry) => input.drawEntry(entry, rowIndex)
+    })
+    MutableHashMap.set(drawnLines, index, { element })
+    return element
+  }
+  return {
+    outline: A.map(input.entries, (entry) =>
+      Entry.$is("Group")(entry)
+        ? GridLine.cases.Group.make({ key: input.lineOf(entry), open: entry.open })
+        : GridLine.cases.Item.make({ key: input.lineOf(entry) })
+    ),
+    // A line drawn before in this draw is given again; any other is drawn now.
+    draw: ({ index, rowIndex }) =>
+      drawnLines.pipe(
+        MutableHashMap.get(index),
+        O.match({ onNone: () => drawLine({ index, rowIndex }), onSome: (drawn) => drawn.element })
+      )
+  }
+}
 
 // The derived table in today's frame, or on a phone today's cards.
 const DerivedTable = <Row,>(props: {
@@ -596,12 +730,7 @@ const DerivedTable = <Row,>(props: {
       }
     )
   const filtered = isFiltered(query)
-  const place = (slot: Slot<Row> & { readonly offset: number }) => ({
-    id: slot.id,
-    width: slot.width,
-    pin: slot.pin,
-    offset: slot.offset
-  })
+  const place = slotPlace<Row>
   // A display column's heading: its label, resizable where the frame allows it.
   const displayHead: {
     (label: string): (slot: Slot<Row> & { readonly offset: number }) => React.JSX.Element
@@ -652,17 +781,11 @@ const DerivedTable = <Row,>(props: {
     }
   })
   // A property column's heading: its menu, its sort for assistive technology, resizable where the frame allows it.
-  const propertyHead: {
-    (column: ResolvedColumn<Row>): (slot: Slot<Row> & { readonly offset: number }) => React.JSX.Element
-    (slot: Slot<Row> & { readonly offset: number }, column: ResolvedColumn<Row>): React.JSX.Element
-  } = dual(2, (slot: Slot<Row> & { readonly offset: number }, column: ResolvedColumn<Row>) => {
+  const propertyHead = (slot: Data.TaggedEnum.Value<Slot<Row>, "Property"> & { readonly offset: number }) => {
+    const { column, own } = slot
     const name = column.property.name
-    const heading = R.get(binding.headings, name)
-    const kind = O.isSome(heading) ? heading.value : HeadingMode.Enum.Label
     // The Format submenu: each choice beside the column's first value of the shown rows drawn in it, worked out here
     // so that no row reaches the heading.
-    const named = columnNamed(binding, name)
-    const own = O.isSome(named) ? named.value : column
     const firstShown = A.findFirst(props.rows, (row) => Drawn.$is("Shown")(own.draw(row)))
     const formats = (): HeadingFormats => ({
       options: A.map(own.formats, (choice) => ({
@@ -680,7 +803,7 @@ const DerivedTable = <Row,>(props: {
       }),
       onChoose: (id) => setView(chooseFormat(view, PropertyApiName.make(name), O.map(id, FormatChoiceId.make)))
     })
-    const header = headerOf(column, kind, formats())
+    const header = headerOf(column, slot.heading, formats())
     return (
       <DataTableHead
         key={name}
@@ -696,9 +819,9 @@ const DerivedTable = <Row,>(props: {
         <DataTableColumnHeader {...header} />
       </DataTableHead>
     )
-  })
+  }
   const head = A.map(slots, (slot) =>
-    Slot.$is("Display")(slot) ? displayHead(slot, slot.display.label) : propertyHead(slot, slot.column)
+    Slot.$is("Display")(slot) ? displayHead(slot, slot.display.label) : propertyHead(slot)
   )
   // A list that holds no rows has nothing to search, filter or sort: no toolbar, as today's held list.
   const drawToolbar = () => (
@@ -842,10 +965,7 @@ const DerivedTable = <Row,>(props: {
   const count = rowCount(props.rows.length, binding.words.noun)
   // Where the title column is drawn: a card's heading, a group's button and the totals' row count follow it, wherever
   // it was moved or pinned (decided: a group's name and the row count sit under the Name column).
-  const titleIndex = titleAt(
-    A.map(slots, (slot) => (Slot.$is("Property")(slot) ? O.some(slot.column.property.name) : O.none())),
-    binding.metadata.objectType.titleProperty
-  )
+  const titleIndex = titleAt(drawnProperties(slots), binding.metadata.objectType.titleProperty)
   // The totals row: under each column of the row its calculation's menu and result; the row count under the title
   // column while nothing is chosen there (a calculation chosen under it takes its place, as it did under the first
   // column); nothing under a column the screen draws.
@@ -879,48 +999,8 @@ const DerivedTable = <Row,>(props: {
       )}
     </DataTableFootCell>
   ))
-  // The coverage line, when it is on: under each column of the row, how many of the rows hold a value in it.
-  const subhead = Bool.match(view.coverage, {
-    onFalse: () => undefined,
-    onTrue: () =>
-      A.map(slots, (slot) => (
-        <DataTableSubhead
-          key={slot.id}
-          column={place(slot)}
-          end={Slot.$is("Property")(slot) && alignsRight(slot.column.property.definition.dataType)}
-        >
-          {Slot.$is("Display")(slot)
-            ? null
-            : summary.pipe(
-                O.flatMap((found) =>
-                  O.map(
-                    A.findFirst(found.coverage, (entry) => entry.property === slot.column.property.name),
-                    (entry) => `${formatWhole(entry.filled)} ${totalsWords.of} ${formatWhole(found.rows)}`
-                  )
-                ),
-                O.toArray
-              )}
-        </DataTableSubhead>
-      ))
-  })
-  // On a phone the totals read as one block after the cards: the row count, then each calculation chosen, in the
-  // column's format, each at the end of its line. The block reads them; the menus that choose them are under the
-  // table's columns.
-  const phoneTotals = A.getSomes(
-    A.map(slots, (slot) =>
-      Slot.$is("Display")(slot)
-        ? O.none()
-        : O.map(
-            O.all({ calculation: chosenOf(slot.column), result: resultOf(slot.column) }),
-            ({ calculation, result }) => ({
-              id: slot.id,
-              label: `${slot.column.label} · ${totalsWords.calculations[calculation]}`,
-              // A total is a figure, or the words for why there is none: at the line's end, as the cards' numbers are.
-              content: <div className="text-end tabular-nums">{totalContent(slot.column, result)}</div>
-            })
-          )
-    )
-  )
+  const subhead = coverageCells({ slots, summary, coverage: view.coverage })
+  const phoneTotals = phoneTotalsOf({ slots, chosenOf, resultOf })
   // The rows grouped, when the view groups them and the summary has its groups: each group's row, then (when open) its
   // inner groups or its rows, in the query's order; else every row in that order.
   const placed = HashMap.fromIterable(A.map(props.rows, (row, at) => [binding.rowKey(row), { row, at }] as const))
@@ -967,16 +1047,14 @@ const DerivedTable = <Row,>(props: {
   const isKey = (key: string) => (row: Row) => binding.rowKey(row) === key
   const holding = O.map(hold, (held) => ({
     held,
-    row: A.findFirst(props.rows, isKey(held.key)).pipe(
-      O.orElse(() => O.flatMap(all, (rows) => A.findFirst(rows, isKey(held.key))))
-    )
-  })).pipe(O.map(({ held, row }) => ({ held, row: O.isSome(row) ? row.value : held.item })))
+    item: heldEntryOf({ held, rows: props.rows, all, rowKey: binding.rowKey })
+  }))
   const entries: ReadonlyArray<Entry<Row>> = O.match(holding, {
     onNone: () => queried,
-    onSome: ({ held, row }) =>
+    onSome: ({ held, item }) =>
       holdInPlace({
         items: queried,
-        held: { key: held.key, index: held.index, item: Entry.Row({ row }) },
+        held: { key: held.key, index: held.index, item },
         keyOf: entryKey
       })
   })
@@ -989,15 +1067,6 @@ const DerivedTable = <Row,>(props: {
       Entry.$is("Group")(entry)
     )
   )
-  // A group's value in its column's words, as its heading says it ("components"), else as the group holds it.
-  const groupSaid = (group: Data.TaggedEnum.Value<Entry<Row>, "Group">): string => {
-    const text = A.lastNonEmpty(group.path)
-    const said = columnNamed(binding, group.node.property).pipe(
-      O.flatMap((column) => column.words),
-      O.flatMap((say) => say(text))
-    )
-    return Str.isEmpty(text) ? queryWords.notSet : O.isSome(said) ? said.value : text
-  }
   // What the quiet line under the held row says it will do when focus leaves it.
   const heldNote = O.flatMap(holding, ({ held }) => {
     const indexNow = A.findFirstIndex(queried, (entry) => O.exists(entryKey(entry), (key) => key === held.key))
@@ -1011,7 +1080,7 @@ const DerivedTable = <Row,>(props: {
         ),
         groupNow: indexNow.pipe(
           O.flatMap((index) => groupAbove(queried, index)),
-          O.map((group) => ({ line: groupLine(group.path), words: groupSaid(group) }))
+          O.map((group) => ({ line: groupLine(group.path), words: groupSaid(binding, group) }))
         ),
         indexThen: held.index,
         indexNow
@@ -1081,13 +1150,10 @@ const DerivedTable = <Row,>(props: {
     (node: GroupNode, slot: Slot<Row>): React.ReactNode
   } = dual(2, (node: GroupNode, slot: Slot<Row>): React.ReactNode => {
     if (Slot.$is("Display")(slot)) return null
-    const content = O.flatMap(chosenOf(slot.column), () =>
-      O.map(
-        A.findFirst(node.subtotals, (total) => total.property === slot.column.property.name),
-        (total) => totalContent(slot.column, total.result)
-      )
+    return chosenOf(slot.column).pipe(
+      O.flatMap(() => A.findFirst(node.subtotals, (total) => total.property === slot.column.property.name)),
+      O.match({ onNone: () => null, onSome: (total) => totalContent(slot.column, total.result) })
     )
-    return O.isSome(content) ? content.value : null
   })
   // A card's heading is the table's title column where it is shown, else the first column drawn (`titleAt`); its lines
   // are the other columns in the table's order, so a moved or pinned column moves its line and never becomes the
@@ -1173,26 +1239,7 @@ const DerivedTable = <Row,>(props: {
       </React.Fragment>
     )
   )
-  // Each line's kind and key worked out once a draw, and each line drawn once: a long body drawn again as it scrolls
-  // gets the same element for a line it already drew, which React does not draw again.
-  const drawnLines = MutableHashMap.empty<number, React.ReactNode>()
-  const lines: DataTableLines = {
-    outline: A.map(entries, (entry) =>
-      Entry.$is("Group")(entry)
-        ? GridLine.cases.Group.make({ key: lineOf(entry), open: entry.open })
-        : GridLine.cases.Item.make({ key: lineOf(entry) })
-    ),
-    draw: ({ index, rowIndex }) => {
-      const cached = MutableHashMap.get(drawnLines, index)
-      if (O.isSome(cached)) return cached.value
-      const element = O.match(A.get(entries, index), {
-        onNone: () => null,
-        onSome: (entry) => drawEntry(entry, rowIndex)
-      })
-      MutableHashMap.set(drawnLines, index, element)
-      return element
-    }
-  }
+  const lines = linesOf({ entries, lineOf, drawEntry })
   const cardsFrame = () => (
     // As narrow as a phone: the rows as cards, the toolbar above them; the cards span the page's gutters.
     <div className="-mx-4 flex min-h-0 flex-1 flex-col sm:-mx-9">

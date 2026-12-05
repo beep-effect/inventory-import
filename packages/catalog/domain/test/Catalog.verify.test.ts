@@ -37,7 +37,9 @@ import { Story } from "@alchemy.run/domain/Story"
 import * as Verify from "@alchemy.run/domain/Verify"
 import { inject } from "vitest"
 
-import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { withStatics } from "@beep/schema/SchemaUtils"
+
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
@@ -70,7 +72,13 @@ const LockFile = S.fromJsonString(
     version: S.Literal(1),
     rules: S.Record(S.String, S.Record(S.String, S.Struct({ kind: S.String, source: S.String })))
   })
-).annotate({ description: "The lock file Verify keeps beside this test" })
+)
+  .annotate({ description: "The lock file Verify keeps beside this test" })
+  .pipe(
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema)
+    }))
+  )
 
 /** The kinds of rule a proof covers: an aggregate's invariant and transition, a decision's rule, a relation. */
 const provedKinds = ["invariant", "transition", "relation"]
@@ -84,7 +92,7 @@ const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const file = yield* path.fromFileUrl(new URL("./Catalog.lock.json", import.meta.url))
-  const lock = yield* fs.readFileString(file).pipe(Effect.flatMap(S.decodeEffect(LockFile)))
+  const lock = yield* fs.readFileString(file).pipe(Effect.flatMap(LockFile.decodeEffect))
   const rules = yield* Effect.fromOption(R.get(lock.rules, Catalog.modelName))
   const proved = A.map(
     A.filter(R.toEntries(rules), ([, rule]) => A.contains(provedKinds, rule.kind)),
@@ -134,23 +142,23 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
       })
     )
   const columnsOf = (text: string): string =>
-    O.getOrThrow(S.encodeOption(ColumnsText)({ ...unmatched, sku: ColumnAt.make({ index: indexOf(text) }) }))
+    O.getOrThrow(ColumnsText.encodeOption({ ...unmatched, sku: ColumnAt.make({ index: indexOf(text) }) }))
   const flagsOf = (text: string): string =>
     text === NO_DECISION
       ? text
-      : O.getOrThrow(S.encodeOption(FlagsText)(decisionOf({ edits: { name: `verify-${indexOf(text)}` } })))
+      : O.getOrThrow(FlagsText.encodeOption(RowDecision.fromParts({ edits: { name: `verify-${indexOf(text)}` } })))
   const patchOf = (text: string): string =>
     O.getOrThrow(
-      S.encodeOption(GroupPatches)([
+      GroupPatches.encodeOption([
         Patch.cases.Edit.make({ kind: "Edit", column: "name", value: `verify-${indexOf(text)}` })
       ])
     )
-  const rowsOf = (text: string): string => O.getOrThrow(S.encodeOption(GroupRows)([[`row-${indexOf(text) + 1}`]]))
+  const rowsOf = (text: string): string => O.getOrThrow(GroupRows.encodeOption([[`row-${indexOf(text) + 1}`]]))
   const noticeOf = (text: string): string =>
     Str.isEmpty(text)
       ? text
       : O.getOrThrow(
-          S.decodeOption(ActionNoticeText)(
+          ActionNoticeText.decodeOption(
             ActionNotice.cases.ActionSet.make({ count: 1, value: `verify-${indexOf(text)}` })
           )
         )
@@ -161,16 +169,16 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
   }
 
   const commandOf = (command: { readonly _tag: string }): { readonly _tag: string } => {
-    if (S.is(StageImport.Command)(command)) {
+    if (StageImport.Command.is(command)) {
       return StageImport.Command.make({ ...command, columns: columnsOf(command.columns) })
     }
-    if (S.is(MatchColumn.Command)(command)) {
+    if (MatchColumn.Command.is(command)) {
       return MatchColumn.Command.make({ ...command, columns: columnsOf(command.columns) })
     }
-    if (S.is(DecideRow.Command)(command)) {
+    if (DecideRow.Command.is(command)) {
       return DecideRow.Command.make({ ...command, flags: flagsOf(command.flags), notice: noticeOf(command.notice) })
     }
-    if (S.is(DecideGroup.Command)(command)) {
+    if (DecideGroup.Command.is(command)) {
       return DecideGroup.Command.make({
         ...command,
         patch: patchOf(command.patch),
@@ -178,23 +186,23 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
         notice: noticeOf(command.notice)
       })
     }
-    if (S.is(UndoRowStep.Command)(command)) {
+    if (UndoRowStep.Command.is(command)) {
       return UndoRowStep.Command.make({ ...command, next: nextOf(command.next) })
     }
     return command
   }
 
   const eventWithTexts = (event: Extract<Step, { readonly _tag: "Then" }>["events"][number]) => {
-    if (S.is(ImportStaged.Event)(event)) {
+    if (ImportStaged.Event.is(event)) {
       return ImportStaged.Event.make({ ...event, columns: columnsOf(event.columns) })
     }
-    if (S.is(ColumnMatched.Event)(event)) {
+    if (ColumnMatched.Event.is(event)) {
       return ColumnMatched.Event.make({ ...event, columns: columnsOf(event.columns) })
     }
-    if (S.is(RowDecided.Event)(event)) {
+    if (RowDecided.Event.is(event)) {
       return RowDecided.Event.make({ ...event, flags: flagsOf(event.flags) })
     }
-    if (S.is(ActCounted.Event)(event)) {
+    if (ActCounted.Event.is(event)) {
       // A row that holds no decision has no flags to read.
       return O.match(event.holds, {
         onNone: () => event,
@@ -206,7 +214,7 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
           })
       })
     }
-    if (S.is(GroupDecided.Event)(event)) {
+    if (GroupDecided.Event.is(event)) {
       return GroupDecided.Event.make({
         ...event,
         patch: patchOf(event.patch),
@@ -214,7 +222,7 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
         notice: noticeOf(event.notice)
       })
     }
-    if (S.is(StepUndone.Event)(event)) {
+    if (StepUndone.Event.is(event)) {
       return StepUndone.Event.make({ ...event, next: nextOf(event.next) })
     }
     return event

@@ -56,10 +56,11 @@ import {
   undoneSentence
 } from "../table/EditLog.rules.ts"
 import type { ColumnReading, EditReading, ReadColumn } from "../table/EditReading.rules.ts"
-import { heldOf, readingOf, rowValueOf } from "../table/EditReading.rules.ts"
+import { boxShows, heldOf, readingOf, rowValueOf } from "../table/EditReading.rules.ts"
 import type { Kit } from "../table/Kit.ts"
 import type { Metadata } from "../table/Metadata.ts"
 import type { ResolvedColumn } from "../table/Resolve.ts"
+import { Said, saidOf } from "../table/Said.ts"
 import type { TableWrite } from "../table/TableWrite.ts"
 import { SaveRefused } from "../table/TableWrite.ts"
 import type { Leave } from "./CellEdit.state.ts"
@@ -249,19 +250,13 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
   const wordsOf: {
     (held: unknown): (column: ResolvedColumn<Row>) => string
     (column: ResolvedColumn<Row>, held: unknown): string
-  } = dual(2, (column: ResolvedColumn<Row>, held: unknown): string => {
-    const said = O.flatMap(column.words, (say) => say(held))
-    return O.isSome(said) ? said.value : String(held)
-  })
-  // A value as its column's box writes it, else `unwritten`: what the box shows for a value it cannot write.
+  } = dual(2, (column: ResolvedColumn<Row>, held: unknown): string => saidOf(column, held).text)
+  // A value as its column's box writes it.
   const boxText: {
-    (value: EditValue, unwritten: string): (column: ResolvedColumn<Row>) => string
-    (column: ResolvedColumn<Row>, value: EditValue, unwritten: string): string
-  } = dual(3, (column: ResolvedColumn<Row>, value: EditValue, unwritten: string): string =>
-    Result.match(S.encodeResult(readingFor(column))(value), {
-      onFailure: () => unwritten,
-      onSuccess: (text) => text
-    })
+    (value: EditValue): (column: ResolvedColumn<Row>) => string
+    (column: ResolvedColumn<Row>, value: EditValue): string
+  } = dual(2, (column: ResolvedColumn<Row>, value: EditValue): string =>
+    boxShows(config.kit, column, config.own(column), value)
   )
   const choicesOf = (column: ResolvedColumn<Row>): ReadonlyArray<Choice> => {
     const definition = column.property.definition
@@ -287,10 +282,10 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
       NotOwn: ({ shown }) => shown,
       Boolean: ({ value: held }) => wordsOf(column, held),
       Integer: ({ value: held }) => formatWhole(held),
-      Decimal: () => boxText(column, value, ""),
-      Date: () => boxText(column, value, ""),
+      Decimal: () => boxText(column, value),
+      Date: () => boxText(column, value),
       String: ({ value: held }) =>
-        EditorKind.is.Choice(editorOfColumn(column)) ? wordsOf(column, held) : boxText(column, value, held)
+        EditorKind.is.Choice(editorOfColumn(column)) ? wordsOf(column, held) : boxText(column, value)
     })
   )
 
@@ -302,15 +297,18 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
       const writeNow = (): O.Option<TableWrite<Row>> => registry.get(config.write).pipe(AsyncResult.value, O.flatten)
       const rowOf = (key: string): O.Option<Row> =>
         O.flatMap(rowsNow(), (rows) => A.findFirst(rows, (row) => config.rowKey(row) === key))
-      // Each record's name as it was when its editor opened: a record removed since is still named.
-      const titles = MutableHashMap.empty<string, string>()
+      // Each record as it was when its editor opened: a record removed since is still named.
+      const opened = MutableHashMap.empty<string, Row>()
+      // A record by its name, from when its editor opened, else as it is now; a record found in neither by its key.
       const titleOf = (key: RecordKey): string => {
         const name: string = key
-        const title = titles.pipe(
-          MutableHashMap.get(name),
-          O.orElse(() => O.map(rowOf(key), config.titleOf))
+        return O.match(
+          opened.pipe(
+            MutableHashMap.get(name),
+            O.orElse(() => rowOf(key))
+          ),
+          { onNone: () => name, onSome: config.titleOf }
         )
-        return O.isSome(title) ? title.value : key
       }
       const spoken: CellEditKit<Row>["spoken"] = dual(
         3,
@@ -318,7 +316,10 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
           if (!(EditValue.guards.Integer(value) || EditValue.guards.Decimal(value) || EditValue.guards.Date(value)))
             return boxWords(column, value)
           const printed = O.flatMap(rowOf(row), (found) => cellSentence(column, found, value))
-          return O.isSome(printed) ? printed.value : boxWords(column, value)
+          return O.match(printed, {
+            onNone: () => Said.AsWritten({ text: boxWords(column, value) }),
+            onSome: (text) => Said.InWords({ text })
+          }).text
         }
       )
       const say = (said: EditLine): void => registry.set(line, O.some(said))
@@ -457,13 +458,13 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
           }),
           ({ row, column, write }) => {
             const before = rowValueOf(config.metadata, column, row)
-            MutableHashMap.set(titles, cell.row, config.titleOf(row))
+            MutableHashMap.set(opened, cell.row, row)
             registry.set(lastCell, O.some(cell))
             step(
               cell,
               Message.cases.Opened.make({
                 before,
-                text: boxText(column, before, ""),
+                text: boxText(column, before),
                 revision: write.revisionOf(row)
               })
             )

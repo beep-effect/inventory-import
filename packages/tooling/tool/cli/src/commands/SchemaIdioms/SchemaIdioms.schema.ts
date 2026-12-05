@@ -13,6 +13,7 @@ import type * as SemVer from "effect/SemVer"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -188,7 +189,14 @@ export const SchemaIndexEntry = SchemaIndexEntryKind.mapMembers(() =>
   S.toTaggedUnion("kind"),
   $I.annotate("SchemaIndexEntry", {
     description: "One value export of the installed effect/Schema: a codec, a check or a combinator."
-  })
+  }),
+  withStatics((schema) => ({
+    kindRank: schema.match({
+      Codec: () => 0,
+      Check: () => 1,
+      Combinator: () => 2
+    })
+  }))
 )
 
 export type SchemaIndexEntry = typeof SchemaIndexEntry.Type

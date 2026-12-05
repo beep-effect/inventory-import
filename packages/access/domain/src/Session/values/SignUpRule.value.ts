@@ -57,7 +57,9 @@ export class SignUpInvited extends S.Opaque<SignUpInvited, { readonly brand: uni
       S.annotateKey({ description: "The emails that may make an account, trimmed and in lower case" })
     )
   }).pipe($I.annotate("SignUpInvited", { description: "Only the named emails may make an account" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 export declare namespace SignUpInvited {
   /**
    * The invitation mode with the email addresses it admits.
@@ -81,6 +83,7 @@ export const SignUpRule = LiteralKit(["Open", "Invited"])
     S.toTaggedUnion("kind"),
     $I.annotate("SignUpRule", { description: "Who may make an account" }),
     withStatics((schema) => ({
+      is: S.is(schema),
       allows: schema.match({
         Open: () => (_email: SignUpEmail) => true,
         Invited:

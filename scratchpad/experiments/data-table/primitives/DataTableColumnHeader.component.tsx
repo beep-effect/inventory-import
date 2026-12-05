@@ -187,7 +187,7 @@ const ActionItem = (props: {
  *
  * @category components
  */
-export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
+export const DataTableColumnHeader = ({ labels = english, ...props }: DataTableColumnHeaderProps) => {
   const entries = headingEntries(headingFactsOf(props))
   const sorts = A.contains(entries, "Sort")
   // A plain heading with a menu carries the same mark as the others: the direction when the Sort menu sorts by its
@@ -196,8 +196,6 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
   // The type icon says what the label names; the label is still the heading's name, so the icon is hidden from a
   // screen reader.
   const Icon = props.typeIcon
-  const labelWords = O.fromUndefinedOr(props.labels)
-  const labels = O.isSome(labelWords) ? labelWords.value : english
   return !A.isReadonlyArrayNonEmpty(entries) ? (
     P.isUndefined(Icon) ? (
       <div className={cn("truncate", props.className)}>{props.label}</div>

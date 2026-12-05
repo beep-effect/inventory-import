@@ -24,6 +24,7 @@ import { PropertyType } from "../core/Property/Property.model.ts"
 import { isValue } from "../core/Value/Value.behavior.ts"
 import type { Metadata, PropertyReader } from "./Metadata.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
+import { saidOf } from "./Said.ts"
 
 /**
  * Text in the person's language (decision text-sorts-in-the-persons-language): one collator, letters compared without
@@ -232,11 +233,10 @@ export const orderByCodeLabel: {
       {
         onNone: () => own,
         onSome: (entry) =>
-          Order.mapInput(textOrder(reading.locale), (value: unknown) => {
-            const words = entry.say(value)
-            if (O.isSome(words)) return words.value
-            return P.isString(value) ? value : String(value)
-          })
+          Order.mapInput(
+            textOrder(reading.locale),
+            (value: unknown) => saidOf({ words: O.some(entry.say) }, value).text
+          )
       }
     )
 )
