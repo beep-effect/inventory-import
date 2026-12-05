@@ -25,7 +25,7 @@ import type { CandidateStoreFailed } from "@beep/agent-record-model/AgentRecord"
 import { PutResult } from "@beep/agent-record-model/CandidateStore"
 import { RepositoryName } from "@beep/agent-record-model/Common"
 import { ObjectKey } from "@beep/agent-record-model/Evidence"
-import { ReplayCandidate, candidateKey } from "@beep/agent-record-model/ReplayCandidate"
+import { ReplayCandidate, candidateKey, erasedSessionMark } from "@beep/agent-record-model/ReplayCandidate"
 
 import { workerStore } from "../src/LoopStore.service.ts"
 import { remote } from "../src/Transfer.task.ts"
@@ -85,6 +85,10 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer))("the Worker's l
         O.map(kept, (row) => row.transcript),
         sample.transcript
       )
+      const bucket = yield* Effect.promise(() => worker.getR2Bucket("EVIDENCE"))
+      yield* Effect.promise(() => bucket.put(erasedSessionMark(candidate.session), ""))
+      const erased = yield* store.get(candidateKey(candidate))
+      expect(erased).toEqual(O.none())
       const outside = yield* S.decodeEffect(ObjectKey)("evidence/octocat/invented/run/file.seg")
       const refusedOutside = yield* Effect.match(store.get(outside), {
         onFailure: () => "refused",

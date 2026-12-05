@@ -1680,3 +1680,232 @@ overscan.
   that says "Jan 3, 2024" or "handed up" about the month is from before this answer.
 - **A column is drawn 22 px wider while type icons are on**, as built
   (`decisions/2026-12-04-a-heading-is-22-px-wider-while-type-icons-are-on.md`).
+
+## The definition as a schema
+
+Built from `explorations/data-table/research/10-the-definition-as-a-schema.md`, one step at a time, under the five
+answers of 2026-12-04 in `explorations/data-table/decisions/` (a definition is a schema with the builder on top; how a
+table opens is part of it; a named cell declares its fields; Category and Dimensions are catalog value types; a
+field's title is shown as written).
+
+### Step 1, the schemas
+
+What was built. Nothing on screen changes and no table is made from a definition yet.
+
+- `table/TableDefinition.ts`: `CellName` and `DerivationName` (PascalCase, branded), `ColumnDrawing` (`ByType`,
+  `Cell { name }`, `Format { rule }`), `OfferRemovals`, `ColumnOpening` (ColumnLayout's width, stepsAside and pin by
+  `Struct.omit(["property"])`, plus `plainHeading`, `filterKind`, `listed`), `ColumnDefinition`, `DerivedProperty`,
+  `TableOpening` (order, quickFacets, alwaysShown), `TableDefinition` (objectType, keep defaulting to Local, derived,
+  columns, opening) with its four checks; `OpeningPart`, `DefinitionProblem` (the fourteen cases of section 4) and
+  `DefinitionNote` (`NameIsAKey`). Every one writes its `Encoded` out, each tagged case in its own namespace.
+- `table/TableView.ts`: `ColumnLayout`'s key annotations come first in each field's pipe (SF-1); no value changes.
+- `table/FormatChoice.ts`: `FormatParameters.patterns` gains a decoding default of `[]` and its written-out `Encoded`
+  makes it optional, so a parameters object in JSON need not write `"patterns": []`; the key annotations of the
+  fields that are not classes come first.
+- `table/TableDefinition.property.test.ts`: each new schema generates only valid values (`TestSchema`); a definition
+  and a problem encode and decode back to themselves; any generated columns with an opening that names them decode,
+  and encode and decode back to an equivalent definition (`S.toEquivalence`); the report's Items JSON decodes with
+  every default where a key is left out; an unknown key (on the table and inside a column's opening), a cell and a
+  format together, a lower-case cell name, a column shown twice, a property derived twice, an order, quick filter or
+  always-shown naming no column, two columns at one steps-aside place and no columns are each refused under
+  `{ errors: "all", onExcessProperty: "error" }`; a refusal is kept as `NotADefinition { issue }`; a `DerivedDiffers`
+  with no applied derivation encodes with the key left out; the fields that hold a class keep the class's type.
+
+Checked: `bun run beep scratch test data-table` 899 tests in 65 files (875 in 64 before), five runs green;
+`bun run beep scratch check` names no file of this experiment. Not looked at on screen: no screen code changed.
+
+Where it differs from the report, and why:
+
+- **No range filter in the schema.** The report gives each column `rangeFilter: boolean`. Items' strip draws Qty on
+  hand, Unit cost, First received, while the columns put Unit cost first, so a per-column flag cannot keep today's
+  toolbar. Where the order is said is open (handed up); neither `ColumnOpening` nor `TableOpening` holds it yet, and
+  the Items JSON in the test leaves its three `rangeFilter: true` out. `RangeFilterNotFor` stays among the problems,
+  since every option keeps it.
+- **`OfferRemovals` defaults to nothing removed**, as the report writes it. Whether SF-5's "never a default for a
+  field whose empty value is the widest one" forbids that is handed up; under the other reading each list loses its
+  two defaults and every column writes `without`.
+- **A key annotation on a field that holds a class comes last, not first.** `S.annotateKey` returns the schema's
+  `Rebuild`, and an `S.Opaque` class's `Rebuild` is its inner struct (`Schema.ts`, `interface Opaque`), so annotating
+  first gave `ColumnDefinition["opening"]` the struct's type, not `ColumnOpening` (seen by `expectTypeOf`). So
+  `parameters`, `without` and both `opening` fields annotate after their defaults, and `FormatParameters`' `affix` and
+  `flagWords` keep their annotation after `S.OptionFromOptionalKey`, as they were. Their descriptions may be missing
+  from a generated JSON Schema (SF-1's reason); not tried. Every other field annotates first.
+- **The checks sit where they can steer generation.** Each column once and the steps-aside places are checks on the
+  `columns` array, each derived once on `derived`, as `TableView`'s `eachOnce` is; the first two carry
+  `arbitraryConstraint: { uniqueBy }`, so generated columns and derived properties are unique by construction. Only
+  "the opening names columns" reads two fields, so it is the struct's check, and no constraint can steer it: about one
+  derived definition in twenty passes it, nearly all with an empty opening. The schema cannot supply its own arbitrary
+  (SF-7's other form): effect 4.2's generator reads `toCodecArbitrary` only on a declaration
+  (`internal/arbitrary/schema.ts`, `compileDeclaration`), and an `S.Opaque` struct is not one. So the two TableDefinition
+  properties run twenty times with `maxDiscards: 5000`, and a third property generates columns and an opening that
+  names them.
+- **`DerivedDiffers.said` and `applied` are `S.OptionFromOptionalKey`**, not `S.Option`, so a kept problem is JSON
+  (SF-4).
+- **`OpeningPart.Encoded` is written out** (`"Order" | "QuickFilter" | "AlwaysShown"`), against the report's and its
+  neighbours' `typeof OpeningPart.Encoded` (SF-9). No problem case names an `OpeningPart` yet, as in the report; step 4
+  either gives one a `part` or drops it.
+- **`TableDefinition.Encoded` and the rest** use the named encoded types (`PropertyApiName.Encoded`, ...) where the report
+  writes `string`; the same types.
+
+### Step 2, named cells
+
+`Kit.withCells` registers `Code`, `CommaList`, `VendorNames` and `AddedBy` in the experiment kit. It classifies each
+cell's value and declared sibling fields with the kit's value types. The kit reports an invalid name, a duplicate
+name or an unsupported shape. The first registration of a name stays. `CellFor` gives the builder the names that
+accept every present value of a column. At draw time the cell's schema still guards the value. The test for a
+stock-code cell on a plain text column reaches `Mismatch` and renders "Not a valid sku".
+
+`AddedBy` receives a timestamp and a projection containing `createdBy`. The sibling must pass its decoded schema.
+The test draws the same timestamp with a missing or numeric author and gets `Mismatch` in both cases. The kit
+records each sibling's name, property type and presence for the definition check.
+
+Category and Dimensions draw from their catalog value types. The resolver looks for words on the inline override,
+then the named cell, the value type and the floor. The paired Items test uses the same 180 rows for both tables.
+It compares cell markup, labels, offers and search terms, and checks the category words shared by sort and facets.
+The Category group heading says the same words with a hover title supplied by the value type's cell.
+
+Step 4 must resolve the registered name and refuse an unknown cell, a cell for another property type, or a missing
+or incompatible sibling. Compare the whole property type, including list elements and struct fields, and account
+for the row field's presence. Step 5 must apply `CellFor` at the builder's named-cell option and switch Items to
+the definition. The paired test currently passes the registered entries to the test table through
+`Override.named`. The browser comparison of the Category group heading belongs to that switch. At graduation,
+move `dimensionsText` to a package the catalog kit can import.
+
+`bun run beep scratch test data-table` passed 925 tests in 68 files with one worker. `bun run beep scratch check`
+reported zero data-table diagnostics. The full scratch check exited 1 on two scratchpad config differences and
+diagnostics in documentation-site and ts-morph-probe. Browser evidence is pending step 5.
+
+### Step 3, named derivations
+
+The Items registry holds `ItemIsActive` and `ItemDiscontinuedOn`. Each registration names its source schema, the
+field it reads, and the type and presence of the value it computes. One pick supplies the properties, the reads,
+the row computation and the list of derivation names. `Metadata.withDerived` keeps that list. Plain schema, query
+and object-type metadata start with no derivations. The sample test uses both file samples and checks Active and
+Discontinued against the stored stocking, including the empty Discontinued values.
+
+### Step 4, checked definitions
+
+`opening.rangeFilters` names each range control once and in toolbar order. The Items order is Qty on hand, Unit
+cost, First received. The check accepts number and day columns for the range strip. Empty removals inherit the
+type's offers, as decided. A removed Facet cannot justify overriding a filter kind to Select.
+
+`decodeDefinition` collects decoding issues and rejects excess keys. `checkDefinition` gathers row, derivation,
+drawing, format parameter, opening, order and removal problems. A cell reading a sibling reports a missing
+field separately from an incompatible type or presence. The latter names both the column and sibling, with
+the expected and actual types and presence. The unused `OpeningPart` was removed. A column that shares an address
+key is made and gets a note.
+
+`Table.fromDefinition` returns a `Result`. It reuses the check for the original metadata and kit. Passing another
+metadata value or kit runs the check against that context and can refuse it. The test checks both mismatches.
+The checked Items definition resolves 15 columns. The sample drawing test reads all 155 messy and 25 clean rows
+through that definition, including quantities in the row's unit. Generated compatible Every type definitions
+resolve every column in order. The schema's round-trip generator builds opening names from its generated columns,
+so an opening that names nonexistent columns cannot exhaust the run's discard budget.
+
+`bun run beep scratch test data-table` passed all 935 tests in 69 files with one worker. The full
+`bun run beep scratch check` exited 1 on the two scratchpad configuration differences and diagnostics in
+documentation-site and ts-morph-probe. It reported no data-table diagnostics. Sample cells were rendered in tests.
+
+### Step 4 follow-up, held sibling fields and opening controls
+
+Named cells receive the held sibling field. Metadata from a schema or query now records whether the decoded field
+holds an Effect Option, a plain value, or a value that may be null or undefined. The definition reports incompatible
+representations alongside the declared and actual property type and presence. Dynamic metadata has no declared
+held shape for sibling reads. The renderer's schema guard still checks row values and refinements. Tests materialize
+a checked table and draw Some and None, booleans and null through compatible cells, then refuse Option readers of
+plain and null-backed fields during the definition check.
+
+Quick facets must retain the Facet offer. Range controls must retain the applicable Range or DateRange offer. Listed
+primitive arrays retain their Contains path. Arrays of structs and nested arrays have no scalar elements to list.
+The schema rejects duplicate sort properties and quick facet columns and refuses a steps-aside place on an
+always-shown column. The schema adds descriptions to array elements where their brands survive annotation. A test
+reads the range-control element description from the decoded schema AST. Array elements that hold opaque classes
+keep their nominal types.
+
+`bun run beep scratch test data-table` passed all 940 tests in 69 files with one worker. `bun run beep scratch check`
+reported no data-table diagnostics. The full check still exits 1 on scratchpad configuration differences and
+diagnostics in documentation-site and ts-morph-probe.
+
+### Step 5, the builder and both screens
+
+`Table.of` writes a definition. Its column names are a nonempty tuple of row fields. The column option accepts a
+compatible registered cell or a format, and the table opening can name only columns in that tuple. Reading
+`.definition` decodes the authored value on the schema's decoded side, then checks it against the row and kit.
+Items and Every type both materialize through `Table.fromDefinition` and use the same checked value to open the
+screen. The tests that exercise raw resolver behavior keep their inline drawings in a test fixture.
+
+The Items definition holds the address keep, SKU ascending, the Category and UoM quick filters, and the Qty on hand,
+Unit cost and First received range controls in toolbar order. Every type inherits Local, pins String at the start,
+and names Boolean as its quick filter, followed by the Integer, Decimal and Date range controls. Both screens read
+their headings, filter kinds, listed facets, numeric bounds, layout and reset point from their materialized
+definition. The row's title and key come from the materialized metadata. The gutters and Every type's display-only
+Blanks column remain part of the screen frame.
+
+The Items definition matches the checked JSON fixture. The two sample files still draw 1,937 shown and 388 blank
+cells across 155 messy rows, and 312 shown and 63 blank cells across 25 clean rows, with no missing values,
+mismatches or refusals. The 180-row parity test renders the former drawing path beside the materialized table.
+Category and Dimensions come from the catalog, and the Category group heading keeps its words and gains the cell's
+hover title. Browser verification is pending.
+
+`bun run beep scratch test data-table` passed 942 tests in 69 files with one worker. `bun run beep scratch check`
+reported no data-table diagnostics, including the 55 compile-time refusal assertions. The full check exited 1
+on the two scratchpad configuration differences and diagnostics in documentation-site and ts-morph-probe.
+
+### Step 6, annotations
+
+`ColumnAnnotation` supplies a field's drawing, format parameters, removals and opening settings. The default column
+order and table opening live on the row's `TableAnnotation`. `definitionFromAnnotations` reads only decoded key
+annotations, takes the caller's keep, and assembles a definition for the row's own identity. It distinguishes a row
+without a default table from one whose annotation was hidden by a later check. It also reports malformed annotations,
+listed fields the row lacks, annotated fields left out of the column list, and an invalid assembled definition.
+
+The augmentation reserves `dataTableColumn` for key annotations and `dataTable` for value annotations.
+`tableAnnotationFor(row)` checks column names against that row at authoring time. Putting the row-specific
+`TableAnnotationOf<T>` directly on Effect's global annotation interface changed assignability between otherwise
+compatible codecs. The augmentation therefore uses the common payload shape, and the helper supplies the row-specific
+type. Optional fields carry column settings on both sides of `OptionFromOptionalKey` because the annotation before
+the transformation belongs to the encoded key and the table reader looks at the decoded one.
+
+Every type declares its default on the existing row. The annotated Items view in `source/AnnotatedItemRow.data.ts`
+extends the scratch shape with Active and Discontinued as already-computed fields. Its definition names the scratch
+row and has an empty derivation list. The checked Items builder names StoredItem and records the two derivations it
+applied. Both screens continue to use their checked builder definitions.
+
+The tests compare each annotated table with its builder's full opening and column layout, drawings, labels,
+filters, metrics, groupings and format catalogue. Items reads SKU and UoM as written and renders the same cell
+markup across all 155 messy and 25 clean sample rows. The Every type test compares the drawn cells over every
+generated row. Additional tests cover nonzero decoded width, hidden, missing and malformed annotations, unknown
+fields, and compile-time refusals for wrong placement and misspelled column names.
+
+`bun run beep scratch test data-table` passed all 951 tests in 70 files with one worker. `bun run beep scratch check`
+reported no data-table diagnostics. The full check exited 1 on the existing scratchpad configuration differences
+and diagnostics in documentation-site and ts-morph-probe.
+
+### Step 4 follow-up, nested sibling representations
+
+The final source review found that a named cell could accept a sibling struct whose inner flag was nullable when its
+read expected an Effect Option. The two fields had equal table property types and a plain outer representation. The
+guard would then refuse the row during drawing. The check now retains the decoded AST and follows struct fields and
+list elements. A refusal names the sibling and its nested path. Composite shapes that cannot be inspected are refused
+unless the row and registration share the decoded AST. Individual value refinements still belong to the draw guard.
+
+The regression materializes a checked table and renders its Option-backed struct and list siblings, including an
+absent flag in a list element. The equivalent null-backed row is refused at the inner flag and at the inner flag
+of a list element.
+
+`bun run beep scratch test data-table` passed all 952 tests in 70 files with one worker. `bun run beep scratch check`
+reported no data-table diagnostics and exited 1 on the existing scratchpad configuration differences and
+diagnostics in other experiments.
+
+### Final browser and test checks
+
+The independent recheck after the nested sibling repair passed 952 tests in 70 files with one worker.
+The scratchpad type-check reported zero data-table diagnostics and exited 1 on the existing configuration
+differences and diagnostics in documentation-site and ts-morph-probe.
+
+At 1440 × 900 the eight headings had their opening widths and the grid had one tab stop. The first row was
+Brass Washer M6, SKU AAT-7076, $26.99 and 2,455 BX. The footer counted 155 items. With rows grouped by
+Category, choosing Sum under Unit cost gave $554.7511 for the 29 components and $20,580.0011 overall.
+The browser console recorded zero errors and zero warnings during the final recheck. The wider interaction pass,
+including phone cards, keyboard controls and the long list, is in the
+[parity checklist](../../../explorations/data-table/research/09-parity-checklist.md#checks-after-switching-the-screens-to-table-definitions).

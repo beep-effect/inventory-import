@@ -97,6 +97,7 @@ const mounted = [
   "laws",
   "leftovers",
   "lint",
+  "map",
   "mutants",
   "ontology",
   "patches",

@@ -39,6 +39,7 @@ import type { Sku } from "./Table.fixture.ts"
 import { catalogKit, CentsType, ItemRow, Money, SkuType, Text, testFloor } from "./Table.fixture.ts"
 import type { UntypedField } from "./UntypedField.schema.ts"
 import { ValueType, ValueTypes } from "./ValueType.ts"
+import { TablePreview } from "./TablePreview.fixture.ts"
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
 const textOf = (element: React.ReactElement): string =>
@@ -98,7 +99,7 @@ const row = O.getOrThrow(S.decodeOption(ItemRow)({
 
 const onHand = (props: CellProps<number>) => `${props.value} pcs`
 
-const items = Table.of(itemMetadata, catalogKit)
+const items = TablePreview.of(itemMetadata, catalogKit)
   .columns("sku", "name", "quantityOnHand", "unitCost", "updatedAt", "reorderPoint", "firstReceivedOn")
   .column("quantityOnHand", { label: "On hand", cell: onHand, without: { metrics: ["Avg"] } })
 
@@ -235,7 +236,7 @@ describe("a run-time table", () => {
         })
       }
     })
-    const table = Table.fromMetadata(listed, catalogKit).column("tags", { cell: () => "listed" })
+    const table = TablePreview.fromMetadata(listed, catalogKit).column("tags", { cell: () => "listed" })
     const empty = { sku: "ABC-1234", note: "", tags: [] }
     expect(columnOf(table.columns, "note").draw(empty)).toEqual({ _tag: "Blank" })
     expect(columnOf(table.columns, "tags").draw(empty)).toEqual({ _tag: "Blank" })
@@ -243,13 +244,13 @@ describe("a run-time table", () => {
   })
 
   it("holds an override's value to the column's data type before its cell receives it", () => {
-    const counted = preview.column("quantity", { cell: () => "counted" })
+    const counted = TablePreview.fromMetadata(previewType, catalogKit).column("quantity", { cell: () => "counted" })
     expect(columnOf(counted.columns, "quantity").draw(raw)).toEqual({ _tag: "Mismatch", expected: "Integer" })
     expect(O.isSome(cellOf(columnOf(counted.columns, "quantity").draw({ sku: "ABC-1234", quantity: 12 })))).toBe(true)
   })
 
   it("says a name the metadata lacks, and makes no column of it", () => {
-    const table = Table.of(Metadata.fromObjectType(previewType), catalogKit).columns("sku", "quantty")
+    const table = TablePreview.of(Metadata.fromObjectType(previewType), catalogKit).columns("sku", "quantty")
     expect(A.map(table.columns, (column) => column.property.name)).toEqual(["sku"])
     expect(table.problems).toEqual([{ _tag: "NotAProperty", name: "quantty" }])
   })
@@ -259,7 +260,7 @@ describe("a run-time table", () => {
     const metadata = Result.getOrThrow(
       Metadata.fromSchema(Grouped, ValueTypes.empty, { primaryKey: "key", titleProperty: "key" })
     )
-    const table = Table.of(metadata, catalogKit).columns("key", "group", "total")
+    const table = TablePreview.of(metadata, catalogKit).columns("key", "group", "total")
     expect(A.map(table.columns, (column) => column.property.name)).toEqual(["key", "group", "total"])
     expect(table.problems).toEqual([
       { _tag: "NameIsAKey", name: "group" },
@@ -270,13 +271,13 @@ describe("a run-time table", () => {
   it("says a name given twice, keeping the first, when the checker could not count the names", () => {
     // The checker refuses a repeat, and a list it cannot count; this cast stands in for names it never saw.
     const twice = ["sku", "sku"] as unknown as readonly ["sku"]
-    const table = Table.of(Metadata.fromObjectType(previewType), catalogKit).columns(...twice)
+    const table = TablePreview.of(Metadata.fromObjectType(previewType), catalogKit).columns(...twice)
     expect(A.map(table.columns, (column) => column.property.name)).toEqual(["sku"])
     expect(table.problems).toEqual([{ _tag: "NamedTwice", name: "sku" }])
   })
 
   it("says an override of a name the table does not show, and changes nothing", () => {
-    const table = Table.of(Metadata.fromObjectType(previewType), catalogKit).columns("sku")
+    const table = TablePreview.of(Metadata.fromObjectType(previewType), catalogKit).columns("sku")
     // The checker refuses this name (Table.types.ts, F8); the cast stands in for a name it never saw.
     const column = table.column as (name: string, override: { readonly label: string }) => typeof table
     const overridden = column("quantity", { label: "Quantity!" })
@@ -311,7 +312,7 @@ describe("what only the run time refuses", () => {
     const metadata = succeeded(
       Metadata.fromSchema(ItemRow, kit.valueTypes, { primaryKey: "id", titleProperty: "name", omit: ["stocking"] })
     )
-    const sku = columnOf(Table.of(metadata, kit).columns("sku").columns, "sku")
+    const sku = columnOf(TablePreview.of(metadata, kit).columns("sku").columns, "sku")
     expect([sku.filters, sku.metrics, sku.groupings]).toEqual([["Range", "Facet"], ["ExactDistinct"], ["Exact"]])
   })
 
@@ -378,7 +379,7 @@ describe("what only the run time refuses", () => {
   // OPEN E6: removal lists are not checked against the column's data type. Harmless: removing an offer a column
   // never had changes nothing, and nothing can be added.
   it("E6: a removal of an offer the column never had changes nothing", () => {
-    const named = Table.of(itemMetadata, catalogKit)
+    const named = TablePreview.of(itemMetadata, catalogKit)
       .columns("name")
       .column("name", { without: { metrics: ["Sum"], filters: ["Range"] } })
     const name = columnOf(named.columns, "name")
@@ -426,7 +427,7 @@ describe("the catalog's kit", () => {
     const metadata = succeeded(
       Metadata.fromSchema(StoredItem, kit.valueTypes, { primaryKey: "id", titleProperty: "name", omit: ["stocking"] })
     )
-    const table = Table.of(metadata, kit).columns("name", "sku", "unitCost", "firstReceivedOn", "tags")
+    const table = TablePreview.of(metadata, kit).columns("name", "sku", "unitCost", "firstReceivedOn", "tags")
     expect(A.map(table.columns, (column) => [column.property.name, column.label, column.from.cell])).toEqual([
       ["name", "Name", "DataType"],
       ["sku", "Sku", "DataType"],
@@ -458,7 +459,7 @@ describe("F18: a value inside a list or a group of fields", () => {
   })
 
   it("says a column whose nested values the floor cannot draw as their own, and none for one it can", () => {
-    const table = Table.of(metadata, kit).columns("vendors", "tags", "dimensions")
+    const table = TablePreview.of(metadata, kit).columns("vendors", "tags", "dimensions")
     expect(A.map(table.columns, (column) => [column.property.name, column.problems])).toEqual([
       ["vendors", [{ _tag: "NestedNotDrawn", path: ["vendors", "[]"] }]],
       ["tags", []],
@@ -500,7 +501,7 @@ describe("a lazy draw", () => {
         titleProperty: "key"
       })
     )
-    const table = Table.of(metadata, kit).columns("plain", "counted")
+    const table = TablePreview.of(metadata, kit).columns("plain", "counted")
     const sample = { key: "a", plain: 1, counted: 2 }
     columnOf(table.columns, "plain").draw(sample)
     expect(guarded).toBe(0)
@@ -531,7 +532,7 @@ describe("a column's own format", () => {
       onNone: () => drawn._tag,
       onSome: (element) => textOf(element)
     })
-  const quantities = Table.of(itemMetadata, catalogKit).columns("sku", "quantityOnHand", "reorderPoint")
+  const quantities = TablePreview.of(itemMetadata, catalogKit).columns("sku", "quantityOnHand", "reorderPoint")
 
   it("draws the value through it, the unit read from the row's sibling, with no cell and no problem", () => {
     const table = quantities.column("quantityOnHand", { format: unitFrom("uom") })

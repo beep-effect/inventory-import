@@ -3,6 +3,7 @@ import { assertExitFailure, assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -748,7 +749,8 @@ layer(settingsLayer({ ...testSettings, BETTER_AUTH_SECRET: "" }), { timeout: "60
             production: true,
             backgroundTasks: O.none(),
             rateLimit: true,
-            signInCodes: O.none()
+            signInCodes: O.none(),
+            configureReference: identity
           })
         }).pipe(Layer.unwrap, Layer.provide(TestDatabase), Layer.build, Effect.scoped, Effect.exit)
         assertTrue(Exit.isFailure(started), "expected failureCause to be present")

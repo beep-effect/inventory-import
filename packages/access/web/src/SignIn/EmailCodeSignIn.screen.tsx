@@ -14,6 +14,7 @@ import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
 import { ask, destination, redeem } from "./EmailCodeSignIn.atoms.ts"
+import { LastLoginHint } from "./LastLoginHint.component.tsx"
 
 /**
  * The signed-out form for the controlled email trial. The browser discards the entered code on submission.
@@ -44,6 +45,7 @@ export function EmailCodeSignIn() {
         }
       }}
     >
+      <LastLoginHint method="email-otp" />
       {awaitingCode ? (
         <Field key="code">
           <p role="status" className="text-sm">

@@ -37,7 +37,7 @@
   "dependencies": {
     "@beep/identity": "workspace:*",
     "@beep/schema": "workspace:*",
-    "@noble/hashes": "2.4.0",
+    "@noble/hashes": "catalog:",
     "effect": "catalog:",
     "messageformat": "4.1.0"
   },
