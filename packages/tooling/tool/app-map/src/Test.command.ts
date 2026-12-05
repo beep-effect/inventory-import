@@ -59,6 +59,11 @@ const specFolder = Effect.fn("Map.specFolder")(function* (input: {
 /**
  * Prepare the guarded run: the lock, the run's folder, the system's Chrome and the import map of the fixture.
  *
+ * **Details**
+ *
+ * `unchecked` runs a configuration that skips the spec check (the attack test's own), so the worker's guard is all
+ * that stands between a spec and the server. The command never passes it.
+ *
  * @category programs
  */
 export const guardedRun = Effect.fn("Map.guardedRun")(function* (input: {
@@ -66,6 +71,7 @@ export const guardedRun = Effect.fn("Map.guardedRun")(function* (input: {
   readonly specs: O.Option<string>
   readonly playwright: ReadonlyArray<string>
   readonly interactive: boolean
+  readonly unchecked?: { readonly config: string }
 }): Effect.fn.Return<
   void,
   string | ReadonlyArray<string> | PlatformError.PlatformError | S.SchemaError,
@@ -75,12 +81,12 @@ export const guardedRun = Effect.fn("Map.guardedRun")(function* (input: {
   const paths = yield* Path.Path
   const { target, targetDirectory } = yield* readTarget(input.target)
   const specs = yield* specFolder({ specs: input.specs, targetDirectory })
-  yield* checkSpecFolder(specs)
+  if (input.unchecked === undefined) yield* checkSpecFolder(specs)
   const lease = yield* sessionLock({ lock: target.folders.lock, targetDirectory })
   const output = yield* makeRawFolder({ raw: target.folders.raw, targetDirectory })
   const chrome = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)))
   const fixture = yield* fileOf("./Playwright.fixture.ts")
-  const config = yield* fileOf("../playwright.config.ts")
+  const config = input.unchecked === undefined ? yield* fileOf("../playwright.config.ts") : input.unchecked.config
   const cli = yield* fileOf(import.meta.resolve("@playwright/test/cli"))
   yield* fs.writeFileString(
     paths.join(output, "tsconfig.json"),

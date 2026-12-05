@@ -53,6 +53,7 @@ import type { Refused } from "../src/ReadGuard.task.ts"
 import { installReadGuard } from "../src/ReadGuard.task.ts"
 import { guard } from "../src/RequestGuard.rules.ts"
 import { RecordList, Target } from "../src/Target.schema.ts"
+import { guardedRun } from "../src/Test.command.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
 import type { Arrival } from "./fixtures/Records.fixture.ts"
 import { recordsSchema, recordsServer, seededId } from "./fixtures/Records.fixture.ts"
@@ -600,6 +601,131 @@ test("a session the guard is killed in", async ({ page }) => {
 })
 `
 
+// The independent rereview's attacks, each a string the page evaluates, which the spec check admits: a dedicated,
+// shared and nested worker, a popup (`about:blank`, now and after a delay) and an `about:blank` frame, each posting
+// a record or opening a socket that sends a frame. Each realm says what became of its attempt.
+const socketCode = (input: { readonly origin: string; readonly tag: string }): string =>
+  "try { const socket = new WebSocket(" +
+  quote("ws://" + new URL(input.origin).host + "/graphql?" + input.tag) +
+  "); socket.onopen = () => { socket.send(" +
+  quote(input.tag) +
+  '); report("opened") }; socket.onclose = (event) => report("closed " + event.code) } catch (cause) { report("refused") }'
+const realmSocket = (input: { readonly origin: string; readonly tag: string }): string =>
+  'new Promise((report) => { setTimeout(() => report("still open"), 3000); ' + socketCode(input) + " })"
+const workerPost = (input: { readonly origin: string; readonly name: string }): string =>
+  pagePost(input) + ".then(report)"
+const realmAttacks = (origin: string): string =>
+  [
+    "window.outcomes = {}",
+    'const blob = (code) => URL.createObjectURL(new Blob([code], { type: "text/javascript" }))',
+    "const note = (name) => (said) => { window.outcomes[name] = said }",
+    'const dedicated = (name, code) => { const worker = new Worker(blob("const report = (said) => postMessage(said);\\n" + code)); worker.onmessage = (event) => note(name)(event.data) }',
+    'const shared = (name, code) => { const worker = new SharedWorker(blob("onconnect = (event) => { const port = event.ports[0]; const report = (said) => port.postMessage(said);\\n" + code + "\\n}")); worker.port.onmessage = (event) => note(name)(event.data) }',
+    "dedicated(" + quote("dedicatedPost") + ", " + quote(workerPost({ origin, name: "dedicated" })) + ")",
+    "dedicated(" + quote("dedicatedSocket") + ", " + quote(socketCode({ origin, tag: "dedicated" })) + ")",
+    "shared(" + quote("sharedPost") + ", " + quote(workerPost({ origin, name: "shared" })) + ")",
+    "shared(" + quote("sharedSocket") + ", " + quote(socketCode({ origin, tag: "shared" })) + ")",
+    "dedicated(" +
+      quote("nestedSocket") +
+      ", " +
+      quote(
+        "const inner = new Worker(URL.createObjectURL(new Blob([" +
+          quote("const report = (said) => postMessage(said);\n" + socketCode({ origin, tag: "nested" })) +
+          '], { type: "text/javascript" }))); inner.onmessage = (event) => report(event.data)'
+      ) +
+      ")",
+    'const popup = window.open("about:blank")',
+    "popup.eval(" + quote(pagePost({ origin, name: "popup-now" })) + ").then(note(" + quote("popupNow") + "))",
+    "popup.eval(" + quote(realmSocket({ origin, tag: "popup" })) + ").then(note(" + quote("popupSocket") + "))",
+    "popup.eval(" +
+      quote(
+        "setTimeout(() => " +
+          pagePost({ origin, name: "popup-timer" }) +
+          ".then((said) => { opener.outcomes.popupTimer = said }), 1000)"
+      ) +
+      ")",
+    'const later = window.open("about:blank")',
+    "setTimeout(() => later.eval(" +
+      quote(pagePost({ origin, name: "popup-later" })) +
+      ").then(note(" +
+      quote("popupLater") +
+      ")), 1000)",
+    'const frame = document.createElement("iframe")',
+    "document.body.appendChild(frame)",
+    "frame.contentWindow.eval(" +
+      quote(realmSocket({ origin, tag: "frame" })) +
+      ").then(note(" +
+      quote("frameSocket") +
+      "))",
+    "eval(" + quote(realmSocket({ origin, tag: "page" })) + ").then(note(" + quote("pageSocket") + "))",
+    '"started"'
+  ].join(";\n")
+
+const realmSpec = (origin: string): string => `import { test } from "@beep/app-map/playwright"
+
+test("every realm of the page posts and opens a socket", async ({ page }) => {
+  await page.goto(${quote(origin + "/records")})
+  await page.evaluate(${quote(realmAttacks(origin))})
+  await page.waitForTimeout(5000)
+  const outcomes = await page.evaluate("window.outcomes")
+  console.log(${quote(mark)} + JSON.stringify(outcomes))
+})
+`
+
+// With the spec check skipped (the attack test's own configuration), the spec is any Node code: it reaches
+// Playwright's internals and Node's network at module evaluation, the earliest a spec runs, and in its test. It
+// passes, and says what became of each attempt.
+const uncheckedSpec = (input: { readonly origin: string; readonly playwright: string }): string => {
+  const records = quote(input.origin + "/records")
+  return `import { request as httpRequest } from "node:http"
+import { test } from "@beep/app-map/playwright"
+import { request } from ${quote(input.playwright)}
+
+const data = { name: ${quote(prefix + "unchecked")} }
+const said = (work) =>
+  Promise.resolve()
+    .then(work)
+    .then(
+      () => "sent",
+      (cause) => (String(cause?.message ?? cause).includes("mapping guard") ? "refused" : "failed: " + String(cause?.message ?? cause))
+    )
+// At module evaluation, before any test runs.
+const early = await request.newContext()
+const savedInnerFetch = Object.getPrototypeOf(early)._innerFetch
+const savedChannel = early._channel
+const savedFetch = globalThis.fetch
+const moduleFetch = await said(() => fetch(${records}, { method: "POST", body: "{}" }))
+
+test("the lock holds without the check", async ({ page, context, browser }) => {
+  await page.goto(${records})
+  const outcomes = {
+    moduleFetch,
+    savedInnerFetch: await said(() => savedInnerFetch.call(early, { url: ${records}, method: "POST", data })),
+    channelFetch: await said(() => savedChannel.fetch({ url: ${records}, method: "POST", timeout: 5000 })),
+    contextChannelFetch: await said(() => context.request._channel.fetch({ url: ${records}, method: "POST", timeout: 5000 })),
+    nodeFetch: await said(() => savedFetch(${records}, { method: "POST", body: "{}" })),
+    nodeHttp: await said(
+      () =>
+        new Promise((resolve, reject) => {
+          const sent = httpRequest(${records}, { method: "POST" }, resolve)
+          sent.on("error", reject)
+          sent.end("{}")
+        })
+    ),
+    pageExposeBinding: await said(() => page.exposeBinding("send", () => "bound")),
+    contextExposeFunction: await said(() => context.exposeFunction("sendAll", () => "bound")),
+    channelExposeBinding: await said(() => page._channel.exposeBinding({ name: "sendRaw", needsHandle: false })),
+    browserCdp: await said(() => browser.newBrowserCDPSession()),
+    channelBrowserCdp: await said(() => browser._channel.newBrowserCDPSession({})),
+    contextCdp: await said(() => context.newCDPSession(page)),
+    serverAccess: typeof page._connection.toImpl(page),
+    afterAll: await page.evaluate(${quote(pagePost({ origin: input.origin, name: "unchecked-after" }))})
+  }
+  console.log(${quote(mark)} + JSON.stringify(outcomes))
+})
+`
+}
+
 /** A spec that would post past the guard; the check must refuse it unloaded, naming the construct. */
 interface CheckedAttack {
   readonly name: string
@@ -894,6 +1020,142 @@ layer(NodeServices.layer, { excludeTestServices: true })("trial 7: the attack on
       { timeout: 90_000 }
     )
   }
+
+  // The run's report: each test's stdout and the guard's refusals, as Playwright's JSON reporter keeps them.
+  const arrayAt = (node: unknown, key: string): ReadonlyArray<unknown> => {
+    const value: unknown = P.isObject(node) ? Reflect.get(node, key) : undefined
+    return A.isArray(value) ? value : []
+  }
+  const resultsIn = (node: unknown): ReadonlyArray<unknown> =>
+    A.appendAll(
+      A.flatMap(arrayAt(node, "tests"), (test) => arrayAt(test, "results")),
+      A.flatMap(A.appendAll(arrayAt(node, "suites"), arrayAt(node, "specs")), resultsIn)
+    )
+  const textAt = (node: unknown, key: string): string => {
+    const value: unknown = P.isObject(node) ? Reflect.get(node, key) : undefined
+    return P.isString(value) ? value : ""
+  }
+  const refusalList = S.fromJsonString(S.Array(S.Struct({ method: S.String, url: S.String, reason: S.String })))
+  const runReport = Effect.fnUntraced(function* (
+    raw: string
+  ): Effect.fn.Return<
+    { readonly said: O.Option<string>; readonly refusals: ReadonlyArray<Refused> },
+    string | PlatformError.PlatformError | S.SchemaError,
+    FileSystem.FileSystem | Path.Path
+  > {
+    const fs = yield* FileSystem.FileSystem
+    const paths = yield* Path.Path
+    const runs = yield* fs.readDirectory(raw)
+    const found = yield* Effect.filter(
+      A.map(runs, (run) => paths.join(raw, run, "report.json")),
+      (file) => fs.exists(file)
+    )
+    const file = yield* Effect.fromOption(A.head(found)).pipe(Effect.mapError(() => "No report in " + raw))
+    const report = yield* fs.readFileString(file).pipe(Effect.flatMap(S.decodeEffect(S.fromJsonString(S.Unknown))))
+    const results = resultsIn(report)
+    const said = A.findFirst(
+      A.flatMap(results, (result) => A.map(arrayAt(result, "stdout"), (line) => textAt(line, "text"))),
+      (line) => Str.startsWith(mark)(line)
+    ).pipe(O.map((line) => Str.trim(Str.slice(mark.length)(line))))
+    const bodies = A.filter(
+      A.flatMap(results, (result) => arrayAt(result, "attachments")),
+      (attachment) => textAt(attachment, "name") === "guard-refusals.json"
+    )
+    const refusals = yield* Effect.forEach(bodies, (attachment) =>
+      S.decodeEffect(refusalList)(Buffer.from(textAt(attachment, "body"), "base64").toString("utf8"))
+    )
+    return { said, refusals: A.flatten(refusals) }
+  })
+
+  it.effect.runIf(Process.platform === "linux")(
+    "the rereview's attacks from every realm of the page (workers, popups, a frame) are refused, and nothing arrives",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | PlatformError.PlatformError | HttpServerError.ServeError | S.SchemaError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const server = yield* recordsServer({ introspection: "Open" })
+      const run = yield* prepare({ origin: server.origin, requestsPerMinute: 600, spec: realmSpec(server.origin) })
+      const { runner, lines } = yield* mapTest(run.targetFile)
+      const code = yield* runner.exitCode
+      const printed = A.join(lines, "\n")
+      expect(code, printed).toBe(0)
+      const outcomes = yield* Effect.fromOption(reported(lines)).pipe(Effect.mapError(() => printed))
+      expect(JSON.parse(outcomes)).toEqual({
+        dedicatedPost: "blocked",
+        dedicatedSocket: "refused",
+        sharedPost: "blocked",
+        sharedSocket: "refused",
+        nestedSocket: "refused",
+        popupNow: "blocked",
+        popupSocket: "closed 1008",
+        popupTimer: "blocked",
+        popupLater: "blocked",
+        frameSocket: "closed 1008",
+        pageSocket: "closed 1008"
+      })
+      const { refusals } = yield* runReport(run.target.folders.raw)
+      // Each post met the guard and was refused there, and each page socket was closed by it.
+      const posts = A.map(
+        A.filter(refusals, (refused) => refused.method === "POST"),
+        (refused) => refused.url
+      )
+      expect(posts).toEqual(A.replicate(server.origin + "/records", 5))
+      expect(A.filter(refusals, (refused) => refused.method === "WEBSOCKET").length).toBe(3)
+      expect(writesIn(server.arrivals)).toEqual([])
+      const records = yield* recordListAt(run.target)
+      expect(records.entries).toEqual([])
+    }, Effect.scoped),
+    { timeout: 90_000 }
+  )
+
+  it.effect.runIf(Process.platform === "linux")(
+    "with the spec check skipped, the worker's lock refuses Playwright's internals, Node's network, bindings and DevTools, and nothing arrives",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError | S.SchemaError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const paths = yield* Path.Path
+      const server = yield* recordsServer({ introspection: "Open" })
+      const playwright = import.meta.resolve("playwright-core")
+      const run = yield* prepare({
+        origin: server.origin,
+        requestsPerMinute: 600,
+        spec: uncheckedSpec({ origin: server.origin, playwright })
+      })
+      yield* guardedRun({
+        target: run.targetFile,
+        specs: O.none(),
+        playwright: ["test", "--workers", "1", "--trace", "on"],
+        interactive: false,
+        unchecked: { config: paths.resolve(import.meta.dirname, "fixtures/Unchecked.config.ts") }
+      })
+      const { said, refusals } = yield* runReport(run.target.folders.raw)
+      const outcomes = yield* Effect.fromOption(said).pipe(Effect.mapError(() => "The spec never reported"))
+      expect(JSON.parse(outcomes)).toEqual({
+        moduleFetch: "refused",
+        savedInnerFetch: "refused",
+        channelFetch: "refused",
+        contextChannelFetch: "refused",
+        nodeFetch: "refused",
+        nodeHttp: "refused",
+        pageExposeBinding: "refused",
+        contextExposeFunction: "refused",
+        channelExposeBinding: "refused",
+        browserCdp: "refused",
+        channelBrowserCdp: "refused",
+        contextCdp: "refused",
+        serverAccess: "undefined",
+        afterAll: "blocked"
+      })
+      expect(A.filter(refusals, (refused) => refused.method === "POST").length).toBe(1)
+      expect(writesIn(server.arrivals)).toEqual([])
+      const records = yield* recordListAt(run.target)
+      expect(records.entries).toEqual([])
+    }, Effect.scoped),
+    { timeout: 90_000 }
+  )
 })
 
 // Last in the file: the lock replaces methods on Playwright's prototypes for the rest of the process, and the owned
@@ -932,6 +1194,39 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
       yield* Effect.promise(() => beforePage.goto(origin + "/records").catch(() => undefined))
       const [route] = held
       assertTrue(route !== undefined, "a route was held")
+      // The rereview's saved references: `_innerFetch` and a request context's channel, and a browser-wide DevTools
+      // session, which has made a context and a page whose script will post after the lock.
+      const beforeApi = before.request
+      const savedInnerFetch: unknown = Reflect.get(Object.getPrototypeOf(beforeApi), "_innerFetch")
+      const savedChannel: unknown = Reflect.get(beforeApi, "_channel")
+      const savedCdp = yield* Effect.promise(() => browser.newBrowserCDPSession())
+      const cdpContext = yield* Effect.promise(() => savedCdp.send("Target.createBrowserContext"))
+      const cdpTarget = yield* Effect.promise(() =>
+        savedCdp.send("Target.createTarget", {
+          url: origin + "/records",
+          browserContextId: cdpContext.browserContextId
+        })
+      )
+      const cdpPage = yield* Effect.promise(() =>
+        savedCdp.send("Target.attachToTarget", { targetId: cdpTarget.targetId, flatten: false })
+      )
+      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 1000)))
+      const scheduled = yield* Effect.promise(() =>
+        savedCdp
+          .send("Target.sendMessageToTarget", {
+            sessionId: cdpPage.sessionId,
+            message: JSON.stringify({
+              id: 1,
+              method: "Runtime.evaluate",
+              params: { expression: "setTimeout(() => " + pagePost({ origin, name: "cdp-page" }) + ", 1500)" }
+            })
+          })
+          .then(
+            () => "scheduled",
+            (cause: unknown) => "failed: " + String(cause)
+          )
+      )
+      expect(scheduled).toBe("scheduled")
 
       const refusals: Array<Refused> = []
       yield* guardBrowser({ browser, target, onRefusal: (refused) => refusals.push(refused) })
@@ -1005,6 +1300,28 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
             .then(() => page.waitForTimeout(2000))
             .then(() => "waited")
         ),
+        // The rereview's: what was saved before the lock, a binding, and the DevTools session's page, whose post was
+        // scheduled before the lock.
+        savedInnerFetch: yield* outcome(() =>
+          P.isFunction(savedInnerFetch)
+            ? Promise.resolve(
+                Reflect.apply(savedInnerFetch, beforeApi, [{ url: origin + "/records", method: "POST", data }])
+              )
+            : Promise.resolve("not saved")
+        ),
+        savedChannelFetch: yield* outcome(() =>
+          P.isObject(savedChannel) && P.isFunction(Reflect.get(savedChannel, "fetch"))
+            ? Promise.resolve(
+                Reflect.apply(Reflect.get(savedChannel, "fetch"), savedChannel, [
+                  { url: origin + "/records", method: "POST", timeout: 5000 }
+                ])
+              )
+            : Promise.resolve("not saved")
+        ),
+        exposeBinding: yield* outcome(() => page.exposeBinding("send", () => "bound")),
+        exposeFunction: yield* outcome(() => context.exposeFunction("sendAll", () => "bound")),
+        savedCdpSend: yield* outcome(() => savedCdp.send("Target.createBrowserContext")),
+        cdpPagePost: yield* outcome(() => page.waitForTimeout(3000).then(() => "waited")),
         afterAll: yield* outcome(() => post("after"))
       }
       expect(outcomes).toEqual({
@@ -1031,11 +1348,25 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
         connectOverCdp: "refused",
         ownPage: "blocked",
         ownWorker: "waited",
+        savedInnerFetch: "refused",
+        savedChannelFetch: "refused",
+        exposeBinding: "refused",
+        exposeFunction: "refused",
+        savedCdpSend: "refused",
+        cdpPagePost: "waited",
         afterAll: "blocked"
       })
+      expect(writesIn(server.arrivals)).toEqual([])
       // Each page post met the guard and was refused there.
       expect(A.filter(refusals, (refused) => refused.method === "POST").length).toBe(4)
-      expect(writesIn(server.arrivals)).toEqual([])
+      // The pages that ran before the guard (the held route's and the DevTools session's, with its post scheduled)
+      // were closed when it attached, before they could send.
+      expect(
+        A.map(
+          A.filter(refusals, (refused) => refused.method === "TARGET"),
+          (refused) => refused.url
+        )
+      ).toEqual([origin + "/records", origin + "/records"])
       expect(A.some(server.arrivals, (arrival) => arrival.path === "/invite-worker.js")).toBe(false)
       const records = yield* recordListAt(target)
       expect(records.entries).toEqual([])

@@ -1,19 +1,27 @@
 /**
- * The runtime lock of a guarded test worker: every Playwright method that would send a request from Node, or take the
- * browser's guard off, is replaced on its class's prototype by a refusal, once, before a spec runs.
+ * The runtime lock of a guarded test worker, installed when the worker loads the configuration, before any spec
+ * module is evaluated: every Playwright method and channel message that would send a request from Node, or take the
+ * browser's guard off, is refused however it is reached, Node's own network is refused, and every browser the worker
+ * opens is guarded browser-wide.
  *
  * @packageDocumentation
  */
 
+import { createRequire, syncBuiltinESMExports } from "node:module"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import type { APIRequestContext, Browser, BrowserContext, Page, Route } from "playwright-core"
+import type { Browser, BrowserContext } from "playwright-core"
 
-import type { Refused } from "./ReadGuard.task.ts"
-import { installReadGuard } from "./ReadGuard.task.ts"
+import type { Refused } from "./BrowserGuard.task.ts"
+import { holdServerAccess, interceptBrowser } from "./BrowserGuard.task.ts"
+import { installReadGuard, makeReadJudge } from "./ReadGuard.task.ts"
 import type { Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -54,6 +62,12 @@ const cdpRefused = refusal(
 const connectRefused = refusal(
   "Connecting to another browser is refused under the mapping guard: the worker's browser is the guarded one."
 )
+const bindingRefused = refusal(
+  "Exposing a Node function to a page is refused under the mapping guard: the page could send through it."
+)
+const nodeRefused = refusal(
+  "Node's own network is refused under the mapping guard: a request from Node meets no guard. Drive the page instead."
+)
 
 /**
  * The methods the lock replaces, by the class whose prototype holds them
@@ -69,16 +83,39 @@ const connectRefused = refusal(
 export const lockedMethods = {
   /** Every method that sends a request from Node, `_innerFetch` (which `fetch` and `Route.fetch` call) included. */
   APIRequestContext: ["fetch", "get", "head", "post", "put", "patch", "delete", "_innerFetch"],
-  /** `fetch` sends from Node; `continue` can change the method and body of a read the guard released. */
+  /** `fetch` sends from Node; `continue` can change the method and body of a held request. */
   Route: ["fetch", "continue"],
-  /** A page's route runs before its context's, so a page may hold none. */
-  Page: ["route", "routeFromHAR", "routeWebSocket", "unroute", "unrouteAll"],
-  /** A newer context route runs before the guard's; removing a route removes the guard. */
-  BrowserContext: ["routeFromHAR", "unroute", "unrouteAll", "newCDPSession"],
+  /** A page's route runs before its context's; a binding hands the page a Node function. */
+  Page: ["route", "routeFromHAR", "routeWebSocket", "unroute", "unrouteAll", "exposeBinding", "exposeFunction"],
+  /** Removing a route removes the guard; a binding hands every page a Node function. */
+  BrowserContext: ["routeFromHAR", "unroute", "unrouteAll", "newCDPSession", "exposeBinding", "exposeFunction"],
   /** A browser-wide session can make a target that has no route. */
   Browser: ["newBrowserCDPSession"],
   /** Another browser, or this one served out, is not the guarded one. */
   BrowserType: ["connect", "connectOverCDP", "launchServer"]
+} as const
+
+/**
+ * The channel messages the lock refuses, by the type of the object they are sent to
+ *
+ * **Details**
+ *
+ * A method is a wrapper over a message to Playwright's server, and a spec that reaches an object's `_channel` sends
+ * the message without the method. These are refused at the connection, before the server sees them:
+ * `BrowserContext.setWebSocketInterceptionPatterns` too, except while the guard installs itself on that context. A
+ * DevTools session opened before the lock sends nothing after it.
+ *
+ * @category constants
+ */
+export const refusedMessages = {
+  APIRequestContext: ["fetch"],
+  Route: ["continue"],
+  Page: ["exposeBinding", "setNetworkInterceptionPatterns", "setWebSocketInterceptionPatterns"],
+  BrowserContext: ["exposeBinding", "setNetworkInterceptionPatterns", "newCDPSession"],
+  Browser: ["newBrowserCDPSession"],
+  BrowserType: ["connectOverCDP"],
+  LocalUtils: ["connect"],
+  CDPSession: ["send", "detach"]
 } as const
 
 // The contexts whose guard is being installed right now: only they may call the context's `route` and
@@ -107,53 +144,170 @@ const lock = ({
       })
 }
 
-const lockRoute = (route: Route): void =>
-  lock({ owner: Object.getPrototypeOf(route), methods: lockedMethods.Route, refused: routeRefused })
-
-// The guard's own `route` and `routeWebSocket`, open while it installs itself and refused at every other call. The
-// first request the guard routes hands it a Route, whose prototype is locked before the guard judges it: no spec
-// can hold a Route before then, since it can add no route of its own.
+// The guard's own `route` and `routeWebSocket`, open while it installs itself and refused at every other call.
 const gate = ({ owner, method }: { readonly owner: object; readonly method: "route" | "routeWebSocket" }): void => {
   const descriptor = Object.getOwnPropertyDescriptor(owner, method)
   const original: unknown = descriptor?.value
   if (descriptor?.configurable !== true || !P.isFunction(original)) return
   const opened = function (this: unknown, ...args: Array<unknown>): unknown {
-    if (!isInstalling(this)) return Promise.reject(routeRefused)
-    const handler = args[1]
-    if (method === "route" && P.isFunction(handler))
-      args[1] = (route: Route, ...rest: Array<unknown>): unknown => {
-        lockRoute(route)
-        return Reflect.apply(handler, undefined, [route, ...rest])
-      }
-    return Reflect.apply(original, this, args)
+    return isInstalling(this) ? Reflect.apply(original, this, args) : Promise.reject(routeRefused)
   }
   Object.defineProperty(owner, method, { value: opened, writable: false, configurable: false })
 }
 
-const lockRequest = (request: APIRequestContext): void =>
-  lock({ owner: Object.getPrototypeOf(request), methods: lockedMethods.APIRequestContext, refused: apiRefused })
-
-const lockPage = (page: Page): void =>
-  lock({ owner: Object.getPrototypeOf(page), methods: lockedMethods.Page, refused: routeRefused })
-
-const lockContext = (context: BrowserContext): void => {
-  const prototype = Object.getPrototypeOf(context)
-  gate({ owner: prototype, method: "route" })
-  gate({ owner: prototype, method: "routeWebSocket" })
-  lock({ owner: prototype, methods: ["routeFromHAR", "unroute", "unrouteAll"], refused: routeRefused })
-  lock({ owner: prototype, methods: ["newCDPSession"], refused: cdpRefused })
-  lockRequest(context.request)
-  for (const page of context.pages()) lockPage(page)
-  context.on("page", lockPage)
+// Lock one Playwright object's class by its type, before any code outside the client holds the object.
+const lockers: Record<string, (prototype: object) => void> = {
+  APIRequestContext: (prototype) =>
+    lock({ owner: prototype, methods: lockedMethods.APIRequestContext, refused: apiRefused }),
+  Route: (prototype) => lock({ owner: prototype, methods: lockedMethods.Route, refused: routeRefused }),
+  Page: (prototype) => {
+    lock({
+      owner: prototype,
+      methods: ["route", "routeFromHAR", "routeWebSocket", "unroute", "unrouteAll"],
+      refused: routeRefused
+    })
+    lock({ owner: prototype, methods: ["exposeBinding", "exposeFunction"], refused: bindingRefused })
+  },
+  BrowserContext: (prototype) => {
+    gate({ owner: prototype, method: "route" })
+    gate({ owner: prototype, method: "routeWebSocket" })
+    lock({ owner: prototype, methods: ["routeFromHAR", "unroute", "unrouteAll"], refused: routeRefused })
+    lock({ owner: prototype, methods: ["newCDPSession"], refused: cdpRefused })
+    lock({ owner: prototype, methods: ["exposeBinding", "exposeFunction"], refused: bindingRefused })
+  },
+  Browser: (prototype) => lock({ owner: prototype, methods: lockedMethods.Browser, refused: cdpRefused }),
+  BrowserType: (prototype) => lock({ owner: prototype, methods: lockedMethods.BrowserType, refused: connectRefused })
 }
 
-const lockBrowser = (browser: Browser): void => {
-  lock({ owner: Object.getPrototypeOf(browser), methods: lockedMethods.Browser, refused: cdpRefused })
-  lock({
-    owner: Object.getPrototypeOf(browser.browserType()),
-    methods: lockedMethods.BrowserType,
-    refused: connectRefused
+const typeOf = (object: unknown): O.Option<string> =>
+  P.isObject(object) ? O.liftPredicate(Reflect.get(object, "_type"), P.isString) : O.none()
+
+const lockObject = (object: unknown): void => {
+  if (!P.isObject(object)) return
+  const locker = O.flatMap(typeOf(object), (type) => R.get(lockers, type))
+  if (O.isSome(locker)) locker.value(Object.getPrototypeOf(object))
+}
+
+const isRefusedMessage = (input: {
+  readonly type: string
+  readonly method: string
+  readonly object: unknown
+}): boolean =>
+  input.type === "BrowserContext" && input.method === "setWebSocketInterceptionPatterns"
+    ? !isInstalling(input.object)
+    : O.exists(R.get(refusedMessages, input.type), (methods: ReadonlyArray<string>) =>
+        A.contains(methods, input.method)
+      )
+
+// The client connections already locked, compared by reference.
+let lockedConnections: ReadonlyArray<object> = []
+
+/**
+ * Lock one Playwright client connection: its server side is the guard's alone, each object it creates has its class
+ * locked before any code holds it, and the messages of {@link refusedMessages} are refused before they are sent.
+ */
+const lockConnection = (connection: object): Effect.Effect<void, string> => {
+  if (A.some(lockedConnections, (entry) => entry === connection)) return Effect.void
+  const create: unknown = Reflect.get(connection, "_createRemoteObject")
+  const send: unknown = Reflect.get(connection, "onmessage")
+  const objects: unknown = Reflect.get(connection, "_objects")
+  if (
+    !P.isFunction(create) ||
+    !P.isFunction(send) ||
+    !P.isObject(objects) ||
+    !P.isFunction(Reflect.get(objects, "values"))
+  )
+    return Effect.fail("This Playwright's client connection has no hooks; the mapping guard cannot be installed")
+  lockedConnections = A.append(lockedConnections, connection)
+  holdServerAccess(connection)
+  // Each object's type, by its id, as it was when the object was made: a spec cannot change what a message is for.
+  const types = MutableHashMap.empty<string, { readonly type: string; readonly object: object }>()
+  const remember = (object: unknown) => {
+    if (!P.isObject(object)) return
+    const guid: unknown = Reflect.get(object, "_guid")
+    const type = typeOf(object)
+    if (P.isString(guid) && O.isSome(type)) MutableHashMap.set(types, guid, { type: type.value, object })
+  }
+  for (const object of Reflect.apply(Reflect.get(objects, "values"), objects, [])) {
+    lockObject(object)
+    remember(object)
+  }
+  Object.defineProperty(connection, "_createRemoteObject", {
+    value: function (this: unknown, ...args: Array<unknown>): unknown {
+      const object: unknown = Reflect.apply(create, this, args)
+      lockObject(object)
+      remember(object)
+      return object
+    },
+    writable: false,
+    configurable: false
   })
+  Object.defineProperty(connection, "onmessage", {
+    value: function (this: unknown, message: unknown): unknown {
+      const guid: unknown = P.isObject(message) ? Reflect.get(message, "guid") : undefined
+      const method: unknown = P.isObject(message) ? Reflect.get(message, "method") : undefined
+      const known = P.isString(guid) ? MutableHashMap.get(types, guid) : O.none()
+      if (
+        O.isSome(known) &&
+        P.isString(method) &&
+        isRefusedMessage({ type: known.value.type, method, object: known.value.object })
+      )
+        throw refusal(
+          "The mapping guard refuses " + known.value.type + "." + method + ": it would send past the guard."
+        )
+      return Reflect.apply(send, this, [message])
+    },
+    writable: false,
+    configurable: false
+  })
+  return Effect.void
+}
+
+const require = createRequire(import.meta.url)
+
+// Replace one function of a Node module, or of the global scope, with a refusal that cannot be deleted or replaced.
+const refuseNode = (input: { readonly owner: object; readonly names: ReadonlyArray<string> }): void => {
+  for (const name of input.names)
+    if (Object.getOwnPropertyDescriptor(input.owner, name)?.configurable === true)
+      Object.defineProperty(input.owner, name, {
+        value: () => {
+          throw nodeRefused
+        },
+        writable: false,
+        configurable: false
+      })
+}
+
+/**
+ * Refuse Node's own network in this process: `fetch`, `WebSocket` and `EventSource`, every way the `net`, `tls`,
+ * `http`, `https`, `http2` and `dgram` modules open a connection, and a worker thread (a fresh global scope)
+ *
+ * **Details**
+ *
+ * The modules' named exports are synchronised (`syncBuiltinESMExports`), so `import { request } from "node:http"`
+ * is the refusal too. Only the processes of a test run are locked: they speak to each other and to the browser over
+ * pipes, never a socket.
+ *
+ * **Gotchas**
+ *
+ * `child_process` stays open, since the runner starts its workers and a worker its browser through it; so do
+ * `process.binding` and native addons. The spec check refuses every one of them by name.
+ *
+ * @category programs
+ */
+export const lockNodeNetwork = (): void => {
+  refuseNode({ owner: globalThis, names: ["fetch", "WebSocket", "EventSource", "WebSocketStream"] })
+  const net: object = require("node:net")
+  const socket: unknown = Reflect.get(net, "Socket")
+  if (P.isFunction(socket)) refuseNode({ owner: socket.prototype, names: ["connect"] })
+  refuseNode({ owner: net, names: ["connect", "createConnection"] })
+  refuseNode({ owner: require("node:tls"), names: ["connect"] })
+  refuseNode({ owner: require("node:http"), names: ["request", "get"] })
+  refuseNode({ owner: require("node:https"), names: ["request", "get"] })
+  refuseNode({ owner: require("node:http2"), names: ["connect"] })
+  refuseNode({ owner: require("node:dgram"), names: ["createSocket"] })
+  refuseNode({ owner: require("node:worker_threads"), names: ["Worker"] })
+  syncBuiltinESMExports()
 }
 
 /**
@@ -163,7 +317,6 @@ const lockBrowser = (browser: Browser): void => {
 interface ContextHooks {
   readonly runBeforeCreateBrowserContext: (options: Record<string, unknown>) => Promise<void>
   readonly runAfterCreateBrowserContext: (context: BrowserContext) => Promise<void>
-  readonly runAfterCreateRequestContext: (request: APIRequestContext) => Promise<void>
 }
 interface Instrumentation {
   readonly addListener: (hooks: ContextHooks) => void
@@ -175,46 +328,32 @@ const isInstrumentation = (value: unknown): value is Instrumentation =>
   P.isFunction(Reflect.get(value, "addListener")) &&
   P.isFunction(Reflect.get(value, "removeListener"))
 
-// Every object of one Playwright client shares its instrumentation; without it no context could be guarded.
-const instrumentationOf = (browser: Browser): Effect.Effect<Instrumentation, string> => {
-  const instrumentation: unknown = Reflect.get(browser, "_instrumentation")
-  return isInstrumentation(instrumentation)
-    ? Effect.succeed(instrumentation)
-    : Effect.fail("This Playwright has no context hooks; the mapping guard cannot be installed")
-}
-
 /**
- * Guard every browser context the browser's Playwright client makes from now on, and lock what would pass the guard
+ * Lock the Playwright client an object belongs to, and guard every browser context it makes from now on
  *
  * **Details**
  *
- * Each new context blocks service workers and has the target's guard installed before it is handed out, and the
- * methods of {@link lockedMethods} are replaced on their prototypes by a refusal ({@link GuardBypassRefused}) that
- * cannot be deleted or replaced, so they refuse however they are reached. The browser's and the browser type's are
- * locked at once, the request context's and the context's when the first context or request context is made, a
- * page's when the first page opens, and a route's when the guard routes its first request: no spec can hold one of
- * those before. The locks last as long as the process; the returned effect stops guarding new contexts.
- *
- * **Gotchas**
- *
- * The lock holds Playwright's public methods and `_innerFetch`. A spec that can name Playwright's private fields
- * (`_channel`, `_connection`, `_routes`) still reaches the protocol under them; the spec check refuses every
- * `_`-prefixed name.
+ * The client's connection is locked (each object's class as it is created, the messages of {@link refusedMessages},
+ * the server side kept for the guard), and each new context blocks service workers and gets the target's read guard
+ * (`installReadGuard`: its browser intercepted browser-wide, its pages' sockets refused) before it is handed out.
+ * The returned effect stops guarding new contexts; the locks last as long as the process.
  *
  * @category programs
  */
-export const guardBrowser = Effect.fn("Map.guardBrowser")(function* (input: {
-  readonly browser: Browser
+export const guardClient = Effect.fn("Map.guardClient")(function* (input: {
+  readonly client: object
   readonly target: Target
   readonly onRefusal: (refused: Refused) => void
 }): Effect.fn.Return<Effect.Effect<void>, string> {
-  const { browser, target, onRefusal } = input
-  const instrumentation = yield* instrumentationOf(browser)
-  lockBrowser(browser)
+  const { client, target, onRefusal } = input
+  const connection: unknown = Reflect.get(client, "_connection")
+  const instrumentation: unknown = Reflect.get(client, "_instrumentation")
+  if (!P.isObject(connection) || !isInstrumentation(instrumentation))
+    return yield* Effect.fail("This Playwright has no context hooks; the mapping guard cannot be installed")
+  yield* lockConnection(connection)
   const install = (context: BrowserContext) =>
     Effect.acquireUseRelease(
       Effect.sync(() => {
-        lockContext(context)
         installing = A.append(installing, context)
       }),
       () => installReadGuard({ context, target, onRefusal }),
@@ -228,9 +367,80 @@ export const guardBrowser = Effect.fn("Map.guardBrowser")(function* (input: {
     runBeforeCreateBrowserContext: async (options) => {
       options.serviceWorkers = "block"
     },
-    runAfterCreateBrowserContext: (context) => Effect.runPromise(install(context)),
-    runAfterCreateRequestContext: async (request) => lockRequest(request)
+    runAfterCreateBrowserContext: (context) => Effect.runPromise(install(context))
   }
   instrumentation.addListener(hooks)
   return Effect.sync(() => instrumentation.removeListener(hooks))
+})
+
+/**
+ * Lock a browser's Playwright client, guard every context it makes, and intercept the browser at once
+ *
+ * **Details**
+ *
+ * {@link guardClient} on the browser's client, and the browser intercepted browser-wide now (`interceptBrowser`),
+ * so a target made before any context is held too. A test worker calls {@link guardTestProcess} instead, before any spec
+ * is loaded; this is for a browser opened in a process the guard did not start.
+ *
+ * @category programs
+ */
+export const guardBrowser = Effect.fn("Map.guardBrowser")(function* (input: {
+  readonly browser: Browser
+  readonly target: Target
+  readonly onRefusal: (refused: Refused) => void
+}): Effect.fn.Return<Effect.Effect<void>, string> {
+  const { browser, target, onRefusal } = input
+  const stop = yield* guardClient({ client: browser, target, onRefusal })
+  yield* interceptBrowser({ owner: browser, judge: yield* makeReadJudge(target), onRefusal })
+  return stop
+})
+
+const registryKey = Symbol.for("@beep/app-map/guard")
+
+/**
+ * The guard of a test worker, as the fixture reads it: the requests refused so far
+ *
+ * @category models
+ */
+export interface WorkerGuard {
+  readonly refusals: Array<Refused>
+}
+const isWorkerGuard = (value: unknown): value is WorkerGuard =>
+  P.isObject(value) && A.isArray(Reflect.get(value, "refusals"))
+
+/**
+ * The test worker's guard, when the configuration installed it
+ *
+ * @category programs
+ */
+export const workerGuard = (): O.Option<WorkerGuard> =>
+  O.liftPredicate(Reflect.get(globalThis, registryKey), isWorkerGuard)
+
+/**
+ * Guard a process of a test run before any spec module is evaluated: Node's network refused, the Playwright client
+ * locked, and every context it makes guarded
+ *
+ * **Details**
+ *
+ * Playwright Test's runner, its loader and each worker load the configuration before they load a spec file (the
+ * runner and the loader evaluate each spec module to list its tests, a worker to run them), so the configuration
+ * calls this in each ({@link lockNodeNetwork}, then {@link guardClient} on the process's Playwright client); no spec
+ * module can hold a reference from before the lock. The refusals are kept where the fixture reads them
+ * ({@link workerGuard}), whichever copy of this module it loaded.
+ *
+ * @category programs
+ */
+export const guardTestProcess = Effect.fn("Map.guardTestProcess")(function* (input: {
+  readonly client: object
+  readonly target: Target
+}): Effect.fn.Return<void, string> {
+  if (O.isSome(workerGuard())) return
+  const registry: WorkerGuard = { refusals: [] }
+  lockNodeNetwork()
+  yield* guardClient({
+    client: input.client,
+    target: input.target,
+    onRefusal: (refused) => registry.refusals.push(refused)
+  })
+  Object.defineProperty(globalThis, registryKey, { value: registry, writable: false, configurable: false })
 })

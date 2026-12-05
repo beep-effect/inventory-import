@@ -20,7 +20,7 @@
     }
   ],
   "pace": {
-    "requestsPerMinute": 1200,
+    "requestsPerMinute": 6000,
     "actionIntervalMs": 1000
   },
   "capture": {
