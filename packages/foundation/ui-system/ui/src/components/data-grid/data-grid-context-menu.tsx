@@ -1,9 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * Its native Set moved to Effect's collections (collections:check, 2026-11-29): the rows Delete removes are a list
- * without repeats (`A.dedupe`).
- * The menu's handlers were `useCallback`s that nothing compares by identity (they go to Radix's menu items), so they
- * are plain functions; the trigger's style was a memo, and is a plain object.
+ * Offers clipboard and row actions for the current grid selection. Deleting a selection removes each row once,
+ * even when several selected cells belong to it.
  *
  * @packageDocumentation
  */
@@ -19,7 +16,6 @@ import * as React from "react"
 import { toast } from "sonner"
 
 // Local change: clipboard actions use the page runtime at the menu event boundary.
-// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"

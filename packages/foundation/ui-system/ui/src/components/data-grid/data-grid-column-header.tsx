@@ -1,10 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * Its native Map moved to Effect's collections (collections:check, 2026-11-29): an option's label by its value is a
- * `MutableHashMap`.
- * The header's and the resizer's handlers were `useCallback`s that go to Radix's trigger and to a plain element, where
- * nothing compares them by identity, so they are plain functions. The resizer is still drawn again only when its memo's
- * compare says so, so its handlers close over the same header and table as upstream's did.
+ * Renders a column heading and its resize handle. Select options resolve their display labels from their stored values.
  *
  * @packageDocumentation
  */
