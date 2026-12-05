@@ -327,6 +327,8 @@ export const groupByPin = (view: TableView): TableView =>
  *
  * PROVISIONAL (build 3's rule 2): a column the definition pins is part of the table's design, as the end's row actions
  * are, so a person neither unpins nor moves it. Assumes a definition pins only what must stay (Every type's String).
+ * That a definition may hold a column at the end, though a link may not, is decided (a link cannot pin a column to the
+ * end); that a person cannot unpin or move such a column is not.
  *
  * @category predicates
  */
@@ -499,9 +501,9 @@ const widestFree = (view: TableView): number =>
  * Whether every value can still be scrolled clear of the held columns in `room` pixels (the frame's width less what
  * the table cannot use): the held columns at both edges and the widest column that is not held fit in it together.
  *
- * PROVISIONAL (build 3's rule 2, "a pinned column never covers a value"): one reading of it, checked when a column
- * is pinned and when a column is sized, and, for a frame narrower than the one the view was made in, by
- * {@link heldInRoom} as the frame is drawn. Assumes a value no wider than its column.
+ * Decided (Pin to start is offered while the pins and the widest column fit): checked when a column is pinned and when
+ * a column is sized, and, for a frame narrower than the one the view was made in, by {@link heldInRoom} as the frame is
+ * drawn. A value is taken to be no wider than its column.
  *
  * @category predicates
  */
@@ -517,11 +519,11 @@ export const leavesRoom: {
  * back until {@link leavesRoom} holds, and the ones let go, in the order they were let go. The view itself (and so the
  * address) keeps them held; only the drawing scrolls them with the rest, and the screen says which.
  *
- * PROVISIONAL (review of build 3, "an address opened on a narrower screen"): a view held where it was made can open
- * in a narrower frame (a shared link, a phone turned, a window made smaller), where its held columns would cover every
- * other one. Assumes the most conservative reading: no value is ever covered and nothing the person chose is changed
- * or dropped, so the pins the frame cannot keep are drawn as not held, said by name, and come back once the frame is
- * wide enough again. A column the definition holds is never let go.
+ * Decided (pins a narrower screen cannot hold scroll with the rest): a view held where it was made can open in a
+ * narrower frame (a shared link, a phone turned, a window made smaller), where its held columns would cover every other
+ * one. No value is ever covered and nothing the person chose is changed or dropped: the pins the frame cannot keep are
+ * drawn as not held, stay in the link, are said by name, and come back once the frame is wide enough again. A column
+ * the definition holds is never let go.
  *
  * @category rules
  */
@@ -596,6 +598,8 @@ export const pinColumn: {
  * A heading's "Unpin": a column a person held at the start is held nowhere again, back in its place among the columns
  * held nowhere as the definition orders them (before the first of them the definition puts after it), so pinning and
  * unpinning with nothing else changed gives the view back. None for a column the definition holds or one not held.
+ *
+ * Decided (an unpinned column returns to its defined place).
  *
  * @category rules
  */
@@ -674,8 +678,7 @@ export const widthMost = 800
 /**
  * The step a resize handle's arrow keys size a column by, in pixels.
  *
- * PROVISIONAL (build 3's rule 2): 8 pixels a press. Assumes a step small enough to fit a label and large enough that a
- * few presses show.
+ * Decided (F2 reaches a column's resize handle, and a key press is 8 px): 8 pixels a press.
  *
  * @category constants
  */
@@ -735,8 +738,8 @@ const layoutOf = (column: ColumnView) => `${column.property}|${column.pin}|${O.g
 /**
  * Whether the view's columns are laid out apart from the definition's: a column moved, pinned or unpinned, or sized,
  * against the view the table opened with. Which columns are shown, their formats and calculations, the coverage line
- * and the grouping are not the layout. While it holds, View offers "Reset columns" (decision
- * view-offers-reset-columns-after-a-change); at rest it does not, and the View list is as it was.
+ * and the grouping are not the layout. While it holds, View offers "Reset columns" (decided: View offers Reset columns
+ * after a change); at rest it does not, and the View list is as it was.
  *
  * @category predicates
  */

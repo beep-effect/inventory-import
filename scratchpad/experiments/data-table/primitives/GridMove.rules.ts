@@ -171,7 +171,9 @@ export const pageLines: {
  *   the last row the totals.
  * - Left and Right: the cell before or after on the line. On a group's row, Left closes it and Right opens it.
  * - Home and End: the line's first and last cell; a group's row is one stop and stays.
- * - Ctrl+Home: the heading's first cell. Ctrl+End: the totals' last cell, the grid's last.
+ * - Ctrl+Home: the heading's first cell. Ctrl+End: the totals' last cell, the grid's last. Both move focus and leave the
+ *   rows where they are, since the heading and the totals are held in view (decided: Ctrl+Home and Ctrl+End move focus
+ *   and leave the rows).
  * - Page Up and Page Down: a screen of lines up or down, never past the first or the last body line.
  * - Enter and Space: the control's own where focus is on one (a menu opens, a group toggles); else they stay.
  * - Escape: the browser's and the control's.

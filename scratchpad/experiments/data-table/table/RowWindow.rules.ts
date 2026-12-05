@@ -15,10 +15,9 @@ import type { BodyLineKind, WindowInput } from "./RowWindow.ts"
 import { LinePitch, RowSegment, RowWindow, ScrollBand } from "./RowWindow.ts"
 
 /**
- * PROVISIONAL (build 3's rule 4): a body of more than 500 lines draws a window of them; one of 500 or fewer draws
- * every line, exactly as before, so a short list keeps every row in the document (find-in-page, a screen reader's
- * table commands). Assumes 500 rows draw quickly enough and that no list a person reads in this table is longer
- * without wanting it quick.
+ * Decided (a list over 500 rows draws only the rows near the view): a body of more than 500 lines draws a window of
+ * them; one of 500 or fewer draws every line, exactly as before, so a short list keeps every row in the document
+ * (find-in-page, a screen reader's table commands).
  *
  * @category constants
  */
@@ -32,8 +31,9 @@ export const virtualFrom = 500
 export const isWindowed = (count: number): boolean => count > virtualFrom
 
 /**
- * PROVISIONAL (build 3's rule 4, with `virtualFrom`): the lines drawn beyond the view on each side, so a quick scroll
- * or a key that moves a line or two finds them drawn. Assumes ten lines (370 pixels) cover a frame's scroll between
+ * The lines drawn beyond the view on each side, so a quick scroll or a key that moves a line or two finds them drawn.
+ *
+ * PROVISIONAL, a tuning value that was not asked: ten lines (370 pixels) are taken to cover a frame's scroll between
  * two draws.
  *
  * @category constants
@@ -92,11 +92,9 @@ const lineAt = (tops: ReadonlyArray<number>, y: number): number => {
  * wherever it is, as a run of its own when it lies apart (beside the run it joins it). Each run carries the room above
  * it; `tail` is the room below the last. A view past either end is held at it. No lines, no runs.
  *
- * PROVISIONAL (build 3's rule 4, the plan's hand-up): the window is our own pure rule driven by atoms, not
- * `@tanstack/react-virtual`, which `explorations/data-table/decisions/2026-12-04-a-core-of-our-own-in-atoms.md` names
- * for rendering. Assumes the decision's aim (no table state in React hooks) is better kept by a rule the grid's keys
- * and the tests read directly than by a library that keeps its measures in hooks; an answer for the library replaces
- * this rule and `RowWindow.runtime.ts`, nothing else.
+ * Decided (a long list is windowed by a rule of our own): the window is this pure rule driven by atoms, not
+ * `@tanstack/react-virtual`, so no table state lives in React hooks and the grid's keys and the tests read the rule
+ * directly.
  *
  * @category rules
  */

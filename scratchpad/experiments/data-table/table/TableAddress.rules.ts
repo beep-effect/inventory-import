@@ -110,7 +110,7 @@ export interface AddressRead<A> {
 const keyOf = (prefix: string, key: string): string => (Str.isEmpty(prefix) ? key : `${prefix}.${key}`)
 
 // A key the address holds more than once is one setting said twice: the first is read, each later one refused by name,
-// so no value of the address is dropped without a word.
+// so no value of the address is dropped without a word. Decided (a key a link says twice reads the first).
 const secondKeys = (
   entries: ReadonlyArray<AddressEntry>,
   prefix: string,
@@ -848,8 +848,8 @@ export const readView: {
   const hidden = O.orElse(O.map(at("hide"), namesOf), () =>
     O.map(shown, (names) => A.filter(hiddenOf(options.base), (name) => !A.contains(names, name)))
   )
-  // A link pins a column to the start only: `<column>.end` is refused, unless the table's own definition holds that
-  // column at the end, which the address then only repeats.
+  // Decided (a link cannot pin a column to the end): `<column>.end` is refused with a note, unless the table's own
+  // definition holds that column at the end, which the address then only repeats.
   const heldAtEnd = (name: string) =>
     A.some(options.base.columns, (column) => column.property === name && ColumnPin.is.End(column.pin))
   const pins = O.map(at("pin"), (text) =>

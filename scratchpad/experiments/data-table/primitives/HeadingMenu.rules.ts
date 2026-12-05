@@ -92,8 +92,8 @@ const hides = (facts: HeadingFacts): boolean => !facts.plain && facts.hideable
  * Format or Group by applies), so a heading that is its label alone (Tags, Dimensions, Vendors) stays its label alone
  * and its column is moved from the View list.
  *
- * PROVISIONAL (not asked; build 3's rule 2): the most conservative reading, that moving and pinning give no heading a
- * menu it does not have. Assumes a person who wants to move a label-only column looks in View, as for hiding it.
+ * Decided (headings with a menu move and pin, and every column resizes): moving and pinning give no heading a menu it
+ * does not have; a label-only column is moved from View, as it is hidden there.
  *
  * @category predicates
  */
@@ -107,9 +107,8 @@ export const movesWithItsMenu = (facts: HeadingFacts): boolean =>
  * Dimensions, Vendors). The screen asks this of every heading it draws, display columns included, and draws a handle
  * only where it answers yes.
  *
- * PROVISIONAL (not asked; build 3's rule 2), with {@link movesWithItsMenu}: sizing changes no heading's look at rest,
- * so every column of the view may be sized, a label-only heading's too. An answer that label-only columns do not size
- * changes this rule alone (`ofTheView && A.isReadonlyArrayNonEmpty(headingEntries(heading.facts))`).
+ * Decided with {@link movesWithItsMenu} (headings with a menu move and pin, and every column resizes): every column of
+ * the view may be sized, a label-only heading's too, since sizing changes no heading's look at rest.
  *
  * @category predicates
  */

@@ -1,7 +1,7 @@
 /**
  * Which drawn column is the table's title column: the one a card is headed by, under which a group's button and the
- * totals' row count sit (decision a-groups-name-and-the-row-count-sit-under-the-name-column), wherever a person moved
- * or pinned it.
+ * totals' row count sit (decided: a group's name and the row count sit under the Name column), wherever a person
+ * moved or pinned it.
  *
  * @packageDocumentation
  */

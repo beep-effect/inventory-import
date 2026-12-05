@@ -215,9 +215,9 @@ export const DataTable = (props: DataTableProps) => {
     {props.toolbar}
     <GridScope.Provider>
     <GridRegion columns={props.columns} body={windowed}>
-      {/* PROVISIONAL (build 3's rule 3, the plan's hand-up): the table keeps its table semantics, no `role="grid"`, with
-          the arrow keys added on top as one tab stop. Assumes the cells stay read-only, so a screen reader's table
-          commands and browse mode serve better than a grid's forced focus mode; one attribute either way. */}
+      {/* Decided (a plain table with arrow keys, not a grid): the table keeps its table semantics, no `role="grid"`,
+          with the arrow keys added on top as one tab stop; the cells are read-only, so a screen reader's table
+          commands and browse mode serve better than a grid's forced focus mode. */}
       <Table
         className="table-fixed"
         aria-label={props.label}

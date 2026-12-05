@@ -720,7 +720,7 @@ const DerivedTable = <Row,>(props: {
     )
   const count = rowCount(props.rows.length, binding.words.noun)
   // Where the title column is drawn: a card's heading, a group's button and the totals' row count follow it, wherever
-  // it was moved or pinned (decision a-groups-name-and-the-row-count-sit-under-the-name-column).
+  // it was moved or pinned (decided: a group's name and the row count sit under the Name column).
   const titleIndex = titleAt(
     A.map(slots, (slot) => (slot.kind === "Property" ? O.some(slot.column.property.name) : O.none())),
     binding.metadata.objectType.titleProperty
@@ -871,7 +871,7 @@ const DerivedTable = <Row,>(props: {
         )
   // A card's heading is the table's title column where it is shown, else the first column drawn (`titleAt`); its lines
   // are the other columns in the table's order, so a moved or pinned column moves its line and never becomes the
-  // heading (decision a-cards-heading-stays-the-name-and-its-lines-follow-the-order).
+  // heading (decided: a card's heading stays the name and its lines follow the order).
   const headingSlot = A.get(slots, titleIndex)
   const card = (row: Row): CardRow => ({
     key: binding.rowKey(row),
@@ -949,9 +949,8 @@ const DerivedTable = <Row,>(props: {
           label={binding.label}
           empty={empty}
           after={{ heading: count, lines: phoneTotals }}
-          // PROVISIONAL (build 3's rule 4; critique F16): the phone's cards draw every line, never a window of them, so
-          // a long list (15,035 cards on Long) is drawn whole. Assumes a list on a phone stays short enough to draw at
-          // once, and that the window, decided for the table's rows, is not asked of the cards until that is answered.
+          // Decided (a phone's cards are not windowed, and the cost is recorded): the cards draw every line, never a
+          // window of them, so a long list (15,035 cards on Long) is drawn whole; its cost is in the experiment's note.
           rows={A.map(
             entries,
             (entry): CardRow | CardGroup =>
