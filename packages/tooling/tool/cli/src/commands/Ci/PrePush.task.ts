@@ -162,7 +162,8 @@ const clonedInto = Effect.fnUntraced(function* (input: {
               `Publication cleanup: ${folder} could not be removed (${error.message}); the lease's end removes it.`
             )
           )
-        )
+        ),
+    { interruptible: true }
   )
 })
 

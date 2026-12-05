@@ -1,14 +1,13 @@
 /**
- * The one reader of `/proc` for processes: every process's stat, one process's stat, memory, command line and
- * working folder, whether a pid is gone, the host's memory, load and uptime, this process's own stat, boot and PID
- * namespace, whether it ignores a hangup, and the mount table. What the text means is `ProcessTable.schema.ts`'s; this
- * only reads it.
+ * The reader of `/proc` for process stats, memory, command lines, working folders, open paths, and whether a PID
+ * is gone. It also reads host memory, load, uptime and mounts, and this process's boot, PID namespace and hangup status.
+ * `ProcessTable.schema.ts` interprets the text.
  *
  * **Details**
  *
  * The one thing not to break: a process may end between the listing of `/proc` and the read of its files, and one
- * that does is skipped (or none), never an error. Only `/proc` itself, or this process's own stat, missing is a
- * failure, and it says why.
+ * that does is skipped. The open-path read also fails if a live task's paths cannot be inspected, since callers
+ * use that read to decide whether a folder is unused.
  *
  * @packageDocumentation
  */
@@ -90,6 +89,8 @@ export interface ProcessTableShape {
    * read.
    */
   readonly cwd: (pid: number) => Effect.Effect<O.Option<string>>
+  /** Working folders and open file paths of all visible tasks. Fails when the listing is incomplete. */
+  readonly openPaths: Effect.Effect<ReadonlyArray<string>, ProcUnreadable>
   /** The seconds since the host booted, from `/proc/uptime`; none where it cannot be read. */
   readonly uptime: Effect.Effect<O.Option<number>>
   /** The host's memory, swap, load and memory pressure; none where `/proc/meminfo` cannot be read. */
@@ -201,6 +202,57 @@ const tableAt = Effect.fnUntraced(function* (input: {
     O.exists((text: string) => !processesHiddenOf(text))
   )
 
+  const openPaths: ProcessTableShape["openPaths"] = Effect.gen(function* () {
+    if (!(yield* listsEveryone)) return yield* unreadable("the visibility of every process in /proc")
+
+    // A missing link can be a closed descriptor or a task without a working directory. Permission failures are
+    // different: the target is unknown, so the caller has no proof that a path is unused.
+    const linkedPath = (link: string) =>
+      fs.readLink(link).pipe(
+        Effect.map(O.some),
+        Effect.catchIf(
+          (error) => error.reason._tag === "NotFound",
+          () => Effect.succeedNone
+        )
+      )
+    const namesWhilePresent = (directory: string, owner: string) =>
+      fs.readDirectory(directory).pipe(
+        Effect.catchIf(
+          (error) => error.reason._tag === "NotFound",
+          (error) =>
+            fs
+              .exists(owner)
+              .pipe(Effect.flatMap((exists) => (exists ? Effect.fail(error) : Effect.succeed(A.empty<string>()))))
+        )
+      )
+
+    return yield* Effect.gen(function* () {
+      const names = yield* fs.readDirectory(procRoot)
+      const pids = A.filter(names, (name) => O.isSome(pidOfName(name)))
+      const paths = yield* Effect.forEach(
+        pids,
+        (pid) =>
+          Effect.gen(function* () {
+            const owner = path.join(procRoot, pid)
+            const tasks = path.join(owner, "task")
+            const tids = yield* namesWhilePresent(tasks, owner)
+            return yield* Effect.forEach(tids, (tid) =>
+              Effect.gen(function* () {
+                const task = path.join(tasks, tid)
+                const descriptors = path.join(task, "fd")
+                const working = yield* linkedPath(path.join(task, "cwd"))
+                const fds = yield* namesWhilePresent(descriptors, task)
+                const targets = yield* Effect.forEach(fds, (fd) => linkedPath(path.join(descriptors, fd)))
+                return A.getSomes([working, ...targets])
+              })
+            )
+          }),
+        { concurrency: 16 }
+      )
+      return A.dedupe(A.filter(A.flatten(A.flatten(paths)), path.isAbsolute))
+    }).pipe(Effect.mapError((error) => ProcUnreadable.make({ reason: error.message })))
+  })
+
   const gone: ProcessTableShape["gone"] = Effect.fnUntraced(function* (pid: number): Effect.fn.Return<boolean> {
     const everyone = yield* listsEveryone
     if (!everyone) return false
@@ -221,6 +273,7 @@ const tableAt = Effect.fnUntraced(function* (input: {
     memory,
     commandLine,
     cwd,
+    openPaths,
     uptime,
     host,
     self,
