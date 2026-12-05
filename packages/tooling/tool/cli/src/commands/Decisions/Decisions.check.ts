@@ -40,7 +40,11 @@ import { baseName, field, isDecisionFile, isLog, isNamed, slugOfFile } from "./D
 import { DecisionState, DecisionsFinding, Frozen } from "./Decisions.schema.ts"
 import { supersession } from "./Supersession.rules.ts"
 
-/** Where the frozen logs are named, from the repository's root. */
+/**
+ * Where the frozen logs are named, from the repository's root.
+ *
+ * @category constants
+ */
 export const frozenPath = "packages/tooling/tool/cli/src/commands/Decisions/frozen.json"
 
 /** The folders a log or a decision may be in, from the root. */
@@ -171,7 +175,11 @@ const lacks: {
 export const irregularSentence = (file: string): string =>
   `${file}: a decision must be a regular file in a real folder. Put the file itself there and replace any symbolic link in its path.`
 
-/** Regular candidates and paths that cannot hold decisions, optionally scoped to selected folders. */
+/**
+ * Regular candidates and paths that cannot hold decisions, optionally scoped to selected folders.
+ *
+ * @category programs
+ */
 export const inventory = Effect.fn("Decisions.inventory")(function* (options?: {
   readonly wanted?: ReadonlyArray<string> | undefined
   readonly members?: ReadonlyArray<string> | undefined
@@ -208,7 +216,11 @@ export const inventory = Effect.fn("Decisions.inventory")(function* (options?: {
   return { files: A.sort(files, Order.String), irregular: A.sort(irregular, Order.String) }
 })
 
-/** The frozen log inventory shared by the freeze check and packet membership. */
+/**
+ * The frozen log inventory shared by the freeze check and packet membership.
+ *
+ * @category programs
+ */
 export const frozenLogs = Effect.fn("Decisions.frozenLogs")(function* (): Effect.fn.Return<Frozen, RepoError, Repo> {
   const repo = yield* Repo
   const path = repo.join(repo.root, frozenPath)

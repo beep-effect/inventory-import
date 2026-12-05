@@ -38,12 +38,18 @@ import { notReadOf, statementFindings, statementLawOf } from "./internal/stateme
 import { ThrowForm, readThrow, throwHelper } from "./internal/throwCode.ts"
 import { vendoredFolders } from "./internal/uiPackages.ts"
 
-/** The file that holds the one allowed `throw`: the function a test double calls to fail as the platform does. */
+/**
+ * The file that holds the one allowed `throw`: the function a test double calls to fail as the platform does.
+ *
+ * @category constants
+ */
 export const throwHelperFile = "packages/foundation/testing/test-throw/src/throwInTest.ts"
 
 /**
  * The vendored kit's one `throw`: the defect its builders raise when misused while a module is being defined, a misuse
  * no type can refuse. Every other vendored file is read.
+ *
+ * @category constants
  */
 export const kitDefectFile = "packages/foundation/modeling/utils/src/Defect.ts"
 

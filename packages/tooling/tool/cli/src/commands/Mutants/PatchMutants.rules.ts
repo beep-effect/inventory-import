@@ -15,10 +15,18 @@ import type { VitestReport } from "./Mutants.schema.ts"
 import { TestStatus } from "./Mutants.schema.ts"
 import { PatchMutantsFinding, PatchRunResult } from "./PatchMutants.schema.ts"
 
-/** The name of a patch's mutants file, beside its test, one folder under `test`. */
+/**
+ * The name of a patch's mutants file, beside its test, one folder under `test`.
+ *
+ * @category constants
+ */
 export const patchMutantsName = "mutants.json"
 
-/** Where the copies go, from `packages/patches` (git ignores it). */
+/**
+ * Where the copies go, from `packages/patches` (git ignores it).
+ *
+ * @category constants
+ */
 export const patchCopiesFolder = ".mutants"
 
 /** Seconds before a copy's run is stopped and gives no result. */
@@ -128,5 +136,7 @@ export const patchMutantsLine: (finding: PatchMutantsFinding) => string = PatchM
  *
  * baselinePasses(PatchRunResult.make({ failed: 0, passed: 4 })) // => true
  * ```
+ *
+ * @category predicates
  */
 export const baselinePasses = ({ failed, passed }: PatchRunResult): boolean => failed === 0 && passed > 0

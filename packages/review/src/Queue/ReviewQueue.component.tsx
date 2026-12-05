@@ -531,7 +531,11 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
   )
 }
 
-/** What the phone's review takes from the region that draws it. */
+/**
+ * What the phone's review takes from the region that draws it.
+ *
+ * @category models
+ */
 export type ReviewQueueProps = {
   readonly deciding: boolean
   /** The cards are the rows that cannot be imported as written, one by one, instead of the decisions. */

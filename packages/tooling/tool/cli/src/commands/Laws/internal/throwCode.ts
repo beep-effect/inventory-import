@@ -18,7 +18,11 @@ import { $I } from "../../../internal/identity.ts"
 import type { Node, Statement, StatementsRead } from "./tryCode.ts"
 import { isNode, nodesIn, readStatements, scanWords } from "./tryCode.ts"
 
-/** The package whose one function holds the one `throw` a test double may need. */
+/**
+ * The package whose one function holds the one `throw` a test double may need.
+ *
+ * @category constants
+ */
 export const throwHelper = "@beep/test-throw"
 
 /**

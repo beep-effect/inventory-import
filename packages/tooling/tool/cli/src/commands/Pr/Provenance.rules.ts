@@ -39,15 +39,27 @@ import {
   roleWords
 } from "./Provenance.schema.ts"
 
-/** The line that opens the footer. */
+/**
+ * The line that opens the footer.
+ *
+ * @category constants
+ */
 export const START_MARKER = "<!-- pr-provenance:start -->"
-/** The line that closes the footer. */
+/**
+ * The line that closes the footer.
+ *
+ * @category constants
+ */
 export const END_MARKER = "<!-- pr-provenance:end -->"
 const TWIN_OPEN = "<!-- pr-provenance\n"
 const TWIN_CLOSE = "\n-->"
 const RULE = "---\n\n"
 
-/** How many sessions the visible list shows; the rest are counted, and all stay in the twin. */
+/**
+ * How many sessions the visible list shows; the rest are counted, and all stay in the twin.
+ *
+ * @category constants
+ */
 export const VISIBLE_SESSIONS = 6
 
 /** The twin's JSON with `<`, `>` and `&` as unicode escapes, so no text inside it can close the comment. */

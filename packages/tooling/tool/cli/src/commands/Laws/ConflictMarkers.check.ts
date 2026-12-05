@@ -27,7 +27,11 @@ import { err, out } from "../../Report.schema.ts"
 import { readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
-/** The four lines git writes in a conflicted file, as a pattern written so this file holds none of them. */
+/**
+ * The four lines git writes in a conflicted file, as a pattern written so this file holds none of them.
+ *
+ * @category constants
+ */
 export const conflictMarker = "^(<{7} |[|]{7} |={7}$|>{7} )"
 
 /** Which of the four lines a line is, if any. */

@@ -26,7 +26,11 @@ import { askedAgainWhenBack } from "./Connection.atoms.ts"
 import { member as memberAtom, memberKey } from "./Member.atoms.ts"
 import { liveReadMayPass } from "./Model.rules.ts"
 
-/** A watched key's state as the screen reads it: the view's snapshots as they are pushed. */
+/**
+ * A watched key's state as the screen reads it: the view's snapshots as they are pushed.
+ *
+ * @category models
+ */
 export type Watched<A, E> = Atom.Atom<AsyncResult.AsyncResult<A, E | Cause.NoSuchElementError>>
 
 /**

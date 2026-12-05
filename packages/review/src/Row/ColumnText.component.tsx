@@ -8,7 +8,11 @@ import * as React from "react"
 
 import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
 
-/** What `ColumnText` is given. */
+/**
+ * What `ColumnText` is given.
+ *
+ * @category models
+ */
 export type ColumnTextProps = { readonly column: ReviewColumn | undefined; readonly children: React.ReactNode }
 
 /**

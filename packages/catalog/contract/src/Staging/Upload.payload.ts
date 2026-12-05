@@ -17,7 +17,11 @@ import { maxStagedRows } from "./Staged.read.ts"
 import { StagedRow } from "./values/StagedRow.value.ts"
 import { UploadHead } from "./values/UploadHead.value.ts"
 
-/** Rows in one piece of an upload, and in one stored chunk of an import: the two are the same chunks. */
+/**
+ * Rows in one piece of an upload, and in one stored chunk of an import: the two are the same chunks.
+ *
+ * @category constants
+ */
 export const chunkRows = 500
 
 /**
@@ -139,6 +143,8 @@ const isStartWire: (input: unknown) => input is UploadStartShape = S.is(UploadSt
  * piecesCarry({ rowCount: 1200, chunkCount: 3 }) // => true
  * piecesCarry({ rowCount: 2, chunkCount: 3 }) // => false
  * ```
+ *
+ * @category predicates
  */
 export const piecesCarry = (start: { readonly rowCount: number; readonly chunkCount: number }): boolean =>
   start.chunkCount <= start.rowCount && start.chunkCount >= Math.ceil(start.rowCount / chunkRows)

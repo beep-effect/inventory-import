@@ -31,7 +31,11 @@ class SizedColumn extends S.Opaque<SizedColumn, { readonly brand: unique symbol 
     keep: S.Boolean.pipe(S.annotateKey({ description: "Whether the column must stay in the table" }))
   }).pipe($I.annotate("SizedColumn", { description: "A measured column before table widths are assigned" }))
 ) {}
-/** A column's measurements before planning. */
+/**
+ * A column's measurements before planning.
+ *
+ * @category models
+ */
 export type SizedColumnInput = Parameters<typeof SizedColumn.make>[0]
 
 /** Widths and visibility for the columns in one table. */

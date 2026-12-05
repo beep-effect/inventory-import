@@ -48,7 +48,11 @@ export type Recheck = (input: {
   readonly cells: Readonly<Record<string, string>>
 }) => O.Option<Problem>
 
-/** Whether a problem kind can be settled on this screen, from the caller's kinds (`ProblemKind.fixable`). */
+/**
+ * Whether a problem kind can be settled on this screen, from the caller's kinds (`ProblemKind.fixable`).
+ *
+ * @category models
+ */
 export type Fixable = (kind: string) => boolean
 
 const allFixable: Fixable = () => true

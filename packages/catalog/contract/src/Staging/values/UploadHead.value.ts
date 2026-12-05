@@ -21,6 +21,8 @@ import { StagedNote } from "./StagedNote.value.ts"
  * for each number format it could not show, which a workbook built to do so can have thousands of: staging keeps the
  * warnings first and says in one more how many it did not keep (`stageTable`), so a file is never refused for its
  * notes. A file staged before this bound keeps every note it has: `StagedHead` reads it without the bound.
+ *
+ * @category constants
  */
 export const maxNotes = 1000
 

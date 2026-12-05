@@ -73,13 +73,21 @@ import { ruleFixModes } from "./values/RuleFixMode.value.ts"
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.Applied
 
-/** The caller's rule for a row whose value the person typed: what is still wrong with it, or nothing. */
+/**
+ * The caller's rule for a row whose value the person typed: what is still wrong with it, or nothing.
+ *
+ * @category models
+ */
 export type Recheck = (input: {
   readonly row: ReviewRow
   readonly cells: Readonly<Record<string, string>>
 }) => O.Option<Problem>
 
-/** The caller's own answer on a row that needs the person, or nothing for a row it does not fit. */
+/**
+ * The caller's own answer on a row that needs the person, or nothing for a row it does not fit.
+ *
+ * @category models
+ */
 export type RowActionFor = (row: ReviewRow) => O.Option<RowAction>
 
 /**

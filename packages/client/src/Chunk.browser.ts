@@ -46,7 +46,11 @@ export declare namespace ChunkNotLoaded {
   }
 }
 
-/** What fetches a chunk: the platform's `() => import("…")`, in the form `Effect.tryPromise` takes. */
+/**
+ * What fetches a chunk: the platform's `() => import("…")`, in the form `Effect.tryPromise` takes.
+ *
+ * @category models
+ */
 export type ChunkLoad<A> = Parameters<typeof Effect.tryPromise<A>>[0]
 
 /**

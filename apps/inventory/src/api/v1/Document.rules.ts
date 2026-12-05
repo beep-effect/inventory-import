@@ -17,7 +17,11 @@ import * as Str from "effect/String"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The name of the security scheme every signed-in endpoint lists: the session cookie Better Auth sets. */
+/**
+ * The name of the security scheme every signed-in endpoint lists: the session cookie Better Auth sets.
+ *
+ * @category constants
+ */
 export const sessionCookieScheme = "sessionCookie"
 
 /**

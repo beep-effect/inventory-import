@@ -200,6 +200,8 @@ export declare namespace CollectionEntry {
  * An enrolled export that stands for no term (decision 21): its own annotations carry `noTerm` with a closed reason,
  * such as the sign-in page's `Membership`, which holds no member id and so names no membership. Enrolled, a mark on
  * it is read by a gate; none of its fields carries one (P15).
+ *
+ * @category models
  */
 export class NoTermEntry extends S.Opaque<NoTermEntry, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -403,6 +405,8 @@ export declare namespace Placement {
  * What gate 5 reads: the decoded vocabulary and the prefix its CURIEs carry, the class whose instances are tenants
  * (P6), the slices a position may be deferred to (P9), the enrolment list, the schemas `Enrolled.data.ts` maps it to, the
  * variants of each enrolled `Model.Class`, and P13's table.
+ *
+ * @category models
  */
 export class PointerInput extends S.Opaque<PointerInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -511,6 +515,8 @@ export declare namespace ConceptName {
  * **Details**
  *
  * Its spelling is `<SchemeKey>-<notation>`.
+ *
+ * @category models
  */
 export const ConceptLocal = S.String.check(
   S.isPattern(/^[A-Z][A-Za-z0-9]{0,57}Scheme-.+$/, { expected: "a concept's local name, <SchemeKey>-<notation>" })

@@ -25,7 +25,11 @@ const carriedGoals: Readonly<Record<string, string>> = {
   "goals/quality-shortlist-build/SPEC.md": "goals/package-quality-loop"
 }
 
-/** The exploration named in the rulings for these predecessor links. */
+/**
+ * The exploration named in the rulings for these predecessor links.
+ *
+ * @category constants
+ */
 export const carriedExploration = "explorations/ideal-architecture"
 
 /** What to do with this type's old origin. */
@@ -42,6 +46,10 @@ export const originAction = ({
   return undefined
 }
 
-/** The original value of a ruled carried goal. */
+/**
+ * The original value of a ruled carried goal.
+ *
+ * @category predicates
+ */
 export const ruledCarry = ({ path, from }: { readonly path: string; readonly from: string }): boolean =>
   O.contains(R.get(carriedGoals, path), from)

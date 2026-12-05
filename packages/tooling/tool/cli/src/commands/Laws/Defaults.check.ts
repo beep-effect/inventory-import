@@ -77,7 +77,11 @@ import { atBase, atBaseIs, noBase } from "./internal/ledger.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
 import { isVendoredUi, vendoredPathspecs } from "./internal/uiPackages.ts"
 
-/** The file the baseline is kept in, from the root. */
+/**
+ * The file the baseline is kept in, from the root.
+ *
+ * @category constants
+ */
 export const baselineFile = "defaults-baseline.json"
 
 /** The order the baseline writes a file's four counts in. */
@@ -470,6 +474,8 @@ const ownCode = A.appendAll(
  * defaultsReads("apps/inventory/src/web/a.tsx") // => true
  * defaultsReads("packages/tooling/tool/cli/src/a.ts") // => false
  * ```
+ *
+ * @category predicates
  */
 export const defaultsReads = (file: string): boolean =>
   (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) &&

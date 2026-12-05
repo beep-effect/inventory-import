@@ -45,7 +45,11 @@ import { codeFiles } from "./internal/listed.ts"
 /** The folders the law reads, from the root, each with its closing slash. */
 export const silencedRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
-/** The one folder left out, from the root: the components copied from a registry, kept as it wrote them. */
+/**
+ * The one folder left out, from the root: the components copied from a registry, kept as it wrote them.
+ *
+ * @category constants
+ */
 export const silencedLeftOut = "packages/foundation/ui-system/ui/src/components/"
 
 /**

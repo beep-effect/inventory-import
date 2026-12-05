@@ -81,7 +81,11 @@ export interface PropsTypesAt {
   readonly written: string
 }
 
-/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type PropsTypesRead = LawRead<PropsTypesAt>
 
 /**

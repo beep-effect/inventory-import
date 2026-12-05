@@ -57,7 +57,11 @@ export function visible(input: {
   })
 }
 
-/** A group being gathered: its fix, its rows and the file's spelling on each. */
+/**
+ * A group being gathered: its fix, its rows and the file's spelling on each.
+ *
+ * @category models
+ */
 export type Gathered = {
   readonly fix: Fix
   readonly rowIds: ReadonlyArray<string>

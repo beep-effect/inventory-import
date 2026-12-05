@@ -21,6 +21,8 @@ import { $I } from "../../../internal/identity.ts"
 /**
  * Steps each law may take for each character of a file, up to `maxSteps`: at least thirty times what each file of this
  * repository it reads needs (the least, 31 times, the tags law on `effectImportsCode.ts`).
+ *
+ * @category constants
  */
 export const refsStepsPerCharacter = 32
 export const tagsStepsPerCharacter = 46
@@ -35,19 +37,27 @@ export const baseSteps = 400_000
  */
 export const maxSteps = 4_000_000
 
-/** How many judgements a law may make inside one another by following names: our deepest file needs 4. */
+/**
+ * How many judgements a law may make inside one another by following names: our deepest file needs 4.
+ *
+ * @category constants
+ */
 export const maxDepth = 200
 
 /**
  * How many reads a law may make inside one another, of any kind (a value inside a value, a judgement inside a
  * judgement): about half of what node's stack holds on the read that takes the most of it (a pattern nested in
  * objects, 737 deep); our deepest file needs 25. A walk of the whole tree keeps its own list and is not counted.
+ *
+ * @category constants
  */
 export const maxNesting = 400
 
 /**
  * How deep brackets may nest (a template's `${` counted as one), outside strings, comments and regular expressions:
  * the parser dies on parentheses nested about 5,700 deep and on templates about 5,000 deep; our deepest file has 18.
+ *
+ * @category constants
  */
 export const maxBrackets = 1000
 
@@ -57,6 +67,8 @@ export const maxBrackets = 1000
  * brackets from the outermost: a comma, a semicolon, or a line end between two words that neither joins ends one, and
  * an element once closed chains nothing after it. The parser dies first on types nested in each other's arguments,
  * about 5,700 deep (`A<A<…>>`, refused from 2,000); our longest chain is 195.
+ *
+ * @category constants
  */
 export const maxChain = 4000
 
@@ -148,7 +160,11 @@ export const scanStopped = {
   )
 }
 
-/** Where a law stopped reading a file, and why. */
+/**
+ * Where a law stopped reading a file, and why.
+ *
+ * @category models
+ */
 export interface Stopped {
   readonly at: number
   readonly unread: Unread
@@ -186,7 +202,11 @@ export const LawRead = Data.taggedEnum<LawReadDefinition>()
 export const foundIn = <A>(read: LawRead<A>): ReadonlyArray<A> =>
   LawRead.$match(read, { Read: ({ found }) => found, Stopped: () => A.empty<A>() })
 
-/** What a law has spent on one file, where it was reading, and the steps and depths it may still take. */
+/**
+ * What a law has spent on one file, where it was reading, and the steps and depths it may still take.
+ *
+ * @category models
+ */
 export interface Budget {
   /** The steps taken so far: never more than `limit`. */
   readonly steps: () => number

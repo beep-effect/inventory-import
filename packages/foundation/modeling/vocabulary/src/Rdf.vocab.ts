@@ -146,8 +146,16 @@ export const RdfVocab = {
 /** Runtime type of {@link RdfVocab}. */
 export type RdfVocab = typeof RdfVocab
 
-/** A CURIE the registry knows, such as `rdf:type`, `owl:disjointWith` or `xsd:dateTime`. */
+/**
+ * A CURIE the registry knows, such as `rdf:type`, `owl:disjointWith` or `xsd:dateTime`.
+ *
+ * @category models
+ */
 export type RdfCurie = Curie<RdfVocab>
 
-/** The literal datatypes a datatype property may state, the local names under `xsd`. */
+/**
+ * The literal datatypes a datatype property may state, the local names under `xsd`.
+ *
+ * @category models
+ */
 export type XsdTerm = RdfVocab["xsd"]["terms"][number]

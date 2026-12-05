@@ -222,6 +222,8 @@ export declare namespace SuggestOutcome {
 /**
  * How many open imports the first screen is sent in full. Each one is sent with its review worked out (the same
  * review the screen runs, over every row of the file), so the list is capped and the rest are only counted.
+ *
+ * @category constants
  */
 export const openImportsShown = 5
 
@@ -259,7 +261,11 @@ export declare namespace OpenImports {
   }
 }
 
-/** How many past imports the Upload screen is sent. The rest are counted. */
+/**
+ * How many past imports the Upload screen is sent. The rest are counted.
+ *
+ * @category constants
+ */
 export const pastImportsShown = 50
 
 /**

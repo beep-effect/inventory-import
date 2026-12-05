@@ -20,6 +20,8 @@ import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
  * What matches took back from decisions already saved, one line each, above the review: who did what to which field's
  * column, how many decisions of which kind, on which rows. The review below already shows each row as it reads now; the
  * line stays until the person dismisses it, or every row of it was decided again.
+ *
+ * @category models
  */
 export type MatchTakeBacksProps = {
   readonly taken: ReadonlyArray<{ readonly key: string; readonly text: string; readonly dismiss: () => void }>

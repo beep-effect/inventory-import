@@ -44,7 +44,11 @@ import { installedRefusals, installedReporting, installedTroubles } from "./SayE
 import { HttpStatusKind, ServerStatus, TooManyStatus } from "./SayError.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-/** A failure as the person reads it: a short title, an explanation, and the separate problems when there are several. */
+/**
+ * A failure as the person reads it: a short title, an explanation, and the separate problems when there are several.
+ *
+ * @category models
+ */
 export type Said = {
   readonly title: string
   readonly sentence: string
@@ -734,7 +738,11 @@ export const httpStatusKind = (status: number): HttpStatusKind =>
       ? HttpStatusKind.Enum.ServerFailed
       : HttpStatusKind.Enum.Other
 
-/** Whether an HTTP response status can pass on a later attempt: too many requests, or a server's failure. */
+/**
+ * Whether an HTTP response status can pass on a later attempt: too many requests, or a server's failure.
+ *
+ * @category predicates
+ */
 export const statusMayPass = (status: number): boolean =>
   HttpStatusKind.match(httpStatusKind(status), {
     TooMany: () => true,
@@ -836,6 +844,8 @@ const isUndeclared = (error: unknown): boolean => error instanceof Error && S.is
  * call is read the same way through its RPC error (`metOf`): its HTTP request by the same rule, and a socket's failure
  * as one that may pass. A protocol defect is not asked again here: a live read that lost its connection and an answer
  * that could not be decoded differ only in their message, and a live read is asked again by its own atom.
+ *
+ * @category predicates
  */
 export const isTransient = (error: unknown): boolean =>
   // The server's own 500, as the API's problem document: the request was fine, so another try may pass.

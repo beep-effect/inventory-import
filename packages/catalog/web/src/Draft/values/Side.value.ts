@@ -67,5 +67,9 @@ export declare namespace Side {
   }
 }
 
-/** The person's decisions, one a row. */
+/**
+ * The person's decisions, one a row.
+ *
+ * @category models
+ */
 export type Sides = Readonly<Record<string, Side>>

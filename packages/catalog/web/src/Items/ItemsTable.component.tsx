@@ -33,7 +33,11 @@ const filterMenu = loadChunk(() => import("@inventory/ui/components/data-table/d
   Effect.map((module) => module.DataTableFilterMenu<StoredItem>)
 )
 
-/** The menus of the toolbar, with a stand-in for each while its code arrives. */
+/**
+ * The menus of the toolbar, with a stand-in for each while its code arrives.
+ *
+ * @category models
+ */
 export type ItemsTableMenusProps = { readonly table: ReactTable<DataTableFeatures, StoredItem, unknown> }
 export function ItemsTableMenus(props: ItemsTableMenusProps) {
   return (
@@ -64,6 +68,8 @@ export function ItemsTableMenus(props: ItemsTableMenusProps) {
 /**
  * The list filters used all day, in the toolbar beside the menus: Category and UoM, each offering what
  * `quickFilterOptions` holds, so a new answer reaches them without a new column.
+ *
+ * @category models
  */
 export type ItemsTableQuickFiltersProps = { readonly table: ReactTable<DataTableFeatures, StoredItem, unknown> }
 export function ItemsTableQuickFilters(props: ItemsTableQuickFiltersProps) {

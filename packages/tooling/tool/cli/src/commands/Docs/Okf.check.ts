@@ -50,7 +50,11 @@ import type { Document, DocumentGraph } from "./Corpus.schema.ts"
 import { CorpusFolder, FileLine, Frontmatter, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
 
-/** The version of the format the bundles are held to, and the one a bundle's root `index.md` declares. */
+/**
+ * The version of the format the bundles are held to, and the one a bundle's root `index.md` declares.
+ *
+ * @category constants
+ */
 export const okfVersion = "0.3"
 
 /**

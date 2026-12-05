@@ -48,7 +48,11 @@ const effectPackageOf = (source: string): O.Option<PackageSpecifier> =>
     ({ name }) => name === "effect" || Str.startsWith("@effect/")(name)
   )
 
-/** Whether a specifier is an Effect package's. */
+/**
+ * Whether a specifier is an Effect package's.
+ *
+ * @category predicates
+ */
 export const isEffect = (source: string): boolean => O.isSome(effectPackageOf(source))
 
 /**

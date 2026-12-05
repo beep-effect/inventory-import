@@ -287,6 +287,8 @@ const { cases } = PatchesProveFinding
 /**
  * Where the copies are made, from the root: git ignores it. Each run makes a folder of its own in it, and removes only
  * that folder when the proof ends, so two runs at once never delete each other's copies.
+ *
+ * @category constants
  */
 export const proofFolder = ".scratch/patch-proof"
 

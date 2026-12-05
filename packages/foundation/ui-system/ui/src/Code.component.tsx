@@ -7,7 +7,11 @@
 
 import type * as React from "react"
 
-/** What `Code` takes: the identifier to show. */
+/**
+ * What `Code` takes: the identifier to show.
+ *
+ * @category models
+ */
 export type CodeProps = { readonly children: React.ReactNode }
 
 /**

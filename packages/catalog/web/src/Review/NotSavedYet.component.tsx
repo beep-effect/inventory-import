@@ -18,6 +18,8 @@ import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 /**
  * Said above the review while decisions wait after a save that failed: they are on the screen and kept in this
  * browser, not on the server yet. It stays until they are saved; the button sends them now.
+ *
+ * @category models
  */
 export type NotSavedYetProps = { readonly rows: number; readonly onSaveAgain: () => void }
 

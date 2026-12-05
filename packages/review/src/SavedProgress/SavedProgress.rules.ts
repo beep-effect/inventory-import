@@ -22,7 +22,11 @@ import { SavedProgress } from "./values/SavedProgress.value.ts"
 import { StoredReview } from "./values/StoredReview.value.ts"
 import { StoredStep } from "./values/StoredStep.value.ts"
 
-/** Who the progress belongs to, and which screen. Every part comes from the session, never from the page's address. */
+/**
+ * Who the progress belongs to, and which screen. Every part comes from the session, never from the page's address.
+ *
+ * @category models
+ */
 export type ProgressScope = {
   readonly organizationId: string
   readonly memberId: string
@@ -68,6 +72,8 @@ export const progressWith = (input: {
 /**
  * The time now, as a screen's registry keeps it: the caller's runtime's clock (the catalog's `apiNow`). This package
  * has no runtime of its own that a clock is given to, so the time a write is saved at comes from the caller.
+ *
+ * @category models
  */
 export type NowIn = (registry: AtomRegistry.AtomRegistry) => DateTime.Utc
 

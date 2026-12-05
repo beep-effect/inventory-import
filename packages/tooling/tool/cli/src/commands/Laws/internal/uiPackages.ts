@@ -32,10 +32,18 @@ import { FolderPath } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 import { Layer, layerOf } from "../Kinds.schema.ts"
 
-/** The kit's folder, from the root. */
+/**
+ * The kit's folder, from the root.
+ *
+ * @category constants
+ */
 export const kitFolder = "packages/foundation/ui-system/ui"
 
-/** The form package's folder, from the root. */
+/**
+ * The form package's folder, from the root.
+ *
+ * @category constants
+ */
 export const formFolder = "packages/foundation/ui-system/form"
 
 /**
@@ -109,6 +117,8 @@ export const vendoredPathspecs: ReadonlyArray<string> = A.map(kitVendored, (fold
  *
  * isVendoredUi("packages/foundation/ui-system/ui/src/components/button.tsx") // => true
  * ```
+ *
+ * @category predicates
  */
 export const isVendoredUi = (file: string): boolean => A.some(vendoredFolders, (folder) => Str.startsWith(folder)(file))
 

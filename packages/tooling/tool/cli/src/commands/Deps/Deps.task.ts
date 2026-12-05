@@ -794,7 +794,11 @@ export type { DepsPlan }
 const holdOf = (holds: ReadonlyArray<Hold>) => (name: string) => A.findFirst(holds, (hold) => fits(hold.pattern)(name))
 const apart = ["@effect/tsgo", "@effect/language-service"]
 
-/** Whether a dependency is released with `effect` at the same version. */
+/**
+ * Whether a dependency is released with `effect` at the same version.
+ *
+ * @category predicates
+ */
 export const movesWithEffect = (name: string): boolean =>
   name === "effect" || (Str.startsWith("@effect/")(name) && !A.contains(apart, name))
 

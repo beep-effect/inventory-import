@@ -18,7 +18,11 @@ import { Button } from "@inventory/ui/components/button"
 import { dismissLiveReviewRefusalOf, liveReviewRefusalsOf } from "./LiveReview.atoms.ts"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 
-/** A group or history press that is waiting on a refusal leaves its sentence at the review. */
+/**
+ * A group or history press that is waiting on a refusal leaves its sentence at the review.
+ *
+ * @category models
+ */
 export type ReviewRefusalsProps = { readonly id: ImportId }
 
 export function ReviewRefusals(props: ReviewRefusalsProps) {

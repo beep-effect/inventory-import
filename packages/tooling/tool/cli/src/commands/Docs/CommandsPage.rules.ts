@@ -24,7 +24,11 @@ import { PageRow, PageSection } from "./CommandsPage.schema.ts"
 /** What a part of a line runs: the CLI's help, the command and the line as a person types it from the CLI's door. */
 type Runs = { readonly tree: HelpTree; readonly command: CommandHelp; readonly typed: string }
 
-/** The scripts of each tabled `package.json`, by its folder from the root (empty for the root). */
+/**
+ * The scripts of each tabled `package.json`, by its folder from the root (empty for the root).
+ *
+ * @category models
+ */
 export type Manifests = R.ReadonlyRecord<string, R.ReadonlyRecord<string, string>>
 
 /** The words of a line, without empty ones. */

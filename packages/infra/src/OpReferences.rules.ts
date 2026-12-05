@@ -83,12 +83,18 @@ export declare namespace EnvLine {
   export type Encoded = string
 }
 
-/** The file of references, from this package's folder. */
+/**
+ * The file of references, from this package's folder.
+ *
+ * @category constants
+ */
 export const opEnvFile = "env/op.env"
 
 /**
  * The owner's own references, from this package's folder: a file git ignores, so the names of his vault and items
  * stay out of the repository. Its lines are read after `op.env`'s, so a name in both takes this file's.
+ *
+ * @category constants
  */
 export const ownEnvFile = "env/op.env.local"
 

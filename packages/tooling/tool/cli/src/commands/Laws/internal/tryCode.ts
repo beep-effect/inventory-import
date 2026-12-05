@@ -31,7 +31,11 @@ import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 
-/** A node of the syntax tree. */
+/**
+ * A node of the syntax tree.
+ *
+ * @category models
+ */
 export type Node = Readonly<Record<string, unknown>> & {
   readonly type: string
   readonly start: number
@@ -136,7 +140,11 @@ export interface StatementAt<Form> {
   readonly inExample: boolean
 }
 
-/** What reading one file gives: the statements, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the statements, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type StatementsRead<Form> = LawRead<StatementAt<Form>>
 
 /**
@@ -160,7 +168,11 @@ export interface Finder<Form> {
   readonly inScan: (code: string) => ReadonlyArray<Statement<Form>>
 }
 
-/** What reading one file for `try` gives: the statements, or where and why the law stopped. */
+/**
+ * What reading one file for `try` gives: the statements, or where and why the law stopped.
+ *
+ * @category models
+ */
 export type TryRead = StatementsRead<TryForm>
 
 /**

@@ -28,7 +28,11 @@ import { FixMark } from "./FixMark.component.tsx"
 const isCellMarkApplied = CellMark.guards.Applied
 const isCellMarkProposed = CellMark.guards.Proposed
 
-/** What `CellValue` is given. */
+/**
+ * What `CellValue` is given.
+ *
+ * @category models
+ */
 export type CellValueProps = {
   readonly value: string
   readonly mark: O.Option<CellMark>

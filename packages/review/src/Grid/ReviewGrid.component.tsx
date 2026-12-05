@@ -89,7 +89,11 @@ function MatchSelect(props: {
   })
 }
 
-/** What `ReviewGrid` draws from: the one table instance, its states and the caller's cell form. */
+/**
+ * What `ReviewGrid` draws from: the one table instance, its states and the caller's cell form.
+ *
+ * @category models
+ */
 export type ReviewGridProps = {
   /** The one table instance: its column headers carry the sort and hide menu. */
   readonly table: TanstackTable<DataTableFeatures, RowView>

@@ -446,7 +446,11 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
     )
 }
 
-/** Read repository-relative text files in the order supplied. */
+/**
+ * Read repository-relative text files in the order supplied.
+ *
+ * @category programs
+ */
 export const readRepoTexts = Effect.fn("Repo.readTexts")(function* (
   files: ReadonlyArray<string>
 ): Effect.fn.Return<ReadonlyArray<{ readonly file: string; readonly text: string }>, RepoError, Repo> {

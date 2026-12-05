@@ -319,7 +319,11 @@ export interface DecisionComparison {
   readonly main: MainBase
 }
 
-/** Compare both laws' decisions against the same tree and resolve each missing answer to at most one new path. */
+/**
+ * Compare both laws' decisions against the same tree and resolve each missing answer to at most one new path.
+ *
+ * @category programs
+ */
 export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function* (options?: {
   readonly members?: ReadonlyArray<string>
   readonly freezeOnly?: boolean
@@ -399,7 +403,11 @@ export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function
   return { main: found, files, fresh, frozen }
 })
 
-/** Every change to an answered decision that the freeze refuses. */
+/**
+ * Every change to an answered decision that the freeze refuses.
+ *
+ * @category programs
+ */
 export const freeze = Effect.fn("Decisions.freeze")(function* (): Effect.fn.Return<
   ReadonlyArray<FreezeFinding>,
   RepoError,

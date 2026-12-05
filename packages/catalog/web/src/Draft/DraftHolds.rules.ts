@@ -174,7 +174,11 @@ export const putLine: {
   } else delete book.lines[rowId]
 })
 
-/** This tab's own side of a line that can be sent. */
+/**
+ * This tab's own side of a line that can be sent.
+ *
+ * @category predicates
+ */
 export const ownSide = (side: Side): boolean => side.here && Side.isGood(side)
 
 /**
@@ -215,7 +219,11 @@ export const shownSide: {
   A.findFirst(sidesOf(draft, rowId), (side) => ownSide(side) && standsOver(draft, rowId, side, knownOf(draft, rowId)))
 )
 
-/** Settled, and with no line: nothing of the person's is in this draft but what the server has. */
+/**
+ * Settled, and with no line: nothing of the person's is in this draft but what the server has.
+ *
+ * @category predicates
+ */
 export const holdsNothing = (draft: State): boolean => settled(draft) && R.isEmptyReadonlyRecord(draft.lines)
 
 /** None of the rows that wait is live any more: somebody saved since they were pressed, or it is not known. */

@@ -116,7 +116,11 @@ export const queueReviewPress = (input: {
     })
   })
 
-/** The review as the model returned it to this member. */
+/**
+ * The review as the model returned it to this member.
+ *
+ * @category models
+ */
 export type ReviewRead = Effect.Success<
   ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["ImportReview"]>
 >

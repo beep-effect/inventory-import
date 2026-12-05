@@ -75,7 +75,11 @@ export { bunFiles, bunInstall, bunTypes, type Install, type Listing, programFile
 const scratchpad = scratchpadFolder
 /** An experiment older than this many days is named when the experiments are listed. */
 export const oldAfter = Duration.days(30)
-/** An experiment with more files than this is named when the experiments are listed. */
+/**
+ * An experiment with more files than this is named when the experiments are listed.
+ *
+ * @category constants
+ */
 export const largeAfterFiles = 200
 
 /**

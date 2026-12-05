@@ -51,7 +51,11 @@ import { Repo } from "../../../Repo.service.ts"
 import { readEntries, readLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 
-/** Each listed file, from the root, with the number of places in it that break the rule. */
+/**
+ * Each listed file, from the root, with the number of places in it that break the rule.
+ *
+ * @category models
+ */
 export type Ledger = Readonly<Record<string, number>>
 
 /** A number of places in a ledger: one at least, since a file at none comes off. */
@@ -890,7 +894,11 @@ const isShardOf =
     (Str.endsWith(`/${at.shard}`)(file) &&
       A.contains(at.packages, Str.slice(0, file.length - at.shard.length - 1)(file)))
 
-/** The parts of one ledger found in a tree: each part's path and text, and the package folders of that tree. */
+/**
+ * The parts of one ledger found in a tree: each part's path and text, and the package folders of that tree.
+ *
+ * @category models
+ */
 export interface LedgerParts {
   readonly packages: ReadonlyArray<string>
   readonly parts: ReadonlyArray<{ readonly path: string; readonly text: string }>

@@ -428,13 +428,25 @@ export const docPackageScripts = {
   "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs"
 }
 
-/** The package whose `turbo.json` declares the laws, which left the root (goals/root-scripts). */
+/**
+ * The package whose `turbo.json` declares the laws, which left the root (goals/root-scripts).
+ *
+ * @category constants
+ */
 export const lawPackage = "@beep/repo-cli"
 
-/** A workspace documentation ledger check runs in the tooling package after all finding producers. */
+/**
+ * A workspace documentation ledger check runs in the tooling package after all finding producers.
+ *
+ * @category predicates
+ */
 export const isDocLedgerTask = (key: string): boolean => key === `${lawPackage}#doc-ledgers:check`
 
-/** That package's folder, from the root. */
+/**
+ * That package's folder, from the root.
+ *
+ * @category constants
+ */
 export const lawPackageDir = "packages/tooling/tool/cli"
 
 /**

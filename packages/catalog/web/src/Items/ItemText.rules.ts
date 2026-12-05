@@ -41,7 +41,11 @@ export const costOf = (cost: UnitCost): string => {
   return costText(digits)
 }
 
-/** An item's dimensions as stored: three measurements and their unit. */
+/**
+ * An item's dimensions as stored: three measurements and their unit.
+ *
+ * @category models
+ */
 export type DimensionsShown = {
   readonly length: number
   readonly width: number
@@ -63,7 +67,11 @@ export type DimensionsShown = {
 export const dimensionsText = (dimensions: DimensionsShown): string =>
   `${dimensions.length} × ${dimensions.width} × ${dimensions.height} ${dimensions.unit}`
 
-/** What a vendor line needs to be summed up: its name and whether it is the preferred one. */
+/**
+ * What a vendor line needs to be summed up: its name and whether it is the preferred one.
+ *
+ * @category models
+ */
 export type VendorShown = { readonly name: string; readonly preferred: boolean }
 
 /**

@@ -42,6 +42,8 @@ import { RefusingProxy } from "./RefusingProxy.service.ts"
  * **Details**
  *
  * An install uses `bun install` in the chosen checkout. Its output goes to the terminal and its exit code goes to the caller.
+ *
+ * @category programs
  */
 export const inTerminal = Effect.fn("AlchemyInstall.inTerminal")(function* ({
   command,
@@ -128,6 +130,8 @@ const said = (value: unknown): string => (P.isString(value) ? value : P.isUndefi
  * **Details**
  *
  * A successful run reports the packages installed from the empty cache while access to the registry was blocked.
+ *
+ * @category programs
  */
 export const installWithoutRegistry = Effect.fn("AlchemyInstall.installWithoutRegistry")(function* (
   pin: Pin

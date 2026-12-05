@@ -20,7 +20,11 @@ const tones = {
 
 export type Tone = keyof typeof tones
 
-/** What `StatusPill` takes: its tone, an icon where it helps, and its words. */
+/**
+ * What `StatusPill` takes: its tone, an icon where it helps, and its words.
+ *
+ * @category models
+ */
 export type StatusPillProps = {
   readonly tone: Tone
   readonly icon?: React.ReactNode

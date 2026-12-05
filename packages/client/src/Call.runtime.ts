@@ -29,10 +29,16 @@ export const writeRetry = {
 /**
  * One program against the API as an Effect carrying the runtime's services, for what runs outside an atom: nothing is
  * sent until it runs, and a typed API error fails as itself.
+ *
+ * @category models
  */
 export type Call<Client> = <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Effect.Effect<A, E>
 
-/** Runs a longer program against the API in the background; interrupting the fiber aborts its requests. */
+/**
+ * Runs a longer program against the API in the background; interrupting the fiber aborts its requests.
+ *
+ * @category models
+ */
 export type Fork<Client> = <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Fiber.Fiber<A, E>
 
 /**

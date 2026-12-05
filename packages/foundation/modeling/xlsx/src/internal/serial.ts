@@ -57,7 +57,11 @@ const civilFromDays = (days: number): readonly [year: number, month: number, day
 
 const EPOCH_1900 = daysFromCivil(1900, 1, 1)
 
-/** The gap between the two date systems, in 1900-system serials. */
+/**
+ * The gap between the two date systems, in 1900-system serials.
+ *
+ * @category constants
+ */
 export const DAYS_1904 = 1462
 
 /** A serial cut to the 15 significant digits a workbook stores, so 0.6041666666666666 is 14:30 and not 14:29:59. */

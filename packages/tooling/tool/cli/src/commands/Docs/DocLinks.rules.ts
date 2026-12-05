@@ -75,7 +75,11 @@ export const writtenLinks = (source: string): ReadonlyArray<WrittenLink> =>
  */
 export const isUrlTarget = (target: string): boolean => /^https?:\/\//.test(target)
 
-/** The fields a link needs to identify its target across packages. */
+/**
+ * The fields a link needs to identify its target across packages.
+ *
+ * @category models
+ */
 export type LinkTarget = Pick<
   DocApi.Encoded,
   "id" | "moduleName" | "apiFqn" | "apiName" | "localName" | "source" | "twins"

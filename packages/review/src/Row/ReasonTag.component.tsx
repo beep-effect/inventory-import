@@ -12,7 +12,11 @@ import { StatusPill } from "@inventory/ui/StatusPill.component"
 
 import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
 
-/** What `ReasonTag` is given. */
+/**
+ * What `ReasonTag` is given.
+ *
+ * @category models
+ */
 export type ReasonTagProps = {
   readonly kind: O.Option<ProblemKind>
   /** The problem's own tone, over its kind's (`Problem.tone`). */

@@ -136,7 +136,11 @@ export declare namespace AtomBuildAt {
   }
 }
 
-/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type AtomBuildsRead = LawRead<AtomBuildAt>
 
 /**
@@ -149,6 +153,8 @@ export type AtomBuildsRead = LawRead<AtomBuildAt>
  *
  * isBuildFile("packages/catalog/web/src/Notices/Notices.runtime.ts") // => true
  * ```
+ *
+ * @category predicates
  */
 export const isBuildFile = (file: string): boolean =>
   O.exists(endingOf(file), (ending) => ending === "atoms" || ending === "runtime")
@@ -576,6 +582,8 @@ export const atomBuildsOf = (input: {
  * or `export { perKey }` of its own declaration): what makes its package the one where `Atom.family` may be called.
  *
  * @example declaresPerKey(program of "export const perKey = (make) => make") // true
+ *
+ * @category predicates
  */
 export const declaresPerKey = (program: Node): boolean => {
   const body = nodes(program["body"])
@@ -627,6 +635,8 @@ const treeOf = (input: { readonly file: string; readonly source: string }): Resu
  *
  * sourceDeclaresPerKey({ file: "a.atoms.ts", source: "export const perKey = 1" }) // => true
  * ```
+ *
+ * @category predicates
  */
 export const sourceDeclaresPerKey = (input: { readonly file: string; readonly source: string }): boolean =>
   Result.match(treeOf(input), { onFailure: () => false, onSuccess: declaresPerKey })

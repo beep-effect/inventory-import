@@ -42,5 +42,9 @@ export declare namespace Line {
   }
 }
 
-/** The lines above the review, by row. */
+/**
+ * The lines above the review, by row.
+ *
+ * @category models
+ */
 export type Lines = Readonly<Record<string, Line>>

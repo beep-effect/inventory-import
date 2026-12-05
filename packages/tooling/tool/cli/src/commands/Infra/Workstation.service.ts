@@ -68,7 +68,11 @@ export type { Choice }
 /** Builds a terminal prompt choice. */
 export const promptChoice = (input: (typeof Choice)["~type.make.in"]) => Choice.make(input)
 
-/** Variables given to one tool beside the process's own. Names and values that are not secrets. */
+/**
+ * Variables given to one tool beside the process's own. Names and values that are not secrets.
+ *
+ * @category models
+ */
 export type Given = Readonly<Record<string, string>>
 
 const notStarted = (command: string) => (cause: unknown) =>

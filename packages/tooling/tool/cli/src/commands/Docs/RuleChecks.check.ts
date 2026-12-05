@@ -22,7 +22,11 @@ import { Repo, readRepoTexts } from "../../Repo.service.ts"
 import { knownCommandsOf, ruleChecksOf } from "./RuleChecks.rules.ts"
 import type { RuleChecksFinding } from "./RuleChecks.schema.ts"
 
-/** The folder of the standards, from the repository's root. */
+/**
+ * The folder of the standards, from the repository's root.
+ *
+ * @category constants
+ */
 export const standardsFolder = "docs/standards"
 
 /**

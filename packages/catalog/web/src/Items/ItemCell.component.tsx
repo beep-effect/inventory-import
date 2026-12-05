@@ -32,19 +32,31 @@ const yesNo = (value: boolean) => (value ? "Yes" : "No")
 // drew (an open row editor stays open when a save changes a category, a unit or a count).
 type ItemCellRow = { readonly row: { readonly original: StoredItem } }
 
-/** A heading that sorts, and hides its column from the View menu. */
+/**
+ * A heading that sorts, and hides its column from the View menu.
+ *
+ * @category models
+ */
 export type ItemCellHeaderProps<TValue> = { readonly column: Column<DataTableFeatures, StoredItem, TValue> }
 export function ItemCellHeader<TValue>(props: ItemCellHeaderProps<TValue>) {
   return <DataTableColumnHeader column={props.column} />
 }
-/** The same, at the end of a column of numbers, so the label lines up with its values. */
+/**
+ * The same, at the end of a column of numbers, so the label lines up with its values.
+ *
+ * @category models
+ */
 export type ItemCellHeaderEndProps<TValue> = { readonly column: Column<DataTableFeatures, StoredItem, TValue> }
 export function ItemCellHeaderEnd<TValue>(props: ItemCellHeaderEndProps<TValue>) {
   return <DataTableColumnHeader column={props.column} className="justify-end" />
 }
 export const ItemCellEditHeader = () => <span className="sr-only">Edit</span>
 
-/** The pencil at the end of an item's row. */
+/**
+ * The pencil at the end of an item's row.
+ *
+ * @category models
+ */
 export type ItemCellEditProps = ItemCellRow
 export const ItemCellEdit = (props: ItemCellEditProps) => <ItemEditor item={props.row.original} trigger="Icon" />
 // A long name ends in an ellipsis, with the whole name on hover, instead of being cut by the next column.

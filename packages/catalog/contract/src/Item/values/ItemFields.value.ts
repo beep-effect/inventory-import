@@ -26,7 +26,11 @@ import { Vendor } from "./Vendor.value.ts"
 /** The SKU's form: three capital letters, a hyphen, four digits. */
 export const skuPattern = /^[A-Z]{3}-[0-9]{4}$/
 
-/** The longest name an item may have, after trimming. */
+/**
+ * The longest name an item may have, after trimming.
+ *
+ * @category constants
+ */
 export const maxNameLength = 120
 
 /**

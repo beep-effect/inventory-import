@@ -60,7 +60,11 @@ import { eventLine, filterOf, items } from "./ResultStep.rules.ts"
 import { columns } from "./ResultTable.data.ts"
 import type { ResultFilter } from "./values/ResultFilter.value.ts"
 
-/** The stored import, its result and table, and whether the reader can change it. */
+/**
+ * The stored import, its result and table, and whether the reader can change it.
+ *
+ * @category models
+ */
 export type ResultStepProps = {
   readonly view: ImportView
   readonly result: ImportResult

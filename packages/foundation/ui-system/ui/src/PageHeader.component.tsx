@@ -14,7 +14,11 @@ import type * as React from "react"
 import { isNarrow } from "./ContentWidth.atoms.ts"
 import { Skeleton } from "./components/skeleton.tsx"
 
-/** The parts of the page header. */
+/**
+ * The parts of the page header.
+ *
+ * @category models
+ */
 export type PageHeaderProps = { readonly children: React.ReactNode }
 
 /**
@@ -30,7 +34,11 @@ export function PageHeader(props: PageHeaderProps) {
   )
 }
 
-/** The title and the line under it. */
+/**
+ * The title and the line under it.
+ *
+ * @category models
+ */
 export type PageHeaderContentProps = { readonly children: React.ReactNode }
 
 /** The column that holds the title and its line, beside the actions while there is room. */
@@ -42,7 +50,11 @@ export function PageHeaderContent(props: PageHeaderContentProps) {
   )
 }
 
-/** The job the page does, in words. */
+/**
+ * The job the page does, in words.
+ *
+ * @category models
+ */
 export type PageHeaderTitleProps = { readonly children: React.ReactNode }
 
 /** The page's `h1`: the job ("Review records"), never the file name. */
@@ -54,7 +66,11 @@ export function PageHeaderTitle(props: PageHeaderTitleProps) {
   )
 }
 
-/** The facts the line states, or `loading` while they are on their way. */
+/**
+ * The facts the line states, or `loading` while they are on their way.
+ *
+ * @category models
+ */
 export type PageHeaderLineProps = { readonly children?: React.ReactNode; readonly loading?: boolean }
 
 /**
@@ -83,7 +99,11 @@ export function PageHeaderLine({ children, loading = false }: PageHeaderLineProp
   )
 }
 
-/** The page's buttons, the one filled button last. */
+/**
+ * The page's buttons, the one filled button last.
+ *
+ * @category models
+ */
 export type PageHeaderActionsProps = { readonly children: React.ReactNode }
 
 /** The actions at the right of the title, or under it on a phone. */
@@ -95,7 +115,11 @@ export function PageHeaderActions(props: PageHeaderActionsProps) {
   )
 }
 
-/** What the page already knows while its code is on its way: the title, whether it has a line, whether an action. */
+/**
+ * What the page already knows while its code is on its way: the title, whether it has a line, whether an action.
+ *
+ * @category models
+ */
 export type PageHeaderSkeletonProps = {
   readonly title?: string
   readonly line?: boolean

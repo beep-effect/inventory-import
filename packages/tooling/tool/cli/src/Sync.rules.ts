@@ -17,7 +17,11 @@ import { RepoError } from "./Cli.errors.ts"
 import type { RepoShape } from "./Repo.service.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The widest line the formatter leaves alone (`printWidth` in `.oxfmtrc.json`). */
+/**
+ * The widest line the formatter leaves alone (`printWidth` in `.oxfmtrc.json`).
+ *
+ * @category constants
+ */
 export const printWidth = 120
 
 /**
@@ -385,7 +389,11 @@ export declare namespace LocalPath {
   export type Encoded = string
 }
 
-/** Whether a value is a path on this disk, and not an address or a package's name (`LocalPath`). */
+/**
+ * Whether a value is a path on this disk, and not an address or a package's name (`LocalPath`).
+ *
+ * @category predicates
+ */
 export const isLocalPath = (value: string): boolean => S.is(LocalPath)(value)
 
 /**

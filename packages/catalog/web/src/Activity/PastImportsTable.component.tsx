@@ -17,7 +17,11 @@ import { StatusPill } from "@inventory/ui/StatusPill.component"
 
 import { importAddress } from "../Import/ImportAddress.rules.ts"
 
-/** What the file cell takes: its row, one confirmed import. */
+/**
+ * What the file cell takes: its row, one confirmed import.
+ *
+ * @category models
+ */
 export type PastImportsTableFileProps = PastImport
 
 /** The file's name, linking to the import's result: what it imported, the rows it left out, the take-back. */
@@ -29,7 +33,11 @@ export function PastImportsTableFile(past: PastImportsTableFileProps) {
   )
 }
 
-/** What the status cell takes: the status's words and the pill's tone. */
+/**
+ * What the status cell takes: the status's words and the pill's tone.
+ *
+ * @category models
+ */
 export type PastImportsTableStatusProps = { readonly words: string; readonly tone: Tone }
 
 /** The import's status as a pill: its words, in the tone of the status. */
@@ -44,7 +52,11 @@ function PastImportsTableDate({ at }: PastImportsTableDateProps) {
   return whenShort(at, apiNow(registry))
 }
 
-/** What the when cell takes: its row, one confirmed import. */
+/**
+ * What the when cell takes: its row, one confirmed import.
+ *
+ * @category models
+ */
 export type PastImportsTableWhenProps = PastImport
 
 /** When the import was confirmed last, in the short form of the Activity page's lists. */

@@ -82,13 +82,25 @@ export interface WordsAt {
   readonly kind: WordsKind
 }
 
-/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type WordsRead = LawRead<WordsAt>
 
-/** Whether a file is a `.data.ts`: where a table of words sits. */
+/**
+ * Whether a file is a `.data.ts`: where a table of words sits.
+ *
+ * @category predicates
+ */
 export const isDataFile = (file: string): boolean => Str.endsWith(".data.ts")(file)
 
-/** Whether a file is a `.rules.ts`: where a sentence builder sits. */
+/**
+ * Whether a file is a `.rules.ts`: where a sentence builder sits.
+ *
+ * @category predicates
+ */
 export const isRulesFile = (file: string): boolean => Str.endsWith(".rules.ts")(file)
 
 /** A member's name after a dot, or "" for a computed member. */
@@ -121,6 +133,8 @@ const callsEffectFn = (call: Node): boolean => {
  * `Effect.fnUntraced(…)`.
  *
  * @example isFunctionValue(arrow) // true
+ *
+ * @category predicates
  */
 export const isFunctionValue = (value: unknown): boolean => {
   const node = bare(value)

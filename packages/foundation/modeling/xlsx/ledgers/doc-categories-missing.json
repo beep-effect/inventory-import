@@ -2,8 +2,7 @@
   "packages/foundation/modeling/xlsx/src/XlsxCell.schema.ts": 1,
   "packages/foundation/modeling/xlsx/src/XlsxWorkbook.schema.ts": 1,
   "packages/foundation/modeling/xlsx/src/internal/numberFormat.ts": 2,
-  "packages/foundation/modeling/xlsx/src/internal/ooxml.ts": 2,
-  "packages/foundation/modeling/xlsx/src/internal/serial.ts": 2,
-  "packages/foundation/modeling/xlsx/src/internal/sheet.ts": 3,
+  "packages/foundation/modeling/xlsx/src/internal/serial.ts": 1,
+  "packages/foundation/modeling/xlsx/src/internal/sheet.ts": 2,
   "packages/foundation/modeling/xlsx/src/internal/trusted.ts": 1
 }

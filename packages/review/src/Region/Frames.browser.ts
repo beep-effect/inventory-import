@@ -10,7 +10,11 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import type * as Atom from "effect/reactivity/Atom"
 
-/** Asks for `run` on the next frame, unless the owner has ended by then. */
+/**
+ * Asks for `run` on the next frame, unless the owner has ended by then.
+ *
+ * @category models
+ */
 export type Frame = (run: () => void) => void
 
 /** The frame of one owner (the atom whose context is given): its pending frames are cancelled when it is disposed. */

@@ -30,6 +30,8 @@ import { HostBudget } from "./HostBudget.service.ts"
  * package's own `turbo.json` declares that no package shares (`@beep/repo-cli#name`; its `test` and `test:slow` extend
  * the root's and are not laws). The one list of laws, read where it is written, which every tier of the check runs
  * (goals/merge-conflicts, step 5; goals/root-scripts, step 1).
+ *
+ * @category programs
  */
 export const rootLaws = Effect.fn("Check.rootLaws")(function* (): Effect.fn.Return<
   ReadonlyArray<string>,
@@ -66,6 +68,8 @@ export const longestLaws: ReadonlyArray<string> = [
  * Runs the root laws alone; the words after `--` go to each turbo run. The longest laws (`longestLaws`) start at once
  * in a run of their own, beside one of the rest, so the longest no longer starts last; the job fails if either does.
  * It is one check run among the host's: it joins the host once, and its two turbo runs split its part of the widths.
+ *
+ * @category programs
  */
 export const checkLaws = Effect.fn("Check.laws")(function* ({
   args,
@@ -95,6 +99,8 @@ export const checkLaws = Effect.fn("Check.laws")(function* ({
 /**
  * Runs one tier of the check: its package tasks (`tierTasks`) and every root law, through the same runner; the words
  * after `--` go to turbo (`bun run beep check run --tier ci -- --filter=…`).
+ *
+ * @category programs
  */
 export const checkTier = Effect.fn("Check.tier")(function* (input: {
   readonly tier: CheckTier

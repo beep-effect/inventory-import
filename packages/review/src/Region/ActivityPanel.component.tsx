@@ -19,7 +19,11 @@ import { RegionControl } from "./RegionControls.catalog.ts"
 import { useControls } from "./RegionReader.hook.ts"
 import type { Activity } from "./values/Activity.value.ts"
 
-/** What the activity panel is given: the run, whether it is open, and where focus goes back to. */
+/**
+ * What the activity panel is given: the run, whether it is open, and where focus goes back to.
+ *
+ * @category models
+ */
 export type ActivityPanelProps = {
   readonly activity: Activity
   readonly open: boolean

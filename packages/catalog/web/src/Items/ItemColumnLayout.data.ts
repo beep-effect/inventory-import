@@ -30,7 +30,11 @@ export const widths = {
 export type ColumnId = keyof typeof widths
 export const columnIds = R.keys(widths)
 export const editWidth = 48
-/** The page's two gutters and the table's frame, beside the columns. */
+/**
+ * The page's two gutters and the table's frame, beside the columns.
+ *
+ * @category constants
+ */
 export const aroundTable = 74
 // The list filters used all day sit in the toolbar, after the search box (`ItemsTableQuickFilters`). Every column that can be
 // filtered, with every comparison and "all of" or "any of", is in the Filter menu beside it: a search in one column

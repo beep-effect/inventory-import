@@ -27,7 +27,11 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
-/** The page, from the repository's root. */
+/**
+ * The page, from the repository's root.
+ *
+ * @category constants
+ */
 export const lawsPage = "docs/laws.md"
 
 /**

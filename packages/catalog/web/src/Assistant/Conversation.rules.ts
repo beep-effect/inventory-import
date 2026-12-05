@@ -24,6 +24,8 @@ export const answererName: (answeredBy: AnsweredBy) => string = AnsweredBy.match
 /**
  * True when the rules answered the conversation's last request, told by the case: a model whose name were "Rules" is
  * still a model, and the line on what the rules read is not shown under it.
+ *
+ * @category predicates
  */
 export const lastAnsweredByRules = (entries: ReadonlyArray<Entry>): boolean =>
   O.exists(

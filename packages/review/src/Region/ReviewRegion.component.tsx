@@ -128,7 +128,11 @@ const ApplePlatform = S.String.check(S.isPattern(/Mac|iPhone|iPad/))
 const onMac = O.exists(platform(), S.is(ApplePlatform))
 const undoKeys = onMac ? "\u2318Z" : "Ctrl+Z"
 const redoKeys = onMac ? "\u21e7\u2318Z" : "Ctrl+Shift+Z"
-/** What the region is given: the rows and columns, the decisions and where it hands them, and the caller's words and forms. */
+/**
+ * What the region is given: the rows and columns, the decisions and where it hands them, and the caller's words and forms.
+ *
+ * @category models
+ */
 export type ReviewRegionProps = {
   readonly reader?: Atom.Atom<RegionReader>
   /** The page's `h1`: the job and the file ("Review items.csv"). */

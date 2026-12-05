@@ -21,17 +21,27 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 import { CivilDay } from "../../internal/time.ts"
 
-/** The file that holds the app's version. */
+/**
+ * The file that holds the app's version.
+ *
+ * @category constants
+ */
 export const versionFile = "apps/inventory/package.json"
 
 /**
  * The file the release notes are written to, newest first. It lives on release branches only (a release commit is
  * never on main): a new line's file starts from the file of the highest release there is, so it holds that release's
  * history. A patch made on an older line after the highest line was cut is in that older line's file only.
+ *
+ * @category constants
  */
 export const notesFile = "CHANGELOG.md"
 
-/** The lockfile, which repeats the app's version: a release commit moves both, so an install leaves the tree clean. */
+/**
+ * The lockfile, which repeats the app's version: a release commit moves both, so an install leaves the tree clean.
+ *
+ * @category constants
+ */
 export const lockFile = "bun.lock"
 
 /**
@@ -160,6 +170,8 @@ export const releaseLineOf = (branch: string): O.Option<ReleaseLine> => S.decode
 /**
  * The heading over the commits a patch carries that differ from main's (Benjamin's decision of 2026-11-22, "Accept,
  * and name it"): in the notes, the tag's message and what the command and the deploy guard print.
+ *
+ * @category constants
  */
 export const pickedTitle = "Picked with changes"
 

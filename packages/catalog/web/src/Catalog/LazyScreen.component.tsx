@@ -24,7 +24,11 @@ import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { screenOf } from "./LazyScreen.atoms.ts"
 import { NewerVersion } from "./NewerVersion.component.tsx"
 
-/** The screen to load, declared once at the top of its module, and the props it is drawn with. */
+/**
+ * The screen to load, declared once at the top of its module, and the props it is drawn with.
+ *
+ * @category models
+ */
 export type LazyScreenProps<P> = {
   readonly screen: Effect.Effect<React.ComponentType<P>, ChunkNotLoaded>
   readonly props: P

@@ -39,7 +39,11 @@ import { TraceId } from "@inventory/kernel/Ids"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The annotation a line names its failure's kind under, by tag: all a deployed console says of the failure. */
+/**
+ * The annotation a line names its failure's kind under, by tag: all a deployed console says of the failure.
+ *
+ * @category constants
+ */
 export const errorType = "error.type"
 
 /** What names a failure: its `name`, its own or its class's (an `Error`'s is on its prototype, and read there). */

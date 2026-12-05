@@ -12,7 +12,11 @@ import { emptyAsNone } from "@beep/schema/Wire"
 import { $I } from "../../internal/identity.ts"
 import { Text, ViewChange } from "./ViewChange.value.ts"
 
-/** The most changes one request can make. */
+/**
+ * The most changes one request can make.
+ *
+ * @category constants
+ */
 export const maxChanges = 12
 
 const cannotText = Text(300)

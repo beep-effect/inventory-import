@@ -41,7 +41,11 @@ import { assertionModule, collectorOf, fenceModule, fencesAmong, testName } from
 import type { ExamplesRun } from "./Examples.schema.ts"
 import { ExamplesFinding, FenceMode } from "./Examples.schema.ts"
 
-/** The folder of a package the generated examples are written in, from the package's folder. */
+/**
+ * The folder of a package the generated examples are written in, from the package's folder.
+ *
+ * @category constants
+ */
 export const examplesFolder = "test/doc-examples"
 
 /** The generated output of a configured workspace with no doc examples. */
@@ -50,6 +54,8 @@ export const emptyExamplesFile = `${examplesFolder}/empty.txt`
 /**
  * Each package's `examples:write` script: its turbo task, which its check, tests and build wait for. `config-sync`
  * writes it into a package that has none.
+ *
+ * @category constants
  */
 export const examplesWriteScript = "beep-cli docs examples --write --package ."
 

@@ -160,7 +160,11 @@ const reportsDelegation = (text: string): boolean => {
   )
 }
 
-/** Print delegated answers with the decisions that confirm them, including confirmations outside the requested packets. */
+/**
+ * Print delegated answers with the decisions that confirm them, including confirmations outside the requested packets.
+ *
+ * @category programs
+ */
 export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* (
   packets: ReadonlyArray<string>
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {

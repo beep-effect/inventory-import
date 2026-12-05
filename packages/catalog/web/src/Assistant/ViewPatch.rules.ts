@@ -315,7 +315,11 @@ export const overtaken: {
   A.some(later, (next) => A.some(targets(change), (a) => A.some(targets(next), (b) => touches(a, b))))
 )
 
-/** A change as the conversation keeps it: what it was, what takes it back, and whether the person removed it. */
+/**
+ * A change as the conversation keeps it: what it was, what takes it back, and whether the person removed it.
+ *
+ * @category models
+ */
 export type Kept = { readonly change: ViewChange; readonly patch: Patch; readonly removed: boolean }
 
 /**

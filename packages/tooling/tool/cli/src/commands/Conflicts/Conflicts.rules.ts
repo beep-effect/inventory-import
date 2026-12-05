@@ -60,7 +60,11 @@ export const kindOf = (file: string): ConflictKind => {
   return "Source"
 }
 
-/** Whether a merge conflicted in bookkeeping only: at least one file, and none of them source. */
+/**
+ * Whether a merge conflicted in bookkeeping only: at least one file, and none of them source.
+ *
+ * @category predicates
+ */
 export const bookkeepingOnly = (merge: ReplayedMerge): boolean =>
   A.isReadonlyArrayNonEmpty(merge.files) && A.every(merge.files, (file) => kindOf(file) !== "Source")
 

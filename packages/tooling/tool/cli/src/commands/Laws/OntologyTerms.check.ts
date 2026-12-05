@@ -57,7 +57,11 @@ import { unreadSentence } from "./internal/budget.ts"
 import { linesOf } from "./internal/lines.ts"
 import { helperNames, makerNames, matchOntologyTermsRead, readOntologyTerms } from "./internal/ontologyTermsCode.ts"
 
-/** The one file that holds the vocabulary's value, and the one folder that may import it. */
+/**
+ * The one file that holds the vocabulary's value, and the one folder that may import it.
+ *
+ * @category constants
+ */
 export const vocabularyModule = "packages/kernel/src/Terms.vocab.ts"
 const ontologyPackage = "packages/ontology/"
 /**

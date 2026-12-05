@@ -25,7 +25,11 @@ import { Theme } from "./values/Theme.value.ts"
  */
 export type { Theme }
 
-/** The theme the page shows: light or dark, never System. */
+/**
+ * The theme the page shows: light or dark, never System.
+ *
+ * @category models
+ */
 export type Resolved = Exclude<Theme, "System">
 
 const storageKey = "theme"

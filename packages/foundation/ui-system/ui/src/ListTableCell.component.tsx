@@ -18,10 +18,18 @@ import type { DataTableFeatures } from "./components/data-table/data-table-featu
 
 /** How a cell's text is set: a number, the record's name, a sentence, or plain text. */
 const ListTableCellLook = LiteralKit(["Number", "Name", "Sentence", "Plain"])
-/** How a cell's text is set, as `ListTableCellLook`'s words. */
+/**
+ * How a cell's text is set, as `ListTableCellLook`'s words.
+ *
+ * @category models
+ */
 export type ListTableCellLook = typeof ListTableCellLook.Type
 
-/** What `ListTableCell` takes: what it shows, its words on hover, and how its text is set. */
+/**
+ * What `ListTableCell` takes: what it shows, its words on hover, and how its text is set.
+ *
+ * @category models
+ */
 export type ListTableCellProps = {
   readonly content: React.ReactNode
   /** Shown on hover. None: a cell that is plain text shows its own text, since the column may be too narrow for it. */
@@ -47,7 +55,11 @@ export function ListTableCell(props: ListTableCellProps) {
   )
 }
 
-/** What `ListTableCellHeader` takes: the table's column, and whether its values sit at the right. */
+/**
+ * What `ListTableCellHeader` takes: the table's column, and whether its values sit at the right.
+ *
+ * @category models
+ */
 export type ListTableCellHeaderProps<Row extends RowData> = {
   readonly column: Column<DataTableFeatures, Row, unknown>
   // literal-case: CSS text-align's word, as `ListColumn.align` passes it

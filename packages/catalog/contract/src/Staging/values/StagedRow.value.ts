@@ -14,6 +14,8 @@ import { StagedCell } from "./StagedCell.value.ts"
 /**
  * The most columns a staged file may have. A wider file is refused before anything is sent (`stagingProblem`), so a
  * staged row never has more cells than this, nor a staged head more columns.
+ *
+ * @category constants
  */
 export const maxColumns = 200
 

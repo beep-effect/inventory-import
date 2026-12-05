@@ -10,7 +10,11 @@ import type * as React from "react"
 
 import { themeOnPage } from "./Theme.atoms.ts"
 
-/** What `ThemeProvider` takes: the page it keeps in the theme. */
+/**
+ * What `ThemeProvider` takes: the page it keeps in the theme.
+ *
+ * @category models
+ */
 export type ThemeProviderProps = { readonly children: React.ReactNode }
 
 /**

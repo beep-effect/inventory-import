@@ -26,19 +26,33 @@ import {
   envTextOf
 } from "./InfraSetup.schema.ts"
 
-/** The file of `op://` references, from the repository's root. */
+/**
+ * The file of `op://` references, from the repository's root.
+ *
+ * @category constants
+ */
 export const opEnvFile = "packages/infra/env/op.env"
 
 /**
  * The owner's own references, from the repository's root: a file git ignores, so the names of his vault and items
  * stay out of the repository. It may name the second account's token and id.
+ *
+ * @category constants
  */
 export const localEnvFile = "packages/infra/env/op.env.local"
 
-/** The variable, in `op.env.local`, of an account-owned API token for the previews' account. */
+/**
+ * The variable, in `op.env.local`, of an account-owned API token for the previews' account.
+ *
+ * @category constants
+ */
 export const previewTokenName = "PREVIEW_CLOUDFLARE_API_TOKEN"
 
-/** The variable, in `op.env.local`, of the previews' account id. */
+/**
+ * The variable, in `op.env.local`, of the previews' account id.
+ *
+ * @category constants
+ */
 export const previewAccountIdName = "PREVIEW_CLOUDFLARE_ACCOUNT_ID"
 
 /**
@@ -54,24 +68,40 @@ export const previewTokenNeeds: ReadonlyArray<string> = [
   "Workers Tail Read"
 ]
 
-/** The repository's stack, from the repository's root. */
+/**
+ * The repository's stack, from the repository's root.
+ *
+ * @category constants
+ */
 export const repositoryStack = "packages/infra/src/GitHub.stack.ts"
 
-/** The variable every preview's test accounts take their password from. */
+/**
+ * The variable every preview's test accounts take their password from.
+ *
+ * @category constants
+ */
 export const previewPasswordName = "PREVIEW_TEST_ACCOUNT_PASSWORD"
 
-/** The variable production's model key comes from. */
+/**
+ * The variable production's model key comes from.
+ *
+ * @category constants
+ */
 export const modelKeyName = "OPENROUTER_API_KEY"
 
 /**
  * The variable of the emails that may open a preview, which the repository's stack writes to the `preview`
  * environment (`previewAccessVariable` in `@beep/infra`, kept in step by hand: tooling may not import it).
+ *
+ * @category constants
  */
 export const previewAccessName = "PREVIEW_ACCESS"
 
 /**
  * The variable of production's sign-up list, which the repository's stack writes to the `production` environment
  * and production's own stack reads (`signUpVariable` in `@beep/infra`, kept in step by hand).
+ *
+ * @category constants
  */
 export const signUpName = "SIGN_UP"
 
@@ -79,6 +109,8 @@ export const signUpName = "SIGN_UP"
  * The repository on GitHub whose settings the repository's stack writes (`repository` in
  * `packages/infra/src/GitHub.stack.ts`; kept in step by hand, since nothing in the tooling may import the stack).
  * Every question this command puts to GitHub names it, so an answer never comes from a fork or another remote.
+ *
+ * @category constants
  */
 export const gitHubRepository = "beep-effect/inventory-import"
 
@@ -118,10 +150,18 @@ export const outranking = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<strin
     : [])
 ]
 
-/** The zone production's address is on: the account that holds it is production's (decision I9). */
+/**
+ * The zone production's address is on: the account that holds it is production's (decision I9).
+ *
+ * @category constants
+ */
 export const productionZone = "beep-effect.com"
 
-/** The title of the 1Password item this command makes for the previews' password. */
+/**
+ * The title of the 1Password item this command makes for the previews' password.
+ *
+ * @category constants
+ */
 export const previewPasswordItem = "inventory-import PREVIEW_TEST_ACCOUNT_PASSWORD"
 
 export const stop = (message: string) => Effect.fail(SetupStopped.make({ message }))
@@ -218,7 +258,11 @@ export const fileSaid: (line: TakenLine) => string = TakenLine.match({
   NotAReference: ({ file }) => file
 })
 
-/** Whether a taken line is a reference in the owner's own `op.env.local`. */
+/**
+ * Whether a taken line is a reference in the owner's own `op.env.local`.
+ *
+ * @category predicates
+ */
 export const isOwnReference = (line: TakenLine): boolean =>
   TakenLine.guards.Reference(line) && line.file === localEnvFile
 
@@ -264,6 +308,8 @@ const isEmptyLine = (line: EnvLine): boolean => EnvLine.guards.Other(line) && Eq
  *
  * onePasswordSaid("[ERROR] 2026/11/22 10:00:00 error initializing client: connecting to desktop app: read: connection reset") // => true
  * ```
+ *
+ * @category predicates
  */
 export const onePasswordSaid = (stderr: string): boolean =>
   A.some(
@@ -291,6 +337,8 @@ export const reasonOf = (answer: { readonly stdout: string; readonly stderr: str
  * onePasswordUnreachable("[ERROR] 2026/11/22 10:00:00 error initializing client: connecting to desktop app: read: connection reset") // => true
  * onePasswordUnreachable('[ERROR] 2026/11/22 10:00:00 could not read secret "op://v/i/f": no item matched') // => false
  * ```
+ *
+ * @category predicates
  */
 export const onePasswordUnreachable = (stderr: string): boolean =>
   A.some(
@@ -349,7 +397,11 @@ export const onePasswordFailure = (stderr: string): OnePasswordFailure => {
 /** Where to look when 1Password answered and refused: the reference a run fills, or the vault it lists or writes. */
 export const referencesRefused = `the references in ${localEnvFile} it fills (each names a vault, an item and a field that exist, with no template line left)`
 
-/** How to diagnose a failure of the workstation’s 1Password shim. */
+/**
+ * How to diagnose a failure of the workstation’s 1Password shim.
+ *
+ * @category constants
+ */
 export const diagnoseOp = "Run `op-doctor` and address the failing line before retrying."
 
 /**

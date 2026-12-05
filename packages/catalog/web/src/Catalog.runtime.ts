@@ -39,12 +39,20 @@ type AnyEndpointError =
   | StorageUnavailable
   | HttpApiMiddleware.Error<HttpApiMiddleware.ProblemDetails | RequestValidation | SameOrigin>
 
-/** The typed client for the catalog's three groups. */
+/**
+ * The typed client for the catalog's three groups.
+ *
+ * @category models
+ */
 export type CatalogApiClient = HttpApiClient.Client<
   typeof ImportsApi | typeof ItemsApi | typeof AssistantApi,
   AnyEndpointError
 >
-/** The name the screens that moved here call the client by. */
+/**
+ * The name the screens that moved here call the client by.
+ *
+ * @category models
+ */
 export type Client = CatalogApiClient
 
 /**
@@ -68,7 +76,11 @@ export interface CatalogClientShape {
  */
 export class CatalogClient extends Context.Service<CatalogClient, CatalogClientShape>()($I.id("CatalogClient")) {}
 
-/** What the app hands over at start: the three calls bound to its runtime, the runtime, and where the API is. */
+/**
+ * What the app hands over at start: the three calls bound to its runtime, the runtime, and where the API is.
+ *
+ * @category models
+ */
 export type CatalogBinding = Api<CatalogApiClient> & {
   /** The app's one runtime: reading a chosen file and restoring saved progress run on it, so Cancel reaches them. */
   readonly runtime: ManagedRuntime.ManagedRuntime<never, never>

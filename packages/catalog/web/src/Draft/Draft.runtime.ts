@@ -67,7 +67,11 @@ interface DraftIn {
   readonly id: ImportId
 }
 
-/** True when the draft in memory belongs to another member than the one signed in now. */
+/**
+ * True when the draft in memory belongs to another member than the one signed in now.
+ *
+ * @category predicates
+ */
 export const ownedByAnother = ({ id, registry }: DraftIn): boolean =>
   O.exists(registry.get(draftOwnerOf(id)), (owner) =>
     O.exists(registry.get(member), (actor) => !sameMember(owner, MemberRef.of(actor)))
@@ -467,6 +471,8 @@ const letRemovedGo = (
  * An import was not found: removed, where the server looked in the organization the rows belong to (the draft's
  * member's, or whoever is signed in). Its rows are then let go and named (`letRemovedGo`), and this says true. Anywhere
  * else (the session's organization was switched in another tab) nothing kept is touched, and it says false.
+ *
+ * @category predicates
  */
 export const removedHere = (input: DraftIn & { readonly error: ImportNotFound }): boolean => {
   const { error, id, registry } = input

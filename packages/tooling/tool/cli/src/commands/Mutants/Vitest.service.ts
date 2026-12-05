@@ -20,7 +20,11 @@ import { $I } from "../../internal/identity.ts"
 import { Seconds } from "../../internal/time.ts"
 import { VitestReport } from "./Mutants.schema.ts"
 
-/** Where vitest is, from the root: the repository's own, which `bun install` puts there. */
+/**
+ * Where vitest is, from the root: the repository's own, which `bun install` puts there.
+ *
+ * @category constants
+ */
 export const vitestEntry = "node_modules/vitest/vitest.mjs"
 
 /** One run of vitest in a copy. */

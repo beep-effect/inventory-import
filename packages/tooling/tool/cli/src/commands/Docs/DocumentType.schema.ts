@@ -107,7 +107,11 @@ export declare namespace DocumentTypeName {
 const slug = S.String.check(S.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/))
 const termFile = S.TemplateLiteralParser(["docs/terms/", slug, ".md"])
 
-/** Whether the file has the address a term identifier resolves to. */
+/**
+ * Whether the file has the address a term identifier resolves to.
+ *
+ * @category predicates
+ */
 export const isTermFile = (path: string): boolean => O.isSome(S.decodeUnknownOption(termFile)(path))
 
 const number = S.String.check(S.isPattern(/^(?:0|[1-9]\d*)$/))

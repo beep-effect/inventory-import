@@ -45,7 +45,11 @@ import { Layout } from "./values/Layout.value.ts"
 import type { ProblemKind } from "./values/ProblemKind.value.ts"
 import type { ReviewRow } from "./values/ReviewRow.value.ts"
 
-/** What a row can ask the region to do. The same functions for the life of the region, so rows keep their memo. */
+/**
+ * What a row can ask the region to do. The same functions for the life of the region, so rows keep their memo.
+ *
+ * @category models
+ */
 export type RowActions = {
   readonly accept: (rowId: string) => void
   readonly keep: (rowId: string) => void
@@ -66,7 +70,11 @@ export type RowActions = {
   readonly peek: (rowId: string) => O.Option<RowView>
 }
 
-/** What a group heading can ask for. Each is one undo step. */
+/**
+ * What a group heading can ask for. Each is one undo step.
+ *
+ * @category models
+ */
 export type GroupActions = {
   readonly accept: (groupId: string) => void
   readonly choose: {

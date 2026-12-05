@@ -36,7 +36,11 @@ export declare namespace SuggestionByKind {
   export type Encoded = "Model" | "Rule"
 }
 
-/** The longest model name a suggestion keeps, as the provider reported it. */
+/**
+ * The longest model name a suggestion keeps, as the provider reported it.
+ *
+ * @category constants
+ */
 export const maxModelLength = 200
 
 class SuggestedByModel extends S.Opaque<SuggestedByModel, { readonly brand: unique symbol }>()(

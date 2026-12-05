@@ -35,6 +35,8 @@ import type { ReaderProgress } from "./values/ReaderProgress.value.ts"
 /**
  * How far a read has got: rows of the file read so far, and how many it has (`exact` once counted; an estimate from
  * how much text was read for a CSV; null while a workbook is still being opened).
+ *
+ * @category models
  */
 export type ReadProgress = ReaderProgress.Encoded
 
@@ -256,6 +258,8 @@ class FileMetadata extends S.Opaque<FileMetadata, { readonly brand: unique symbo
  * says what is wrong with the file and what to do, `FileMoved` when the file changed on disk after it was chosen, or
  * `ChunkNotLoaded` when the reader for its format could not be fetched (a newer version is out). Format comes from the
  * bytes; a misleading extension gets a Note.
+ *
+ * @category programs
  */
 export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
   input: ReadSpreadsheetInput

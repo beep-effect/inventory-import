@@ -12,7 +12,11 @@ import { FilterOperator } from "./FilterOperator.value.ts"
 import { FilterVariant } from "./FilterVariant.value.ts"
 import { ItemFilterColumn } from "./ItemFilterColumn.value.ts"
 
-/** The longest text one filter compares with, in characters. The server refuses more. */
+/**
+ * The longest text one filter compares with, in characters. The server refuses more.
+ *
+ * @category constants
+ */
 export const maxFilterText = 200
 
 const FilterText = S.String.check(S.isMaxLength(maxFilterText))

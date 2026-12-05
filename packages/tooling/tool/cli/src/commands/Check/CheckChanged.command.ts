@@ -24,7 +24,11 @@ import { checkRun } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { HostBudget } from "./HostBudget.service.ts"
 
-/** Resolves changed packages against origin/main, including dirty and untracked files, before running turbo. */
+/**
+ * Resolves changed packages against origin/main, including dirty and untracked files, before running turbo.
+ *
+ * @category programs
+ */
 export const checkChanged = Effect.fn("Check.changed")(function* (options: {
   readonly base: O.Option<string>
   readonly args: ReadonlyArray<string>

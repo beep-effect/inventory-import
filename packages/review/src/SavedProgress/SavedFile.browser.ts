@@ -148,7 +148,11 @@ export const saveFile: {
   })
 )
 
-/** The file kept for one scope, or none. */
+/**
+ * The file kept for one scope, or none.
+ *
+ * @category programs
+ */
 export const loadFile = Effect.fn("savedProgress.loadFile")(function* (
   scope: ProgressScope
 ): Effect.fn.Return<O.Option<File>, FileNotKept> {
@@ -162,7 +166,11 @@ export const loadFile = Effect.fn("savedProgress.loadFile")(function* (
   )
 })
 
-/** Reads a saved upload for reselection, warning only when storage refused the read. */
+/**
+ * Reads a saved upload for reselection, warning only when storage refused the read.
+ *
+ * @category programs
+ */
 export const loadFileForResume = Effect.fn("savedProgress.loadFileForResume")((scope: ProgressScope) =>
   loadFile(scope).pipe(
     Effect.catchTag("FileNotKept", () =>
@@ -171,7 +179,11 @@ export const loadFileForResume = Effect.fn("savedProgress.loadFileForResume")((s
   )
 )
 
-/** Forgets the file kept for one scope. */
+/**
+ * Forgets the file kept for one scope.
+ *
+ * @category programs
+ */
 export const dropFile = Effect.fn("savedProgress.dropFile")(function* (
   scope: ProgressScope
 ): Effect.fn.Return<void, FileNotKept> {

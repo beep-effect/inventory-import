@@ -12,7 +12,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../internal/identity.ts"
 
-/** Where the browser posts its telemetry: `${otlpPrefix}/v1/<signal>`, one route a signal. */
+/**
+ * Where the browser posts its telemetry: `${otlpPrefix}/v1/<signal>`, one route a signal.
+ *
+ * @category constants
+ */
 export const otlpPrefix = "/api/otlp"
 
 /** Where the page asks whether its telemetry is forwarded (`OtlpStatus`). */

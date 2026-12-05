@@ -29,7 +29,11 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { $I } from "../internal/identity.ts"
 
-/** How many counted requests one address may send in `addressWindow`. The binding holds the same two numbers. */
+/**
+ * How many counted requests one address may send in `addressWindow`. The binding holds the same two numbers.
+ *
+ * @category constants
+ */
 export const addressLimit = 30
 /** The window the binding counts over (its `period`, in seconds). */
 export const addressWindow = Duration.seconds(60)
@@ -125,6 +129,8 @@ const countedPaths = [
  * counted({ method: "POST", path: "/api/auth/sign-in/email" }) // => true
  * counted({ method: "POST", path: "/api/v1/imports/imp_1/commit" }) // => false
  * ```
+ *
+ * @category predicates
  */
 export const counted = (request: { readonly method: string; readonly path: string }): boolean =>
   request.method === "POST" && A.some(countedPaths, (pattern) => pattern.test(request.path))

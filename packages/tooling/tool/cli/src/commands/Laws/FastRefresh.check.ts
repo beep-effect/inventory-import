@@ -38,7 +38,11 @@ import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingW
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import { fastRefreshLeftOut, screenFolders } from "./internal/uiPackages.ts"
 
-/** The profile, from the root. */
+/**
+ * The profile, from the root.
+ *
+ * @category constants
+ */
 export const fastRefreshProfile = ".oxlintrc.fast-refresh.jsonc"
 
 /** The ledger's file, from the root. */

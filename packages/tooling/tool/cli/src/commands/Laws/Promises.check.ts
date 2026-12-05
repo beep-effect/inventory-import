@@ -105,7 +105,11 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
 /** The uses an entry point may make: an Effect run as a Promise, and the Promise type it hands the platform. */
 const atAnEntry: ReadonlyArray<PromiseUse> = [PromiseUse.Enum.Run, PromiseUse.Enum.Type]
 
-/** The type-aware profile, from the root. */
+/**
+ * The type-aware profile, from the root.
+ *
+ * @category constants
+ */
 export const promisesProfile = ".oxlintrc.promises.jsonc"
 
 /** The typed rules, each an error; no category, option or exception beside them. */

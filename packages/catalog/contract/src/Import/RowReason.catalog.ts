@@ -771,7 +771,11 @@ export const englishReason = englishWords.say(rowReasons)
 /** The catalogs used when rendering this case and its nested parameters. */
 export const rowReasonBooks = { rowReasons, fieldBook, comparisonBook, details }
 
-/** The maximum rendered length of a stored result reason, in UTF-16 units. */
+/**
+ * The maximum rendered length of a stored result reason, in UTF-16 units.
+ *
+ * @category constants
+ */
 export const maxReason = 4000
 
 /**

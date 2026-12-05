@@ -150,7 +150,11 @@ const zones = (accountId: string): Cloudflare.ApiToken.Policy => ({
   resources: { [`com.cloudflare.api.account.${accountId}`]: { "com.cloudflare.api.account.zone.*": "*" } }
 })
 
-/** Declare the repository settings under the configuration selected by the stack. */
+/**
+ * Declare the repository settings under the configuration selected by the stack.
+ *
+ * @category programs
+ */
 export const github = Effect.gen(function* () {
   // Asked for so that an unknown stage name stops this stack too; the repository has one set of settings.
   yield* InfraStage

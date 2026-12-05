@@ -66,6 +66,8 @@ export declare namespace NoTermReason {
  * A class, property or scheme pointer: the position stands for the one term it names. The marks are type aliases, not
  * interfaces, so a mark held in a constant is still assignable to Effect's annotation types, which have an index
  * signature an interface never satisfies.
+ *
+ * @category models
  */
 export type TermMark<C extends string> = {
   readonly term: C
@@ -127,13 +129,21 @@ export interface ValueStep<P extends string> extends ValueStepRead.Encoded {
   readonly fixed?: never
 }
 
-/** A lift path: node steps, then one value step. */
+/**
+ * A lift path: node steps, then one value step.
+ *
+ * @category models
+ */
 export type LiftPath<C extends string, P extends string, K extends string> = readonly [
   ...ReadonlyArray<NodeStep<C, P, K>>,
   ValueStep<P>
 ]
 
-/** A path mark: the field's value is reached by the lift it names. */
+/**
+ * A path mark: the field's value is reached by the lift it names.
+ *
+ * @category models
+ */
 export type PathMark<Path> = {
   readonly path: Path
 }
@@ -161,12 +171,20 @@ export const pathFor =
   <C extends string, P extends string, K extends string>() =>
   <const Path extends LiftPath<C, P, K>>(path: Path): PathMark<Path> => ({ path })
 
-/** A mark that says the position stands for no term, for one of the closed reasons. */
+/**
+ * A mark that says the position stands for no term, for one of the closed reasons.
+ *
+ * @category models
+ */
 export type ClosedNoTermMark = {
   readonly noTerm: Exclude<NoTermRead.Encoded, DeferredNoTermRead.Encoded>
 }
 
-/** A mark that says the vocabulary will place the position in a later slice, which it names. */
+/**
+ * A mark that says the vocabulary will place the position in a later slice, which it names.
+ *
+ * @category models
+ */
 export type DeferredNoTermMark<Slice extends string> = {
   readonly noTerm: Extract<NoTermRead.Encoded, { readonly reason: "Deferred" }> & { readonly slice: Slice }
 }

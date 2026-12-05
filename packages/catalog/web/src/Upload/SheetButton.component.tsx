@@ -21,7 +21,11 @@ import { openWorkbookOf } from "../Import/ImportView.atoms.ts"
 import { SheetChooser } from "./SheetChooser.component.tsx"
 import { startUpload } from "./Upload.atoms.ts"
 
-/** The import whose workbook is open. */
+/**
+ * The import whose workbook is open.
+ *
+ * @category models
+ */
 export type SheetButtonProps = { readonly importId: ImportId }
 
 /**

@@ -95,6 +95,8 @@ export const readEdit = (text: string) => Result.getOrThrowWith(decodeEdit(text)
  *
  * tooLong(readEdit(Str.repeat(32768)("x"))) // => true
  * ```
+ *
+ * @category predicates
  */
 export const tooLong = (edit: EditTextShape): boolean =>
   O.exists(trimmedOf(edit.text), (text) => text.length > cellTextMax)

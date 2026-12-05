@@ -18,7 +18,11 @@ export type Opened = Data.TaggedEnum<{ readonly Detail: { readonly view: RowView
 export const Opened = Data.taggedEnum<Opened>()
 const isOpenedDetail = Opened.$is("Detail")
 
-/** A line of the table: one of the region's entries, or the detail opened under a row. */
+/**
+ * A line of the table: one of the region's entries, or the detail opened under a row.
+ *
+ * @category models
+ */
 export type Line = Entry | Opened
 
 /** What `lineMatch` does with each kind of line. */

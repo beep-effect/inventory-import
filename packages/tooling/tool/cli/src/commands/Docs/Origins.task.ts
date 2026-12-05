@@ -82,7 +82,11 @@ const canMigrate = ({
     : resolved(from)(["Goal", "Exploration"])
 }
 
-/** Only an unchanged origin already on main at this path and type may await the sweep. */
+/**
+ * Only an unchanged origin already on main at this path and type may await the sweep.
+ *
+ * @category programs
+ */
 export const inheritedOrigins = Effect.fn("Docs.inheritedOrigins")(function* (): Effect.fn.Return<
   HashSet.HashSet<string>,
   RepoError,
@@ -167,7 +171,11 @@ export const migrateOrigin = (input: {
   return Frontmatter.guards.Mapping(checked) && Eq.equals(checked.fields, wanted) ? O.some(text) : O.none()
 }
 
-/** Preview or apply every origin edit, checking all inputs before the first write. */
+/**
+ * Preview or apply every origin edit, checking all inputs before the first write.
+ *
+ * @category programs
+ */
 export const docsMigrateOrigins = Effect.fn("Docs.migrateOrigins")(function* (
   write: boolean
 ): Effect.fn.Return<

@@ -81,7 +81,11 @@ export const assistantPresentOf = perKey((table: string) =>
   )
 )
 
-/** Where one table's conversation ends now: a new value when it has a new last line. */
+/**
+ * Where one table's conversation ends now: a new value when it has a new last line.
+ *
+ * @category models
+ */
 export type LastLine = {
   readonly table: string
   readonly entries: number

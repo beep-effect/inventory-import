@@ -11,5 +11,9 @@ export const importDecisionSourceWords = { Rule: "Rule", Model: "Model", Person:
 /** The confidence words that appear beside a proposal. */
 export const importConfidenceWords = { High: "high", Medium: "medium", Low: "low" } as const
 
-/** What the decisions list is, for its caption and its skeleton. */
+/**
+ * What the decisions list is, for its caption and its skeleton.
+ *
+ * @category constants
+ */
 export const importDecisionsCaption = "Values that imports changed, and who decided each"

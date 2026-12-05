@@ -21,10 +21,18 @@ import type { XlsxFatal } from "../XlsxDiagnostic.schema.ts"
 import { DamagedXml, LimitExceeded } from "../XlsxDiagnostic.schema.ts"
 import { stop } from "./container.ts"
 
-/** One event of a part's XML. */
+/**
+ * One event of a part's XML.
+ *
+ * @category models
+ */
 export type XmlEvent = Xml.Event
 
-/** A small part read whole: an element with its attributes and children. */
+/**
+ * A small part read whole: an element with its attributes and children.
+ *
+ * @category models
+ */
 export type XmlElement = Xml.Element
 
 /** A name without its namespace prefix.

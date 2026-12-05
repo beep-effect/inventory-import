@@ -119,7 +119,11 @@ export declare namespace EventPropAt {
   }
 }
 
-/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type EventPropsRead = LawRead<EventPropAt>
 
 /** The atom types of each module, by the name the module exports them under. */

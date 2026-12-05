@@ -48,7 +48,11 @@ export interface CorpusShape {
  */
 export class Corpus extends Context.Service<Corpus, CorpusShape>()($I.id("Corpus")) {}
 
-/** Git-visible files still present in the working tree. */
+/**
+ * Git-visible files still present in the working tree.
+ *
+ * @category programs
+ */
 export const corpusFiles = Effect.fn("Corpus.files")(function* (): Effect.fn.Return<
   ReadonlyArray<string>,
   RepoError,

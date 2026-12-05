@@ -42,7 +42,11 @@ import { howWords } from "./MatchStep.data.ts"
 
 type Row = { readonly match: ColumnMatch }
 
-/** The file and import to draw, and whether the person may change their matches. */
+/**
+ * The file and import to draw, and whether the person may change their matches.
+ *
+ * @category models
+ */
 export type MatchStepProps = {
   readonly view: ImportView
   readonly table: StagedTable

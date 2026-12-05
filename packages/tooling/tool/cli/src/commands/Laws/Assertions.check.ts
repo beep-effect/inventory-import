@@ -83,10 +83,18 @@ import {
 import type { Node } from "./internal/tryCode.ts"
 import { children, isNode, parsedAs, syntaxNodeTypes } from "./internal/tryCode.ts"
 
-/** The configuration oxlint runs the ban with, from the root. */
+/**
+ * The configuration oxlint runs the ban with, from the root.
+ *
+ * @category constants
+ */
 export const assertionsConfig = ".oxlintrc.assertions.jsonc"
 
-/** The sole file allowed to make a compiler claim with a type assertion. */
+/**
+ * The sole file allowed to make a compiler claim with a type assertion.
+ *
+ * @category constants
+ */
 export const unsafeAssertFile = "packages/foundation/typing/unsafe-assert/src/unsafeAssert.ts"
 /** Approved library typing gaps, each exact reason counted within its source file. */
 export const unsafeAssertionsLedger = ledgerShard("unsafe-asserts")
@@ -561,6 +569,8 @@ const silences = (rules: ReadonlyArray<string>) =>
  *
  * holdsAssertion({ file: "a.ts", source: "export const a = [1] as const" }) // => false
  * ```
+ *
+ * @category predicates
  */
 export const holdsAssertion = (input: { readonly file: string; readonly source: string }): boolean =>
   countAssertions(input) > 0

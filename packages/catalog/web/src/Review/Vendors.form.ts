@@ -29,7 +29,11 @@ import { vendorsCell } from "./CellDrafts.rules.ts"
 import { vendorSentences } from "./Vendors.rules.ts"
 import { VendorDraft, emptyVendor } from "./values/VendorDraft.value.ts"
 
-/** The most vendor lines the popover offers: an item has at most three vendors (`ItemFields`). */
+/**
+ * The most vendor lines the popover offers: an item has at most three vendors (`ItemFields`).
+ *
+ * @category constants
+ */
 export const maxVendors = 3
 
 /**
@@ -62,7 +66,11 @@ export declare namespace VendorsForm {
   }
 }
 
-/** What the vendors popover holds as typed. */
+/**
+ * What the vendors popover holds as typed.
+ *
+ * @category models
+ */
 export type VendorsValues = VendorsForm.Encoded
 
 /** A rule of the line at `at`, said on its box (`vendors[1].cost`) while that line is in the popover. */

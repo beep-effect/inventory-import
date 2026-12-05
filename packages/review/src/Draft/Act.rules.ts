@@ -88,7 +88,11 @@ export type Outcome = Data.TaggedEnum<{
 /** Builds and tells apart what a press came to. */
 export const Outcome = Data.taggedEnum<Outcome>()
 
-/** One row a press wrote: what the press did to it, and its whole decision after the press. */
+/**
+ * One row a press wrote: what the press did to it, and its whole decision after the press.
+ *
+ * @category models
+ */
 export type Written = { readonly row: string; readonly patch: Patch; readonly decision: ReviewDecision }
 
 /** What a press wrote: nothing after an undo, a redo or a press that changed nothing. */

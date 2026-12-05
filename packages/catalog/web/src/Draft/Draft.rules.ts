@@ -296,7 +296,11 @@ export const hasDecision: {
 
 // -- What the draft holds --------------------------------------------------------------------------------------------
 
-/** True when the draft holds nothing of the person's that the server has not put in a picture the screen has read. */
+/**
+ * True when the draft holds nothing of the person's that the server has not put in a picture the screen has read.
+ *
+ * @category predicates
+ */
 export const isSettled = (draft: State): boolean =>
   O.isNone(draft.landed) && O.isNone(draft.flight) && R.isEmptyReadonlyRecord(draft.unsent)
 

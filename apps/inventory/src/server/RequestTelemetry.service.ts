@@ -36,13 +36,21 @@ import * as DevTools from "effect/devtools/DevTools"
 import { $I } from "../internal/identity.ts"
 import { devToolsSettings } from "./Settings.config.ts"
 
-/** One request's tracing: the context its handler runs in, and what to run once it has answered. */
+/**
+ * One request's tracing: the context its handler runs in, and what to run once it has answered.
+ *
+ * @category models
+ */
 export type RequestScope = {
   readonly context: Context.Context<never>
   readonly done: Effect.Effect<void>
 }
 
-/** What a per-request exporter gives its request: the tracer spans go to, and services the handler runs with. */
+/**
+ * What a per-request exporter gives its request: the tracer spans go to, and services the handler runs with.
+ *
+ * @category models
+ */
 export type RequestExports = {
   readonly tracer: Tracer.Tracer
   readonly context: Context.Context<never>

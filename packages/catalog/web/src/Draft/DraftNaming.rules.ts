@@ -21,7 +21,11 @@ import type { RowChanges, RowDecision } from "./values/State.value.ts"
 import { State } from "./values/State.value.ts"
 import type { Waiting } from "./values/Waiting.value.ts"
 
-/** One decision of one row. */
+/**
+ * One decision of one row.
+ *
+ * @category models
+ */
 export type OfRow = readonly [rowId: string, decision: O.Option<RowDecision>]
 
 /** Decisions as they are named: one of each row, what else there was of it beside, each once; and theirs. */

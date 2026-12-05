@@ -9,6 +9,8 @@ import * as React from "react"
 /**
  * The review with the lines that stand above it, in the step's fixed height: however many lines there are, they scroll
  * in their own part of it and the review takes the rest, so Import never leaves the screen.
+ *
+ * @category models
  */
 export type AboveReviewProps = { readonly lines: React.ReactNode; readonly children: React.ReactNode }
 

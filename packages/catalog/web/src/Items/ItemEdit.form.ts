@@ -61,7 +61,11 @@ const emptyOr =
 const shownOrBlank = <A>(value: O.Option<A>): string =>
   O.match(value, { onNone: () => "", onSome: (held) => `${held}` })
 
-/** What the name box says when it is empty. */
+/**
+ * What the name box says when it is empty.
+ *
+ * @category constants
+ */
 export const nameEmpty = "Name is empty. Every item needs a name."
 
 /** What the name box says of a name longer than an item's may be. */
@@ -75,19 +79,39 @@ export const descriptionTooLong = (length: number): string =>
 export const costUnread =
   "Unit cost is not an amount in dollars with up to 4 decimals. Write it as digits, for example 12.50."
 
-/** What the quantity box says when it is empty: it is never read as 0 (Benjamin, 2026-11-26). */
+/**
+ * What the quantity box says when it is empty: it is never read as 0 (Benjamin, 2026-11-26).
+ *
+ * @category constants
+ */
 export const quantityEmpty = "Quantity on hand is empty. Write it as digits, for example 120, or 0 when there is none."
 
-/** What the quantity box says of what is not a whole number. */
+/**
+ * What the quantity box says of what is not a whole number.
+ *
+ * @category constants
+ */
 export const quantityUnread = "Quantity on hand is not a whole number. Write it as digits, for example 120."
 
-/** What the reorder point box says of what is not a whole number. */
+/**
+ * What the reorder point box says of what is not a whole number.
+ *
+ * @category constants
+ */
 export const reorderUnread = "Reorder point is not a whole number. Write it as digits, or leave it empty."
 
-/** What the first received box says of what is not a date. */
+/**
+ * What the first received box says of what is not a date.
+ *
+ * @category constants
+ */
 export const receivedUnread = "First received is not a date. Write it as year, month and day: 2026-03-04."
 
-/** What the discontinued box says of what is not a date. */
+/**
+ * What the discontinued box says of what is not a date.
+ *
+ * @category constants
+ */
 export const discontinuedUnread = "Discontinued on is not a date. Write it as year, month and day: 2026-03-04."
 
 /** What the Active switch says of an active item with a discontinued date. */
@@ -337,7 +361,11 @@ export const keepChangedBoxes: {
   }
 })
 
-/** What a save of an item can fail with: what the edit endpoint fails with, and a switch of member before it was sent. */
+/**
+ * What a save of an item can fail with: what the edit endpoint fails with, and a switch of member before it was sent.
+ *
+ * @category models
+ */
 export type ItemSaveFailure = Effect.Error<ReturnType<Client["items"]["edit"]>> | NotSentElsewhere
 
 /**

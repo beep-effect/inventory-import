@@ -13,5 +13,9 @@ export const noSides: Sides = {}
 /** No row's decision. */
 export const noRows: RowChanges = {}
 
-/** The most decisions a row may name as what it may be written over, as the contract bounds it. */
+/**
+ * The most decisions a row may name as what it may be written over, as the contract bounds it.
+ *
+ * @category constants
+ */
 export const overBound = 50

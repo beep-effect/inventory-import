@@ -1080,7 +1080,11 @@ export interface MutantsFlags {
   readonly proofLimit: O.Option<Duration.Duration>
 }
 
-/** Says one line as the run goes, before its summary. */
+/**
+ * Says one line as the run goes, before its summary.
+ *
+ * @category models
+ */
 export type Say = (finding: MutantsFinding) => Effect.Effect<void>
 
 /**

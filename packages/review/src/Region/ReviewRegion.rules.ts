@@ -17,7 +17,11 @@ import type * as React from "react"
 
 import type { ImportResult } from "./values/ImportResult.value.ts"
 
-/** A sum the caller worked out, with its unit or currency in the value ("Purchase", "$12,480.20"). */
+/**
+ * A sum the caller worked out, with its unit or currency in the value ("Purchase", "$12,480.20").
+ *
+ * @category models
+ */
 export type Total = { readonly label: string; readonly value: string }
 
 /**
@@ -85,7 +89,11 @@ export type WhyActions = Data.TaggedEnum<{
 /** Builds and tells apart what the "Why?" of a fix offers. */
 export const WhyActions = Data.taggedEnum<WhyActions>()
 
-/** The caller's form for one cell (`cellEditor`): the button's words, the panel's title, and the form itself. */
+/**
+ * The caller's form for one cell (`cellEditor`): the button's words, the panel's title, and the form itself.
+ *
+ * @category models
+ */
 export type CellEditor = {
   readonly label: string
   readonly title: string
@@ -93,12 +101,18 @@ export type CellEditor = {
   readonly render: (save: (value: string) => void) => React.ReactNode
 }
 
-/** The caller's own answer on one row (`rowAction`): its words in full, and what it does. */
+/**
+ * The caller's own answer on one row (`rowAction`): its words in full, and what it does.
+ *
+ * @category models
+ */
 export type RowAction = { readonly label: string; readonly onSelect: () => void }
 
 /**
  * One facet choice's spellings, each with the rows that have it, in the order first met. A hash map, not a plain
  * record: a spelling `__proto__` or `constructor` is counted like any other.
+ *
+ * @category models
  */
 export type SpellingTally = MutableHashMap.MutableHashMap<string, number>
 

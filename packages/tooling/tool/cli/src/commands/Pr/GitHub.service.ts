@@ -109,7 +109,11 @@ export class GitHub extends Context.Service<GitHub, GitHubShape>()($I.id("GitHub
 
 const FIELDS = "number,url,body,baseRefName,headRefName"
 
-/** The label that marks a sweep's pull request, of which one at a time is open. */
+/**
+ * The label that marks a sweep's pull request, of which one at a time is open.
+ *
+ * @category constants
+ */
 export const SWEEP_LABEL = "sweep"
 
 /** The document `gh api --input -` sends to change a body. */

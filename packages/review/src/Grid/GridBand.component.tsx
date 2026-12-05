@@ -42,7 +42,11 @@ import { Reason } from "../Row/Reason.component.tsx"
 import { actionsChrome } from "./GridWidths.data.ts"
 import { cellText, xsButton } from "./GridWidths.rules.ts"
 
-/** What `GridBandDefault` draws: the column and the default it takes. */
+/**
+ * What `GridBandDefault` draws: the column and the default it takes.
+ *
+ * @category models
+ */
 export type GridBandDefaultProps = {
   readonly column: ReviewColumn
   readonly value: string
@@ -59,7 +63,11 @@ export function GridBandDefault(props: GridBandDefaultProps) {
   )
 }
 
-/** What `GridBandDetail` draws: the row and the columns folded under it. */
+/**
+ * What `GridBandDetail` draws: the row and the columns folded under it.
+ *
+ * @category models
+ */
 export type GridBandDetailProps = { readonly view: RowView; readonly columns: ReadonlyArray<ReviewColumn> }
 
 /** The columns with no room in the table at this width, under their row: each label and its value, change and all. */
@@ -93,7 +101,11 @@ export function GridBandDetail(props: GridBandDetailProps) {
   )
 }
 
-/** What `GridBandKind` draws: a problem kind's heading. */
+/**
+ * What `GridBandKind` draws: a problem kind's heading.
+ *
+ * @category models
+ */
 export type GridBandKindProps = {
   readonly entry: Extract<Entry, { readonly type: "Kind" }>
   readonly span: number
@@ -134,7 +146,11 @@ export function GridBandKind(props: GridBandKindProps) {
   )
 }
 
-/** What `GridBandGroup` draws: a group's heading with its answers. */
+/**
+ * What `GridBandGroup` draws: a group's heading with its answers.
+ *
+ * @category models
+ */
 export type GridBandGroupProps = {
   readonly group: FixGroup
   readonly applied: boolean

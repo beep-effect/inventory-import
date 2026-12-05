@@ -212,7 +212,11 @@ export const alwaysRunWhy = (entry: AlwaysRunPath): string =>
 /** The first entry of the always-run list that holds a path. */
 export const alwaysRunMatch = (path: string): O.Option<AlwaysRunPath> => A.findFirst(alwaysRun, holds(path))
 
-/** True when some changed file is what every install reads: turbo's own selection of packages is then not enough. */
+/**
+ * True when some changed file is what every install reads: turbo's own selection of packages is then not enough.
+ *
+ * @category predicates
+ */
 export const installChanged = (changedFiles: ReadonlyArray<string>): boolean =>
   A.some(changedFiles, (path) =>
     A.some(alwaysRun, (entry) => AlwaysRunKind.is.Install(entry.kind) && holds(path)(entry))
@@ -951,12 +955,18 @@ export const unreadableProfile = (options: { readonly job: ProfileJob; readonly 
     sentence: `runs: ${options.why}, so the change could not be read.`
   })
 
-/** True when the change is documents only: `rest` then runs the root laws and no package task. */
+/**
+ * True when the change is documents only: `rest` then runs the root laws and no package task.
+ *
+ * @category predicates
+ */
 export const documentsOnly = (profile: ChangeProfile): boolean => ChangeKind.guards.Documents(profile.change)
 
 /**
  * True when the profile skips its job's work: the job does not run, or it is `rest` on documents only, which then runs
  * the root laws and no package task.
+ *
+ * @category predicates
  */
 export const skipsWork = (profile: ChangeProfile): boolean =>
   !profile.run || (ProfileJob.is.rest(profile.job) && documentsOnly(profile))

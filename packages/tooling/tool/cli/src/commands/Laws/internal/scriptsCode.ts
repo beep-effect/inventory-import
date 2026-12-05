@@ -109,7 +109,11 @@ export declare namespace ScriptFile {
   export type Encoded = string
 }
 
-/** The folder name that makes every file in it a script's. */
+/**
+ * The folder name that makes every file in it a script's.
+ *
+ * @category constants
+ */
 export const scriptsFolderName = "scripts"
 
 /**
@@ -336,7 +340,11 @@ export interface WorkflowPlace {
   readonly kind: ScriptsKind
 }
 
-/** How many lines of shell a `run:` block may hold, blank lines and comments not counted. */
+/**
+ * How many lines of shell a `run:` block may hold, blank lines and comments not counted.
+ *
+ * @category constants
+ */
 export const runLinesAllowed = 5
 
 /** Inline code handed to an interpreter on its command line. */

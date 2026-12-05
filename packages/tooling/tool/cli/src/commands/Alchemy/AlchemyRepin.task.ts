@@ -557,6 +557,8 @@ const fullChecked = Effect.fn("AlchemyRepin.fullChecked")(function* ({
  * `fullCheck` is false.
  *
  * @example yield* alchemyRepin({ commit: "449ba5c", fullCheck: false })
+ *
+ * @category programs
  */
 export const alchemyRepin = Effect.fn("AlchemyRepin.alchemyRepin")(function* ({
   commit: asked,

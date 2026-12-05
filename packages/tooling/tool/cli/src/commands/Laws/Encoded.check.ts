@@ -37,7 +37,11 @@ import { hashedKitFiles } from "./internal/kit.ts"
 import { writtenEncodeds } from "./internal/shapesCode.ts"
 import { parsedAs } from "./internal/tryCode.ts"
 
-/** The generated file's path in its package. */
+/**
+ * The generated file's path in its package.
+ *
+ * @category constants
+ */
 export const encodedTestFile = "test/Encoded.types.test.ts"
 
 /**

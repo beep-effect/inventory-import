@@ -91,7 +91,11 @@ export const typedMark: {
   (from: string, to: string): CellMark.Applied
 } = dual(2, (from: string, to: string): CellMark.Applied => ({ state: "Applied", from, to, how: typedHow }))
 
-/** True when the person typed or picked the value in force: no fix stands behind it. */
+/**
+ * True when the person typed or picked the value in force: no fix stands behind it.
+ *
+ * @category predicates
+ */
 export const isTypedMark = (mark: CellMark): boolean =>
   CellMark.guards.Applied(mark) && AppliedHow.guards.Typed(mark.how)
 

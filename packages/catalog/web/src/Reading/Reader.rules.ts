@@ -31,6 +31,8 @@ export const ReadMessage = Data.taggedEnum<ReadMessage>()
 /**
  * The reader's last word: the file is read (`Done`), cannot be staged (`Refused`), moved on disk (`Moved`), the
  * reader's code did not load (`Outdated`), or the reader failed (`Crashed`).
+ *
+ * @category predicates
  */
 export const isLast = (message: ReadMessage): boolean =>
   ReadMessage.$match(message, {

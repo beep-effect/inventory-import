@@ -5,7 +5,11 @@
  * @packageDocumentation
  */
 
-/** A `Fill` column's least width when the caller gives none. */
+/**
+ * A `Fill` column's least width when the caller gives none.
+ *
+ * @category constants
+ */
 export const fillLeast = 160
 /** The expand button before the row number, with its gap. */
 export const expander = 24 + 4

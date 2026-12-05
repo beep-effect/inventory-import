@@ -16,7 +16,11 @@ import { RowView } from "../Draft/values/RowView.value.ts"
 import { defaultReviewWords } from "../Region/ReviewWords.data.ts"
 import type { ReviewWords } from "../Region/values/ReviewWords.value.ts"
 
-/** What `DecisionTag` is given. */
+/**
+ * What `DecisionTag` is given.
+ *
+ * @category models
+ */
 export type DecisionTagProps = { readonly view: RowView; readonly words?: ReviewWords }
 
 /**

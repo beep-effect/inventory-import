@@ -129,7 +129,11 @@ import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 import { modelRoutePrefix } from "../api/Model.contract.ts"
 import { $I } from "../internal/identity.ts"
 
-/** The client of the usage model's server Api (`TakeCall`), which only the site's own code holds. */
+/**
+ * The client of the usage model's server Api (`TakeCall`), which only the site's own code holds.
+ *
+ * @category models
+ */
 export type UsageServerClient = ClientOf<typeof UsageServerApi>
 
 /** The address the binding is reached at: a Worker's binding takes any host, and the path chooses the Api. */

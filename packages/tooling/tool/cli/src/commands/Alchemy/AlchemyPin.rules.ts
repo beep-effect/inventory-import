@@ -26,13 +26,25 @@ import { PatchKey } from "../Patches/Patches.schema.ts"
 import type { Pin, PinnedPackage } from "./Alchemy.schema.ts"
 import { PinnedSpec, RegistryAddress } from "./Alchemy.schema.ts"
 
-/** The registry the library builds every commit of its `main` to. */
+/**
+ * The registry the library builds every commit of its `main` to.
+ *
+ * @category constants
+ */
 export const registry = "https://pkg.alchemy.run"
 
-/** Its host, which no install may ask for. */
+/**
+ * Its host, which no install may ask for.
+ *
+ * @category constants
+ */
 export const registryHost = "pkg.alchemy.run"
 
-/** The library, whose `main` a move reads. */
+/**
+ * The library, whose `main` a move reads.
+ *
+ * @category constants
+ */
 export const library = "https://github.com/alchemy-run/alchemy"
 
 /**
@@ -57,7 +69,11 @@ export const dependencyKeys: ReadonlyArray<string> = [
   "optionalDependencies"
 ]
 
-/** The folder the files are kept in, from the root. */
+/**
+ * The folder the files are kept in, from the root.
+ *
+ * @category constants
+ */
 export const vendorFolder = "vendor/alchemy"
 
 /** JSON text, read into whatever it holds. */
@@ -454,7 +470,11 @@ export const section = (pin: Pin): string =>
 
 const readmePart = /(<!-- pin:start[^\n]*-->\n)([\s\S]*?)(<!-- pin:end -->)/
 
-/** The sentence for a README with no part between its marks. */
+/**
+ * The sentence for a README with no part between its marks.
+ *
+ * @category constants
+ */
 export const readmeMissing = "vendor/alchemy/README.md: the part between pin:start and pin:end is missing"
 
 /**

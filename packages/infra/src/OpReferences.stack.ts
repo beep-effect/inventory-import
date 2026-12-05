@@ -107,7 +107,11 @@ export declare namespace ReferenceFileUnreadable {
   }
 }
 
-/** What stops the references entry: a setting of the process that does not read, a file, or the vault. */
+/**
+ * What stops the references entry: a setting of the process that does not read, a file, or the vault.
+ *
+ * @category models
+ */
 export type OpReferencesFailure = Config.ConfigError | ReferenceFileUnreadable | SecretReferencesError
 
 /** A `secrets` entry that reads this package's `env/op.env`. */
@@ -119,6 +123,8 @@ export class OpEnvReferences extends Data.TaggedClass("@beep/infra/SecretProvide
 /**
  * The references to ask 1Password for: none in a workflow, none for a variable the process already holds, none when
  * neither file is there, else the ones `op.env` and the owner's own `op.env.local` give for these names.
+ *
+ * @category programs
  */
 export const referencesWanted = Effect.fn("OpReferences.referencesWanted")(function* (
   names: ReadonlyArray<string>

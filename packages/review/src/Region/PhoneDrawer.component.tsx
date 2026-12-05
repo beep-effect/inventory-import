@@ -16,7 +16,11 @@ import {
   DrawerTitle
 } from "@inventory/ui/components/drawer"
 
-/** What `PhoneDrawer` is given. */
+/**
+ * What `PhoneDrawer` is given.
+ *
+ * @category models
+ */
 export type PhoneDrawerProps = {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void

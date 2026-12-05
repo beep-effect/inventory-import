@@ -18,7 +18,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./components/tooltip.ts
 import { ChangeState } from "./values/ChangeState.value.ts"
 import { ProposalSource } from "./values/ProposalSource.value.ts"
 
-/** What `ProposedValueSource` takes: an optional source and overrides for the screen-reader text and hover tip. */
+/**
+ * What `ProposedValueSource` takes: an optional source and overrides for the screen-reader text and hover tip.
+ *
+ * @category models
+ */
 export type ProposedValueSourceProps = {
   readonly source: ProposalSource | undefined
   readonly words?: { readonly hidden: string; readonly tip?: string } | undefined
@@ -62,7 +66,11 @@ export function ProposedValueSource(props: ProposedValueSourceProps) {
   })
 }
 
-/** What `ProposedValueChip` takes: the new value, and whether it waits for the person or was taken. */
+/**
+ * What `ProposedValueChip` takes: the new value, and whether it waits for the person or was taken.
+ *
+ * @category models
+ */
 export type ProposedValueChipProps = {
   readonly children: React.ReactNode
   readonly state?: Exclude<ChangeState, "Applied">
@@ -87,7 +95,11 @@ export function ProposedValueChip(props: ProposedValueChipProps) {
   )
 }
 
-/** What `ProposedValue` takes: the file's value, the value that would be imported, and how the change stands. */
+/**
+ * What `ProposedValue` takes: the file's value, the value that would be imported, and how the change stands.
+ *
+ * @category models
+ */
 export type ProposedValueProps = {
   readonly from: React.ReactNode
   readonly to: React.ReactNode

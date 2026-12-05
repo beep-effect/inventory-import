@@ -32,7 +32,11 @@ import { $I } from "../../internal/identity.ts"
 import { NpmPackument } from "./AlchemyCeiling.schema.ts"
 import { addressSha256, registry } from "./AlchemyPin.rules.ts"
 
-/** npm's registry, where the library publishes its releases. */
+/**
+ * npm's registry, where the library publishes its releases.
+ *
+ * @category constants
+ */
 export const npmRegistry = "https://registry.npmjs.org"
 
 /** The statuses worth asking again: the server's own failure, or a gateway in front of it. */
@@ -266,6 +270,8 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
  * Whether bytes are the ones an address names: its SHA-256 is the one in the address.
  *
  * @example namedBy({ address, sha256 }) // true when the address states that hash
+ *
+ * @category predicates
  */
 export const namedBy = ({ address, sha256 }: { readonly address: string; readonly sha256: string }): boolean =>
   O.contains(addressSha256(address), sha256)

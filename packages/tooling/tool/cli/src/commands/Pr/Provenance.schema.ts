@@ -22,7 +22,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The most characters a title has on a pull request, the ellipsis of a cut one counted. */
+/**
+ * The most characters a title has on a pull request, the ellipsis of a cut one counted.
+ *
+ * @category constants
+ */
 export const TITLE_LIMIT = 80
 
 /** Control characters, line and paragraph separators, and the bidirectional overrides that can reorder a line. */

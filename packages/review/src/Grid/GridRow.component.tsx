@@ -138,7 +138,11 @@ function GridRowValueAction(props: {
   )
 }
 
-/** What `GridRow` draws: one row, its columns and its answers. */
+/**
+ * What `GridRow` draws: one row, its columns and its answers.
+ *
+ * @category models
+ */
 export type GridRowProps = {
   readonly view: RowView
   readonly index: number

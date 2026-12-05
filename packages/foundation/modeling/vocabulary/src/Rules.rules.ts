@@ -250,7 +250,11 @@ export declare namespace Finding {
   }
 }
 
-/** What gate 4 reads: the decoded vocabulary, its exception list, and the decision numbers that have a heading. */
+/**
+ * What gate 4 reads: the decoded vocabulary, its exception list, and the decision numbers that have a heading.
+ *
+ * @category models
+ */
 export type CoherenceInput = {
   readonly vocabulary: Vocabulary
   readonly exceptions: ExceptionList

@@ -65,7 +65,11 @@ export declare namespace DumpStopped {
 
 const stop = (message: string) => Effect.fail(DumpStopped.make({ message }))
 
-/** The folder under his home that dumps are kept in, and nowhere else. */
+/**
+ * The folder under his home that dumps are kept in, and nowhere else.
+ *
+ * @category constants
+ */
 export const dumpFolder = "inventory-dumps"
 
 /** How long the export may run before this command stops it: Cloudflare's own polling has no bound. */
@@ -181,7 +185,11 @@ export declare namespace TableListing {
   export type Encoded = string
 }
 
-/** The statement that lists a database's tables with the statement each was made by. */
+/**
+ * The statement that lists a database's tables with the statement each was made by.
+ *
+ * @category constants
+ */
 export const tablesQuery = "select name, sql from sqlite_master where type = 'table' order by name"
 
 /**

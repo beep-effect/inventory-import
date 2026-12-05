@@ -17,7 +17,11 @@ import { $I } from "../internal/identity.ts"
 import { AnsweredBy } from "../values/AnsweredBy.value.ts"
 import { ViewChange } from "./values/ViewChange.value.ts"
 
-/** The longest request a person can type, in characters. */
+/**
+ * The longest request a person can type, in characters.
+ *
+ * @category constants
+ */
 export const maxPrompt = 300
 
 /** The closed set of comparisons per type of column, kept where the column that checks against it is. */

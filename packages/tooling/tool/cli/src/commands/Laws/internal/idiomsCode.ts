@@ -299,6 +299,8 @@ const isConfig = S.is(ConfigFile)
  *
  * isSourceModule("packages/catalog/domain/src/Import/Imports.handler.ts") // => true
  * ```
+ *
+ * @category predicates
  */
 export const isSourceModule = (file: string): boolean => !isTest(file) && !isConfig(file) && !isVendoredUi(file)
 

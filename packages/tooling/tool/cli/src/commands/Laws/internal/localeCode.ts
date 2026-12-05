@@ -139,7 +139,11 @@ const catalogType = /^(?:(?:\w+)\.)?(?:Catalog|Translation|Book)\s*<\s*typeof\s+
 const catalogFile = /\.catalog\.[cm]?tsx?$/
 const inLocale = Str.startsWith("packages/foundation/primitive/locale/")
 
-/** The formatter implementation owns raw locale operations. Catalog modules there still obey the catalog law. */
+/**
+ * The formatter implementation owns raw locale operations. Catalog modules there still obey the catalog law.
+ *
+ * @category predicates
+ */
 export const readsFormatting = (file: string): boolean => !inLocale(file) || catalogFile.test(file)
 const objectOf = (node: Node): O.Option<Node> =>
   node.type === "ObjectExpression" ? O.some(node) : O.flatMap(child(node, "expression"), objectOf)

@@ -115,7 +115,11 @@ const oxlintFixers = [
   }
 ] as const
 
-/** Whether oxlint reads a file, by its ending. */
+/**
+ * Whether oxlint reads a file, by its ending.
+ *
+ * @category predicates
+ */
 export const isLinted = (file: string): boolean => A.some(lintedEndings, (ending) => Str.endsWith(ending)(file))
 
 /** Every fixer over every batch, oxlint first so oxfmt has the last word on layout, as `format:check` reads it. */

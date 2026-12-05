@@ -21,7 +21,11 @@ import { RegionControl } from "../Region/RegionControls.catalog.ts"
 import { useControls } from "../Region/RegionReader.hook.ts"
 import { CutText } from "./CutText.component.tsx"
 
-/** What `GroupChange` is given. */
+/**
+ * What `GroupChange` is given.
+ *
+ * @category models
+ */
 export type GroupChangeProps = {
   readonly group: FixGroup
   readonly applied?: boolean

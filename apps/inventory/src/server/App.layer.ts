@@ -190,6 +190,8 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
 /**
  * The app as the Worker's entry runs it: `serve` answers one request, `dispose` closes the app's layer. Both are
  * Effects, so nothing here runs one: the entry (worker.main.ts) does, and a test yields them.
+ *
+ * @category models
  */
 export type Served = {
   readonly serve: (request: Request) => Effect.Effect<Response>

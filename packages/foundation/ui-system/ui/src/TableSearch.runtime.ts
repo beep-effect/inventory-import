@@ -102,7 +102,11 @@ class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Shown", { description: "The current display and pending search state of the search box." }))
 ) {}
 
-/** The part of a data table the box works with: the search it holds, and the way to ask it for another. */
+/**
+ * The part of a data table the box works with: the search it holds, and the way to ask it for another.
+ *
+ * @category models
+ */
 export type Searched = {
   readonly atoms: Pick<Table<DataTableFeatures, RowData>["atoms"], "globalFilter">
   readonly setGlobalFilter: Table<DataTableFeatures, RowData>["setGlobalFilter"]

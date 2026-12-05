@@ -85,7 +85,11 @@ export declare namespace FilterChange {
   }
 }
 
-/** The longest text a search change may put in a table's search box, in characters. */
+/**
+ * The longest text a search change may put in a table's search box, in characters.
+ *
+ * @category constants
+ */
 export const maxSearchText = 200
 
 /**

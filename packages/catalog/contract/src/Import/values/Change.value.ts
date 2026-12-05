@@ -224,7 +224,11 @@ export const changeHowBook = {
 } satisfies Book<typeof ChangeHow>
 export const sayChangeHow = English.words.say(changeHowBook)
 
-/** A change as the columns of `importChange` store it; `basis` and `confidence` are null for a typed value. */
+/**
+ * A change as the columns of `importChange` store it; `basis` and `confidence` are null for a typed value.
+ *
+ * @category models
+ */
 export type StoredChange = {
   readonly field: Field
   readonly from: string

@@ -21,7 +21,11 @@ import { ProposedValue } from "@inventory/ui/ProposedValue.component"
 import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { confidenceOf, proposedBy } from "./ImportDecisions.rules.ts"
 
-/** What the item cell takes: its row, one changed value. */
+/**
+ * What the item cell takes: its row, one changed value.
+ *
+ * @category models
+ */
 export type ImportDecisionsTableSkuProps = ChangeRecord
 
 /** The item the value went into. A value whose import was taken back is kept still; the item it went into is gone. */
@@ -35,7 +39,11 @@ export function ImportDecisionsTableSku(change: ImportDecisionsTableSkuProps) {
   )
 }
 
-/** What the was-and-now cell takes: its row, one changed value. */
+/**
+ * What the was-and-now cell takes: its row, one changed value.
+ *
+ * @category models
+ */
 export type ImportDecisionsTableChangeProps = ChangeRecord
 
 /** What the value was in the file, "empty" for an empty cell, and what it is now. */
@@ -43,7 +51,11 @@ export function ImportDecisionsTableChange({ change }: ImportDecisionsTableChang
   return <ProposedValue from={Str.isEmpty(change.from) ? "empty" : change.from} to={change.to} />
 }
 
-/** What the proposed-by cell takes: its row, one changed value. */
+/**
+ * What the proposed-by cell takes: its row, one changed value.
+ *
+ * @category models
+ */
 export type ImportDecisionsTableSourceProps = ChangeRecord
 
 /** Who proposed the value and how sure they were, in one column. */
@@ -59,7 +71,11 @@ export function ImportDecisionsTableSource(change: ImportDecisionsTableSourcePro
   )
 }
 
-/** What the file cell takes: its row, one changed value. */
+/**
+ * What the file cell takes: its row, one changed value.
+ *
+ * @category models
+ */
 export type ImportDecisionsTableFileProps = ChangeRecord
 
 /** The way back to a confirmed import: its result, with the rows not imported and the take-back. */
@@ -78,7 +94,11 @@ function ImportDecisionsTableDate({ at }: ImportDecisionsTableDateProps) {
   return whenShort(at, apiNow(registry))
 }
 
-/** What the when cell takes: its row, one changed value. */
+/**
+ * What the when cell takes: its row, one changed value.
+ *
+ * @category models
+ */
 export type ImportDecisionsTableWhenProps = ChangeRecord
 
 /** When the import wrote the value, in the short form of the Activity page's lists. */

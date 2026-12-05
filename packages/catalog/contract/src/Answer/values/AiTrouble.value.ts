@@ -26,7 +26,11 @@ export const AiTrouble = LiteralKit(["NoKey", "Off", "Refused", "Busy", "BadAnsw
 
 export const aiTroubles = AiTrouble.literals
 
-/** One of the six troubles: see `aiTroubles`. */
+/**
+ * One of the six troubles: see `aiTroubles`.
+ *
+ * @category models
+ */
 export type ModelTrouble = AiTrouble
 
 /** One of the `AiTrouble` names. */

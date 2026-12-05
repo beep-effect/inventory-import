@@ -105,6 +105,8 @@ const escapes: Readonly<Record<string, string>> = { "\\": "\\\\", '"': '\\"', "\
  *
  * isPascalWord("SignIn") // => true
  * ```
+ *
+ * @category predicates
  */
 export const isPascalWord = (word: string): boolean => pascal.test(word)
 
@@ -158,6 +160,8 @@ export const pascalWord = (member: string): string =>
  * isPascalCase("HttpError") // => true
  * isPascalCase("HTTPError") // => false
  * ```
+ *
+ * @category predicates
  */
 export const isPascalCase = (member: string): boolean =>
   Str.isEmpty(member) || (isPascalWord(member) && pascalWord(member) === member)

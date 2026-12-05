@@ -31,7 +31,11 @@ import { $I } from "../../internal/identity.ts"
 import { CatalogClientLive, UsageClientLive, catalogLiveReads } from "./Models.runtime.ts"
 import { ofThisPage } from "./OfThisPage.rules.ts"
 
-/** A client derived from the API contract. Methods, payloads and errors are all typed from src/api/v1/Api.contract.ts. */
+/**
+ * A client derived from the API contract. Methods, payloads and errors are all typed from src/api/v1/Api.contract.ts.
+ *
+ * @category models
+ */
 export type Client = HttpApiClient.ForApi<typeof Api>
 
 /** Reuses each early GET once; all other calls keep the API runtime's HTTP client and tracing. */

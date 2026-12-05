@@ -56,7 +56,11 @@ const leftOut = ["vendor/", "scratchpad/", ".repos/", "packages/patches/"]
 
 const decoder = new TextDecoder()
 
-/** Every block of Alchemy the code imports. */
+/**
+ * Every block of Alchemy the code imports.
+ *
+ * @category programs
+ */
 export const codeBlocks = Effect.fn("AlchemyCeiling.codeBlocks")(function* (): Effect.fn.Return<
   ReadonlyArray<AlchemyBlock>,
   RepoError,
@@ -182,7 +186,11 @@ const newestRelease = Effect.fn("AlchemyCeiling.newestRelease")(function* (
   }
 })
 
-/** The run: the blocks, the releases, and what they do not hold. */
+/**
+ * The run: the blocks, the releases, and what they do not hold.
+ *
+ * @category programs
+ */
 export const alchemyCeiling = Effect.fn("vendor.alchemy.ceiling")(function* (options: {
   readonly installed: boolean
 }): Effect.fn.Return<void, RepoError, Repo | AlchemyRegistry | Deflate | Digest.Digest> {

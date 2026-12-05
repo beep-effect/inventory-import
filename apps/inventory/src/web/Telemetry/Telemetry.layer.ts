@@ -69,7 +69,11 @@ const telemetryIsOn = HttpClient.get(otlpStatusPath).pipe(
   Effect.catch(() => Effect.as(Effect.logDebug("Telemetry status could not be read; the page sends nothing"), false))
 )
 
-/** Asks the server once and, when telemetry is on, loads and plugs in the exporters. Called once, at start. */
+/**
+ * Asks the server once and, when telemetry is on, loads and plugs in the exporters. Called once, at start.
+ *
+ * @category programs
+ */
 export const startTelemetry = Effect.gen(function* () {
   if (!(yield* telemetryIsOn)) return
   // The exporters' code may not load (a deploy replaced it): the app runs on without telemetry, and says so at Warn.

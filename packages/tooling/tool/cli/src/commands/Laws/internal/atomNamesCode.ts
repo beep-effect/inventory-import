@@ -119,7 +119,11 @@ export declare namespace AtomNameAt {
   }
 }
 
-/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type AtomNamesRead = LawRead<AtomNameAt>
 
 /**
@@ -132,6 +136,8 @@ export type AtomNamesRead = LawRead<AtomNameAt>
  *
  * isAtomsFile("packages/catalog/web/src/Notices/Notices.atoms.ts") // => true
  * ```
+ *
+ * @category predicates
  */
 export const isAtomsFile = (file: string): boolean => O.contains(endingOf(file), "atoms")
 

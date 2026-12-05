@@ -219,6 +219,8 @@ export const storedSuggestion = (input: { readonly id: SuggestionId; readonly ma
  * A suggestion as the columns of `importSuggestion` hold it, decoded: a column suggestion has no row and a row's has
  * no column, and only a model's names one. The table stores an empty row id, and nulls, for those; its adapter
  * decodes them to none.
+ *
+ * @category models
  */
 export type StoredSuggestionRow = {
   readonly id: SuggestionId

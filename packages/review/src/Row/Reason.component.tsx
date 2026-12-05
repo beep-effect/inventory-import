@@ -13,7 +13,11 @@ import { sourceAndConfidence } from "@inventory/ui/ProposalSource.rules"
 import { whyShown } from "../Draft/DraftWords.rules.ts"
 import type { Fix } from "../Region/values/Fix.value.ts"
 
-/** What `Reason` is given. */
+/**
+ * What `Reason` is given.
+ *
+ * @category models
+ */
 export type ReasonProps = {
   readonly fix: { readonly by: Fix["by"]; readonly confidence: Fix["confidence"]; readonly why: Fix["why"] }
   readonly brief?: boolean

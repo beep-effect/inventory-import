@@ -198,6 +198,8 @@ const keptBodyBytes = 32 * 1024
  * Whether a write's body, as the JSON text that goes on the wire, is small enough to send with `outlivesThePage`. A write whose body
  * grows with the file (a confirm carrying decisions not saved yet) is kept only while it is this small; a larger one is
  * sent as before, since the browser would refuse it kept.
+ *
+ * @category predicates
  */
 export const fitsPastThePage = (wire: string): boolean => new TextEncoder().encode(wire).byteLength <= keptBodyBytes
 

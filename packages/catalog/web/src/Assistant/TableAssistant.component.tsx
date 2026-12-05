@@ -65,7 +65,11 @@ const bringNewest = (now: LastLine): void => {
   )
 }
 
-/** What the table assistant is given: the table, its name, what its columns allow, and the view it opens on. */
+/**
+ * What the table assistant is given: the table, its name, what its columns allow, and the view it opens on.
+ *
+ * @category models
+ */
 export type TableAssistantProps = {
   readonly table: AssistedTable
   /** The table's name as the person reads it, which also keeps its conversation apart from another table's. */

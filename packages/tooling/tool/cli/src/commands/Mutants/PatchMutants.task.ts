@@ -41,7 +41,11 @@ import type { PatchRunResult } from "./PatchMutants.schema.ts"
 import { PatchMutant, PatchMutantsFile, PatchMutantsFinding } from "./PatchMutants.schema.ts"
 import { Vitest } from "./Vitest.service.ts"
 
-/** The package whose patches have mutants, from the root. */
+/**
+ * The package whose patches have mutants, from the root.
+ *
+ * @category constants
+ */
 export const patchesPackage = "packages/patches"
 
 /**
@@ -150,7 +154,11 @@ const ran = Effect.fn("PatchMutants.ran")(function* (
   return Vitest.Answer.guards.Stopped(answer) ? O.none() : O.flatMap(answer.report, resultOf)
 })
 
-/** Says one finding as it is known. */
+/**
+ * Says one finding as it is known.
+ *
+ * @category models
+ */
 export type SayPatchMutants = (finding: PatchMutantsFinding) => Effect.Effect<void>
 
 /** One mutant: copied, changed, checked for syntax, run, and judged; its copy kept unless it was held. */

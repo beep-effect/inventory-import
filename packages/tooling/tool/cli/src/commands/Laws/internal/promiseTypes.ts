@@ -434,7 +434,11 @@ const readBatch = Effect.fn("promiseTypes.readBatch")(function* (
 /** A compiler retains every project graph it opens until it closes. Bound that working set on small workers. */
 const filesPerCompiler = 128
 
-/** Reads every file in its own project, releasing the compiler's project graphs between batches. */
+/**
+ * Reads every file in its own project, releasing the compiler's project graphs between batches.
+ *
+ * @category programs
+ */
 export const checkedPromises = Effect.fn("promiseTypes.checkedPromises")(function* (
   input: CheckerInput
 ): Effect.fn.Return<CheckedRead, RepoError> {

@@ -17,7 +17,11 @@ import * as Str from "effect/String"
 
 import { syntaxNodeTypes } from "./tryCode.ts"
 
-/** A node of oxc's tree. */
+/**
+ * A node of oxc's tree.
+ *
+ * @category models
+ */
 export type Node = Readonly<Record<string, unknown>> & {
   readonly type: string
   readonly start: number
@@ -300,7 +304,11 @@ export const bindingsOf = (program: Node) => {
   return { resolve, unboundName, member }
 }
 
-/** These receivers have ordinary JavaScript methods with names that also occur on schemas. */
+/**
+ * These receivers have ordinary JavaScript methods with names that also occur on schemas.
+ *
+ * @category predicates
+ */
 export const ordinaryReceiver = (node: Node): boolean =>
   A.contains(
     [

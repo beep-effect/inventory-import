@@ -19,7 +19,11 @@ import { readerOf } from "../../Text.schema.ts"
 
 const scratchpad = scratchpadFolder
 
-/** The install that follows a change to the scratchpad's dependencies. A test gives its own. */
+/**
+ * The install that follows a change to the scratchpad's dependencies. A test gives its own.
+ *
+ * @category models
+ */
 export type Install = Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
 
 /**
@@ -67,7 +71,11 @@ export const bunTypes: Install = Effect.gen(function* () {
   return toolDisplay(answer)
 })
 
-/** The files the type-check reads, each absolute. A test gives its own. */
+/**
+ * The files the type-check reads, each absolute. A test gives its own.
+ *
+ * @category models
+ */
 export type Listing = Effect.Effect<ReadonlyArray<string>, RepoError, Repo>
 
 // An absolute path to a TypeScript file, as the compiler lists it.
@@ -117,7 +125,11 @@ export const bunFiles: Listing = Effect.gen(function* () {
   return yield* programFiles(answer.stdout)
 })
 
-/** The test runner over the scratchpad, given the folder to run: every experiment's, or one's. */
+/**
+ * The test runner over the scratchpad, given the folder to run: every experiment's, or one's.
+ *
+ * @category models
+ */
 export type RunTests = (
   folder: string
 ) => Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>

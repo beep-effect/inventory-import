@@ -9,7 +9,11 @@ import * as O from "effect/Option"
 
 import { Code } from "./Code.component.tsx"
 
-/** What `ReferenceLine` takes: the failure's reference, when it has one. */
+/**
+ * What `ReferenceLine` takes: the failure's reference, when it has one.
+ *
+ * @category models
+ */
 export type ReferenceLineProps = { readonly reference: O.Option<string> }
 
 /**

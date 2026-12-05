@@ -80,7 +80,11 @@ export declare namespace ReadFrame {
   export type Encoded = Entry.Encoded | CaughtUp.Encoded
 }
 
-/** What the client needs from the library's event stream. */
+/**
+ * What the client needs from the library's event stream.
+ *
+ * @category models
+ */
 export type Frame =
   | { readonly envelope: { readonly commandId: string; readonly seq: number } }
   | { readonly _tag: "CaughtUp" }

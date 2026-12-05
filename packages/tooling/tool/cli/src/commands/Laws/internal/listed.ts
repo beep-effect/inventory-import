@@ -34,6 +34,8 @@ import { parsedAs } from "./tryCode.ts"
 /**
  * What one file gives a law: the line of each place that breaks its rule, or where and why it was not read. A line
  * with two places is said twice: the ledger counts places, not lines.
+ *
+ * @category models
  */
 export type ListedRead = LawRead<number>
 
@@ -445,7 +447,11 @@ export const committedFiles = (
 ): Effect.Effect<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> =>
   listPresentFiles({ keep, concurrency: 1 })
 
-/** List the paths git would commit, filtering for present files with the caller's concurrency. */
+/**
+ * List the paths git would commit, filtering for present files with the caller's concurrency.
+ *
+ * @category programs
+ */
 export const listPresentFiles = Effect.fn("listed.committedFiles")(function* (options: {
   readonly keep: (file: string) => boolean
   readonly concurrency: number
@@ -465,7 +471,11 @@ export const listPresentFiles = Effect.fn("listed.committedFiles")(function* (op
   return Result.succeed(files)
 })
 
-/** List a law's code paths and vendor manifests, preserving its chosen Git listing format and working directory. */
+/**
+ * List a law's code paths and vendor manifests, preserving its chosen Git listing format and working directory.
+ *
+ * @category programs
+ */
 export const listedWithVendor = Effect.fn("listed.listedWithVendor")(function* (options: {
   readonly code: ReadonlyArray<string>
   readonly zeroTerminated: boolean

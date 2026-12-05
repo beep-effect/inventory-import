@@ -20,21 +20,39 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The longest search a person can type, in characters. The box stops there and the server refuses more. */
+/**
+ * The longest search a person can type, in characters. The box stops there and the server refuses more.
+ *
+ * @category constants
+ */
 export const maxSearch = 200
 
-/** The most words one search narrows by. Later words are left out (and the box says so). */
+/**
+ * The most words one search narrows by. Later words are left out (and the box says so).
+ *
+ * @category constants
+ */
 export const maxSearchWords = 8
 
-/** The shortest word the full-text index can find: its trigram tokenizer reads three characters at a time. */
+/**
+ * The shortest word the full-text index can find: its trigram tokenizer reads three characters at a time.
+ *
+ * @category constants
+ */
 export const indexedFrom = 3
 
-/** The shortest word that may have one letter wrong. Shorter words have too many neighbours to guess from. */
+/**
+ * The shortest word that may have one letter wrong. Shorter words have too many neighbours to guess from.
+ *
+ * @category constants
+ */
 export const closeFrom = 4
 
 /**
  * The longest LIKE pattern the database compares, in bytes of UTF-8: D1 refuses a longer one and answers nothing. A
  * word whose one-letter-off spellings run longer (about 48 plain letters) is looked up only as typed.
+ *
+ * @category constants
  */
 export const likeBytes = 50
 

@@ -26,7 +26,11 @@ import { useControls } from "./RegionReader.hook.ts"
 import { StripScope } from "./WorkList.atoms.ts"
 import { ListMode } from "./values/ListMode.value.ts"
 
-/** What the work list is given: the kinds with their counts, the kind on screen, and how it stands. */
+/**
+ * What the work list is given: the kinds with their counts, the kind on screen, and how it stands.
+ *
+ * @category models
+ */
 export type WorkListProps = {
   readonly items: ReadonlyArray<WorkItem>
   /** The kind the table is showing; none while it shows another view (Ready, All). */

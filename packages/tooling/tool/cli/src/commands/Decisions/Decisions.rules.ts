@@ -46,13 +46,25 @@ export const slugOfFile = (file: string): string =>
 /** The folder of a path; "" for a file at the root. */
 export const folderOf = (file: string): string => pipe(Str.split("/")(file), A.dropRight(1), A.join("/"))
 
-/** Whether the path is a log. */
+/**
+ * Whether the path is a log.
+ *
+ * @category predicates
+ */
 export const isLog = (file: string): boolean => A.contains(logNames, baseName(file))
 
-/** Whether the path is a file of a `decisions/` folder. */
+/**
+ * Whether the path is a file of a `decisions/` folder.
+ *
+ * @category predicates
+ */
 export const isDecisionFile = (file: string): boolean => S.is(DecisionFile)(file)
 
-/** Whether a decision file is named `<date>-<slug>.md`. */
+/**
+ * Whether a decision file is named `<date>-<slug>.md`.
+ *
+ * @category predicates
+ */
 export const isNamed = (file: string): boolean => S.is(DecisionFileName)(baseName(file))
 
 /** The folder a log's entries go to: `decisions` beside `DECISIONS.md`, `verdicts` beside `VERDICTS.md`. */
@@ -92,7 +104,11 @@ export const slugOf = (title: string): string => {
   )
 }
 
-/** An entry a branch added to a log: its heading's words, its day when the heading names one, and its lines. */
+/**
+ * An entry a branch added to a log: its heading's words, its day when the heading names one, and its lines.
+ *
+ * @category models
+ */
 export interface DecisionEntry {
   readonly title: string
   readonly date: O.Option<string>
@@ -102,6 +118,8 @@ export interface DecisionEntry {
 /**
  * What was added to a log: whole entries, the rows added to a table above them, and the first added line that is
  * neither, when there is one.
+ *
+ * @category models
  */
 export interface Added {
   readonly entries: ReadonlyArray<DecisionEntry>

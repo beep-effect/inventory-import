@@ -140,6 +140,8 @@ const internalAt = (within: string): O.Option<number> =>
  *
  * isInternalPath("src/Review/internal/rows.ts") // => true
  * ```
+ *
+ * @category predicates
  */
 export const isInternalPath = (within: string): boolean => O.isSome(internalAt(within))
 

@@ -881,6 +881,8 @@ const thread = [ontology, graph] as const
  * Where the party slice's fixtures live (decision 148), from the repository's root: a run of one of them is named by
  * its path, so the name leads to the file. The package's own `fixtures/cq/` holds the thread's, which is not one of
  * them.
+ *
+ * @category constants
  */
 export const packetFolder = "explorations/erp-ontology/assets/requirements/cq/"
 
@@ -1088,7 +1090,11 @@ const reasonOne: {
   })
 )
 
-/** What gate 9 refuses with: its own refusals, the machine's, and the pin's decoding error. */
+/**
+ * What gate 9 refuses with: its own refusals, the machine's, and the pin's decoding error.
+ *
+ * @category models
+ */
 export type ReasonRefusal =
   | S.SchemaError
   | CacheFolderUnset

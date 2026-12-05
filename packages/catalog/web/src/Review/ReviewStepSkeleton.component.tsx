@@ -15,7 +15,11 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 
-/** What `ReviewStepSkeleton` takes: the review's title when the page knows it. */
+/**
+ * What `ReviewStepSkeleton` takes: the review's title when the page knows it.
+ *
+ * @category models
+ */
 export type ReviewStepSkeletonProps = { readonly title?: string }
 
 /**

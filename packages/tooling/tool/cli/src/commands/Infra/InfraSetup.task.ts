@@ -1054,6 +1054,8 @@ const perform: {
 /**
  * Runs the setup: a dry run prints its steps and starts nothing; a real run refuses anything but a person at a
  * terminal, then does each step in order and stops at the first one that cannot go on.
+ *
+ * @category programs
  */
 export const setup = Effect.fn("InfraSetup.setup")(function* (
   given: SetupOptions

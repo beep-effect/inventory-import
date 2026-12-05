@@ -25,7 +25,11 @@ export const memberOfAnswer = <Answer, Failed>(input: {
   readonly memberOf: (answer: Answer) => O.Option<Member>
 }): O.Option<Member> => O.flatMap(AsyncResult.value(input.session), input.memberOf)
 
-/** True while a session has no answer that stands: being asked (again), or asked and not read. */
+/**
+ * True while a session has no answer that stands: being asked (again), or asked and not read.
+ *
+ * @category predicates
+ */
 export const askedOfAnswer = (session: AsyncResult.AsyncResult<unknown, unknown>): boolean =>
   session.waiting || AsyncResult.isFailure(session)
 

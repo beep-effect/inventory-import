@@ -123,7 +123,11 @@ export const cutPlan = ({ text, headings }: { readonly text: string; readonly he
   return step({ at: 0, kept: A.empty(), found: A.empty() })
 }
 
-/** Whether no two rows of a table share a first cell, so each row is known by it. */
+/**
+ * Whether no two rows of a table share a first cell, so each row is known by it.
+ *
+ * @category predicates
+ */
 export const keyedOnce = (rows: ReadonlyArray<string>): boolean =>
   A.length(A.dedupe(A.map(rows, keyOf))) === A.length(rows)
 

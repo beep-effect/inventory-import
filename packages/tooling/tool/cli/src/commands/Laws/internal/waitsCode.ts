@@ -82,7 +82,11 @@ export interface WaitAt {
   readonly kind: WaitKind
 }
 
-/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type WaitsRead = LawRead<WaitAt>
 
 /** The names the global object goes by, through which `setTimeout` is reached too. */

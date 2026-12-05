@@ -172,7 +172,11 @@ const StatusCell = S.String.check(S.isPattern(/^\S+(?: \[[^\]]+\]\([^)\s]+\))?$/
   )
 )
 
-/** A status cell holds when it is one of the four words, alone or followed by one link. */
+/**
+ * A status cell holds when it is one of the four words, alone or followed by one link.
+ *
+ * @category predicates
+ */
 export const holds = (cell: string): boolean => O.exists(S.decodeOption(StatusCell)(cell), S.is(PlanStatus))
 
 /**

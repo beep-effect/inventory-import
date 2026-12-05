@@ -32,7 +32,11 @@ import type { ReadProgress } from "./SpreadsheetReader.rules.ts"
 const textCell = (text: string): Cell =>
   Str.isEmpty(text) ? Cell.make({ type: "Empty", text: "" }) : Cell.make({ type: "Text", text })
 
-/** Reads a CSV the person chose into a table. `bytes` are the whole file. */
+/**
+ * Reads a CSV the person chose into a table. `bytes` are the whole file.
+ *
+ * @category programs
+ */
 export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
   readonly fileName: string
   readonly bytes: Uint8Array

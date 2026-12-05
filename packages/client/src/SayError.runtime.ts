@@ -24,6 +24,8 @@ import type { TraceId } from "@inventory/kernel/Ids"
  * package holds no runtime to log on: `failure` writes the line of a failure that is not a bug, and `defect` reports
  * a bug under a trace it opens and answers that trace's id, the reference the person reads (decision "a defect in the
  * browser opens a trace for its report"). Until it is given, nothing is logged and no defect has a reference.
+ *
+ * @category models
  */
 export type FailureReporting = {
   readonly failure: (error: unknown) => void
@@ -56,7 +58,11 @@ export const installTroubleSentences = (
 /** The sentences of a model's trouble the app gave last, by kind, and none until it gives them. */
 export const installedTroubles = (reader: WordsShape): TroubleSentences => troubles(reader)
 
-/** A model's refusal in words: a short title and the sentence under it, worked out from the refusal itself. */
+/**
+ * A model's refusal in words: a short title and the sentence under it, worked out from the refusal itself.
+ *
+ * @category models
+ */
 export type RefusalWords = { readonly title: string; readonly sentence: string }
 
 /** A refusal: a tagged failure a model declares. */
@@ -65,6 +71,8 @@ type Refusal = { readonly _tag: string }
 /**
  * The words for every refusal of `Refused`, one entry per tag and none missing: an entry left out, or one named for no
  * refusal, fails the type-check. Each entry words its own refusal, from its fields.
+ *
+ * @category models
  */
 export type RefusalSentences<Refused extends Refusal> = {
   readonly [Tag in Refused["_tag"]]: (rejection: Extract<Refused, { readonly _tag: Tag }>) => RefusalWords

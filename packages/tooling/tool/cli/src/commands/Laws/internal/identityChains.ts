@@ -132,16 +132,28 @@ export const checkRecordIndex = (name: string): number =>
 
 export const checkMaker = (name: string): boolean => name === "makeFilter" || /^is[A-Z]/.test(name)
 
-/** The old composer: `$I` bound in the file, or a package's `$<Name>Id`. */
+/**
+ * The old composer: `$I` bound in the file, or a package's `$<Name>Id`.
+ *
+ * @category predicates
+ */
 export const isOldComposer = (name: string): boolean => name === "$I" || /^\$[A-Z][A-Za-z0-9]*Id$/.test(name)
 
 /** The old composer's verbs that give a name: the old composer's names. */
 export const oldVerbs: ReadonlyArray<string> = ["annoteSchema", "annote", "annoteError", "make"]
 
-/** Whether a module is the identity package's: by its name, or its module name. */
+/**
+ * Whether a module is the identity package's: by its name, or its module name.
+ *
+ * @category predicates
+ */
 export const isIdentityModule = (module: string): boolean => module === "@beep/identity/Identity"
 
-/** Whether an import names the package composer. */
+/**
+ * Whether an import names the package composer.
+ *
+ * @category predicates
+ */
 export const isIdentityFileImport = (module: string): boolean => /(^|\/)internal\/identity(\.ts)?$/.test(module)
 
 /** A path joined and normalised: `a/b/../c` is `a/c`. */

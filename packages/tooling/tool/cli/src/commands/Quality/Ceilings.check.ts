@@ -20,7 +20,11 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
-/** The sum the ceilings may not pass. */
+/**
+ * The sum the ceilings may not pass.
+ *
+ * @category constants
+ */
 export const cap = 0
 
 /**

@@ -69,7 +69,11 @@ import { detached } from "./trusted.ts"
 import type { StyleFormat } from "./workbookPart.ts"
 import { generalStyle, styleOf } from "./workbookPart.ts"
 
-/** A cell as a row holds it. */
+/**
+ * A cell as a row holds it.
+ *
+ * @category models
+ */
 export type ReadCell = XlsxRow["cells"][number]
 
 /**

@@ -41,7 +41,11 @@ export const whoAnswered = (answer: {
   })
 })
 
-/** The parts of a TanStack table the assistant reads and writes: the table's own state, never a copy of it. */
+/**
+ * The parts of a TanStack table the assistant reads and writes: the table's own state, never a copy of it.
+ *
+ * @category models
+ */
 export type AssistedTable = {
   readonly atoms: {
     readonly sorting: { get(): ReadonlyArray<{ readonly id: string; readonly desc: boolean }> }

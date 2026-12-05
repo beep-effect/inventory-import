@@ -39,7 +39,11 @@ const icon = RunStatus.match({
   Failed: () => <CircleAlertIcon className="text-destructive" aria-hidden />
 })
 
-/** What `AgentRun` takes: the run's title, which path made the result, and its steps. */
+/**
+ * What `AgentRun` takes: the run's title, which path made the result, and its steps.
+ *
+ * @category models
+ */
 export type AgentRunProps = {
   readonly title: string
   readonly producer: string

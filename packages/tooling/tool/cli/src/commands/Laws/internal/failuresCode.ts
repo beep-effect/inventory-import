@@ -144,6 +144,8 @@ export declare namespace BrowserCode {
  *
  * isBrowserCode("packages/client/src/Api.atoms.ts") // => true
  * ```
+ *
+ * @category predicates
  */
 export const isBrowserCode = (file: string): boolean => S.is(BrowserCode)(file)
 

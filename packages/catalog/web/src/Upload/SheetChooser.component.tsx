@@ -14,7 +14,11 @@ import type { SheetSummary } from "@inventory/catalog-domain/Reading/values/Shee
 import { Field, FieldDescription, FieldLabel } from "@inventory/ui/components/field"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 
-/** The sheets in the open workbook and what happens when another is chosen. */
+/**
+ * The sheets in the open workbook and what happens when another is chosen.
+ *
+ * @category models
+ */
 export type SheetChooserProps = {
   readonly sheets: ReadonlyArray<SheetSummary>
   readonly chosen: SheetChoice

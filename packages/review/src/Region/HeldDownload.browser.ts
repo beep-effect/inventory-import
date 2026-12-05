@@ -52,10 +52,18 @@ export declare namespace HeldWriterNotLoaded {
   }
 }
 
-/** What the writer is given: the rows as they stand at the press, with the words their reasons are said in. */
+/**
+ * What the writer is given: the rows as they stand at the press, with the words their reasons are said in.
+ *
+ * @category models
+ */
 export type HeldInput = Parameters<typeof HeldCsv.heldCsv>[0]
 
-/** The writer's one function the download calls. */
+/**
+ * The writer's one function the download calls.
+ *
+ * @category models
+ */
 export type HeldWriter = Pick<typeof HeldCsv, "heldCsv">
 
 /**
@@ -69,7 +77,11 @@ export type DeliverHeldCsv = (file: {
   readonly rows: number
 }) => Effect.Effect<void>
 
-/** What fetches the writer's chunk: the platform's `() => import("../Draft/HeldCsv.rules.ts")`. */
+/**
+ * What fetches the writer's chunk: the platform's `() => import("../Draft/HeldCsv.rules.ts")`.
+ *
+ * @category models
+ */
 export type HeldWriterLoad = Extract<
   Parameters<typeof Effect.tryPromise<HeldWriter, HeldWriterNotLoaded>>[0],
   { readonly try: unknown }
@@ -82,6 +94,8 @@ export const loadHeldWriter = (load: HeldWriterLoad): Effect.Effect<HeldWriter, 
 /**
  * Fetches the writer, writes the rows not imported to `fileName` and hands the file to the browser. Never fails: a
  * missing chunk and a defect are each said in a toast, and the defect's whole cause is logged once.
+ *
+ * @category programs
  */
 export const saveHeldRows = Effect.fn("review.saveHeldRows")(function* (input: {
   readonly fileName: string

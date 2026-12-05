@@ -9,7 +9,11 @@ import { TableSkeleton } from "./TableSkeleton.component.tsx"
 import { ViewsSkeleton } from "./Views.component.tsx"
 import type { SkeletonColumn } from "./values/SkeletonColumn.value.ts"
 
-/** What `TablePageSkeleton` takes: the page's title, its table's caption and columns, and what its header holds. */
+/**
+ * What `TablePageSkeleton` takes: the page's title, its table's caption and columns, and what its header holds.
+ *
+ * @category models
+ */
 export type TablePageSkeletonProps = {
   readonly title?: string
   readonly caption: string

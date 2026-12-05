@@ -12,7 +12,11 @@ import { $I } from "../../internal/identity.ts"
 import { ConfirmId } from "../../values/ConfirmId.id.ts"
 import { ChangedItem } from "./ChangedItem.value.ts"
 
-/** How many changed items a view lists by name; the rest are counted. */
+/**
+ * How many changed items a view lists by name; the rest are counted.
+ *
+ * @category constants
+ */
 export const changedItemsShown = 20
 
 /**

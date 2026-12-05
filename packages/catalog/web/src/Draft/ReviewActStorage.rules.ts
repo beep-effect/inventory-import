@@ -172,7 +172,11 @@ const dropLegacyReviewQueues = (storage: Pick<BrowserStorage, "keys" | "remove">
   })
 }
 
-/** Open the new queue without reading or migrating any payload belonging to the previous draft. */
+/**
+ * Open the new queue without reading or migrating any payload belonging to the previous draft.
+ *
+ * @category programs
+ */
 export const restoreReviewQueue = Effect.fn("ReviewQueue.restore")(function* (input: {
   readonly key: string
   readonly storage: Pick<BrowserStorage, "keys" | "read" | "remove">
@@ -185,7 +189,11 @@ export const restoreReviewQueue = Effect.fn("ReviewQueue.restore")(function* (in
   })
 })
 
-/** Persist the exact queue before an act is sent. False means the browser refused to keep it. */
+/**
+ * Persist the exact queue before an act is sent. False means the browser refused to keep it.
+ *
+ * @category programs
+ */
 export const saveReviewQueue = Effect.fn("ReviewQueue.save")(function* (input: {
   readonly key: string
   readonly queue: StoredReviewQueue
@@ -222,7 +230,11 @@ export declare namespace ReviewQueueNotKept {
   }
 }
 
-/** Claim the next act so a reload can retry it under the original id. */
+/**
+ * Claim the next act so a reload can retry it under the original id.
+ *
+ * @category programs
+ */
 export const claimReviewAct = Effect.fn("ReviewQueue.claim")(function* (input: {
   readonly key: string
   readonly queue: ReadonlyArray<ReviewActEntry>

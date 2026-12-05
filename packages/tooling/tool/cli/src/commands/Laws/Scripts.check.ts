@@ -344,7 +344,11 @@ const nearestFolder: (dir: string) => Effect.Effect<string, RepoError, Repo> = E
   }
 )
 
-/** The checkout a folder is in, by git's answer; none outside one. */
+/**
+ * The checkout a folder is in, by git's answer; none outside one.
+ *
+ * @category programs
+ */
 export const checkoutOf = Effect.fn("Scripts.checkoutOf")(function* (
   dir: string
 ): Effect.fn.Return<O.Option<string>, RepoError, Repo> {

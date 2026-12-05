@@ -73,6 +73,8 @@ export const datatypeIri = (datatype: XsdDatatype): Iri => `${w3.xsd}${Str.slice
  *
  * What the writer turns into one file: its two comment lines, every prefix it may use, its subjects in sections, and
  * the order a subject's predicates are written in. A predicate outside that order is refused by the writer.
+ *
+ * @category models
  */
 export class Projection extends S.Opaque<Projection, { readonly brand: unique symbol }>()(
   S.Struct({

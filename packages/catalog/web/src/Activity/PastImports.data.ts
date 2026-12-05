@@ -120,5 +120,9 @@ export const pastImportColumnsShort: ReadonlyArray<ListColumn<PastImport>> = [
   whenColumn
 ]
 
-/** What the imports list is, for its caption and its skeleton. */
+/**
+ * What the imports list is, for its caption and its skeleton.
+ *
+ * @category constants
+ */
 export const pastImportsCaption = "Imports that were confirmed"

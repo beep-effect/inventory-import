@@ -36,7 +36,11 @@ import {
 import type { PackageRequest } from "./CreatePackage.schema.ts"
 import { CreatePackageFinding, PackageJsonText, PackageTarget, isDomain } from "./CreatePackage.schema.ts"
 
-/** The formatter, run on files by their paths from the root. */
+/**
+ * The formatter, run on files by their paths from the root.
+ *
+ * @category models
+ */
 export type Format = (
   files: ReadonlyArray<string>
 ) => Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>

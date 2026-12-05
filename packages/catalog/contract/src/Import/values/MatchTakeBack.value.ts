@@ -18,7 +18,11 @@ import { Field } from "../../values/Field.value.ts"
 import { RowId } from "../../values/RowId.id.ts"
 import { TakenBackKind } from "./TakenBackKind.value.ts"
 
-/** How many rows of one match's take-backs are named by row; the rest are counted. */
+/**
+ * How many rows of one match's take-backs are named by row; the rest are counted.
+ *
+ * @category constants
+ */
 export const takenBackRowsNamed = 200
 
 type TakeBackParts = {
