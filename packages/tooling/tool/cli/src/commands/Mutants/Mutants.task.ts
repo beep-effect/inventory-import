@@ -1431,7 +1431,7 @@ export const mutants: {
    *   timeout: Duration.seconds(30), proofLimit: O.none(),
    *   all: false, list: false, sample: false, only: O.some("wrong-total")
    * }
-   * const run = mutants(() => Effect.void)(flags).pipe(Effect.provideService(Vitest, { missing: Effect.succeed(O.none()), run: () => Effect.die("No test should run") }))
+   * const run = mutants(() => Effect.void)(flags).pipe(Effect.provideService(Vitest, { missing: Effect.succeedNone, run: () => Effect.die("No test should run") }))
    * const findings = await Effect.runPromise(inTree(tree, run))
    * A.flatMap(findings, (finding) => finding._tag === "Unknown" ? finding.keys : []) // => ["wrong-total"]
    * ```
@@ -1457,7 +1457,7 @@ export const mutants: {
    *   timeout: Duration.seconds(30), proofLimit: O.none(),
    *   all: true, list: false, sample: true, only: O.none()
    * }
-   * const run = mutants(flags, () => Effect.void).pipe(Effect.provideService(Vitest, { missing: Effect.succeed(O.none()), run: () => Effect.die("No test should run") }))
+   * const run = mutants(flags, () => Effect.void).pipe(Effect.provideService(Vitest, { missing: Effect.succeedNone, run: () => Effect.die("No test should run") }))
    * const findings = await Effect.runPromise(inTree(tree, run))
    * A.map(findings, (finding) => finding._tag) // => ["Usage"]
    * ```
