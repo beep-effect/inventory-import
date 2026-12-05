@@ -227,21 +227,16 @@ describe("named operators", () => {
 
   it.effect(
     "ends an impersonation within an hour and records the operator beside the person",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    Effect.fnUntraced(function* () {
       const { store, browser } = yield* stage()
       const named = browser()
       expect((yield* signIn(named, operator)).status).toBe(200)
       const impersonated = yield* named.post({ path: "/admin/impersonate-user", body: { userId: person.id } })
       expect(impersonated.status).toBe(200)
-      const session = A.findFirst(store.session, (row) => row.impersonatedBy === operator.id)
-      expect(O.isSome(session)).toBe(true)
-      if (O.isNone(session)) return
+      const session = yield* Effect.fromOption(A.findFirst(store.session, (row) => row.impersonatedBy === operator.id))
       const instant = (value: Date | string) =>
         DateTime.makeUnsafe(typeof value === "string" ? value : value.toISOString())
-      const lived = pipe(
-        DateTime.distance(instant(session.value.createdAt), instant(session.value.expiresAt)),
-        Duration.toMillis
-      )
+      const lived = pipe(DateTime.distance(instant(session.createdAt), instant(session.expiresAt)), Duration.toMillis)
       expect(lived).toBeGreaterThan(hour - 5_000)
       expect(lived).toBeLessThanOrEqual(hour + 5_000)
       expect(store.operatorActivity).toEqual([

@@ -21,7 +21,7 @@ import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
-import { oauthConsentStands, verifyMcpAccessToken } from "@beep/better-auth/BetterAuth"
+import { McpBearerVerdict, oauthConsentStands, verifyMcpAccessToken } from "@beep/better-auth/BetterAuth"
 
 import {
   AccessMemoryRef,
@@ -371,7 +371,7 @@ layer(ports)("OAuth and MCP", (it) => {
         audience: resource,
         scope: itemsReadScope
       })
-      expect(verified._tag).toBe("Verified")
+      expect(McpBearerVerdict.$is("Verified")(verified)).toBe(true)
       const keys = yield* Effect.tryPromise({
         try: () => auth.handler(new Request(`${issuer}/api/auth/jwks`)),
         catch: rejectedAuthCall
