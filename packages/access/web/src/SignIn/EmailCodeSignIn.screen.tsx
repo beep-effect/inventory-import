@@ -9,18 +9,21 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
 import { ask, destination, redeem } from "./EmailCodeSignIn.atoms.ts"
+import { lastLoginBook } from "./LastLogin.catalog.ts"
 
 /**
  * The signed-out form for the controlled email trial. The browser discards the entered code on submission.
  *
  * @category constructors
  */
-export function EmailCodeSignIn() {
+export function EmailCodeSignIn({ lastUsed }: { readonly lastUsed: boolean }) {
+  const say = useAtomValue(readerWording).say(lastLoginBook)
   const [to, setTo] = useAtom(destination)
   const send = useAtomSet(ask)
   const submit = useAtomSet(redeem)
@@ -44,6 +47,7 @@ export function EmailCodeSignIn() {
         }
       }}
     >
+      {lastUsed ? <p className="text-sm text-muted-foreground">{say("email-otp")}</p> : null}
       {awaitingCode ? (
         <Field key="code">
           <p role="status" className="text-sm">

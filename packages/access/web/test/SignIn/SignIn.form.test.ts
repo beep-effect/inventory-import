@@ -105,8 +105,7 @@ vi.mock("@beep/better-auth/Client", () => ({
     signUp: () => Effect.void,
     signOut: Effect.void,
     setActiveOrganization: () => Effect.void,
-    createOrganization: providerCreate,
-    lastLoginMethod: Effect.succeedNone
+    createOrganization: providerCreate
   } satisfies BetterAuthClient
 }))
 
@@ -393,8 +392,7 @@ const page = Effect.fn("SignInTest.page")(function* (
         asked.push(Asked.cases.CreateOrganization.make({ sent }))
         return answering.createOrganization
       }),
-    setActiveOrganization: () => Effect.void,
-    lastLoginMethod: Effect.succeedNone
+    setActiveOrganization: () => Effect.void
   }
   const signedIn = { times: 0 }
   const forms = makeSignInForms({

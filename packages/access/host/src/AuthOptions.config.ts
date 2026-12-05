@@ -265,7 +265,7 @@ const refusalEntries: { readonly [Language in Translated]: Translation<typeof Au
  * Better Auth's refusals in `tag`, by code: each code the book has words for in that language (in Mexican Spanish,
  * its own or the Spanish). A code it lacks is left out, so its message stays the English Better Auth wrote.
  */
-const refusalsIn = (tag: Translated): Record<string, string> => {
+const formatRefusals = (tag: Translated): Record<string, string> => {
   const words = wordsFor(Formatters.make(Reader.make({ tag, zone: DateTime.zoneMakeNamedUnsafe("UTC") })))
   const translated = (code: AuthRefusalCode) =>
     Translated.match(tag, {
@@ -277,6 +277,19 @@ const refusalsIn = (tag: Translated): Record<string, string> => {
   )
 }
 
+// Better Auth reads a language table only when a request fails. Format it once, on that first refusal.
+const lazyRefusals = (tag: Translated) => {
+  let cached = O.none<Record<string, string>>()
+  return () =>
+    O.getOrElse(cached, () => {
+      const messages = formatRefusals(tag)
+      cached = O.some(messages)
+      return messages
+    })
+}
+const spanishRefusals = lazyRefusals(Translated.Enum.es)
+const mexicanRefusals = lazyRefusals(Translated.Enum["es-MX"])
+
 /**
  * Better Auth's refusals in each language the app ships, by code. English, the default, holds none: an English
  * caller reads the message Better Auth wrote, with any detail it gave, and a code another language lacks falls back
@@ -286,8 +299,12 @@ const refusalsIn = (tag: Translated): Record<string, string> => {
  */
 export const refusalTranslations = {
   en: {},
-  es: refusalsIn(Translated.Enum.es),
-  "es-MX": refusalsIn(Translated.Enum["es-MX"])
+  get es() {
+    return spanishRefusals()
+  },
+  get "es-MX"() {
+    return mexicanRefusals()
+  }
 } satisfies Record<Shipped, Record<string, string>>
 
 /** Seven days, then sign in again; the expiry moves forward once a day while the person keeps using the app. */

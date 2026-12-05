@@ -65,12 +65,14 @@ const RequestBody = S.fromJsonString(S.Record(S.String, S.String))
 
 /** One POST: the route under /api/auth and its JSON body. */
 interface Sent {
+  readonly language?: string
   readonly path: string
   readonly body: Record<string, string>
 }
 
 /** What one POST answered: its status and the cookies it set. */
 interface Answer {
+  readonly response: Response
   readonly status: number
   readonly set: Cookies.Cookies
 }
@@ -102,16 +104,17 @@ const makeBrowser = Effect.fnUntraced(function* (input: { readonly secureCookies
     )
   )
   let jar = Cookies.empty
-  const post = Effect.fnUntraced(function* ({ path, body }: Sent): Effect.fn.Return<Answer, AuthCallFailed> {
+  const post = Effect.fnUntraced(function* ({ path, body, language }: Sent): Effect.fn.Return<Answer, AuthCallFailed> {
     const json = yield* S.encodeEffect(RequestBody)(body).pipe(Effect.mapError(rejectedAuthCall))
     const headers = new Headers({ "content-type": "application/json", origin })
+    if (language !== undefined) headers.set("accept-language", language)
     const cookie = Cookies.toCookieHeader(jar)
     if (Str.isNonEmpty(cookie)) headers.set("cookie", cookie)
     const request = new Request(`${origin}/api/auth${path}`, { method: "POST", headers, body: json })
     const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: rejectedAuthCall })
     const set = Cookies.fromSetCookie(response.headers.getSetCookie())
     jar = Cookies.merge(jar, set)
-    return { status: response.status, set }
+    return { status: response.status, set, response }
   })
   return { post, jar: () => jar }
 })
@@ -137,6 +140,27 @@ describe("the last sign-in method's cookie name", () => {
 })
 
 layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("the last sign-in method", (it) => {
+  it.effect(
+    "translates a refusal in Spanish and falls back to English for an unsupported language",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery> {
+      const browser = yield* makeBrowser({ secureCookies: false })
+      for (const [language, message] of [
+        ["es", "Correo electrónico o contraseña no válidos"],
+        ["es-MX", "Correo electrónico o contraseña no válidos"],
+        ["fr", "Invalid email or password"]
+      ] as const) {
+        const answer = yield* browser.post({
+          path: "/sign-in/email",
+          body: { email: approved.email, password: "a-wrong-long-password" },
+          language
+        })
+        const body = yield* Effect.tryPromise({ try: () => answer.response.json(), catch: rejectedAuthCall })
+        expect(answer.status).toBe(401)
+        expect(body).toMatchObject({ code: "INVALID_EMAIL_OR_PASSWORD", message })
+      }
+    })
+  )
+
   it.effect(
     "marks a password sign-in as email, in a cookie scoped as the session cookie and readable by the page",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery> {

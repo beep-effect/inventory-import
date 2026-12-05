@@ -38,8 +38,7 @@ vi.mock("@beep/better-auth/Client", () => {
       signUp: () => notLoaded,
       signOut: notLoaded,
       createOrganization: () => notLoaded,
-      setActiveOrganization: () => notLoaded,
-      lastLoginMethod: notLoaded
+      setActiveOrganization: () => notLoaded
     } satisfies BetterAuthClient
   }
 })
