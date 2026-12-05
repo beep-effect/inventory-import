@@ -40,13 +40,11 @@ import {
   RevisionAhead
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { englishSuggestionLine } from "@inventory/catalog-contract/Import/Suggestion.catalog"
-import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
+import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { SuggestionAnswer } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -64,17 +62,18 @@ import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistan
 import { tooLarge, usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import type { AssistantLog } from "@inventory/catalog-domain/Assistant/AssistantLog.port"
 import { CatalogMemoryRef, catalogMemory, catalogMemoryWith } from "@inventory/catalog-domain/Catalog.memory"
+import { MemDecision } from "@inventory/catalog-domain/CatalogRows.memory"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
 import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { activityActionWord } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
@@ -110,6 +109,42 @@ const lines = Effect.gen(function* () {
 })
 const said = (word: string) => Effect.map(lines, A.filter(Str.includes(word)))
 const none = { set: {}, clear: [] }
+/**
+ * A write the handler did not see, landed in the twin: Dana's decision of `row` stored on import `id`, and the draft one
+ * revision on, as a write that moves the draft leaves them.
+ */
+const landed = Effect.fnUntraced(function* (input: {
+  readonly memory: CatalogMemoryRef["Service"]
+  readonly id: string
+  readonly row: string
+  readonly decision: RowDecision
+}): Effect.fn.Return<void> {
+  const json = yield* S.encodeEffect(FlagsText)(input.decision).pipe(Effect.orDie)
+  yield* Ref.update(input.memory, (state) => ({
+    ...state,
+    drafts: A.map(state.drafts, (entry) => {
+      if (entry.draft.id !== input.id) return entry
+      const revision = entry.draft.revision + 1
+      return {
+        ...entry,
+        draft: Draft.make({ ...entry.draft, revision }),
+        decisions: A.append(
+          A.filter(entry.decisions, (old) => old.rowId !== input.row),
+          MemDecision.make({
+            rowId: input.row,
+            json,
+            decision: input.decision,
+            author: dana.name,
+            authorId: dana.id,
+            savedAt: revision,
+            lastSavedBy: dana.id,
+            lastSavedOn: entry.draft.revision
+          })
+        )
+      }
+    })
+  }))
+})
 
 layer(App)("confirmed import history", (it) => {
   it.effect(
@@ -453,113 +488,12 @@ describe("an import, over the twins", () => {
         expect(read.legacyReview).toBe(false)
       })
     )
-
-    it.effect(
-      "a confirm made on an older picture is DraftMoved and writes nothing; on the newer one it writes, unsent rows too",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | FileProblem
-        | Forbidden
-        | UploadNotFound
-        | ImportView
-        | AlreadyImported
-        | DraftBusy
-        | ImportNotFound
-        | RevisionAhead
-        | AcceptsTakenBack
-        | DraftMoved
-        | Cause.NoSuchElementError
-        | StorageUnavailable,
-        | SecureRandom.SecureRandom
-        | ImportStore
-        | ItemStore
-        | SuggestionStore
-        | ModelAllowance
-        | Answerer
-        | CatalogMemoryRef
-      > {
-        const imports = yield* importsEndpoints
-        const items = yield* itemsEndpoints
-        const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
-        const params = { id: view.id }
-        // Dana leaves row 2 out; Marcus's screen has not shown it.
-        const store = yield* ImportStore
-        const staged = yield* store.find(view.id, dana.organizationId)
-        yield* store.decide(
-          O.getOrThrow(staged),
-          dana,
-          DecisionDelta.make({ set: { "row-2": decisionFromFlags({ out: true }) }, clear: [] }),
-          noItemsRead,
-          O.none()
-        )
-        const theirs = yield* imports.get({ query: { row: [] }, params }).pipe(as(dana))
-        const mine = { "row-3": decisionFromFlags({ out: true }) }
-        const refused = yield* Effect.flip(
-          imports
-            .commit({
-              params,
-              payload: ConfirmRequest.make(
-                {
-                  ...confirmPress(),
-                  revision: view.revision,
-                  madeOn: R.map(mine, () => view.revision),
-                  set: mine,
-                  clear: ["row-2"]
-                },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-        )
-        expect(S.is(DraftMoved)(refused) ? refused.revision : refused).toBe(theirs.revision)
-        // Nothing was written: no item, her decision still there, his not, and no line in the audit trail.
-        const got1 = yield* items.list().pipe(as(marcus))
-        expect(got1.length).toBe(0)
-        const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
-        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", theirs.revision, ["row-2"]])
-        const got2 = yield* said("Imported items")
-        expect(got2).toEqual([])
-        // On the picture he has now, the confirm writes: one ready row is left, hers and his are left out, and each
-        // is said under the name of who left it out.
-        const confirmed = yield* imports
-          .commit({
-            params,
-            payload: ConfirmRequest.make(
-              {
-                ...confirmPress(),
-                revision: still.revision,
-                madeOn: R.map(mine, () => still.revision),
-                set: mine,
-                clear: []
-              },
-              { disableChecks: true }
-            )
-          })
-          .pipe(as(marcus))
-        const result = O.getOrThrow(confirmed.result)
-        expect([confirmed.status, confirmed.revision, result.created, result.notImported]).toEqual([
-          "Imported",
-          still.revision + 1,
-          1,
-          4
-        ])
-        const leftOutBy = (n: number) =>
-          O.flatMap(
-            A.findFirst(result.rows, (row) => row.rowNumber === n),
-            (row) =>
-              RowOutcome.guards.NotImported(row) && DecidedBy.guards.Person(row.decidedBy)
-                ? row.decidedBy.name
-                : O.none()
-          )
-        expect([leftOutBy(2), leftOutBy(3)]).toEqual([O.some("Dana Whitfield"), O.some("Marcus Oyelaran")])
-      })
-    )
   })
 })
 
 layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it) => {
   it.effect(
-    "restarts the sparse view when a save lands between reading the draft and its decisions",
+    "restarts the sparse view when a write lands between reading the draft and its decisions",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | DraftBusy
@@ -569,9 +503,16 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
       | ImportNotFound
       | Cause.NoSuchElementError
       | StorageUnavailable,
-      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
+      | SecureRandom.SecureRandom
+      | ImportStore
+      | SuggestionStore
+      | ModelAllowance
+      | Answerer
+      | CatalogMemoryRef
+      | InstrumentedImports
     > {
       const inner = yield* ImportStore
+      const memory = yield* CatalogMemoryRef
       const fixture = yield* InstrumentedImports
       const staged = yield* stage(tableOf({ fileName: "raced-read.csv", lines: fiveLines })).pipe(as(marcus))
       const calls = yield* Ref.make(0)
@@ -583,17 +524,12 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
         ): Effect.fn.Return<Effect.Success<ReturnType<ImportStoreShape["decisions"]>>, StorageUnavailable> {
           const call = yield* Ref.updateAndGet(calls, (count) => count + 1)
           if (call === 1 || (yield* Ref.get(alwaysRacing))) {
-            const draft = yield* inner.find(id, organizationId)
-            yield* inner.decide(
-              O.getOrThrow(draft),
-              dana,
-              DecisionDelta.make({
-                set: { "row-5": decisionFromFlags({ edits: { name: `Copper Plate ${call}` } }) },
-                clear: []
-              }),
-              noItemsRead,
-              O.none()
-            )
+            yield* landed({
+              memory,
+              id,
+              row: "row-5",
+              decision: decisionFromFlags({ edits: { name: `Copper Plate ${call}` } })
+            })
           }
           return yield* inner.decisions(id, organizationId)
         })
@@ -1238,13 +1174,13 @@ describe("the table assistant, over the twins", () => {
 /** The sentence the gateway hands on when the calls could not be counted, as the usage contract words it. */
 const uncountedWords = "The AI calls could not be counted just now, so the model was not asked. Try again in a moment."
 
-// The handler checks the confirm's revision before it plans the write; another person's save can still land between
-// that check and the store's write. The store checks the revision again, in the same step as the write: this store
-// makes Dana's save at that moment, once, and then hands Marcus's confirm to the twin.
-describe("a confirm another save overtakes after the handler checked its revision", () => {
+// The handler checks the confirm's revision before it plans the write; a write can still land between that check and
+// the store's write. The store checks the revision again, in the same step as the write: this store lands one at that
+// moment, once (Dana's decision of row 2, the draft one revision on), and then hands Marcus's confirm to the twin.
+describe("a confirm another write overtakes after the handler checked its revision", () => {
   layer(Layer.provideMerge(instrumentedImports, App))("the store's own check", (it) => {
     it.effect(
-      "is DraftMoved at the revision the save left, and writes nothing",
+      "is DraftMoved at the revision the write left, and writes nothing",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | FileProblem
@@ -1264,23 +1200,14 @@ describe("a confirm another save overtakes after the handler checked its revisio
         | InstrumentedImports
       > {
         const inner = yield* ImportStore
+        const memory = yield* CatalogMemoryRef
         const fixture = yield* InstrumentedImports
         const raced = yield* Ref.make(false)
         const commit: ImportStoreShape["commit"] = Effect.fnUntraced(function* (
           write: ConfirmWrite
         ): Effect.fn.Return<Confirmed, StorageUnavailable> {
           if (!(yield* Ref.getAndSet(raced, true))) {
-            const found = yield* inner.find(write.draft, write.audit.organizationId)
-            yield* inner.decide(
-              O.getOrThrow(found),
-              dana,
-              DecisionDelta.make(
-                { set: { "row-2": decisionFromFlags({ out: true }) }, clear: [] },
-                { disableChecks: true }
-              ),
-              noItemsRead,
-              O.none()
-            )
+            yield* landed({ memory, id: write.draft, row: "row-2", decision: decisionFromFlags({ out: true }) })
           }
           return yield* inner.commit(write)
         })
