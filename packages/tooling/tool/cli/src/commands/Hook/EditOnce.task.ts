@@ -84,8 +84,17 @@ const hereFixes: EditFixes = Layer.merge(SafeFixes.layer, ImportRepairs.layer)
 export const EDIT_HOOK_DEADLINE = Duration.seconds(15)
 
 /**
- * How long the fixing may take, the layers of the fixes built included: past it the file is formatted only. A third of
- * {@link EDIT_HOOK_DEADLINE}, which leaves the laws ten seconds when the fixing takes the whole bound.
+ * How long the fixing may take: past it the file is formatted only. A third of {@link EDIT_HOOK_DEADLINE}, which leaves
+ * the laws ten seconds when the fixing takes the whole bound.
+ *
+ * **Gotchas**
+ *
+ * The bound interrupts only where the fixing waits on I/O: building the fixes (the kit's hashes, the ledgers, the UI
+ * packages' roots) and the imports law's reading of the checkout (git, the installed packages, the workspaces). It
+ * cannot cut short the work that runs synchronously: a pass of `fixedPoint`, which parses and rewrites in one run, and
+ * the Effect-import repair of the text. A slow pass runs to its end and the bound is noticed after it. No thread or
+ * worker is added for it. The record's `ms.fix` is measured around the whole stage, after it returns, so a slow fix
+ * shows there however long it ran.
  */
 const FIX_STAGE_BOUND = Duration.seconds(5)
 
@@ -225,7 +234,8 @@ const fixedText = Effect.fn("EditOnce.fixedText")(function* (input: {
 
 /**
  * The fixing of a code file, under {@link FIX_STAGE_BOUND}, on the fixes `input.fixes` builds; a file of another
- * ending is not fixed. The bound passing and any failure, the building of the fixes included, keep the text read.
+ * ending is not fixed. The bound passing and any failure, the building of the fixes included, keep the text read; the
+ * bound cannot interrupt a synchronous pass of the fixes (see {@link FIX_STAGE_BOUND}).
  */
 const fixStage = (input: {
   readonly file: string

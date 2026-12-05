@@ -214,9 +214,11 @@ copied tests included, with no override.
   after every Edit, Write and MultiEdit). Claude Code starts every hook of one event at once, so the four hooks before
   it (`laws format-hook` and `hook defaults`, `hook shapes` and `hook idioms`) ran together, the formatter writing the
   file while the laws read it. `hook edit` reads the file once and, for a code file, applies the safe fixes (the laws
-  of `safeFixSpecs` in `Fix/SafeFixes.data.ts`, as `lint:fix` applies them) and then the imports law's repairs of
-  Effect imports and paths, within 5 seconds. A fix that stops, fixing that does not settle, text that no longer
-  parses, the bound passing or any failure of the fixing keep the text it read, so the file is formatted only; a law's
+  of `safeFixSpecs` in `Fix/SafeFixes.data.ts`, as `lint:fix` applies them) and then the imports law's repair of
+  Effect imports, never its path repair, which can point an import at another module. The fixing is given 5 seconds,
+  which bounds building the fixes and the repair but cannot cut a fix's pass short; the record shows how long it
+  took. A fix that stops, fixing that does not settle, text that no longer parses, the bound passing or any failure
+  of the fixing keep the text it read, so the file is formatted only; a law's
   fix leaves a file that law's ledger holds places for, which the sweep that lowers the ledger fixes. The hook never
   runs `sort-imports`, `type-imports` or anything that needs the type program. It then formats the text, writes it
   once, only while the file still holds what it read, and runs the three hooks' laws on what it wrote, in that order,
@@ -226,10 +228,13 @@ copied tests included, with no override.
   and formatted it. The file on disk now differs from what you wrote, so read it before your next edit." Every call
   appends one line to `beep/edit-hook.ndjson` in the git common dir (`git rev-parse --git-common-dir`), shared by every
   worktree of the clone and moved to `edit-hook.1.ndjson` past 2 MiB: the time, the file's ending, how the call and
-  the fixing ended, the passes, each law's places fixed and lines refused, and the milliseconds of the fixing and of
-  the call, never a path or code. Read it with `jq`: `jq -c 'select(.outcome == "Refused")'` for the refusals,
+  the fixing ended, the passes, each law's places fixed (`fixed`) and the lines its
+  refusal said (`refusedLines`, headings included: the judging laws hand out rendered lines, not places), and the
+  milliseconds of the fixing and of the call, never a path or code. Read it with `jq`:
+  `jq -c 'select(.outcome == "Refused")'` for the refusals,
   `jq -s 'map(.laws[]) | group_by(.law) | map({law: .[0].law, fixed: (map(.fixed) | add)})'` for the places each law
-  fixed, `jq -s 'map(.ms.total) | max'` for the slowest call. The three stay as commands for a checkout that still
+  fixed, `jq -s 'map(.ms.total) | max'` for the slowest call, `jq -c 'select(.ms.fix > 5000)'` for a fix that outran its
+  bound. The three stay as commands for a checkout that still
   calls them. An old
   place in a file
   you are changing is not yours to clean unless the task says so; a new one is refused.

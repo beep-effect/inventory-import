@@ -257,7 +257,12 @@ export declare namespace LawCount {
  */
 export class EditTimes extends S.Opaque<EditTimes, { readonly brand: unique symbol }>()(
   S.Struct({
-    fix: S.Natural.pipe(S.annotateKey({ description: "The fixing stage: the safe fixes and the import repairs" })),
+    fix: S.Natural.pipe(
+      S.annotateKey({
+        description:
+          "The fixing stage, from before the fixes are built to after the repair, measured when it returns: a pass the 5 s bound cannot interrupt shows its whole time"
+      })
+    ),
     total: S.Natural.pipe(S.annotateKey({ description: "The whole call, from reading the payload to the record" }))
   }).pipe($I.annotate("EditTimes", { description: "How long one call of the edit hook took, in milliseconds" }))
 ) {}
