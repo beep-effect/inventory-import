@@ -1,10 +1,8 @@
 /**
- * How long the model's Worker keeps the rows only dedupe needs: one value, given once to the platform every model of
- * the Worker shares (`ModelWorker.main.ts`), so no model of the Worker keeps them for another time. Benjamin, 2026-11-27,
- * "Receipts forever" (`explorations/alchemy-domain/DECISIONS.md`, host-07): a receipt is what makes a command sent
- * twice under one id apply once, and the library's default drops it after 30 days, after which a press kept that
- * long would be applied again. Deliveries and cancelled rows stay at the library's 7 days. The one thing not to
- * break: `receipts` is `"forever"`, and the Worker's platform is given this value and no other.
+ * Configures deduplication for every hosted model. A retry with the same command ID must still find the receipt
+ * even months later. Delivery marks and cancelled schedules keep their separate seven-day windows.
+ *
+ * decision: 2026-11-27-retain-command-receipts
  *
  * @packageDocumentation
  */

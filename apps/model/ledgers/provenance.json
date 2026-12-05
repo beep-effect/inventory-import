@@ -1,8 +1,0 @@
-{
-  "apps/model/src/Catalog.host.ts": 1,
-  "apps/model/src/HostedModel.schema.ts": 2,
-  "apps/model/src/ModelWorker.main.ts": 2,
-  "apps/model/src/Retention.data.ts": 2,
-  "apps/model/src/Session.layer.ts": 1,
-  "apps/model/src/SignIn.layer.ts": 1
-}
