@@ -59,8 +59,8 @@ const change = (action: typeof native.endpoints.setActiveSession | typeof native
     const accounts = yield* list({ context: input.context, headers: input.headers })
     const target = A.findFirst(accounts, ({ user }) => user.id === input.account)
     if (O.isNone(target)) return yield* Effect.fail(changed())
-    const { headers } = yield* Effect.tryPromise({
-      try: (): Promise<{ readonly headers: Headers }> =>
+    const { headers } = yield* Effect.tryPromise<{ readonly headers: Headers }, APIError>({
+      try: () =>
         action({
           context: input.context,
           headers: input.headers,
