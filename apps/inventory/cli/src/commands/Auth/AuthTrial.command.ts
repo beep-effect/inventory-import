@@ -39,7 +39,7 @@ import { Email } from "@beep/schema/Email"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { trialMailProblem } from "./TrialMailBindings.rules.ts"
-import { removalRecord, trialRun } from "./TrialRemoval.task.ts"
+import { RemovalRecord, trialRun } from "./TrialRemoval.task.ts"
 import { matchesTrialWidget, trialWidgetBindingProblem } from "./TrialWidget.rules.ts"
 
 const failed = (message: string) => CommandFailed.make({ message })
@@ -406,7 +406,7 @@ const recordDeployment = Effect.fn("auth.recordDeployment")(function* ({
   if (roster.uuid !== ids.databaseId) return yield* failed("The D1 roster does not match the deployment.")
   const identifiers = { ...(yield* trialRun), ...ids, sitekey }
   const observedAt = yield* DateTime.now
-  const encoded = yield* S.encodeEffect(removalRecord)({ observedAt, identifiers }).pipe(
+  const encoded = yield* S.encodeEffect(RemovalRecord)({ observedAt, identifiers }).pipe(
     read("Could not encode the trial removal record.")
   )
   yield* Console.log(`removalRecord=${encoded}`)

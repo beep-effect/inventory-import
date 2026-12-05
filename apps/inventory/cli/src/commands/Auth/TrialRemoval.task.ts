@@ -63,7 +63,7 @@ export const trialRun = Effect.gen(function* () {
  *
  * @category schemas
  */
-export const removalRecord = S.fromJsonString(
+export const RemovalRecord = S.fromJsonString(
   S.Struct({ observedAt: S.DateTimeUtcFromString, identifiers: S.Record(S.String, S.NonEmptyString) })
 ).pipe(
   $I.annotate("RemovalRecord", {
@@ -71,6 +71,18 @@ export const removalRecord = S.fromJsonString(
       "The run and resource identifiers from the successful pre-teardown readback and the time they were observed."
   })
 )
+
+/** The retained live observation, decoded from the workflow output. */
+export type RemovalRecord = typeof RemovalRecord.Type
+
+export declare namespace RemovalRecord {
+  /**
+   * The JSON text published by the live observation job.
+   *
+   * @category schemas
+   */
+  export type Encoded = string
+}
 
 /**
  * Compare every resource and the originating Actions run against the retained readback.

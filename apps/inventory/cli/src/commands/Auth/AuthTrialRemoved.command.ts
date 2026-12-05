@@ -25,7 +25,7 @@ import {
   confirmTrialRemoval,
   hasDeletedProject,
   matchesRemovalRecord,
-  removalRecord,
+  RemovalRecord,
   trialRun
 } from "./TrialRemoval.task.ts"
 
@@ -42,7 +42,7 @@ const recordedDeployment = Effect.gen(function* () {
   const child = yield* Config.NonEmptyString("AUTH_INTEGRATION_BRANCH_ID")
   const parent = yield* Config.NonEmptyString("AUTH_INTEGRATION_PARENT_ID")
   const sitekey = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_SITE_KEY")
-  const retained = yield* Config.schema(removalRecord, "AUTH_INTEGRATION_REMOVAL_RECORD")
+  const retained = yield* Config.schema(RemovalRecord, "AUTH_INTEGRATION_REMOVAL_RECORD")
   const expected = {
     ...(yield* trialRun),
     accountId,
