@@ -51,3 +51,5 @@ This decision covers only this fingerprint.
 [Test-side decision](../../../packages/catalog/web/test/support/reviewModelFold.ts),
 [production rule](../../../packages/review/src/Draft/Act.rules.ts) and
 [test that asserts agreement](../../../packages/catalog/web/test/Review/ReviewModelFoldChanged.fold.test.ts).
+
+The earlier [CLI law clone comparison](2026-12-05-cli-law-clones.md) records the duplicates removed from the syntax readers and ledger diagnostics.
