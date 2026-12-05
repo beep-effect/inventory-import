@@ -1,4 +1,4 @@
-name: Measure JSDoc tag parsing and duplicate declarations
+name: Compare sparse decision flag codecs and their duplicate spans
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [814b6fc5304593c3b35ce4e1b8561f7ecf83ec1a, 5d440173d8e2b9ef60ca75a2c6f4bc2feb67ab3f]
+        source: [9d034907893bfa0d079b45a397fe530951ef498c, a7d1198da79f709230cfa674a5b4380509f908de]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,14 +28,14 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/tooling/tool/cli
-        run: bun run test test/DocBlock.test.ts test/DocExtract.test.ts test/DocLoopReview.test.ts test/DocLeadFix.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Docs/DocBlock.rules.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
+      - working-directory: packages/review
+        run: bun run test test/Draft/DraftFormat.test.ts test/Draft/ReviewDecision.property.test.ts test/SavedProgress/StoredKeys.test.ts --coverage --coverage.reporter=json --coverage.include=src/Draft/values/DecisionFlags.value.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
       - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: doc-tags-${{ matrix.source }}
+          name: decision-flag-fields-${{ matrix.source }}
           path: |
             ${{ runner.temp }}/dupes.json
             ${{ runner.temp }}/health.json
