@@ -88,3 +88,16 @@ The profile had no GitHub session. Both runs, visible and hidden, went the same 
 
 The run stopped there, as the step allows. "Confirm access" never appeared, because sign-in itself needs a second
 factor, which the vault item cannot give. No passkey was attempted, and no setting was changed.
+
+## Hidden launch default on DankStation
+
+The installed user service was started from a shell without a desktop display. Chrome used its existing agent
+profile on the authenticated Xvfb display. On a blank test page, DevTools focused an input, typed a marker and
+pasted a second marker from that display's clipboard. The field contained both markers. A KWin observer recorded
+zero desktop window activations from start through shutdown. A second start reused the Chrome PID. Stopping the
+service released the X server and its debugging listener. With the display socket already occupied, startup failed
+before Chrome launched.
+
+The previous direct Chrome command also rendered a test page with the dedicated profile configuration and a
+throwaway user-data directory while both desktop displays were unavailable. The profile-specific Chrome flags
+select headless mode for this older command.

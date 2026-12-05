@@ -16,35 +16,49 @@ keyboard focus.
 
 ## Open the agent profile, hidden
 
-Pick a free display number and a free loopback port, then start a hidden display and Chrome on it:
+Start the workstation service from any shell on DankStation. Repeating the start reuses the same browser.
 
 ```sh
-Xvfb :97 -screen 0 1440x900x24 -nolisten tcp &
-agent_chrome_root="$HOME/.local/share/inventory-import-agent-chrome"
-env -u WAYLAND_DISPLAY DISPLAY=:97 HOME="$agent_chrome_root" XDG_CONFIG_HOME="$agent_chrome_root/config" \
-  XDG_CACHE_HOME="$agent_chrome_root/cache" XDG_DATA_HOME="$agent_chrome_root/data" \
-  XDG_STATE_HOME="$agent_chrome_root/state" google-chrome-stable --ozone-platform=x11 \
-  --user-data-dir="$agent_chrome_root/chrome" --profile-directory=Default \
-  --remote-debugging-port=9347 --remote-debugging-address=127.0.0.1 \
-  --no-first-run --no-default-browser-check --disable-sync --disable-extensions about:blank &
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+systemctl --user start inventory-import-agent-chrome.service
+agent_profile="$HOME/.local/share/inventory-import-agent-chrome/chrome"
+agent_port=$(head -n 1 "$agent_profile/DevToolsActivePort")
+export XAUTHORITY="$XDG_RUNTIME_DIR/inventory-import-agent-display/Xauthority"
 ```
 
-Keep `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS` from the local user session. The profile path is
-`$HOME/.local/share/inventory-import-agent-chrome/chrome/Default`. Use the same profile on every visit, so that the
-providers recognize the browser. The session lives in that directory and survives a restart.
+Connect the browser controller to `http://127.0.0.1:$agent_port`. The service starts an authenticated Xvfb
+on display 97 and waits for Chrome to publish its debugging port. A display collision or an active owner of the
+profile stops startup. Inspect the service status if startup fails. Use this session's page-scoped DevTools input
+for focus, clicks, typing and paste. For a paste, send `Input.dispatchKeyEvent` keyDown and keyUp for Ctrl+V with
+`commands: ["paste"]` on keyDown. Desktop keyboard and clipboard tools target Benjamin's session.
 
-Drive the page over the DevTools protocol on that loopback port. Never use the desktop's accessibility tree, a
-synthetic desktop key or a window activation. Use `Runtime.evaluate` to read the page's text and to focus a field
-with `element.focus()`, and `Page.captureScreenshot` to see the page. To paste, send `Input.dispatchKeyEvent` keyDown
-then keyUp with `{modifiers: 2, key: "v", code: "KeyV", windowsVirtualKeyCode: 86, commands: ["paste"]}`. It pastes the
-hidden display's clipboard into the focused field.
+Set `XAUTHORITY` again in each new shell. Pass `OP_CLIP_DISPLAY=:97` directly to every `op-clip` invocation.
+Close the session with `systemctl --user stop inventory-import-agent-chrome.service`. This releases its private
+display and debugging port. The dedicated profile persists between visits.
 
-When you are done, close Chrome, then Xvfb.
+### Install or restore on DankStation
+
+From the repository root, install the two user services and the Chrome flags for this profile. Start the browser on demand.
+
+```sh
+skill_dir=.agents/skills/agent-sign-in
+profile_config="$HOME/.local/share/inventory-import-agent-chrome/config"
+install -d -m 0700 "$profile_config"
+install -d "$HOME/.config/systemd/user"
+install -m 0644 "$skill_dir"/inventory-import-agent-{display,chrome}.service "$HOME/.config/systemd/user/"
+install -m 0600 "$skill_dir/chrome-flags.conf" "$profile_config/chrome-flags.conf"
+XDG_RUNTIME_DIR="/run/user/$(id -u)" systemctl --user daemon-reload
+```
+
+The packaged Chrome wrapper also reads this profile's `chrome-flags.conf`. It keeps the old direct-launch command
+headless in older checkouts. The service uses the vendor executable on its own X server so a page can use that
+display's clipboard.
 
 ## Sign in or confirm access
 
 1. Check the page's origin and the account it asks for before you focus a field.
-2. Focus the field. Run `OP_CLIP_DISPLAY=:97 OP_CLIP_TIMEOUT=45 op-clip "op://<vault>/<item>/<field>"`. It offers the
+2. Focus the field in the hidden page. With the display environment above, run `OP_CLIP_DISPLAY=:97 OP_CLIP_TIMEOUT=45 op-clip "op://<vault>/<item>/<field>"`. It offers the
    value on that display's clipboard only and withdraws it after the timeout. Wait one to two seconds, then paste
    once. A paste sent at once has landed one character or nothing.
 3. Check a username or email field by comparing a hash of its value with a hash of the vault field. Print neither
@@ -52,8 +66,7 @@ When you are done, close Chrome, then Xvfb.
    A form left on "Please fill out this field." means the paste missed: run `op-clip` again and paste again. Prefer
    clicking the form's submit button to pressing Enter.
 4. If the provider asks for a second factor and the item has a one-time password, choose the authenticator-app
-   option. Focus its field, run `OP_CLIP_DISPLAY=:97 OP_CLIP_TIMEOUT=45 op-clip "op://<vault>/<item>/one-time
-   password?attribute=otp"`, and paste once. Submit promptly. If the code has expired, get a fresh one with the same
+   option. Focus its field, run `OP_CLIP_DISPLAY=:97 OP_CLIP_TIMEOUT=45 op-clip "op://<vault>/<item>/one-time password?attribute=otp"`, and paste once. Submit promptly. If the code has expired, get a fresh one with the same
    command.
 5. Check the requested screen. Record the provider, each screen's title and prompt, what was pasted (by field name,
    never by value) and the resulting screen. Take no screenshot while a secret shows in clear text. If `op-clip`
@@ -87,7 +100,7 @@ CAPTCHA. Ask with the harness's ask tool, or under **Needs Benjamin** in a headl
 title and prompt and the specific action you need. Keep every secret value out of the request. Give him a browser
 action, never a script to run.
 
-To hand over, quit the hidden Chrome. Only after Benjamin agrees, open the same profile visibly on his desktop for him
-to act. That is the same launch without `env -u WAYLAND_DISPLAY DISPLAY=:97` and without the debugging flags, with
-`--ozone-platform=wayland`. When he is done, quit it and go back to the hidden launch. The session he left in the
-profile carries over.
+Keep the browser hidden while waiting for Benjamin. If he explicitly asks to take over visibly, stop the service
+first. For that handoff only, use the vendor executable `/opt/google/chrome/google-chrome` with the dedicated
+profile and its isolated HOME and XDG directories on his Wayland session. Close it after the handoff and resume
+with the service.
