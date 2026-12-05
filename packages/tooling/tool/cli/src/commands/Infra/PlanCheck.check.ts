@@ -237,9 +237,9 @@ const named = (line: string) =>
  *
  * const plan = "[18:00:00.000] INFO: Plan: 1 to replace\n[18:00:00.000] INFO: [Database] replace"
  * planFinding(plan) // => PlanFinding.cases.LosesDatabase.make({ action: "replace" })
+ * const workerPlan = "[18:00:00.000] INFO: Plan: 1 to delete\n[18:00:00.000] INFO: [ModelWorker] delete"
+ * planFinding(workerPlan) // => PlanFinding.cases.LosesModels.make({ action: "delete" })
  * ```
- * planFinding("[18:00:00.000] INFO: Plan: 1 to delete\n[18:00:00.000] INFO: [ModelWorker] delete")
- * // LosesModels { action: "delete" }
  *
  * @category getters
  */

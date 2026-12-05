@@ -133,10 +133,9 @@ export declare namespace Projection {
   }
 }
 
-/** Vocabulary and CURIE prefix on the wire. */
 export declare namespace ProjectContext {
   /**
-   * The encoded form accepted by the `ProjectContext` schema, with `vocabulary`, `prefix`.
+   * The vocabulary and CURIE prefix used to identify terms on the wire.
    *
    * @category models
    */

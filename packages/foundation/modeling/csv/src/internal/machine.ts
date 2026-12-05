@@ -175,7 +175,6 @@ export const MachineMode = Mode.mapMembers(() =>
 ).pipe(S.toTaggedUnion("mode"), $I.annotate("MachineMode", { description: "Where the machine is in a record" }))
 export type MachineMode = typeof MachineMode.Type
 
-/** `MachineMode` on the wire. */
 export declare namespace MachineMode {
   /**
    * The encoded form accepted by the `MachineMode` schema.
