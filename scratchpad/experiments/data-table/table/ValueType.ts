@@ -79,7 +79,9 @@ const decimalsOf: {
  * @category models
  */
 export class ValueType<A, T extends PropertyTypeKind> {
-  readonly #valueType = "ValueType"
+  #valueType() {
+    // Its presence identifies instances in the static guard.
+  }
   readonly identity: O.Option<ValueTypeApiName>
   readonly dataType: T
   readonly schema: S.Schema<A>
@@ -249,7 +251,9 @@ export declare namespace ValueTypeProblem {
  * @category models
  */
 export class ValueTypes {
-  readonly #valueTypes = "ValueTypes"
+  #valueTypes() {
+    // Its presence identifies instances in the static guard.
+  }
   readonly known: HashMap.HashMap<ValueTypeApiName, ValueType<unknown, PropertyTypeKind>>
   readonly problems: ReadonlyArray<ValueTypeProblem>
   private constructor(

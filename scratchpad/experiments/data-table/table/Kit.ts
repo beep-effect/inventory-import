@@ -243,7 +243,9 @@ const withinPolicy: {
  * cast. Made only by {@link Kit.valueType}: its offers were checked against its own data type there.
  */
 class ValueEntry {
-  readonly #valueEntry = "ValueEntry"
+  #valueEntry() {
+    // Its presence identifies instances in the static guard.
+  }
   readonly type: ValueType<unknown, PropertyTypeKind>
   readonly draw: {
     (property: PropertyDescription, floor: DataTypeEntries): (value: unknown) => Drawn
@@ -308,7 +310,9 @@ export interface CellRead {
  * value types there.
  */
 class CellEntry {
-  readonly #cellEntry = "CellEntry"
+  #cellEntry() {
+    // Its presence identifies instances in the static guard.
+  }
   readonly name: CellName
   /** The property type the cell's value schema was classified as: a column of another type cannot name it. */
   readonly type: PropertyType
@@ -511,7 +515,6 @@ const decodeCellName = S.decodeOption(CellName)
  * @category models
  */
 export class Kit<Cells extends CellsShape = {}> {
-  readonly #kit = "Kit"
   readonly byDataType: DataTypeEntries
   readonly byValueType: HashMap.HashMap<ValueTypeApiName, ValueEntry>
   readonly valueTypes: ValueTypes
@@ -566,7 +569,7 @@ export class Kit<Cells extends CellsShape = {}> {
   }
 
   /** Whether a value is a `Kit` made here. */
-  static readonly is = (input: unknown): input is Kit => P.isReadonlyObject(input) && #kit in input
+  static readonly is = (input: unknown): input is Kit => P.isReadonlyObject(input) && #entryProblems in input
 
   /** The floor. A missing data type, a cell of the wrong value, or an offer outside the policy is a compile error. */
   static readonly byDataType = (entries: DataTypeEntries): Kit =>

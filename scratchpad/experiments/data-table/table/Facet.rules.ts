@@ -176,7 +176,7 @@ export const facetValues: {
       const sortableType = sortable(operandType(type), options.locale)
       const own = O.isSome(sortableType)
         ? sortableType.value
-        : { is: (_: unknown) => false, order: Order.make<unknown>(() => 0), equals: () => false }
+        : { is: () => false, order: Order.make<unknown>(() => 0), equals: () => false }
       const blankOf = isBlankFor(own.is)
       const found = A.flatMap(rows, (row) =>
         O.match(reader.value(row), {
@@ -267,7 +267,7 @@ export const facetBounds: {
         })
         const searched = matchesSearch(wordsOf(query.search, options.locale), options.search, options.locale)
         const keep = O.match(scope, {
-          onNone: () => Result.succeed((_: Row): boolean => true),
+          onNone: () => Result.succeed<P.Predicate<Row>>(() => true),
           onSome: (filter) => compileFilter(filter, metadata, options.locale)
         })
         return Result.map(keep, (test) => {

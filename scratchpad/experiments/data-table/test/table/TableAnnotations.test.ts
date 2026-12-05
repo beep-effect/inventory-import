@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { Internals } from "@alchemy.run/domain/Model"
@@ -69,7 +70,7 @@ const materialize: {
 const shape = ({ keep, opening, columns }: TableDefinition) => ({
   keep,
   opening,
-  columns: A.map(columns, ({ label: _, ...settings }) => settings)
+  columns: A.map(columns, Struct.omit(["label"]))
 })
 
 const resolved = <Row>(table: DefinedTable<Row>) =>

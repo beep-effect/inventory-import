@@ -246,7 +246,9 @@ const readingOf =
  * @category models
  */
 export class Metadata<Row> {
-  readonly #metadata = "Metadata"
+  #metadata() {
+    // Its presence identifies instances in the static guard.
+  }
   readonly objectType: ObjectType
   readonly properties: R.ReadonlyRecord<string, PropertyReader<Row, unknown>>
   /** The same properties in the object type's order, read with their values as `unknown`. */

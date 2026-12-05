@@ -47,7 +47,9 @@ const noFields = NoCellFields.ast
  * @category models
  */
 export class NamedCell<A> {
-  readonly #namedCell = "NamedCell"
+  #namedCell() {
+    // Its presence identifies instances in the static guard.
+  }
   /** The schema of the value the cell draws, on its decoded side: the kit classifies it to the property type it fits. */
   readonly schema: S.Codec<A, unknown>
   /** The schema's own guard, built once: a value that is no `A` never reaches the cell. */

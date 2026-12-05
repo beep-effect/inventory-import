@@ -16,6 +16,7 @@ import * as Struct from "effect/Struct"
 import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { $I } from "../internal/identity.ts"
 import type { ColumnName } from "./Metadata.ts"
+import type {} from "./SchemaAnnotations.d.ts"
 import type { TableKeep } from "./TableAddress.ts"
 import { ColumnDefinition, TableDefinition, TableOpening } from "./TableDefinition.ts"
 
@@ -23,21 +24,6 @@ import { ColumnDefinition, TableDefinition, TableOpening } from "./TableDefiniti
 export interface TableAnnotationOf<Row> {
   readonly columns: A.NonEmptyReadonlyArray<ColumnName<Row>>
   readonly opening: TableOpening
-}
-
-declare module "effect/Schema" {
-  namespace Annotations {
-    interface Key<T> {
-      readonly dataTableColumn?: ColumnAnnotation | undefined
-      readonly dataTable?: never
-    }
-    interface Bottom<T, TypeParameters extends ReadonlyArray<Constraint>> {
-      readonly dataTable?:
-        | { readonly columns: A.NonEmptyReadonlyArray<string>; readonly opening: TableOpening }
-        | undefined
-      readonly dataTableColumn?: never
-    }
-  }
 }
 
 /**
