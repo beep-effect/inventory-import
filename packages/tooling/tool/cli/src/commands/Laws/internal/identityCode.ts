@@ -995,6 +995,44 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     return [Seen.Declared({ declaration, findings })]
   }
 
+  function* importFindings(node: Node): IterableIterator<Seen> {
+    const module = O.getOrElse(O.flatMap(field(node, "source"), textOf), () => "")
+    const specifiers = list(node, "specifiers")
+    if (
+      !isIdentityFileImport(resolvedImport(module)) &&
+      !A.some(specifiers, (specifier) => O.contains(O.flatMap(field(specifier, "imported"), identifierOf), "$I"))
+    )
+      return
+    const own = `${input.package.root}/src/internal/identity`
+    const resolved = Str.startsWith(".")(module) ? normalised(`${folderOf(file)}/${module}`) : module
+    if (Str.replace(/\.ts$/, "")(resolved) !== own)
+      yield Seen.Finding({
+        finding: finding({
+          node,
+          rule: "R1",
+          message: `${module} is not this package's internal/identity.ts: a package names only its own declarations`,
+          instead: composerImportLine,
+          replace: O.none(),
+          mechanical: false
+        })
+      })
+
+    for (const specifier of specifiers) {
+      const local = O.flatMap(field(specifier, "local"), identifierOf)
+      const imported = O.flatMap(field(specifier, "imported"), identifierOf)
+      if (specifier.type !== "ImportSpecifier" || !O.contains(imported, "$I") || !O.contains(local, "$I"))
+        yield Seen.Finding({
+          finding: finding({
+            node: specifier,
+            rule: "R1",
+            message: "the composer is imported as { $I }, under its one name",
+            replace: O.some({ node, with: composerImportLine }),
+            mechanical: true
+          })
+        })
+    }
+  }
+
   /** R2 and R1 on one node, wherever it stands; and the names given. */
   function* generalSeen(at: { readonly node: Node; readonly parent: O.Option<Node> }): IterableIterator<Seen> {
     const { node, parent } = at
@@ -1220,45 +1258,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         })
       })
 
-    // R1 and R2 on imports: no other package's identity, no alias of $I.
-    if (node.type === "ImportDeclaration") {
-      const module = O.getOrElse(O.flatMap(field(node, "source"), textOf), () => "")
-      if (
-        isIdentityFileImport(resolvedImport(module)) ||
-        A.some(list(node, "specifiers"), (specifier) =>
-          O.contains(O.flatMap(field(specifier, "imported"), identifierOf), "$I")
-        )
-      ) {
-        const own = `${input.package.root}/src/internal/identity`
-        const resolved = Str.startsWith(".")(module) ? normalised(`${folderOf(file)}/${module}`) : module
-        if (Str.replace(/\.ts$/, "")(resolved) !== own)
-          yield Seen.Finding({
-            finding: finding({
-              node,
-              rule: "R1",
-              message: `${module} is not this package's internal/identity.ts: a package names only its own declarations`,
-              instead: composerImportLine,
-              replace: O.none(),
-              mechanical: false
-            })
-          })
-
-        for (const specifier of list(node, "specifiers")) {
-          const local = O.flatMap(field(specifier, "local"), identifierOf)
-          const imported = O.flatMap(field(specifier, "imported"), identifierOf)
-          if (specifier.type !== "ImportSpecifier" || !O.contains(imported, "$I") || !O.contains(local, "$I"))
-            yield Seen.Finding({
-              finding: finding({
-                node: specifier,
-                rule: "R1",
-                message: "the composer is imported as { $I }, under its one name",
-                replace: O.some({ node, with: composerImportLine }),
-                mechanical: true
-              })
-            })
-        }
-      }
-    }
+    if (node.type === "ImportDeclaration") yield* importFindings(node)
     // A hand-written identifier, wherever it is written: the declarations' own records are taken off later.
     if (
       node.type === "CallExpression" &&

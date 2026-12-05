@@ -36,7 +36,7 @@ import {
 } from "@beep/agent-record-model/ReplayCandidate"
 
 import type { IngestBindings } from "./bucket.ts"
-import { authorizeCredential } from "./bucket.ts"
+import { authorizeCredential, listKeys } from "./bucket.ts"
 
 const journal = "erase/current"
 const failed = () => HttpApiError.InternalServerError.make({})
@@ -120,17 +120,7 @@ export const eraseHandlers = (env: IngestBindings) => {
   const listAll = Effect.fn("erase.listAll")(function* (
     prefix: string
   ): Effect.fn.Return<ReadonlyArray<string>, HttpApiError.InternalServerError> {
-    return yield* Stream.paginate(O.none<string>(), (cursor) =>
-      Effect.tryPromise({
-        try: () => bucket.list({ prefix, ...(O.isSome(cursor) ? { cursor: cursor.value } : {}) }),
-        catch: failed
-      }).pipe(
-        Effect.map((page) => [
-          A.map(page.objects, (object) => object.key),
-          page.truncated ? O.some(O.some(page.cursor)) : O.none()
-        ])
-      )
-    ).pipe(Stream.runCollect)
+    return yield* listKeys({ bucket, prefix })
   })
   /** Delete the loop's candidates of an erased session, or cut from a deleted segment; the list is kept to resume. */
   const eraseCandidates = Effect.fn("erase.candidates")(function* (

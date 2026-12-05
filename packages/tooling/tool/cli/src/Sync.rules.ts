@@ -30,6 +30,26 @@ const quotedEnd: {
   return i + 1
 })
 
+/** Rewrite tokens outside quoted strings while consuming each string, including escapes, in one step. */
+const rewriteOutsideStrings = ({
+  text,
+  token
+}: {
+  readonly text: string
+  readonly token: (char: string, start: number) => readonly [string, number]
+}): string =>
+  Iterable.reduce(
+    Iterable.unfold(0, (start) => {
+      const char = text[start]
+      if (char === undefined) return O.none()
+      if (char !== '"') return O.some(token(char, start))
+      const end = quotedEnd(text, start, text.length)
+      return O.some([Str.slice(start, end)(text), end] as const)
+    }),
+    "",
+    Str.concat
+  )
+
 /**
  * JSON-with-comments text with every comment turned into spaces, so an offset into the result is the same offset
  * into the file, and a key in a comment is never mistaken for the file's own.
@@ -37,30 +57,23 @@ const quotedEnd: {
  * @category rules
  */
 export const blankComments = (text: string): string =>
-  Iterable.reduce(
-    Iterable.unfold(0, (start) => {
-      const c = text[start]
-      if (c === undefined) return O.none()
-      if (c === '"') {
-        const end = quotedEnd(text, start, text.length)
-        return O.some([Str.slice(start, end)(text), end] as const)
-      }
+  rewriteOutsideStrings({
+    text,
+    token: (c, start) => {
       if (c === "/" && text[start + 1] === "/") {
         let end = start + 2
         while (end < text.length && text[end] !== "\n") end += 1
-        return O.some([Str.repeat(end - start)(" "), end] as const)
+        return [Str.repeat(end - start)(" "), end]
       }
       if (c === "/" && text[start + 1] === "*") {
         let close = start + 2
         while (close + 1 < text.length && !(text[close] === "*" && text[close + 1] === "/")) close += 1
         const end = Math.min(text.length, close + 2)
-        return O.some([Str.replace(/[^\n]/g, " ")(Str.slice(start, end)(text)), end] as const)
+        return [Str.replace(/[^\n]/g, " ")(Str.slice(start, end)(text)), end]
       }
-      return O.some([c, start + 1] as const)
-    }),
-    "",
-    Str.concat
-  )
+      return [c, start + 1]
+    }
+  })
 
 /** White space between JSON tokens. */
 const isJsonSpace = (c: string | undefined): boolean => c === " " || c === "\t" || c === "\n" || c === "\r"
@@ -73,24 +86,17 @@ const isJsonSpace = (c: string | undefined): boolean => c === " " || c === "\t" 
  * @category rules
  */
 export const dropTrailingCommas = (text: string): string =>
-  Iterable.reduce(
-    Iterable.unfold(0, (start) => {
-      const c = text[start]
-      if (c === undefined) return O.none()
-      if (c === '"') {
-        const end = quotedEnd(text, start, text.length)
-        return O.some([Str.slice(start, end)(text), end] as const)
-      }
+  rewriteOutsideStrings({
+    text,
+    token: (c, start) => {
       if (c === ",") {
         let next = start + 1
         while (next < text.length && isJsonSpace(text[next])) next += 1
-        if (text[next] === "}" || text[next] === "]") return O.some(["", start + 1] as const)
+        if (text[next] === "}" || text[next] === "]") return ["", start + 1]
       }
-      return O.some([c, start + 1] as const)
-    }),
-    "",
-    Str.concat
-  )
+      return [c, start + 1]
+    }
+  })
 
 /** A string found in a file: what it says and where its characters are, the quotes left out. */
 class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(

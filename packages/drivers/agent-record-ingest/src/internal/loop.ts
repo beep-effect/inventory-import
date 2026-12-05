@@ -6,12 +6,10 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
-import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -29,7 +27,7 @@ import {
 } from "@beep/agent-record-model/ReplayCandidate"
 
 import type { IngestBindings } from "./bucket.ts"
-import { authorizeCredential } from "./bucket.ts"
+import { authorizeCredential, listKeys } from "./bucket.ts"
 
 const failed = () => HttpApiError.InternalServerError.make({})
 const CandidateJson = S.fromJsonString(ReplayCandidate)
@@ -66,17 +64,7 @@ export const loopHandlers = (env: IngestBindings) => {
   const listAll = Effect.fn("loop.listAll")(function* (
     prefix: string
   ): Effect.fn.Return<ReadonlyArray<string>, HttpApiError.InternalServerError> {
-    return yield* Stream.paginate(O.none<string>(), (cursor) =>
-      Effect.tryPromise({
-        try: () => bucket.list({ prefix, ...(O.isSome(cursor) ? { cursor: cursor.value } : {}) }),
-        catch: failed
-      }).pipe(
-        Effect.map((page) => [
-          A.map(page.objects, (object) => object.key),
-          page.truncated ? O.some(O.some(page.cursor)) : O.none()
-        ])
-      )
-    ).pipe(Stream.runCollect)
+    return yield* listKeys({ bucket, prefix })
   })
   return HttpApiBuilder.group(IngestApi, "loop", (handlers) =>
     handlers

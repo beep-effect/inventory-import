@@ -26,3 +26,8 @@ The [trait](../../.agents/traits/derive-traversal-results.md) asks what a traver
 - A HashMap's iteration order and equality can differ from a native map. Check the winner and its position separately when overwrites and ties affect output. An array of keys or a stored first position can preserve the contract.
 - A typed array, byte offset and public record prototype can be observable. Use `Bytes.concat` when the contract requires bulk byte copies. The [OpenAPI decision](../../explorations/traits/decisions/2026-12-05-openapi-component-keys.md) explicitly chooses own data properties for reserved names.
 - Use domain-specific modules when the problem has their semantics. An RFC 6901 pointer, JSON Patch operation, stored stream pull, text edit, graph edge and trie prefix each imply a different operation. The reviewers documented where those representations fit and where a simpler collection operation met the contract.
+
+## Reviewing a migration
+
+- When two traversals share the same cursor and termination rule, keep that logic in one place. The erase and replay handlers both follow R2 listing cursors, including across empty pages. The JSONC comment and trailing-comma passes both copy quoted strings verbatim, but each owns how far to advance over other tokens.
+- Compare a visitor's branches and nesting with the base when moving it to a generator. In the identity law, import declarations have their own ordered stream of findings. Destructured bindings yield their name, node and property together so the caller can index them in encounter order. Both changes arose from the [hosted Fallow review](https://github.com/beep-effect/inventory-import/pull/1204#issuecomment-7433190904).
