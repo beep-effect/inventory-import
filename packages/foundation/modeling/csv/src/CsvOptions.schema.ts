@@ -9,7 +9,7 @@
 import type * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
@@ -470,7 +470,7 @@ export const applyTrim: {
 } = dual(3, (rule: CsvTrimRule, cell: string, quoted: boolean): string =>
   CsvTrimRule.is.None(rule) || (quoted && CsvTrimRule.is.Unquoted(rule))
     ? cell
-    : Result.getOrElse(CsvText.decodeResult(cell), () => cell)
+    : Result.match(CsvText.decodeResult(cell), { onFailure: () => cell, onSuccess: identity })
 )
 
 const count: {
