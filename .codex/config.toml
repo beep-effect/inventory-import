@@ -184,6 +184,10 @@ name = "sparql-expert"
 enabled = true
 
 [[skills.config]]
+name = "stack-evidence"
+enabled = true
+
+[[skills.config]]
 name = "teach"
 enabled = true
 

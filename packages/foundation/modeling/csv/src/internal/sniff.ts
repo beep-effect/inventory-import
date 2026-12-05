@@ -10,6 +10,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -76,7 +77,7 @@ export const sniffDelimiter = (input: {
         previous: width,
         delta: delta + Math.abs(width - previous)
       }))
-      const average = A.reduce(widths, 0, (sum, width) => sum + width) / widths.length
+      const average = Num.sumAll(widths) / widths.length
       if (average <= 1.99) return best
       const better = O.match(best, {
         onNone: () => true,

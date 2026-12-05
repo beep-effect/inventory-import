@@ -97,6 +97,27 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
   "apps/inventory/vite.config.ts": "Vite's plugin hooks, which it calls and awaits",
   "apps/inventory/src/server/worker.main.ts": "the Worker's exported fetch, which Cloudflare calls and awaits",
   "apps/inventory/src/web/web.main.tsx": "the browser's root, which starts the app",
+  "apps/model/src/internal/rehearsalEntrypoints.ts":
+    "the rehearsal's Durable Object methods, which Cloudflare calls over RPC and awaits",
+  "apps/model/src/internal/rehearsalWorkflow.ts": "the rehearsal Workflow's run, which Cloudflare calls and awaits",
+  "apps/model/test/fixtures/RehearsalSourceWorker.ts":
+    "the slow test's stand-in source Worker, whose methods Cloudflare calls and awaits",
+  "apps/model/test/fixtures/RehearsalStorageWorker.ts":
+    "the slow test's stand-in storage Worker, whose methods Cloudflare calls and awaits",
+  "packages/tooling/tool/app-map/test/Har.slow.test.ts":
+    "the test's Playwright route handler, which Playwright calls and awaits",
+  "packages/tooling/tool/app-map/test/RecordedStreams.slow.test.ts":
+    "the test's Playwright route handler, which Playwright calls and awaits",
+  "packages/tooling/tool/app-map/test/RecordedWrite.slow.test.ts":
+    "the test's Playwright route handler, which Playwright calls and awaits",
+  "packages/tooling/tool/app-map/test/SessionHandoff.slow.test.ts":
+    "the test's Playwright route handler, which Playwright calls and awaits",
+  "packages/tooling/tool/app-map/test/Streaming.slow.test.ts":
+    "the test's Playwright route handler, which Playwright calls and awaits",
+  "packages/tooling/tool/app-map/test/WorkerGuard.slow.test.ts":
+    "the test's Playwright route handler, which Playwright calls and awaits",
+  "packages/tooling/tool/app-map/test/fixtures/WarmChrome.fixture.ts":
+    "the slow project's global setup, which Vitest calls and awaits",
   "packages/catalog/web/test/support/webLocks.adapter.ts":
     "the test's Web Locks stand-in, whose request and query the app's Web Locks edge calls and awaits",
   "packages/client/src/Locks.browser.ts":

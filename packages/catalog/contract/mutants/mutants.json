@@ -441,8 +441,8 @@
       "kind": "Check",
       "file": "src/Staging/Upload.payload.ts",
       "anchors": ["export const piecesCarry = "],
-      "old": "start.chunkCount <= start.rowCount && ",
-      "new": "",
+      "old": "maximum: start.rowCount",
+      "new": "maximum: Number.POSITIVE_INFINITY",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [

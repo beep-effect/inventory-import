@@ -352,13 +352,10 @@ const registryAddress = /^https:\/\/pkg\.alchemy\.run\/((?:@[^/]+\/)?[^/]+)\/-\/
 export const RegistryAddress = S.String.pipe(
   S.decodeTo(S.toType(RegistryFile), {
     decode: SchemaGetter.transformEffect((spec: string) =>
-      Effect.mapError(
-        Effect.fromOption(
-          O.flatMap(Str.match(registryAddress)(spec), (found) =>
-            O.map(O.all({ package: A.get(found, 1), sha256: A.get(found, 2) }), RegistryFile.make)
-          )
-        ),
-        () => new SchemaIssue.InvalidValue({ message: "no address of pkg.alchemy.run" }, O.some(spec))
+      Str.match(registryAddress)(spec).pipe(
+        O.flatMap((found) => O.map(O.all({ package: A.get(found, 1), sha256: A.get(found, 2) }), RegistryFile.make)),
+        Effect.fromOption,
+        Effect.mapError(() => new SchemaIssue.InvalidValue({ message: "no address of pkg.alchemy.run" }, O.some(spec)))
       )
     ),
     encode: SchemaGetter.transform(

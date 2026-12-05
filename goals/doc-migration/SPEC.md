@@ -30,7 +30,8 @@ The vendored kit's files; a change to what any code does, beyond a rename or an 
 
 ## Acceptance
 
-- [ ] Every ledger of the documentation laws is empty and removed, and `bun run check` passes without them.
+- [ ] Every ledger of the documentation laws is empty and removed, and `bun run check` passes without them. The
+      `ts check` allowance stays ([decision](../../explorations/documentation/decisions/2026-12-05-the-ts-check-allowance-stays-outside-the-ledger-box.md)).
 - [ ] `rg '@(param|returns|typeParam|example|since|stability)\b'` over our own source finds nothing.
 - [ ] `bun run beep docs model` reports no export without a category and no dual without its overload blocks.
 - [ ] `bun run test` runs every example.

@@ -21,7 +21,11 @@ const write = Flag.Boolean("write").pipe(Flag.withDescription("Apply the source 
 const fix = (kind: DocFixInput["kind"]) => (description: string) =>
   Command.make(kind, { package: one, write }, (flags) =>
     fixDocRecords({ kind, asked: flags.package, write: flags.write }).pipe(
-      (fix) => Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(fix, extractor)),
+      (fix) =>
+        DocExtractorLive.pipe(
+          Layer.build,
+          Effect.flatMap((extractor) => Effect.provideContext(fix, extractor))
+        ),
       Effect.flatMap(emit(identity))
     )
   ).pipe(

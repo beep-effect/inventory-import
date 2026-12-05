@@ -1,6 +1,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual, pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -614,7 +615,7 @@ export function getPlainFilterValue(filter: ColumnFilterItem): unknown {
   }
 
   if (variant === "date") {
-    const timestamp = (item: unknown) => O.getOrUndefined(O.map(parseFilterInstant(item), DateTime.toEpochMillis))
+    const timestamp = (item: unknown) => parseFilterInstant(item).pipe(O.map(DateTime.toEpochMillis), O.getOrUndefined)
     return A.isArray(value) ? A.map(value, timestamp) : timestamp(value)
   }
 
@@ -755,10 +756,13 @@ export function parseFilterInstant(value: unknown): O.Option<DateTime.Utc> {
     )
   }
 
-  const numeric = Number(text)
-  return Number.isNaN(numeric)
-    ? readBrowserDateText(text)
-    : S.decodeOption(S.DateTimeUtcFromMillis)(Math.trunc(numeric))
+  return Num.parse(text).pipe(
+    O.filter((number) => !Number.isNaN(number)),
+    O.match({
+      onNone: () => readBrowserDateText(text),
+      onSome: (number) => S.decodeOption(S.DateTimeUtcFromMillis)(Math.trunc(number))
+    })
+  )
 }
 
 /**
@@ -767,7 +771,7 @@ export function parseFilterInstant(value: unknown): O.Option<DateTime.Utc> {
  * @category converting
  */
 export function parseFilterDate(value: unknown): Date | undefined {
-  return O.getOrUndefined(O.map(parseFilterInstant(value), DateTime.toDateUtc))
+  return parseFilterInstant(value).pipe(O.map(DateTime.toDateUtc), O.getOrUndefined)
 }
 
 /**
@@ -857,10 +861,16 @@ export const getRangeFilterBounds: {
     values: [string, string],
     { bounds: [min, max] = UNBOUNDED_RANGE }: RangeFilterOptions
   ): [number | undefined, number | undefined] => {
-    const [start, end] = A.map(values, (value) => {
-      const number = Number(value)
-      return Str.isEmpty(Str.trim(value)) || Number.isNaN(number) ? undefined : Math.min(Math.max(number, min), max)
-    })
+    const [start, end] = A.map(values, (value) =>
+      Num.parse(value).pipe(
+        O.filter((number) => !Number.isNaN(number)),
+        O.map((number) => {
+          const lowerBounded = Math.max(number, min)
+          return Math.min(lowerBounded, max)
+        }),
+        O.getOrUndefined
+      )
+    )
 
     return start !== undefined && end !== undefined && start > end ? [end, start] : [start, end]
   }
@@ -1140,7 +1150,12 @@ const normalizeFilterValues: {
 
   const [start = "", end = ""] = A.map(values, (value) => {
     const trimmed = Str.trim(value)
-    return Str.isEmpty(trimmed) || Number.isNaN(Number(trimmed)) ? "" : trimmed
+    return Num.parse(trimmed).pipe(
+      O.filter((number) => !Number.isNaN(number)),
+      O.isSome
+    )
+      ? trimmed
+      : ""
   })
 
   return Str.isNonEmpty(start) && Str.isNonEmpty(end) && Number(start) > Number(end) ? [end, start] : [start, end]

@@ -37,7 +37,10 @@ describe("the vocabulary lookup", () => {
       const run = <T extends typeof local | typeof first>(entries: ReadonlyArray<T>) =>
         inTree(
           {},
-          Effect.flatMap(Layer.build(runner), (context) => Effect.provideContext(resolveDefinitions(entries), context))
+          runner.pipe(
+            Layer.build,
+            Effect.flatMap((context) => Effect.provideContext(resolveDefinitions(entries), context))
+          )
         )
       const localResult = yield* run([local])
       expect(localResult).toEqual([{ ...local, description: "Work." }])
@@ -66,8 +69,9 @@ describe("the vocabulary lookup", () => {
         )
         const result = yield* inTree(
           {},
-          Effect.flatMap(Layer.build(runner), (context) =>
-            Effect.result(Effect.provideContext(resolveDefinitions([first]), context))
+          runner.pipe(
+            Layer.build,
+            Effect.flatMap((context) => resolveDefinitions([first]).pipe(Effect.provideContext(context), Effect.result))
           )
         )
         expect(Result.isFailure(result) && result.failure.message).toContain(message)

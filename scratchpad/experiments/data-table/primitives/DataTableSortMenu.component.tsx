@@ -155,13 +155,7 @@ export const DataTableSortMenu = ({
   // Worked out in each draw: the columns not sorting the rows yet, as today's list offers them.
   const columns = A.filter(sortable, (column) => !A.some(sorting, (sort) => sort.id === column.id))
   const labelOf = (sortId: string) =>
-    O.getOrElse(
-      O.map(
-        A.findFirst(sortable, (column) => column.id === sortId),
-        (column) => column.label
-      ),
-      () => sortId
-    )
+    A.findFirst(sortable, column => column.id === sortId).pipe(O.map(column => column.label), O.getOrElse(() => sortId))
 
   function onSortAdd() {
     const firstColumn = O.getOrUndefined(A.head(columns))
@@ -182,10 +176,7 @@ export const DataTableSortMenu = ({
     const left = A.filter(sorting, (item) => item.id !== sortId)
     // The next key's Remove (the one before when the last went), else "Add sort".
     const after = A.findFirstIndex(sorting, (item) => item.id === sortId)
-    const next = O.orElse(
-      O.flatMap(after, (at) => A.get(left, at)),
-      () => A.last(left)
-    )
+    const next = after.pipe(O.flatMap(at => A.get(left, at)), O.orElse(() => A.last(left)))
     onSortingChange(left)
     focusAfterDraw(
       content(),

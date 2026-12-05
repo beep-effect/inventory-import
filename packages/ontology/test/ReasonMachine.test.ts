@@ -21,6 +21,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
@@ -216,7 +217,7 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
         ),
       readDirectory: (directory) =>
         Ref.update(state.operations, A.append(Operation.cases.Directory.make({ path: directory }))).pipe(
-          Effect.andThen(Effect.zip(Ref.get(state.unreadable), Ref.get(state.vendorThere))),
+          Effect.andThen(state.unreadable.pipe(Ref.get, Effect.zip(Ref.get(state.vendorThere)))),
           Effect.flatMap(([refused, there]) =>
             A.contains(refused, directory)
               ? Effect.fail(unreadableFolder)
@@ -227,7 +228,7 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
         ),
       readFile: (path) =>
         Ref.update(state.operations, A.append(Operation.cases.Read.make({ path }))).pipe(
-          Effect.andThen(Effect.zip(Ref.get(state.jarPublished), Ref.get(state.unreadable))),
+          Effect.andThen(state.jarPublished.pipe(Ref.get, Effect.zip(Ref.get(state.unreadable)))),
           Effect.flatMap(([published, refused]) =>
             A.contains(refused, path)
               ? Effect.fail(unreadableFile)
@@ -241,7 +242,7 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
           Effect.flatMap((released) =>
             Ref.update(state.operations, A.append(Operation.cases.Report.make({ path, released })))
           ),
-          Effect.andThen(Effect.zip(Ref.get(state.unreadable), Ref.get(state.reportThere))),
+          Effect.andThen(state.unreadable.pipe(Ref.get, Effect.zip(Ref.get(state.reportThere)))),
           Effect.flatMap(([refused, there]) =>
             A.contains(refused, path)
               ? Effect.fail(unreadableFile)
@@ -263,7 +264,7 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
         Ref.update(state.operations, A.append(Operation.cases.Document.make({ path, text: document }))),
       writeFile: (path, contents) =>
         Ref.update(state.operations, A.append(Operation.cases.Write.make({ path, bytes: contents }))).pipe(
-          Effect.andThen(Effect.zip(Ref.get(state.cacheReady), Ref.get(state.failWrite))),
+          Effect.andThen(state.cacheReady.pipe(Ref.get, Effect.zip(Ref.get(state.failWrite)))),
           Effect.flatMap(([ready, fail]) =>
             ready && !fail && path === stagedJar ? Effect.void : Effect.fail(badWrite)
           )
@@ -334,7 +335,7 @@ const fakeSpawner = Layer.effect(ChildProcessSpawner.ChildProcessSpawner)(
           getOutputFd: () => Stream.empty,
           unref: Effect.succeed(Effect.void)
         })
-        yield* Effect.addFinalizer(() => Ref.update(state.released, (count) => count + 1))
+        yield* Effect.addFinalizer(() => Ref.update(state.released, Num.increment))
         yield* Deferred.succeed(state.started, undefined)
         return handle
       })

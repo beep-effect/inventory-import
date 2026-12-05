@@ -222,6 +222,25 @@ whether at the same merge was not read).
 - `@inventory/app#check` keeps the CLI's `transit`, as above.
 - No law, test or check was removed. The laws that compare with main stay uncached; none was touched.
 
+## The whole push, in CI
+
+On December 5 a hosted run took the hook's whole graph, every step CI and the preview run, laws and the document
+chain included, on two pushes, each at its own main: push A is main one with one edit in a package, push B main two,
+which differs from main one by a merge touching only the CLI (`package.json`, `turbo.json` and one law's source). For
+every turbo step it recorded the task hashes of both pushes and compared them by task.
+
+| Main one | Cacheable tasks | Same hash on both pushes |
+| --- | ---: | ---: |
+| `a5d62123b`, before this goal's changes | 599 | **0** |
+| `742e49ecc`, with them | 385 | **198** (51.4%) |
+
+The count fell from 599 to 385 because the document chain now runs a package's document laws in one task (step 8).
+Every step's task list was recorded on both sides, each task with its hash. The job is red because one real run
+beside the comparison, of the documentation step, failed in `doc-ledgers:check` on that day's main; the compared
+hashes come from the recorded task lists, not from that run.
+[Hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47528598050); both comparisons, the plans and
+the hashes are kept with the run's artifacts.
+
 ## Not shown
 
 - No check, test or type check ran on the workstation: the baseline was being measured. The new test case and the

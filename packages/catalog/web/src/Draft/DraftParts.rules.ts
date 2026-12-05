@@ -61,7 +61,8 @@ export const withParts: {
    *
    * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
    *
-   * partsOf(withParts(decision, (part) => part === "accept:uom")) // => ["accept:uom"]
+   * const kept = withParts(decision, (part) => part === "accept:uom")
+   * partsOf(kept) // => ["accept:uom"]
    * ```
    */
   (change: O.Option<RowDecision>, stays: (part: string) => boolean): O.Option<RowDecision>
@@ -171,7 +172,11 @@ export const dateOf: {
 )
 
 /** The revision of each part of a decision. */
-const datesIn = (side: Side): ReadonlyArray<number> => A.map(partsOf(side.decision), (part) => dateOf(side, part))
+const datesIn = (side: Side): ReadonlyArray<number> =>
+  side.decision.pipe(
+    partsOf,
+    A.map((part) => dateOf(side, part))
+  )
 
 /**
  * The earliest revision a decision rests on: that of the earliest of its parts; of the decision, where it has none.

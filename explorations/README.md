@@ -135,6 +135,10 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   so the history can be queried, fed to a knowledge base and read by a later change ontology. Opened on 2026-12-04;
   a census of `main`, two divergent runs and four decisions, answered.
 
+- [ci-sharding](ci-sharding/README.md): whether and how the CI check is cut into shards as beep-effect's is, so a
+  run answers sooner without waiting longer for a runner. One report and nine decisions. Graduated to the goal
+  `ci-plan` (2026-12-05), started.
+
 - [check-selection](check-selection/README.md): how a change comes to run only the checks it can fail, locally and
   in CI. beep-effect's system read, this repository's runs measured, and fifteen decisions: a change is proved once
   by its merge group, a run starts with one job that plans the rest, a law runs when the change touches what it

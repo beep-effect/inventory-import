@@ -14,6 +14,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type { BadArgument, PlatformError } from "effect/PlatformError"
@@ -181,10 +182,7 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
     const pid = 100
     const own = O.getOrThrow(procStatOf(statLine({ pid, name: "bun", ppid: 1 })))
     const held = procMemoryOf(statusText({ pid, name: "bun", ppid: 1, memory: { anon: 1, resident: 2, peak: 3 } }))
-    const stats: ProcessTableShape["stats"] = Effect.as(
-      Ref.update(listings, (n) => n + 1),
-      A.make(own)
-    )
+    const stats: ProcessTableShape["stats"] = listings.pipe(Ref.update(Num.increment), Effect.as(A.make(own)))
     const stat: ProcessTableShape["stat"] = Effect.fn("ProcessTable.stat")(function* (
       _pid: number
     ): Effect.fn.Return<O.Option<ProcStat>> {
@@ -259,11 +257,20 @@ export const tableOver = (input: {
     const listed = input.listed ?? Ref.makeUnsafe(true)
     const hidden = input.hidden ?? []
     const shown = (rows: ReadonlyArray<FixtureProcess>) => A.filter(rows, (row) => !A.contains(hidden, row.pid))
-    const now = Effect.map(Ref.get(direct), (rows) => statsOf(shown(rows)))
-    const stats: ProcessTableShape["stats"] = Effect.flatMap(Ref.get(listed), (readable) =>
-      readable
-        ? Effect.map(Ref.get(input.processes), (rows) => statsOf(shown(rows)))
-        : Effect.fail(ProcUnreadable.make({ reason: "/proc could not be listed" }))
+    const now = direct.pipe(
+      Ref.get,
+      Effect.map((rows) => statsOf(shown(rows)))
+    )
+    const stats: ProcessTableShape["stats"] = listed.pipe(
+      Ref.get,
+      Effect.flatMap((readable) =>
+        readable
+          ? input.processes.pipe(
+              Ref.get,
+              Effect.map((rows) => statsOf(shown(rows)))
+            )
+          : Effect.fail(ProcUnreadable.make({ reason: "/proc could not be listed" }))
+      )
     )
     const stat: ProcessTableShape["stat"] = Effect.fn("ProcessTable.stat")(function* (
       pid: number
@@ -327,9 +334,9 @@ export const tableOver = (input: {
 export const signalsRecorded = (sent: Ref.Ref<ReadonlyArray<string>>): Layer.Layer<ProcessSignals> =>
   Layer.sync(ProcessSignals, () => {
     const toProcess: ProcessSignalsShape["toProcess"] = (input) =>
-      Effect.as(Ref.update(sent, A.append(`${input.signal} ${input.pid}`)), true)
+      sent.pipe(Ref.update(A.append(`${input.signal} ${input.pid}`)), Effect.as(true))
     const toGroup: ProcessSignalsShape["toGroup"] = (input) =>
-      Effect.as(Ref.update(sent, A.append(`${input.signal} group ${input.group}`)), true)
+      sent.pipe(Ref.update(A.append(`${input.signal} group ${input.group}`)), Effect.as(true))
     return ProcessSignals.of({ toProcess, toGroup })
   })
 
@@ -360,7 +367,7 @@ export const guardSpawner = (input: {
         const released = input.released
         if (P.isNotUndefined(released)) yield* Effect.addFinalizer(() => Ref.update(input.events, A.append(released)))
         const { Exited, Signaled } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
-        const exitCode = Effect.map(Deferred.await(input.exit), ChildProcessSpawner.ExitCode)
+        const exitCode = input.exit.pipe(Deferred.await, Effect.map(ChildProcessSpawner.ExitCode))
         const supervisorExit = O.fromUndefinedOr(input.supervisorExit)
         return ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(900),
@@ -368,7 +375,10 @@ export const guardSpawner = (input: {
           exitStatus: Effect.map(exitCode, (code) =>
             O.match(supervisorExit, { onNone: () => Exited({ code }), onSome: (signal) => Signaled({ signal }) })
           ),
-          isRunning: Effect.map(Deferred.isDone(input.exit), (done) => !done),
+          isRunning: input.exit.pipe(
+            Deferred.isDone,
+            Effect.map((done) => !done)
+          ),
           kill: (options) => Ref.update(input.events, A.append(`kill ${options?.killSignal ?? "SIGTERM"}`)),
           stdin: Sink.drain,
           stdout: Stream.empty,
@@ -381,7 +391,7 @@ export const guardSpawner = (input: {
                 )
               : Sink.drain,
           getOutputFd: (fd) => (fd === 3 ? Stream.make(input.statusLine ?? "").pipe(Stream.encodeText) : Stream.empty),
-          unref: Effect.as(Ref.update(input.events, A.append("unref")), Effect.void)
+          unref: input.events.pipe(Ref.update(A.append("unref")), Effect.as(Effect.void))
         })
       })
     )

@@ -47,13 +47,10 @@ export const forgetAuthenticatorTrust = createAuthMiddleware((ctx) =>
  * @category programs
  */
 export const retiredAuthenticatorTrust = {
-  matcher: (ctx: HookEndpointContext) => {
-    return (
-      ctx.path !== "/sign-out" &&
-      O.exists(O.fromUndefinedOr(ctx.context.responseHeaders), (headers) =>
-        A.some(headers.getSetCookie(), Str.startsWith(trustCookie(ctx).name + "="))
-      )
-    )
-  },
+  matcher: (ctx: HookEndpointContext) =>
+    ctx.path !== "/sign-out" &&
+    O.exists(O.fromUndefinedOr(ctx.context.responseHeaders), (headers) =>
+      A.some(headers.getSetCookie(), Str.startsWith(trustCookie(ctx).name + "="))
+    ),
   handler: createAuthMiddleware((ctx) => withdraw(ctx).pipe(hook))
 }

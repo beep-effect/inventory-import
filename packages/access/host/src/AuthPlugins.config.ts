@@ -21,6 +21,7 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
 import { authenticator } from "./Authenticator.config.ts"
 import { browserHandoff } from "./BrowserHandoff.config.ts"
+import { accountOperators } from "./Operators.config.ts"
 import { stagePasskeys } from "./Passkey.config.ts"
 import { memberUsernames } from "./Username.config.ts"
 import { browserAccounts } from "./internal/browserAccounts.ts"
@@ -34,8 +35,8 @@ import { browserAccounts } from "./internal/browserAccounts.ts"
 export const authPlugins = (input: {
   /** Account recovery on the browser handler of the dedicated PostgreSQL stage. */
   readonly recovery?: AuthPluginDeclaration
-  /** The exact deployment origin for WebAuthn, when this handler serves passkeys. */
-  readonly passkeySite?: URL
+  /** The exact deployment origin for WebAuthn; none when this handler serves no passkeys. */
+  readonly passkeySite: O.Option<URL>
   /** The browser challenge configured for this website. */
   readonly challenge: O.Option<AuthPluginDeclaration>
   /** The private registry for this browser authentication handler. */
@@ -44,14 +45,17 @@ export const authPlugins = (input: {
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
   /** The configured directory declaration for the directory adapter. */
   readonly directory: O.Option<AuthPluginDeclaration>
+  /** Accounts named as operators. None means the stage named nobody. */
+  readonly operators?: ReadonlyArray<string>
 }): ReadonlyArray<AuthPluginDeclaration> => [
   ...O.toArray(input.challenge),
   authenticator,
+  accountOperators({ operators: input.operators ?? [] }),
   ...O.toArray(O.fromUndefinedOr(input.recovery)),
-  ...O.toArray(O.map(O.fromUndefinedOr(input.passkeySite), stagePasskeys)),
-  ...O.toArray(O.map(input.usernames, memberUsernames)),
+  ...input.passkeySite.pipe(O.map(stagePasskeys), O.toArray),
+  ...input.usernames.pipe(O.map(memberUsernames), O.toArray),
   browserAccounts,
   browserHandoff,
-  ...O.toArray(O.map(input.signInCodes, signInCodes)),
+  ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
   ...O.toArray(input.directory)
 ]

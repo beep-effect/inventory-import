@@ -133,7 +133,10 @@ const newestCode = Effect.gen(function* () {
 
 /** The method a browser's cookies mark, decoded as the page decodes it. */
 const markedIn = (cookies: Cookies.Cookies): O.Option<LoginMethod> =>
-  O.flatMap(Cookies.get(cookies, lastLoginMethodCookie), (cookie) => S.decodeUnknownOption(LoginMethod)(cookie.value))
+  cookies.pipe(
+    Cookies.get(lastLoginMethodCookie),
+    O.flatMap((cookie) => S.decodeUnknownOption(LoginMethod)(cookie.value))
+  )
 
 const thirtyDays = Duration.toSeconds(Duration.days(30))
 
@@ -175,10 +178,14 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("the last sign-in me
       })
       expect(signedIn.status).toBe(200)
       assertSome(markedIn(signedIn.set), LoginMethod.Enum.email)
-      const session = yield* Effect.fromOption(Cookies.get(signedIn.set, "inventory.session_token")).pipe(
+      const session = yield* signedIn.set.pipe(
+        Cookies.get("inventory.session_token"),
+        Effect.fromOption,
         Effect.mapError(rejectedAuthCall)
       )
-      const mark = yield* Effect.fromOption(Cookies.get(signedIn.set, lastLoginMethodCookie)).pipe(
+      const mark = yield* signedIn.set.pipe(
+        Cookies.get(lastLoginMethodCookie),
+        Effect.fromOption,
         Effect.mapError(rejectedAuthCall)
       )
       const sessionOptions = session.options
@@ -205,10 +212,14 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("the last sign-in me
         body: { email: approved.email, password: approved.password }
       })
       expect(signedIn.status).toBe(200)
-      const session = yield* Effect.fromOption(Cookies.get(signedIn.set, "__Secure-inventory.session_token")).pipe(
+      const session = yield* signedIn.set.pipe(
+        Cookies.get("__Secure-inventory.session_token"),
+        Effect.fromOption,
         Effect.mapError(rejectedAuthCall)
       )
-      const mark = yield* Effect.fromOption(Cookies.get(signedIn.set, lastLoginMethodCookie)).pipe(
+      const mark = yield* signedIn.set.pipe(
+        Cookies.get(lastLoginMethodCookie),
+        Effect.fromOption,
         Effect.mapError(rejectedAuthCall)
       )
       expect(session.options?.secure).toBe(true)

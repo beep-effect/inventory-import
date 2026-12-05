@@ -101,3 +101,31 @@ before Chrome launched.
 The previous direct Chrome command also rendered a test page with the dedicated profile configuration and a
 throwaway user-data directory while both desktop displays were unavailable. The profile-specific Chrome flags
 select headless mode for this older command.
+
+## GitHub: signed in with GitHub Mobile
+
+With Benjamin's yes, the hidden browser chose GitHub Mobile on "Two-factor authentication". GitHub sent one
+request. Benjamin entered the number shown on the page in the app on his phone, and `github.com/settings/admin`
+("Account settings") loaded as `kriegcloud`. The browser stayed on the private display throughout. Its session
+stays in the dedicated profile.
+
+## GitHub: Confirm access with the password
+
+The two checks after that sign-in were run separately:
+
+1. 13:22 UTC, about an hour after the sign-in: the inventory-import Webhooks settings and the new-token forms opened
+   directly. GitHub did not ask for confirmation.
+2. 15:27 UTC, more than two hours after the sign-in. The hidden service was started and its windows were checked to
+   be on display :97 before any page opened. The Webhooks settings (`/beep-effect/inventory-import/settings/hooks`)
+   still opened directly. The fine-grained token form (`/settings/personal-access-tokens/new`) returned "Confirm
+   access", "Signed in as @kriegcloud", with Use passkey ("Webauthn isn't supported. Use a different browser or device
+   to use your passkey."), Use GitHub Mobile, Use your authenticator app and Use your password.
+3. "Use your password" showed the `sudo_password` field. The `password` field of `Github krieg.cloud` went in by
+   `OP_CLIP_DISPLAY=:97 op-clip` and one DevTools paste, and "Confirm" was clicked. The value was never read back.
+   No GitHub Mobile request was sent.
+4. GitHub returned the same URL, titled "New Fine-grained Personal Access Token". The form was neither filled nor
+   submitted. No setting was changed and no token was made.
+5. The display's clipboard was cleared at once. The test tabs were closed and the service stopped. Both units were
+   inactive and Xvfb :97 had exited.
+
+This was the password alone: the item holds no one-time code, and GitHub's Confirm access did not ask for one.

@@ -79,7 +79,7 @@ export const DataTableSliderFilter = ({
 
   const [facetedRangeKept, setFacetedRange] = useAtom(facetedRangeOf(id))
   const facetedRangeNow = bounds.pipe(facetedRange, O.getOrUndefined)
-  const facetedRangeShown = O.getOrUndefined(O.getOrElse(facetedRangeKept, () => facetedRange(bounds)))
+  const facetedRangeShown = facetedRangeKept.pipe(O.getOrElse(() => facetedRange(bounds)), O.getOrUndefined)
   const min = facetedRangeShown?.[0] ?? 0
   const max = facetedRangeShown?.[1] ?? 100
   const hasNoValues = facetedRangeNow === undefined
@@ -89,7 +89,7 @@ export const DataTableSliderFilter = ({
     if (open) setFacetedRange(bounds.pipe(facetedRange, O.some))
   }
 
-  const columnFilterValue: RangeValue | undefined = O.getOrUndefined(O.map(value, ([start, end]) => [start, end]))
+  const columnFilterValue: RangeValue | undefined = value.pipe(O.map(([start, end]): RangeValue => [start, end]), O.getOrUndefined)
   const range: RangeValue = columnFilterValue ?? [min, max]
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
   const [{ drafts, showInvalid }, setBounds] = useAtom(boundsDraft(id))

@@ -24,6 +24,7 @@ import { Presence, PropertyType } from "../core/Property/Property.model.ts"
 import { FormatViolation, ValueFormat } from "../core/ValueFormat/index.ts"
 import { $I } from "../internal/identity.ts"
 import { ConditionKind } from "./Condition.ts"
+import { ColumnAccess } from "./Edit.ts"
 import { HeldRepresentation } from "./HeldRepresentation.ts"
 import { FormatParameters } from "./FormatChoice.ts"
 import { FilterInput } from "./Offers.ts"
@@ -303,8 +304,8 @@ export declare namespace ColumnOpening {
 // -----------------------------------------------------------------------------
 
 /**
- * One column of a table's definition: the property it shows, its heading (none: the field's own display name), how it
- * draws its values (by its type when not said), the parameters its Format menu's rules may use, what it takes away
+ * One column of a table's definition: the property it shows, its heading (none: the field's own display name), whether
+ * its value may be changed in its cell (always said: an authority is never a default), how it draws its values (by its type when not said), the parameters its Format menu's rules may use, what it takes away
  * from its type's offers, and how it opens.
  *
  * @category models
@@ -316,6 +317,9 @@ export class ColumnDefinition extends S.Opaque<ColumnDefinition, { readonly bran
       S.annotateKey({ description: "The column's heading; the field's own display name when not said." }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    access: ColumnAccess.pipe(
+      S.annotateKey({ description: "Whether the column's value may be changed in its cell; always said, never assumed." })
     ),
     drawing: ColumnDrawing.pipe(
       S.annotateKey({ description: "How the column draws its values; by its type when not said." }),
@@ -354,6 +358,7 @@ export declare namespace ColumnDefinition {
   export interface Encoded {
     readonly property: PropertyApiName.Encoded
     readonly label?: string
+    readonly access: ColumnAccess.Encoded
     readonly drawing?: ColumnDrawing.Encoded
     readonly parameters?: FormatParameters.Encoded
     readonly without?: OfferRemovals.Encoded
@@ -656,7 +661,9 @@ export const DefinitionProblem = S.TaggedUnion({
   RemovalNotOffered: {
     column,
     offer: S.String.pipe(S.annotateKey({ description: "The offer the column takes away that it was not offered." }))
-  }
+  },
+  DerivedDoesNotEdit: { column },
+  KindDoesNotEdit: { column, dataType }
 }).pipe($I.annotate("DefinitionProblem", { description: "One way a table's definition disagrees with its row." }))
 
 /**
@@ -1027,6 +1034,51 @@ export declare namespace DefinitionProblem {
     }
   }
   /**
+   * A column marked to edit shows a derived property: a value worked out from others never edits.
+   *
+   * @category type-level
+   */
+  export type DerivedDoesNotEdit = Extract<DefinitionProblem, { readonly _tag: "DerivedDoesNotEdit" }>
+  /**
+   * Encoded forms of {@link DerivedDoesNotEdit}.
+   *
+   * @category type-level
+   */
+  export namespace DerivedDoesNotEdit {
+    /**
+     * Encoded form of {@link DerivedDoesNotEdit}.
+     *
+     * @category type-level
+     */
+    export interface Encoded {
+      readonly _tag: "DerivedDoesNotEdit"
+      readonly column: PropertyApiName.Encoded
+    }
+  }
+  /**
+   * A column marked to edit holds a data type the editing policy gives no editor.
+   *
+   * @category type-level
+   */
+  export type KindDoesNotEdit = Extract<DefinitionProblem, { readonly _tag: "KindDoesNotEdit" }>
+  /**
+   * Encoded forms of {@link KindDoesNotEdit}.
+   *
+   * @category type-level
+   */
+  export namespace KindDoesNotEdit {
+    /**
+     * Encoded form of {@link KindDoesNotEdit}.
+     *
+     * @category type-level
+     */
+    export interface Encoded {
+      readonly _tag: "KindDoesNotEdit"
+      readonly column: PropertyApiName.Encoded
+      readonly dataType: PropertyTypeKind.Encoded
+    }
+  }
+  /**
    * Encoded form of {@link DefinitionProblem}.
    *
    * @category type-level
@@ -1048,6 +1100,8 @@ export declare namespace DefinitionProblem {
     | ListedNotFor.Encoded
     | OrderUnsortable.Encoded
     | RemovalNotOffered.Encoded
+    | DerivedDoesNotEdit.Encoded
+    | KindDoesNotEdit.Encoded
 }
 
 /**

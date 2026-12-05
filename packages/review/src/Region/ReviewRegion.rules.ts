@@ -167,11 +167,12 @@ export const tallySpelling: {
   (tally: SpellingTally, spelling: string): SpellingTally
 } = dual(2, (tally: SpellingTally, spelling: string): SpellingTally =>
   HashMap.modifyAt(tally, spelling, (old) =>
-    O.some(
-      O.match(old, {
+    old.pipe(
+      O.match({
         onNone: () => ({ count: 1, first: HashMap.size(tally) }),
         onSome: (entry) => ({ ...entry, count: entry.count + 1 })
-      })
+      }),
+      O.some
     )
   )
 )

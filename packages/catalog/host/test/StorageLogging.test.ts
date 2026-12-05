@@ -44,7 +44,7 @@ describe("storage failure logging", () => {
         withSession: vi.fn(),
         dump: vi.fn()
       }
-      const context = yield* Layer.build(Layer.merge(D1.layer({ db }), logging))
+      const context = yield* D1.layer({ db }).pipe(Layer.merge(logging), Layer.build)
       const exit = yield* Effect.gen(function* () {
         const d1 = yield* D1
         const sql = yield* SqlClient.SqlClient

@@ -513,12 +513,13 @@ Both run in `bun run check`, both report every finding before the check fails, a
 Fix in the code or in the theme (`packages/foundation/ui-system/ui/src/theme.css`). No disable comments, no allow-lists.
 
 ```sh
-bun run lint:shadcn                                                                          # the design-system lint
+bun run --cwd apps/inventory lint:shadcn                                                     # the app's styling lint, from the repo root
+bun run --cwd packages/access/web lint                                                       # both design lints for access screens, from the repo root
 bunx oxlint --disable-nested-config --deny-warnings -c ../../.oxlintrc.shadcn.jsonc src/web/pages   # it, on one folder (from apps/inventory)
 bunx oxlint --quiet src/web/pages                                                            # hand-rolled elements, one folder
 ```
 
-**Design-system lint** (`@shadcn/lint` 0.2.5 in the root `.oxlintrc.shadcn.jsonc`, run by the app, `@inventory/ui`, `@inventory/form` and `@inventory/review`; every rule an error):
+**Design-system lint** (`@shadcn/lint` 0.2.5 in the root `.oxlintrc.shadcn.jsonc`, run by the inventory app, the access and catalog web packages, `@inventory/ui`, `@inventory/form` and `@inventory/review`; every rule an error):
 
 | Rule | What it catches | Fix |
 | --- | --- | --- |
