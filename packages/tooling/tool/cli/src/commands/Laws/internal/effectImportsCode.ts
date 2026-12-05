@@ -454,7 +454,7 @@ export const childOf: {
 /**
  * Every node under one, each with its parent, the node first.
  *
- * @category tree
+ * @category getters
  */
 export const walkTree = walk
 

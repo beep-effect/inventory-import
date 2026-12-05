@@ -308,14 +308,14 @@ export const provenance = Effect.fn("Comments.provenance")(function* (): Effect.
 /**
  * `laws comment-paths`: what `commentPathsSpec` asks, over every code file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const commentPaths = listedLawOf({ spec: commentPathsSpec, only: [] })
 
 /**
  * `laws hazards`: what `hazardsSpec` asks, over every code file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const hazards = listedLawOf({ spec: hazardsSpec, only: [] })
 

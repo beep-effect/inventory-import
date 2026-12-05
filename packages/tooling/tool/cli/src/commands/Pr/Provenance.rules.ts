@@ -325,7 +325,7 @@ const untitled = (session: Session): Session =>
  * refreshed (titles, name, model and entrypoint where this stamp found them; `opened` is never turned back into
  * `pushed`). A line that did not change keeps its place and its time, so a stamp with nothing new changes nothing.
  *
- * @category rules
+ * @category getters
  */
 export const merged: {
   (context: StampContext): (self: O.Option<Footer>) => Footer

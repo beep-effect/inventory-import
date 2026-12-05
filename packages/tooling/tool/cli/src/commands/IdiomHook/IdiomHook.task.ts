@@ -269,7 +269,7 @@ const renderFresh: {
  * Returns the JSON line to print, or none.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const idiomHookOutput: {
   (

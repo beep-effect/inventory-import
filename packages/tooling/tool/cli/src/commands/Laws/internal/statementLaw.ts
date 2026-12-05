@@ -146,7 +146,7 @@ const findingsIn: {
  * refusal and each finding, or that nothing was found. A list git could not give is not an empty list: nothing was
  * checked, and the law says so.
  *
- * @category rules
+ * @category programs
  */
 export const statementLawOf = <Finding, Form>(law: StatementLaw<Finding, Form>) =>
   Effect.fn(law.name)(function* (): Effect.fn.Return<ReadonlyArray<Finding>, RepoError, Repo> {

@@ -742,7 +742,7 @@ const contextMay: {
  * notion of a test, so a test outside the package may not import it either. An `ontology` package may use the
  * foundation, the kernel (where the vocabulary and the records it reads live) and a context's contract package.
  *
- * @category rules
+ * @category predicates
  */
 export const allowed =
   (a: WorkspaceKind) =>
@@ -852,7 +852,7 @@ export const drizzleEntries: ReadonlyArray<string> = [
  * drizzleNamed("better-auth/adapters/drizzle") // => O.some("better-auth/adapters/drizzle")
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const drizzleNamed = (specifier: string): O.Option<string> =>
   O.orElse(

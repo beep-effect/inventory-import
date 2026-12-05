@@ -333,7 +333,7 @@ export const withoutComments =
 /**
  * A name followed by a version in a sentence: "Effect 4.1", "`effect` 4.1.4's source", "Better Auth 1.7.22".
  *
- * @category rules
+ * @category converting
  */
 export const named = (names: ReadonlyArray<string>): RegExp =>
   new RegExp(

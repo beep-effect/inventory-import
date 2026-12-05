@@ -39,7 +39,7 @@ export const diagnosticLines = (text: string): ReadonlyArray<number> =>
  * second, with a service's name, above the service that leaks it. They are one more spelling of "turn a diagnostic
  * off", and no decision allows them in the scratchpad.
  *
- * @category rules
+ * @category constants
  */
 // literal-case: the Effect language service's directive words
 export const leakingComments = ["@effect-leakable-service", "@effect-expect-leaking"] as const

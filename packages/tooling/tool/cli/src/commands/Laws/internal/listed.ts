@@ -388,7 +388,7 @@ export const ownListedFiles: {
  * The code files git would commit that `keep` answers for, from the root, or what git said when it could not list
  * them (`committedFiles`, kept to code).
  *
- * @category rules
+ * @category programs
  */
 export const codeFiles = (
   keep: (file: string) => boolean
@@ -527,6 +527,6 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
 /**
  * Runs `spec`'s law over every code file git would commit, from the repository's root.
  *
- * @category rules
+ * @category programs
  */
 export const listedLaw = (spec: ListedSpec) => listedLawOf({ spec, only: [] })

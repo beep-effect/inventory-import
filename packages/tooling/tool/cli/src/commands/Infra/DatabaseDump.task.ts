@@ -221,7 +221,7 @@ const madeVirtual = (table: ListedTable) => O.exists(table.sql, (sql) => Str.sta
  * // => ["item"]
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const dumpTables = (listed: ReadonlyArray<ListedTable>): ReadonlyArray<string> => {
   const virtual = A.map(A.filter(listed, madeVirtual), (table) => table.name)
@@ -244,7 +244,7 @@ const insertInto = /^INSERT INTO "([^"]+)"/
 /**
  * The tables with a row too long for D1 to load back, each with how many: a restore leaves those rows out.
  *
- * @category rules
+ * @category getters
  */
 export const tooLongToRestore = (dump: string): ReadonlyArray<{ readonly table: string; readonly rows: number }> =>
   pipe(

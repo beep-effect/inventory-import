@@ -443,7 +443,7 @@ class TurboTasks extends S.Class<TurboTasks, { readonly brand: unique symbol }>(
  * waits({ transit: ["^transit", "@beep/repo-cli#patches:installed"], test: ["transit"], prove: [] })(["transit"]) // => true
  * ```
  *
- * @category rules
+ * @category predicates
  */
 export const waits =
   (root: Readonly<Record<string, ReadonlyArray<string>>>) =>

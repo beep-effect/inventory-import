@@ -94,21 +94,21 @@ export const testBodiesSpec: ListedSpec = {
 /**
  * `laws test-asserts`: what `testAssertsSpec` asks, over every test file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const testAsserts = listedLaw(testAssertsSpec)
 
 /**
  * `laws option-identity`: what `optionIdentitySpec` asks, over every code file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const optionIdentity = listedLaw(optionIdentitySpec)
 
 /**
  * `laws literal-aliases`: what `literalAliasesSpec` asks, over every code file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const literalAliases = listedLaw(literalAliasesSpec)
 

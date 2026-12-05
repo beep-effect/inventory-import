@@ -791,7 +791,7 @@ const machined: {
  * on by them or flat (`export * from`), each hand-on counting as a named pick (Benjamin, 2026-11-30:
  * explorations/module-taxonomy, "a hand-on of a web state file counts as a named pick"). One line a statement.
  *
- * @category rules
+ * @category getters
  */
 export const readWhole: {
   (
@@ -980,7 +980,7 @@ interface RootRuntime {
  * could not read is said so.
  *
  * @example holdsIn({ file: "packages/x/web/src/Items.rules.ts", source: "export const limit = 3\n", layer: "web", root: O.none() }) // [Unheld limit]
- * @category rules
+ * @category getters
  */
 export const holdsIn = ({
   file,
@@ -1370,7 +1370,7 @@ export const placesIn = (findings: ReadonlyArray<BlockFilesFinding>): Readonly<R
  * their place when it moved, beside them when it grew, so the new ones are named. A file the ledger does not list
  * keeps its lines. `read` is the files the law read, so a line for a file it did not read is left to `ledgerAgainst`.
  *
- * @category rules
+ * @category combinators
  */
 export const heldToLedger: {
   (at: {

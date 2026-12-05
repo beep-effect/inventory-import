@@ -76,7 +76,7 @@ const extensions = ["ts", "tsx", "mts", "mjs"] as const
 /**
  * Checks every file, or only `only` (paths from the folder the command was started in); `write` repairs code first.
  *
- * @category rules
+ * @category programs
  */
 export const effectImports: {
   (write: boolean): (self: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<EffectImportsFinding>, RepoError, Repo>

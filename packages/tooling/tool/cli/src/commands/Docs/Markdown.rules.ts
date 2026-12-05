@@ -692,7 +692,7 @@ export const tableLines = (text: string): ReadonlyArray<string> =>
  * underlined with `=` or `-`); one inside a block quote or a list item is the quote's or the item's and is not read
  * as the body's.
  *
- * @category rules
+ * @category getters
  */
 export const readBody = (body: Body): ReadBody => {
   const lines = A.map(Str.split(/\r?\n/)(body.text), (text, index) => ({ number: body.first + index, text }))

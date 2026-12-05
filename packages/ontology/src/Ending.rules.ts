@@ -11,6 +11,8 @@ import { makeEnding } from "@beep/cli-help/Ending"
 
 import { GateFailed } from "./Reason.service.ts"
 
+const ending = makeEnding({ alsoSaid: S.is(GateFailed) })
+
 /**
  * The ontology CLI's ending: a gate's failure has printed its own lines.
  *
@@ -27,6 +29,13 @@ import { GateFailed } from "./Reason.service.ts"
  * endingText(cause) // => O.none()
  * ```
  *
- * @category rules
+ * @category formatting
  */
-export const { endingText, sayEnding } = makeEnding({ alsoSaid: S.is(GateFailed) })
+export const endingText = ending.endingText
+
+/**
+ * Print the cause to standard error when the gate has not already reported it.
+ *
+ * @category programs
+ */
+export const sayEnding = ending.sayEnding

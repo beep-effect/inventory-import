@@ -110,7 +110,7 @@ export const readPatches = Effect.fn("Patches.readPatches")(function* (): Effect
  * The file bun reads for a package: its patches one after another, in the order of their names, each with its
  * header. bun and `git apply` both read past the text above a diff.
  *
- * @category rules
+ * @category converting
  */
 export const builtText = (set: PatchSet): string =>
   A.join(

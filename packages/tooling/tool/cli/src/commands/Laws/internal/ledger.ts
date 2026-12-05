@@ -271,7 +271,7 @@ const LedgerReadsJson = S.fromJsonString(LedgerReads)
  * ledgerReadsFile("ledgers/block-files.json") // => "ledgers/block-files.reads.json"
  * ```
  *
- * @category rules
+ * @category converting
  */
 export const ledgerReadsFile = (shard: string): string =>
   `${Str.slice(0, shard.length - ".json".length)(shard)}.reads.json`
@@ -352,7 +352,7 @@ const lawOf = (shard: string): string => O.getOrElse(S.decodeOption(LedgerShard)
  * A base whose marker is no list of rules lets nothing rise.
  *
  * @example readsAgainst({ path: "ledgers/block-files.json", rules: ["internal", "state"], now: O.some('{ "reads": ["internal", "state"] }'), bases: [O.none()] }) // Rises: state
- * @category rules
+ * @category getters
  */
 export const readsAgainst = (input: {
   readonly path: string
@@ -882,7 +882,7 @@ const ledgerPartsAt = Effect.fn("ledger.ledgerPartsAt")(function* (at: {
  * sentence names the first part that is not a ledger (`what` says what one holds) or the first file listed in another
  * package's part.
  *
- * @category rules
+ * @category getters
  */
 export const joinParts =
   <V>(read: { readonly decode: (text: string) => O.Option<Readonly<Record<string, V>>>; readonly what: string }) =>
@@ -1277,7 +1277,7 @@ export const atBase: {
  * (before step 4 a law's whole ledger was one part, in the CLI's folder): none when no part was there, a sentence
  * when a part was not a ledger.
  *
- * @category rules
+ * @category programs
  */
 export const joinedAt = <V>(decode: (text: string) => O.Option<Readonly<Record<string, V>>>) =>
   Effect.fn("ledger.joinedAt")(function* (at: {

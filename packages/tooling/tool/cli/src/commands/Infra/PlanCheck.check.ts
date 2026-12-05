@@ -35,7 +35,7 @@ import { $I } from "../../internal/identity.ts"
  * The stack's name for the app's one database (`Cloudflare.D1.Database("Database", ...)` in
  * `packages/infra/src/Inventory.stack.ts`). The test reads that file, so a rename there fails here.
  *
- * @category rules
+ * @category constants
  */
 export const databaseResource = "Database"
 
@@ -45,7 +45,7 @@ export const databaseResource = "Database"
  * events. The test reads that file, so a rename there fails here. A model's backfill run
  * (`<Model>.DomainBackfillRun`) is a resource of its own, and the guard lets a plan do anything to it.
  *
- * @category rules
+ * @category constants
  */
 export const modelWorkerResource = "ModelWorker"
 

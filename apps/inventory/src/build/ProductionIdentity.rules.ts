@@ -41,7 +41,7 @@ export const markers: ReadonlyArray<string> = [
  * markersIn('headers["x-acting-as"]') // => ["x-acting-as"]
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const markersIn = (text: string): ReadonlyArray<string> =>
   A.filter(markers, (marker) => Str.includes(marker)(text))

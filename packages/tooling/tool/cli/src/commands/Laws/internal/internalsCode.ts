@@ -789,7 +789,7 @@ const fileBreaks = (input: {
 /**
  * Every place in one workspace that breaks a rule, in no order.
  *
- * @category rules
+ * @category getters
  */
 export const judgePackage = (input: {
   readonly pkg: PackageRead

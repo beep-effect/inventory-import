@@ -195,7 +195,7 @@ const readOf = (
  * Every module `source` reads at its top by a name, in the order written; none when the parser could not read it.
  *
  * @example readModuleImports({ file: "a.ts", source: 'import * as DraftState from "./Draft.state.ts"\n' }) // O.some([{ from: "./Draft.state.ts", line: 1, typeOnly: false, read: Whole("DraftState") }])
- * @category rules
+ * @category getters
  */
 export const readModuleImports = (input: {
   readonly file: string
@@ -250,7 +250,7 @@ export interface NamedPackage {
  * resolveModule({ importer: "packages/x/src/a/b.ts", specifier: "../Draft.state.ts", packages: [] }) // => O.some("packages/x/src/Draft.state.ts")
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const resolveModule = (input: {
   readonly importer: string
@@ -281,7 +281,7 @@ export const resolveModule = (input: {
  * The web state file `specifier` opens from `importer`, among `states` (paths from the root): the file as resolved,
  * or with `.ts` or `.tsx` after it.
  *
- * @category rules
+ * @category getters
  */
 export const stateFileOf = (input: {
   readonly importer: string
@@ -304,7 +304,7 @@ export const stateFileOf = (input: {
  * wholeNameOf("packages/x/src/Draft.state.ts") // => "DraftState"
  * ```
  *
- * @category rules
+ * @category converting
  */
 export const wholeNameOf = (stateFile: string): string =>
   `${A.headNonEmpty(Str.split(".")(A.lastNonEmpty(Str.split("/")(stateFile))))}State`
