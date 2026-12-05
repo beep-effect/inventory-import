@@ -2,6 +2,8 @@
  * What another project can take of a law or a standard: its reach. Each law's command in `lawsCommand` carries it as
  * the `LawReach` annotation, each standard as the `reach:` key of its frontmatter; the map prints it as a column.
  *
+ * **Details**
+ *
  * decision: each-law-and-standard-names-its-reach-on-itself
  * decision: a-reach-is-kit-offered-to-the-kit-beep-effect-or-own
  *
@@ -16,29 +18,36 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * What another project can take of a law or a standard
+ *
+ * **Details**
+ *
  * A law's or a standard's reach: `kit` when `create-beep-app` carries it today, `offered to the kit` when it fits any
  * repository the kit makes and is not there yet, `offered to beep-effect` when it fits every Effect codebase, `own`
  * when it is this app's alone.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the word people write by hand as `reach:` in a standard's frontmatter
 export const Reach = LiteralKit(["kit", "offered to the kit", "offered to beep-effect", "own"]).pipe(
   $I.annotate("Reach", { description: "What another project can take of a law or a standard" })
 )
 
-/** The decoded value of `Reach`. */
 export type Reach = typeof Reach.Type
 
-/** The encoded value of `Reach`, written out. */
 export declare namespace Reach {
+  /**
+   * `Reach` encodes as `"kit"`, `"offered to the kit"`, `"offered to beep-effect"`, or `"own"`.
+   *
+   * @category models
+   */
   export type Encoded = "kit" | "offered to the kit" | "offered to beep-effect" | "own"
 }
 
 /**
  * What the `LawReach` annotation holds: the law's reach.
  *
- * @category annotations
+ * @category services
  */
 export interface LawReachShape {
   readonly reach: Reach
@@ -48,14 +57,25 @@ export interface LawReachShape {
  * The annotation a law's command carries its reach under. It has no default, so a law without one reads as none, and
  * the registry's test and `docs check` refuse it.
  *
- * @category annotations
+ * @category services
  */
 export class LawReach extends Context.Service<LawReach, LawReachShape>()($I.id("LawReach")) {}
 
 /**
  * Gives a law's command its reach.
  *
- * @example assertionsCommand.pipe(withReach("offered to beep-effect"))
- * @category annotations
+ * **Example** (Reading the reach attached to a command)
+ *
+ * ```ts
+ * import * as Context from "effect/Context"
+import * as O from "effect/Option"
+import * as Command from "effect/cli/Command"
+ * import { LawReach, withReach } from "./Reach.schema.ts"
+ *
+ * const command = Command.make("sample").pipe(withReach("offered to beep-effect"))
+ * O.map(Context.getOption(command.annotations, LawReach), (entry) => entry.reach) // => O.some("offered to beep-effect")
+ * ```
+ *
+ * @category combinators
  */
 export const withReach = (reach: Reach) => Command.annotate(LawReach, LawReach.of({ reach }))

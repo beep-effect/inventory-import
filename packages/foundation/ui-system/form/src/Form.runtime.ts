@@ -3,11 +3,11 @@
  * into what is sent, and opened on a screen with `useForm`. TanStack owns the form's state; the submit goes through
  * the definition's atom.
  *
+ * **Details**
+ *
  * - TanStack Form validates with the codec as a Standard Schema, and puts each issue on its box.
  * - The submit is an atom: it decodes what was typed, once, and runs the Effect it was given.
  * - A refusal becomes `Problems`, put back on the form it was typed in, and focus goes to the first box it marks.
- *
- * Graduated from the scratchpad's `effect-tanstack-react-form` (goals/forms, step 2).
  *
  * @packageDocumentation
  */
@@ -114,8 +114,14 @@ const forDisplay = (issue: SchemaIssue.Issue): SchemaIssue.Issue => {
 }
 
 /**
+ * A submission whose draft could not be read
+ *
+ * **Details**
+ *
  * What was typed could not be read: the problems, each on its field. The failure of a submit that never reached
  * its Effect. A screen does not meet it: TanStack Form validates before it submits.
+ *
+ * @category errors
  */
 export class Unreadable extends S.TaggedError<Unreadable, { readonly brand: unique symbol }>($I.id("Unreadable"))(
   "Unreadable",
@@ -127,8 +133,12 @@ export class Unreadable extends S.TaggedError<Unreadable, { readonly brand: uniq
   { description: "A submission whose draft could not be read" }
 ) {}
 
-/** `Unreadable` as it is encoded. */
 export declare namespace Unreadable {
+  /**
+   * The error returned when submitted fields do not decode.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "Unreadable"
     readonly problems: Problems.Encoded
@@ -136,9 +146,15 @@ export declare namespace Unreadable {
 }
 
 /**
+ * A Save whose own submit rejected before it finished
+ *
+ * **Details**
+ *
  * Save itself failed: TanStack's submit rejected (a validator or the handler it was given threw), so what was typed
  * may not have reached the submit. Kept whole as `cause`; the press dies with it, so it is said as a defect, in the
  * app's words, and reported.
+ *
+ * @category errors
  */
 export class SaveStopped extends S.TaggedError<SaveStopped, { readonly brand: unique symbol }>($I.id("SaveStopped"))(
   "SaveStopped",
@@ -148,8 +164,12 @@ export class SaveStopped extends S.TaggedError<SaveStopped, { readonly brand: un
   { description: "A Save whose own submit rejected before it finished" }
 ) {}
 
-/** `SaveStopped` as it is encoded. */
 export declare namespace SaveStopped {
+  /**
+   * The failure reported when a form save cannot complete.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SaveStopped"
     readonly cause: S.Json
@@ -180,8 +200,6 @@ const failedOrBroke = <E>(cause: Cause.Cause<E>): boolean => !Cause.hasInterrupt
 
 /**
  * One form, defined: everything about it that is not drawn. `words` is the app's; `spec` is the form's.
- *
- * @example define(words)({ schema: ItemEditForm, across: [activeRule], submit: dual(2, (edit, _context) => save(edit)) })
  */
 const define =
   <Schema extends S.ConstraintDecoder<unknown>, A, E>(words: Words) =>
@@ -333,9 +351,9 @@ const define =
      * One atom for each opened form (`submitOf(form)`, kept by the id TanStack gave the form, made with `perKey`): two forms
      * of one definition saved at once each end with their own result, and neither interrupts the other. A second
      * write to one form's atom lets go of that form's first run, as `Atom.Reset` does, which a screen uses to let go of
-     * that form's attempt only. Never `{ concurrent: true }`: it would keep a run going past Reset
-     * (goals/quality-shortlist-build/decisions, "the shared form submit stays one run at a time"). The atom lives while
-     * the form is mounted; unmounted, its run is let go.
+     * that form's attempt only. Concurrent mode would keep a run going past Reset. The atom lives while the form is
+     * mounted. Unmounting releases its run.
+     * decision: 2026-12-01-the-shared-form-submit-stays-one-run-at-a-time
      */
     const submitById = perKey((_formId: OpenedForm["formId"]) =>
       Atom.fn<Submission<Values, A>>()((submission) =>
@@ -404,7 +422,11 @@ const define =
     return { spec, blank, read, refusal, run, submitOf, send, pressOf, onSubmit, options, validator, put: putProblems }
   }
 
-/** A defined form: everything about it that is not drawn. */
+/**
+ * A defined form: everything about it that is not drawn.
+ *
+ * @category models
+ */
 export type FormDefinition<Schema extends S.ConstraintDecoder<unknown>, A, E> = ReturnType<
   ReturnType<typeof define<Schema, A, E>>
 >
@@ -456,7 +478,30 @@ const focusing = <Props extends { readonly formApi: ErrorsHolder }>(onSubmit: (p
  * Builds the `make` of every form of one app, from the app's words. A made form is its definition, and opens on a
  * screen with `useForm`.
  *
- * @example makeForms(words).make({ schema: ItemEditForm, across: [activeRule], submit: dual(2, (edit, _context) => save(edit)) })
+ * **Example** (Reading a typed quantity before submission)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { dual } from "effect/Function"
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { makeForms } from "@inventory/form/Form.runtime"
+ *
+ * const schema = S.Struct({ quantity: S.FiniteFromString })
+ * const form = makeForms({ say: () => O.none(), issues: () => O.none() }).make({
+ *   schema,
+ *   submit: dual(2, (payload: typeof schema.Type, _context: { readonly values: typeof schema.Encoded }) =>
+ *     Effect.succeed(payload.quantity))
+ * })
+ * const decoded = form.read({ quantity: "12" })
+ * Result.isSuccess(decoded) && decoded.success.quantity
+ * // => 12
+ * Result.isFailure(form.read({ quantity: "many" }))
+ * // => true
+ * ```
+ *
+ * @category constructors
  */
 export const makeForms = (words: Words) => ({
   make: <Schema extends S.ConstraintDecoder<unknown>, A, E>(spec: FormSpec<Schema, A, E>) => {

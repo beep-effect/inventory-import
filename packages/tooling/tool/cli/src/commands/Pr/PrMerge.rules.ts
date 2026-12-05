@@ -3,6 +3,8 @@
  * names in its step, the jobs a body says it mends, what a pull request's standing in the merge queue settles, and the
  * gate's answer for one pull request at one moment.
  *
+ * **Details**
+ *
  * The one thing not to break: `Merge` only when `main` is not red (or the pull request mends what is), every job of the
  * pull request's run passed, and that run tested the `main` there is now; `Queue` on the same terms but the last, and
  * only where `main` has a merge queue, which checks the head merged with the `main` there is then.
@@ -37,8 +39,15 @@ const CompletedJobStatus = LiteralKit(["completed"]).pipe(
 /**
  * A job's state from GitHub's `status` and `conclusion`: running until it is completed, then passed or red.
  *
- * @example jobStateOf({ status: "completed", conclusion: "skipped" }) // "Passed"
- * @category rules
+ * **Example** (Treating a skipped job as complete)
+ *
+ * ```ts
+ * import { jobStateOf } from "./PrMerge.rules.ts"
+ *
+ * jobStateOf({ status: "completed", conclusion: "skipped" }) // => "Passed"
+ * ```
+ *
+ * @category getters
  */
 export const jobStateOf = (job: { readonly status: string; readonly conclusion: string }): JobState =>
   !CompletedJobStatus.is.completed(job.status) ? "Running" : A.contains(PASSING, job.conclusion) ? "Passed" : "Red"
@@ -46,8 +55,19 @@ export const jobStateOf = (job: { readonly status: string; readonly conclusion: 
 /**
  * The `main` a run names, read from its steps' names: the step `TESTED_MAIN_STEP` followed by a full commit.
  *
- * @example testedMainOf(["Run actions/checkout@v4", `The main this run tested, ${sha}`]) // Some(sha)
- * @category rules
+ * **Example** (Reading a full commit ID from the checkout steps)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import * as O from "effect/Option"
+ * import { testedMainOf } from "./PrMerge.rules.ts"
+ *
+ * const sha = Str.repeat(40)("a")
+ * testedMainOf(["Run actions/checkout@v4", `The main this run tested, ${sha}`]) // => O.some(sha)
+ * testedMainOf(["The main this run tested, abc"]) // => O.none()
+ * ```
+ *
+ * @category getters
  */
 export const testedMainOf = (stepNames: ReadonlyArray<string>): O.Option<string> =>
   A.findFirst(stepNames, Str.startsWith(TESTED_MAIN_STEP)).pipe(
@@ -59,8 +79,15 @@ export const testedMainOf = (stepNames: ReadonlyArray<string>): O.Option<string>
  * The jobs of `main` a pull request's body says it mends: each line `Mends main: <job>`, the job's name as the run
  * shows it.
  *
- * @example mendsOf("Fixes the fold.\nMends main: The model's proofs") // ["The model's proofs"]
- * @category rules
+ * **Example** (Reading the named repairs from a PR description)
+ *
+ * ```ts
+ * import { mendsOf } from "./PrMerge.rules.ts"
+ *
+ * mendsOf("Fixes the fold.\nMends main: The model's proofs") // => ["The model's proofs"]
+ * ```
+ *
+ * @category getters
  */
 export const mendsOf = (body: string): ReadonlyArray<string> =>
   A.flatMap(Str.split(/\r?\n/)(body), (line) => A.fromNullishOr(/^\s*Mends main:\s*(.+?)\s*$/.exec(line)?.[1]))
@@ -81,7 +108,11 @@ export const settledByStanding = (read: {
     ? O.some(MergeSubmission.cases.HeadMoved.make({ head: read.standing.head }))
     : O.map(read.standing.position, (position) => MergeSubmission.cases.Queued.make({ position: O.some(position) }))
 
-/** Why a pull request is not one the gate merges, before any run is read. */
+/**
+ * Why a pull request is not one the gate merges, before any run is read.
+ *
+ * @category getters
+ */
 export const notMergeable = (target: MergeTarget): O.Option<string> =>
   !target.open
     ? O.some(`#${target.number} is not open.`)
@@ -105,7 +136,7 @@ const inState = (state: JobState) => (jobs: ReadonlyArray<CiJob>) => A.filter(jo
  * merges; any other (or none named) goes to the merge queue where `main` has one, which checks the head merged with
  * the current `main` before it lands, and is checked merged with the current `main` here first where it has none.
  *
- * @category rules
+ * @category getters
  */
 export const mergeVerdict = (input: MergeInput): MergeVerdict => {
   const { number, head, mends, mainNow } = input

@@ -1,6 +1,0 @@
-{
-  "packages/usage/domain/src/Allowance/Allowance.aggregate.ts": 1,
-  "packages/usage/domain/src/Allowance/Allowance.rejection.ts": 1,
-  "packages/usage/domain/src/Allowance/commands/TakeCall.command.ts": 3,
-  "packages/usage/domain/src/Allowance/events/CallTaken.event.ts": 1
-}

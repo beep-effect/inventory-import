@@ -1,13 +1,12 @@
 /**
- * What `docs/commands.md` is written from: the three CLIs' help (`@beep/cli-help`), the lines of the `package.json`
- * files it tables, and its own prose. Every row is generated: a command's cell is its line from the CLI's door, and
- * what it does is its `--help` description
- * (explorations/ideal-architecture/decisions/2026-12-03-help-is-the-source-of-the-commands-documentation.md). What a
- * line that runs a tool does is said in the page's prose
- * (explorations/ideal-architecture/decisions/2026-12-03-a-tool-lines-words-are-prose-on-the-commands-page.md).
+ * The commands page combines CLI help, package scripts, and explanatory prose. Each generated command row pairs
+ * the invocation with its help description. The page explains scripts that call external tools in its prose.
  *
  * @packageDocumentation
  */
+
+// decision: help-is-the-source-of-the-commands-documentation
+// decision: a-tool-lines-words-are-prose-on-the-commands-page
 
 import * as S from "effect/Schema"
 
@@ -16,18 +15,26 @@ import { HelpTree } from "@beep/cli-help/HelpTree"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * One generated row of the commands page
+ *
+ * **Details**
+ *
  * One row of a generated table: its two cells, in Markdown.
  *
- * @category schemas
+ * @category models
  */
 export class PageRow extends S.Opaque<PageRow, { readonly brand: unique symbol }>()(
   S.Struct({
     command: S.NonEmptyString.pipe(S.annotateKey({ description: "The first cell: what is typed, in backticks" })),
     does: S.String.pipe(S.annotateKey({ description: "The second cell: what it does, from --help" }))
-  }).pipe($I.annotate("PageRow", { description: "One generated row of docs/commands.md" }))
+  }).pipe($I.annotate("PageRow", { description: "One generated row of the commands page" }))
 ) {}
-/** The encoded value of `PageRow`, written out. */
 export declare namespace PageRow {
+  /**
+   * The encoded value of `PageRow`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly command: string
     readonly does: string
@@ -35,9 +42,13 @@ export declare namespace PageRow {
 }
 
 /**
+ * One section of the commands page
+ *
+ * **Details**
+ *
  * One section of the page: its heading, the words before its table, and the table, which may have no rows.
  *
- * @category schemas
+ * @category models
  */
 export class PageSection extends S.Opaque<PageSection, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -48,10 +59,14 @@ export class PageSection extends S.Opaque<PageSection, { readonly brand: unique 
     ),
     rows: S.Array(PageRow).pipe(S.annotateKey({ description: "The table's rows; none leaves the table out" })),
     after: S.String.pipe(S.annotateKey({ description: "The words after the table, in Markdown; empty for none" }))
-  }).pipe($I.annotate("PageSection", { description: "One section of docs/commands.md" }))
+  }).pipe($I.annotate("PageSection", { description: "One section of the commands page" }))
 ) {}
-/** The encoded value of `PageSection`, written out. */
 export declare namespace PageSection {
+  /**
+   * The encoded value of `PageSection`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly heading: string
     readonly before: string
@@ -62,9 +77,13 @@ export declare namespace PageSection {
 }
 
 /**
+ * A package.json the commands page tables
+ *
+ * **Details**
+ *
  * A `package.json` whose lines the page tables, with the section's words.
  *
- * @category schemas
+ * @category models
  */
 export class ScriptsSource extends S.Opaque<ScriptsSource, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -79,8 +98,12 @@ export class ScriptsSource extends S.Opaque<ScriptsSource, { readonly brand: uni
     )
   }).pipe($I.annotate("ScriptsSource", { description: "A package.json the commands page tables" }))
 ) {}
-/** The encoded value of `ScriptsSource`, written out. */
 export declare namespace ScriptsSource {
+  /**
+   * The encoded value of `ScriptsSource`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly folder: string
     readonly heading: string
@@ -91,10 +114,14 @@ export declare namespace ScriptsSource {
 }
 
 /**
+ * A CLI a package.json line may run
+ *
+ * **Details**
+ *
  * A CLI the page reaches through a `package.json` line: its entry from the root, the names a line may call it by, and
  * its help.
  *
- * @category schemas
+ * @category models
  */
 export class LineTarget extends S.Opaque<LineTarget, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -106,8 +133,12 @@ export class LineTarget extends S.Opaque<LineTarget, { readonly brand: unique sy
     tree: HelpTree
   }).pipe($I.annotate("LineTarget", { description: "A CLI a package.json line may run" }))
 ) {}
-/** The encoded value of `LineTarget`, written out. */
 export declare namespace LineTarget {
+  /**
+   * The encoded value of `LineTarget`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly entry: string
     readonly bins: ReadonlyArray<string>
@@ -116,10 +147,14 @@ export declare namespace LineTarget {
 }
 
 /**
+ * What the commands page's check finds
+ *
+ * **Details**
+ *
  * What the page's part of `docs check` finds: a law whose line runs no command of a CLI, or the page stale, written
  * or current.
  *
- * @category schemas
+ * @category models
  */
 export const CommandsPageFinding = S.TaggedUnion({
   LawUnresolved: {
@@ -139,41 +174,104 @@ export const CommandsPageFinding = S.TaggedUnion({
     rows: S.Int.pipe(S.annotateKey({ description: "How many rows its tables hold" }))
   }
 }).pipe($I.annotate("CommandsPageFinding", { description: "What the commands page's check finds" }))
-/** The decoded value of `CommandsPageFinding`. */
 export type CommandsPageFinding = typeof CommandsPageFinding.Type
-/** Each case of `CommandsPageFinding`, and the encoded values written out. */
 export declare namespace CommandsPageFinding {
+  /**
+   * Narrows `CommandsPageFinding` to records whose `_tag` is `"LawUnresolved"`.
+   *
+   * @category models
+   */
   export type LawUnresolved = Extract<CommandsPageFinding, { readonly _tag: "LawUnresolved" }>
+  /**
+   * The wire representation of the `LawUnresolved` case of `CommandsPageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LawUnresolved {
+    /**
+     * The `LawUnresolved` case of `CommandsPageFinding` in its serialized form, with `task`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LawUnresolved"
       readonly task: string
       readonly line: string
     }
   }
+  /**
+   * Narrows `CommandsPageFinding` to records whose `_tag` is `"Stale"`.
+   *
+   * @category models
+   */
   export type Stale = Extract<CommandsPageFinding, { readonly _tag: "Stale" }>
+  /**
+   * The wire representation of the `Stale` case of `CommandsPageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stale {
+    /**
+     * The `Stale` case of `CommandsPageFinding` in its serialized form, with `file`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stale"
       readonly file: string
       readonly line: number
     }
   }
+  /**
+   * Narrows `CommandsPageFinding` to records whose `_tag` is `"Written"`.
+   *
+   * @category models
+   */
   export type Written = Extract<CommandsPageFinding, { readonly _tag: "Written" }>
+  /**
+   * The wire representation of the `Written` case of `CommandsPageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Written {
+    /**
+     * The `Written` case of `CommandsPageFinding` in its serialized form, with `file`, `rows`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Written"
       readonly file: string
       readonly rows: number
     }
   }
+  /**
+   * Narrows `CommandsPageFinding` to records whose `_tag` is `"Current"`.
+   *
+   * @category models
+   */
   export type Current = Extract<CommandsPageFinding, { readonly _tag: "Current" }>
+  /**
+   * The wire representation of the `Current` case of `CommandsPageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Current {
+    /**
+     * The `Current` case of `CommandsPageFinding` in its serialized form, with `file`, `rows`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Current"
       readonly file: string
       readonly rows: number
     }
   }
+  /**
+   * The encoded form accepted by the `CommandsPageFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = LawUnresolved.Encoded | Stale.Encoded | Written.Encoded | Current.Encoded
 }

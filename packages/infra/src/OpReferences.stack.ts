@@ -1,12 +1,13 @@
 /**
- * A stack's `secrets` entry: the references of `env/op.env` that the stage needs, read by Alchemy's 1Password
- * provider (Benjamin, 2026-11-22: "use alchemy's built in 1password"). On a workstation the 1Password app asks its
- * owner to authorize the run; the values go to the stack's configuration only, never to the process's environment
- * or to disk.
+ * Resolves the secret references needed by the selected stage through Alchemy’s 1Password provider.
+ * On a workstation the values go directly into stack configuration and stay out of process environment and files.
  *
- * Must not break: in a workflow (`CI` set in the process's environment, which is read directly) this entry does
- * nothing and 1Password is never contacted, because a deploy job is given its secrets by its GitHub environment; a
- * variable already set in the process is not asked for; and a stage that needs no secret asks for none.
+ * **Details**
+ *
+ * A workflow obtains its secrets from its GitHub environment and skips this provider. Locally, a setting already
+ * present in the environment needs no lookup. A stage that requires no secrets makes no provider request.
+ *
+ * decision: 2026-11-26-repository-stack-writes-access-lists
  *
  * @packageDocumentation
  */
@@ -30,7 +31,15 @@ import { opEnvFile, ownEnvFile, referencesIn } from "./OpReferences.rules.ts"
 import { inWorkflow } from "./internal/deployment.ts"
 import { $I } from "./internal/identity.ts"
 
-/** A refusal from the vault provider, retained as the cause when stack construction stops. */
+/**
+ * The vault provider could not load the requested secret references
+ *
+ * **Details**
+ *
+ * A refusal from the vault provider, retained as the cause when stack construction stops.
+ *
+ * @category errors
+ */
 export class SecretReferencesError extends S.TaggedError<SecretReferencesError, { readonly brand: unique symbol }>(
   $I.id("SecretReferencesError")
 )(
@@ -46,12 +55,12 @@ export class SecretReferencesError extends S.TaggedError<SecretReferencesError, 
   }
 }
 
-/**
- * `SecretReferencesError` on the wire.
- *
- * @category errors
- */
 export declare namespace SecretReferencesError {
+  /**
+   * The encoded form accepted by the `SecretReferencesError` schema, with `cause`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SecretReferencesError"
     readonly cause: S.Json
@@ -59,6 +68,10 @@ export declare namespace SecretReferencesError {
 }
 
 /**
+ * A references file that is there but could not be read
+ *
+ * **Details**
+ *
  * A references file that is there but could not be read. Only a file that is not there counts as absent: one that
  * cannot be read would let a committed reference stand in for the owner's own.
  *
@@ -82,12 +95,12 @@ export class ReferenceFileUnreadable extends S.TaggedError<ReferenceFileUnreadab
   }
 }
 
-/**
- * `ReferenceFileUnreadable` on the wire.
- *
- * @category errors
- */
 export declare namespace ReferenceFileUnreadable {
+  /**
+   * The encoded form accepted by the `ReferenceFileUnreadable` schema, with `file`, `cause`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ReferenceFileUnreadable"
     readonly file: string
@@ -95,10 +108,18 @@ export declare namespace ReferenceFileUnreadable {
   }
 }
 
-/** What stops the references entry: a setting of the process that does not read, a file, or the vault. */
+/**
+ * What stops the references entry: a setting of the process that does not read, a file, or the vault.
+ *
+ * @category models
+ */
 export type OpReferencesFailure = Config.ConfigError | ReferenceFileUnreadable | SecretReferencesError
 
-/** A `secrets` entry that reads this package's `env/op.env`. */
+/**
+ * A `secrets` entry that reads this package's `env/op.env`.
+ *
+ * @category models
+ */
 // literal-case: the existing Alchemy secret provider identity
 export class OpEnvReferences extends Data.TaggedClass("@beep/infra/SecretProvider::OpEnvReferences")<{
   readonly layer: Layer.Layer<never, OpReferencesFailure, Secrets.SecretsServices>
@@ -107,6 +128,8 @@ export class OpEnvReferences extends Data.TaggedClass("@beep/infra/SecretProvide
 /**
  * The references to ask 1Password for: none in a workflow, none for a variable the process already holds, none when
  * neither file is there, else the ones `op.env` and the owner's own `op.env.local` give for these names.
+ *
+ * @category programs
  */
 export const referencesWanted = Effect.fn("OpReferences.referencesWanted")(function* (
   names: ReadonlyArray<string>
@@ -163,7 +186,7 @@ const loadReferences = Effect.fn("OpReferences.opEnvReferences")(function* (
 /**
  * The entry for a stack: `names` says which variables a stage reads as secrets.
  *
- * @category secrets
+ * @category constructors
  */
 export const opEnvReferences = (names: (stage: string) => ReadonlyArray<string>): OpEnvReferences =>
   new OpEnvReferences({ layer: Layer.unwrap(loadReferences(names)) })

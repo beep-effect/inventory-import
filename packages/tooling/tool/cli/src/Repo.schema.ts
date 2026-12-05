@@ -25,9 +25,13 @@ import { $I } from "./internal/identity.ts"
 export const scratchpadFolder = "scratchpad"
 
 /**
+ * A family the command makes packages of: a context's layer, a driver, a foundation library, a tool
+ *
+ * **Details**
+ *
  * The families `create-package` makes a package of: each repeats, so a second package of it is ordinary.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the beep.family words people write in each package.json
 export const Family = LiteralKit(["context", "drivers", "foundation", "tooling", "ui-system"]).pipe(
@@ -35,35 +39,49 @@ export const Family = LiteralKit(["context", "drivers", "foundation", "tooling",
     description: "A family the command makes packages of: a context's layer, a driver, a foundation library, a tool"
   })
 )
-/** The decoded value of `Family`. */
 export type Family = typeof Family.Type
-/** The encoded value of `Family`, written out. */
 export declare namespace Family {
+  /**
+   * `Family` encodes as `"context"`, `"drivers"`, `"foundation"`, `"tooling"`, or `"ui-system"`.
+   *
+   * @category models
+   */
   export type Encoded = "context" | "drivers" | "foundation" | "tooling" | "ui-system"
 }
 
 /**
+ * A family with one package, which the command makes none of
+ *
+ * **Details**
+ *
  * The families with one package each, which the command refuses: there is one kernel, one infrastructure, one
  * ontology and one client.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the beep.family words people write in each package.json
 export const Singleton = LiteralKit(["kernel", "infra", "ontology", "web-kit"]).pipe(
   $I.annotate("Singleton", { description: "A family with one package, which the command makes none of" })
 )
-/** The decoded value of `Singleton`. */
 export type Singleton = typeof Singleton.Type
-/** The encoded value of `Singleton`, written out. */
 export declare namespace Singleton {
+  /**
+   * `Singleton` encodes as `"kernel"`, `"infra"`, `"ontology"`, or `"web-kit"`.
+   *
+   * @category models
+   */
   export type Encoded = "kernel" | "infra" | "ontology" | "web-kit"
 }
 
 /**
+ * A family the repository knows, offered or refused
+ *
+ * **Details**
+ *
  * Every name `--family` takes: the offered families, the singletons and `app`, so each refused one is refused with
  * its own sentence and a name that is none of them by the flag itself, with the allowed values.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line (`create-package --family`) and written to package.json beep.family
 export const FamilyName = LiteralKit([
@@ -78,52 +96,73 @@ export const FamilyName = LiteralKit([
   "web-kit",
   "app"
 ]).pipe($I.annotate("FamilyName", { description: "A family the repository knows, offered or refused" }))
-/** The decoded value of `FamilyName`. */
 export type FamilyName = typeof FamilyName.Type
-/** The encoded value of `FamilyName`, written out. */
 export declare namespace FamilyName {
+  /**
+   * The encoded form accepted by the `FamilyName` schema.
+   *
+   * @category models
+   */
   export type Encoded = Family.Encoded | Singleton.Encoded | "app"
 }
 
 /**
+ * A layer of a context: contract, domain, host or web
+ *
+ * **Details**
+ *
  * The four layers of a context, as a context package's `beep.layer` names them.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the beep.layer words people write in each package.json, the context folder names too
 export const ContextLayer = LiteralKit(["contract", "domain", "host", "web"]).pipe(
   $I.annotate("ContextLayer", { description: "A layer of a context: contract, domain, host or web" })
 )
-/** The decoded value of `ContextLayer`. */
 export type ContextLayer = typeof ContextLayer.Type
-/** The encoded value of `ContextLayer`, written out. */
 export declare namespace ContextLayer {
+  /**
+   * `ContextLayer` encodes as `"contract"`, `"domain"`, `"host"`, or `"web"`.
+   *
+   * @category models
+   */
   export type Encoded = "contract" | "domain" | "host" | "web"
 }
 
 /**
+ * A layer of a ui-system package: review or library
+ *
+ * **Details**
+ *
  * The layers of a ui-system package, as the two there are name them: the review kit takes endings, and `ui` is a
  * library (`layerOf` in `Laws/Kinds.schema.ts`).
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the beep.layer words people write in each package.json
 export const UiSystemLayer = LiteralKit(["review", "library"]).pipe(
   $I.annotate("UiSystemLayer", { description: "A layer of a ui-system package: review or library" })
 )
-/** The decoded value of `UiSystemLayer`. */
 export type UiSystemLayer = typeof UiSystemLayer.Type
-/** The encoded value of `UiSystemLayer`, written out. */
 export declare namespace UiSystemLayer {
+  /**
+   * `UiSystemLayer` encodes as `"review"` or `"library"`.
+   *
+   * @category models
+   */
   export type Encoded = "review" | "library"
 }
 
 const names = S.Record(S.String, S.Unknown)
 
 /**
+ * A workspace's family, for a context package its context and layer, and its module folders
+ *
+ * **Details**
+ *
  * The `beep` block of a workspace's `package.json`: what kind of package it is, for the boundaries rule.
  *
- * @category schemas
+ * @category models
  */
 export class BeepBlock extends S.Class<BeepBlock, { readonly brand: unique symbol }>($I.id("BeepBlock"))(
   {
@@ -157,8 +196,12 @@ export class BeepBlock extends S.Class<BeepBlock, { readonly brand: unique symbo
   }
 ) {}
 
-/** The encoded value of `BeepBlock`, written out. */
 export declare namespace BeepBlock {
+  /**
+   * The encoded value of `BeepBlock`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly family?: string
     readonly context?: string
@@ -168,9 +211,13 @@ export declare namespace BeepBlock {
 }
 
 /**
+ * The parts of a package.json the repository's rules read
+ *
+ * **Details**
+ *
  * The parts of a `package.json` the rules read. Everything else in the file is ignored.
  *
- * @category schemas
+ * @category models
  */
 export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol }>($I.id("Manifest"))(
   {
@@ -224,8 +271,12 @@ export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol 
     A.flatMap([manifest.dependencies, manifest.devDependencies, manifest.peerDependencies], R.keys)
 }
 
-/** The encoded value of `Manifest`, written out. */
 export declare namespace Manifest {
+  /**
+   * The encoded value of `Manifest`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly beep?: BeepBlock.Encoded
     readonly name?: string
@@ -240,9 +291,13 @@ export declare namespace Manifest {
 }
 
 /**
+ * The recorded count of style findings in a package's own code
+ *
+ * **Details**
+ *
  * A package's `strict-ceiling.json`: the recorded count of the four style findings its own code still has.
  *
- * @category schemas
+ * @category models
  */
 export class StrictCeiling extends S.Class<StrictCeiling, { readonly brand: unique symbol }>($I.id("StrictCeiling"))(
   {
@@ -255,8 +310,12 @@ export class StrictCeiling extends S.Class<StrictCeiling, { readonly brand: uniq
   { description: "The recorded count of style findings in a package's own code" }
 ) {}
 
-/** The encoded value of `StrictCeiling`, written out. */
 export declare namespace StrictCeiling {
+  /**
+   * The encoded value of `StrictCeiling`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly project: string
     readonly own: ReadonlyArray<string>

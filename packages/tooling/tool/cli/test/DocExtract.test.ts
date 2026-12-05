@@ -22,11 +22,12 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
+import type { DocApi, DocDiagnostic, DocModule } from "@beep/doc-model/DocModel.schema"
+import { DocLinkResolution, DocModel } from "@beep/doc-model/DocModel.schema"
+
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
-import type { DocApi, DocDiagnostic, DocModule } from "../src/commands/Docs/DocModel.schema.ts"
-import { DocLinkResolution, DocModel } from "../src/commands/Docs/DocModel.schema.ts"
 import { ModelFinding, docsModel, modelSentence } from "../src/commands/Docs/DocModel.task.ts"
 import { inTree, json, onMain, repoRunLayer } from "./support/tree.ts"
 
@@ -383,6 +384,12 @@ describe("docs model", () => {
         "@fixture/docs/Shapes",
         "@fixture/docs/internal"
       ])
+      expect(
+        A.map(
+          A.filter(encoded.modules, (module) => module.public === true),
+          (module) => module.moduleName
+        )
+      ).toEqual(["@fixture/docs/Barrel", "@fixture/docs/Shapes", "@fixture/docs/internal"])
       expect(
         A.map(
           A.filter(encoded.apis, (record) => record.moduleName === "@fixture/docs/Shapes"),

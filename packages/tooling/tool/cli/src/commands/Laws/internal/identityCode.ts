@@ -73,9 +73,18 @@ import {
 } from "./identitySyntax.ts"
 import { syntaxNodeTypes } from "./tryCode.ts"
 
+/**
+ * Surround a name with double quotes for use in a suggested source edit.
+ *
+ * @category formatting
+ */
 export const quoted = (name: string): string => `"${name}"`
 
-/** What a check const's name gives: `isEven` is `Even`, `notNegative` is `NotNegative`. */
+/**
+ * What a check const's name gives: `isEven` is `Even`, `notNegative` is `NotNegative`.
+ *
+ * @category getters
+ */
 export const checkName = (constName: string): string =>
   /^is[A-Z]/.test(constName) ? Str.slice(2)(constName) : Str.capitalize(constName)
 
@@ -101,7 +110,11 @@ const placedIn = (source: string): ((offset: number) => Placed) => {
   }
 }
 
-/** What one file is read with, besides its text. */
+/**
+ * What one file is read with, besides its text.
+ *
+ * @category models
+ */
 export interface IdentityInput {
   /** The file, from the root. */
   readonly file: string
@@ -111,7 +124,11 @@ export interface IdentityInput {
   readonly seen: HashMap.HashMap<string, string>
 }
 
-/** Where a node stands for the declarations: what it is bound to, whether it is exported, whether in a function. */
+/**
+ * Where a node stands for the declarations: what it is bound to, whether it is exported, whether in a function.
+ *
+ * @category models
+ */
 export interface Scope {
   readonly binding: O.Option<string>
   readonly exported: boolean
@@ -119,6 +136,11 @@ export interface Scope {
   readonly top: boolean
 }
 
+/**
+ * Syntax kinds treated as function or class-member boundaries by the identity reader.
+ *
+ * @category constants
+ */
 export const functionTypes: ReadonlyArray<string> = [
   "FunctionDeclaration",
   "FunctionExpression",
@@ -150,6 +172,8 @@ const Seen = Data.taggedEnum<Seen>()
  * Every declaration a file makes, every name it gives, and every place that breaks a rule of the identity law, or the
  * parser's first complaint.
  *
+ *
+ * @category converting
  */
 export const readIdentity = (input: IdentityInput): IdentityRead => {
   const { file, source } = input
@@ -1457,6 +1481,8 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
  * R1 on the package composer: imports, then `export const $I = Identity.make("<the package.json name>")`, and
  * nothing else.
  *
+ *
+ * @category converting
  */
 export const readIdentityFile = (input: {
   readonly source: string

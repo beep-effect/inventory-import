@@ -4,6 +4,8 @@
  * is read into it by `declaredShape` (`@beep/d1/DrizzleShape`), a table of a test database by `D1Test.storedShape`
  * (`@beep/d1/D1Test`), so a host's test proves its table files declare what its migrations build.
  *
+ * **Details**
+ *
  * The rules not to break: every name is the stored name, as written, and every piece of SQL text (a default, a check,
  * an index expression) decodes to one written form (`SqlText`), and every word SQLite reads without regard to case to
  * upper case (`SqlWord`), so the same table read from either side decodes to the same value. Both readers build the
@@ -20,38 +22,41 @@ import { $I } from "./internal/identity.ts"
 import { sqlText } from "./internal/sqlText.ts"
 
 /**
+ * A word SQLite reads without regard to case, upper-cased
+ *
+ * **Details**
+ *
  * A name SQLite reads without regard to case (a declared type, a collation, a foreign key's action), upper-cased as
  * it is decoded, so `text` and `TEXT` are one type.
  *
- * @category schemas
+ * @category models
  */
 export const SqlWord = S.String.pipe(
   S.decodeTo(S.String, { decode: SchemaGetter.toUpperCase(), encode: SchemaGetter.passthrough() }),
   $I.annotate("SqlWord", { description: "A word SQLite reads without regard to case, upper-cased" })
 )
 
-/**
- * The decoded value of `SqlWord`.
- *
- * @category models
- */
 export type SqlWord = typeof SqlWord.Type
 
-/**
- * `SqlWord` as it is read.
- *
- * @category models
- */
 export declare namespace SqlWord {
+  /**
+   * A case-insensitive word before the stored-table normalizer folds its case.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A piece of SQL in one written form
+ *
+ * **Details**
+ *
  * A piece of SQL (a default, a check's condition, an index expression) in one written form as it is decoded: comments
  * out, quoted text preserved, spacing made one form, string literals kept exactly. The same SQL written by drizzle and
  * stored by SQLite decodes to the same text.
  *
- * @category schemas
+ * @category models
  */
 export const SqlText = S.String.pipe(
   S.decodeTo(S.String, {
@@ -61,27 +66,26 @@ export const SqlText = S.String.pipe(
   $I.annotate("SqlText", { description: "A piece of SQL in one written form" })
 )
 
-/**
- * The decoded value of `SqlText`.
- *
- * @category models
- */
 export type SqlText = typeof SqlText.Type
 
-/**
- * `SqlText` as it is read.
- *
- * @category models
- */
 export declare namespace SqlText {
+  /**
+   * The SQL expression before comments and spacing are normalized.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * One column of a stored table
+ *
+ * **Details**
+ *
  * One column: its stored name, its declared type upper-cased (SQLite reads a type without regard to case), whether it
  * refuses NULL, its default as SQL text, and its place in the primary key (0: not in it).
  *
- * @category schemas
+ * @category models
  */
 export class StoredColumn extends S.Opaque<StoredColumn, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -98,12 +102,12 @@ export class StoredColumn extends S.Opaque<StoredColumn, { readonly brand: uniqu
   }).pipe($I.annotate("StoredColumn", { description: "One column of a stored table" }))
 ) {}
 
-/**
- * `StoredColumn` as data.
- *
- * @category schemas
- */
 export declare namespace StoredColumn {
+  /**
+   * The stored column's type, nullability, default and primary-key position.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly type: string
@@ -114,10 +118,14 @@ export declare namespace StoredColumn {
 }
 
 /**
+ * One foreign key of a stored table
+ *
+ * **Details**
+ *
  * One foreign key: the columns that point, the table and columns they point at, in order, and what a delete or an
  * update of the parent does.
  *
- * @category schemas
+ * @category models
  */
 export class StoredForeignKey extends S.Opaque<StoredForeignKey, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -139,12 +147,12 @@ export class StoredForeignKey extends S.Opaque<StoredForeignKey, { readonly bran
   }).pipe($I.annotate("StoredForeignKey", { description: "One foreign key of a stored table" }))
 ) {}
 
-/**
- * `StoredForeignKey` as data.
- *
- * @category schemas
- */
 export declare namespace StoredForeignKey {
+  /**
+   * The referencing columns, target and actions of a stored foreign key.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly columns: readonly [string, ...ReadonlyArray<string>]
     readonly foreignTable: string
@@ -155,11 +163,15 @@ export declare namespace StoredForeignKey {
 }
 
 /**
+ * One part of an index: a column or an expression
+ *
+ * **Details**
+ *
  * One part of an index: a column, with its collation, or an expression, each ascending or descending. A reader builds
  * a part with its case's `make` (a column's collation is `BINARY` unless one is given), and the decode upper-cases the
  * collation and writes the expression in its one form.
  *
- * @category schemas
+ * @category models
  */
 export const IndexPart = S.TaggedUnion({
   Column: {
@@ -176,21 +188,26 @@ export const IndexPart = S.TaggedUnion({
   }
 }).pipe($I.annotate("IndexPart", { description: "One part of an index: a column or an expression" }))
 
-/**
- * The decoded value of `IndexPart`.
- *
- * @category models
- */
 export type IndexPart = typeof IndexPart.Type
 
-/**
- * Each case of `IndexPart`, and the encoded values written out.
- *
- * @category models
- */
 export declare namespace IndexPart {
+  /**
+   * An index part that names a stored column.
+   *
+   * @category models
+   */
   export type Column = Extract<IndexPart, { readonly _tag: "Column" }>
+  /**
+   * The wire representation of an index's column part.
+   *
+   * @category models
+   */
   export namespace Column {
+    /**
+     * The indexed column, its collation and whether it sorts descending.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Column"
       readonly name: string
@@ -198,22 +215,46 @@ export declare namespace IndexPart {
       readonly descending: boolean
     }
   }
+  /**
+   * An index part evaluated from an SQL expression.
+   *
+   * @category models
+   */
   export type Expression = Extract<IndexPart, { readonly _tag: "Expression" }>
+  /**
+   * The wire representation of an index's expression part.
+   *
+   * @category models
+   */
   export namespace Expression {
+    /**
+     * The indexed SQL expression and whether it sorts descending.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Expression"
       readonly sql: string
       readonly descending: boolean
     }
   }
+  /**
+   * An index part, either a column with collation or an SQL expression.
+   *
+   * @category models
+   */
   export type Encoded = Column.Encoded | Expression.Encoded
 }
 
 /**
+ * One index made by CREATE INDEX
+ *
+ * **Details**
+ *
  * One index made by `CREATE INDEX`: its name, whether it is unique, its parts in order, and its `WHERE` as SQL text
  * when it is partial. An index SQLite makes for a primary key or a unique constraint is not one of these.
  *
- * @category schemas
+ * @category models
  */
 export class StoredIndex extends S.Opaque<StoredIndex, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -229,12 +270,12 @@ export class StoredIndex extends S.Opaque<StoredIndex, { readonly brand: unique 
   }).pipe($I.annotate("StoredIndex", { description: "One index made by CREATE INDEX" }))
 ) {}
 
-/**
- * `StoredIndex` as data.
- *
- * @category schemas
- */
 export declare namespace StoredIndex {
+  /**
+   * A stored index's name, uniqueness and ordered parts.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly unique: boolean
@@ -244,9 +285,13 @@ export declare namespace StoredIndex {
 }
 
 /**
+ * One UNIQUE constraint of a stored table
+ *
+ * **Details**
+ *
  * One `UNIQUE` constraint of the table, a column's or the table's: its columns in order. SQLite keeps no name for it.
  *
- * @category schemas
+ * @category models
  */
 export class StoredUnique extends S.Opaque<StoredUnique, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -256,22 +301,26 @@ export class StoredUnique extends S.Opaque<StoredUnique, { readonly brand: uniqu
   }).pipe($I.annotate("StoredUnique", { description: "One UNIQUE constraint of a stored table" }))
 ) {}
 
-/**
- * `StoredUnique` as data.
- *
- * @category schemas
- */
 export declare namespace StoredUnique {
+  /**
+   * The stored parts of a unique constraint.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly columns: readonly [string, ...ReadonlyArray<string>]
   }
 }
 
 /**
+ * One CHECK of a stored table
+ *
+ * **Details**
+ *
  * One `CHECK` of the table, a column's or the table's: its name when it has one, and its condition in its written
  * form.
  *
- * @category schemas
+ * @category models
  */
 export class StoredCheck extends S.Opaque<StoredCheck, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -283,12 +332,12 @@ export class StoredCheck extends S.Opaque<StoredCheck, { readonly brand: unique 
   }).pipe($I.annotate("StoredCheck", { description: "One CHECK of a stored table" }))
 ) {}
 
-/**
- * `StoredCheck` as data.
- *
- * @category schemas
- */
 export declare namespace StoredCheck {
+  /**
+   * A stored check's name and SQL predicate.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name?: string
     readonly sql: string
@@ -296,10 +345,14 @@ export declare namespace StoredCheck {
 }
 
 /**
+ * A stored table: columns, keys, indexes and checks
+ *
+ * **Details**
+ *
  * A stored table as a whole: its columns in their order, and its foreign keys, indexes, unique constraints and checks
  * each in one fixed order, so two shapes of the same table are equal.
  *
- * @category schemas
+ * @category models
  */
 export class StoredTable extends S.Opaque<StoredTable, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -313,12 +366,12 @@ export class StoredTable extends S.Opaque<StoredTable, { readonly brand: unique 
   }).pipe($I.annotate("StoredTable", { description: "A stored table: columns, keys, indexes and checks" }))
 ) {}
 
-/**
- * `StoredTable` as data.
- *
- * @category schemas
- */
 export declare namespace StoredTable {
+  /**
+   * The stored table's columns, keys, indexes and constraints.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly table: string
     readonly columns: ReadonlyArray<StoredColumn.Encoded>

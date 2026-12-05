@@ -3,6 +3,8 @@
  * repository's data, which git ignores (as Effect writes its `jsdocs.json` to its own data folder), with each link
  * that resolves to no record listed by its file and line. A model whose inputs are unchanged is not written again unless `--force` asks.
  *
+ * **Details**
+ *
  * The one thing not to break: a second run over the same sources writes the same bytes. The records are in the order
  * of the packages' folders and their files, and the time the model was taken is the clock's when its inputs changed,
  * and the time already written when they did not.
@@ -20,6 +22,9 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { DocApi, DocLink } from "@beep/doc-model/DocModel.schema"
+import { DocLinkResolution, DocModel, DocModelJson } from "@beep/doc-model/DocModel.schema"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -29,16 +34,18 @@ import { WholeMillis, stopwatch } from "../../internal/time.ts"
 import { DocLinkTargets } from "../Laws/DocLaw.schema.ts"
 import type { DocPackage } from "./DocExtract.service.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
-import type { DocApi, DocLink } from "./DocModel.schema.ts"
-import { DocLinkResolution, DocModel, DocModelJson } from "./DocModel.schema.ts"
 
 const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 const outputKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The model's file, from the repository's root" }))
 
 /**
+ * What the documentation model's command reports
+ *
+ * **Details**
+ *
  * What `docs model` reports: the model written, the model already current, and each link that resolves to no record.
  *
- * @category schemas
+ * @category models
  */
 export const ModelFinding = S.TaggedUnion({
   Inputs: { output: outputKey },
@@ -62,20 +69,48 @@ export const ModelFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("ModelFinding", { description: "What the documentation model's command reports" }))
 
-/** The decoded value of `ModelFinding`. */
 export type ModelFinding = typeof ModelFinding.Type
 
-/** `ModelFinding` and each case, written out. */
 export declare namespace ModelFinding {
+  /**
+   * Narrows `ModelFinding` to records whose `_tag` is `"Inputs"`. Read the decoded payload from `output`.
+   *
+   * @category models
+   */
   export type Inputs = Extract<ModelFinding, { readonly _tag: "Inputs" }>
+  /**
+   * The wire representation of the `Inputs` case of `ModelFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Inputs {
+    /**
+     * The `Inputs` case of `ModelFinding` in its serialized form, with `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Inputs"
       readonly output: string
     }
   }
+  /**
+   * Narrows `ModelFinding` to records whose `_tag` is `"Written"`.
+   *
+   * @category models
+   */
   export type Written = Extract<ModelFinding, { readonly _tag: "Written" }>
+  /**
+   * The wire representation of the `Written` case of `ModelFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Written {
+    /**
+     * The `Written` case of `ModelFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Written"
       readonly output: string
@@ -87,15 +122,45 @@ export declare namespace ModelFinding {
       readonly millis: number
     }
   }
+  /**
+   * Narrows `ModelFinding` to records whose `_tag` is `"Current"`. Read the decoded payload from `output`.
+   *
+   * @category models
+   */
   export type Current = Extract<ModelFinding, { readonly _tag: "Current" }>
+  /**
+   * The wire representation of the `Current` case of `ModelFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Current {
+    /**
+     * The `Current` case of `ModelFinding` in its serialized form, with `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Current"
       readonly output: string
     }
   }
+  /**
+   * Narrows `ModelFinding` to records whose `_tag` is `"Unresolved"`.
+   *
+   * @category models
+   */
   export type Unresolved = Extract<ModelFinding, { readonly _tag: "Unresolved" }>
+  /**
+   * The wire representation of the `Unresolved` case of `ModelFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unresolved {
+    /**
+     * The `Unresolved` case of `ModelFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unresolved"
       readonly file: string
@@ -104,6 +169,11 @@ export declare namespace ModelFinding {
       readonly reason: string
     }
   }
+  /**
+   * The encoded form accepted by the `ModelFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Inputs.Encoded | Written.Encoded | Current.Encoded | Unresolved.Encoded
 }
 
@@ -111,7 +181,7 @@ export declare namespace ModelFinding {
  * The line each finding prints, every one to standard output: an unresolved link is reported, not refused, until the
  * documentation check refuses it.
  *
- * @category rendering
+ * @category formatting
  */
 export const modelSentence: (finding: ModelFinding) => Line = ModelFinding.match({
   Inputs: ({ output }) => out(`docs model  wrote compiler input hash to ${output}`),
@@ -152,7 +222,7 @@ const lineAt =
 /**
  * Each link of a model that resolves to no record, with the line it is on, in the order of the records.
  *
- * @category rules
+ * @category programs
  */
 export const unresolvedFindings = Effect.fn("Docs.model.unresolved")(function* (
   model: DocModel.Encoded
@@ -240,7 +310,7 @@ const writeFingerprint = Effect.fn("Docs.writeFingerprint")(function* ({
 /**
  * Reads the packages, and writes their model where it is not current.
  *
- * @category tasks
+ * @category programs
  */
 export const docsModel = Effect.fn("Docs.model")(function* (
   options: ModelOptions

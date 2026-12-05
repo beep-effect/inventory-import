@@ -41,4 +41,17 @@ function ScrollBar({
   )
 }
 
-export { ScrollArea, ScrollBar }
+export {
+  /**
+   * Scroll content within a bounded viewport.
+   *
+   * @category constructors
+   */
+  ScrollArea,
+  /**
+   * Drag the scroll thumb along the chosen axis of its viewport.
+   *
+   * @category constructors
+   */
+  ScrollBar
+}

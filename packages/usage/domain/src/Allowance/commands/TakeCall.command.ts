@@ -28,10 +28,13 @@ import * as AllowanceState from "../Allowance.state.ts"
 import * as CallTaken from "../events/CallTaken.event.ts"
 
 /**
+ * The day's model calls are used; they come back at midnight UTC
+ *
+ * **Details**
+ *
  * The day's calls are used: they come back at 00:00 UTC.
  *
- * @category rejections
- * @since 0.0.0
+ * @category errors
  */
 export class DayUsedUp extends Domain.Rejection(
   "DayUsedUp",
@@ -46,21 +49,22 @@ export class DayUsedUp extends Domain.Rejection(
   })
 ) {
   /**
-   * A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
+   * A refusal: one Warn line naming who was refused what, with no stack. A field, not a
    * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Warn"
 }
 
 /**
+ * The person's role is too low for this call
+ *
  * **Details**
  *
  * The person's role is too low for this call: `required` is the lowest role that may take it, so the screen can say
  * which role they have, which one this needs and whom to ask, as the catalog's `NotPermitted` does. A viewer takes
  * only the table assistant's call. It is asked before the organization, as the catalog asks it.
  *
- * @category rejections
- * @since 0.0.0
+ * @category errors
  */
 export class NotPermitted extends Domain.Rejection(
   "NotPermitted",
@@ -68,21 +72,22 @@ export class NotPermitted extends Domain.Rejection(
   $I.named("NotPermitted", { description: "The person's role is too low for this call", httpApiStatus: 403 })
 ) {
   /**
-   * A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
+   * A refusal: one Info line naming who was refused what, with no stack. A field, not a
    * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
 }
 
 /**
- * Take one call from the organization's allowance before a model is asked.
+ * Take one of the day's model calls for the asker's organization, before a model is asked
  *
  * **Details**
  *
+ * Take one call from the organization's allowance before a model is asked.
+ *
  * The organization is an input only so the call finds its instance: `decide` refuses one that is not the actor's.
  *
- * @category commands
- * @since 0.0.0
+ * @category models
  */
 export class Command extends Domain.Command(
   "TakeCall",
@@ -109,16 +114,74 @@ export class Command extends Domain.Command(
  * anything but the table assistant's call; `AllowanceNotFound` for another organization's allowance; `DayUsedUp` when
  * the day it counts against has taken its forty.
  *
- * @category behavior
- * @since 0.0.0
+ * @category programs
  */
 export const decide: {
+  /**
+   * Data-last. Set up the command and clock before the allowance state is read.
+   *
+   * **Example** (Refuse a viewer's request to check data)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as Effect from "effect/Effect"
+   *
+   * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+   * import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
+   * import { Command, decide } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+   *
+   * import { Fresh } from "../Allowance.state.ts"
+   *
+   * const organizationId = OrganizationId.make("org_prairie")
+   * const actor = Actor.make({ organizationId, memberId: MemberId.make("mem_ana"), role: "viewer" })
+   * const now = DateTime.makeUnsafe("2026-12-01T09:30:00Z")
+   *
+   *
+   * const command = Command.make({ organizationId, purpose: "Check" })
+   * const check = decide(command, { now })
+   * const refusal = Effect.runSync(
+   *   check(Fresh.make({})).pipe(Effect.flip, Effect.provideService(CurrentActor, actor))
+   * )
+   *
+   * refusal._tag
+   * // => "NotPermitted"
+   * ```
+   */
   (
     cmd: Command,
     context: { readonly now: DateTime.Utc }
   ): (
     s: AllowanceState.State
   ) => Effect.Effect<ReadonlyArray<CallTaken.Event>, DayUsedUp | NotPermitted | AllowanceNotFound, CurrentActor>
+  /**
+   * Data-first. Decide the command with its state and clock together.
+   *
+   * **Example** (Count a viewer's allowed table-assistant call)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as Effect from "effect/Effect"
+   *
+   * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+   * import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
+   * import { Command, decide } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+   *
+   * import { Fresh } from "../Allowance.state.ts"
+   *
+   * const organizationId = OrganizationId.make("org_prairie")
+   * const actor = Actor.make({ organizationId, memberId: MemberId.make("mem_ana"), role: "viewer" })
+   * const now = DateTime.makeUnsafe("2026-12-01T09:30:00Z")
+   *
+   *
+   * const command = Command.make({ organizationId, purpose: "View" })
+   * const events = Effect.runSync(
+   *   decide(Fresh.make({}), command, { now }).pipe(Effect.provideService(CurrentActor, actor))
+   * )
+   *
+   * events.length
+   * // => 1
+   * ```
+   */
   (
     s: AllowanceState.State,
     cmd: Command,
@@ -132,7 +195,7 @@ export const decide: {
     { now }: { readonly now: DateTime.Utc }
   ): Effect.fn.Return<ReadonlyArray<CallTaken.Event>, DayUsedUp | NotPermitted | AllowanceNotFound, CurrentActor> {
     const actor = yield* CurrentActor
-    // The role first, then the organization, as the catalog asks them (DECISIONS.md, 2026-11-27).
+    // Report the insufficient role before comparing the request's organization.
     if (actor.role === "viewer" && cmd.purpose !== "View") return yield* NotPermitted.make({ required: "editor" })
     if (actor.organizationId !== cmd.organizationId) return yield* AllowanceNotFound.make({})
     const today = AllowanceState.dayOf(now)

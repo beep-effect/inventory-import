@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
+ * Groups a form control with its label, description and validation messages. Field groups and fieldsets supply
+ * layout and semantics when several controls belong together.
  *
  * @packageDocumentation
  */
@@ -222,14 +223,64 @@ function FieldError({
 }
 
 export {
+  /**
+   * Use a form control together with its label, description and validation feedback.
+   *
+   * @category constructors
+   */
   Field,
+  /**
+   * Identify and activate a control from its associated label.
+   *
+   * @category constructors
+   */
   FieldLabel,
+  /**
+   * Read guidance about the value a field expects.
+   *
+   * @category constructors
+   */
   FieldDescription,
+  /**
+   * Read validation feedback with repeated error messages collapsed.
+   *
+   * @category constructors
+   */
   FieldError,
+  /**
+   * Work through a set of related fields in their displayed order.
+   *
+   * @category constructors
+   */
   FieldGroup,
+  /**
+   * Identify a fieldset by its legend.
+   *
+   * @category constructors
+   */
   FieldLegend,
+  /**
+   * See a boundary between sections of fields.
+   *
+   * @category constructors
+   */
   FieldSeparator,
+  /**
+   * Complete related form controls grouped under a common legend.
+   *
+   * @category constructors
+   */
   FieldSet,
+  /**
+   * Read the label and supporting text together beside a field control.
+   *
+   * @category constructors
+   */
   FieldContent,
+  /**
+   * Read a field heading when the field does not need a control label.
+   *
+   * @category constructors
+   */
   FieldTitle
 }

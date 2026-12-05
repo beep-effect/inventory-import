@@ -2,6 +2,8 @@
  * Searches repository files for private home paths. The scratchpad also refuses private folders kept by tools.
  * Known synthetic and CI accounts are allowed only in the files that use them.
  *
+ * **Details**
+ *
  * It names the file and line, never what it found: CI's logs are public too. A real customer's name has no pattern;
  * no list of names exists to refuse, so that part rests on the person.
  *
@@ -23,7 +25,11 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
-/** A home folder of a named person on Linux, macOS or Windows, or a folder kept outside the repository. */
+/**
+ * A home folder of a named person on Linux, macOS or Windows, or a folder kept outside the repository.
+ *
+ * @category constants
+ */
 export const privatePath =
   "(^|[^A-Za-z0-9_.-])(/home/[A-Za-z0-9_][A-Za-z0-9._-]*|/Users/[A-Za-z0-9_][A-Za-z0-9._-]*|[A-Za-z]:[\\\\/]Users[\\\\/][A-Za-z]|~/\\.claude\\b|\\.config/Claude\\b|side-session-notes|claude-tmp/)"
 
@@ -56,9 +62,13 @@ const permitted = (record: string): boolean => {
 }
 
 /**
+ * No private home path in the repository or private folder in the scratchpad, or a refusal and each place one is
+ *
+ * **Details**
+ *
  * What `laws private-paths` finds: nothing, or a refusal and each place one is. Never what was found.
  *
- * @category schemas
+ * @category models
  */
 export const PrivatePathsFinding = S.TaggedUnion({
   Clean: {},
@@ -71,41 +81,85 @@ export const PrivatePathsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `PrivatePathsFinding`.
- *
- * @category models
- */
 export type PrivatePathsFinding = typeof PrivatePathsFinding.Type
 
-/** The encoded value of `PrivatePathsFinding`, written out, and each of its cases. */
 export declare namespace PrivatePathsFinding {
+  /**
+   * Narrows `PrivatePathsFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<PrivatePathsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `PrivatePathsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `PrivatePathsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `PrivatePathsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<PrivatePathsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `PrivatePathsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `PrivatePathsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `PrivatePathsFinding` to records whose `_tag` is `"At"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type At = Extract<PrivatePathsFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `PrivatePathsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `PrivatePathsFinding` in its serialized form, with `place`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
     }
   }
+  /**
+   * The encoded form accepted by the `PrivatePathsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
 }
 
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const privatePathsSentence: (finding: PrivatePathsFinding) => Line = PrivatePathsFinding.match({
   Clean: () =>
@@ -120,7 +174,7 @@ export const privatePathsSentence: (finding: PrivatePathsFinding) => Line = Priv
 /**
  * Searches every text file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const privatePaths = Effect.fn("PrivatePaths.privatePaths")(function* (): Effect.fn.Return<
   ReadonlyArray<PrivatePathsFinding>,

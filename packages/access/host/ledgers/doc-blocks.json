@@ -1,8 +1,0 @@
-{
-  "packages/access/host/src/Auth.config.ts": 1,
-  "packages/access/host/src/AuthOptions.config.ts": 3,
-  "packages/access/host/src/ReaderPreferences.adapter.ts": 1,
-  "packages/access/host/src/TestAccounts.config.ts": 11,
-  "packages/access/host/src/internal/authRows.ts": 8,
-  "packages/access/host/src/internal/signedIn.ts": 2
-}

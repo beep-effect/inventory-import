@@ -65,10 +65,14 @@ const isFunction = (node: Node): boolean => typeIs(node, [...functions])
 const Comparison = LiteralKit(["===", "!==", "==", "!="])
 
 /**
+ * How a _tag is told apart or built by hand
+ *
+ * **Details**
+ *
  * How a `_tag` is told apart or built by hand: a comparison by its operator, a tag handed to a call, a method
  * of a tag, a record read by a tag, an object built with a `_tag` key, or `P.isTagged` with a tag as a string.
  *
- * @category schemas
+ * @category models
  */
 export const HowKind = LiteralKit([
   ...Comparison.literals,
@@ -79,15 +83,14 @@ export const HowKind = LiteralKit([
   "IsTagged"
 ]).pipe($I.annotate("HowKind", { description: "How a _tag is told apart or built by hand" }))
 
-/**
- * The decoded value of `HowKind`.
- *
- * @category models
- */
 export type HowKind = typeof HowKind.Type
 
-/** The encoded value of `HowKind`, written out. */
 export declare namespace HowKind {
+  /**
+   * The encoded value of `HowKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "===" | "!==" | "==" | "!=" | "Argument" | "Method" | "Key" | "ObjectLiteral" | "IsTagged"
 }
 
@@ -871,7 +874,15 @@ class ByHand extends S.Opaque<ByHand, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("ByHand", { description: "One tag told apart or built by hand" }))
 ) {}
 
-/** What reading one file gives: the places, or where and why the law stopped; and what it spent, either way. */
+/**
+ * A file’s tag findings and budget evidence
+ *
+ * **Details**
+ *
+ * What reading one file gives: the places, or where and why the law stopped; and what it spent, either way.
+ *
+ * @category models
+ */
 export const TagsRead = S.TaggedUnion({
   Read: {
     found: S.Array(ByHand).pipe(S.annotateKey({ description: "The places found" })),
@@ -880,13 +891,26 @@ export const TagsRead = S.TaggedUnion({
   Stopped: { ...scanStopped, ...scanSpent }
 }).pipe($I.annotate("TagsRead", { description: "A file’s tag findings and budget evidence" }))
 
-/** The decoded value of `TagsRead`. */
 export type TagsRead = typeof TagsRead.Type
 
-/** The encoded value of `TagsRead`, written out, and each of its cases. */
 export declare namespace TagsRead {
+  /**
+   * Narrows `TagsRead` to records whose `_tag` is `"Read"`.
+   *
+   * @category models
+   */
   export type Read = Extract<TagsRead, { readonly _tag: "Read" }>
+  /**
+   * The wire representation of the `Read` case of `TagsRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Read {
+    /**
+     * The `Read` case of `TagsRead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Read"
       readonly found: ReadonlyArray<{ readonly line: number; readonly how: HowKind }>
@@ -895,8 +919,23 @@ export declare namespace TagsRead {
       readonly nestedMost: number
     }
   }
+  /**
+   * Narrows `TagsRead` to records whose `_tag` is `"Stopped"`.
+   *
+   * @category models
+   */
   export type Stopped = Extract<TagsRead, { readonly _tag: "Stopped" }>
+  /**
+   * The wire representation of the `Stopped` case of `TagsRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stopped {
+    /**
+     * The `Stopped` case of `TagsRead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stopped"
       readonly line: number
@@ -906,15 +945,36 @@ export declare namespace TagsRead {
       readonly nestedMost: number
     }
   }
+  /**
+   * The encoded form accepted by the `TagsRead` schema.
+   *
+   * @category models
+   */
   export type Encoded = Read.Encoded | Stopped.Encoded
 }
 
+/**
+ * One tag told apart or built by hand
+ *
+ * @category models
+ */
 export type { ByHand }
 
 /**
  * Every place `source` tells a `_tag` apart or builds one by hand, and the steps it took to say so.
  *
- * @example readTags({ file: "Step.tsx", source: 'if (state._tag === "Idle") stop()' }) // Read { found: [{ line: 1, how: "===" }], ... }
+ * **Example** (Finding a hand-written tag comparison)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readTags } from "./tagsCode.ts"
+ *
+ * const report = readTags({ file: "Step.tsx", source: 'if (state._tag === "Idle") stop()' })
+ * const found = report._tag === "Read" ? report.found : []
+ * A.map(found, (at) => [at.line, at.how]) // => [[1, "==="]]
+ * ```
+ *
+ * @category getters
  */
 export const readTags = (input: { readonly file: string; readonly source: string }): TagsRead => {
   const lineAt = linesOf(input.source)

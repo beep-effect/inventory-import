@@ -82,4 +82,41 @@ function EmptyContent({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-export { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia }
+export {
+  /**
+   * Learn why a view is empty and find an action to take next.
+   *
+   * @category constructors
+   */
+  Empty,
+  /**
+   * Find the heading and explanation for an empty view.
+   *
+   * @category constructors
+   */
+  EmptyHeader,
+  /**
+   * Identify what is missing from the empty view.
+   *
+   * @category constructors
+   */
+  EmptyTitle,
+  /**
+   * Read why content is absent or how to add it.
+   *
+   * @category constructors
+   */
+  EmptyDescription,
+  /**
+   * Find actions or supporting content beneath the empty-state explanation.
+   *
+   * @category constructors
+   */
+  EmptyContent,
+  /**
+   * See an icon or illustration associated with the empty state.
+   *
+   * @category constructors
+   */
+  EmptyMedia
+}

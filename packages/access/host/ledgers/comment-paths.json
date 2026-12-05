@@ -1,9 +1,0 @@
-{
-  "packages/access/host/src/AccessTest.test-layer.ts": 1,
-  "packages/access/host/src/AuthOptions.config.ts": 4,
-  "packages/access/host/src/SessionIdentity.adapter.ts": 1,
-  "packages/access/host/src/SessionLookup.adapter.ts": 1,
-  "packages/access/host/src/TestAccounts.config.ts": 1,
-  "packages/access/host/test/HostSchemas.property.test.ts": 1,
-  "packages/access/host/test/SignedIn.test.ts": 1
-}

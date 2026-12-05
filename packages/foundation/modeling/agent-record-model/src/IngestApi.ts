@@ -22,7 +22,11 @@ import { witnessReadGroup } from "./WitnessReadApi.ts"
 const errors = [HttpApiError.Unauthorized, HttpApiError.InternalServerError] as const
 const location = { params: { run: RunName }, query: { file: EvidenceFile } }
 
-/** Token administration and append-only evidence. */
+/**
+ * Writer token management, evidence ingestion, rebuild, erasure, and Witness reads.
+ *
+ * @category models
+ */
 export class IngestApi extends HttpApi.make("agentRecord").add(
   HttpApiGroup.make("ingest").add(
     HttpApiEndpoint.post("issue", "/writers", {

@@ -2,6 +2,8 @@
  * The cells of the People list that draw more than a word: the name with "(you)", the email or "Not set", the role as
  * a choice for an admin, when they joined, and Remove with its question.
  *
+ * **Gotchas**
+ *
  * `PeopleTable.atoms.ts` calls each cell as a plain function while the list draws, so a cell here may not use a hook:
  * one that needs one draws a child component, as `AuditEventsTableWhenCell` draws `AuditEventsTableDate`.
  *
@@ -43,10 +45,17 @@ const roles: ReadonlyArray<{ readonly value: Role; readonly label: string }> = A
   label: roleChoice(value)
 }))
 
-/** What the name cell takes: the person, and whether they are the one signed in. */
+/**
+ * What the name cell takes: the person, and whether they are the one signed in.
+ *
+ * @category models
+ */
 export type PeopleTableNameCellProps = { readonly person: Person; readonly you: boolean }
 
-/** A person's name. The signed-in person's own row says so: the role and Remove beside it act on themself. */
+/** A person's name. The signed-in person's own row says so: the role and Remove beside it act on themself.
+ *
+ * @category constructors
+ */
 export function PeopleTableNameCell({ person, you }: PeopleTableNameCellProps) {
   return you ? (
     <>
@@ -57,15 +66,26 @@ export function PeopleTableNameCell({ person, you }: PeopleTableNameCellProps) {
   )
 }
 
-/** What the email cell takes: its row. */
+/**
+ * What the email cell takes: its row.
+ *
+ * @category models
+ */
 export type PeopleTableEmailCellProps = PersonRow
 
-/** A person's email, or "Not set". */
+/** A person's email, or "Not set".
+ *
+ * @category constructors
+ */
 export function PeopleTableEmailCell({ person }: PeopleTableEmailCellProps) {
   return O.match(person.email, { onNone: (): React.ReactNode => <NotSet />, onSome: Redacted.value })
 }
 
-/** What the role cell takes: its row, whether an admin is looking, and what to do with a role chosen. */
+/**
+ * What the role cell takes: its row, whether an admin is looking, and what to do with a role chosen.
+ *
+ * @category models
+ */
 export type PeopleTableRoleCellProps = {
   readonly person: Person
   readonly saving: boolean
@@ -73,7 +93,10 @@ export type PeopleTableRoleCellProps = {
   readonly onRole: (role: Role) => void
 }
 
-/** A person's role: a choice for an admin, of anyone with an email; its word for everyone else. */
+/** A person's role: a choice for an admin, of anyone with an email; its word for everyone else.
+ *
+ * @category constructors
+ */
 export function PeopleTableRoleCell({ person, saving, admin, onRole }: PeopleTableRoleCellProps) {
   return admin && O.isSome(person.email) ? (
     <NativeSelect
@@ -98,22 +121,36 @@ export function PeopleTableRoleCell({ person, saving, admin, onRole }: PeopleTab
   )
 }
 
-/** What the joined cell takes: its row. */
+/**
+ * What the joined cell takes: its row.
+ *
+ * @category models
+ */
 export type PeopleTableJoinedCellProps = PersonRow
 
-/** When a person joined, or "Not set". */
+/** When a person joined, or "Not set".
+ *
+ * @category constructors
+ */
 export function PeopleTableJoinedCell({ person }: PeopleTableJoinedCellProps) {
   return O.match(person.joinedAt, { onNone: (): React.ReactNode => <NotSet />, onSome: when })
 }
 
-/** What the Remove cell takes: the person, the member signed in, and what to do once the removal is confirmed. */
+/**
+ * What the Remove cell takes: the person, the member signed in, and what to do once the removal is confirmed.
+ *
+ * @category models
+ */
 export type PeopleTableRemoveCellProps = {
   readonly person: Person
   readonly actor: O.Option<Member>
   readonly onRemove: (person: Person) => void
 }
 
-/** Remove, which asks first and names the organization the person leaves. */
+/** Remove, which asks first and names the organization the person leaves.
+ *
+ * @category constructors
+ */
 export function PeopleTableRemoveCell({ person, actor, onRemove }: PeopleTableRemoveCellProps) {
   return (
     <AlertDialog>

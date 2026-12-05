@@ -47,7 +47,11 @@ const spanRow = (span: ViewerSpan) => {
   return `<div class="span"><strong>${escape(span.name)}</strong><time datetime="${formatted}">${formatted}</time><dl>${fields}</dl></div>`
 }
 
-/** Render the spans received over OTLP, with calls nested under their recorded turn. */
+/**
+ * Render the spans received over OTLP, with calls nested under their recorded turn.
+ *
+ * @category formatting
+ */
 export const viewerPage = (trace: ViewerTrace): string => {
   const spans = A.flatMap(trace.resourceSpans, (resource) => A.flatMap(resource.scopeSpans, (scope) => scope.spans))
   const root = A.findFirst(spans, (span) => span.parentSpanId === undefined)

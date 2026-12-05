@@ -37,4 +37,17 @@ function Toggle({
   )
 }
 
-export { Toggle, toggleVariants }
+export {
+  /**
+   * Switch an option between pressed and unpressed states.
+   *
+   * @category constructors
+   */
+  Toggle,
+  /**
+   * Choose CSS classes for the size and visual treatment of a toggle.
+   *
+   * @category converting
+   */
+  toggleVariants
+}

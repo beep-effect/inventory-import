@@ -4,7 +4,11 @@ import { drizzle } from "drizzle-orm/d1"
 
 import { authRelations, authTables } from "./Auth.relations.ts"
 
-/** Better Auth looks tables up by model name and D1 executes each write without a transaction. */
+/**
+ * Better Auth looks tables up by model name and D1 executes each write without a transaction.
+ *
+ * @category constants
+ */
 export const authAdapterOptions = {
   provider: "sqlite",
   camelCase: true,
@@ -12,5 +16,9 @@ export const authAdapterOptions = {
   transaction: false
 } as const
 
-/** Make the connection on the current Worker's binding so session reads can join the user. */
+/**
+ * Make the connection on the current Worker's binding so session reads can join the user.
+ *
+ * @category constructors
+ */
 export const authDatabase = (client: D1Database) => drizzle(client, { relations: authRelations })

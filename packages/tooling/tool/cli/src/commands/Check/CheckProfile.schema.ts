@@ -19,35 +19,42 @@ import { $I } from "../../internal/identity.ts"
 import { globFits } from "../Laws/ModelInputs.check.ts"
 
 /**
+ * What every install reads, or what decides a skip
+ *
+ * **Details**
+ *
  * Why a path is on the always-run list: `Install` is what every workspace is built or installed from, so turbo's
  * own selection of packages cannot be trusted after it changes; `Rules` is what decides a skip, so a pull request
  * that changes it is never judged by its own change.
  *
- * @category schemas
+ * @category models
  */
 export const AlwaysRunKind = LiteralKit(["Install", "Rules"]).pipe(
   $I.annotate("AlwaysRunKind", { description: "What every install reads, or what decides a skip" })
 )
 
-/**
- * The decoded value of `AlwaysRunKind`.
- *
- * @category models
- */
 export type AlwaysRunKind = typeof AlwaysRunKind.Type
 
-/** The encoded value of `AlwaysRunKind`, written out. */
 export declare namespace AlwaysRunKind {
+  /**
+   * The encoded value of `AlwaysRunKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Install" | "Rules"
 }
 
 const kind = AlwaysRunKind.pipe(S.annotateKey({ description: "Why a change to it runs everything" }))
 
 /**
+ * A path whose change runs every job
+ *
+ * **Details**
+ *
  * One entry of the always-run list: a file at an exact path, everything under a folder, or a file of one name in
  * any folder.
  *
- * @category schemas
+ * @category models
  */
 export const AlwaysRunPath = S.TaggedUnion({
   File: {
@@ -64,39 +71,83 @@ export const AlwaysRunPath = S.TaggedUnion({
   }
 }).pipe($I.annotate("AlwaysRunPath", { description: "A path whose change runs every job" }))
 
-/**
- * The decoded value of `AlwaysRunPath`.
- *
- * @category models
- */
 export type AlwaysRunPath = typeof AlwaysRunPath.Type
 
-/** The cases of `AlwaysRunPath` and their encoded values, written out. */
 export declare namespace AlwaysRunPath {
+  /**
+   * Narrows `AlwaysRunPath` to records whose `_tag` is `"File"`.
+   *
+   * @category models
+   */
   export type File = Extract<AlwaysRunPath, { readonly _tag: "File" }>
+  /**
+   * The wire representation of the `File` case of `AlwaysRunPath` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace File {
+    /**
+     * The `File` case of `AlwaysRunPath` in its serialized form, with `path`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "File"
       readonly path: string
       readonly kind: AlwaysRunKind.Encoded
     }
   }
+  /**
+   * Narrows `AlwaysRunPath` to records whose `_tag` is `"Folder"`.
+   *
+   * @category models
+   */
   export type Folder = Extract<AlwaysRunPath, { readonly _tag: "Folder" }>
+  /**
+   * The wire representation of the `Folder` case of `AlwaysRunPath` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Folder {
+    /**
+     * The `Folder` case of `AlwaysRunPath` in its serialized form, with `path`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Folder"
       readonly path: string
       readonly kind: AlwaysRunKind.Encoded
     }
   }
+  /**
+   * Narrows `AlwaysRunPath` to records whose `_tag` is `"Named"`.
+   *
+   * @category models
+   */
   export type Named = Extract<AlwaysRunPath, { readonly _tag: "Named" }>
+  /**
+   * The wire representation of the `Named` case of `AlwaysRunPath` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Named {
+    /**
+     * The `Named` case of `AlwaysRunPath` in its serialized form, with `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Named"
       readonly name: string
       readonly kind: AlwaysRunKind.Encoded
     }
   }
+  /**
+   * The encoded form accepted by the `AlwaysRunPath` schema.
+   *
+   * @category models
+   */
   export type Encoded = File.Encoded | Folder.Encoded | Named.Encoded
 }
 
@@ -118,6 +169,8 @@ const folder: {
  * settings, turbo's global inputs (the tool pins, bun's settings, the patches bun applies to installed packages) and
  * the Alchemy packages kept as files. `Rules`: every workspace's manifest (the dependency graph a skip is read
  * from), the workflows that ask for a profile, and the commands that answer.
+ *
+ * @category constants
  */
 export const alwaysRun: ReadonlyArray<AlwaysRunPath> = [
   file("package.json", "Install"),
@@ -144,35 +197,55 @@ const holds: (path: string) => (entry: AlwaysRunPath) => boolean = (path) =>
     Named: (entry) => baseName(path) === entry.name
   })
 
-/** The path an entry names, as a person reads it. */
+/**
+ * The path an entry names, as a person reads it.
+ *
+ * @category formatting
+ */
 export const alwaysRunLabel: (entry: AlwaysRunPath) => string = AlwaysRunPath.match({
   File: (entry) => entry.path,
   Folder: (entry) => entry.path,
   Named: (entry) => `a ${entry.name}`
 })
 
-/** Why a change to an entry's path runs everything, as a person reads it: every install reads it, or it decides a skip. */
+/**
+ * Why a change to an entry's path runs everything, as a person reads it: every install reads it, or it decides a skip.
+ *
+ * @category formatting
+ */
 export const alwaysRunWhy = (entry: AlwaysRunPath): string =>
   AlwaysRunKind.match(entry.kind, {
     Install: () => `every install reads ${alwaysRunLabel(entry)}`,
     Rules: () => `a skip is decided by ${alwaysRunLabel(entry)}`
   })
 
-/** The first entry of the always-run list that holds a path. */
+/**
+ * The first entry of the always-run list that holds a path.
+ *
+ * @category getters
+ */
 export const alwaysRunMatch = (path: string): O.Option<AlwaysRunPath> => A.findFirst(alwaysRun, holds(path))
 
-/** True when some changed file is what every install reads: turbo's own selection of packages is then not enough. */
+/**
+ * True when some changed file is what every install reads: turbo's own selection of packages is then not enough.
+ *
+ * @category predicates
+ */
 export const installChanged = (changedFiles: ReadonlyArray<string>): boolean =>
   A.some(changedFiles, (path) =>
     A.some(alwaysRun, (entry) => AlwaysRunKind.is.Install(entry.kind) && holds(path)(entry))
   )
 
 /**
+ * Which paths are documents and not code
+ *
+ * **Details**
+ *
  * What a document is. A path is one when its extension is listed and it is under a listed folder or directly at the
  * root. Everything else is code, a path nothing here knows included; and so is a document a package task names as an
  * input, which the profile reads from every `turbo.json` when it is asked (`CheckProfile.rules.ts`).
  *
- * @category schemas
+ * @category models
  */
 export class DocumentsTable extends S.Opaque<DocumentsTable, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -185,8 +258,12 @@ export class DocumentsTable extends S.Opaque<DocumentsTable, { readonly brand: u
   }).pipe($I.annotate("DocumentsTable", { description: "Which paths are documents and not code" }))
 ) {}
 
-/** The encoded value of `DocumentsTable`, written out. */
 export declare namespace DocumentsTable {
+  /**
+   * The encoded value of `DocumentsTable`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly folders: ReadonlyArray<string>
     readonly extensions: ReadonlyArray<string>
@@ -196,26 +273,40 @@ export declare namespace DocumentsTable {
 /**
  * The documents table, the only one. Markdown alone: the folders also hold data the ontology's tasks read (`.yaml`,
  * `.ttl`, `.rq`, `.json`), which is code.
+ *
+ * @category constants
  */
 export const documents: DocumentsTable = DocumentsTable.make({
   folders: ["docs/", "goals/", "explorations/"],
   extensions: [".md"]
 })
 
-/** Whether a path is a document by a table. Markdown inside `packages/` or `apps/` is in no listed folder: code. */
+/**
+ * Whether a path is a document by a table. Markdown inside `packages/` or `apps/` is in no listed folder: code.
+ *
+ * @category predicates
+ */
 export const isDocumentIn =
   (table: DocumentsTable) =>
   (path: string): boolean =>
     A.some(table.extensions, (extension) => Str.endsWith(extension)(path)) &&
     (!Str.includes("/")(path) || A.some(table.folders, (each) => Str.startsWith(each)(path)))
 
-/** Whether a path is a document by the documents table. */
+/**
+ * Whether a path is a document by the documents table.
+ *
+ * @category predicates
+ */
 export const isDocument: (path: string) => boolean = isDocumentIn(documents)
 
 /**
+ * A job that runs or skips by the change's profile
+ *
+ * **Details**
+ *
  * The jobs that ask for a profile: CI's, the preview deploy and the fallow audit.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line (`beep check profile <job>`, by the CI workflows)
 export const ProfileJob = LiteralKit([
@@ -231,15 +322,14 @@ export const ProfileJob = LiteralKit([
   "fallow"
 ]).pipe($I.annotate("ProfileJob", { description: "A job that runs or skips by the change's profile" }))
 
-/**
- * The decoded value of `ProfileJob`.
- *
- * @category models
- */
 export type ProfileJob = typeof ProfileJob.Type
 
-/** The encoded value of `ProfileJob`, written out. */
 export declare namespace ProfileJob {
+  /**
+   * The encoded form accepted by the `ProfileJob` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "rest"
     | "web"
@@ -256,11 +346,15 @@ export declare namespace ProfileJob {
 const files = S.Int.pipe(S.annotateKey({ description: "How many files changed" }))
 
 /**
+ * What a change is, for the checks
+ *
+ * **Details**
+ *
  * The kind of a change. `Unreadable`, `Rules` and `Unknown` each run every job: the change could not be read, it
  * touches the always-run list, or it holds a path that is neither a document nor in any workspace. `Documents` runs
  * the root laws and no package task. `Code` runs the jobs its files reach.
  *
- * @category schemas
+ * @category models
  */
 export const ChangeKind = S.TaggedUnion({
   Unreadable: {
@@ -280,24 +374,48 @@ export const ChangeKind = S.TaggedUnion({
   Code: { files }
 }).pipe($I.annotate("ChangeKind", { description: "What a change is, for the checks" }))
 
-/**
- * The decoded value of `ChangeKind`.
- *
- * @category models
- */
 export type ChangeKind = typeof ChangeKind.Type
 
-/** The cases of `ChangeKind` and their encoded values, written out. */
 export declare namespace ChangeKind {
+  /**
+   * Narrows `ChangeKind` to records whose `_tag` is `"Unreadable"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unreadable = Extract<ChangeKind, { readonly _tag: "Unreadable" }>
+  /**
+   * The wire representation of the `Unreadable` case of `ChangeKind` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unreadable {
+    /**
+     * The `Unreadable` case of `ChangeKind` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unreadable"
       readonly why: string
     }
   }
+  /**
+   * Narrows `ChangeKind` to records whose `_tag` is `"Rules"`.
+   *
+   * @category models
+   */
   export type Rules = Extract<ChangeKind, { readonly _tag: "Rules" }>
+  /**
+   * The wire representation of the `Rules` case of `ChangeKind` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Rules {
+    /**
+     * The `Rules` case of `ChangeKind` in its serialized form, with `file`, `entry`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Rules"
       readonly file: string
@@ -305,31 +423,85 @@ export declare namespace ChangeKind {
       readonly kind: AlwaysRunKind.Encoded
     }
   }
+  /**
+   * Narrows `ChangeKind` to records whose `_tag` is `"Unknown"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Unknown = Extract<ChangeKind, { readonly _tag: "Unknown" }>
+  /**
+   * The wire representation of the `Unknown` case of `ChangeKind` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unknown {
+    /**
+     * The `Unknown` case of `ChangeKind` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unknown"
       readonly file: string
     }
   }
+  /**
+   * Narrows `ChangeKind` to records whose `_tag` is `"Documents"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Documents = Extract<ChangeKind, { readonly _tag: "Documents" }>
+  /**
+   * The wire representation of the `Documents` case of `ChangeKind` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Documents {
+    /**
+     * The `Documents` case of `ChangeKind` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Documents"
       readonly files: number
     }
   }
+  /**
+   * Narrows `ChangeKind` to records whose `_tag` is `"Code"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Code = Extract<ChangeKind, { readonly _tag: "Code" }>
+  /**
+   * The wire representation of the `Code` case of `ChangeKind` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Code {
+    /**
+     * The `Code` case of `ChangeKind` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Code"
       readonly files: number
     }
   }
+  /**
+   * The encoded form accepted by the `ChangeKind` schema.
+   *
+   * @category models
+   */
   export type Encoded = Unreadable.Encoded | Rules.Encoded | Unknown.Encoded | Documents.Encoded | Code.Encoded
 }
 
-/** True for the kinds that run every job whatever it is. */
+/**
+ * True for the kinds that run every job whatever it is.
+ *
+ * @category predicates
+ */
 export const runsEverything: (change: ChangeKind) => boolean = ChangeKind.match({
   Unreadable: () => true,
   Rules: () => true,
@@ -339,10 +511,14 @@ export const runsEverything: (change: ChangeKind) => boolean = ChangeKind.match(
 })
 
 /**
+ * A change's kind and what one job does about it
+ *
+ * **Details**
+ *
  * The answer a job is given: what the change is, whether the job's own work runs, and the sentence it prints. A job
  * skips only on `run` false, which only a change that was read and understood can give.
  *
- * @category schemas
+ * @category models
  */
 export class ChangeProfile extends S.Opaque<ChangeProfile, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -353,8 +529,12 @@ export class ChangeProfile extends S.Opaque<ChangeProfile, { readonly brand: uni
   }).pipe($I.annotate("ChangeProfile", { description: "A change's kind and what one job does about it" }))
 ) {}
 
-/** The encoded value of `ChangeProfile`, written out. */
 export declare namespace ChangeProfile {
+  /**
+   * The encoded value of `ChangeProfile`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly job: ProfileJob.Encoded
     readonly change: ChangeKind.Encoded
@@ -363,7 +543,15 @@ export declare namespace ChangeProfile {
   }
 }
 
-/** One workspace as the profile reads it. */
+/**
+ * A workspace's folder, scripts and dependency edges
+ *
+ * **Details**
+ *
+ * One workspace as the profile reads it.
+ *
+ * @category models
+ */
 export class ProfilePackage extends S.Opaque<ProfilePackage, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The workspace's package name" })),
@@ -377,8 +565,12 @@ export class ProfilePackage extends S.Opaque<ProfilePackage, { readonly brand: u
   }).pipe($I.annotate("ProfilePackage", { description: "A workspace's folder, scripts and dependency edges" }))
 ) {}
 
-/** The encoded value of `ProfilePackage`, written out. */
 export declare namespace ProfilePackage {
+  /**
+   * The encoded value of `ProfilePackage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly dir: string
@@ -388,11 +580,15 @@ export declare namespace ProfilePackage {
 }
 
 /**
+ * An input a task reads from outside its workspace
+ *
+ * **Details**
+ *
  * A file outside a workspace's own folder that one of its tasks names as an input (`$TURBO_ROOT$/…` in a
  * `turbo.json`): a change to it is a change to that workspace. `Every` is an input the root's `turbo.json` gives a
  * task of every workspace.
  *
- * @category schemas
+ * @category models
  */
 export const TaskRead = S.TaggedUnion({
   One: {
@@ -404,40 +600,75 @@ export const TaskRead = S.TaggedUnion({
   }
 }).pipe($I.annotate("TaskRead", { description: "An input a task reads from outside its workspace" }))
 
-/**
- * The decoded value of `TaskRead`.
- *
- * @category models
- */
 export type TaskRead = typeof TaskRead.Type
 
-/** The cases of `TaskRead` and their encoded values, written out. */
 export declare namespace TaskRead {
+  /**
+   * Narrows `TaskRead` to records whose `_tag` is `"One"`.
+   *
+   * @category models
+   */
   export type One = Extract<TaskRead, { readonly _tag: "One" }>
+  /**
+   * The wire representation of the `One` case of `TaskRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace One {
+    /**
+     * The `One` case of `TaskRead` in its serialized form, with `reader`, `glob`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "One"
       readonly reader: string
       readonly glob: string
     }
   }
+  /**
+   * Narrows `TaskRead` to records whose `_tag` is `"Every"`. Read the decoded payload from `glob`.
+   *
+   * @category models
+   */
   export type Every = Extract<TaskRead, { readonly _tag: "Every" }>
+  /**
+   * The wire representation of the `Every` case of `TaskRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Every {
+    /**
+     * The `Every` case of `TaskRead` in its serialized form, with `glob`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Every"
       readonly glob: string
     }
   }
+  /**
+   * The encoded form accepted by the `TaskRead` schema.
+   *
+   * @category models
+   */
   export type Encoded = One.Encoded | Every.Encoded
 }
 
 /**
+ * Which workspaces a job exercises
+ *
+ * **Details**
+ *
  * What a job's own work is made of. `RootLaws` is `rest`'s: every code change runs it, and a change of documents
  * only runs its root laws. `EveryCodeChange` runs on every code change and skips documents. `Reaches` names its
  * subjects: the workspaces it names and every workspace that has one of the scripts it runs, and it runs when a
  * change reaches one.
  *
- * @category schemas
+ * A job's rule.
+ *
+ * @category models
  */
 export const JobRule = S.TaggedUnion({
   RootLaws: {},
@@ -450,31 +681,79 @@ export const JobRule = S.TaggedUnion({
   }
 }).pipe($I.annotate("JobRule", { description: "Which workspaces a job exercises" }))
 
-/** A job's rule. */
 export type JobRule = typeof JobRule.Type
 
-/** The encoded value of `JobRule`, written out. */
 export declare namespace JobRule {
+  /**
+   * Narrows `JobRule` to records whose `_tag` is `"RootLaws"`.
+   *
+   * @category models
+   */
   export type RootLaws = Extract<JobRule, { readonly _tag: "RootLaws" }>
+  /**
+   * The wire representation of the `RootLaws` case of `JobRule` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace RootLaws {
+    /**
+     * The `RootLaws` case of `JobRule` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "RootLaws"
     }
   }
+  /**
+   * Narrows `JobRule` to records whose `_tag` is `"EveryCodeChange"`.
+   *
+   * @category models
+   */
   export type EveryCodeChange = Extract<JobRule, { readonly _tag: "EveryCodeChange" }>
+  /**
+   * The wire representation of the `EveryCodeChange` case of `JobRule` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace EveryCodeChange {
+    /**
+     * The `EveryCodeChange` case of `JobRule` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "EveryCodeChange"
     }
   }
+  /**
+   * Narrows `JobRule` to records whose `_tag` is `"Reaches"`.
+   *
+   * @category models
+   */
   export type Reaches = Extract<JobRule, { readonly _tag: "Reaches" }>
+  /**
+   * The wire representation of the `Reaches` case of `JobRule` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Reaches {
+    /**
+     * The `Reaches` case of `JobRule` in its serialized form, with `subjects`, `scripts`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Reaches"
       readonly subjects: ReadonlyArray<string>
       readonly scripts: ReadonlyArray<string>
     }
   }
+  /**
+   * The encoded form accepted by the `JobRule` schema.
+   *
+   * @category models
+   */
   export type Encoded = RootLaws.Encoded | EveryCodeChange.Encoded | Reaches.Encoded
 }
 
@@ -485,6 +764,8 @@ const running = (...scripts: ReadonlyArray<string>) => JobRule.cases.Reaches.mak
  * Each job's rule, the only table of them. `rest` and the fallow audit read every package. The others are what
  * their job in the workflow runs: one package's tasks, the workspaces that have a script, or the packages a journey
  * or a deploy goes through. A job added to a workflow is added here, or the type-check fails on the missing key.
+ *
+ * @category constants
  */
 export const jobs: Readonly<Record<ProfileJob, JobRule>> = {
   rest: JobRule.cases.RootLaws.make({}),
@@ -510,7 +791,15 @@ export const jobs: Readonly<Record<ProfileJob, JobRule>> = {
   preview: named("@inventory/app", "@inventory/model-app", "@beep/infra")
 }
 
-/** Everything the profile needs, read from git, the manifests and every `turbo.json`. */
+/**
+ * A change and the job that asks about it
+ *
+ * **Details**
+ *
+ * Everything the profile needs, read from git, the manifests and every `turbo.json`.
+ *
+ * @category models
+ */
 export class ProfileInput extends S.Opaque<ProfileInput, { readonly brand: unique symbol }>()(
   S.Struct({
     job: ProfileJob.pipe(S.annotateKey({ description: "The job that asks" })),
@@ -525,8 +814,12 @@ export class ProfileInput extends S.Opaque<ProfileInput, { readonly brand: uniqu
   }).pipe($I.annotate("ProfileInput", { description: "A change and the job that asks about it" }))
 ) {}
 
-/** The encoded value of `ProfileInput`, written out. */
 export declare namespace ProfileInput {
+  /**
+   * The encoded value of `ProfileInput`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly job: ProfileJob.Encoded
     readonly base: string
@@ -543,7 +836,11 @@ interface Placeable {
   readonly dependencies: ReadonlyArray<string>
 }
 
-/** The workspace a path is in: the one whose folder is the longest that holds it, so a nested one is not its parent. */
+/**
+ * The workspace a path is in: the one whose folder is the longest that holds it, so a nested one is not its parent.
+ *
+ * @category getters
+ */
 export const ownerOf =
   <P extends Placeable>(packages: ReadonlyArray<P>) =>
   (path: string): O.Option<P> =>
@@ -554,7 +851,11 @@ export const ownerOf =
       )
     )
 
-/** The named workspaces and every workspace they depend on, at any depth, in the order they are reached. */
+/**
+ * The named workspaces and every workspace they depend on, at any depth, in the order they are reached.
+ *
+ * @category getters
+ */
 export const reachedFrom =
   (packages: ReadonlyArray<Placeable>) =>
   (from: ReadonlyArray<string>): ReadonlyArray<string> => {
@@ -598,6 +899,8 @@ const changed = (count: number): string => `${count} changed file${count === 1 ?
  * job; then documents only, which runs `rest` alone, for the root laws; then code, which runs a job when a changed
  * file is in a workspace the job's subjects reach, or is read by a task of one. No changed file at all cannot be
  * told from a diff that was not read, and runs everything.
+ *
+ * @category converting
  */
 export const changeProfile = (input: ProfileInput): ChangeProfile => {
   const since = `since ${Str.slice(0, 8)(input.base)}`
@@ -684,7 +987,11 @@ export const changeProfile = (input: ProfileInput): ChangeProfile => {
   })
 }
 
-/** The profile when the change could not be read: every job runs, and says why. */
+/**
+ * The profile when the change could not be read: every job runs, and says why.
+ *
+ * @category constructors
+ */
 export const unreadableProfile = (options: { readonly job: ProfileJob; readonly why: string }): ChangeProfile =>
   ChangeProfile.make({
     job: options.job,
@@ -693,12 +1000,18 @@ export const unreadableProfile = (options: { readonly job: ProfileJob; readonly 
     sentence: `runs: ${options.why}, so the change could not be read.`
   })
 
-/** True when the change is documents only: `rest` then runs the root laws and no package task. */
+/**
+ * True when the change is documents only: `rest` then runs the root laws and no package task.
+ *
+ * @category predicates
+ */
 export const documentsOnly = (profile: ChangeProfile): boolean => ChangeKind.guards.Documents(profile.change)
 
 /**
  * True when the profile skips its job's work: the job does not run, or it is `rest` on documents only, which then runs
  * the root laws and no package task.
+ *
+ * @category predicates
  */
 export const skipsWork = (profile: ChangeProfile): boolean =>
   !profile.run || (ProfileJob.is.rest(profile.job) && documentsOnly(profile))

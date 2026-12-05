@@ -464,6 +464,7 @@ packages/tooling/tool/app-map/       @beep/app-map: target policies, request aut
 packages/tooling/tool/agent-record/  @beep/agent-record: the coding-agent record on the machine, behind `bun run beep
                         agents`: capture of each enrolled repository's Claude Code sessions, sub-agent and workflow
                         files included, into a local outbox, with a receipt for each source on each run.
+packages/tooling/tool/doc-model/  @beep/doc-model: the shared schema for extracted module and export documentation.
 packages/tooling/tool/cli/  @beep/repo-cli: the repository's own rules as commands (`bun run beep <group> <command>`):
                         `laws` (boundaries: which package may import which, which kind of file of a context's package
                         a layer may load, and that a domain and a contract export by one pattern key for each kind they
@@ -526,6 +527,7 @@ A technique that reads the same in another product fails the test. It goes to a 
 | `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity` |
 | `packages/foundation/browser/` | The browser's APIs, read once and answered as an Option or an Effect, and what every package that runs in the browser shares. | `@beep/browser` |
 | `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. | `@beep/same-origin` |
+| `packages/tooling/tool/doc-model/` | Documentation records consumed by the extractor and the reference site. | `DocModel.schema.ts` |
 | `packages/agent-briefings/host/` | A local MCP host process launched by the agent-record CLI. | `Witness.mcp.ts` |
 | `packages/drivers/` | An external engine, SDK or service. | `@beep/d1`, `@beep/duckdb` (the Witness tables), `@beep/agent-record-ingest` (the R2 ingest Worker) |
 

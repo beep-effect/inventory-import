@@ -4,6 +4,8 @@
  * exploration's and a goal's. A change of mind is a new decision whose `supersedes:` names the old one, and each
  * refusal says how.
  *
+ * **Details**
+ *
  * Four edits pass. A key `main` lacks may be added unless it records the choice. `governs:` may change, be added or be taken away (`UnfrozenKey`):
  * it says where the code cites the decision, which moves with the code, not what was decided. A link's destination may
  * change, its text and every other character of the body kept: the Markdown reader (`writtenLinks`) finds each link's
@@ -73,7 +75,7 @@ const quoted = (text: string): string => (Str.length(text) > 80 ? `${Str.slice(0
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const freezeSentence: (finding: FreezeFinding) => Line = FreezeFinding.match({
   BodyChanged: ({ file, base, line, text }) =>
@@ -233,7 +235,7 @@ const isHeld = (fields: { readonly [key: string]: unknown }): boolean =>
  * otherwise each value of main's frontmatter that the branch changed beyond the marks, and the first line of the body
  * that differs beyond a link's destination.
  *
- * @category rules
+ * @category getters
  */
 export const decisionAgainstMain = (input: {
   readonly file: string
@@ -307,7 +309,11 @@ export const decisionAgainstMain = (input: {
   return A.flatten([values, added, confirmation, body])
 }
 
-/** The regular decisions on disk, the ones new to main and the findings for frozen decisions. */
+/**
+ * The regular decisions on disk, the ones new to main and the findings for frozen decisions.
+ *
+ * @category models
+ */
 export interface DecisionComparison {
   readonly files: ReadonlyArray<string>
   readonly fresh: HashSet.HashSet<string>
@@ -315,7 +321,11 @@ export interface DecisionComparison {
   readonly main: MainBase
 }
 
-/** Compare both laws' decisions against the same tree and resolve each missing answer to at most one new path. */
+/**
+ * Compare both laws' decisions against the same tree and resolve each missing answer to at most one new path.
+ *
+ * @category programs
+ */
 export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function* (options?: {
   readonly members?: ReadonlyArray<string>
   readonly freezeOnly?: boolean
@@ -395,7 +405,11 @@ export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function
   return { main: found, files, fresh, frozen }
 })
 
-/** Every change to an answered decision that the freeze refuses. */
+/**
+ * Every change to an answered decision that the freeze refuses.
+ *
+ * @category programs
+ */
 export const freeze = Effect.fn("Decisions.freeze")(function* (): Effect.fn.Return<
   ReadonlyArray<FreezeFinding>,
   RepoError,

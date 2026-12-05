@@ -16,12 +16,18 @@ import { RowView } from "../Draft/values/RowView.value.ts"
 import { defaultReviewWords } from "../Region/ReviewWords.data.ts"
 import type { ReviewWords } from "../Region/values/ReviewWords.value.ts"
 
-/** What `DecisionTag` is given. */
+/**
+ * What `DecisionTag` is given.
+ *
+ * @category models
+ */
 export type DecisionTagProps = { readonly view: RowView; readonly words?: ReviewWords }
 
 /**
  * What happened to a row that no longer needs the person. The person's own decisions carry a person and an outline;
  * what a rule did carries a wand and a grey fill; an untouched row says Ready.
+ *
+ * @category constructors
  */
 export function DecisionTag(props: DecisionTagProps) {
   const { words = defaultReviewWords } = props

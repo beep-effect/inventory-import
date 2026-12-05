@@ -19,7 +19,9 @@ import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 import type { ServedApis } from "./Model.route.ts"
 
 /**
- * How the Worker hosts the usage model, apart from its handlers:
+ * How the Worker hosts the usage model, apart from its handlers.
+ *
+ * **Details**
  *
  * - `legacyData: false` (host-12): nothing was hosted before Domain version 0 in this Worker, so the model takes over
  *   no earlier Durable Object class; its classes are its own (`Usage.AllowanceAggregate`) and claim no former name,
@@ -31,6 +33,8 @@ import type { ServedApis } from "./Model.route.ts"
  * - `telemetry` (host-05, host-13): a span for every event a view applies, on purpose: the allowance's view applies
  *   one event a model call. The catalog's views, which apply one event a row of a group act, are the ones to turn off
  *   when the catalog is hosted (move 3).
+ *
+ * @category constants
  */
 export const usageLayerOptions = {
   legacyData: false,
@@ -43,12 +47,16 @@ export const usageLayerOptions = {
  * kernel's `SessionLookup` the Worker gives it. Its commands, events and reads are traced and counted by the library
  * itself (`Domain.send`, `Domain.decide`, `domain.commands` and the rest, `@alchemy.run/domain/src/Telemetry.layer.ts`),
  * into whatever exporter the Worker is given (`Telemetry.layer.ts`).
+ *
+ * @category layers
  */
 export const UsageHosted = Usage.layer(AllowanceTodayLive, usageLayerOptions)
 
 /**
  * The usage model's two Apis as the Worker serves them: the member's (`AllowanceToday`, no command) at
  * `/usage/member` and the server's (`TakeCall`, no read) at `/usage/server`. Resolved once, when the Worker starts.
+ *
+ * @category programs
  */
 export const usageServed = Effect.gen(function* () {
   const member = yield* UsageMemberApi

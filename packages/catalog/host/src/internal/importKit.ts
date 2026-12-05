@@ -4,6 +4,8 @@
  * parts on it, and so does an adapter that reads with the same statements (`TakeBackPreviewStoreD1`), so a statement
  * is defined once.
  *
+ * **Gotchas**
+ *
  * The one thing not to break: each schema here is the shape a statement binds or reads; a change to one changes the
  * SQL parameters of every part that reads it.
  *
@@ -72,7 +74,15 @@ const IdList = S.String.pipe(S.Array, S.fromJsonString).annotate({
   description: "Ids or keys bound as one JSON parameter and read with json_each"
 })
 
-/** The organization and id a statement uses to find one import. */
+/**
+ * One row of one organization, by id
+ *
+ * **Details**
+ *
+ * The organization and id a statement uses to find one import.
+ *
+ * @category models
+ */
 export class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
   S.Struct({ org: OrganizationId, id: S.String }).pipe(
     $I.annotate("Scope", {
@@ -80,8 +90,12 @@ export class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
     })
   )
 ) {}
-/** The SQL parameters bound by the import scope. */
 export declare namespace Scope {
+  /**
+   * The SQL parameters that restrict an import operation to its scope.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly org: OrganizationId.Encoded
     readonly id: string
@@ -97,6 +111,11 @@ class DecisionEntry extends S.Opaque<DecisionEntry, { readonly brand: unique sym
   )
 ) {}
 
+/**
+ * Which list of values a save, match or confirm stages for its batch
+ *
+ * @category models
+ */
 export const ListName = LiteralKit(["Sets", "Clears", "Keys", "Items", "Created", "Suggestions"]).pipe(
   $I.annotate("ListName", {
     description: "Which list of values a save, match or confirm stages for its batch"
@@ -104,9 +123,19 @@ export const ListName = LiteralKit(["Sets", "Clears", "Keys", "Items", "Created"
 )
 export type ListName = typeof ListName.Type
 export declare namespace ListName {
+  /**
+   * The name selecting which list of import records a statement reads or writes.
+   *
+   * @category models
+   */
   export type Encoded = "Sets" | "Clears" | "Keys" | "Items" | "Created" | "Suggestions"
 }
 
+/**
+ * The codecs for the stored lists that make up an import.
+ *
+ * @category constants
+ */
 export const listCodecs = {
   Sets: piece(DecisionEntry),
   Clears: piece(S.String),
@@ -199,7 +228,11 @@ const batchColumns = {
   ),
   kept: S.Int.pipe($I.annotate("Kept", { description: "The count of items left in force by a take-back." }))
 }
-/** The stored columns selected for confirm history. */
+/**
+ * The stored columns selected for confirm history.
+ *
+ * @category constants
+ */
 export const batchReadFields = {
   ...batchColumns,
   takenBackByName: S.OptionFromNullOr(S.String).pipe(
@@ -275,6 +308,11 @@ export class ItemsGuard extends S.Opaque<ItemsGuard, { readonly brand: unique sy
   )
 ) {}
 export declare namespace ItemsGuard {
+  /**
+   * The write marker and row counts compared when saving a draft.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly write: string
     readonly asked: 0 | 1
@@ -363,7 +401,11 @@ const shared = {
   TakeBackScope
 }
 
-/** What a part of the store is handed: the shared schemas and the layer's clients. */
+/**
+ * What a part of the store is handed: the shared schemas and the layer's clients.
+ *
+ * @category models
+ */
 export type ImportStoreKit = typeof shared & {
   readonly query: Effect.Success<typeof drizzleReads>
   readonly batch: D1Shape["batch"]
@@ -376,6 +418,8 @@ export type ImportStoreKit = typeof shared & {
  * D1's batch and run, and randomness. A part that writes with Drizzle resolves its statements from the `Drizzle` in
  * context. `ImportStoreD1` builds its parts on it, and so does an adapter that
  * reads with the same statements (`TakeBackPreviewStoreD1`), so a statement is defined once.
+ *
+ * @category programs
  */
 export const importStoreKit: Effect.Effect<ImportStoreKit, never, D1 | Drizzle | SecureRandom.SecureRandom> =
   Effect.gen(function* () {

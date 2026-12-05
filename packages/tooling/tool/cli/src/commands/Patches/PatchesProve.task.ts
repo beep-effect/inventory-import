@@ -1,6 +1,8 @@
 /**
  * `patches prove`: each patch's test fails without that patch (docs/patches.md).
  *
+ * **Details**
+ *
  * The test passes on what is installed: that is the patches workspace's own `test`. Here the same test is run from
  * a copy that holds the package with **that one patch left out and every other patch of the package applied**,
  * where node resolves that copy first, and it has to fail there with a failed test, not with a file that does not
@@ -42,10 +44,14 @@ const onTop = S.Array(S.String).pipe(
 )
 
 /**
+ * A patch's test, run without the patch
+ *
+ * **Details**
+ *
  * What `patches prove` finds for each patch: its test fails without it, passes without it, fails for a later
  * patch's sake, or did not run.
  *
- * @category schemas
+ * @category models
  */
 export const PatchesProveFinding = S.TaggedUnion({
   Proved: {
@@ -61,17 +67,26 @@ export const PatchesProveFinding = S.TaggedUnion({
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many patches are not proved needed" })) }
 }).pipe($I.annotate("PatchesProveFinding", { description: "A patch's test, run without the patch" }))
 
-/**
- * The decoded value of `PatchesProveFinding`.
- *
- * @category models
- */
 export type PatchesProveFinding = typeof PatchesProveFinding.Type
 
-/** `PatchesProveFinding` as it is written, and each of its cases. */
 export declare namespace PatchesProveFinding {
+  /**
+   * Narrows `PatchesProveFinding` to records whose `_tag` is `"Proved"`.
+   *
+   * @category models
+   */
   export type Proved = Extract<PatchesProveFinding, { readonly _tag: "Proved" }>
+  /**
+   * The wire representation of the `Proved` case of `PatchesProveFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Proved {
+    /**
+     * The `Proved` case of `PatchesProveFinding` in its serialized form, with `patch`, `failed`, `onTop`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Proved"
       readonly patch: string
@@ -79,23 +94,68 @@ export declare namespace PatchesProveFinding {
       readonly onTop: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `PatchesProveFinding` to records whose `_tag` is `"Held"`. Read the decoded payload from `patches`.
+   *
+   * @category models
+   */
   export type Held = Extract<PatchesProveFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `PatchesProveFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `PatchesProveFinding` in its serialized form, with `patches`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly patches: number
     }
   }
+  /**
+   * Narrows `PatchesProveFinding` to records whose `_tag` is `"PassesWithout"`.
+   *
+   * @category models
+   */
   export type PassesWithout = Extract<PatchesProveFinding, { readonly _tag: "PassesWithout" }>
+  /**
+   * The wire representation of the `PassesWithout` case of `PatchesProveFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PassesWithout {
+    /**
+     * The `PassesWithout` case of `PatchesProveFinding` in its serialized form, with `patch`, `test`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "PassesWithout"
       readonly patch: string
       readonly test: string
     }
   }
+  /**
+   * Narrows `PatchesProveFinding` to records whose `_tag` is `"NotItsOwn"`.
+   *
+   * @category models
+   */
   export type NotItsOwn = Extract<PatchesProveFinding, { readonly _tag: "NotItsOwn" }>
+  /**
+   * The wire representation of the `NotItsOwn` case of `PatchesProveFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotItsOwn {
+    /**
+     * The `NotItsOwn` case of `PatchesProveFinding` in its serialized form, with `patch`, `test`, `onTop`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotItsOwn"
       readonly patch: string
@@ -103,8 +163,23 @@ export declare namespace PatchesProveFinding {
       readonly onTop: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `PatchesProveFinding` to records whose `_tag` is `"DidNotRun"`.
+   *
+   * @category models
+   */
   export type DidNotRun = Extract<PatchesProveFinding, { readonly _tag: "DidNotRun" }>
+  /**
+   * The wire representation of the `DidNotRun` case of `PatchesProveFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DidNotRun {
+    /**
+     * The `DidNotRun` case of `PatchesProveFinding` in its serialized form, with `patch`, `test`, `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DidNotRun"
       readonly patch: string
@@ -112,20 +187,55 @@ export declare namespace PatchesProveFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `PatchesProveFinding` to records whose `_tag` is `"Unread"`. Read the decoded payload from `folder`.
+   *
+   * @category models
+   */
   export type Unread = Extract<PatchesProveFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `PatchesProveFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `PatchesProveFinding` in its serialized form, with `folder`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly folder: string
     }
   }
+  /**
+   * Narrows `PatchesProveFinding` to records whose `_tag` is `"Failed"`. Read the decoded payload from `problems`.
+   *
+   * @category models
+   */
   export type Failed = Extract<PatchesProveFinding, { readonly _tag: "Failed" }>
+  /**
+   * The wire representation of the `Failed` case of `PatchesProveFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Failed {
+    /**
+     * The `Failed` case of `PatchesProveFinding` in its serialized form, with `problems`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Failed"
       readonly problems: number
     }
   }
+  /**
+   * The encoded form accepted by the `PatchesProveFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Proved.Encoded
     | Held.Encoded
@@ -141,7 +251,7 @@ const listed = (names: ReadonlyArray<string>) => A.join(names, ", ")
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const patchesProveSentence: (finding: PatchesProveFinding) => Line = PatchesProveFinding.match({
   Proved: ({ patch: file, failed, onTop: later }) =>
@@ -179,6 +289,8 @@ const { cases } = PatchesProveFinding
 /**
  * Where the copies are made, from the root: git ignores it. Each run makes a folder of its own in it, and removes only
  * that folder when the proof ends, so two runs at once never delete each other's copies.
+ *
+ * @category constants
  */
 export const proofFolder = ".scratch/patch-proof"
 
@@ -187,10 +299,62 @@ export const proofFolder = ".scratch/patch-proof"
  * what is installed with its patches taken out again. The second gives `some` of what git said when what is installed
  * does not hold the patches.
  *
- * @category rules
+ * @category programs
  */
 export const withoutPatches: {
+  /**
+   * Data-last. Reporting a package missing from the install.
+   *
+   * **Example** (Reporting a package missing from the install)
+   *
+   * ```ts
+   * import { withoutPatches } from "./PatchesProve.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { patchInventory } from "./Patches.schema.ts"
+   *
+   * const set = patchInventory.set({ name: "sample", built: "change.patch", patches: [] })
+   * import * as O from "effect/Option"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const into = repo.join(repo.root, "restored")
+   *   const refused = yield* withoutPatches("sample", "1.0.0", into)(set)
+   *   return O.isSome(refused)
+   * })
+   * const result = await Effect.runPromise(inTree({}, task))
+   * result // => true
+   * ```
+   */
   (name: string, appliesTo: string, into: string): (set: PatchSet) => Effect.Effect<O.Option<string>, RepoError, Repo>
+  /**
+   * Data-first. Reading a package before its patches were applied.
+   *
+   * **Example** (Reading a package before its patches were applied)
+   *
+   * ```ts
+   * import { withoutPatches } from "./PatchesProve.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { patchInventory } from "./Patches.schema.ts"
+   *
+   * const set = patchInventory.set({ name: "sample", built: "change.patch", patches: [] })
+   * import * as O from "effect/Option"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const into = repo.join(repo.root, "restored")
+   *   yield* repo.run("tar", ["-czf", "sample.tgz", "package"], { cwd: repo.root })
+   *   const refused = yield* withoutPatches(set, "sample", "sample.tgz", into)
+   *   const contents = yield* repo.text(repo.join(into, "label.txt"))
+   *   return O.isNone(refused) && contents === "original"
+   * })
+   * const result = await Effect.runPromise(inTree({"package/label.txt":"original"}, task))
+   * result // => true
+   * ```
+   */
   (set: PatchSet, name: string, appliesTo: string, into: string): Effect.Effect<O.Option<string>, RepoError, Repo>
 } = dual(
   4,
@@ -244,15 +408,64 @@ import type { Without } from "./Patches.schema.ts"
  * Puts a package into a folder with every patch of it applied, in order, but the ones named: the package as it would
  * be had those patches never been made. A patch that does not apply there is left out too, and named.
  *
- * @category rules
+ * @category programs
  */
 export const withoutSome: {
+  /**
+   * Data-last. Stopping before applying patches when the package is missing.
+   *
+   * **Example** (Stopping before applying patches when the package is missing)
+   *
+   * ```ts
+   * import { withoutSome } from "./PatchesProve.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { patchInventory } from "./Patches.schema.ts"
+   *
+   * const set = patchInventory.set({ name: "sample", built: "change.patch", patches: [] })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const into = repo.join(repo.root, "restored")
+   *   const result = yield* withoutSome("sample", "1.0.0", ["change.patch"], into)(set)
+   *   return result._tag
+   * })
+   * const result = await Effect.runPromise(inTree({}, task))
+   * result // => "Stopped"
+   * ```
+   */
   (
     name: string,
     appliesTo: string,
     out: ReadonlyArray<string>,
     into: string
   ): (set: PatchSet) => Effect.Effect<Without, RepoError, Repo>
+  /**
+   * Data-first. Preparing an unpatched archive with no changes selected.
+   *
+   * **Example** (Preparing an unpatched archive with no changes selected)
+   *
+   * ```ts
+   * import { withoutSome } from "./PatchesProve.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { patchInventory } from "./Patches.schema.ts"
+   *
+   * const set = patchInventory.set({ name: "sample", built: "change.patch", patches: [] })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const into = repo.join(repo.root, "restored")
+   *   yield* repo.run("tar", ["-czf", "sample.tgz", "package"], { cwd: repo.root })
+   *   const result = yield* withoutSome(set, "sample", "sample.tgz", [], into)
+   *   return result._tag
+   * })
+   * const result = await Effect.runPromise(inTree({"package/label.txt":"original"}, task))
+   * result // => "Attempted"
+   * ```
+   */
   (
     set: PatchSet,
     name: string,
@@ -289,7 +502,7 @@ export const withoutSome: {
  * Runs every patch's test beside its package with that one patch left out, and says which patches that shows to be
  * needed.
  *
- * @category rules
+ * @category programs
  */
 export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* (): Effect.fn.Return<
   A.NonEmptyReadonlyArray<PatchesProveFinding>,

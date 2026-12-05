@@ -142,8 +142,18 @@ const reviewDownloadCatalogHash = catalogEditionOf({
   reviewReasons: reviewReasonCatalogs
 })
 
+/**
+ * The import snapshot, staged table and permissions used to render a review.
+ *
+ * @category models
+ */
 export type ReviewBodyProps = { readonly view: ImportView; readonly table: StagedTable; readonly canImport: boolean }
 
+/**
+ * Render the review for a staged file using the reader’s current permissions.
+ *
+ * @category constructors
+ */
 export function ReviewBody(props: ReviewBodyProps) {
   const { view, table } = props
   const reader = useAtomValue(readerWording)

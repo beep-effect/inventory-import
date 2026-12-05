@@ -4,6 +4,8 @@
  * the change in mind; `hook schema-idiom` only hints. Each reads `tool_input.file_path` of the payload, reads only the
  * endings its laws read (`Hook.rules.ts`) and a file that is there, and runs no law otherwise.
  *
+ * **Details**
+ *
  * **The file's own checkout.** An edit is judged by the checkout the file is in (git's answer for its folder), not
  * by the one Claude Code started the program from: an edit inside `.claude/worktrees/<lane>` is read by that
  * worktree's laws, against its ledgers and baselines. When the file's checkout is the one this program is in, the
