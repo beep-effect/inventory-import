@@ -215,7 +215,7 @@ layer(NodeServices.layer)("recorded stream evidence", (it) => {
       const [stopped] = runs
       assertTrue(stopped !== undefined)
       const partial = yield* fs.readDirectory(paths.join(abortedRaw, stopped))
-      expect([...partial].sort()).toEqual(["incomplete.har", "incomplete.jsonl"])
+      expect([...partial].sort()).toEqual(["incomplete-outbound.har", "incomplete.har", "incomplete.jsonl"])
     }, Effect.scoped),
     { timeout: 15000 }
   )

@@ -60,8 +60,8 @@ export const browserClient: BrowserClient = native
  * @category constants
  */
 export const passkeys = {
-  add: (name: string) => native.passkey.addPasskey({ name }),
-  signIn: () => native.signIn.passkey(),
-  list: () => native.passkey.listUserPasskeys(),
-  remove: (id: string) => native.passkey.deletePasskey({ id })
+  add: native.passkey.addPasskey,
+  signIn: native.signIn.passkey,
+  list: native.passkey.listUserPasskeys,
+  remove: native.passkey.deletePasskey
 }

@@ -32,6 +32,23 @@ export const user = pgTable("user", {
 })
 
 /**
+ * Immutable account-level evidence for an operator's authenticator reset.
+ *
+ * @category constants
+ */
+export const accountRecovery = pgTable(
+  "accountRecovery",
+  {
+    id: text("id").primaryKey(),
+    memberId: text("memberId").notNull(),
+    operatorId: text("operatorId").notNull(),
+    operatorName: text("operatorName").notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true }).notNull()
+  },
+  (table) => [index("accountRecovery_member_created_idx").on(table.memberId, table.createdAt)]
+)
+
+/**
  * Columns shared by the session table and the directory's updatable session view.
  *
  * @category constructors

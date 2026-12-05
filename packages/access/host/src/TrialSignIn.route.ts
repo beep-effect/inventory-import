@@ -31,6 +31,7 @@ import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/S
 import { UsernameDirectory } from "@inventory/access-domain/Username/UsernameDirectory.port"
 
 import { AccessAdaptersD1 } from "./Access.host.ts"
+import { accountRecovery, namedOperators } from "./AccountRecovery.config.ts"
 import { authSettings } from "./Auth.config.ts"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
@@ -61,6 +62,9 @@ const browserPaths = HashSet.fromIterable([
   "/api/auth/two-factor/enable",
   "/api/auth/two-factor/verify-totp",
   "/api/auth/two-factor/verify-backup-code",
+  "/api/auth/account-recovery/activity",
+  "/api/auth/account-recovery/reset",
+  "/api/auth/account-recovery/review",
   "/api/auth/browser-accounts/list",
   "/api/auth/browser-accounts/remember",
   "/api/auth/browser-accounts/select",
@@ -90,6 +94,7 @@ export const trialSignIn = (input: {
     Effect.gen(function* () {
       const logContext = yield* Effect.context()
       const registry = yield* Effect.serviceOption(UsernameDirectory)
+      const operators = yield* namedOperators
       const settings = yield* authSettings({ production: input.production })
       const keys = BetterAuthSettings.make({
         secret: settings.secret,
@@ -120,13 +125,10 @@ export const trialSignIn = (input: {
             rules,
             store: AuthStore.Enum.Postgres,
             declared: authPlugins({
-              ...settings.publicUrl.pipe(
-                O.filter((site: URL) => !directory && site.protocol === "https:"),
-                O.match({
-                  onNone: () => ({}),
-                  onSome: (site) => ({ passkeySite: site })
-                })
-              ),
+              ...(directory ? {} : { recovery: accountRecovery({ pool, operators }) }),
+              ...O.getSomesStruct({
+                passkeySite: O.filter(settings.publicUrl, (site) => !directory && site.protocol === "https:")
+              }),
               challenge: directory ? O.none() : input.challenge,
               usernames: directory ? O.none() : O.map(registry, ({ client }) => client),
               signInCodes: directory ? O.none() : input.delivery,

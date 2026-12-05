@@ -188,6 +188,40 @@ describe("request policy", () => {
     expect(Decision.guards.Pass(run({ changes: { ...patch, body: '{"link":"own"}' } }))).toBe(true)
     expect(Decision.guards.Refuse(run({ changes: { ...patch, body: '{"link":"other"}' } }))).toBe(true)
   })
+  it("preserves reads and stops further business writes while a response is unknown", () => {
+    const pending = RecordList.entry.cases.Pending.make({ requestId: "missing", operation: "edit" })
+    const unrelated = RecordList.entry.cases.Confirmed.make({
+      requestId: "other",
+      operation: "edit",
+      id: "own",
+      version: "2"
+    })
+    const list = RecordList.make({ ...records, entries: [...records.entries, pending, unrelated] })
+    const create = document('mutation { add(input:{name:"Fixture1-next"}) }')
+    const patch = { method: "PATCH", url: "https://fixture.test/items/own", body: json({ link: "own" }) }
+    expect(Decision.guards.Pass(run({ changes: patch }))).toBe(true)
+    expect(Decision.guards.Refuse(run({ list, changes: create }))).toBe(true)
+    expect(Decision.guards.Refuse(run({ list, changes: patch }))).toBe(true)
+    expect(Decision.guards.Pass(run({ list, changes: document("{items}") }))).toBe(true)
+    expect(Decision.guards.Pass(run({ list, changes: { url: "https://fixture.test/refresh" } }))).toBe(true)
+  })
+  it("resumes writes only after every pending request has a later outcome", () => {
+    const first = RecordList.entry.cases.Pending.make({ requestId: "first", operation: "edit" })
+    const second = RecordList.entry.cases.Pending.make({ requestId: "second", operation: "remove" })
+    const confirmed = RecordList.entry.cases.Confirmed.make({
+      requestId: "first",
+      operation: "edit",
+      id: "own",
+      version: "2"
+    })
+    const removed = RecordList.entry.cases.Removed.make({ requestId: "second", id: "own" })
+    const create = document('mutation { add(input:{name:"Fixture1-next"}) }')
+    const judge = (entries: RecordList["entries"]) =>
+      run({ changes: create, list: RecordList.make({ ...records, entries }) })
+    expect(Decision.guards.Refuse(judge([first, second, confirmed]))).toBe(true)
+    expect(Decision.guards.Pass(judge([first, second, confirmed, removed]))).toBe(true)
+    expect(Decision.guards.Refuse(judge([confirmed, first]))).toBe(true)
+  })
   it("denies a removed record and a list for another target", () => {
     const remove = document('mutation { remove(id:"own") }')
     expect(

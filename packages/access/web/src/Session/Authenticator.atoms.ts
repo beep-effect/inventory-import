@@ -8,11 +8,13 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
 import { request } from "@inventory/client/Http.browser"
+import { UserId } from "@inventory/kernel/Ids"
 
 import { takeChallenge } from "../SignIn/Turnstile.browser.ts"
 
@@ -42,7 +44,10 @@ const json = Effect.fnUntraced(function* (input: {
     referrerPolicy: "same-origin"
   }).pipe(Effect.mapError(refused))
   if (!response.ok) return yield* refused()
-  return yield* Effect.tryPromise({ try: () => response.json() as Promise<unknown>, catch: refused })
+  return yield* Effect.tryPromise({ try: () => response.text(), catch: refused }).pipe(
+    Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Unknown))),
+    Effect.mapError(refused)
+  )
 })
 
 const post = (input: {
@@ -75,6 +80,67 @@ const enrollmentCode = (input: { readonly path: string; readonly fields: Record<
       })
     )
   )
+
+const recoveryEntries = S.Array(
+  S.Struct({
+    actorId: UserId,
+    actorName: S.NonEmptyString,
+    createdAt: S.DateTimeUtcFromString
+  })
+)
+const readActivity = S.decodeUnknownEffect(S.Struct({ entries: recoveryEntries, canReview: S.Boolean }))
+const readAccount = S.decodeUnknownEffect(
+  S.Struct({
+    id: UserId,
+    name: S.NonEmptyString,
+    email: S.String.pipe(S.RedactedFromValue),
+    factorId: S.OptionFromNullOr(S.NonEmptyString)
+  })
+)
+
+/**
+ * Load the current member's private recovery history for this opening of account settings.
+ *
+ * @category constructors
+ */
+export const recoveryHistory = () =>
+  Atom.make(json({ path: "account-recovery/activity", init: { method: "GET" } }).pipe(Effect.flatMap(readActivity)))
+
+/**
+ * Review one exact address before confirming recovery against the returned stable account ID.
+ *
+ * @category constructors
+ */
+export const operatorReview = () =>
+  Atom.fn((email: Redacted.Redacted<string>) =>
+    post({ path: "account-recovery/review", fields: { email: Redacted.value(email) } }).pipe(
+      Effect.flatMap(readAccount)
+    )
+  )
+
+/**
+ * Bind one operator confirmation and its retries to the reviewed member.
+ *
+ * @category constructors
+ */
+export const reviewedRecovery = (target: UserId) => {
+  const operationId = SecureRandom.uuidV4Unsafe()
+  const activity = Atom.make(
+    json({ path: "account-recovery/activity?target=" + encodeURIComponent(target), init: { method: "GET" } }).pipe(
+      Effect.flatMap(readActivity)
+    )
+  )
+  return {
+    activity,
+    reset: Atom.fn((confirmation: { readonly identityVerified: boolean; readonly factorId: string }, get) =>
+      post({ path: "account-recovery/reset", fields: { target, operationId, ...confirmation } }).pipe(
+        Effect.flatMap(S.decodeUnknownEffect(S.Struct({ status: S.Literal(true) }))),
+        Effect.tap(() => Effect.sync(() => get.refresh(activity))),
+        Effect.asVoid
+      )
+    )
+  }
+}
 
 /**
  * Whether the account menu has opened authenticator settings.

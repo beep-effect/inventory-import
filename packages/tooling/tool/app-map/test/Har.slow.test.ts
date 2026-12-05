@@ -99,6 +99,11 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
         yield* Effect.promise(() => page.getByRole("button", { name: "Continue" }).click())
         yield* Effect.promise(() => page.getByText("private-response-marker").waitFor())
         yield* Effect.promise(() => page.goto(app + "/sensitive/page"))
+        yield* Effect.acquireUseRelease(
+          Effect.promise(() => context.request.get(app + "/sensitive/outbound", { maxRedirects: 0, timeout: 5000 })),
+          (reply) => Effect.promise(() => reply.text()),
+          (reply) => Effect.promise(() => reply.dispose())
+        )
         yield* Effect.promise(() => page.goto(app + "/after"))
       })
       const manifest = yield* recordHar({ context, target, targetDirectory: home, during })
@@ -116,7 +121,7 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
       const [run] = yield* fs.readDirectory(stoppedRoot)
       assertTrue(run !== undefined)
       const incomplete = yield* fs.readDirectory(paths.join(stoppedRoot, run))
-      expect(incomplete).toEqual(["incomplete.har"])
+      expect([...incomplete].sort()).toEqual(["incomplete-outbound.har", "incomplete.har"])
       expect(manifest.target).toBe(target.id)
       expect(manifest.files).toHaveLength(1)
       const [entry] = manifest.files
@@ -129,6 +134,7 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
       expect(urls).toContain(app + "/after")
       expect(urls).not.toContain(app + "/before")
       expect(urls).not.toContain(app + "/sensitive/page")
+      expect(urls).not.toContain(app + "/sensitive/outbound")
       expect(A.some(urls, (url) => new URL(url).origin === auth)).toBe(false)
       expect(Str.includes(saved, "retained-fixture-response")).toBe(true)
       for (const marker of [

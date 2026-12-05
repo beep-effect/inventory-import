@@ -404,7 +404,8 @@ export const inventory = Effect.gen(function* () {
       }),
       ...O.match(trial, {
         onNone: () => ({}),
-        onSome: ({ connection, credential }) => ({
+        onSome: ({ connection, credential, operators }) => ({
+          ...O.getSomesStruct({ AUTH_OPERATOR_EMAILS: operators }),
           AUTH_SCIM_TOKEN: credential,
           AUTH_DATABASE: connection
         })
