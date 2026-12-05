@@ -1,0 +1,44 @@
+---
+type: Plan
+title: "modeling-ports, plan"
+description: The steps of the modeling-ports goal, their status, the current blocker and the choices made along the way.
+---
+
+# Plan
+
+[SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`, `dropped`.
+
+Two pull requests, as Benjamin asked: step 1 is the first (branch `modeling-ports/packet`); steps 2 to 8 are the
+second (branch `modeling-ports/port`), each step one or more commits on it, and the branch never broken between
+commits. Upstream is beep-effect at `aeeca4c8146`.
+
+| # | Step | Status |
+| --- | --- | --- |
+| 1 | The packet: SPEC, PLAN and the four decisions; its pull request merged | doing |
+| 2 | Census: every source and test file of the nineteen with its ported path and role suffix, the kit modules to vendor, the test-helper rewrites, as `history/<date>-census.md` | todo |
+| 3 | The kit: the new `@beep/schema`, `@beep/utils` and `@beep/types` entries in `VendorSubset.data.ts`, `bun run beep vendor sync` with identity patches, `vendor check` green | todo |
+| 4 | The shells: `bun run beep create-package <name> --family foundation --kind modeling` for the nineteen | todo |
+| 5 | Leaves: semver, github-commands, github-references, jsonc, jsonl, toml, yaml, glob, with their tests | todo |
+| 6 | The reached files of spdx, text, package-json, managed-section and markdown, with their tests | todo |
+| 7 | Dependents: npm-spec, tsconfig, lockfiles, sbom, rdf (with its own IRI and registry modules), github-reporting, with their tests | todo |
+| 8 | Every law green in hosted CI with no new exception; the porting pull request merged through the gate | todo |
+| 9 | Close: SPEC `status: done`, the Acceptance boxes, the closing note, in a pull request of Markdown only | todo |
+
+## Order
+
+A package is ported after every package it imports: semver before npm-spec; jsonc and yaml before tsconfig and
+lockfiles; npm-spec and semver before lockfiles; spdx and package-json before sbom; spdx and text before rdf;
+managed-section and markdown before github-reporting. Step 2 confirms the order from the imports.
+
+## Steps that are Benjamin's
+
+Any law the port cannot meet without an exception (step 8), and any upstream module whose port needs a decision the
+four do not cover, are asked with the ask tool, and the step waits on the answer.
+
+## Current blocker
+
+None for the packet. Opening either pull request waits until `main` is green after the 2026-12-05 drain.
+
+## Choices made
+
+None yet.
