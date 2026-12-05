@@ -34,6 +34,7 @@ import { Email } from "@beep/schema/Email"
 
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
+import { trialMailProblem } from "./TrialMailBindings.rules.ts"
 
 const failed = (message: string) => CommandFailed.make({ message })
 
@@ -216,26 +217,6 @@ const hasTrialStores = ({
     (binding) => binding.type === "hyperdrive" && binding.name === "AUTH_DATABASE" && binding.id === hyperdriveId
   )
 
-/** The real-inbox trial restricts the site to the selected sender and recipient. */
-const hasTrialSender = ({
-  bindings,
-  hostname,
-  mailbox
-}: {
-  readonly bindings: Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList
-  readonly hostname: string
-  readonly mailbox: Redacted.Redacted<string>
-}) =>
-  A.some(
-    bindings,
-    (binding) =>
-      binding.type === "send_email" &&
-      binding.name === "AUTH_EMAIL" &&
-      binding.destinationAddress === Redacted.value(mailbox) &&
-      binding.allowedSenderAddresses?.length === 1 &&
-      binding.allowedSenderAddresses[0] === `noreply@mail.${hostname}`
-  )
-
 /** Follow the site's model binding and verify both Workers before preparing a fixture. */
 const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
   accountId,
@@ -277,36 +258,12 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
   const modelBindings = yield* bindingsFor(model.value.service)
   if (!A.every([siteBindings, modelBindings], (bindings) => hasTrialStores({ bindings, databaseId, hyperdriveId })))
     return yield* failed("The two Workers must bind the same stage roster and Hyperdrive.")
-  const isResendBinding = (binding: { readonly name: string }) =>
-    binding.name === "AUTH_RESEND_KEY" || binding.name === "AUTH_RESEND_TO"
-  if (A.some(modelBindings, (b) => b.type === "send_email" || isResendBinding(b) || b.name === "AUTH_SCIM_TOKEN"))
-    return yield* failed("The private model has a site-only mail or SCIM binding.")
   const route = yield* Workers.getScriptSubdomain({ accountId, scriptName: model.value.service }).pipe(
     read("Cloudflare could not confirm the private model route.")
   )
   if (route.enabled) return yield* failed("The integration model must remain private.")
-  const passwordOnly = A.some(
-    siteBindings,
-    (b) => b.type === "plain_text" && b.name === "AUTH_TRIAL_ACCESS_ONLY" && b.text === "true"
-  )
-  if (passwordOnly !== accessOnly)
-    return yield* failed("The trial's password-only marker differs from the expected mode.")
-  if (accessOnly) {
-    if (A.some(siteBindings, (b) => b.type === "send_email" || b.name === "AUTH_EMAIL_FROM" || isResendBinding(b)))
-      return yield* failed("The access trial must have email disabled.")
-  } else if (O.isSome(resendFrom)) {
-    const sender = Redacted.value(resendFrom.value)
-    const siteSecret = (name: string) => A.some(siteBindings, (b) => b.type === "secret_text" && b.name === name)
-    if (
-      !siteSecret("AUTH_RESEND_TO") ||
-      !siteSecret("AUTH_RESEND_KEY") ||
-      !A.some(siteBindings, (b) => b.type === "plain_text" && b.name === "AUTH_EMAIL_FROM" && b.text === sender) ||
-      A.some(siteBindings, (b) => b.type === "send_email")
-    )
-      return yield* failed("The Resend trial requires its site-only credential, recipient and expected sender.")
-  } else if (!hasTrialSender({ bindings: siteBindings, hostname, mailbox }) || A.some(siteBindings, isResendBinding)) {
-    return yield* failed("The send binding differs from the controlled inbox trial.")
-  }
+  const problem = trialMailProblem({ siteBindings, modelBindings, accessOnly, hostname, mailbox, resendFrom })
+  if (O.isSome(problem)) return yield* failed(problem.value)
   return model.value.service
 })
 
