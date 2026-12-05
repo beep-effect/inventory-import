@@ -1,4 +1,4 @@
-name: Measure the Fallow burndown
+name: Trace Fallow ledger and syntax duplicates
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e517e38342530e768135071e0892ee8d3bfcff5e
+          ref: 4a96c84a87c60cbc9a633cf60d8d867a0190066f
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -23,22 +23,19 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
-      - run: bunx fallow doctor --format json --quiet > "$RUNNER_TEMP/doctor.json"
-      - run: bunx fallow dead-code --no-cache --format json --quiet > "$RUNNER_TEMP/dead.json" || test "$?" -eq 1
       - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
-      - run: bunx fallow health --complexity --max-cyclomatic 7 --max-cognitive 10 --max-crap 30 --no-cache --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
-      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/foundation/modeling/csv
-        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.ts' --coverage.reportsDirectory="$RUNNER_TEMP/csv"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/csv" --format json --quiet > "$RUNNER_TEMP/csv-health.json" || test "$?" -eq 1
+      - run: bunx fallow dupes --trace dup:7c28f8f6 --format json --quiet > "$RUNNER_TEMP/trace-7c28f8f6.json" || test "$?" -eq 1
+      - run: bunx fallow dupes --trace dup:acf5eab7 --format json --quiet > "$RUNNER_TEMP/trace-acf5eab7.json" || test "$?" -eq 1
+      - run: bunx fallow dupes --trace dup:d45bcfae --format json --quiet > "$RUNNER_TEMP/trace-d45bcfae.json" || test "$?" -eq 1
+      - run: bunx fallow dupes --trace dup:b3720c69 --format json --quiet > "$RUNNER_TEMP/trace-b3720c69.json" || test "$?" -eq 1
+      - run: bunx fallow dupes --trace dup:ae144b3e --format json --quiet > "$RUNNER_TEMP/trace-ae144b3e.json" || test "$?" -eq 1
+      - run: bunx fallow dupes --trace dup:d3c2ceeb --format json --quiet > "$RUNNER_TEMP/trace-d3c2ceeb.json" || test "$?" -eq 1
+      - run: bunx fallow dupes --trace dup:dcd33e32 --format json --quiet > "$RUNNER_TEMP/trace-dcd33e32.json" || test "$?" -eq 1
+      - run: bunx fallow dupes --trace dup:aeddcbab --format json --quiet > "$RUNNER_TEMP/trace-aeddcbab.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: measurements
+          name: law-clone-traces
           path: |
-            ${{ runner.temp }}/doctor.json
-            ${{ runner.temp }}/dead.json
             ${{ runner.temp }}/dupes.json
-            ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/csv-health.json
-            ${{ runner.temp }}/csv/coverage-final.json
+            ${{ runner.temp }}/trace-*.json
