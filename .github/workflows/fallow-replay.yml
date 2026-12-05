@@ -1,4 +1,4 @@
-name: Check catalog test support and trace matching export names
+name: Measure parser budgets and check the identity law consumers
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -10,10 +10,14 @@ jobs:
   measure:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [5a3658dcf0f0819a1b199e230c023f47a1fa2f29, 11bcfc295d4857fd7600986301c8ae20c409d06a]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 13d64e58b92055f151fbba64b771472096da72ba
+          ref: ${{ matrix.source }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -23,26 +27,37 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
-      - run: bunx fallow dead-code --no-cache --format json --quiet > "$RUNNER_TEMP/dead.json" || test "$?" -eq 1
-      - name: Trace every location of duplicate export names and aliases
-        run: |
-          mkdir -p "$RUNNER_TEMP/export-traces"
-          jq -r '(.duplicate_exports[] | .export_name as $name | .locations[] | [.path,$name]), (.duplicate_export_aliases[] | .path as $path | .export_names[] | [$path,.]) | @tsv' "$RUNNER_TEMP/dead.json" > "$RUNNER_TEMP/export-traces/locations.tsv"
-          i=0
-          while IFS=$'\t' read -r file symbol; do
-            i=$((i+1))
-            bunx fallow dead-code --trace "$file:$symbol" --quiet --format json > "$RUNNER_TEMP/export-traces/$i.json" || test "$?" -eq 1
-          done < "$RUNNER_TEMP/export-traces/locations.tsv"
+      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
+      - working-directory: packages/tooling/tool/cli
+        run: bun run test test/Steps.test.ts test/Steps.slow.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Laws/internal/budget.ts --coverage.reportsDirectory="$RUNNER_TEMP/budget"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/budget" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: dead-code-and-export-traces
+          name: budget-${{ matrix.source }}
           path: |
-            ${{ runner.temp }}/dead.json
-            ${{ runner.temp }}/export-traces
-      - working-directory: packages/catalog/domain
-        run: bun run test
-      - working-directory: packages/catalog/web
-        run: bun run test
+            ${{ runner.temp }}/health.json
+            ${{ runner.temp }}/budget/coverage-final.json
+
+  identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e90590bcf49e5c028a6044be64ba7cfbcd99b23d
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
       - working-directory: packages/tooling/tool/cli
-        run: bun run test test/Defaults.test.ts test/Promises.test.ts
+        run: bun run test test/Identity.test.ts test/IdentityBypass.test.ts test/IdentityFix.test.ts
+      - run: bunx fallow dead-code --no-cache --format json --quiet > "$RUNNER_TEMP/identity-dead.json" || test "$?" -eq 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: identity-dead-code
+          path: ${{ runner.temp }}/identity-dead.json
