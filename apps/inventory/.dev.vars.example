@@ -74,12 +74,12 @@ OPENROUTER_API_KEY=
 # --- Telemetry ----------------------------------------------------------------------------------------------------
 
 # The collector's OTLP over HTTP address. Default: unset, off: nothing is built or sent. `bun run beep app telemetry up` starts a
-# local one (Grafana's LGTM stack, in Docker) and prints this line; `bun run dev` never starts it. Set, the Worker's
-# and the browser's traces, metrics and logs go there (the browser's through the app's own /api/otlp).
+# local one (Grafana's LGTM stack, in Docker) and prints this line. Set it to collect the site's, model's and
+# browser's traces, metrics and logs. The browser sends through the app's own /api/otlp.
 # OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 # For an authenticated collector, supply OTEL_EXPORTER_OTLP_HEADERS from 1Password as a secret.
 # TELEMETRY_TRACE_SAMPLING_RATE=1
-# The service name the Worker's telemetry carries. Default inventory; the browser's is inventory-web.
+# The service name the site's telemetry carries. Default inventory. The browser is inventory-web and the model is inventory-model.
 # OTEL_SERVICE_NAME=inventory
 
 # --- Public flags for the browser ---------------------------------------------------------------------------------

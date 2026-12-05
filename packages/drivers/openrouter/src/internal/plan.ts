@@ -214,10 +214,10 @@ export const ask = Effect.fnUntraced(
         })
       ),
       Effect.tap(({ answered }) => {
-        const model = { "gen_ai.request.model": options.model }
+        const model = { "gen_ai.request.model": options.model, "app.ai.fallback": `${answered.fallback}` }
         return Effect.all(
           [
-            Meter.put(modelCalls, { ...model, "app.outcome": "Ok", "app.ai.fallback": `${answered.fallback}` }, 1),
+            Meter.put(modelCalls, { ...model, "app.outcome": "Ok" }, 1),
             Meter.put(modelTokens, { ...model, "gen_ai.token.type": "input" }, answered.usage.inputTokens),
             Meter.put(modelTokens, { ...model, "gen_ai.token.type": "output" }, answered.usage.outputTokens),
             O.match(answered.usage.costMicroUsd, {
