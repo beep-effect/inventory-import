@@ -26,6 +26,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64 from "effect/encoding/Base64"
+import * as HttpMethod from "effect/http/HttpMethod"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
@@ -57,6 +58,10 @@ const responseOutcome = ({ status }: { readonly status: number }): SpanAttribute
   return { ...outcome, "app.outcome": status >= 400 ? "Refused" : "Ok" }
 }
 
+/** Extension methods can carry arbitrary text, so telemetry uses one value for all of them. */
+const methodOf = (method: string): HttpMethod.HttpMethod | "OTHER" =>
+  HttpMethod.isHttpMethod(method) ? method : "OTHER"
+
 /** A sign-in write is logged once, by its endpoint's template and response status. */
 const answeredWrite = ({
   method,
@@ -71,7 +76,7 @@ const answeredWrite = ({
     ? Effect.void
     : Span.line("Auth request answered", {
         "auth.endpoint": endpoint,
-        "http.request.method": method,
+        "http.request.method": methodOf(method),
         ...responseOutcome({ status })
       })
 
@@ -277,7 +282,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             if (O.isSome(mounted)) MutableRef.set(mounted.value, template)
             yield* Span.note({
               "auth.endpoint": template,
-              "http.request.method": request.method
+              "http.request.method": methodOf(request.method)
             })
             const response = yield* Effect.tryPromise({
               try: () => auth.handler(request),

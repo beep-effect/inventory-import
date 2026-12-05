@@ -41,7 +41,11 @@ it.effect(
     const http = HttpClient.make((request) =>
       Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 200 })))
     )
-    for (const settings of [{}, { OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: "https://logs-collector.test/v1/logs" }]) {
+    const configurations: ReadonlyArray<Record<string, string>> = [
+      {},
+      { OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: "https://logs-collector.test/v1/logs" }
+    ]
+    for (const settings of configurations) {
       const root = runtime(settings)
       const telemetry = yield* Effect.gen(function* () {
         const scope = yield* Effect.scope

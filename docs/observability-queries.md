@@ -111,7 +111,9 @@ range for each series, including idle instances whose latest sample is older tha
 Each current site Worker owns one set of counters for its service instance ID. Older builds could export the same totals
 under several IDs after a restart. When diagnosing an upgrade, set the time picker after the last export from the old
 build. The sum reflects each included instance's time since startup. It can include work from before the time picker
-start. Histogram quantiles use the same cumulative samples and estimate the percentile from bucket boundaries.
+start. Prometheus stores observations at millisecond resolution. If two requests export different totals for the same
+series in one millisecond, the later total can take another export to appear. Use the Confirm trace and its outcome
+log to verify a specific import. Histogram quantiles use the same cumulative samples and estimate the percentile from bucket boundaries.
 The HTTP query keeps series that have the current 60-second bucket so it can sum compatible histograms across
 Worker restarts. An estimate at the highest finite boundary can represent a slower operation. That boundary is
 60 seconds for HTTP and 5 seconds for upload pieces. Open the relevant trace for its measured duration.
@@ -134,6 +136,13 @@ extrapolate later ones, so it can give zero or a fractional value for events tha
 
 For upload size, run `last_over_time(upload_piece_chars_bucket{service_name="inventory"}[30m])`. The unit is
 characters of serialized JSON per piece. Use the upload trace for the piece count and size of a specific import.
+
+For model Worker commands, keep the runtime ID while comparing cumulative counts. Choose a window after the
+patched exporter started. Older model samples can share a series across independent runtimes.
+
+```promql
+last_over_time(domain_commands_total{service_name="inventory-model",domain_command="CreateItem",domain_outcome="accepted",service_instance_id!=""}[30m])
+```
 
 When tracing browser delivery, use
 `last_over_time(web_page_loads_total{service_name="inventory-web"}[30m])` in Prometheus and

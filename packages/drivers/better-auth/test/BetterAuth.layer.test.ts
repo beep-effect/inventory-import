@@ -24,7 +24,7 @@ import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as HttpRouter from "effect/http/HttpRouter"
 import type * as HttpServerRequest from "effect/http/HttpServerRequest"
-import type * as HttpServerResponse from "effect/http/HttpServerResponse"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { betterAuth } from "better-auth"
@@ -117,6 +117,8 @@ const namedSpans: {
   A.filter(recorded, (span) => span.name === name)
 )
 
+const extensionMethod = "PROPFIND"
+
 const assertRequestTrace = Effect.fnUntraced(function* ({
   auth,
   direct,
@@ -151,8 +153,9 @@ const assertRequestTrace = Effect.fnUntraced(function* ({
   expect(payload).toBe(directPayload)
   const span = A.get(namedSpans(recorded, "BetterAuth.handle"), count)
   assertTrue(O.isSome(span), `Expected a handler span for ${request.method} ${new URL(request.url).pathname}`)
+  const method = request.method === extensionMethod ? "OTHER" : request.method
   expect(span.value.attributes.get("auth.endpoint")).toBe(endpoint)
-  expect(span.value.attributes.get("http.request.method")).toBe(request.method)
+  expect(span.value.attributes.get("http.request.method")).toBe(method)
   expect(span.value.attributes.get("http.response.status_code")).toBe(response.status)
   const outcome = response.status >= 500 ? "Defect" : response.status >= 400 ? "Refused" : "Ok"
   expect(span.value.attributes.get("app.outcome")).toBe(outcome)
@@ -166,7 +169,7 @@ const assertRequestTrace = Effect.fnUntraced(function* ({
         "Auth request answered",
         {
           "auth.endpoint": endpoint,
-          "http.request.method": request.method,
+          "http.request.method": method,
           "http.response.status_code": response.status,
           "app.outcome": outcome
         }
@@ -264,6 +267,14 @@ layer(development.pipe(Layer.provideMerge(Layer.merge(recording(spans), structur
         markers: [oversizedTemplate]
       })
       expect(status).toBe(200)
+      yield* assertRequestTrace({
+        auth,
+        direct,
+        recorded: spans,
+        endpoint: "unknown",
+        request: new Request(`${origin}/api/auth/sign-in/email`, { method: extensionMethod }),
+        markers: [extensionMethod]
+      })
     })
   )
 })
@@ -539,9 +550,12 @@ describe("the mounted auth route", () => {
     guard: dual(
       2,
       (
-        _request: HttpServerRequest.HttpServerRequest,
+        request: HttpServerRequest.HttpServerRequest,
         _publicOrigin: O.Option<string>
-      ): Effect.Effect<O.Option<HttpServerResponse.HttpServerResponse>> => Effect.succeedNone
+      ): Effect.Effect<O.Option<HttpServerResponse.HttpServerResponse>> =>
+        request.method === extensionMethod
+          ? Effect.succeedSome(HttpServerResponse.empty({ status: 403 }))
+          : Effect.succeedNone
     )
   }).pipe(Layer.provide(failingAuth), Layer.provideMerge(recording(mountedSpans)))
   it.effect(
@@ -549,6 +563,7 @@ describe("the mounted auth route", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError> {
       const console = yield* Console.Console
       const before = A.length(yield* TestConsole.logLines)
+      const mountedBefore = A.length(namedSpans(mountedSpans, "BetterAuth.mountRoute"))
       yield* Effect.acquireUseRelease(
         Effect.sync(() =>
           HttpRouter.toWebHandler(Layer.mergeAll(mounted, structuredLogs, Layer.succeed(Console.Console, console)), {
@@ -567,7 +582,7 @@ describe("the mounted auth route", () => {
               ),
             catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
           })
-          expect(namedSpans(mountedSpans, "BetterAuth.mountRoute")).toHaveLength(1)
+          expect(namedSpans(mountedSpans, "BetterAuth.mountRoute")).toHaveLength(mountedBefore + 1)
           expect(response.status).toBe(503)
           for (const name of ["BetterAuth.route", "BetterAuth.handle"]) {
             const trace = A.head(namedSpans(mountedSpans, name))
@@ -616,6 +631,47 @@ describe("the mounted auth route", () => {
           const serialized = Formatter.format(logs)
           expect(serialized).not.toContain("synthetic-auth-diagnostic")
           expect(serialized).not.toContain("private-")
+        }),
+        ({ dispose }) => Effect.promise(() => dispose())
+      )
+    })
+  )
+
+  it.effect(
+    "bounds an extension method in the mounted guard's refusal log",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError> {
+      const console = yield* Console.Console
+      const before = A.length(yield* TestConsole.logLines)
+      const handledBefore = A.length(namedSpans(mountedSpans, "BetterAuth.handle"))
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() =>
+          HttpRouter.toWebHandler(Layer.mergeAll(mounted, structuredLogs, Layer.succeed(Console.Console, console)), {
+            disableLogger: true
+          })
+        ),
+        Effect.fnUntraced(function* ({ handler }): Effect.fn.Return<void, BetterAuthError> {
+          const response = yield* Effect.tryPromise({
+            try: () => handler(new Request(`${origin}/api/auth/sign-in/email`, { method: extensionMethod })),
+            catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
+          })
+          expect(response.status).toBe(403)
+          expect(namedSpans(mountedSpans, "BetterAuth.handle")).toHaveLength(handledBefore)
+          const logs = A.drop(yield* TestConsole.logLines, before)
+          const outcomes = A.filter(
+            logs,
+            (line) => P.hasProperty(line, "message") && line.message === "Auth request answered"
+          )
+          expect(outcomes).toHaveLength(1)
+          expect(outcomes[0]).toMatchObject({
+            level: "INFO",
+            annotations: {
+              "auth.endpoint": "unknown",
+              "http.request.method": "OTHER",
+              "http.response.status_code": 403,
+              "app.outcome": "Refused"
+            }
+          })
+          expect(Formatter.format(outcomes)).not.toContain(extensionMethod)
         }),
         ({ dispose }) => Effect.promise(() => dispose())
       )
