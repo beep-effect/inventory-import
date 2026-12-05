@@ -11,6 +11,7 @@ import {
   heldByDefinition,
   heldInRoom,
   hideColumn,
+  iconRoom,
   initialView,
   inViewOrder,
   laidOutApart,
@@ -22,7 +23,9 @@ import {
   resetWidth,
   resizeColumn,
   runOf,
+  shownWidths,
   stepInList,
+  switchTypeIcons,
   unpinColumn,
   widthForEdge,
   widthRange
@@ -141,6 +144,27 @@ describe("sizing a column", () => {
     expect(most).toBe(368)
     expect(leavesRoom(resizeColumn(pinned, name("unitCost"), 800, 600), 600)).toBe(true)
     expect(leavesRoom(resizeColumn(pinned, name("vendors"), 800, 600), 600)).toBe(true)
+  })
+
+  it("draws each column wider by its icon's room while the type icons are on, and at its set width at rest", () => {
+    // The Items layout's ten columns at their set widths; with the icons the four that read cut (UoM, Unit cost, Qty on
+    // hand, Active) have their 22 px back, and so does every other.
+    const atRest = initialView(itemsLayout, wide, itemsAround)
+    const rest = A.map(shownWidths(atRest, 0, 0), ([, width]) => width)
+    const withIcons = A.map(shownWidths(switchTypeIcons(atRest), 0, 0), ([, width]) => width)
+    expect(rest).toEqual([200, 104, 136, 84, 104, 136, 116, 98, 124, 232])
+    expect(withIcons).toEqual(A.map(rest, (width) => width + 22))
+    expect([iconRoom(opened), iconRoom(switchTypeIcons(opened))]).toEqual([0, 22])
+  })
+
+  it("keeps a held column's own width the room less its icon's, so the view keeps the width a person gave", () => {
+    const pinned = sure(pinColumn(items, items, name("unitCost"), 600))
+    const [, most] = widthRange(switchTypeIcons(pinned), name("unitCost"), 600)
+    // Vendors drawn 232 + 22, Unit cost's own icon room 22: 600 - 254 - 22 = 324.
+    expect(most).toBe(324)
+    const sized = resizeColumn(switchTypeIcons(pinned), name("unitCost"), 300, 600)
+    const own = A.findFirst(sized.columns, (column) => column.property === "unitCost")
+    expect(O.flatMap(own, (c) => c.width)).toEqual(O.some(300))
   })
 
   it("puts a dragged edge under the pointer, in a table spread to fill its frame and in one wider than it", () => {

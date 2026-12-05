@@ -1505,7 +1505,12 @@ overscan.
   or no `ToggleLeft`, every number `Hash`, text `CaseSensitive`, a day `Calendar`, a moment `CalendarClock`, a list
   `List`, a group of fields `Braces`. The heading draws it before its label, hidden from a screen reader (the label
   stays the heading's name); a display column (Every type's Blanks) has no type and no icon. View lists "Type icons"
-  after Coverage, in Coverage's group, composed as its switch is. Held by `primitives/TypeIcon.test.ts`,
+  after Coverage, in Coverage's group, composed as its switch is. While on, every column is drawn 22 px wider (the
+  icon's 16 px and its 6 px gap: `iconRoom`, `table/TableView.rules.ts`, which `shownWidths`, the held columns' room
+  and `widthRange` read), so each label reads whole beside its icon at its set width, as the decision's rationale
+  has it ("would widen some columns so their labels still read whole"); at rest nothing is added. The view and the
+  address keep a column's own width: a resize handle sizes the column as drawn and writes it less the icon room, so
+  its value reads the drawn width ("134 pixels" for Unit cost one step wider, written `width=unitCost.112`). Held by `primitives/TypeIcon.test.ts`,
   `table/TableAddress.test.ts`, `table/TableView.property.test.ts` and the gestures' address property
   (`table/ViewGestures.property.test.ts`, which now switches the icons among its gestures).
 - **The phone's cards do not change.** The decision speaks of headings only and cards have none, so the switch does
@@ -1534,7 +1539,7 @@ overscan.
   (`build6-icons-derived-on.png`). At 1440 every label read whole. Measured at the set widths (the table held to their
   sum, 1094 px, for the measure only): Name, SKU, Category and Vendors read whole; **UoM (23 of 29 px), Unit cost
   (43 of 56), Qty on hand (75 of 76) and Active (37 of 39) are cut** wherever the table is drawn at its set widths.
-  Nothing was widened: handed up.
+  Nothing was widened then; fixed after the check (below).
 - `?icons=yes`: no icon, and the note read 'The address held what this table could not read, so it was left out:
   icons: "yes".'
 - Every type, View, "Type icons": String the letters, Boolean the switch, Byte to Decimal the hash, Date the
@@ -1554,7 +1559,14 @@ overscan.
   Qty on hand, Active as before; one `tabindex="0"`. With `?icons=on` no icon was drawn on the cards.
 - Not seen: dark mode; a Spanish reader (only the tests read "es"); a screen reader.
 
-### Handed up
+### After the check of the fifth round
 
-- With the type icons on, four Items headings are cut at their set widths (above). The decision's rationale names
-  widening only for the always-shown option it rejected, so nothing was widened.
+- **A label reads whole beside its icon.** Reproduced at 1100x900 with
+  `?icons=on&show=isActive,firstReceivedOn` (the table at its set widths, 986 px in a 1026 px frame, then stretched):
+  UoM 26 of 29 px, Unit cost 47 of 56, First received 69 of 85 were cut. Now each column is drawn 22 px wider while
+  the icons are on (`iconRoom`, above): the same link draws the table 1162 px wide, scrolled sideways, and every
+  label reads whole (UoM 29 of 29, Unit cost 56 of 56, Qty on hand 76 of 76, Active 39 of 39, First received 85 of
+  85). At 1440x900 at rest the headings read as before at 250, 130, 170, 105, 130, 170, 122, 290 px, no icon, one
+  `tabindex="0"`. With the icons on at 1440 the table's least width is 1270 px (1094 and 22 for each of eight); Unit
+  cost's handle read 126 (least 70, most 822), one step right read 134 and the address `width=unitCost.112`. Held by
+  `table/TableView.moves.test.ts`.

@@ -219,8 +219,27 @@ export const shownColumns = (view: TableView): ReadonlyArray<ColumnView> =>
   A.filter(view.columns, (column) => !column.hidden)
 
 /**
+ * The room a heading's type icon takes beside its label, in pixels: the icon (16) and the gap after it (6).
+ *
+ * @category constants
+ */
+export const typeIconRoom = 22
+
+/**
+ * What the view adds to every column it draws: {@link typeIconRoom} while the View list's "Type icons" is on, so a
+ * label reads as whole beside its icon as it does without one (the rationale of decision
+ * type-icons-are-off-until-switched-on-from-view: shown icons widen columns so their labels still read whole); nothing
+ * at rest, so the table is drawn at its set widths.
+ * A width the view holds is always the column's own, without it.
+ *
+ * @category rules
+ */
+export const iconRoom = (view: TableView): number => (view.typeIcons ? typeIconRoom : 0)
+
+/**
  * Each shown column's width in pixels: its own, or, for a column with no width, the room the shown columns with a
- * width leave beside `around`, never less than {@link leastFlexible} (today's held list's flexible column).
+ * width leave beside `around`, never less than {@link leastFlexible} (today's held list's flexible column); each with
+ * the view's {@link iconRoom} added.
  *
  * @category rules
  */
@@ -229,9 +248,12 @@ export const shownWidths: {
   (view: TableView, room: number, around: number): ReadonlyArray<readonly [PropertyApiName, number]>
 } = dual(3, (view: TableView, room: number, around: number): ReadonlyArray<readonly [PropertyApiName, number]> => {
   const shown = shownColumns(view)
-  const fixed = A.reduce(shown, 0, (sum, column) => sum + O.getOrElse(column.width, () => 0))
-  const flexible = Num.max(leastFlexible, room - around - fixed)
-  return A.map(shown, (column) => [column.property, O.getOrElse(column.width, () => flexible)] as const)
+  const added = iconRoom(view)
+  const fixed = A.reduce(shown, 0, (sum, column) =>
+    sum + O.match(column.width, { onNone: () => 0, onSome: (width) => width + added }))
+  const flexible = Num.max(leastFlexible + added, room - around - fixed)
+  return A.map(shown, (column) =>
+    [column.property, O.match(column.width, { onNone: () => flexible, onSome: (width) => width + added })] as const)
 })
 
 /**
@@ -488,21 +510,23 @@ export const stepInList: {
   )
 )
 
-// The width a column takes in the rules below: its own, else the least a flexible column gets.
-const setWidth = (column: ColumnView): number => O.getOrElse(column.width, () => leastFlexible)
+// The width a column is drawn at in the rules below: its own, else the least a flexible column gets, with the view's
+// icon room.
+const setWidth = (view: TableView, column: ColumnView): number =>
+  O.getOrElse(column.width, () => leastFlexible) + iconRoom(view)
 
 const heldTotal = (view: TableView): number =>
   A.reduce(
     A.filter(shownColumns(view), (column) => !ColumnPin.is.None(column.pin)),
     0,
-    (sum, column) => sum + setWidth(column)
+    (sum, column) => sum + setWidth(view, column)
   )
 
 const widestFree = (view: TableView): number =>
   A.reduce(
     A.filter(shownColumns(view), (column) => ColumnPin.is.None(column.pin)),
     0,
-    (widest, column) => Num.max(widest, setWidth(column))
+    (widest, column) => Num.max(widest, setWidth(view, column))
   )
 
 /**
@@ -644,7 +668,8 @@ export const unpinColumn: {
 
 /**
  * The least and the most a column may be sized to in `room` pixels: 48 to 800 ({@link ColumnWidth}), and, while a
- * column is held, no wider than keeps every value clear of the held columns ({@link leavesRoom}), never below 48.
+ * column is held, no wider than keeps every value clear of the held columns ({@link leavesRoom}), never below 48. The
+ * range is of the column's own width; the view's {@link iconRoom} is drawn beside it.
  *
  * @category rules
  */
@@ -661,11 +686,13 @@ export const widthRange: {
   const held = A.some(view.columns, (column) => !ColumnPin.is.None(column.pin))
   const column = A.findFirst(view.columns, (found) => found.property === property)
   const pinned = O.exists(column, (found) => !ColumnPin.is.None(found.pin))
-  // The room the column may take: what the others need beside it, held or not, taken off the frame.
+  // The room the column may take: what the others need beside it, held or not, taken off the frame; the column's own
+  // width is that room less its icon room, which is drawn beside it.
+  const added = iconRoom(view)
   const others = pinned
-    ? heldTotal(without) - widthLeast + widestFree(without)
+    ? heldTotal(without) - (widthLeast + added) + widestFree(without)
     : heldTotal(without)
-  const most = held ? Num.min(widthMost, Num.max(widthLeast, Math.floor(room - others))) : widthMost
+  const most = held ? Num.min(widthMost, Num.max(widthLeast, Math.floor(room - others) - added)) : widthMost
   return [widthLeast, most] as const
 })
 

@@ -112,6 +112,7 @@ import {
   chooseTotal,
   heldInRoom,
   hideColumn,
+  iconRoom,
   inViewOrder,
   isClosed,
   clampWidth,
@@ -453,7 +454,10 @@ const DerivedTable = <Row,>(props: {
   const setDraft = useAtomSet(resizeDraft(binding.id))
   const resizeOf = (slot: Slot<Row> & { readonly offset: number }, label: string): ColumnResize => {
     const name = PropertyApiName.make(slot.id)
-    const range = widthRange(view, name, frameRoom)
+    // The handle sizes the column as drawn, its icon room with it; the view keeps the column's own width.
+    const added = iconRoom(view)
+    const [least, most] = widthRange(view, name, frameRoom)
+    const range = [least + added, most + added] as const
     const at = A.findFirstIndex(slots, (other) => other.id === slot.id)
     const total = (some: ReadonlyArray<Slot<Row>>) => A.reduce(some, 0, (sum, other) => sum + other.width)
     const widthsBefore = O.match(at, { onNone: () => 0, onSome: (index) => total(A.take(slots, index)) })
@@ -462,7 +466,7 @@ const DerivedTable = <Row,>(props: {
     const write = () =>
       O.map(mine, (sizing) => {
         setDraft(O.none())
-        if (Math.round(sizing.width) !== Math.round(sizing.from)) setView(resizeColumn(view, name, sizing.width, frameRoom))
+        if (Math.round(sizing.width) !== Math.round(sizing.from)) setView(resizeColumn(view, name, sizing.width - added, frameRoom))
       })
     return {
       label,
