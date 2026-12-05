@@ -5,6 +5,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -33,6 +34,7 @@ import { keptQuery } from "./table/TableKeep.atoms.ts"
 import { TableSource } from "./table/TableSource.ts"
 import type { TableView } from "./table/TableView.ts"
 import { summaryRequestOf } from "./table/TotalChoice.rules.ts"
+import { SummaryRequest } from "./table/Totals.ts"
 
 /** The sample the screen reads, initially the messy file. */
 export const selectedSample = Atom.make<ItemSample>(ItemSample.Enum.Messy)
@@ -129,14 +131,19 @@ export const facetsShown = runtime.atom(
  * a column and, when the coverage line is on, each shown column's rows holding a value. Made once, for the view the
  * page lays the table out by.
  */
-export const summaryOf = (view: Atom.Atom<TableView>) =>
-  runtime.atom(
+export const summaryOf = (view: Atom.Atom<TableView>) => {
+  const columns = Result.match(itemsTable, { onFailure: () => [], onSuccess: (table) => table.columns })
+  // Only what the summary is asked for: a moved, pinned or sized column, or a group opened or closed, does not work
+  // the totals and groups out again over every row.
+  const request = Atom.map(view, summaryRequestOf(columns)).pipe(Atom.withEquality(S.toEquivalence(SummaryRequest)))
+  return runtime.atom(
     Effect.fnUntraced(function* (get) {
       const source = yield* get.result(heldSource)
       const query = get(tableQuery)
-      const columns = Result.match(itemsTable, { onFailure: () => [], onSuccess: (table) => table.columns })
-      return yield* ItemsSource.use((items) => items.summary(query, summaryRequestOf(get(view), columns))).pipe(
+      const asked = get(request)
+      return yield* ItemsSource.use((items) => items.summary(query, asked)).pipe(
         Effect.provideService(ItemsSource, source)
       )
     })
   )
+}
