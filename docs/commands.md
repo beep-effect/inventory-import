@@ -567,7 +567,9 @@ Write secrets directly to 1Password and print their receipts.
 | Command | What it does |
 | --- | --- |
 | `bun run beep secrets generate-password` | Generate and store a password in 1Password, then print its receipt after read-back. |
+| `bun run beep secrets import-qr` | Store a TOTP enrollment QR from a local image, then print its receipt after read-back. |
 | `bun run beep secrets mint-github` | Mint a GitHub App installation token for one repository with read-only metadata access, then store and verify it in 1Password. |
+| `bun run beep secrets paste` | Accept one copy and paste in a disposable browser and masked KDE dialog, then print its receipt. |
 
 ### `bun run beep scripts`
 
@@ -611,6 +613,7 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 | `bun run beep agents rates` | Print private coverage and separate thirty-day rework and red-main rates by recorded Claude Code model and effort |
 | `bun run beep agents replay-candidates` | Cut a replay candidate from each session linked to a merge the outcomes mark reworked or reverted, and keep it on the loop's prefix of the private bucket with AGENT_LOOP. Prints the sessions read, the candidates written, and each merge it could not judge or cut, with the reason |
 | `bun run beep agents loop-proposal` | Count private replay cases of one assessed pattern against current Witness records and optionally publish the one checked change. |
+| `bun run beep agents loop-weekly` | Run the weekly private review for an enrolled repository and publish a qualifying proposal. |
 
 ## `bun run beep app`
 
@@ -649,6 +652,7 @@ Sign-in's tables
 | --- | --- |
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
+| `bun run beep app auth trial-providers` | Check the configured preview Cloudflare account and free Neon organization. |
 
 ### `bun run beep app dev`
 

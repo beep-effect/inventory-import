@@ -40,6 +40,7 @@
         "@beep/openrouter": "workspace:*",
         "@beep/schema": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
+        "@distilled.cloud/resend": "1.0.0-rc.23-70dd6f7",
         "@dnd-kit/core": "catalog:",
         "@dnd-kit/modifiers": "catalog:",
         "@dnd-kit/sortable": "catalog:",
@@ -224,6 +225,7 @@
         "@beep/identity": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
+        "@beep/schema": "workspace:*",
         "@better-auth/core": "catalog:",
         "@better-auth/drizzle-adapter": "catalog:",
         "@better-auth/i18n": "catalog:",
@@ -1069,6 +1071,7 @@
     "@distilled.cloud/github": "file:vendor/alchemy/distilled.cloud-github-480c28e.tgz",
     "@distilled.cloud/iceberg": "file:vendor/alchemy/distilled.cloud-iceberg-480c28e.tgz",
     "@distilled.cloud/neon": "file:vendor/alchemy/distilled.cloud-neon-480c28e.tgz",
+    "@distilled.cloud/resend": "file:vendor/distilled/resend-70dd6f7.tgz",
     "@distilled.cloud/s3": "file:vendor/alchemy/distilled.cloud-s3-480c28e.tgz",
     "alchemy": "file:vendor/alchemy/alchemy-480c28e.tgz",
   },
@@ -1283,6 +1286,8 @@
     "@distilled.cloud/iceberg": ["@distilled.cloud/iceberg@vendor/alchemy/distilled.cloud-iceberg-480c28e.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.23-480c28e" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-4Yas7leSA/4DX/Sym0aDcag7QjJk0KWQU/JbYqMB6/0R5I5kMTQmu/KgKg9ELpe2hpvpxv0RPDV5Pu+RjDE6fA=="],
 
     "@distilled.cloud/neon": ["@distilled.cloud/neon@vendor/alchemy/distilled.cloud-neon-480c28e.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.23-480c28e" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-vCj6AA+GRJcEIn/hYZsqGKJBlXjJEg4Hkms0Mrs7hxUjf9k38bhZU1bKTyNFGKSbqqvRVCcJjApsRnrzrk2jlw=="],
+
+    "@distilled.cloud/resend": ["@distilled.cloud/resend@vendor/distilled/resend-70dd6f7.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.23-480c28e" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-7yPInZrWtHwzcTcRPf4SSGSOjtVIp+AoubCd+OkLrvrChCA+hQ2nc23jvhsWM4aqdFLC9BRnmSNsrUNK3g+cpQ=="],
 
     "@distilled.cloud/s3": ["@distilled.cloud/s3@vendor/alchemy/distilled.cloud-s3-480c28e.tgz", { "dependencies": { "@distilled.cloud/aws4signer": "1.0.0-rc.23-480c28e", "@distilled.cloud/core": "1.0.0-rc.23-480c28e" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-uyr05JOIYyuzoA6c2Fji0oIfuSP0oS4Dn77cyuAUfc0FbGjcXz9yWDhj5nNCsuqx28oOpHfuarHJLQ0Q++j/CA=="],
 

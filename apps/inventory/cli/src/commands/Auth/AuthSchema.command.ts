@@ -31,15 +31,16 @@ import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
-import { getMigrations } from "better-auth/db/migration"
-
+import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
+import { authPlugins } from "@inventory/access-host/AuthPlugins"
 
 import { App } from "../../App.service.ts"
 import { CheckFailed, CommandFailed } from "../../Cli.errors.ts"
 import { examples } from "../../Door.data.ts"
 import type { AuthPlan } from "./AuthSchema.rules.ts"
 import { authSchemaLines, checkFails } from "./AuthSchema.rules.ts"
+import { planAuthSchema } from "./AuthSchemaPlan.task.ts"
 
 /** drizzle-kit's folder for one migration: the fourteen digits of its time, then its name (`20261118191225_0001_init`). */
 const migrationFolder = /^\d{14}_.+/
@@ -99,16 +100,13 @@ const planned = Effect.fn("auth.planned")(function* (
     database,
     secret: Redacted.make(Str.repeat(32)("x"))
   })
-  const failed = (cause: unknown) =>
-    CommandFailed.make({ message: `Better Auth could not plan its migrations: ${Formatter.format(cause)}` })
-  const plan = yield* Effect.tryPromise({ try: () => getMigrations(options, { throwOnUnsafe: false }), catch: failed })
-  const sql = yield* Effect.tryPromise({ try: () => plan.compileMigrations(), catch: failed })
-  return {
-    missing: A.length(plan.toBeCreated) + A.length(plan.toBeAdded) + A.length(plan.toBeAddedIndexes),
-    unsafeChanges: plan.unsafeChanges,
-    schemaProblems: plan.schemaProblems,
-    sql
-  }
+  return yield* planAuthSchema(
+    composeAuth({
+      rules: options,
+      store: AuthStore.Enum.D1,
+      declared: authPlugins({ signInCodes: O.some({ deliver: () => Effect.void }), directory: O.none() })
+    })
+  )
 })
 
 /**
@@ -135,10 +133,30 @@ const check = Flag.Boolean("check").pipe(
  *
  * @category commands
  */
-export const authSchemaCommand = Command.make("schema", { check }, (flags) => authSchema(flags)).pipe(
+export const authSchemaCommand = Command.make(
+  "schema",
+  {
+    check,
+    store: Flag.Literals("store", ["d1", "postgres"]).pipe(
+      Flag.withDescription("Authentication store whose migrations to check"),
+      Flag.withDefault("d1" as const)
+    )
+  },
+  (flags) =>
+    flags.store === "postgres"
+      ? Effect.flatMap(
+          Effect.promise(() => import("./PostgresSchema.task.ts")),
+          (postgres) => postgres.checkPostgresSchema(flags.check)
+        )
+      : authSchema(flags)
+).pipe(
   Command.withDescription("Print the SQL Better Auth still needs after migrations/, or say that nothing is missing"),
   examples([
     { does: "Prints the SQL Better Auth still needs after migrations/, or says nothing is missing" },
-    { words: "--check", does: "Exits 1 when Better Auth needs anything the migrations do not have" }
+    { words: "--check", does: "Exits 1 when Better Auth needs anything the migrations do not have" },
+    {
+      words: "--store postgres --check",
+      does: "Checks the PostgreSQL migrations and declarations in a temporary cluster"
+    }
   ])
 )
