@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { PlusCircle, XCircle } from "lucide-react"
@@ -74,10 +75,17 @@ export interface DataTableFacetedFilterProps {
  */
 export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
   const dir = useDirection()
-  const labels = props.labels
+  const labels = O.fromUndefinedOr(props.labels)
   const hasSelection = A.isReadonlyArrayNonEmpty(props.selected)
   const onValueChange = (value: string | string[] | undefined) =>
-    props.onChange(A.isArray(value) ? value : value !== undefined && Str.isNonEmpty(value) ? [value] : [])
+    props.onChange(
+      A.isArray(value)
+        ? value
+        : O.match(O.fromUndefinedOr(value), {
+            onNone: (): ReadonlyArray<string> => [],
+            onSome: (one) => (Str.isNonEmpty(one) ? [one] : [])
+          })
+    )
   const onReset = (event: React.MouseEvent) => {
     event.stopPropagation()
     props.onChange([])
@@ -111,7 +119,12 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
                   <FacetedBadgeList className="min-w-0 flex-nowrap">
                     {selected.length > 2 ? (
                       <FacetedBadge>
-                        <bdi>{labels?.selected(selected.length) ?? `${selected.length} selected`}</bdi>
+                        <bdi>
+                          {O.match(labels, {
+                            onNone: () => `${selected.length} selected`,
+                            onSome: (words) => words.selected(selected.length)
+                          })}
+                        </bdi>
                       </FacetedBadge>
                     ) : (
                       A.map(selected, (item) => (
@@ -128,13 +141,15 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
         </Button>
       </FacetedTrigger>
       <FacetedContent
-        aria-label={labels?.dialog ?? `${props.title} filter`}
+        aria-label={O.match(labels, { onNone: () => `${props.title} filter`, onSome: (words) => words.dialog })}
         dir={dir}
         className="w-auto max-w-80 min-w-50"
       >
         <FacetedInput placeholder={props.title} />
         <FacetedList className="max-h-full">
-          <FacetedEmpty>{labels?.empty ?? "No results found."}</FacetedEmpty>
+          <FacetedEmpty>
+            {O.match(labels, { onNone: () => "No results found.", onSome: (words) => words.empty })}
+          </FacetedEmpty>
           <FacetedGroup className="max-h-75 scroll-py-1 overflow-x-hidden overflow-y-auto">
             {A.map(props.options, (option) => (
               <FacetedItem key={option.value} value={option.value}>
@@ -142,14 +157,21 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
                   {option.label}
                 </bdi>
                 <FacetedItemIndicator>
-                  {option.count === undefined
-                    ? undefined
-                    : (labels?.count(option.count) ?? English.formatters.count(option.count))}
+                  {O.match(O.fromUndefinedOr(option.count), {
+                    onNone: () => undefined,
+                    onSome: (count) =>
+                      O.match(labels, {
+                        onNone: () => English.formatters.count(count),
+                        onSome: (words) => words.count(count)
+                      })
+                  })}
                 </FacetedItemIndicator>
               </FacetedItem>
             ))}
           </FacetedGroup>
-          <FacetedClear>{labels?.clear ?? "Clear filters"}</FacetedClear>
+          <FacetedClear>
+            {O.match(labels, { onNone: () => "Clear filters", onSome: (words) => words.clear })}
+          </FacetedClear>
         </FacetedList>
       </FacetedContent>
     </Faceted>

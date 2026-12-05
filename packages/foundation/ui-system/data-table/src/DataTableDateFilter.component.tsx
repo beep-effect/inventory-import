@@ -67,27 +67,36 @@ export const DataTableDateFilter = ({ title, locale, multiple, value, onChange, 
   // Worked out in each draw from the filter's value; nothing here is held between draws.
   const from = O.flatMap(value, (days) => dateOfDay(days.from))
   const to = O.flatMap(value, (days) => O.flatMap(days.to, dateOfDay))
-  const selectedRange: DateRange = { from: O.getOrUndefined(from), to: O.getOrUndefined(to) }
+  // The calendar's range: its start, and its end where it has one.
+  const selectedRange: DateRange = {
+    ...O.match(from, { onNone: () => ({ from: undefined }), onSome: (day) => ({ from: day }) }),
+    ...O.match(to, { onNone: () => ({ to: undefined }), onSome: (day) => ({ to: day }) })
+  }
 
-  function onSelect(date: Date | DateRange | undefined) {
-    if (date === undefined) {
-      onChange(O.none())
-      return
-    }
-
-    if (multiple && !("getTime" in date)) {
-      const first = date.from ?? date.to
-      const last = date.to ?? date.from
-      if (first === undefined || last === undefined) {
-        onChange(O.none())
-      } else if (first.toDateString() === last.toDateString()) {
-        onChange(O.some({ from: dayOfDate(first), to: O.none() }))
-      } else {
-        onChange(O.some({ from: dayOfDate(first), to: O.some(dayOfDate(last)) }))
+  // A range picked from either end: its first day and its last, one day when both are the same.
+  const onRange = (range: DateRange) =>
+    O.match(
+      O.all([
+        O.orElse(O.fromUndefinedOr(range.from), () => O.fromUndefinedOr(range.to)),
+        O.orElse(O.fromUndefinedOr(range.to), () => O.fromUndefinedOr(range.from))
+      ]),
+      {
+        onNone: () => onChange(O.none()),
+        onSome: ([first, last]) =>
+          first.toDateString() === last.toDateString()
+            ? onChange(O.some({ from: dayOfDate(first), to: O.none() }))
+            : onChange(O.some({ from: dayOfDate(first), to: O.some(dayOfDate(last)) }))
       }
-    } else if (!multiple && "getTime" in date) {
-      onChange(O.some({ from: dayOfDate(date), to: O.none() }))
-    }
+    )
+
+  function onSelect(picked: Date | DateRange | undefined) {
+    O.match(O.fromUndefinedOr(picked), {
+      onNone: () => onChange(O.none()),
+      onSome: (date) => {
+        if (multiple && !("getTime" in date)) onRange(date)
+        else if (!multiple && "getTime" in date) onChange(O.some({ from: dayOfDate(date), to: O.none() }))
+      }
+    })
   }
 
   function onReset(event: React.MouseEvent) {
@@ -104,20 +113,22 @@ export const DataTableDateFilter = ({ title, locale, multiple, value, onChange, 
       )
     )
   )
-  const hasValue = O.isSome(value) || O.isSome(quickText)
-  const dateText = O.getOrElse(quickText, () =>
-    O.match(value, { onNone: () => "", onSome: (days) => daysLabel(days.from, days.to, locale) })
-  )
+  // The quick choice's words, else the days chosen; none when nothing is chosen.
+  const dateText = O.orElse(quickText, () => O.map(value, (days) => daysLabel(days.from, days.to, locale)))
+  const hasValue = O.isSome(dateText)
 
   const label = (
     <span className="flex min-w-0 items-center gap-2">
       <bdi className="truncate">{title}</bdi>
-      {hasValue && (
-        <>
-          <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
-          <bdi className="truncate">{dateText}</bdi>
-        </>
-      )}
+      {O.match(dateText, {
+        onNone: () => null,
+        onSome: (text) => (
+          <>
+            <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
+            <bdi className="truncate">{text}</bdi>
+          </>
+        )
+      })}
     </span>
   )
 
@@ -170,7 +181,12 @@ export const DataTableDateFilter = ({ title, locale, multiple, value, onChange, 
             onSelect={onSelect}
           />
         ) : (
-          <Calendar captionLayout="dropdown" mode="single" selected={O.getOrUndefined(from)} onSelect={onSelect} />
+          <Calendar
+            captionLayout="dropdown"
+            mode="single"
+            {...O.match(from, { onNone: () => ({}), onSome: (day) => ({ selected: day }) })}
+            onSelect={onSelect}
+          />
         )}
         {hasValue && (
           <div className="border-t p-3">
