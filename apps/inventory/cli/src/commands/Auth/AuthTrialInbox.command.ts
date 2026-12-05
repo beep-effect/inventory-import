@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import { flow } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -42,10 +43,7 @@ export const trialInboxMatches = (input: {
     domain.status === "verified" &&
     domain.capabilities.sending === "enabled" &&
     domain.capabilities.receiving === "enabled" &&
-    A.every(input.addresses, (address) => {
-      const mailbox = Redacted.value(address)
-      return Str.toLowerCase(mailbox).endsWith(suffix)
-    })
+    A.every(input.addresses, flow(Redacted.value, Str.toLowerCase, Str.endsWith(suffix)))
   )
 }
 
