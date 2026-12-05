@@ -29,6 +29,8 @@ import { linesShownOf } from "./ReviewStep.atoms.ts"
  * otherwise in a closed tab of theirs, or not saved): every answer of a row said, and the person picks, row by row or
  * many at once. Nothing is sent, and nothing is imported, until they do; a press of Import goes to them. Only how many
  * there are is read out as it changes.
+ *
+ * @category models
  */
 export type ReviewLinesProps = {
   readonly id: ImportId
@@ -37,6 +39,11 @@ export type ReviewLinesProps = {
   readonly onSettle: (picks: ReadonlyArray<LinePick>) => void
 }
 
+/**
+ * Show the review’s outstanding changes grouped by the request that produced them.
+ *
+ * @category constructors
+ */
 export function ReviewLines(props: ReviewLinesProps) {
   const narrow = useAtomValue(isNarrow)
   const lines = useAtomValue(liveReviewLinesOf(props.id))
@@ -65,13 +72,22 @@ export function ReviewLines(props: ReviewLinesProps) {
   )
 }
 
-/** The lines of one kind, the first few of them, with the presses that settle many. */
+/**
+ * The lines of one kind, the first few of them, with the presses that settle many.
+ *
+ * @category models
+ */
 export type ReviewLinesGroupProps = {
   readonly id: ImportId
   readonly group: LineGroup
   readonly onSettle: (picks: ReadonlyArray<LinePick>) => void
 }
 
+/**
+ * Render one group of outstanding changes with controls to reveal more.
+ *
+ * @category constructors
+ */
 export function ReviewLinesGroup(props: ReviewLinesGroupProps) {
   const { group } = props
   const [drawn, draw] = useAtom(linesShownOf(`${props.id}:${group.asked}`))

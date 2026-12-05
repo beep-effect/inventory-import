@@ -32,7 +32,7 @@ const checkout = Path.resolve(import.meta.dirname, "../../../../..")
  * // => "could not read ./data.csv"
  * ```
  *
- * @category rendering
+ * @category formatting
  */
 export const diagnosticPath = ({
   text,

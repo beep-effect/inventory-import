@@ -8,13 +8,25 @@
 
 import * as O from "effect/Option"
 
-/** The actual browser window, absent during server rendering and tests without a DOM. */
+/**
+ * The actual browser window, absent during server rendering and tests without a DOM.
+ *
+ * @category getters
+ */
 export const browserWindow = (): O.Option<Window> => O.fromUndefinedOr(globalThis.window)
 
-/** Web Locks capability, absent in older browsers and tests. */
+/**
+ * Web Locks capability, absent in older browsers and tests.
+ *
+ * @category getters
+ */
 export const browserLocks = (): O.Option<LockManager> =>
   O.flatMap(O.fromUndefinedOr(globalThis.navigator), (navigator) => O.fromUndefinedOr(navigator.locks))
 
-/** The platform string the navigator names (a Mac's shortcuts differ): none where there is no navigator. */
+/**
+ * The platform string the navigator names (a Mac's shortcuts differ): none where there is no navigator.
+ *
+ * @category getters
+ */
 export const platform = (): O.Option<string> =>
   O.map(O.fromUndefinedOr(globalThis.navigator), (navigator) => navigator.platform)

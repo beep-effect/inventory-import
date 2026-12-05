@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Renders a range track with one thumb per supplied value. Without a controlled or default value array, it
+ * renders thumbs for both endpoints.
  *
  * @packageDocumentation
  */
@@ -56,4 +57,11 @@ function Slider({
   )
 }
 
-export { Slider }
+export {
+  /**
+   * Adjust one value or a range by moving the thumb for each supplied value.
+   *
+   * @category constructors
+   */
+  Slider
+}

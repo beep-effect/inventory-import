@@ -13,6 +13,10 @@ import { RedactionCount } from "./Evidence.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Bytes with their secrets replaced, and the counts
+ *
+ * **Details**
+ *
  * Bytes with every secret found replaced, and how many of each kind were replaced.
  *
  * @category models
@@ -26,8 +30,12 @@ export class Redacted extends S.Opaque<Redacted, { readonly brand: unique symbol
   }).pipe($I.annotate("Redacted", { description: "Bytes with their secrets replaced, and the counts" }))
 ) {}
 
-/** `Redacted` on the wire. */
 export declare namespace Redacted {
+  /**
+   * `Redacted` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly bytes: Uint8Array
     readonly redactions: ReadonlyArray<RedactionCount.Encoded>

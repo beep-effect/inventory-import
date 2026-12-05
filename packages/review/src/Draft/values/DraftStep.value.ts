@@ -15,8 +15,14 @@ import { RowKey } from "./RowKey.value.ts"
 import { UndoStep } from "./UndoStep.value.ts"
 
 /**
+ * One step of the history as JSON-safe data
+ *
+ * **Details**
+ *
  * One step of the history as JSON-safe data (`toDraft`, `fromDraft`): what survives a refresh, so "Undo last step"
  * still takes back the step before it. `null` stands for "no decision" and "no row".
+ *
+ * @category models
  */
 export class DraftStep extends S.Opaque<DraftStep, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -49,8 +55,12 @@ export class DraftStep extends S.Opaque<DraftStep, { readonly brand: unique symb
     focus: step.focus
   })
 }
-/** `DraftStep` as it is encoded. */
 export declare namespace DraftStep {
+  /**
+   * `DraftStep` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly label: string
     readonly notice?: ReviewActionNotice.Encoded

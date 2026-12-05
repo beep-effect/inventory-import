@@ -44,7 +44,11 @@ const gridGallery = import.meta.env.DEV
     )
   : O.none()
 
-/** The app: the sign-in screen for anyone not signed in, the workspace for a member of an organization. */
+/**
+ * The app: the sign-in screen for anyone not signed in, the workspace for a member of an organization.
+ *
+ * @category constructors
+ */
 export default function App() {
   const { path } = useAtomValue(location)
   if (O.isSome(reviewGallery) && Str.startsWith("/gallery/review")(path)) {

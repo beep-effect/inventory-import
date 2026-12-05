@@ -29,7 +29,15 @@ export const undoStepsKept = 200
  */
 export const undoLabelMax = 200
 
-/** One thing the person did, as undo holds it: the decisions its rows had before, and where focus returns. */
+/**
+ * One step of the undo or redo history, as the region holds it
+ *
+ * **Details**
+ *
+ * One thing the person did, as undo holds it: the decisions its rows had before, and where focus returns.
+ *
+ * @category models
+ */
 export const UndoStep = S.Struct({
   label: S.String.pipe(S.annotateKey({ description: "What the step did, in the words its undo button says" })),
   notice: reviewActionNoticeField,
@@ -39,10 +47,13 @@ export const UndoStep = S.Struct({
   focus: S.Option(RowKey).pipe(S.annotateKey({ description: "The row to return focus to when the step is undone." }))
 }).pipe($I.annotate("UndoStep", { description: "One step of the undo or redo history, as the region holds it" }))
 
-/** The decoded value of `UndoStep`. */
 export type UndoStep = typeof UndoStep.Type
-/** `UndoStep` as it is encoded. */
 export declare namespace UndoStep {
+  /**
+   * `UndoStep` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly label: string
     readonly notice?: ReviewActionNotice.Encoded

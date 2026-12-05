@@ -37,6 +37,8 @@ type TableSearchProps<Row extends RowData> = {
  * The person types words to find in a table; the table is asked for them after a pause in the typing. "/" or Ctrl+K
  * (⌘K) puts the caret here, Escape or the cross empties it. The box shows the search the table holds now (the page
  * address, where the table keeps it there), so the assistant, Reset or a link changes what the box shows.
+ *
+ * @category constructors
  */
 export function TableSearch<Row extends RowData>(props: TableSearchProps<Row>) {
   const fieldId = React.useId()

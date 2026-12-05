@@ -13,7 +13,7 @@ import { actorOf, membersOfActor, sessionState } from "./Session/Session.handler
 /**
  * The access context's handlers, by name.
  *
- * @category handlers
+ * @category constants
  */
 export const accessHandlers = handlersOf({
   listPeople,

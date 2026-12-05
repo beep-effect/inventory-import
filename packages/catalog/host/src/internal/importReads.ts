@@ -33,7 +33,11 @@ import { itemSelection } from "./itemSelection.ts"
 import { piece } from "./pieces.ts"
 import { decodeStoredRows } from "./storage.ts"
 
-/** Every read the import store's parts and members share. */
+/**
+ * Every read the import store's parts and members share.
+ *
+ * @category constructors
+ */
 export const readsOf = (kit: ImportStoreKit) => {
   const { query, Scope, ChangeRow, BatchRow, DecisionJson, RowsJson } = kit
 
@@ -353,5 +357,9 @@ export const readsOf = (kit: ImportStoreKit) => {
   }
 }
 
-/** What `readsOf` gives. */
+/**
+ * What `readsOf` gives.
+ *
+ * @category models
+ */
 export type ImportReads = ReturnType<typeof readsOf>

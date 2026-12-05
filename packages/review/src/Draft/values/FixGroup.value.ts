@@ -63,24 +63,33 @@ const groupFromFix: {
  * **Details**
  *
  * Build a group from its fix with `FixGroup.fromFix`.
+ *
+ * @category models
  */
 export const FixGroup = FixGroupData.pipe(
   $I.annotate("FixGroup", { description: "Rows waiting on the same change: one accept settles them all." }),
   withStatics(() => ({ fromFix: groupFromFix }))
 )
 
-/** The decoded value of `FixGroup`. */
 export type FixGroup = typeof FixGroup.Type
 
-/** The value a group's heading names: its label, or the value its rows become; none when each row ends in its own. */
+/**
+ * The value a group's heading names: its label, or the value its rows become; none when each row ends in its own.
+ *
+ * @category getters
+ */
 export const headingValue = (group: Pick<FixGroup, "heading" | "to">): O.Option<string> =>
   GroupHeading.match(group.heading, {
     Value: () => O.some(group.to),
     Labelled: ({ label }) => O.some(label),
     Mixed: () => O.none()
   })
-/** `FixGroup` as it is encoded. */
 export declare namespace FixGroup {
+  /**
+   * `FixGroup` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly kind: string

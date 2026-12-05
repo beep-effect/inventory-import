@@ -6,6 +6,8 @@
  * `.spec` and a JavaScript or TypeScript extension (`.test.ts`, `.spec.tsx`, `.slow.test.ts`, `.test.mjs`). The tree is read, not the text, so a word in a comment or a string is no place:
  * `vi.useFakeTimers({ toFake: ["setTimeout"] })` passes, and so does vi's own `vi.advanceTimersByTime`.
  *
+ * **Details**
+ *
  * What it does not see, each passed as no place (whether to refuse any of them is Benjamin's decision):
  *
  * - `Effect.sleep` or `DateTime.nowUnsafe` picked out of its module by name (a bare `sleep(1)`), or reached through
@@ -48,38 +50,45 @@ import type { Node } from "./tryCode.ts"
 import { isNode, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
+ * What kind of place waits in real time, or reads the wall clock
+ *
+ * **Details**
+ *
  * The kinds of place the law refuses: a real wait in a test (`Effect.sleep`), a real timer in a test (`setTimeout`),
  * and a read of the wall clock in source (`DateTime.nowUnsafe`).
  *
- * @category schemas
+ * @category models
  */
 export const WaitKind = LiteralKit(["Sleep", "Timer", "WallClock"]).pipe(
   $I.annotate("WaitKind", { description: "What kind of place waits in real time, or reads the wall clock" })
 )
 
-/**
- * The decoded value of `WaitKind`.
- *
- * @category models
- */
 export type WaitKind = typeof WaitKind.Type
 
-/**
- * `WaitKind` as it is written.
- *
- * @category models
- */
 export declare namespace WaitKind {
+  /**
+   * `WaitKind` encodes as `"Sleep"`, `"Timer"`, or `"WallClock"`.
+   *
+   * @category models
+   */
   export type Encoded = "Sleep" | "Timer" | "WallClock"
 }
 
-/** One place: its line, from 1, and its kind. */
+/**
+ * One place: its line, from 1, and its kind.
+ *
+ * @category models
+ */
 export interface WaitAt {
   readonly line: number
   readonly kind: WaitKind
 }
 
-/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type WaitsRead = LawRead<WaitAt>
 
 /** The names the global object goes by, through which `setTimeout` is reached too. */
@@ -142,7 +151,18 @@ const byLine: Order.Order<WaitAt> = Order.mapInput(Order.Number, (found: WaitAt)
  * Every place in `source` that waits in real time (in a test) or reads the wall clock (in source), or where and why it
  * was not read.
  *
- * @example readWaits({ file: "test/a.test.ts", source: "Effect.sleep(1)" }).found // [{ line: 1, kind: "Sleep" }]
+ * **Example** (Locating an elapsed-time wait in a test)
+ *
+ * ```ts
+ * import { LawRead } from "./budget.ts"
+ * import { readWaits } from "./waitsCode.ts"
+ *
+ * const report = readWaits({ file: "test/a.test.ts", source: "Effect.sleep(1)" })
+ * const findings = LawRead.$is("Read")(report) ? report.found : []
+ * findings // => [{ line: 1, kind: "Sleep" }]
+ * ```
+ *
+ * @category converting
  */
 export const readWaits = (input: { readonly file: string; readonly source: string }): WaitsRead => {
   const { file, source } = input

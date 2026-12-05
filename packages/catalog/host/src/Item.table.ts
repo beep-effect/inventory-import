@@ -17,7 +17,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 /**
  * An organization's stock item, including its file origin, revision and last editor.
  *
- * @category tables
+ * @category models
  */
 export const item = sqliteTable(
   "item",

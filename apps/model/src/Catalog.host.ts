@@ -1,14 +1,10 @@
 /**
- * The catalog's model as the model's Worker hosts it (host-14): the model's Layer with every handler it asks for
- * (`CatalogHandlers`: the validators of `ImportStatus` and `ImportActs`, the projections `ItemRows`, `DraftRows` and
- * `ImportBatches`, the queries `ImportReview`, `MySteps`, `MyStepUnder`, `ImportResultCounts`, `ImportOutcomes` and `TakeBackPreview`, the confirm's policy and item writer, and the take-back's
- * policy and walk). Its two Apis, which the Worker's `fetch` serves at the catalog's two addresses, `/catalog/member`
- * and `/catalog/server` (`Model.route.ts`), are resolved in `Models.host.ts`, each behind its own session. Like the usage model's, it is
- * written against whatever platform, session and stores it is given: the Worker gives it Durable Objects, its session
- * and the two stores on D1 (`catalogStoresOn`), a test gives it `Domain.InMemory`, a test session and either the D1
- * stores on a test database or their twins. The one thing not to break: a hosted path writes the projections through
- * the D1 adapters, never through a twin, and `ConfirmImport` and the other server commands are served at the server
- * address only.
+ * Hosts the catalog’s member and server APIs with separate sessions. The deployed Worker writes projections through
+ * the D1 adapters. Tests can supply in-memory stores. Confirm and take-back commands require the server API.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-22-start-model-storage-empty
  *
  * @packageDocumentation
  */
@@ -30,17 +26,19 @@ import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
 
 /**
- * How the Worker hosts the catalog's model, apart from its handlers:
+ * How the Worker hosts the catalog's model, apart from its handlers.
  *
- * - `legacyData: false`: nothing was hosted under the catalog's names before Domain version 0, so it takes over no
- *   earlier Durable Object class (decision 37, "Start empty"). Its classes are named after the model (`Catalog.` and
- *   the class of each block); the names are open until the first deploy Benjamin keeps.
+ * **Details**
+ *
+ * - `legacyData: false`: the catalog starts without an earlier Durable Object class to adopt.
  * - `lazy`: `ImportStatus` reads one aggregate, the import, and is keyed by it, so each import's status is folded from
  *   its own history the first time it is read, and a deploy that bumps its `version` waits on no backfill for it.
  *   `ImportActs` is a stream, which a deploy does not fill.
  * - `telemetry`: no span for each event a view applies. A group act records one event a row, so a span each would be
- *   the busiest span of the Worker (`usageLayerOptions`, host-05, host-13). Commands, decisions and reads are traced
+ *   the busiest span of the Worker for large groups. Commands, decisions and reads are traced
  *   all the same.
+ *
+ * @category constants
  */
 export const catalogLayerOptions = {
   legacyData: false,
@@ -52,6 +50,8 @@ export const catalogLayerOptions = {
  * The catalog's model hosted, on the platform provided to it, with its handlers on the ports a host gives
  * (`CatalogModelPorts`: the kernel's `SessionLookup`, `DraftStore`, `ItemRowStore`, `ConfirmPlanStore`,
  * `HeldItems`, `ImportBatchStore`, `ImportResultStore` and `TakeBackPreviewStore`).
+ *
+ * @category layers
  */
 export const CatalogHosted = Catalog.layer(CatalogHandlers, catalogLayerOptions)
 
@@ -62,9 +62,11 @@ export const CatalogHosted = Catalog.layer(CatalogHandlers, catalogLayerOptions)
  * take-back did through `ImportBatchStoreD1`, in tables of its own, which `ImportResultStoreD1` reads (the batch store
  * reads the confirm plans through the same `ConfirmPlanStoreD1` it gives the model), and what a take-back would do now
  * through `TakeBackPreviewStoreD1` (today's `item`, `importReplaced` and `importBatch`), on whatever D1 client
- * the context holds: the site's under plain Vite (`bun run --cwd apps/inventory dev`), where the site's Worker hosts
+ * the context holds: the site's under plain Vite in local development, where the site's Worker hosts
  * the models in its memory. The Web Crypto random source is the ids' of
  * the rows the import store writes.
+ *
+ * @category layers
  */
 export const CatalogStoresD1 = Layer.mergeAll(
   DraftStoreD1,
@@ -77,6 +79,8 @@ export const CatalogStoresD1 = Layer.mergeAll(
 
 /**
  * `CatalogStoresD1` over `database`: the model Worker's D1 client (`modelD1`), or a test database.
+ *
+ * @category constructors
  */
 export const catalogStoresOn = <E, R>(database: Layer.Layer<D1 | D1Client.D1Client | SqlClient.SqlClient, E, R>) =>
   CatalogStoresD1.pipe(Layer.provide(database))

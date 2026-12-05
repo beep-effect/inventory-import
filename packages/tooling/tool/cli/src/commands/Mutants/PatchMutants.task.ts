@@ -1,11 +1,10 @@
 /**
- * `mutants patches`: runs the mutants of a patch that teaches the prover something, each one wrong reading, against
- * the patch's test (`packages/patches`, docs/patches.md). It replaces the Python script the package ran before (goals/commands-only, step 7),
+ * `mutants patches`: runs each registered dependency patch mutation against the patch's test (`packages/patches`, docs/patches.md). It replaces the Python script the package ran before (goals/commands-only, step 7),
  * and says what it said, on standard output, with the same exit codes.
  *
- * A patch that adds a model of a library's function to the prover is right only if the model is the function. Its
- * test proves a small aggregate through it; a mutant is one text replaced in one file of the installed package, which
- * makes one model wrong. For each mutant the installed package is copied to
+ * **Details**
+ *
+ * Each mutation changes one part of a patched dependency's behavior. For each mutant the installed package is copied to
  * `packages/patches/.mutants/<key>/node_modules/<package>`, the change is made in the copy, the patch's test folder is
  * copied beside it, and vitest runs that copy with the package's own configuration. A mutant is **held** when a test
  * fails there, and **let through** when every test passes.
@@ -41,10 +40,18 @@ import type { PatchRunResult } from "./PatchMutants.schema.ts"
 import { PatchMutant, PatchMutantsFile, PatchMutantsFinding } from "./PatchMutants.schema.ts"
 import { Vitest } from "./Vitest.service.ts"
 
-/** The package whose patches have mutants, from the root. */
+/**
+ * The package whose patches have mutants, from the root.
+ *
+ * @category constants
+ */
 export const patchesPackage = "packages/patches"
 
-/** What `mutants patches` is asked: the keys to run (comma-separated), and whether to list them only. */
+/**
+ * What `mutants patches` is asked: the keys to run (comma-separated), and whether to list them only.
+ *
+ * @category models
+ */
 export interface PatchMutantsFlags {
   readonly only: O.Option<string>
   readonly list: boolean
@@ -146,7 +153,11 @@ const ran = Effect.fn("PatchMutants.ran")(function* (
   return Vitest.Answer.guards.Stopped(answer) ? O.none() : O.flatMap(answer.report, resultOf)
 })
 
-/** Says one finding as it is known. */
+/**
+ * Says one finding as it is known.
+ *
+ * @category models
+ */
 export type SayPatchMutants = (finding: PatchMutantsFinding) => Effect.Effect<void>
 
 /** One mutant: copied, changed, checked for syntax, run, and judged; its copy kept unless it was held. */
@@ -194,11 +205,56 @@ const judged: {
 /**
  * Runs the patches' mutants, saying each line as it is known. It fails with `CheckFailed` (exit 1) when a mutant was
  * not held or a key is unknown, and with `CheckStopped` (exit 2) when an unchanged copy does not pass.
+ *
+ * @category programs
  */
 export const patchMutants: {
+  /**
+   * Data-last. Listing a patch mutant without running its tests.
+   *
+   * **Example** (Listing a patch mutant without running its tests)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   * import { Vitest } from "./Vitest.service.ts"
+   * import { patchMutants } from "./PatchMutants.task.ts"
+   *
+   * const path = "packages/patches/test/math/add/mutants.json"
+   * const entry = { key: "subtract", file: "add.js", old: "+", new: "-", why: "Subtracts the second term" }
+   * const tree = { [path]: json({ package: "math", mutants: [entry] }) }
+   * const listed: Array<string> = []
+   * const run = patchMutants((finding) => Effect.sync(() => {
+   *   if (finding._tag === "Listed") listed.push(finding.key)
+   * }))({ list: true, only: O.none() }).pipe(Effect.provideService(Vitest, { missing: Effect.succeedNone, run: () => Effect.die("No test should run") }))
+   * await Effect.runPromise(inTree(tree, run))
+   * listed // => ["subtract"]
+   * ```
+   */
   (
     say: SayPatchMutants
   ): (flags: PatchMutantsFlags) => Effect.Effect<void, RepoError | CheckFailed | CheckStopped, Repo | Vitest>
+  /**
+   * Data-first. Refusing a patch mutant key absent from the repository.
+   *
+   * **Example** (Refusing a patch mutant key absent from the repository)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { Vitest } from "./Vitest.service.ts"
+   * import { patchMutants } from "./PatchMutants.task.ts"
+   *
+   * const run = patchMutants({ list: true, only: O.some("missing") }, () => Effect.void).pipe(
+   *   Effect.provideService(Vitest, { missing: Effect.succeedNone, run: () => Effect.die("No test should run") }),
+   *   Effect.match({ onFailure: (error) => error._tag, onSuccess: () => "listed" })
+   * )
+   * const answer = await Effect.runPromise(inTree({}, run))
+   * answer // => "CheckFailed"
+   * ```
+   */
   (
     flags: PatchMutantsFlags,
     say: SayPatchMutants

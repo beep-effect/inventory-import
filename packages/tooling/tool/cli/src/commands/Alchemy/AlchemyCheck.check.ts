@@ -24,7 +24,11 @@ import { Pin } from "./Alchemy.schema.ts"
 import type { KeptFile, PinState } from "./AlchemyPin.rules.ts"
 import { checkedSentence, inLock, inconsistent, problems, vendorFolder } from "./AlchemyPin.rules.ts"
 
-/** The pin, as `sources.json` holds it. */
+/**
+ * The pin, as `sources.json` holds it.
+ *
+ * @category programs
+ */
 export const readPin = Effect.gen(function* () {
   const repo = yield* Repo
   return yield* repo.json(Pin)(repo.join(repo.root, vendorFolder, "sources.json"))
@@ -33,7 +37,7 @@ export const readPin = Effect.gen(function* () {
 /**
  * Every manifest git would commit but the root's, from the root, in git's order, the ones that are there.
  *
- * @example yield* workspaceManifests // ["apps/inventory/package.json", …]
+ * @category programs
  */
 export const workspaceManifests = Effect.gen(function* () {
   const repo = yield* Repo
@@ -62,7 +66,18 @@ export const workspaceManifests = Effect.gen(function* () {
 /**
  * The hash the lockfile names a file by: `sha512-` and the SHA-512 of its bytes in base64.
  *
- * @example yield* integrityOf(bytes) // "sha512-…"
+ * **Example** (Writing the SHA-512 integrity of empty input)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+import * as Digest from "effect/crypto/Digest"
+ * import { integrityOf } from "./AlchemyCheck.check.ts"
+ *
+ * const digest = await Effect.runPromise(integrityOf(new Uint8Array(0)).pipe(Effect.provide(Digest.layerWebCrypto)))
+ * digest // => "sha512-z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg/SpIdNs6c5H0NE8XYXysP+DGNKHfuwvY7kxvUdBeoGlODJ6+SfaPg=="
+ * ```
+ *
+ * @category programs
  */
 export const integrityOf = Effect.fn("AlchemyCheck.integrityOf")(function* (
   bytes: Uint8Array
@@ -72,7 +87,11 @@ export const integrityOf = Effect.fn("AlchemyCheck.integrityOf")(function* (
   return `sha512-${Base64.encode(hash)}`
 })
 
-/** Everything the check reads, read now. */
+/**
+ * Everything the check reads, read now.
+ *
+ * @category programs
+ */
 export const pinState = Effect.fn("AlchemyCheck.pinState")(function* (
   pin: Pin
 ): Effect.fn.Return<PinState, RepoError, Repo | Digest.Digest> {
@@ -111,7 +130,7 @@ export const pinState = Effect.fn("AlchemyCheck.pinState")(function* (
 /**
  * The check of a pin: each problem said on standard error and the run failed, or the sentence that says it agrees.
  *
- * @example yield* alchemyCheck(pin) // "  19 files of commit 449ba5c match sources.json; …"
+ * @category programs
  */
 export const alchemyCheck = Effect.fn("AlchemyCheck.alchemyCheck")(function* (
   pin: Pin

@@ -15,6 +15,10 @@ import { $I } from "./internal/identity.ts"
 import { storedTag } from "./internal/storedTag.ts"
 
 /**
+ * A SHA-256 digest as 64 lower-case hex digits
+ *
+ * **Details**
+ *
  * A SHA-256 digest as 64 lower-case hex digits: the name of a segment's bytes, and the fingerprint of an erased
  * secret.
  *
@@ -25,10 +29,19 @@ export const Sha256 = S.String.check(
 ).pipe(S.brand("Sha256"), $I.annotate("Sha256", { description: "A SHA-256 digest as 64 lower-case hex digits" }))
 export type Sha256 = typeof Sha256.Type
 export declare namespace Sha256 {
+  /**
+   * The encoded form accepted by the `Sha256` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A coding-agent harness whose own files the record holds
+ *
+ * **Details**
+ *
  * The coding-agent harnesses whose own files the record can hold. Only Claude Code is read at first; the others are
  * named so a source of theirs can be declared before its reader exists.
  *
@@ -46,10 +59,19 @@ export const Harness = LiteralKit([
 ]).pipe($I.annotate("Harness", { description: "A coding-agent harness whose own files the record holds" }))
 export type Harness = typeof Harness.Type
 export declare namespace Harness {
+  /**
+   * The encoded form accepted by the `Harness` schema.
+   *
+   * @category models
+   */
   export type Encoded = Harness
 }
 
-/** The names printed in notices and used in their storage keys. */
+/**
+ * The names printed in notices and used in their storage keys.
+ *
+ * @category constants
+ */
 export const harnessNames = {
   ClaudeCode: "claude-code",
   Codex: "codex",
@@ -82,16 +104,29 @@ const EarlierHarness = S.Literals(earlierHarnessWords).transform([
   "Antigravity",
   "OpenCode"
 ])
-/** A harness name from a current or earlier record. */
+/**
+ * A harness name from a current or earlier record.
+ *
+ * @category models
+ */
 export const StoredHarness = S.Union([Harness, EarlierHarness]).pipe(
   $I.annotate("StoredHarness", { description: "A harness name from a current or earlier record." })
 )
 export type StoredHarness = typeof StoredHarness.Type
 export declare namespace StoredHarness {
+  /**
+   * The encoded form accepted by the `StoredHarness` schema.
+   *
+   * @category models
+   */
   export type Encoded = Harness | (typeof earlierHarnessWords)[number]
 }
 
 /**
+ * A repository as owner/name
+ *
+ * **Details**
+ *
  * A repository as `owner/name` on its forge, the field that scopes every record: a machine sends only the sessions
  * of the repositories it enrolled.
  *
@@ -102,10 +137,19 @@ export const RepositoryName = S.String.check(
 ).pipe(S.brand("RepositoryName"), $I.annotate("RepositoryName", { description: "A repository as owner/name" }))
 export type RepositoryName = typeof RepositoryName.Type
 export declare namespace RepositoryName {
+  /**
+   * The encoded form accepted by the `RepositoryName` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A person, as their GitHub login
+ *
+ * **Details**
+ *
  * A person, as their GitHub login: bound to the ingest token the Worker issued, and stamped by the Worker.
  *
  * @category models
@@ -115,10 +159,19 @@ export const GitHubLogin = S.String.check(
 ).pipe(S.brand("GitHubLogin"), $I.annotate("GitHubLogin", { description: "A person, as their GitHub login" }))
 export type GitHubLogin = typeof GitHubLogin.Type
 export declare namespace GitHubLogin {
+  /**
+   * The encoded form accepted by the `GitHubLogin` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A machine, as it enrolled
+ *
+ * **Details**
+ *
  * A machine, as the name it enrolled under.
  *
  * @category models
@@ -128,6 +181,11 @@ export const MachineName = S.String.check(
 ).pipe(S.brand("MachineName"), $I.annotate("MachineName", { description: "A machine, as it enrolled" }))
 export type MachineName = typeof MachineName.Type
 export declare namespace MachineName {
+  /**
+   * The encoded form accepted by the `MachineName` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -136,6 +194,10 @@ const SettingKind = LiteralKit(["Known", "Unknown"]).pipe(
 )
 
 /**
+ * A setting the harness did not record
+ *
+ * **Details**
+ *
  * A setting the harness did not record. It is never filled with a default.
  *
  * @category models
@@ -146,14 +208,22 @@ export class UnknownSetting extends S.Opaque<UnknownSetting, { readonly brand: u
   )
 ) {}
 
-/** `UnknownSetting` on the wire. */
 export declare namespace UnknownSetting {
+  /**
+   * `UnknownSetting` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Unknown" | "unknown"
   }
 }
 
 /**
+ * A text setting the harness recorded
+ *
+ * **Details**
+ *
  * A text setting the harness recorded, as it recorded it: a model name, an effort, a version, a route.
  *
  * @category models
@@ -165,8 +235,12 @@ export class KnownText extends S.Opaque<KnownText, { readonly brand: unique symb
   }).pipe($I.annotate("KnownText", { description: "A text setting the harness recorded" }))
 ) {}
 
-/** `KnownText` on the wire. */
 export declare namespace KnownText {
+  /**
+   * `KnownText` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Known" | "known"
     readonly value: string
@@ -174,6 +248,10 @@ export declare namespace KnownText {
 }
 
 /**
+ * A text setting, recorded or unknown
+ *
+ * **Details**
+ *
  * A text setting, recorded or unknown. Decoding refuses a missing one: "Unknown" is written, never assumed.
  *
  * @category models
@@ -184,10 +262,19 @@ export const TextSetting = SettingKind.mapMembers(() => Tuple.make(KnownText, Un
 )
 export type TextSetting = typeof TextSetting.Type
 export declare namespace TextSetting {
+  /**
+   * The encoded form accepted by the `TextSetting` schema.
+   *
+   * @category models
+   */
   export type Encoded = KnownText.Encoded | UnknownSetting.Encoded
 }
 
 /**
+ * An on-or-off setting the harness recorded
+ *
+ * **Details**
+ *
  * An on-or-off setting the harness recorded: ultracode, fast mode.
  *
  * @category models
@@ -199,8 +286,12 @@ export class KnownFlag extends S.Opaque<KnownFlag, { readonly brand: unique symb
   }).pipe($I.annotate("KnownFlag", { description: "An on-or-off setting the harness recorded" }))
 ) {}
 
-/** `KnownFlag` on the wire. */
 export declare namespace KnownFlag {
+  /**
+   * `KnownFlag` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Known" | "known"
     readonly value: boolean
@@ -208,6 +299,10 @@ export declare namespace KnownFlag {
 }
 
 /**
+ * An on-or-off setting, recorded or unknown
+ *
+ * **Details**
+ *
  * An on-or-off setting, recorded or unknown. An unrecorded flag is unknown, never off.
  *
  * @category models
@@ -218,10 +313,19 @@ export const FlagSetting = SettingKind.mapMembers(() => Tuple.make(KnownFlag, Un
 )
 export type FlagSetting = typeof FlagSetting.Type
 export declare namespace FlagSetting {
+  /**
+   * The encoded form accepted by the `FlagSetting` schema.
+   *
+   * @category models
+   */
   export type Encoded = KnownFlag.Encoded | UnknownSetting.Encoded
 }
 
 /**
+ * The person, machine and account behind a record
+ *
+ * **Details**
+ *
  * Who wrote a record: the person (stamped by the Worker from the token), the machine and the harness account. An
  * account the harness did not record is unknown.
  *
@@ -235,8 +339,12 @@ export class Writer extends S.Opaque<Writer, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Writer", { description: "The person, machine and account behind a record" }))
 ) {}
 
-/** `Writer` on the wire. */
 export declare namespace Writer {
+  /**
+   * `Writer` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly person: string
     readonly machine: string

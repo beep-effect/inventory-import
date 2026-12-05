@@ -11,14 +11,17 @@ import { $I } from "../../internal/identity.ts"
 /**
  * The server revision associated with each row of a review draft
  *
+ * **Details**
+ *
+ * The decoded row map.
+ * The row map on the wire.
+ *
  * @category models
  */
 export const RevisionByRow = S.Record(S.String, S.Int).pipe(
   $I.annotate("RevisionByRow", { description: "The server revision associated with each row of a review draft" })
 )
-/** The decoded row map. */
 export type RevisionByRow = typeof RevisionByRow.Type
-/** The row map on the wire. */
 export declare namespace RevisionByRow {
   /**
    * Server revisions indexed by row key as carried with a draft update.

@@ -1,5 +1,0 @@
-{
-  "packages/access/domain/src/AccessState.memory.ts": 8,
-  "packages/access/domain/src/People/PeopleStore.port.ts": 2,
-  "packages/access/domain/src/Session/SignUp.rules.ts": 2
-}

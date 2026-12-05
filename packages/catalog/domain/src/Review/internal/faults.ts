@@ -36,11 +36,6 @@ import type { ProblemKindId } from "../values/ProblemKindId.value.ts"
 import type { Context } from "./context.ts"
 import { preferredOf } from "./context.ts"
 
-/**
- * The possible ways to settle a field that needs attention.
- *
- * @category models
- */
 export type Wrong = Data.TaggedEnum<{
   readonly Replace: { readonly kind: ProblemKindId; readonly reason: RowReason; readonly ask: string }
   readonly Pick: {

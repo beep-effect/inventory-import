@@ -15,14 +15,26 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 import { ProfilePackage } from "./CheckProfile.schema.ts"
 
-/** The workspace facts the planner needs: a workspace as the profile reads it, without its folder. */
+/**
+ * A workspace's check tasks and dependency edges
+ *
+ * **Details**
+ *
+ * The workspace facts the planner needs: a workspace as the profile reads it, without its folder.
+ *
+ * @category models
+ */
 export class CheckPackage extends S.Opaque<CheckPackage, { readonly brand: unique symbol }>()(
   ProfilePackage.mapFields(Struct.pick(["name", "scripts", "dependencies"])).pipe(
     $I.annotate("CheckPackage", { description: "A workspace's check tasks and dependency edges" })
   )
 ) {}
-/** `CheckPackage` on the wire. */
 export declare namespace CheckPackage {
+  /**
+   * `CheckPackage` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly scripts: ReadonlyArray<string>
@@ -30,7 +42,15 @@ export declare namespace CheckPackage {
   }
 }
 
-/** Selection and manifest facts, independent of git and turbo. */
+/**
+ * Everything needed to plan a changed check
+ *
+ * **Details**
+ *
+ * Selection and manifest facts, independent of git and turbo.
+ *
+ * @category models
+ */
 export class ChangedCheckInput extends S.Opaque<ChangedCheckInput, { readonly brand: unique symbol }>()(
   S.Struct({
     base: S.NonEmptyString.pipe(S.annotateKey({ description: "The merge base with origin/main" })),
@@ -40,8 +60,12 @@ export class ChangedCheckInput extends S.Opaque<ChangedCheckInput, { readonly br
     globalChange: S.Boolean.pipe(S.annotateKey({ description: "A shared root configuration or lockfile changed" }))
   }).pipe($I.annotate("ChangedCheckInput", { description: "Everything needed to plan a changed check" }))
 ) {}
-/** `ChangedCheckInput` on the wire. */
 export declare namespace ChangedCheckInput {
+  /**
+   * `ChangedCheckInput` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly base: string
     readonly changedPackages: ReadonlyArray<string>
@@ -51,15 +75,27 @@ export declare namespace ChangedCheckInput {
   }
 }
 
-/** One turbo invocation, with a sentence saying which tests it runs. */
+/**
+ * The turbo command and its stated scope
+ *
+ * **Details**
+ *
+ * One turbo invocation, with a sentence saying which tests it runs.
+ *
+ * @category models
+ */
 export class ChangedCheckPlan extends S.Opaque<ChangedCheckPlan, { readonly brand: unique symbol }>()(
   S.Struct({
     words: S.Array(S.String).pipe(S.annotateKey({ description: "Executable and arguments for the shared runner" })),
     sentence: S.String.pipe(S.annotateKey({ description: "The scope printed before turbo starts" }))
   }).pipe($I.annotate("ChangedCheckPlan", { description: "The turbo command and its stated scope" }))
 ) {}
-/** `ChangedCheckPlan` on the wire. */
 export declare namespace ChangedCheckPlan {
+  /**
+   * `ChangedCheckPlan` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly words: ReadonlyArray<string>
     readonly sentence: string
@@ -70,7 +106,11 @@ export declare namespace ChangedCheckPlan {
 const ChangedScope = LiteralKit(["Global", "None", "Some"])
 type ChangedScope = typeof ChangedScope.Type
 
-/** Plans one invocation; root laws always run whole because most read the whole tree and take seconds. */
+/**
+ * Plans one invocation; root laws always run whole because most read the whole tree and take seconds.
+ *
+ * @category constructors
+ */
 export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => {
   const changed = A.filter(input.packages, (pkg) => input.globalChange || A.contains(input.changedPackages, pkg.name))
   let affected = A.map(changed, (pkg) => pkg.name)
@@ -117,7 +157,15 @@ export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => 
   })
 }
 
-/** The package list turbo prints with `ls --output=json`; unrelated metadata is ignored. */
+/**
+ * The selected package names from turbo ls
+ *
+ * **Details**
+ *
+ * The package list turbo prints with `ls --output=json`; unrelated metadata is ignored.
+ *
+ * @category models
+ */
 export class TurboPackages extends S.Opaque<TurboPackages, { readonly brand: unique symbol }>()(
   S.Struct({
     packages: S.Struct({
@@ -127,8 +175,12 @@ export class TurboPackages extends S.Opaque<TurboPackages, { readonly brand: uni
     }).pipe(S.annotateKey({ description: "Turbo's selected package list" }))
   }).pipe($I.annotate("TurboPackages", { description: "The selected package names from turbo ls" }))
 ) {}
-/** `TurboPackages` on the wire. */
 export declare namespace TurboPackages {
+  /**
+   * `TurboPackages` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly packages: { readonly items: ReadonlyArray<{ readonly name: string }> }
   }
@@ -137,6 +189,8 @@ export declare namespace TurboPackages {
 /**
  * Bun removes `run`'s separator; restore it for this forwarding command while retaining its own help. A leading
  * `--base <commit>` is the command's own flag and stays before the separator.
+ *
+ * @category combinators
  */
 export const changedCheckArguments = (args: ReadonlyArray<string>): ReadonlyArray<string> => {
   if (A.join(A.take(args, 2), " ") !== "check changed" || args.length < 3) return args

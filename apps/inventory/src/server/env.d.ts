@@ -11,6 +11,10 @@ interface Env {
   readonly AUTH_DATABASE?: Hyperdrive
   /** Bearer credential for the synthetic organization’s directory. */
   readonly AUTH_SCIM_TOKEN?: string
+  /** Public managed widget key for the trial website. */
+  readonly AUTH_TURNSTILE_SITE_KEY?: string
+  /** Private Siteverify credential for the trial website. */
+  readonly AUTH_TURNSTILE_SECRET?: string
   /** Set only on the password-only access trial. */
   readonly AUTH_TRIAL_ACCESS_ONLY?: string
   /** Mail restricted to the integration stage's controlled recipient. */

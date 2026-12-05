@@ -11,7 +11,7 @@ import * as Metric from "effect/Metric"
 /**
  * The size of each piece of an upload, in characters of the JSON the store keeps (a byte each for plain text).
  *
- * @category metrics
+ * @category constants
  */
 export const uploadPieceChars = Metric.histogram("upload_piece_chars", {
   description: "Size of each piece of an upload, in characters of its stored JSON",
@@ -21,7 +21,7 @@ export const uploadPieceChars = Metric.histogram("upload_piece_chars", {
 /**
  * How long storing a piece of an upload took, in milliseconds.
  *
- * @category metrics
+ * @category constants
  */
 export const uploadPieceDuration = Metric.histogram("upload_piece_duration_ms", {
   description: "Time to store one piece of an upload, in milliseconds",

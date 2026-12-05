@@ -27,7 +27,10 @@ const relationLabel = (kind: RelationKind): string =>
     Datatype: () => "Datatype"
   })
 
-/** The term’s published fields and links to each related term. */
+/** The term’s published fields and links to each related term.
+ *
+ * @category converting
+ */
 export const detailsView = <Msg>(options: {
   readonly h: Html.H<Msg>
   readonly term: Term

@@ -58,7 +58,7 @@ const opensTable = ({ lines, at }: { readonly lines: ReadonlyArray<string>; read
 /**
  * The heading row of each table of a plan, in the order they are found.
  *
- * @category rules
+ * @category getters
  */
 export const headingsOf = (text: string): ReadonlyArray<string> => {
   const lines = Str.split("\n")(text)
@@ -69,7 +69,7 @@ export const headingsOf = (text: string): ReadonlyArray<string> => {
  * The headings a merge can cut on: each heading row this side has once that the other two sides have once too. A
  * table only one side has, or a heading repeated, stays in the prose and is merged as text.
  *
- * @category rules
+ * @category getters
  */
 export const commonHeadings = ({ base, ours, theirs }: Sides<string>): ReadonlyArray<string> => {
   const once = (text: string) => (heading: string) =>
@@ -82,7 +82,7 @@ export const commonHeadings = ({ base, ours, theirs }: Sides<string>): ReadonlyA
  * its rows become one marker line, numbered by the heading's place in `headings`; the rows of each are returned in
  * that order. Every other table stays in the text.
  *
- * @category rules
+ * @category getters
  */
 export const cutPlan = ({ text, headings }: { readonly text: string; readonly headings: ReadonlyArray<string> }) => {
   const lines = Str.split("\n")(text)
@@ -123,7 +123,11 @@ export const cutPlan = ({ text, headings }: { readonly text: string; readonly he
   return step({ at: 0, kept: A.empty(), found: A.empty() })
 }
 
-/** Whether no two rows of a table share a first cell, so each row is known by it. */
+/**
+ * Whether no two rows of a table share a first cell, so each row is known by it.
+ *
+ * @category predicates
+ */
 export const keyedOnce = (rows: ReadonlyArray<string>): boolean =>
   A.length(A.dedupe(A.map(rows, keyOf))) === A.length(rows)
 
@@ -209,7 +213,7 @@ const orderOf = ({ ours, theirs }: { readonly ours: ReadonlyArray<string>; reado
  * sides' new rows at the table's end are both kept in the plan's order of steps, and a row both sides changed
  * differently, cell by cell, is left between git's markers.
  *
- * @category rules
+ * @category getters
  */
 export const mergeRows = ({ base, ours, theirs }: Sides<ReadonlyArray<string>>): MergedRows => {
   const keys = orderOf({
@@ -240,7 +244,7 @@ export const mergeRows = ({ base, ours, theirs }: Sides<ReadonlyArray<string>>):
  * The merged skeleton with each marker replaced by its table's merged rows, or nothing when a marker is not there
  * exactly once (git left it inside a conflict of the prose).
  *
- * @category rules
+ * @category combinators
  */
 export const putBack = ({
   skeleton,

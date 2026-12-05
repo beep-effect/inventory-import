@@ -6,10 +6,19 @@
 
 import * as S from "effect/Schema"
 
-import { $I } from "../../internal/identity.ts"
-import { DocSource, DocTwin } from "../Docs/DocModel.schema.ts"
+import { DocSource, DocTwin } from "@beep/doc-model/DocModel.schema"
 
-/** A finding names its file, its character offset and the repair its reader can make. */
+import { $I } from "../../internal/identity.ts"
+
+/**
+ * A documentation law finding in its source file
+ *
+ * **Details**
+ *
+ * A finding names its file, its character offset and the repair its reader can make.
+ *
+ * @category models
+ */
 export class DocPlace extends S.Opaque<DocPlace, { readonly brand: unique symbol }>()(
   S.Struct({
     file: S.String.pipe(S.annotateKey({ description: "The source file from the workspace root" })),
@@ -20,7 +29,11 @@ export class DocPlace extends S.Opaque<DocPlace, { readonly brand: unique symbol
 ) {}
 
 export declare namespace DocPlace {
-  /** The file, offset, repair and ledger key as written. */
+  /**
+   * The file, offset, repair and ledger key as written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly offset: number
@@ -30,6 +43,10 @@ export declare namespace DocPlace {
 }
 
 /**
+ * Cached documentation law findings for one package
+ *
+ * **Details**
+ *
  * Cached findings for one package, with every file the law read.
  *
  * @category models
@@ -41,15 +58,27 @@ export class DocPackageFindings extends S.Opaque<DocPackageFindings, { readonly 
   }).pipe($I.annotate("DocPackageFindings", { description: "Cached documentation law findings for one package" }))
 ) {}
 
-/** The files and findings written to the cache. */
 export declare namespace DocPackageFindings {
+  /**
+   * The files and findings written to the cache.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly files: ReadonlyArray<string>
     readonly places: ReadonlyArray<DocPlace.Encoded>
   }
 }
 
-/** Identifies a documentation record when resolving a link across package boundaries. */
+/**
+ * The records a package provides as link targets
+ *
+ * **Details**
+ *
+ * Identifies a documentation record when resolving a link across package boundaries.
+ *
+ * @category models
+ */
 export const DocLinkTargets = S.Array(
   S.Struct({
     id: S.NonEmptyString.pipe(S.annotateKey({ description: "The identity of the record" })),
@@ -68,7 +97,11 @@ export const DocLinkTargets = S.Array(
 
 export type DocLinkTargets = typeof DocLinkTargets.Type
 export declare namespace DocLinkTargets {
-  /** The identities and source ranges written to the package index. */
+  /**
+   * The identities and source ranges written to the package index.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<{
     readonly id: string
     readonly moduleName: string
