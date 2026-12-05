@@ -199,6 +199,14 @@ const signInBody = Effect.fn("Map.decodeSignInHttpBody")(function* (input: {
 })
 
 const redirect = (status: number) => status >= 300 && status < 400 && status !== 304
+const loopback = (url: URL) => A.contains(["localhost", "127.0.0.1", "[::1]"], url.hostname)
+const plainTransport = (url: URL) =>
+  Str.isEmpty(url.username) &&
+  Str.isEmpty(url.password) &&
+  (url.protocol === "https:" || (url.protocol === "http:" && loopback(url)))
+const signInDestination = ({ target, to }: { readonly target: Target; readonly to: URL }) =>
+  A.contains(target.hosts, to.host) || A.contains(target.capture.session?.signInHosts ?? [], to.host)
+
 // While the person signs in, a redirect may move the browser to a sign-in host or one of the target's hosts.
 const signInRedirect = ({
   target,
@@ -211,14 +219,7 @@ const signInRedirect = ({
 }): boolean => {
   const location = response.headers()["location"]
   const to = location === undefined ? null : URL.parse(location, from)
-  return (
-    to !== null &&
-    Str.isEmpty(to.username) &&
-    Str.isEmpty(to.password) &&
-    (to.protocol === "https:" ||
-      (to.protocol === "http:" && A.contains(["localhost", "127.0.0.1", "[::1]"], to.hostname))) &&
-    (A.contains(target.hosts, to.host) || A.contains(target.capture.session?.signInHosts ?? [], to.host))
-  )
+  return to !== null && plainTransport(to) && signInDestination({ target, to })
 }
 
 const streaming = (headers: Record<string, string>) =>
