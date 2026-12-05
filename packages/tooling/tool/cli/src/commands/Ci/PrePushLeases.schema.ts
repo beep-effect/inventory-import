@@ -532,7 +532,7 @@ export declare namespace LeaseHome {
 }
 
 /**
- * The lease one run of the hook holds: its folder of checkouts, baseline and TMPDIR, and its base ref.
+ * The lease one run of the hook holds: its folder of checkouts, baseline and temporary folder, and its base ref.
  *
  * @category models
  */
@@ -541,13 +541,13 @@ export class HeldLease extends S.Opaque<HeldLease, { readonly brand: unique symb
     name: S.String.pipe(S.annotateKey({ description: "The lease's name; a nolease- name where /proc is not read" })),
     folder: S.String.pipe(S.annotateKey({ description: "<home>/<name>, holding the run's checkouts" })),
     ref: S.String.pipe(S.annotateKey({ description: "refs/beep/pre-push/<name>, pinning the fetched main" })),
-    tmp: S.String.pipe(S.annotateKey({ description: "<folder>/tmp, the TMPDIR of the run's steps" })),
+    tmp: S.String.pipe(S.annotateKey({ description: "<folder>/tmp, a temporary folder no step is given yet" })),
     baseline: S.String.pipe(S.annotateKey({ description: "<folder>/baseline, the untouched main of a draft push" })),
     fileSystem: S.Option(S.String).pipe(S.annotateKey({ description: "The file system's type, when it was read" }))
   }).pipe(
     $I.annotate("HeldLease", {
       description:
-        "The lease one run of the hook holds: its folder of checkouts, baseline and TMPDIR, and its base ref."
+        "The lease one run of the hook holds: its folder of checkouts, baseline and temporary folder, and its base ref."
     })
   )
 ) {}

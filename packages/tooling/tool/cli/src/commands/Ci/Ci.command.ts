@@ -219,7 +219,7 @@ const ciPrePushCommand = Command.make(
   Command.provide(leasesLive),
   Command.withShortDescription("Check Git's feature-branch updates from pre-push stdin against freshly fetched main"),
   Command.withDescription(
-    "Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main, in clones in one lease folder on disk (`~/.cache/beep/pre-push/<repository>/<lease>`, never on a tmpfs), whose `tmp` is its steps' TMPDIR. It first removes the leases whose process is gone, and its own lease is removed when it ends. Its turbo steps read the workstation's shared cache (`TURBO_CACHE_DIR`) and write nothing to it; each step and the receipt say how many tasks were replayed."
+    "Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main, in clones in one lease folder on disk (`~/.cache/beep/pre-push/<repository>/<lease>`, never on a tmpfs). Its install and steps keep the host's TMPDIR. It first removes the leases whose process is gone, and its own lease is removed when it ends."
   ),
   example({ words: "origin <push-url>", does: "Reads Git's pre-push records and checks the named branch updates" })
 )
