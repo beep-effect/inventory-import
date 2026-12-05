@@ -10,24 +10,27 @@
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { RewriteDraft, SpanEdit } from "../../Fix/Fix.schema.ts"
-import type { Edge, ImportUse, WantedImport } from "./fixReads.ts"
-import { declaredIn, edgesIn, importOf, plainArrow } from "./fixReads.ts"
+import type { ImportUse, Span, WantedImport } from "./fixReads.ts"
+import {
+  commentSpans,
+  declaredIn,
+  importOf,
+  plainArrow,
+  quiet,
+  readsOf,
+  uncommented,
+  withLineBreak,
+  within
+} from "./fixReads.ts"
 import type { ListedSource } from "./listed.ts"
 import type { IdentityMatch } from "./loopLawsCode.ts"
 import { identityMatchOf } from "./loopLawsCode.ts"
 import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, nodesIn, syntaxNodeTypes } from "./tryCode.ts"
-
-/** A span of the text: from its start to the offset after its last character. */
-interface Span {
-  readonly start: number
-  readonly end: number
-}
 
 /** What the fix reads of one file: its text, its comments' spans, its tree and every name it declares. */
 interface Facts {
@@ -56,54 +59,6 @@ const optionImport: WantedImport = { name: "O", source: "effect/Option", kind: "
 
 /** The `identity` an `onSome` may be: Effect's own, imported by that name. */
 const identityImport: WantedImport = { name: "identity", source: "effect/Function", kind: "ImportSpecifier" }
-
-/** Whether an offset lies in a span. */
-const within =
-  (span: Span) =>
-  (offset: number): boolean =>
-    span.start <= offset && offset < span.end
-
-/** The span of a comment the parser gave, when it has one. */
-const spanOf = (comment: unknown): O.Option<Span> =>
-  P.isObject(comment) && P.isNumber(comment["start"]) && P.isNumber(comment["end"])
-    ? O.some({ start: comment["start"], end: comment["end"] })
-    : O.none()
-
-/** Whether an identifier is the name of a member read off an object (`x.identity`), not a name in scope. */
-const memberName = (edge: Edge): boolean =>
-  edge.key === "property" && edge.parent.type === "MemberExpression" && edge.parent["computed"] !== true
-
-/** Whether an identifier is a key written out (`{ identity: 1 }`, a class member), not a name in scope. */
-const writtenKey = (edge: Edge): boolean =>
-  edge.key === "key" && edge.parent["computed"] !== true && edge.parent["shorthand"] !== true
-
-/** Whether an identifier is the last part of a qualified type name (`F.identity` in a type). */
-const qualifiedRight = (edge: Edge): boolean => edge.key === "right" && edge.parent.type === "TSQualifiedName"
-
-/** Whether an identifier that may read a name in scope does not: one of the three positions above. */
-const namesNoScope = (edge: Edge): boolean => memberName(edge) || writtenKey(edge) || qualifiedRight(edge)
-
-/** Whether a JSX name is the object of a member name (`<F.Box />`), which reads that object. */
-const jsxObject = (edge: Edge): boolean => edge.key === "object" && edge.parent.type === "JSXMemberExpression"
-
-/** Whether a JSX name is an element's own name (`<Box />`, `</Box>`), which may read a name in scope. */
-const jsxElementName = (edge: Edge): boolean =>
-  edge.key === "name" && (edge.parent.type === "JSXOpeningElement" || edge.parent.type === "JSXClosingElement")
-
-/** Whether a node may read a name in scope: an identifier outside the three positions above, or a JSX name that reads. */
-const scopeRead = (edge: Edge): boolean =>
-  edge.node.type === syntaxNodeTypes.Identifier
-    ? !namesNoScope(edge)
-    : edge.node.type === "JSXIdentifier" && (jsxObject(edge) || jsxElementName(edge))
-
-/** Every identifier of the file, JSX names included, that may read `name`, in the order of the source. */
-const readsOf =
-  (program: Node) =>
-  (name: string): ReadonlyArray<Node> =>
-    A.map(
-      A.filter(edgesIn(program), (edge) => nameOf(edge.node) === name && scopeRead(edge)),
-      (edge) => edge.node
-    )
 
 /** The import an `onSome` member (`F.identity`) reads: `F`, imported whole from `effect/Function`. */
 const ownerImport =
@@ -154,12 +109,6 @@ const onNoneOf = (handlers: Node): O.Option<Node> => {
     : O.none()
 }
 
-/** Whether no comment of the file starts in `span` outside `kept`: a comment there would be lost. */
-const quiet =
-  (comments: ReadonlyArray<Span>) =>
-  (at: { readonly span: Span; readonly kept: Span }): boolean =>
-    !A.some(comments, (comment) => within(at.span)(comment.start) && !within(at.kept)(comment.start))
-
 /** The place a match is, when the fix may rewrite it: a plain call, two plain handlers, no comment lost. */
 const placeOf =
   (facts: Facts) =>
@@ -208,19 +157,6 @@ const alone =
       edits: placeEdits(source)(place)
     })
 
-/** The line breaks a declaration may end with, the longer first. */
-const lineBreaks: ReadonlyArray<string> = ["\r\n", "\n"]
-
-/** The end of a declaration, with the line break after it (`\r\n` or `\n`) when one follows at once. */
-const withLineBreak =
-  (source: string) =>
-  (end: number): number =>
-    pipe(
-      A.findFirst(lineBreaks, (mark) => Str.slice(end, end + mark.length)(source) === mark),
-      O.map((mark) => end + mark.length),
-      O.getOrElse(() => end)
-    )
-
 /** The rest of the line a declaration ends on, from its end to the line break or the end of the text. */
 const restOfLine =
   (source: string) =>
@@ -242,12 +178,6 @@ const besideSpan = (used: ImportUse): O.Option<Span> => {
       })
   )
 }
-
-/** Whether no comment of the file starts in a span: one there would be lost with it. */
-const uncommented =
-  (comments: ReadonlyArray<Span>) =>
-  (span: Span): boolean =>
-    !A.some(comments, (comment) => within(span)(comment.start))
 
 /**
  * The span removing an import takes: the whole declaration, with its line break, when it is its one specifier, else
@@ -432,7 +362,7 @@ export const optionIdentityRewrites: {
   if (A.isReadonlyArrayEmpty(matches)) return A.empty()
   const facts: Facts = {
     source: read.source,
-    comments: A.getSomes(A.map(read.comments, spanOf)),
+    comments: commentSpans(read.comments),
     program,
     declared: declaredIn(program)
   }

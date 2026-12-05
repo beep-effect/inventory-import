@@ -7,7 +7,9 @@
  *
  * - `test-asserts:check`: a test narrows a `Result`, an `Exit` or an `Option` with an `effect/vitest` assert that
  *   names the expected value, never `assertTrue(Result.isSuccess(x))` and its kin, nor
- *   `expect(O.isSome(x)).toBe(true)`. Only test files are read.
+ *   `expect(O.isSome(x)).toBe(true)`. Only test files are read. Its safe fix (`testAssertsRewrites`) writes an `Option`
+ *   asserted `None` by hand as `assertNone(x)`, and `expect(G).toBe(true)` of a guard `assertTrue` does not narrow by
+ *   hand as `assertTrue(G)`, with the imports they change.
  * - `option-identity:check`: where the defaults law does not read (`defaultsReads`: packages/tooling,
  *   apps/inventory/cli), an `Option` with a fallback is `O.getOrElse(x, () => y)`, never `O.match` whose `onSome`
  *   gives its value back. Everywhere else the defaults law reads, and counts both as a fallback: an `O.match` identity
@@ -44,6 +46,7 @@ import {
   thunkedGenerators
 } from "./internal/loopLawsCode.ts"
 import { optionIdentityRewrites } from "./internal/optionIdentityFix.ts"
+import { testAssertsRewrites } from "./internal/testAssertsFix.ts"
 import type { Node } from "./internal/tryCode.ts"
 import { vendoredFolders } from "./internal/uiPackages.ts"
 
@@ -62,6 +65,9 @@ export const testAssertsSpec: ListedSpec = {
   leavesHashedKit: true,
   offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
     isTest(read.file) ? handNarrowings(program) : A.empty()
+  ),
+  fix: dual(2, (program: Node, read: ListedSource): ReadonlyArray<RewriteDraft> =>
+    isTest(read.file) ? testAssertsRewrites({ program, read }) : A.empty()
   ),
   exceptions: []
 }

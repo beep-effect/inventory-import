@@ -462,7 +462,11 @@ copied tests included, with no override.
   narrows a `Result`, an `Exit` or an `Option` with the assert of `@effect/vitest/utils` that names the expected
   value, never `assertTrue(Result.isSuccess(x))` (and `assertFalse`, of `isSuccess`, `isFailure`, `isSome` and
   `isNone`) nor `expect(O.isSome(x)).toBe(true)` (or `false`, for a guard of `Result`, `Exit`, `Option`, `Schema` or
-  `Predicate`) (`test-asserts:check`). An `O.match` whose `onSome` is `identity` or `(a) => a` is a fallback: the
+  `Predicate`) (`test-asserts:check`). Its safe fix (in `safeFixSpecs`) writes `expect(O.isNone(x)).toBe(true)`,
+  `assertTrue(O.isNone(x))` and `assertFalse(O.isSome(x))` as `assertNone(x)`, and `expect(G).toBe(true)` of a guard
+  `assertTrue` does not narrow by hand (`S.is(X)(v)`) as `assertTrue(G)`, adding the assert's import and removing one
+  left unread (`testAssertsRewrites`); every `Some`, `Result` and `Exit` shape, a `.toBe(false)` and an assert given a
+  message stay refused, for the reviewed sweep or a person. An `O.match` whose `onSome` is `identity` or `(a) => a` is a fallback: the
   defaults law counts it as one wherever it reads, beside `getOrElse` (Benjamin, 2026-12-01, "an O.match identity is a
   fallback"), and where it does not read (packages/tooling, `apps/inventory/cli`: `defaultsReads`) it is written
   `O.getOrElse` (`option-identity:check`); the kit's vendored components are not read by either (Benjamin, 2026-12-05,
@@ -470,8 +474,8 @@ copied tests included, with no override.
   alias that is a union of string literals; an alias inside a `declare namespace`, where a schema's encoded side is
   written out, is not read (`literal-aliases:check`). A test body that runs a generator is
   `Effect.fnUntraced(function* () { … })`, never an arrow that gives back `Effect.gen(…)` or
-  `Effect.scoped(Effect.gen(…))` (`test-bodies:check`). The first and the last read only tests (`isTest`). Two of the
-  four have a safe fix (`safeFixSpecs` in `Fix/SafeFixes.data.ts`), which rewrites only a place its law refuses and
+  `Effect.scoped(Effect.gen(…))` (`test-bodies:check`). The first and the last read only tests (`isTest`). Three of the
+  four have a safe fix (`safeFixSpecs` in `Fix/SafeFixes.data.ts`; the first's is said above), which rewrites only a place its law refuses and
   only where what the code does is kept, and leaves every other place refused: `option-identity`'s writes the
   `O.match` as `O.getOrElse` where `O` and the `identity` it names can only be Effect's (`optionIdentityRewrites`), and
   `test-bodies`'s writes the arrow as `Effect.fnUntraced(G)`, or `Effect.fnUntraced(G, Effect.scoped)`, where the

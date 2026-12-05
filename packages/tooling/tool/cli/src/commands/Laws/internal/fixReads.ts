@@ -1,7 +1,8 @@
 /**
  * What a safe fix reads of a file before it rewrites a place: every name the file declares, the one import that
- * declares a name, and an arrow written plainly. The one thing not to break: a name counts as the import's only when
- * the file declares it nowhere else, in any scope, so a rewrite never reads a binding that shadows the import.
+ * declares a name, every place that may read a name, the comments a span holds, and an arrow written plainly. The one
+ * thing not to break: a name counts as the import's only when the file declares it nowhere else, in any scope, so a
+ * rewrite never reads a binding that shadows the import.
  *
  * @packageDocumentation
  */
@@ -9,17 +10,15 @@
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, preorder, sourceOf, specifierName, syntaxNodeTypes } from "./tryCode.ts"
 
-/**
- * A node, the field of its parent it sits in, and that parent.
- *
- * @category models
- */
-export interface Edge {
+/** A node, the field of its parent it sits in, and that parent. */
+interface Edge {
   /** The node the field is on. */
   readonly parent: Node
   /** The field of `parent` that holds `node`. */
@@ -120,27 +119,8 @@ const edgesOf = (parent: Node): ReadonlyArray<Edge> =>
       : A.map(A.appendAll(nodes(value), O.toArray(O.liftPredicate(value, isNode))), (node) => ({ parent, key, node }))
   )
 
-/**
- * Every node under `program` with its parent and the field it sits in, in the order of the source.
- *
- * **Example** (Reading the field an identifier sits in)
- *
- * ```ts
- * import * as A from "effect/Array"
- * import * as O from "effect/Option"
- * import { edgesIn } from "./fixReads.ts"
- * import { parsedAs } from "./tryCode.ts"
- *
- * const program = O.getOrThrow(parsedAs({ file: "a.ts", source: "a.b" }).program)
- * A.map(
- *   A.filter(edgesIn(program), (edge) => edge.node.type === "Identifier"),
- *   (edge) => edge.key
- * ) // => ["object", "property"]
- * ```
- *
- * @category getters
- */
-export const edgesIn = (program: Node): ReadonlyArray<Edge> =>
+/** Every node under `program` with its parent and the field it sits in, in the order of the source. */
+const edgesIn = (program: Node): ReadonlyArray<Edge> =>
   A.fromIterable(preorder(edgesOf(program), (edge: Edge) => edgesOf(edge.node)))
 
 /**
@@ -164,6 +144,34 @@ export const edgesIn = (program: Node): ReadonlyArray<Edge> =>
  */
 export const declaredIn = (program: Node): ReadonlyArray<Node> =>
   A.flatMap(edgesIn(program), (edge) => A.flatMap(fieldNodes(declaringFields)(edge.node), declaredBy))
+
+/**
+ * The declarations at the top of the file that import values from one module, in the order of the source; an
+ * `import type` is not one.
+ *
+ * **Example** (Leaving a type import out)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { valueImportsFrom } from "./fixReads.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = 'import type { A } from "m"\nimport { b } from "m"\nimport { c } from "n"'
+ * const program = O.getOrThrow(parsedAs({ file: "a.ts", source }).program)
+ * A.map(valueImportsFrom(program)("m"), (declaration) => declaration.start) // => [27]
+ * ```
+ *
+ * @category getters
+ */
+export const valueImportsFrom =
+  (program: Node) =>
+  (source: string): ReadonlyArray<Node> =>
+    A.filter(
+      nodes(program["body"]),
+      (statement) =>
+        statement.type === "ImportDeclaration" && statement["importKind"] !== "type" && sourceOf(statement) === source
+    )
 
 /** Whether a declaration's kind is one `wanted` takes: a value import, or with `typesToo` an `import type` as well. */
 const kindTaken =
@@ -261,3 +269,182 @@ const bareParameters = (arrow: Node): boolean =>
  */
 export const plainArrow = (arrow: Node): boolean =>
   arrow["async"] !== true && !isNode(arrow["typeParameters"]) && !isNode(arrow["returnType"]) && bareParameters(arrow)
+
+/**
+ * A span of a file's text: from its start to the offset after its last character.
+ *
+ * @category models
+ */
+export interface Span {
+  /** Where it starts. */
+  readonly start: number
+  /** The offset after its last character. */
+  readonly end: number
+}
+
+/**
+ * Whether an offset lies in a span: at its start or after, and before its end.
+ *
+ * **Example** (Reading the end of a span as outside it)
+ *
+ * ```ts
+ * import { within } from "./fixReads.ts"
+ *
+ * within({ start: 2, end: 6 })(2) // => true
+ * within({ start: 2, end: 6 })(6) // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const within =
+  (span: Span) =>
+  (offset: number): boolean =>
+    span.start <= offset && offset < span.end
+
+/** The span of a comment the parser gave, when it has one. */
+const spanOf = (comment: unknown): O.Option<Span> =>
+  P.isObject(comment) && P.isNumber(comment["start"]) && P.isNumber(comment["end"])
+    ? O.some({ start: comment["start"], end: comment["end"] })
+    : O.none()
+
+/**
+ * The spans of the comments the parser gave for a file, each one that has a start and an end.
+ *
+ * **Example** (Reading the span of a line comment)
+ *
+ * ```ts
+ * import { commentSpans } from "./fixReads.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * commentSpans(parsedAs({ file: "a.ts", source: "a // b" }).comments) // => [{ start: 2, end: 6 }]
+ * ```
+ *
+ * @category getters
+ */
+export const commentSpans = (comments: ReadonlyArray<unknown>): ReadonlyArray<Span> =>
+  A.getSomes(A.map(comments, spanOf))
+
+/**
+ * Whether no comment starts in a span: a rewrite of the span would lose one there.
+ *
+ * **Example** (Finding a comment inside a span)
+ *
+ * ```ts
+ * import { uncommented } from "./fixReads.ts"
+ *
+ * uncommented([{ start: 2, end: 6 }])({ start: 0, end: 3 }) // => false
+ * uncommented([{ start: 2, end: 6 }])({ start: 3, end: 9 }) // => true
+ * ```
+ *
+ * @category predicates
+ */
+export const uncommented =
+  (comments: ReadonlyArray<Span>) =>
+  (span: Span): boolean =>
+    !A.some(comments, (comment) => within(span)(comment.start))
+
+/**
+ * Whether no comment starts in `at.span` outside `at.kept`: a rewrite that writes the span anew and copies `kept`
+ * whole would lose a comment there, and keeps one inside `kept`.
+ *
+ * **Example** (Keeping a comment inside the copied text)
+ *
+ * ```ts
+ * import { quiet } from "./fixReads.ts"
+ *
+ * quiet([{ start: 4, end: 8 }])({ span: { start: 0, end: 10 }, kept: { start: 3, end: 9 } }) // => true
+ * quiet([{ start: 1, end: 2 }])({ span: { start: 0, end: 10 }, kept: { start: 3, end: 9 } }) // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const quiet =
+  (comments: ReadonlyArray<Span>) =>
+  (at: { readonly span: Span; readonly kept: Span }): boolean =>
+    !A.some(comments, (comment) => within(at.span)(comment.start) && !within(at.kept)(comment.start))
+
+/** Whether an identifier is the name of a member read off an object (`x.identity`), not a name in scope. */
+const memberName = (edge: Edge): boolean =>
+  edge.key === "property" && edge.parent.type === "MemberExpression" && edge.parent["computed"] !== true
+
+/** Whether an identifier is a key written out (`{ identity: 1 }`, a class member), not a name in scope. */
+const writtenKey = (edge: Edge): boolean =>
+  edge.key === "key" && edge.parent["computed"] !== true && edge.parent["shorthand"] !== true
+
+/** Whether an identifier is the last part of a qualified type name (`F.identity` in a type). */
+const qualifiedRight = (edge: Edge): boolean => edge.key === "right" && edge.parent.type === "TSQualifiedName"
+
+/** Whether an identifier that may read a name in scope does not: one of the three positions above. */
+const namesNoScope = (edge: Edge): boolean => memberName(edge) || writtenKey(edge) || qualifiedRight(edge)
+
+/** Whether a JSX name is the object of a member name (`<F.Box />`), which reads that object. */
+const jsxObject = (edge: Edge): boolean => edge.key === "object" && edge.parent.type === "JSXMemberExpression"
+
+/** Whether a JSX name is an element's own name (`<Box />`, `</Box>`), which may read a name in scope. */
+const jsxElementName = (edge: Edge): boolean =>
+  edge.key === "name" && (edge.parent.type === "JSXOpeningElement" || edge.parent.type === "JSXClosingElement")
+
+/** Whether a node may name a name in scope: an identifier outside the three positions above, or a JSX name that reads. */
+const scopeRead = (edge: Edge): boolean =>
+  edge.node.type === syntaxNodeTypes.Identifier
+    ? !namesNoScope(edge)
+    : edge.node.type === "JSXIdentifier" && (jsxObject(edge) || jsxElementName(edge))
+
+/**
+ * Every identifier of the file, JSX names included, that may name `name` in scope, in the order of the source: each
+ * read of it, and its declarations. A member name (`x.a`), a key written out (`{ a: 1 }`) and the right of a
+ * qualified type name are not.
+ *
+ * **When to use**
+ *
+ * To tell whether a rewrite leaves an import unread: every one outside the import and outside the text the rewrite
+ * drops still reads it.
+ *
+ * **Example** (Leaving a member name and a written key out)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { readsOf } from "./fixReads.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const program = O.getOrThrow(parsedAs({ file: "a.ts", source: "const a = 1\nf(a, x.a, { a: 2 })" }).program)
+ * A.map(readsOf(program)("a"), (read) => read.start) // => [6, 14]
+ * ```
+ *
+ * @category getters
+ */
+export const readsOf =
+  (program: Node) =>
+  (name: string): ReadonlyArray<Node> =>
+    A.map(
+      A.filter(edgesIn(program), (edge) => nameOf(edge.node) === name && scopeRead(edge)),
+      (edge) => edge.node
+    )
+
+/** The line breaks a declaration may end with, the longer first. */
+const lineBreaks: ReadonlyArray<string> = ["\r\n", "\n"]
+
+/**
+ * An offset moved past the line break that follows it at once (`\r\n` or `\n`), or the offset itself: the end of a
+ * statement removed with its line.
+ *
+ * **Example** (Taking a Windows line break whole)
+ *
+ * ```ts
+ * import { withLineBreak } from "./fixReads.ts"
+ *
+ * withLineBreak("a;\r\nb")(2) // => 4
+ * withLineBreak("a;b")(2) // => 2
+ * ```
+ *
+ * @category getters
+ */
+export const withLineBreak =
+  (source: string) =>
+  (end: number): number =>
+    pipe(
+      A.findFirst(lineBreaks, (mark) => Str.slice(end, end + mark.length)(source) === mark),
+      O.map((mark) => end + mark.length),
+      O.getOrElse(() => end)
+    )

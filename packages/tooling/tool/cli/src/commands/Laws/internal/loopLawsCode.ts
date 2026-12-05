@@ -3,8 +3,10 @@
  * law candidates start as laws"). Each reads the syntax tree alone and gives the offset of each place that breaks its
  * rule: a test that narrows a `Result`, an `Exit` or an `Option` by hand; `O.match` with an identity `onSome`; a type
  * alias that is a union of string literals; and an arrow test body that returns `Effect.gen`. What each reads, and
- * what it leaves, is said beside it. The last has a safe fix (`testBodyRewrites`), and the one thing not to break is
- * that it rewrites only places the law refuses, each one only where `Effect.fnUntraced` runs the body as it ran.
+ * what it leaves, is said beside it. The first and second give the parts of a place (`handNarrowingOf`,
+ * `identityMatchOf`) that their fixes rewrite. The last has a safe fix (`testBodyRewrites`), and the one thing not to
+ * break is that it rewrites only places the law refuses, each one only where `Effect.fnUntraced` runs the body as it
+ * ran.
  *
  * @packageDocumentation
  */
@@ -73,11 +75,126 @@ const isGuardCall = (input: {
 /** Whether a node is the literal `true` or `false`. */
 const isBooleanLiteral = (node: Node): boolean => node.type === syntaxNodeTypes.Literal && P.isBoolean(node["value"])
 
+/** Whether a call is an `is…` guard of one of `expectedModules`, Schema's curried `S.is(X)(x)` among them. */
+const isExpectedGuard = (node: Node): boolean =>
+  isGuardCall({ node, modules: expectedModules, guarded: Str.startsWith("is") })
+
+/** Whether a call is a guard of `narrowedModules` that a test narrows by hand. */
+const isNarrowingGuard = (node: Node): boolean =>
+  isGuardCall({ node, modules: narrowedModules, guarded: (name) => A.contains(narrowingGuards, name) })
+
+/** Whether a callee is an identifier named one of `names`. */
+const calledAs =
+  (names: ReadonlyArray<string>) =>
+  (callee: Node): boolean =>
+    callee.type === syntaxNodeTypes.Identifier && A.contains(names, nameOf(callee))
+
+/**
+ * A place `handNarrowings` refuses, in the parts its fix reads.
+ *
+ * **Details**
+ *
+ * `call` is the whole call the law refuses: `assertTrue(G)` itself, or `expect(G).toBe(b)`. `assertCall` is the call
+ * of the assert the test names, `assertTrue(G)` or `expect(G)`, and `assert` its callee, an identifier. `guard` is
+ * `G`, its first argument out of any brackets. `expected` is the first argument of `.toBe(…)`, the literal `true` or
+ * `false`, and none for `assertTrue` and `assertFalse`. `byHand` says whether `G` is a guard of `Result`, `Exit` or
+ * `Option` that `assertTrue(G)` narrows by hand too: always for `assertTrue` and `assertFalse`.
+ *
+ * @category models
+ */
+export interface HandNarrowing {
+  /** The call the law refuses. */
+  readonly call: Node
+  /** The call of the assert the test names. */
+  readonly assertCall: Node
+  /** Its callee: `assertTrue`, `assertFalse` or `expect`. */
+  readonly assert: Node
+  /** The guard asserted, out of any brackets. */
+  readonly guard: Node
+  /** The boolean `.toBe(…)` is given, for `expect`. */
+  readonly expected: O.Option<Node>
+  /** Whether `assertTrue(G)` would be refused as well. */
+  readonly byHand: boolean
+}
+
+/** `assertTrue(G)` or `assertFalse(G)`, `G` a guard of `Result`, `Exit` or `Option`. */
+const assertedOf = (node: Node): O.Option<HandNarrowing> =>
+  O.flatMap(callOf(node), ({ args, callee }) =>
+    calledAs(["assertTrue", "assertFalse"])(callee)
+      ? O.map(O.filter(A.head(args), isNarrowingGuard), (guard): HandNarrowing => ({
+          call: node,
+          assertCall: node,
+          assert: callee,
+          guard,
+          expected: O.none(),
+          byHand: true
+        }))
+      : O.none()
+  )
+
+/** The parts of `expect(G)` when a node is that call and `G` an `is…` guard of `expectedModules`. */
+const expectCallOf = (assertCall: Node): O.Option<{ readonly assert: Node; readonly guard: Node }> =>
+  O.flatMap(callOf(assertCall), ({ args, callee }) =>
+    calledAs(["expect"])(callee)
+      ? O.map(O.filter(A.head(args), isExpectedGuard), (guard) => ({ assert: callee, guard }))
+      : O.none()
+  )
+
+/** `expect(G).toBe(b)`, `b` the literal `true` or `false` and `G` an `is…` guard of `expectedModules`. */
+const expectedOf = (node: Node): O.Option<HandNarrowing> =>
+  O.flatMap(callOf(node), ({ args, callee }) =>
+    pipe(
+      A.head(args),
+      O.filter(isBooleanLiteral),
+      O.filter(() => O.exists(memberNames(callee), ({ name }) => name === "toBe")),
+      O.flatMap((literal) =>
+        O.flatMap(O.map(child(callee, "object"), unwrapped), (assertCall) =>
+          O.map(expectCallOf(assertCall), ({ assert, guard }): HandNarrowing => ({
+            call: node,
+            assertCall,
+            assert,
+            guard,
+            expected: O.some(literal),
+            byHand: isNarrowingGuard(guard)
+          }))
+        )
+      )
+    )
+  )
+
+/**
+ * The parts of a place `handNarrowings` refuses, when a node is one: `assertTrue(G)` or `assertFalse(G)` of a guard of
+ * `Result`, `Exit` or `Option`, or `expect(G).toBe(true)` (or `false`) of an `is…` guard of `Result`, `Exit`,
+ * `Option`, `Schema` or `Predicate`.
+ *
+ * **When to use**
+ *
+ * Where a place is rewritten as well as found: the law's offsets and its fix read the same parts.
+ *
+ * **Example** (Reading the guard of an expect)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { handNarrowingOf } from "./loopLawsCode.ts"
+ * import { child, nameOf, nodes, parsedAs } from "./tryCode.ts"
+ *
+ * const source = "expect(O.isNone(x)).toBe(true)"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * const call = O.getOrThrow(child(nodes(program["body"])[0]!, "expression"))
+ * O.map(handNarrowingOf(call), (place) => nameOf(place.assert)) // => O.some("expect")
+ * ```
+ *
+ * @category getters
+ */
+export const handNarrowingOf = (node: Node): O.Option<HandNarrowing> =>
+  O.orElse(assertedOf(node), () => expectedOf(node))
+
 /**
  * The places of a test that narrows a `Result`, an `Exit` or an `Option` by hand, each as its offset:
  * `assertTrue(Result.isSuccess(x))` and `assertFalse(…)` of `isSuccess`, `isFailure`, `isSome` or `isNone`; and
  * `expect(Module.is…(x)).toBe(true)` (or `false`) for `Result`, `Exit`, `Option`, `Schema` and `Predicate`, Schema's
- * curried `S.is(X)(x)` among them. It reads the call only, not what the test does with the value after.
+ * curried `S.is(X)(x)` among them. It reads the call only, not what the test does with the value after
+ * (`handNarrowingOf`).
  *
  * **Example** (Locating an assertion on an Option guard)
  *
@@ -94,45 +211,7 @@ const isBooleanLiteral = (node: Node): boolean => node.type === syntaxNodeTypes.
  * @category getters
  */
 export const handNarrowings = (program: Node): ReadonlyArray<number> =>
-  A.map(
-    nodesIn({
-      program,
-      pick: (node): O.Option<true> =>
-        O.flatMap(callOf(node), ({ args, callee }) => {
-          const asserted =
-            callee.type === syntaxNodeTypes.Identifier &&
-            A.contains(["assertTrue", "assertFalse"], nameOf(callee)) &&
-            O.match(A.head(args), {
-              onNone: () => false,
-              onSome: (first) =>
-                isGuardCall({
-                  node: first,
-                  modules: narrowedModules,
-                  guarded: (name) => A.contains(narrowingGuards, name)
-                })
-            })
-          const expected =
-            O.match(memberNames(callee), { onNone: () => false, onSome: ({ name }) => name === "toBe" }) &&
-            A.match(args, { onEmpty: () => false, onNonEmpty: (all) => isBooleanLiteral(A.headNonEmpty(all)) }) &&
-            child(callee, "object").pipe(
-              O.flatMap((object) => callOf(unwrapped(object))),
-              O.match({
-                onNone: () => false,
-                onSome: (inner) =>
-                  inner.callee.type === syntaxNodeTypes.Identifier &&
-                  nameOf(inner.callee) === "expect" &&
-                  O.match(A.head(inner.args), {
-                    onNone: () => false,
-                    onSome: (first) =>
-                      isGuardCall({ node: first, modules: expectedModules, guarded: Str.startsWith("is") })
-                  })
-              })
-            )
-          return asserted || expected ? O.some(true) : O.none()
-        })
-    }),
-    ({ at }) => at
-  )
+  A.map(nodesIn({ program, pick: handNarrowingOf }), ({ at }) => at)
 
 /** Whether a function node gives back its one parameter unchanged: `(a) => a`, or `identity` itself. */
 const isIdentity = (node: Node): boolean => {

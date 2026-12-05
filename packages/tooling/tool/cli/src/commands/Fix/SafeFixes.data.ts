@@ -8,7 +8,7 @@
 import { hazardsSpec } from "../Laws/Comments.check.ts"
 import { reportingSpec } from "../Laws/Failures.check.ts"
 import { moduleHeadersSpec } from "../Laws/IdiomRules.check.ts"
-import { optionIdentitySpec, testBodiesSpec } from "../Laws/LoopLaws.check.ts"
+import { optionIdentitySpec, testAssertsSpec, testBodiesSpec } from "../Laws/LoopLaws.check.ts"
 import { propsTypesSpec } from "../Laws/PropsTypes.check.ts"
 import type { ListedSpec } from "../Laws/internal/listed.ts"
 
@@ -24,7 +24,8 @@ export const safeFixSpecs: ReadonlyArray<ListedSpec> = [
   hazardsSpec,
   moduleHeadersSpec,
   reportingSpec,
-  propsTypesSpec
+  propsTypesSpec,
+  testAssertsSpec
 ]
 
 /**
