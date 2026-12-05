@@ -19,9 +19,11 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type * as React from "react"
 
 import type { BodyLineKind } from "../table/RowWindow.ts"
+import { EditAccess, EditIntent } from "./EditKeys.ts"
+import { doubleClickIntent, editIntent, editKeyOf } from "./EditKeys.rules.ts"
 import type { GridCell, GridFocus, GridLine, GridOutline } from "./GridMove.ts"
-import { GridIntent, GridLine as Line, GridState } from "./GridMove.ts"
-import { gridIntent, gridKeyOf, pageLines, revealDelta, settle } from "./GridMove.rules.ts"
+import { GridAt, GridIntent, GridLine as Line, GridState } from "./GridMove.ts"
+import { pageLines, revealDelta, settle } from "./GridMove.rules.ts"
 import { getIsEditableTarget } from "./MenuKeys.rules.ts"
 
 /**
@@ -224,6 +226,21 @@ const sameFocus = (a: O.Option<GridFocus>, b: GridFocus): boolean =>
 const isLost = (): boolean => document.activeElement === null || document.activeElement === document.body
 
 /**
+ * What a table that edits gives its grid: who is looking (a viewer's keys are the grid's alone), and what is done with
+ * an Edit, an Explain or an Undo.
+ *
+ * @category models
+ */
+export interface GridEdit {
+  readonly access: EditAccess
+  readonly act: (intent: EditIntent) => void
+  /** Told the line focus moved to in the grid, or none when focus left it (an editor's own parts are still in it). */
+  readonly focusLine: (line: O.Option<string>) => void
+}
+
+const viewer = EditAccess.cases.Viewer.make({})
+
+/**
  * What the frame's scrolling region takes from the grid: its DOM ref (which settles the stop on each draw that adds or
  * removes rows or cells), and its key and focus listeners.
  *
@@ -232,11 +249,22 @@ const isLost = (): boolean => document.activeElement === null || document.active
 export interface GridRegionKit {
   /** The line key of the cell holding the tab stop: a long body keeps that line drawn wherever it scrolls. */
   readonly stopLine: Atom.Atom<O.Option<string>>
+  /** The cell focus is in, while it is in the grid or in a menu or an editor opened from it. */
+  readonly focused: Atom.Atom<O.Option<GridCell>>
   readonly ref: (region: HTMLDivElement | null) => (() => void) | undefined
-  /** The key listener; `body` is a long body's every line, which the window does not all draw. */
-  readonly onKeyDownCapture: (event: React.KeyboardEvent<HTMLDivElement>, body: O.Option<BodyLines>) => void
-  readonly onFocus: (event: React.FocusEvent<HTMLDivElement>) => void
-  readonly onBlur: (event: React.FocusEvent<HTMLDivElement>) => void
+  /**
+   * The key listener; `body` is a long body's every line, which the window does not all draw, and `edit` what a table
+   * that edits does with Enter, F2 and Ctrl+Z.
+   */
+  readonly onKeyDownCapture: (
+    event: React.KeyboardEvent<HTMLDivElement>,
+    body: O.Option<BodyLines>,
+    edit: O.Option<GridEdit>
+  ) => void
+  /** A double-click on a cell: what F2 does there, for a table that edits; nothing for one that reads. */
+  readonly onDoubleClick: (event: React.MouseEvent<HTMLDivElement>, body: O.Option<BodyLines>, edit: O.Option<GridEdit>) => void
+  readonly onFocus: (event: React.FocusEvent<HTMLDivElement>, edit: O.Option<GridEdit>) => void
+  readonly onBlur: (event: React.FocusEvent<HTMLDivElement>, edit: O.Option<GridEdit>) => void
 }
 
 /**
@@ -304,6 +332,11 @@ export const gridRegion: {
     stopLine: Atom.map(state, (now) => O.map(now.stop, (stop) => stop.cell.line)).pipe(
       Atom.withEquality(O.makeEquivalence(Str.Equivalence))
     ),
+    focused: Atom.map(state, (now) => (now.holding ? O.map(now.stop, (stop) => stop.cell) : O.none())).pipe(
+      Atom.withEquality(
+        O.makeEquivalence((a: GridCell, b: GridCell) => a.line === b.line && a.column === b.column)
+      )
+    ),
     ref: (region) => {
       if (region === null) return undefined
       settleIn(region)
@@ -311,65 +344,112 @@ export const gridRegion: {
       observer.observe(region, { childList: true, subtree: true })
       return () => observer.disconnect()
     },
-    onKeyDownCapture: (event, body) => {
+    onKeyDownCapture: (event, body, edit) => {
       const region = event.currentTarget
       const target = event.target
-      if (!(target instanceof HTMLElement) || !region.contains(target) || getIsEditableTarget(target)) return
+      if (!(target instanceof HTMLElement) || !region.contains(target)) return
       O.map(
-        O.all({ key: gridKeyOf(event), at: cellAt(region, target), outline: readOutline(region, body) }),
+        O.all({
+          key: editKeyOf(event, getIsEditableTarget(target)),
+          at: cellAt(region, target),
+          outline: readOutline(region, body)
+        }),
         ({ key, at, outline }) => {
           const handle = target.matches(handleSelector)
           const control = target.hasAttribute(gridMarks.target)
           if (!handle && !control && target !== at.element) return
           const focus = settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 }))
-          GridIntent.match(gridIntent(outline, { focus, control, handle }, key), {
-            Pass: () => undefined,
-            Stay: () => event.preventDefault(),
-            Focus: ({ cell }) => {
+          const access = O.match(edit, { onNone: () => viewer, onSome: (found) => found.access })
+          EditIntent.match(editIntent(outline, GridAt.make({ focus, control, handle }), key, access), {
+            Grid: ({ intent }) =>
+              GridIntent.match(intent, {
+                Pass: () => undefined,
+                Stay: () => event.preventDefault(),
+                Focus: ({ cell }) => {
+                  event.preventDefault()
+                  // The stop first, so focus on a group's button keeps the column the key came from.
+                  const next = settle(outline, O.some({ cell, line: 0, column: 0 }))
+                  update((now) => GridState.make({ ...now, stop: O.some(next) }))
+                  focusDrawn(region, cell)
+                },
+                Open: ({ line }) => {
+                  event.preventDefault()
+                  O.map(targetOf(region, { line, column: at.cell.column }), (button) => button.click())
+                },
+                Close: ({ line }) => {
+                  event.preventDefault()
+                  O.map(targetOf(region, { line, column: at.cell.column }), (button) => button.click())
+                }
+              }),
+            Edit: (intent) => {
               event.preventDefault()
-              // The stop first, so focus on a group's button keeps the column the key came from.
-              const next = settle(outline, O.some({ cell, line: 0, column: 0 }))
-              update((now) => GridState.make({ ...now, stop: O.some(next) }))
-              focusDrawn(region, cell)
+              O.map(edit, (found) => found.act(intent))
             },
-            Open: ({ line }) => {
+            Explain: (intent) => {
               event.preventDefault()
-              O.map(targetOf(region, { line, column: at.cell.column }), (button) => button.click())
+              O.map(edit, (found) => found.act(intent))
             },
-            Close: ({ line }) => {
+            Undo: (intent) => {
               event.preventDefault()
-              O.map(targetOf(region, { line, column: at.cell.column }), (button) => button.click())
+              O.map(edit, (found) => found.act(intent))
             }
           })
         }
       )
     },
-    onFocus: (event) => {
+    onDoubleClick: (event, body, edit) => {
+      const region = event.currentTarget
+      const target = event.target
+      if (!(target instanceof Element) || !region.contains(target) || getIsEditableTarget(target)) return
+      O.map(
+        O.all({ at: cellAt(region, target), outline: readOutline(region, body), found: edit }),
+        ({ at, outline, found }) => {
+          const focus = settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 }))
+          const control = target.closest(targetSelector) !== null
+          const handle = target.closest(handleSelector) !== null
+          const intent = doubleClickIntent(outline, GridAt.make({ focus, control, handle }), found.access)
+          if (!EditIntent.guards.Grid(intent)) found.act(intent)
+        }
+      )
+    },
+    onFocus: (event, edit) => {
       const region = event.currentTarget
       const target = event.target
       const focused = target instanceof Element && region.contains(target) ? cellAt(region, target) : O.none()
-      focused.pipe(O.flatMap(at => O.map(readOutline(region, O.none()), outline => settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 })))), O.match({
-    // Focus in a menu opened from a cell (drawn outside the region): the grid still holds it.
-    onNone: () => update(now => GridState.make({ ...now, holding: true })),
-    onSome: focus => {
-        take(region, focus);
-        update(() => GridState.make({ stop: O.some(focus), holding: true, pending: O.none() }));
-    }
-}))
+      focused.pipe(
+        O.flatMap((at) =>
+          O.map(readOutline(region, O.none()), (outline) => settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 })))
+        ),
+        O.match({
+          // Focus in a menu opened from a cell (drawn outside the region): the grid still holds it.
+          onNone: () => update((now) => GridState.make({ ...now, holding: true })),
+          onSome: (focus) => {
+            O.map(edit, (found) => found.focusLine(O.some(focus.cell.line)))
+            take(region, focus)
+            update(() => GridState.make({ stop: O.some(focus), holding: true, pending: O.none() }))
+          }
+        })
+      )
     },
-    onBlur: (event) => {
+    onBlur: (event, edit) => {
       const left = event.target
       const next = event.relatedTarget
       if (next !== null) {
         // To another cell the focus listener follows; elsewhere the grid lets go (a menu's focus takes it back).
-        if (!event.currentTarget.contains(next))
+        if (!event.currentTarget.contains(next)) {
           update((now) => GridState.make({ ...now, holding: false, pending: O.none() }))
+          if (!(next instanceof Element && next.closest("[data-cell-editor]") !== null))
+            O.map(edit, (found) => found.focusLine(O.none()))
+        }
         return
       }
       // Focus went nowhere: the focused cell was taken out of the page (the grid hands focus on), the window lost
       // focus (focus is still on the cell), or a click on nothing let it go.
       requestAnimationFrame(() => {
-        if (left.isConnected && isLost()) update((now) => GridState.make({ ...now, holding: false }))
+        if (left.isConnected && isLost()) {
+          update((now) => GridState.make({ ...now, holding: false }))
+          O.map(edit, (found) => found.focusLine(O.none()))
+        }
       })
     }
   }

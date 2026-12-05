@@ -27,6 +27,7 @@
     "@beep/cli-help": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/redaction": "workspace:*",
+    "@beep/schema": "workspace:*",
     "@beep/system-chrome": "workspace:*",
     "@effect/platform-bun": "catalog:",
     "@effect/platform-node-shared": "catalog:",
@@ -35,7 +36,9 @@
     "graphql": "16.11.0",
     "har-to-openapi": "3.0.1",
     "playwright-core": "catalog:",
-    "quicktype-core": "26.0.0"
+    "quicktype-core": "26.0.0",
+    "retire": "6.1.2",
+    "third-party-web": "0.30.0"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",

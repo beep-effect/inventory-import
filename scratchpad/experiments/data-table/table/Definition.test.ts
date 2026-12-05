@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as ReactDOMServer from "react-dom/server"
@@ -35,9 +36,10 @@ const readKit = Kit.withCells(everyTypeKit, {
   ReadOptional: NamedCell.reading({ flag: S.OptionFromOptionalKey(S.Boolean) }, S.String, Text),
   NumberList: NamedCell.of(S.Array(S.Int), () => null)
 })
+// Each column reads unless it says otherwise: a definition always says whether a column edits.
 const every = (columns: ReadonlyArray<unknown>, opening?: unknown) => ({
   objectType: everyType.objectType.apiName,
-  columns,
+  columns: A.map(columns, (column) => (P.isObject(column) ? { access: "Reads", ...column } : column)),
   ...(opening === undefined ? {} : { opening })
 })
 
@@ -151,7 +153,7 @@ describe("a definition held against its row and kit", () => {
     const optional = Result.getOrThrow(Metadata.fromSchema(FlagAsOption, kit.valueTypes, pick))
     const plain = Result.getOrThrow(Metadata.fromSchema(PlainFlag, kit.valueTypes, pick))
     const nullable = Result.getOrThrow(Metadata.fromSchema(NullableFlag, kit.valueTypes, pick))
-    const column = (name: string) => ({ objectType: "Row", columns: [{ property: "id", drawing: { _tag: "Cell", name } }] })
+    const column = (name: string) => ({ objectType: "Row", columns: [{ property: "id", access: "Reads", drawing: { _tag: "Cell", name } }] })
     const checked = (name: string, row: Parameters<typeof decodeDefinition>[1]) =>
       Result.getOrThrow(decodeDefinition(column(name), row, kit))
     const optionTable = Result.getOrThrow(Table.fromDefinition(optional, kit, checked("OptionFlag", optional)))
@@ -203,8 +205,8 @@ describe("a definition held against its row and kit", () => {
     const input = {
       objectType: "Row",
       columns: [
-        { property: "id", drawing: { _tag: "Cell", name: "SettingsFlag" } },
-        { property: "name", drawing: { _tag: "Cell", name: "HistoryFlags" } }
+        { property: "id", access: "Reads", drawing: { _tag: "Cell", name: "SettingsFlag" } },
+        { property: "name", access: "Reads", drawing: { _tag: "Cell", name: "HistoryFlags" } }
       ]
     }
     const proof = Result.getOrThrow(decodeDefinition(input, optionMetadata, kit))
@@ -275,7 +277,7 @@ describe("a definition held against its row and kit", () => {
     }))
     const listed = (property: "tags" | "sizes") => ({
       objectType: metadata.objectType.apiName,
-      columns: [{ property, opening: { listed: true } }]
+      columns: [{ property, access: "Reads", opening: { listed: true } }]
     })
     expect(Result.isSuccess(decodeDefinition(listed("tags"), metadata, everyTypeKit))).toBe(true)
     expect(decodeDefinition(listed("sizes"), metadata, everyTypeKit).pipe(Result.flip, Result.getOrThrow))
@@ -291,7 +293,7 @@ describe("a definition held against its row and kit", () => {
     })
     const checked = Result.getOrThrow(decodeDefinition({
       objectType: "Sorted",
-      columns: [{ property: "sort" }]
+      columns: [{ property: "sort", access: "Reads" }]
     }, metadata, readKit))
     expect(checked.notes).toEqual([{ _tag: "NameIsAKey", column: "sort" }])
     const table = Result.getOrThrow(Table.fromDefinition(readKit, checked)(metadata))

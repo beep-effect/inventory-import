@@ -282,7 +282,6 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "$TURBO_ROOT$/**/ledgers/decision-pointers.json",
         "src/**"
       ],
       "outputs": []
@@ -516,7 +515,6 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "$TURBO_ROOT$/**/ledgers/hazards.json",
         "src/**"
       ],
       "outputs": []
@@ -1334,8 +1332,8 @@
       ],
       "outputs": []
     },
-    // Every `ts` fence of a doc block runs as a test (`beep laws unrun-examples`): one opened `ts check` or `ts broken`
-    // only in the files its ledger lists.
+    // Every `ts` fence of a doc block runs as a test (`beep laws unrun-examples`): one opened `ts check` only in the
+    // files its ledger lists, and none opened `ts broken`.
     "unrun-examples:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
@@ -1348,7 +1346,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "$TURBO_ROOT$/**/ledgers/unrun-examples-{check,broken}.json",
+        "$TURBO_ROOT$/**/ledgers/unrun-examples-check.json",
         "src/**"
       ],
       "outputs": []

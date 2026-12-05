@@ -174,3 +174,21 @@ and beside it the 46 tasks as before (`bunx turbo run` with each `@beep/repo-cli
 recorded by the recorder, for wall time, CPU and peak memory. The one-process run's wall time is expected to be near
 the sum of the laws' own times (about 46 × 3 to 5 s, less the shared start and reading): in CI's laws job it now runs
 beside `promises:check` rather than ten at a time, which is the trade to watch.
+
+## Replayed on a passing main, in CI
+
+On December 5 a hosted run ran `turbo run @beep/repo-cli#promises:check @beep/repo-cli#ledger-laws:check` three
+times on one runner: twice on the passing main `3f0195bb0` (cold, then warm), then on `631ba6f27`, a merge that
+changed three source files of `@inventory/catalog-web` and no installed package. All three exited 0.
+
+| Run | `promises:check` | `ledger-laws:check` |
+| --- | --- | --- |
+| Cold, `3f0195bb0` | MISS, `c92cc92afc7b` | bypass, run; "the 46 laws ... passed, in one process" |
+| Warm, same revision | HIT, `c92cc92afc7b`, replayed | bypass, run again; the same line |
+| `631ba6f27` | MISS, `f8321dba3005` | not asked |
+
+So the check replays where nothing it reads changed, and the 46 laws ran in one process and were never replayed.
+The third run missed because `promises:check` reads the code files themselves; it is not the installed-type case.
+That case rests on the hash experiment above: the installed `effect` manifest changed moved the hash, and putting it
+back restored it. [Hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47528709236); its task
+summaries and logs are kept with the run's artifacts.

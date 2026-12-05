@@ -13,6 +13,8 @@ import * as Str from "effect/String"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 
+import type { FileSample, ItemSample } from "./ScratchItems.query.ts"
+
 /**
  * How many times the long sample holds the messy one: 155 Ready items 97 times, 15,035 items.
  *
@@ -70,3 +72,26 @@ export const repeatSample: {
     })
   )
 })
+
+/**
+ * The samples as the store holds them: the two files' items as read, and the long sample made from the messy one
+ * `copies` over, so a row of any sample is a stored item a save can find. Copy 1 of the long sample holds the messy
+ * items themselves.
+ *
+ * @category rules
+ */
+export const heldSamples: {
+  (copies: number): (
+    files: Readonly<Record<FileSample, ReadonlyArray<StoredItem>>>
+  ) => Readonly<Record<ItemSample, ReadonlyArray<StoredItem>>>
+  (
+    files: Readonly<Record<FileSample, ReadonlyArray<StoredItem>>>,
+    copies: number
+  ): Readonly<Record<ItemSample, ReadonlyArray<StoredItem>>>
+} = dual(
+  2,
+  (
+    files: Readonly<Record<FileSample, ReadonlyArray<StoredItem>>>,
+    copies: number
+  ): Readonly<Record<ItemSample, ReadonlyArray<StoredItem>>> => ({ ...files, Long: repeatSample(files.Messy, copies) })
+)

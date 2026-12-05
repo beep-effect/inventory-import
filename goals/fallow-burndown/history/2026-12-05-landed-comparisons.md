@@ -35,3 +35,9 @@ and filter-action helpers each measured 1 cyclomatic, 0 cognitive and 1.0 CRAP w
 `RegionBody` measured 4 cyclomatic, 27 cognitive and 4.0 CRAP with 100% coverage on both revisions.
 Moving the filter actions and mode settings did not lower its cognitive score. It remains in the burndown.
 [Base report](https://github.com/beep-effect/inventory-import/actions/runs/47521769979/artifacts/15935546573) · [Changed report](https://github.com/beep-effect/inventory-import/actions/runs/47521769979/artifacts/15935029662)
+
+Fallow's per-line breakdown on `e6b44f08a` attributes 24 of the 27 cognitive points in
+`RegionBody` to React hook density. Three conditional expressions account for one point each.
+The expressions select the keyboard binding for read-only mode, the import action, and the phone
+or table frame. The score includes the component's subscriptions to region, grid and table state.
+[Per-line complexity report](https://github.com/beep-effect/inventory-import/actions/runs/47528307260/artifacts/15936971140).

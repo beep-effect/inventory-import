@@ -43,7 +43,7 @@ import { resizeSentence, widthSentence } from "./ColumnWords.rules.ts"
 import { resizeKey } from "./ColumnResize.rules.ts"
 import { GridScope } from "./GridFocus.atoms.ts"
 import { headingLine, totalsLine } from "./GridMove.rules.ts"
-import type { BodyLines } from "./GridRegion.runtime.ts"
+import type { BodyLines, GridEdit } from "./GridRegion.runtime.ts"
 import { gridMarks } from "./GridRegion.runtime.ts"
 import { RowWindowScope } from "./RowWindow.atoms.ts"
 
@@ -91,6 +91,8 @@ export interface DataTableProps {
   readonly children?: React.ReactNode
   /** The totals row's cells, held at the foot of the scrolling region ({@link DataTableFootCell}). */
   readonly foot?: React.ReactNode
+  /** What a table that edits does with Enter, F2, a double-click and Ctrl+Z; none for a table that reads. */
+  readonly edit?: GridEdit
   readonly className?: string
 }
 
@@ -179,15 +181,17 @@ const markScrolled = (event: React.UIEvent<HTMLDivElement>): void => {
 const GridRegion = (props: {
   readonly columns: ReadonlyArray<FrameColumn>
   readonly body: O.Option<BodyLines>
+  readonly edit: O.Option<GridEdit>
   readonly children: React.ReactNode
 }) => {
   const grid = useAtomValue(GridScope.use())
   return (
     <div
       ref={grid.ref}
-      onKeyDownCapture={(event) => grid.onKeyDownCapture(event, props.body)}
-      onFocus={grid.onFocus}
-      onBlur={grid.onBlur}
+      onKeyDownCapture={(event) => grid.onKeyDownCapture(event, props.body, props.edit)}
+      {...(O.isSome(props.edit) ? { onDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => grid.onDoubleClick(event, props.body, props.edit) } : {})}
+      onFocus={(event) => grid.onFocus(event, props.edit)}
+      onBlur={(event) => grid.onBlur(event, props.edit)}
       onScroll={markScrolled}
       className={O.isSome(props.body) ? `${regionClass} [overflow-anchor:none]` : regionClass}
       style={scrollPadding(props.columns)}
@@ -214,7 +218,7 @@ export const DataTable = (props: DataTableProps) => {
   <div data-slot="data-table" dir={useDirection()} className={cn("flex w-full flex-col gap-2.5 overflow-auto", props.className)}>
     {props.toolbar}
     <GridScope.Provider>
-    <GridRegion columns={props.columns} body={windowed}>
+    <GridRegion columns={props.columns} body={windowed} edit={O.fromNullishOr(props.edit)}>
       {/* Decided (a plain table with arrow keys, not a grid): the table keeps its table semantics, no `role="grid"`,
           with the arrow keys added on top as one tab stop; the cells are read-only, so a screen reader's table
           commands and browse mode serve better than a grid's forced focus mode. */}

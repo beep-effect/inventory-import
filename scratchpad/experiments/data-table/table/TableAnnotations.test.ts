@@ -47,10 +47,11 @@ const materialize = <Row>(definition: TableDefinition, metadata: Metadata<Row>, 
   return Result.getOrThrow(Table.fromDefinition(metadata, kit, checked))
 }
 
+// Whether a column edits is said by a table's definition, never by a row's annotation, so it is left out of the shape.
 const shape = ({ keep, opening, columns }: TableDefinition) => ({
   keep,
   opening,
-  columns: A.map(columns, ({ label: _, ...settings }) => settings)
+  columns: A.map(columns, ({ label: _, access: __, ...settings }) => settings)
 })
 
 const resolved = <Row>(table: DefinedTable<Row>) => A.map(table.columns, (column) => ({
@@ -177,6 +178,7 @@ layer(scratchItemsLayer)("the annotated Items view", (it) => {
     expect(layoutOf(definition)).toEqual(layoutOf(builder.definition))
     expect(definition.objectType).toBe("@inventory/scratchpad/AnnotatedItemRow")
     expect(definition.derived).toEqual([])
+    expect(A.dedupe(A.map(definition.columns, ({ access }) => access))).toEqual(["Reads"])
     expect(builder.definition.derived).toEqual(itemsDerived.entries)
     expect(resolved(fromFields)).toEqual(resolved(builder))
     expect(A.map(A.filter(fromFields.columns, ({ property }) => property.name === "sku" || property.name === "uom"),
