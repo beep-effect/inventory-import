@@ -44,7 +44,10 @@ const json = Effect.fnUntraced(function* (input: {
     referrerPolicy: "same-origin"
   }).pipe(Effect.mapError(refused))
   if (!response.ok) return yield* Effect.fail(refused())
-  return yield* Effect.tryPromise({ try: () => response.json() as Promise<unknown>, catch: refused })
+  return yield* Effect.tryPromise({ try: () => response.text(), catch: refused }).pipe(
+    Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Unknown))),
+    Effect.mapError(refused)
+  )
 })
 
 const post = (input: {

@@ -24,7 +24,7 @@ import { RecoveryHistory } from "./RecoveryHistory.component.tsx"
 
 type Enrollment = ReturnType<typeof enrollmentActions>
 type Secret = Redacted.Redacted<string>
-type Features = { readonly features: O.Option<SignInFeatures> }
+type AuthenticatorDialogProps = { readonly features: O.Option<SignInFeatures> }
 
 function ConfirmSecret(props: {
   readonly label: string
@@ -115,7 +115,7 @@ function EmailEnrollment({
   actions,
   email,
   features
-}: Features & { readonly actions: Enrollment; readonly email: Secret }) {
+}: AuthenticatorDialogProps & { readonly actions: Enrollment; readonly email: Secret }) {
   const [sent, send] = useAtom(actions.send)
   const [result, begin] = useAtom(actions.byEmail)
   if (AsyncResult.isSuccess(result)) return <SetupKey actions={actions} details={result.value} />
@@ -140,7 +140,7 @@ function EmailEnrollment({
   )
 }
 
-function EnrollmentSettings(props: Features) {
+function EnrollmentSettings(props: AuthenticatorDialogProps) {
   const [actions] = useState(enrollmentActions)
   const status = useAtomValue(actions.status)
   if (AsyncResult.isFailure(status)) return <p role="alert">Could not load authenticator settings.</p>
@@ -157,7 +157,7 @@ function EnrollmentSettings(props: Features) {
  *
  * @category constructors
  */
-export function AuthenticatorDialog(props: Features) {
+export function AuthenticatorDialog(props: AuthenticatorDialogProps) {
   const [open, setOpen] = useAtom(authenticatorOpen)
   return (
     <Dialog open={open} onOpenChange={setOpen}>

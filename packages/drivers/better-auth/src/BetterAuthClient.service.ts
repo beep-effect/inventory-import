@@ -292,11 +292,11 @@ const decodePasskeys = S.decodeUnknownEffect(
  * @category instances
  */
 export const memberPasskeys = {
-  add: (name: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.add(name)))),
-  signIn: browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(passkeys.signIn))),
-  remove: (id: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.remove(id)))),
+  add: (name: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.add({ name })))),
+  signIn: browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.signIn()))),
+  remove: (id: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.remove({ id })))),
   list: browserModule.pipe(
-    Effect.flatMap(({ passkeys }) => Effect.tryPromise({ try: passkeys.list, catch: unanswered })),
+    Effect.flatMap(({ passkeys }) => Effect.tryPromise({ try: () => passkeys.list(), catch: unanswered })),
     Effect.flatMap((answer) => decodePasskeys(answer).pipe(Effect.mapError(unanswered))),
     Effect.map(({ data }) => data)
   )
