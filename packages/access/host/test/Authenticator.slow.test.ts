@@ -153,3 +153,51 @@ it.effect(
     expect(admitted.status).toBe(200)
   })
 )
+
+it.effect(
+  "enrollment is bound to the verified address and the browser that requested the fresh code",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const app = fixture()
+    const member = app.browser()
+    const other = app.browser()
+    const request = { path: send, body: { email, type: "sign-in" } }
+    yield* member(request)
+    yield* member({ path: confirm, body: { email, otp: app.code() } })
+    yield* other(request)
+    yield* other({ path: confirm, body: { email, otp: app.code() } })
+
+    const elsewhere = yield* member({
+      path: send,
+      body: { email: "another@example.test", type: "sign-in" },
+      headers: enrollment
+    })
+    expect(elsewhere.status).toBe(403)
+    yield* member({ ...request, headers: enrollment })
+    const crossed = yield* other({ path: confirm, body: { email, otp: app.code() }, headers: enrollment })
+    expect(crossed.status).toBe(403)
+    const denied = yield* other({ path: enable, body: {} })
+    expect(denied.status).toBe(403)
+    expect(app.db["twoFactor"]).toEqual([])
+  })
+)
+
+it.effect(
+  "an expired enrollment confirmation cannot create an authenticator",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const app = fixture()
+    const member = app.browser()
+    const request = { path: send, body: { email, type: "sign-in" } }
+    yield* member(request)
+    yield* member({ path: confirm, body: { email, otp: app.code() } })
+    yield* member({ ...request, headers: enrollment })
+    yield* member({ path: confirm, body: { email, otp: app.code() }, headers: enrollment })
+    const proof = app.db["verification"]?.find(
+      (row) => typeof row["identifier"] === "string" && row["identifier"].startsWith("authenticator-confirmed-")
+    )
+    assert.isDefined(proof)
+    proof["expiresAt"] = new Date(0)
+    const expired = yield* member({ path: enable, body: {} })
+    expect(expired.status).toBe(403)
+    expect(app.db["twoFactor"]).toEqual([])
+  })
+)

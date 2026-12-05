@@ -38,6 +38,22 @@ const enrollmentRefused = () =>
 const requestedAddress = (body: unknown) =>
   P.hasProperty(body, "email") && P.isString(body.email) ? Str.toLowerCase(body.email) : undefined
 
+const enrollmentCookie = (ctx: GenericEndpointContext) =>
+  ctx.context.createAuthCookie("authenticator_enrollment", { maxAge: 300 })
+const deadline = DateTime.now.pipe(Effect.map(DateTime.add({ minutes: 5 })), Effect.map(DateTime.toDateUtc))
+const proofFor = (session: string) => "authenticator-confirmed-" + session
+
+/** Check the browser binding before the sign-in route consumes the member's email code. */
+const pendingRequest = (ctx: GenericEndpointContext) => (sessionId: string) =>
+  Effect.gen(function* () {
+    const cookie = enrollmentCookie(ctx)
+    const identifier = yield* Effect.promise(() => ctx.getSignedCookie(cookie.name, ctx.context.secret))
+    if (!identifier) return yield* Effect.fail(enrollmentRefused())
+    const pending = yield* Effect.promise(() => ctx.context.internalAdapter.findVerificationValue(identifier))
+    const now = yield* DateTime.nowAsDate
+    if (pending?.value !== sessionId || pending.expiresAt <= now) return yield* Effect.fail(enrollmentRefused())
+  })
+
 /** Read the issuing session before either email route can mint a new session cookie. */
 const requireMember = createAuthMiddleware((ctx) =>
   Effect.gen(function* () {
@@ -45,14 +61,10 @@ const requireMember = createAuthMiddleware((ctx) =>
     if (!member?.user.emailVerified || Str.toLowerCase(member.user.email) !== requestedAddress(ctx.body))
       return yield* Effect.fail(enrollmentRefused())
     if (ctx.path === sendCode && ctx.body.type !== "sign-in") return yield* Effect.fail(enrollmentRefused())
+    if (ctx.path === signInWithCode) yield* pendingRequest(ctx)(member.session.id)
     return { context: { context: { session: member } } }
   }).pipe(hook)
 )
-
-const enrollmentCookie = (ctx: GenericEndpointContext) =>
-  ctx.context.createAuthCookie("authenticator_enrollment", { maxAge: 300 })
-const deadline = DateTime.now.pipe(Effect.map(DateTime.add({ minutes: 5 })), Effect.map(DateTime.toDateUtc))
-const proofFor = (session: string) => "authenticator-confirmed-" + session
 
 /** Only a successful delivery request for this member starts the enrollment window. */
 const rememberRequest = createAuthMiddleware((ctx) =>
