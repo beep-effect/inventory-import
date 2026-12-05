@@ -1,8 +1,6 @@
 /**
- * A decision as one file (`decisions/<date>-<slug>.md`), the logs frozen in its favour, and what `docs check`,
- * `decisions list` and `decisions move` say of them (goals/merge-conflicts, step 1). A decision names the decisions it
- * supersedes (`supersedes:`, whole or a part), the old one carries the mark the command writes (`superseded_by:`), and
- * a decision `main` holds as answered is frozen; what the freeze and `decisions supersede` say.
+ * Describes decision files, their frozen source logs and the reports used to list, move and supersede decisions.
+ * A decision may supersede an entire answer or a named part. The earlier file records its successor.
  *
  * @packageDocumentation
  */
@@ -74,8 +72,7 @@ export declare namespace LogName {
  *
  * **Details**
  *
- * A packet's folder as a person names it on the command line, its closing slashes dropped:
- * `explorations/merge-conflicts/` reads as `explorations/merge-conflicts`.
+ * The command accepts a folder with or without trailing slashes and removes them before lookup.
  *
  * @category models
  */

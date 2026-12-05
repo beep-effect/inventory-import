@@ -50,10 +50,9 @@ export declare namespace CheckFailed {
  *
  * **Details**
  *
- * A value the CLI made itself did not encode: a broken invariant, so a defect, never a refusal the person reads
- * (`docs/standards/errors.md`, "A failure is a defect only where right code or a good deploy rules it out"). Where
- * the kernel's `Invariant` is out of reach, the CLI names the defect with its own tag. `message` says which value,
- * never the value itself.
+ * The CLI controls both the value and its encoder, so a failure here signals a programming error.
+ * The CLI uses its own tag where the kernel's `Invariant` is unavailable. The message names the value
+ * that failed to encode without disclosing its contents.
  *
  * @category errors
  */

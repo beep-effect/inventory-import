@@ -42,7 +42,7 @@ import {
 import { dana } from "./support/members.ts"
 import { recordingTracer } from "./support/spans.ts"
 
-// Tracing that leaves the Worker is built per request (src/server/RequestTelemetry.service.ts): each request gets its own
+// Tracing that leaves the Worker is built per request: each request gets its own
 // exporters, its handler's spans go to them, and they are closed (which sends what they hold) only after the answer,
 // once the request's last span has ended, by what the Worker hands to `waitUntil`. Here a recording exporter stands
 // in for the collector or the DevTools client, which run the same way.
@@ -239,7 +239,7 @@ it.effect(
   }, Effect.scoped)
 )
 
-// What a person types into the Items search or a filter is theirs (Benjamin, 2026-11-29): the request's own span
+// What a person types into the Items search or a filter is private: the request's own span
 // would carry the query string, so those two parameters are redacted there (RichSpans.slow.test.ts reads our own).
 it.live(
   "a search leaves its words, and a filter its value, in no span attribute",

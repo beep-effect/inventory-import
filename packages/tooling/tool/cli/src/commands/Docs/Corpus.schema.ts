@@ -1,7 +1,6 @@
 /**
- * The repository's documents read as one corpus (goals/documents-graph, step 1): every Markdown file git would commit
- * under `docs/`, `goals/`, `explorations/` and the root `decisions/`, its frontmatter parsed as YAML, the links of its
- * body taken outside code and resolved, and the whole a plain graph of documents and the links between them.
+ * Models Markdown documents and the links between them. The reader parses YAML frontmatter, skips links
+ * inside code and resolves destinations across documentation, goals, explorations and decisions.
  *
  * **Details**
  *
@@ -78,8 +77,9 @@ const anchorKey = S.Option(S.NonEmptyString).pipe(
  *
  * **Details**
  *
- * A folder the corpus reads: `docs/`, `goals/`, `explorations/` and the root `decisions/`, read as one
- * (explorations/knowledge-format/decisions/2026-12-03-the-folders-are-joined-where-they-are.md).
+ * All four folders contribute to the same graph, so a link can cross folder boundaries.
+ *
+ * decision: the-folders-are-joined-where-they-are
  *
  * @category models
  */

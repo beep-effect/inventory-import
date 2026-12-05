@@ -17,6 +17,7 @@
     // No type assertion is written (oxlint, `.oxlintrc.assertions.jsonc`, from the root), and its lists only shrink
     // (`beep laws assertions`).
     "assertions:check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
       "inputs": [
@@ -227,6 +228,7 @@
     // linter of `deprecated:check` reads that project otherwise, and an import that does not resolve there would
     // hide a deprecated call.
     "configs:check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
       "dependsOn": ["@inventory/patches#patches:installed"],
       "inputs": [
         "$TURBO_ROOT$/tsconfig.config.json",
@@ -261,6 +263,7 @@
     },
     // One graph for every package lint. Source, resolver settings and workspace exports can all change a cycle.
     "cycles:check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
       "inputs": [
         "$TURBO_ROOT$/.oxlintrc.cycles.jsonc",
         "$TURBO_ROOT$/**/.gitignore",
@@ -324,6 +327,7 @@
     // Left out by name: what git ignores and the law does not read (`.agents`, the scratchpad, and `.claude`, which
     // in the main checkout holds every other checkout of this repository).
     "deprecated:check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
       "dependsOn": ["@inventory/patches#patches:installed"],
       "inputs": [
         "$TURBO_ROOT$/.oxlintrc.deprecated-apis.jsonc",
@@ -468,6 +472,7 @@
     },
     // Every file of screens exports components only (`beep laws fast-refresh`, `.oxlintrc.fast-refresh.jsonc`).
     "fast-refresh:check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false
     },
@@ -579,7 +584,7 @@
     // after another in one process over one reading of the tree, each printing under its own name. Each is still a
     // task of its own below, for a run by hand; `bun run check`, `check laws` and `check:changed` run this one task in
     // their place. Main is no file turbo can hash: never replayed from the cache.
-    "ledger-laws:check": { "cache": false, "outputs": [] },
+    "ledger-laws:check": { "passThroughEnv": ["RAYON_NUM_THREADS"], "cache": false, "outputs": [] },
     // Every named set of words is a LiteralKit, never a type alias of string literals (`beep laws literal-aliases`).
     "literal-aliases:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
@@ -852,6 +857,7 @@
     // checker reads runs it again and nothing else does (goals/check-footprint, step 9). Turbo applies every `!` to
     // every line, so node_modules is not excluded whole: only its code files and tsconfigs are.
     "promises:check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
       "dependsOn": ["@inventory/patches#patches:installed"],
       "inputs": [
         "$TURBO_ROOT$/.oxlintrc.promises.jsonc",
@@ -1096,6 +1102,7 @@
     // The names in an import's braces are sorted, case first (`docs/standards/imports.md`, IM-3; oxlint's
     // `sort-imports`, `.oxlintrc.sort-imports.jsonc`, from the root); `bun run beep laws sort-imports --fix` repairs code.
     "sort-imports:check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
       "inputs": [
         "$TURBO_ROOT$/.oxlintrc.sort-imports.jsonc",
         "$TURBO_ROOT$/.gitignore",
@@ -1297,6 +1304,7 @@
     // A type-only import stands on its own line, `import type { A } from "x"` (oxlint, `.oxlintrc.type-imports.jsonc`,
     // from the root); `bun run beep laws type-imports --fix` repairs code.
     "type-imports:check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
       "inputs": [
         "$TURBO_ROOT$/.oxlintrc.type-imports.jsonc",
         "$TURBO_ROOT$/.gitignore",

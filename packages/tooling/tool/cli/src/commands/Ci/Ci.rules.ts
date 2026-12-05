@@ -374,8 +374,7 @@ export const stagingTurnSaid: (turn: StagingTurn) => O.Option<StagingSaid> = Sta
 })
 
 /**
- * The reference point: the branch only a passing push run of main moves (docs/reference.md), which the ruleset in
- * `packages/infra/src/GitHub.stack.ts` lets no one else push to.
+ * The reference branch advances after a passing push to main. The repository ruleset restricts who can push to it.
  *
  * @category constants
  */

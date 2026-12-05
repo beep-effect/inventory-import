@@ -1,18 +1,15 @@
 /**
- * THE MODELS, FROM THE SITE'S WORKER. The site reaches the app's models two ways, and only these: a member's page
- * through the forwarding route (`Model.route.ts`), to the member Api alone, and the site's own code (the allowance's
- * gateway below) to the server Api. Where they run is chosen once, in WorkerApp.layer.ts: under `bun run dev`,
- * `bun run beep infra dev` and deployed, in the model's Worker over the service binding the stack declares (`MODEL`);
- * under plain Vite (`bun run --cwd apps/inventory dev`, one Worker), in memory inside this Worker, on the model Worker's
- * own composition (`modelsOn`) with `Domain.InMemory` in place of Durable Objects, and nothing pushed live to another
- * request (Benjamin, 2026-11-30: "dev starts Alchemy's stack"). Both answer the same calls the same way: the harness
- * test beside the stack test holds that (tests-13).
+ * Connects the site's Worker to the models. Pages use the forwarding route to reach the member API.
+ * Only server code can use the server API. Both carry the request's session cookie and page member header
+ * so the model can authenticate the caller itself.
  *
  * **Details**
  *
- * The one thing not to break: a call carries the person, never a name. The site hands on the session cookie and the
- * page's member header of the request it is answering (`carried`), and the model reads the session itself ("Forward the
- * cookie", the same day); nothing here says who acts.
+ * The development stack and deployed Workers reach the model Worker over the `MODEL` service binding.
+ * Standalone Vite runs `modelsOn` in the site Worker with in-memory storage. It handles the same calls
+ * but cannot push a live update to a different request.
+ *
+ * decision: 2026-11-30-bun-run-dev-starts-alchemys-stack-and-keeps-its-data
  *
  * @packageDocumentation
  */
@@ -250,7 +247,7 @@ export interface ModelsShape {
  */
 export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models")) {
   /**
-   * Over the service binding to the model's Worker (`MODEL`, declared in `packages/infra/src/Inventory.stack.ts`):
+   * Over the service binding to the model's Worker (`MODEL`):
    * every call is a request on the binding, the usage server Api's at `/usage/server` and a page's at its model's
    * member address (`/usage/member`), its body and headers as they came.
    */
@@ -430,8 +427,7 @@ const settleTick = Duration.millis(5)
  *
  * **Details**
  *
- * A commit forks the platform's deliveries from the request that made it (`enqueueWork` in
- * `@alchemy.run/domain/src/InMemory.ts`), and workerd drops a request's timers once it has answered, so a fork not yet
+ * A commit forks the platform's deliveries from the request that made it through `enqueueWork`, and workerd drops a request's timers once it has answered, so a fork not yet
  * run never runs: the platform then holds itself busy for good (`draining`), every later read `atLeast` a commit
  * times out, and a group's accept never settles. The entry hands `settled` to `waitUntil` after every answer, so the
  * request that started a delivery lives until it is done.
@@ -449,15 +445,17 @@ export const inMemoryHost = () => {
 }
 
 /**
- * The gateway every model call is taken through, at the hosted half of move 2: a `TakeCall` for the actor's
- * organization, sent to the usage model's server Api as the person whose request this is (the cookie and the page's
- * member header it came with). Accepted is `taken`; `DayUsedUp` is `usedUp` with the sentence a person reads
- * (`usedUpSentence`, "... They come back at midnight UTC."). The other refusals, the command's two and the session's,
- * cannot be reached from the three askers (each runs for a signed-in member of the organization it names, whose session
- * the site has just read, and a viewer asks only to view) and are defects, named. A usage model's Worker that cannot be reached or answers with a fault is
- * `uncounted` with the sentence a person reads (`uncountedSentence`), logged at Warn, and the askers answer by their
- * rules (`decisions/2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer.md`). Sent with the default
- * consistency, so a take never waits on a view.
+ * Counts each model call against the signed-in organization's daily allowance. The usage model receives a
+ * `TakeCall` with the current session cookie and page member header. Success yields `taken`. An exhausted
+ * allowance yields `usedUp` and tells the caller when calls resume.
+ *
+ * **Details**
+ *
+ * If the usage Worker is unreachable or faults, the gateway logs a warning and returns `uncounted`.
+ * The caller uses its rules without contacting the AI provider. Other command and session refusals violate
+ * the signed-in caller's preconditions. Taking a call does not wait for a projected view.
+ *
+ * decision: 2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer
  *
  * @category layers
  */
@@ -527,10 +525,12 @@ const NotFoundOrNotPermitted = S.Union([ImportNotFound, NotPermitted]).pipe(
 )
 
 /**
- * The catalog model's Worker failing on an import's command or read, unreachable or with a fault, is the records not
- * reached (decision of 2026-12-01, "the model Worker's faults are the records not reached"): "write" for a send,
- * "read" for a read, its failure logged at Warn beside it for whoever reads the log. A refusal the Worker already
- * answered passes through as it was made.
+ * Maps an unreachable catalog Worker or a failed model operation to `StorageUnavailable`, preserving the
+ * distinction between a read and a write. An existing storage refusal passes through unchanged.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-the-model-workers-faults-are-the-records-not-reached
  */
 const workerFailed =
   ({ step, during }: { readonly step: string; readonly during: StorageStep }) =>
@@ -689,8 +689,7 @@ const RecordSuggestionRefusal = S.Union([ImportNotFound, NotOpen, NotPermitted])
 )
 
 /**
- * The import's commands sent to the catalog's model as the person whose request this is (host-18, Benjamin's "Three
- * HTTP endpoints"): Confirm, Take back and Remove on the server Api, and the reopen they depend on on the member Api.
+ * Sends import commands as the person making the request. Confirm, Take back and Remove run on the server Api, and reopen runs on the member API.
  * Each send is answered only once `DraftRows` has handled what it recorded (`ImportReview` with the receipt), so the
  * view the endpoint then answers names the import's new last change. A refusal the endpoint says in words comes back
  * typed; anything else (a model that cannot be reached, a count the model finds not adding up) is a defect, said as a
@@ -784,8 +783,9 @@ export const ImportCommandsOverCatalog = Layer.effect(
         )
       )
     })
-    // BRIDGE (host-18): where the model and D1 disagree, D1's write can go ahead (Benjamin, 2026-11-30), subject to the `NotOpen` checks for confirms, and the log
-    // names what each holds: D1's as the endpoint counted it, the model's as it holds the import now.
+    // D1 may proceed on a count mismatch. Log both views so the discrepancy can be investigated.
+    // Confirms must still pass the concurrent-press check.
+    // decision: 2026-11-30-when-the-model-and-d1-disagree-d1-wins-and-it-is-logged
     const disagreed = Effect.fnUntraced(function* ({
       importId,
       press,
@@ -871,7 +871,8 @@ export const ImportCommandsOverCatalog = Layer.effect(
         // Closed by this press's own confirm, whose D1 write has not landed, or by another press's whose write is known
         // to have failed (its "Import failed, nothing was written" line is stored): D1 writes this press now. Closed by
         // another press's still being written (two tabs at once): this one is refused, and D1 writes only the press the
-        // model took (Benjamin, 2026-11-30, "Of two confirms at once, only the model's press is written").
+        // model took.
+        // decision: 2026-11-30-of-two-confirms-at-once-only-the-model-s-press-is-written
         Effect.catchTag("NotOpen", (refused) =>
           Effect.flatMap(heldNow({ importId, headers }), (held) => {
             const standing = O.flatMap(O.filter(held, ImportState.guards.Imported), (state) => state.confirmedPlan)

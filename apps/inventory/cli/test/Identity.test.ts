@@ -1,8 +1,7 @@
 /**
- * `build identity` run through the app's command line (`Command.runWith`, read through `TestConsole`) on a planted
- * `dist/`, for the cases step 2's proof compared: a clean Worker build passes and says how many files it read, a marker of a
- * test session in the Worker's entry or in one of its chunks fails it with the file and the marker, and a `dist/`
- * that holds no Worker, or two, fails it before anything is read.
+ * Runs the production identity check against fixture Worker bundles. A clean bundle reports the number of files
+ * scanned. A test-session marker in an entry or chunk reports both the marker and its file. Output containing
+ * zero or multiple Worker builds is rejected before scanning.
  *
  * @packageDocumentation
  */

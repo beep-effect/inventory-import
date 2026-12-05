@@ -687,7 +687,7 @@ const said = (names: A.NonEmptyReadonlyArray<string>): string =>
 const reservedOf = (path: string): O.Option<ReservedName> =>
   O.flatMap(A.last(Str.split("/")(path)), (name) => ReservedName.decodeUnknownOption(name))
 
-/** Whether a document is its bundle's root `index.md`: `<folder>/index.md`. */
+/** Whether the document is the index immediately inside its bundle root. */
 const isRootIndex = (document: Document): boolean => document.path === `${document.folder}/index.md`
 
 /** Whether a value counts as given: OKF reads null and empty text as absent (§11.2). */

@@ -69,7 +69,8 @@ import { Initials } from "./values/Initials.value.ts"
 function OrganizationPicker() {
   const { actor: member, organizations } = useAtomValue(sessionView)
   const switchTo = useAtomSet(switchSaid)
-  // Locked from the press until the session answers for the organization chosen (Benjamin, 2026-12-01).
+  // Keep the picker locked until the session confirms the chosen organization.
+  // decision: 2026-12-01-switching-organization-locks-until-the-session-answers
   const locked = useAtomValue(switching)
   const { isMobile } = useSidebar()
   if (O.isNone(member)) return null

@@ -57,7 +57,9 @@ export const routeByModel = Effect.fnUntraced(function* (
 > {
   const request = yield* HttpServerRequest.HttpServerRequest
   const url = HttpServerRequest.toURL(request)
-  if (O.exists(url, (address) => address.pathname === usernameServerPath)) return yield* hosted.usernameServer.fetch
+  // The HTTP RPC client joins the endpoint to an empty POST path, adding one trailing slash.
+  if (O.exists(url, ({ pathname }) => pathname === usernameServerPath || pathname === usernameServerPath + "/"))
+    return yield* hosted.usernameServer.fetch
   const served = O.flatMap(url, (url) => ModelAddress.decodeOption(url.pathname))
   if (O.isNone(served)) return HttpServerResponse.empty({ status: 404 })
   const { model, api } = served.value

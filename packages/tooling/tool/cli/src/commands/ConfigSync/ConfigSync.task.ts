@@ -9,13 +9,9 @@
  *   `deps:lint`, `deps:outdated` and `deps:update` see every package;
  * - `catalog`: the version group of `.syncpackrc.json` that holds dependencies to `catalog:` lists every name of the
  *   root's `catalog`, so `deps:lint` refuses one written as a version in a package.json;
- * - `pins`: an entry of the root's `catalog` that the first `semverGroups` entry naming it pins exact (`"range": ""`)
- *   is written as an exact version, never a range, and each pair of `heldTogether` (drizzle-orm and drizzle-kit;
- *   better-auth and its Drizzle adapter) is written at one exact version whatever `.syncpackrc.json` says, its
- *   follower never in the catalog without its lead, and neither declared by a package while the catalog does not name
- *   it, which `deps:lint` alone never ran in a check
- *   (explorations/ideal-architecture/decisions/2026-12-03-config-sync-holds-the-exact-pins.md). Each is a problem
- *   for a person: no command knows which version was meant;
+ * - `pins`: an exact-version rule in the shared dependency configuration requires an exact catalog version.
+ *   Coupled packages must have matching versions. A follower requires its lead in the catalog, and a workspace
+ *   declaring either dependency must use a catalog entry. The command reports mismatches for a person to resolve.
  * - `coverage`: every folder with a `package.json` under `apps` and `packages` fits a `workspaces` pattern, and every
  *   pattern names at least one;
  * - `paths`: a `$schema`, an `extends` and a path in a script name a file that exists; one that does not, and would
@@ -24,17 +20,15 @@
  *   project of a package that its own `tsconfig.json` leaves out; no reference names nothing; a project that has
  *   `references` lists the packages its `package.json` declares;
  * - `scripts`: a package has the scripts turbo runs for what it holds: `check` type-checks each of its projects and
- *   counts against its ceiling file, `encoded:write` writes its Encoded drift test before that check (goals/ci-cache,
- *   step 7), `examples:write` writes its doc-block examples as tests before that check, `test` exists beside a
+ *   counts against its ceiling file, `encoded:write` writes its Encoded drift test before that check, `examples:write` writes its doc-block examples as tests before that check, `test` exists beside a
  *   `vitest.config.ts`, `lint` unless it is vendored;
  * - `tasks`: every law has its script beside it: a root task of `turbo.json` (`//#name`) in the root's
- *   `package.json`, and a law of the tooling package's `turbo.json` in that package's (goals/root-scripts); `check`,
+ *   `package.json`, and a law of the tooling package's `turbo.json` in that package's; `check`,
  *   `check:full` and `check:ci` run each by reading the two (`check run --tier`), so no script names them;
  * - `vendored`: the formatter leaves every vendored package alone.
  *
  * The scratchpad (`scratchpad/`) is no workspace and is not read: its experiments import every package from the
  * root's install, and `bun run check` reads it only for the import boundary, keys and private paths.
-
  *
  * @packageDocumentation
  */
@@ -331,9 +325,11 @@ export declare namespace HeldTogether {
 }
 
 /**
- * The pairs of the root's catalog held at one version (explorations/ideal-architecture/decisions/
- * 2026-12-03-config-sync-holds-the-exact-pins.md; `docs/standards/tables.md`, TB-1). A pair is asked when the catalog
- * names both.
+ * Lists coupled dependencies and the reason each follower must match its lead’s exact catalog version.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-03-config-sync-holds-the-exact-pins
  *
  * @category constants
  */
@@ -1071,9 +1067,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     )
   })
 
-  // tasks: every law has its script beside it, a root task of turbo.json in the root's package.json and a law of the
-  // tooling package's turbo.json in that package's (goals/root-scripts). The three checks run each without naming it:
-  // `check run --tier` reads them from the two turbo.json (goals/merge-conflicts, step 5).
+  // Each Turbo law needs a script in its owning package. The tier runner discovers laws from the task definitions.
   const tasksPlan = Effect.fn("ConfigSync.tasks")(function* (): Effect.fn.Return<Plan, RepoError> {
     if (O.isNone(turbo)) return nothing
     const config = yield* decodeJsonc(TurboFile)(turbo.value.file, turbo.value.text)

@@ -1,8 +1,7 @@
 /**
- * Where the app meets the model (src/server/Model.layer.ts): the settings decide what will answer and the status says so in
- * the contract's words; a model's answer names who gave it; every failure reaches the screen as one of the five
- * sentences, never the provider's own words; and with no model the feature's rules answer. The driver's own rules
- * (retries, timeouts, a bad answer asked once) are tested in packages/drivers/openrouter.
+ * Checks which model answers under each configuration, what status the app reports, and how it names the
+ * provider of an answer. Failures reach the screen as one of five messages without provider error text.
+ * With no model available the feature uses its own rules. The driver tests cover retry and timeout behavior.
  *
  * @packageDocumentation
  */

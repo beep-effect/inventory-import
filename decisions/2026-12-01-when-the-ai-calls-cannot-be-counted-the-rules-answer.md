@@ -4,6 +4,8 @@ title: "When the day's AI calls cannot be counted, the model is not asked and th
 date: 2026-12-01
 state: answered
 governs:
+  - apps/inventory/test/server/WorkerFaults.slow.test.ts
+  - apps/inventory/src/server/Models.service.ts#ModelAllowanceOverUsage
   - packages/usage/contract/src/Allowance/ModelAllowance.port.ts#uncountedSentence
   - packages/usage/contract/src/Allowance/values/AllowanceAnswer.value.ts#AllowanceAnswer
 ---

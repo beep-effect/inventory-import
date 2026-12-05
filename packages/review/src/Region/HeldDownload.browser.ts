@@ -1,6 +1,6 @@
 /**
  * The download of the rows not imported, with their reasons: the writer is its own chunk, fetched at the press, and
- * each way the download can fail is said in the app's words (docs/standards/errors.md). A writer chunk that did not
+ * each way the download can fail is said in the app's words. A writer chunk that did not
  * load (a deploy replaced it) says a newer version is out, with Reload; a failure of the writer or of the browser's
  * download is logged once with its whole cause and said as a defect; an interruption says nothing.
  *
@@ -81,7 +81,7 @@ export type DeliverHeldCsv = (file: {
 }) => Effect.Effect<void>
 
 /**
- * What fetches the writer's chunk: the platform's `() => import("../Draft/HeldCsv.rules.ts")`.
+ * Loads the CSV writer on demand when the person requests a download.
  *
  * @category models
  */

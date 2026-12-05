@@ -10,9 +10,8 @@ description: The steps of the app-mapping-tools goal in seven pull requests and 
 [brief](../../explorations/app-mapping-tools/BRIEF.md) holds the sketch, step by step. Status is `todo`, `doing`,
 `done` or `dropped`.
 
-Not started. Benjamin starts the goal. Steps 1 to 4 need no browser. Every step from 5 on opens a browser or a
-local server, which the compute limit on the workstation pauses: they wait until Benjamin lifts it or gives this
-goal an exception.
+Steps 1 to 5 have landed. On December 5 Benjamin authorized the browser and local server work required by this goal.
+Routine validation runs on hosted CI. The capture and session-lifetime proofs are in progress.
 
 | # | Step | PR | Waits on | Status |
 | --- | --- | --- | --- | --- |
@@ -21,8 +20,8 @@ goal an exception.
 | 3 | The guard as a pure function, with the hostile corpus | 1a | 2 | done [proof](history/2026-12-05-system-browser.md) |
 | 4 | `map scrub` and its by-value check | 1a | 1, 2 | done [proof](history/2026-12-05-system-browser.md) |
 | 5 | The Chrome lookup moves to a foundation package; playwright-core moves to the root catalog | 1b | the compute limit | done [proof](history/2026-12-05-system-browser.md) |
-| 6 | `map capture`: the guarded browser, its watchdog and lock, refusals, the record list written before and after each write | 1b | 3, 5 | todo |
-| 7 | The capture itself: HAR and streams, recording only after sign-in | 1b | 6 | todo |
+| 6 | `map capture`: the guarded browser, its watchdog and lock, refusals, the record list written before and after each write | 1b | 3, 5 | doing [session lifetime](history/2026-12-05-session-lifetime.md) |
+| 7 | The capture itself: HAR and streams, recording only after sign-in | 1b | 6 | doing [HAR proof](history/trial-4-streams.md) |
 | 8 | `map cleanup` | 1b | 6 | todo |
 | 9 | Trial 4: the streaming fixture | 1b | 7 | doing [trial 4](history/trial-4-streams.md) |
 | 10 | Trial 1: the driver | 2 | PR 1b merged | todo |
@@ -39,7 +38,7 @@ goal an exception.
 | 21 | `map shapes` and the printer to Effect v4 Schema | 4 | 18 | todo |
 | 22 | `map stack` and the `stack-evidence` skill | 5 | PR 1b merged | todo |
 | 23 | `map test` and `map record`; the planner, generator and healer ported into skills | 5 | PR 2 merged | todo |
-| 24 | Trial 7: the attack on the guard | 5 | 18, 23 | todo |
+| 24 | Trial 7: the attack on the guard | 5 | 18, 23 | todo [review decision](history/2026-12-05-trial-7-review.md) |
 | 25 | Trial 8: the store's layout | 6 | 13, 16, 20, 21 | todo |
 | 26 | `map validate`, the `map-keeper` skill, the commands' rows in the docs | 6 | 25 | todo |
 | 27 | Close the goal: the SPEC's status, the Acceptance boxes, a closing note | closing | PR 6 merged | todo |

@@ -72,7 +72,7 @@ export const memberUsernames = (client: UsernameClient): AuthPluginDeclaration =
   const native = username({ displayUsername: false })
   const current = Effect.fn("Username.current")(function* (
     subject: string
-  ): Effect.fn.Return<{ username: TypedUsername | null }, APIError, Scope.Scope> {
+  ): Effect.fn.Return<{ readonly username: TypedUsername | null }, APIError, Scope.Scope> {
     const userId = yield* UserId.decodeEffect(subject).pipe(Effect.mapError(failed))
     const registry = yield* client
     const username = yield* registry.CurrentUsername({ userId }).pipe(Effect.mapError(failed))
@@ -82,7 +82,7 @@ export const memberUsernames = (client: UsernameClient): AuthPluginDeclaration =
     readonly subject: string
     readonly username: TypedUsername
     readonly previous: O.Option<TypedUsername>
-  }): Effect.fn.Return<{ status: true }, APIError, Scope.Scope> {
+  }): Effect.fn.Return<{ readonly status: true }, APIError, Scope.Scope> {
     const userId = yield* UserId.decodeEffect(input.subject).pipe(Effect.mapError(failed))
     const registry = yield* client
     const replacement = input.username

@@ -6,7 +6,7 @@
  *
  * **Details**
  *
- * The browser never reads these. It sees only public `VITE_*` flags (src/web/Runtime/Api.runtime.ts).
+ * The browser never reads these. Its configuration exposes only public `VITE_*` flags.
  *
  * The logging settings (`LOG_LEVEL`, `LOG_FORMAT`) are `logSettings` of `@beep/observability/Logging`, which both
  * Workers read.
@@ -40,7 +40,7 @@ import { $I } from "../internal/identity.ts"
 export const optionalUrl = (name: string) => Config.schema(OptionalUrl, name).pipe(Config.withDefault(O.none<URL>()))
 
 /**
- * The Worker's Effect DevTools client (src/server/RequestTelemetry.service.ts): `EFFECT_DEVTOOLS_URL`, the DevTools server's
+ * The address for the Worker's per-request Effect DevTools client: `EFFECT_DEVTOOLS_URL`, the DevTools server's
  * WebSocket address (`ws://localhost:34437`, where the editor extension listens). Unset, the default: off. Read by a
  * development build only; a production build has no DevTools client in the Worker at all.
  *
@@ -118,7 +118,7 @@ const OtlpHeaders = S.String.pipe(
 ).annotate({ description: "The collector's headers in OpenTelemetry's comma-separated form." })
 
 /**
- * Telemetry to a collector (src/server/Telemetry.layer.ts; `bun run telemetry` starts one locally).
+ * Settings for exporting telemetry to an OTLP collector. Run `bun run telemetry` to start one locally.
  *
  * **Details**
  *

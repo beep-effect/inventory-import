@@ -1,24 +1,26 @@
 /**
  * The lift, `graphOf` and `threadGraph` (report 14 section 4), in memory. The thread's twenty-four triples (section 4.4,
- * with step 11's tenant names and hand-written person's name and account) are asserted on the value `threadGraph()` returns, and every expected IRI is built from the vocabulary's `base` and
+ * including tenant names and the hand-written person and account) are asserted on the value `threadGraph()` returns, and every expected IRI is built from the vocabulary's `base` and
  * namespace, never written out.
+ *
+ * **Details**
  *
  * The planted cases hold the lift to its marks: a copy of `Member` whose `role` mark is changed gives other triples,
  * so a lift that wrote a grant for every member, whatever the mark said, fails here.
  *
- * The literals (party slice, step 4): the kernel's `Activity` gives a string and an instant in its encoded ISO text;
- * planted structs give an absent and a present `Option`, and a boolean on step 2's copy, since no record of the kernel
+ * Literal coverage: the kernel's `Activity` gives a string and an instant in its encoded ISO text;
+ * planted structs give an absent and a present `Option`, and a boolean on the fixture vocabulary, since no record of the kernel
  * has a boolean field; each value its datatype does not write is planted and refused. The People page's `Person`
  * names no tenant, so its caller gives one beside the rows, and a tenant given to a record that names its own is
  * refused (decision 149), as is a record that names its tenant in two fields.
  *
- * A path that ends in an attribute (party slice, step 11; decisions 155 and 161): it states nothing, and the record still
+ * A path that ends in an attribute (decisions 155 and 161): it states nothing, and the record still
  * lifts, unless its node step is a relation another field fills, whose object then carries the literal, untyped. Each
  * branch is planted on a struct beside the kernel's records: the reuse with a fixed concept and two fields filling the
  * relation, each stating nothing for that field while the rest of the record lifts (decision 178), a reverse step, and a
  * node step no field fills, each with the near miss that differs from it by one step.
  *
- * A class that stores no id (party slice, step 7; decision 135): on copies of the kernel's terms with one class's
+ * A class that stores no id (decision 135): on copies of the kernel's terms with one class's
  * records storing no id, the lift makes no node of it as a record, as a path's node or as a link's object, and the
  * same record lifts on a copy where another class stores none.
  *
@@ -155,7 +157,7 @@ const liftEntry: {
   })
 )
 
-// Step 2's copy, whose `onHold` is a boolean of `Member`: its keys bound to the kernel's pointer helper, as in
+// The fixture vocabulary, whose `onHold` is a boolean of `Member`: its keys bound to the kernel's pointer helper, as in
 // `Pointers.test.ts`, since the kernel's own helpers know no `onHold`.
 type Copy = typeof constructsVocabulary
 const copyProperty = pointerFor<{
@@ -165,7 +167,7 @@ const copyProperty = pointerFor<{
   }
 }>()
 
-/** The thread's context on step 2's copy. */
+/** The thread context using the fixture vocabulary. */
 const copyContext = Effect.gen(function* () {
   const context = yield* threadContext
   const vocabulary = yield* Vocabulary.decodeEffect(constructsVocabulary, { onExcessProperty: "error", errors: "all" })
@@ -610,9 +612,8 @@ describe("the lift's literals", () => {
     })
   )
 
-  // Effect keeps a field's symbol key as it is; the lift read it as the string "Symbol(action)", so the value was
-  // looked up under a key the row does not have. No property of the graph is named by a symbol (decision of
-  // 2026-12-01, "symbol keys refused"), so such a field is refused, and one marked as standing for no term still lifts.
+  // A symbol key is distinct from its display string. Converting it to text would read a different row field.
+  // decision: 2026-12-01-the-repo-cli-and-ontology-gate-findings-are-fixed-one-pr-each
   it.effect(
     "refuses a symbol-keyed attribute by name, and lifts a symbol-keyed field that stands for no term",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | readonly Triple[] | LiftRefused> {

@@ -7,6 +7,7 @@
   "rules": [],
   "pace": { "requestsPerMinute": 30, "actionIntervalMs": 1000 },
   "capture": {
+    "recordHosts": ["localhost:5173"],
     "denyRoutes": ["/sign-in"],
     "denyDialogs": [],
     "maskFields": ["input[type=password]", "input[autocomplete=one-time-code]"]

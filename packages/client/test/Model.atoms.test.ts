@@ -216,7 +216,7 @@ const fiveMinutesPass = passes(Duration.sum(keepUnwatched, Duration.seconds(1)))
 
 /**
  * The library's clock, for the registry's idle sweep: it lets an atom nobody reads go on `setTimeout` and `Date.now()`
- * (`effect/reactivity/AtomRegistry.ts`), which the test's clock cannot move, so a test that crosses it fakes that clock
+ * in the registry, which the test's clock cannot move, so a test that crosses it fakes that clock
  * with vi first (`libraryClockFaked`). A screen's leave reaches the read's hold only once the sweep has let the
  * screen's atom go, 50 ms after the leave on `lookingAt`'s page.
  */

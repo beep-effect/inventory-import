@@ -36,18 +36,10 @@ import { $I } from "../../internal/identity.ts"
 import { kinds } from "./Kinds.schema.ts"
 import { LawRead, Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
-import type { Ledger } from "./internal/ledger.ts"
-import {
-  Standing,
-  ledgerAgainst,
-  ledgerFiles,
-  ledgerShard,
-  readLedger,
-  standingOf,
-  standingWords
-} from "./internal/ledger.ts"
+import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
   codeFiles,
+  heldFindings,
   ledgerFindingLines,
   ledgerLawCases,
   listedPlaces,
@@ -215,22 +207,6 @@ const answered = (input: {
       )
     : A.of(WordsFinding.cases.Clean.make({ listed: input.listed }))
 
-/** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
-const againstLedger =
-  (ledger: Ledger) => (at: { readonly file: string; readonly found: ReadonlyArray<WordsFinding> }) =>
-    O.match(standingOf(ledger, { file: at.file, now: A.length(at.found) }), {
-      onNone: () => at.found,
-      onSome: (standing) =>
-        O.match(standingWords(standing, wordsLedger), {
-          onNone: () => A.empty<WordsFinding>(),
-          // A file that gained a place shows them all, so the new one is found among them.
-          onSome: (words) => {
-            const said = WordsFinding.cases.Standing.make({ file: at.file, words, standing })
-            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<WordsFinding>(said)
-          }
-        })
-    })
-
 /**
  * Whether a file's package may hold a table of words: its layer is one the registry's `data` kind names, so a
  * `.data.ts` there passes `laws block-files`. The client's is not.
@@ -296,17 +272,14 @@ export const words = Effect.fn("Words.words")(function* (): Effect.fn.Return<
     return A.make(WordsFinding.cases.Unheld.make({}), WordsFinding.cases.Unlisted.make({ why: listed.failure }))
   }
   const files = listed.success
-  const found = yield* Effect.forEach(
+  const held = yield* heldFindings({
     files,
-    (file) =>
-      Effect.map(placesIn({ file, tables: holdsTables(packages)(file) }), (places) => ({ file, found: places })),
-    { concurrency: 16 }
-  )
-  // A file the law could not read says only that: its places are unknown, so it is never held to the ledger, where it
-  // would read as clean and be told to take its line off, which the ledger cannot give back.
-  const held = A.flatMap(found, ({ file, found: places }) =>
-    A.some(places, WordsFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
-  )
+    ledger: ledger.success,
+    path: wordsLedger,
+    read: (file) => placesIn({ file, tables: holdsTables(packages)(file) }),
+    isUnread: WordsFinding.guards.Unread,
+    report: (at) => WordsFinding.cases.Standing.make(at)
+  })
   const against = yield* ledgerAgainst({ path: wordsLedger, now: ledger.success, files })
   return answered({
     problems: A.appendAll(

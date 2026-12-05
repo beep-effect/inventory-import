@@ -119,6 +119,32 @@ describe("laws encoded --package", () => {
   )
 
   it.effect(
+    "keeps nested packages and declaration files out of the selected package's comparisons",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const only = O.some("packages/a")
+      const fixture = {
+        ...written("a"),
+        ...written("a/src/nested"),
+        "packages/a/src/Header.d.ts": "export declare namespace Header { export type Encoded = string }"
+      }
+      const output = yield* inTree(
+        fixture,
+        Effect.gen(function* () {
+          yield* writing(only)
+          const repo = yield* Repo
+          const generated = yield* repo.text(repo.join(repo.root, "packages/a", encodedTestFile))
+          const nested = yield* repo.exists(repo.join(repo.root, "packages/a/src/nested", encodedTestFile))
+          return { generated, nested }
+        })
+      )
+      expect(output.generated).toContain("M0.Sku.Encoded")
+      expect(output.generated).not.toContain("nested")
+      expect(output.generated).not.toContain("Header")
+      expect(output.nested).toBe(false)
+    })
+  )
+
+  it.effect(
     "writes every package's without it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* inTree(tree, writing(O.none()))

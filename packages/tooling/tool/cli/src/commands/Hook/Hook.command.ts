@@ -1,22 +1,15 @@
 /**
- * `hook`: the checks Claude Code's hooks run around an agent's tool calls, as commands. `.claude/settings.json` calls
- * each straight from the repository CLI (`bun packages/tooling/tool/cli/src/bin.main.ts hook <name>`); each reads
- * Claude Code's payload on standard input, says nothing and exits 0 when it has nothing to say or cannot read it, and
- * hands a refusal back to the agent on standard error with exit 2.
+ * Provides the commands Claude Code invokes before shell calls and after edits. Each reads a tool payload from
+ * standard input. A refused action produces an explanation on standard error and exits with status 2.
  *
  * **Details**
  *
- * - `hook bash`, before Bash: a pull request body written past the provenance footer, a push CLAUDE.md keeps for
- *   Benjamin, or a root script that has left `package.json`, answered with the command to run instead.
- * - `hook defaults`, `hook shapes`, `hook idioms`, after an edit: the defaults law, the dual and shape-rules laws with
- *   `unions:check`, and the idiom and failure laws, on the file edited, in its own checkout (`EditHook.task.ts`). The idioms hook also
- * suggests match APIs when the edit contains a switch statement.
- * - `hook schema-idiom`, after an edit: hints only, and always exits 0.
+ * The Bash hook checks pull request provenance, reserved pushes and obsolete root scripts. It loads the guard
+ * only for commands that could match. The edit hooks check defaults, shapes, unions, idioms and failures against
+ * the edited file’s checkout. Match suggestions and schema-idiom hints are advisory.
  *
- * The one thing not to break: `hook bash` runs before every Bash call, so a payload that names neither `gh` and `pr`,
- * `git` and `push`, nor `bun run` and a script name (`bashMayRefuse`) is let through before the guard is loaded, and every hook loads its laws only when it runs
- * (`bin.main.ts` loads only this group for `hook`). Another checkout's program is asked for a command by
- * `Command.make("<name>"` in this file, so each is made with its name written so.
+ * Each hook loads its laws on demand. A missing or unreadable payload exits successfully without output.
+ * Hook command names appear as literals so an invocation from another checkout can discover them.
  *
  * @packageDocumentation
  */

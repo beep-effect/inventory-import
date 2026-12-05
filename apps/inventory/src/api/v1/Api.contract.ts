@@ -1,7 +1,7 @@
 /**
- * The API contract, version 1. The server implements it (src/server) and the browser calls it through a client
- * derived from this same definition (src/web/Runtime/Api.runtime.ts), so a renamed field is a compile error on both sides.
- * Sign-in routes are never versioned: Better Auth answers /api/auth/*, beside this (@inventory/access-host/SignIn).
+ * Defines version 1 of the inventory HTTP API. The Worker implements this contract and the browser derives
+ * its client from it, so changing a field is checked at both ends. Better Auth handles sign-in separately
+ * under `/api/auth`.
  *
  * @packageDocumentation
  */

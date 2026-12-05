@@ -1,5 +1,5 @@
 /**
- * `vendor alchemy check --install`, and step 8 of a move: what a fresh clone gets, with nothing cached and the
+ * `vendor alchemy check --install` verifies what a fresh clone gets, with nothing cached and the
  * library's registry out of reach. Every file git would commit is copied to a temporary folder (a link as a link),
  * and `bun install --frozen-lockfile` runs there, its own output on the terminal, with an empty cache and every
  * request through the refusing proxy (`RefusingProxy.service.ts`). Then the hosts it asked for are counted, and the

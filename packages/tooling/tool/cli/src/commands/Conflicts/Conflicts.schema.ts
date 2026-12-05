@@ -1,6 +1,5 @@
 /**
- * What `conflicts census` measures (goals/merge-conflicts, step 7): each merge commit replayed with git's merge-tree,
- * the files it conflicted in, and the kind of each file, so the goal is judged from git and not asserted.
+ * Describes each replayed Git merge, the files that conflicted and their classifications for the census.
  *
  * @packageDocumentation
  */

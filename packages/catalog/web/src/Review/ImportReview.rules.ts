@@ -119,7 +119,8 @@ const toFix: {
     label: ProblemKindId.is.Spaces(proposal.kind) ? O.some(words.say(c.TrimValue.make({}), reviewScreen)) : O.none(),
     why: {
       basis: words.say(proposal.basis, proposalEvidence),
-      // What each value means, when the values do not speak for themselves ("2024-04-06 (month first)"): the words on
+      // What each value means, when the values do not speak for themselves (for example, which part of an ambiguous
+      // date is the month): the words on
       // the buttons that take them.
       ...(A.isReadonlyArrayEmpty(labels) ? {} : { labels: A.map(labels, words.say(proposalEvidence)) }),
       ...(A.isReadonlyArrayEmpty(alternatives) ? {} : { alternatives: alternatives }),
@@ -130,7 +131,7 @@ const toFix: {
   })
 })
 
-/** The most fields a keep-or-replace button names; the row's question names every one (decision 2026-12-01). */
+/** The most fields a keep-or-replace button names; the row's question names every one. */
 const fieldsOnAButton = 3
 
 type StoredDifferenceSide = keyof Omit<StoredDifference.Encoded, "field">
@@ -489,7 +490,7 @@ const toRegionRow: {
         reason: O.some(reasonShownFor(words.say(open.reason, rowReasons), row.reasons.length, words))
       })
     ),
-    // What such a row still offers (Benjamin, 2026-11-29: "Type another SKU, see row N"): the kept row side by
+    // What such a row still offers: the kept row side by
     // side, and another SKU, which makes it its own row again. The region does not ask it or count it.
     () => O.map(row.leftOutFor, leftOutOfferFor(words))
   )

@@ -1,23 +1,15 @@
 /**
- * Claude Code's hooks after an edit: `hook defaults`, `hook shapes` and `hook idioms` run laws on the one file an
- * edit wrote and refuse with the law's words, so the agent is told the line and what to write while it still holds
- * the change in mind; `hook schema-idiom` only hints. Each reads `tool_input.file_path` of the payload, reads only the
- * endings its laws read (`Hook.rules.ts`) and a file that is there, and runs no law otherwise.
+ * Runs the defaults, shapes and idioms checks on the edited file when its extension matches. The schema-idiom
+ * hook offers suggestions. Each hook reads the edited path from the tool payload.
  *
  * **Details**
  *
- * **The file's own checkout.** An edit is judged by the checkout the file is in (git's answer for its folder), not
- * by the one Claude Code started the program from: an edit inside `.claude/worktrees/<lane>` is read by that
- * worktree's laws, against its ledgers and baselines. When the file's checkout is the one this program is in, the
- * laws run here, in this process, with the repository rooted there. Otherwise that checkout's own program is started
- * with the same payload (`bun <root>/packages/tooling/tool/cli/src/bin.main.ts hook <name>`, one process more) and
- * its refusals are relayed: the laws of a branch are its own code, which this program's may not be. The invoking
- * program reads the edited file and renders any advisory idiom hints itself. A checkout whose `Hook.command.ts`
- * does not make the command (one cut before it came in), or that has none, supplies no refusal.
+ * The file’s Git checkout supplies its laws and ledgers. An edit in the invoking checkout runs in process.
+ * For another checkout, the hook passes the payload to that checkout’s CLI and relays its findings. The invoking
+ * CLI renders advisory idiom hints itself. If the target checkout lacks the hook, it supplies no refusal.
  *
- * The one thing not to break: a hook never stops an agent because the hook broke. A payload it cannot read, a file
- * it does not read, a law that cannot run and a checkout it cannot start all end with nothing said and exit 0; only
- * a law that refuses ends with exit 2.
+ * A law violation exits with status 2. An unreadable payload, an unsupported file or an unavailable checker
+ * lets the edit proceed with status 0.
  *
  * @packageDocumentation
  */
@@ -96,7 +88,7 @@ interface LawHookSpec {
 
 /**
  * The laws of each hook that refuses, as the shell hooks ran them: `laws defaults <file>`, `laws shapes <file>` and
- * then `unions:check` on the file (a new break only: goals/schema-and-unions, step 8), and for `idioms` the seven idiom
+ * then `unions:check` on the file for newly introduced violations, and for `idioms` the seven idiom
  * and failure laws in the order the shell hook looped over them, now in one process.
  */
 const lawHooks: { readonly [hook in LawHook]: LawHookSpec } = {

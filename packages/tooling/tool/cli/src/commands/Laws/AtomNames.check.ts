@@ -1,32 +1,18 @@
 /**
- * An atom is named for what it is, never for being an atom. The law reads the exported names of every `.atoms.ts`
- * file of the UI packages (`internal/uiPackages.ts`), their tests and the kit's vendored folders left out, and refuses:
+ * Checks exported names in UI atom modules. Keyed atoms created with `perKey` or `Atom.family` must end in
+ * `Of`, and scopes created with `ScopedAtom.make` must end in `Scope`. An exported name cannot end in `Atom`.
  *
  * **Details**
  *
- * 1. an exported name made by `perKey(…)` or `Atom.family(…)` that does not end in `Of` (`rowsOf(id)`);
- * 2. an exported name made by `ScopedAtom.make(…)` that does not end in `Scope` (`RegionScope`);
- * 3. an exported name that ends in `Atom`, which the file's ending already says (`region`, not `regionAtom`).
- *
- * It reads each file's syntax tree alone: it opens no other file and asks no type (`internal/atomNamesCode.ts` says
- * how a maker is told). So it cannot read, and review holds (docs/ui.md, "State is atoms"):
- *
- * - noun against verb: whether a read is a noun (`notices`) and a write an imperative verb (`dismissNotice`);
- * - the converse of `Of` and `Scope`: a name ending in `Of` made otherwise (`lockOf`, a plain function) passes;
- * - an atom keyed or scoped through a helper of another file, and a name the file does not export;
- * - a name in any other file: a screen's or a component's atoms are `atom-builds`' (they move to a `.atoms.ts` and are
- *   named right there), and a `.runtime.ts` holds free names.
- *
- * `ledgers/atom-names.json`, in each package, names the files that broke the rule when the law came, each with how many
- * names, which only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not
- * listed is refused for its first name. A file's line comes off in the commit that renames its last name.
+ * The check recognizes constructors in the file it reads and skips tests and vendored code. Review determines
+ * whether a read has a noun for its name or a write has an imperative verb. A suffix on its own does not prove
+ * which constructor produced a value.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -39,18 +25,10 @@ import { $I } from "../../internal/identity.ts"
 import { AtomNameFault, isAtomsFile, readAtomNames } from "./internal/atomNamesCode.ts"
 import { LawRead, Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
-import type { Ledger } from "./internal/ledger.ts"
-import {
-  Standing,
-  ledgerAgainst,
-  ledgerFiles,
-  ledgerShard,
-  readLedger,
-  standingOf,
-  standingWords
-} from "./internal/ledger.ts"
+import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
   codeFiles,
+  heldFindings,
   ledgerFindingLines,
   ledgerLawCases,
   standingFindingFields,
@@ -179,22 +157,6 @@ const answered = (input: {
       )
     : A.of(AtomNamesFinding.cases.Clean.make({ listed: input.listed }))
 
-/** What one file's names say against the ledger: its names when it is not listed, else how its number moved. */
-const againstLedger =
-  (ledger: Ledger) => (at: { readonly file: string; readonly found: ReadonlyArray<AtomNamesFinding> }) =>
-    O.match(standingOf(ledger, { file: at.file, now: A.length(at.found) }), {
-      onNone: () => at.found,
-      onSome: (standing) =>
-        O.match(standingWords(standing, atomNamesLedger), {
-          onNone: () => A.empty<AtomNamesFinding>(),
-          // A file that gained a name shows them all, so the new one is found among them.
-          onSome: (words) => {
-            const said = AtomNamesFinding.cases.Standing.make({ file: at.file, words, standing })
-            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<AtomNamesFinding>(said)
-          }
-        })
-    })
-
 /** The misnamed exports of one file, each as a finding at its line, or why it was not read. */
 const namesIn = Effect.fn("AtomNames.namesIn")(function* (
   file: string
@@ -234,14 +196,14 @@ export const atomNames = Effect.fn("AtomNames.atomNames")(function* (): Effect.f
     return A.make(AtomNamesFinding.cases.Unheld.make({}), AtomNamesFinding.cases.Unlisted.make({ why: listed.failure }))
   }
   const files = listed.success
-  const found = yield* Effect.forEach(files, (file) => Effect.map(namesIn(file), (names) => ({ file, found: names })), {
-    concurrency: 16
+  const held = yield* heldFindings({
+    files,
+    ledger: ledger.success,
+    path: atomNamesLedger,
+    read: namesIn,
+    isUnread: AtomNamesFinding.guards.Unread,
+    report: (at) => AtomNamesFinding.cases.Standing.make(at)
   })
-  // A file the law could not read says only that, as `Waits.check.ts` does: its names are unknown, so it is never held
-  // to the ledger, where it would read as clean and be told to take its line off, which the ledger cannot give back.
-  const held = A.flatMap(found, ({ file, found: names }) =>
-    A.some(names, AtomNamesFinding.guards.Unread) ? names : againstLedger(ledger.success)({ file, found: names })
-  )
   const against = yield* ledgerAgainst({ path: atomNamesLedger, now: ledger.success, files })
   return answered({
     problems: A.appendAll(

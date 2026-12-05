@@ -74,7 +74,7 @@ export declare namespace PinnedPackage {
  *
  * **Details**
  *
- * `vendor/alchemy/sources.json`: the commit of the library's `main`, the day it was pinned, and every file kept.
+ * The pinned source manifest records the commit of the library's `main`, the day it was pinned, and every file kept.
  *
  * @category models
  */

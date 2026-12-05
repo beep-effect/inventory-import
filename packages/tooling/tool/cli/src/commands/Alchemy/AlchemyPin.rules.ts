@@ -53,7 +53,7 @@ export const library = "https://github.com/alchemy-run/alchemy"
 
 /**
  * The packages a move starts from; every package they need comes with them. Why each is one is in the script's
- * comment, kept in `vendor/alchemy/README.md`.
+ * comment in the vendored package documentation.
  *
  * @category getters
  */

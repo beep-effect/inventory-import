@@ -1,8 +1,6 @@
 /**
- * The corpus reader of goals/documents-graph, step 1: a fixture for each rule of the reader, each built so the rule
- * would fail it if the reader were wrong (a link in a code span, in a fence and in an indented block; a missing
- * target; an anchor; an external link; frontmatter that is a scalar, a list, invalid YAML, unclosed, or absent), and
- * `docs graph` run on a small repository, printing its counts and its two lists and failing nothing.
+ * Exercises link resolution, code-block exclusion and frontmatter parsing with small fixtures. The CLI fixture
+ * checks the counts and findings printed by the graph command.
  *
  * @packageDocumentation
  */
@@ -59,7 +57,7 @@ const ourWords = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>
 
 const known = knownOf(["docs/a.md", "docs/sub/b.md", "goals/forms/SPEC.md", "packages/x/src/x.ts", "README.md"])
 
-/** What a destination written in `docs/a.md` resolves to. */
+/** Resolves a link from the fixture document against the known files. */
 const fromA = (destination: string): LinkTarget => targetOf({ from: "docs/a.md", destination, known })
 
 describe("the corpus reader, a body's links", () => {

@@ -32,7 +32,6 @@ import {
   dateReadings,
   decimalComma,
   isCategory,
-  readDate,
   readDecimal,
   readVendors,
   thousandsComma,
@@ -403,57 +402,54 @@ const proposeByRule: {
     )
   }
   const dateProposal = (dateField: DateField): O.Option<Proposal> => {
-    if (Str.isEmpty(trimmed) || O.isSome(readDate(text))) return O.none()
-    const readings = dateReadings(text)
-    // A year written with two digits is never proposed: which century it means is the person's to say.
+    // Even with a consistent column order, a two-digit year leaves its century undecided.
     if (twoDigitYear(text)) return O.none()
-    if (DateReadings.$is("Both")(readings)) {
-      const dayFirst = DateTime.formatIsoDateUtc(readings.dayFirst)
-      const monthFirst = DateTime.formatIsoDateUtc(readings.monthFirst)
-      const { dayFirst: byDay, monthFirst: byMonth } = ctx.dateOrder[dateField]
-      // The column's own rows settle the order only when they all point one way.
-      if (byDay > 0 && byMonth === 0) {
-        return O.some(
-          proposal({
-            field,
-            kind: "Date",
-            to: dayFirst,
-            reading: proposalReadings.Likely.make({}),
-            basis: evidence.DayFirst.make({ dates: byDay }),
-            group: groups.DayFirst.make({ field })
-          })
-        )
-      }
-      if (byMonth > 0 && byDay === 0) {
-        return O.some(
-          proposal({
-            field,
-            kind: "Date",
-            to: monthFirst,
-            reading: proposalReadings.Likely.make({}),
-            basis: evidence.MonthFirst.make({ dates: byMonth }),
-            group: groups.MonthFirst.make({ field })
-          })
-        )
-      }
+    const readings = dateReadings(text)
+    if (!DateReadings.$is("Both")(readings)) return O.none()
+    const dayFirst = DateTime.formatIsoDateUtc(readings.dayFirst)
+    const monthFirst = DateTime.formatIsoDateUtc(readings.monthFirst)
+    const { dayFirst: byDay, monthFirst: byMonth } = ctx.dateOrder[dateField]
+    // The column's own rows settle the order only when they all point one way.
+    if (byDay > 0 && byMonth === 0) {
+      return O.some(
+        proposal({
+          field,
+          kind: "Date",
+          to: dayFirst,
+          reading: proposalReadings.Likely.make({}),
+          basis: evidence.DayFirst.make({ dates: byDay }),
+          group: groups.DayFirst.make({ field })
+        })
+      )
+    }
+    if (byMonth > 0 && byDay === 0) {
       return O.some(
         proposal({
           field,
           kind: "Date",
           to: monthFirst,
-          basis: evidence.AmbiguousDate.make({ cell: trimmed, monthFirst, dayFirst }),
-          reading: proposalReadings.Question.make({
-            alternatives: [dayFirst],
-            labels: [
-              evidence.MonthFirstLabel.make({ date: monthFirst }),
-              evidence.DayFirstLabel.make({ date: dayFirst })
-            ]
-          }),
-          group: groups.Ask.make({ field, text: trimmed })
+          reading: proposalReadings.Likely.make({}),
+          basis: evidence.MonthFirst.make({ dates: byMonth }),
+          group: groups.MonthFirst.make({ field })
         })
       )
     }
-    return O.none()
+    return O.some(
+      proposal({
+        field,
+        kind: "Date",
+        to: monthFirst,
+        basis: evidence.AmbiguousDate.make({ cell: trimmed, monthFirst, dayFirst }),
+        reading: proposalReadings.Question.make({
+          alternatives: [dayFirst],
+          labels: [
+            evidence.MonthFirstLabel.make({ date: monthFirst }),
+            evidence.DayFirstLabel.make({ date: dayFirst })
+          ]
+        }),
+        group: groups.Ask.make({ field, text: trimmed })
+      })
+    )
   }
   // Discontinued and active at once: one question on the row, asked on Active, with two ways out and neither taken
   // for the person. The second reading is a value of another cell (an empty Discontinued on), so `targets` names it.

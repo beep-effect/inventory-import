@@ -38,7 +38,7 @@ import { ConfigFile, TestFile, TypeScriptFile } from "../../../Text.schema.ts"
 import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
+import { isNode, nodes, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
 import { isVendoredUi } from "./uiPackages.ts"
 
 /** What `.length` is compared with to test for emptiness: every comparison. */
@@ -308,15 +308,6 @@ const isGuards = (object: unknown): boolean =>
   object["computed"] !== true &&
   isNamed(object["property"], ["guards"])
 
-/** The nodes a field of a node holds, when it holds a list: a program's statements, an import's specifiers. */
-const nodesIn: {
-  (key: string): (node: Node) => ReadonlyArray<Node>
-  (node: Node, key: string): ReadonlyArray<Node>
-} = dual(2, (node: Node, key: string): ReadonlyArray<Node> => {
-  const value = node[key]
-  return A.isArray(value) ? A.filter(value, isNode) : []
-})
-
 /** The name a namespace specifier binds (`* as X`), or none for any other specifier. */
 const namespaceName = (specifier: Node): ReadonlyArray<string> => {
   const local = specifier["local"]
@@ -327,8 +318,8 @@ const namespaceName = (specifier: Node): ReadonlyArray<string> => {
 
 /** The names a file's `import * as X from "…"` binds: a call on one is a module's function, never a method. */
 const namespaceImports = (program: Node): ReadonlyArray<string> =>
-  A.flatMap(nodesIn(program, "body"), (statement) =>
-    statement.type === "ImportDeclaration" ? A.flatMap(nodesIn(statement, "specifiers"), namespaceName) : []
+  A.flatMap(nodes(program["body"]), (statement) =>
+    statement.type === "ImportDeclaration" ? A.flatMap(nodes(statement["specifiers"]), namespaceName) : []
   )
 
 /** One comment, as `oxc-parser` gives it. */

@@ -349,6 +349,7 @@ export const JsonValue = S.Json.pipe(
     FromJson: S.fromJsonString(value).pipe(
       withStatics((schema) => ({
         decodeOption: S.decodeOption(schema),
+        decodeResult: S.decodeResult(schema),
         encodeEffect: S.encodeEffect(schema),
         encodeResult: S.encodeResult(schema)
       }))

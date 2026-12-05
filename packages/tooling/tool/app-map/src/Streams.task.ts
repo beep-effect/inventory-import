@@ -1,0 +1,173 @@
+/**
+ * Persist stream events from the Chromium targets attached during the recording phase.
+ * @packageDocumentation
+ */
+
+import * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
+import * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
+import * as Queue from "effect/Queue"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+
+import type { BrowserContext, CDPSession, Frame, Page } from "playwright-core"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
+
+import { harUrlFilter } from "./Har.rules.ts"
+import type { Target } from "./Target.schema.ts"
+
+const StreamLineFromJson = S.fromJsonString(S.JsonObject).pipe(
+  withStatics((codec) => ({ encodeResult: S.encodeResult(codec) }))
+)
+
+/** Connect the recorder to one page or isolated frame before its request is released.
+ * @category models
+ */
+export type AttachStreamTarget = (target: Page | Frame) => Effect.Effect<void, string>
+
+// Request IDs are local to a CDP session. Each listener remembers only admitted endpoints.
+const observe = (session: CDPSession, source: number, filter: RegExp, emit: (row: S.JsonObject) => void) => {
+  const urls = new Map<string, string>()
+  const remember = (id: string, url: string) => {
+    if (filter.test(url)) urls.set(id, url)
+    else urls.delete(id)
+  }
+  session.on("Network.responseReceived", ({ type, requestId, response }) => {
+    if (type === "EventSource") remember(requestId, response.url)
+  })
+  session.on("Network.webSocketCreated", ({ requestId, url }) => remember(requestId, url))
+  session.on("Network.eventSourceMessageReceived", ({ requestId, timestamp, eventName, eventId, data }) => {
+    const url = urls.get(requestId)
+    if (url !== undefined) emit({ source, requestId, url, timestamp, kind: "event-source", eventName, eventId, data })
+  })
+  const frame = (
+    kind: string,
+    requestId: string,
+    timestamp: number,
+    response: { opcode: number; payloadData: string }
+  ) => {
+    const url = urls.get(requestId)
+    if (url !== undefined)
+      emit({ source, requestId, url, timestamp, kind, opcode: response.opcode, data: response.payloadData })
+  }
+  session.on("Network.webSocketFrameSent", ({ requestId, timestamp, response }) =>
+    frame("socket-sent", requestId, timestamp, response)
+  )
+  session.on("Network.webSocketFrameReceived", ({ requestId, timestamp, response }) =>
+    frame("socket-received", requestId, timestamp, response)
+  )
+  session.on("Network.webSocketClosed", ({ requestId }) => urls.delete(requestId))
+  session.on("Network.loadingFinished", ({ requestId }) => urls.delete(requestId))
+  session.on("Network.loadingFailed", ({ requestId }) => urls.delete(requestId))
+}
+
+/** Record only after sign-in. The route owner attaches each page or isolated frame before releasing its stream read.
+ * @category programs
+ */
+export const writeStreams = Effect.fn("Map.writeStreams")(function* <E, R>(input: {
+  readonly context: BrowserContext
+  readonly target: Target
+  readonly pending: string
+  readonly during: (attach: AttachStreamTarget) => Effect.Effect<void, E, R>
+}): Effect.fn.Return<void, E | string | PlatformError.PlatformError, R | FileSystem.FileSystem> {
+  const filter = harUrlFilter(input.target)
+  if (O.isNone(filter)) return yield* Effect.fail("Choose recording hosts before starting the stream recorder.")
+  const fs = yield* FileSystem.FileSystem
+  yield* Effect.scoped(
+    Effect.gen(function* () {
+      const file = yield* fs.open(input.pending, { flag: "wx", mode: 0o600 })
+      const rows = yield* Queue.bounded<string, Cause.Done | string>(1024)
+      const writer = yield* Stream.fromQueue(rows).pipe(
+        Stream.encodeText,
+        Stream.runForEach((bytes) => file.writeAll(bytes)),
+        Effect.forkScoped
+      )
+      let source = 0
+      let active = true
+      const emit = (row: S.JsonObject) => {
+        if (!active) return
+        const encoded = StreamLineFromJson.encodeResult(row)
+        if (Result.isFailure(encoded) || !Queue.offerUnsafe(rows, encoded.success + "\n"))
+          Queue.failCauseUnsafe(rows, Cause.fail("Stream evidence could not be retained in full."))
+      }
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const scope = yield* Effect.scope
+          let accepting = true
+          const open = new Set<CDPSession>()
+          const sessions = new WeakMap<Page | Frame, Effect.Effect<void, string>>()
+          const listen = Effect.fn("Map.attachStreamListener")(function* (
+            target: Page | Frame
+          ): Effect.fn.Return<void, string, Scope.Scope> {
+            if (!active) return yield* Effect.fail("The stream recorder is closed.")
+            const session = yield* Effect.acquireRelease(
+              Effect.tryPromise({
+                try: () => input.context.newCDPSession(target),
+                catch: () => "Could not attach the stream listener."
+              }),
+              (attached) =>
+                Effect.tryPromise({
+                  try: () => attached.detach(),
+                  catch: () => "Stream listener already closed."
+                }).pipe(Effect.ignore)
+            )
+            open.add(session)
+            session.on("close", () => open.delete(session))
+            observe(session, ++source, filter.value, emit)
+            yield* Effect.tryPromise({
+              try: () => session.send("Network.enable"),
+              catch: () => "Could not enable the stream listener."
+            })
+          }, Scope.provide(scope))
+          const attach = Effect.fn("Map.attachStreamTarget")(function* (
+            target: Page | Frame
+          ): Effect.fn.Return<void, string> {
+            if (!accepting) return yield* Effect.fail("The stream recorder is closed.")
+            const candidate = yield* Effect.cached(listen(target))
+            const listener = sessions.get(target) ?? candidate
+            sessions.set(target, listener)
+            yield* listener.pipe(Effect.tapError((error) => Queue.fail(rows, error)))
+          })
+          yield* input.during(attach).pipe(
+            Effect.raceFirst(Fiber.join(writer).pipe(Effect.andThen(Effect.never))),
+            Effect.ensuring(
+              Effect.sync(() => {
+                accepting = false
+              })
+            )
+          )
+          // Wait for each attached target to acknowledge the recording boundary before draining its rows.
+          yield* Effect.forEach(
+            open,
+            (session) =>
+              Effect.tryPromise({
+                try: () => session.send("Network.disable", undefined, { timeout: 5000 }),
+                catch: () => "Could not finish the stream recording."
+              }).pipe(
+                Effect.catchIf(
+                  () => !open.has(session),
+                  () => Effect.void
+                )
+              ),
+            { concurrency: 1, discard: true }
+          )
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              active = false
+            })
+          )
+        )
+      )
+      yield* Queue.end(rows)
+      yield* Fiber.join(writer)
+      yield* file.sync
+    })
+  )
+})

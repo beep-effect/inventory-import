@@ -71,8 +71,8 @@ import {
   testOrigin,
   testSettings
 } from "./support/app.ts"
-import { checkBrowserHandoff } from "./support/scim/browserHandoff.ts"
 import { pressed } from "./support/press.ts"
+import { checkBrowserHandoff } from "./support/scim/browserHandoff.ts"
 import { productRows, seedLegacyCatalog } from "./support/scim/legacy.ts"
 import { applyTrialMigrations } from "./support/scim/migrations.ts"
 import { modelTransport } from "./support/scim/model.ts"

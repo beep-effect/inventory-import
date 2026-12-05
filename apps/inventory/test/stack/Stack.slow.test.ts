@@ -1,26 +1,17 @@
 /**
- * The stack test (goals/alchemy-uptake, step 4): the app's own stack, as `bun run beep infra dev` declares it, deployed
- * on Alchemy's local providers by its test harness, then used over HTTP as a person would: a test account signs in
- * with its cookie, imports items_clean.csv through the same upload and confirm the screen sends, and reads its 25
- * items back. The one thing not to break: the sign-in secret the stack mints is in no file the run writes. The state
- * is in memory; the local runtime still writes its databases under `.alchemy/local` here, so the run's own database
- * is removed when it ends (it holds the test accounts' password hashes and the run's sessions).
+ * Deploys the app stack on Alchemy's local providers and exercises it over HTTP. A test user signs in with a
+ * session cookie, uploads the clean sample, confirms the import and reads back 25 items. The harness checks that
+ * no file it writes contains the generated sign-in secret. It removes its local database of accounts and sessions.
  *
- * Beside it, the harness test of the model's Worker (Benjamin, 2026-11-26, "Beside the stack test"; host-03, access-01,
- * access-02), sent to the local address `alchemy dev` gives that Worker (localhost:1338, "Restate for dev:alchemy",
- * 2026-11-27), as the site's Worker will send it over the binding: a `TakeCall` sent with the cookie the site handed
- * at sign-in is decided as that member, one with no cookie is refused `NotSignedIn`; and a `watch` opened with the
- * cookie is closed once its verdict runs out after a sign-out ("One minute at most"; about ten seconds later than
- * that under `alchemy dev`, said where it is checked), its reconnect refused `NotSignedIn`. It holds
- * what no fast test can: the binding names the stack hands the Worker, the Secure-cookie setting, the D1 database
- * both Workers read and the Durable Objects host.
+ * **Details**
  *
- * And the harness test of the hosted half (tests-13, host-06's check): one list of calls, sent to the model's Worker
- * on Durable Objects and to the same composition in memory (`modelsOn` on `Domain.InMemory`, judged over the site's
- * own sessions), answers the same, refusal by refusal; the site's forwarding route (host-04) reads the view the calls
- * made, over HTTP and as a live read at the member's own address, refuses a live read at somebody else's address with
- * the lookup's sentence, and refuses a call from another site. What it does not hold: a deployed stage's Secure
- * cookie, and a page in a browser (the headless look on `bun run dev` holds that).
+ * The model Worker accepts a usage call carrying the site's session cookie and refuses an anonymous call.
+ * After sign-out, a live read closes when its session verdict expires and reconnecting is refused. Running
+ * the same commands against Durable Objects and the in-memory host checks that their answers and refusals agree.
+ *
+ * The site's forwarding route serves the resulting view over HTTP and as a live read, refuses a read for the
+ * wrong member, and rejects a cross-site call. This exercises the local stack's bindings, session configuration,
+ * shared D1 database and Durable Objects. Browser rendering and deployed cookie behavior need separate checks.
  *
  * @packageDocumentation
  */
@@ -920,8 +911,7 @@ test(
     const [waited, ended] = yield* Fiber.join(watching).pipe(Effect.timeout(Duration.seconds(90)), Effect.timed)
     deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     // The verdict runs out a minute after the read opened. Under `alchemy dev` the object closed it about 70 s after
-    // it opened, twice on 2026-11-27: some 10 s after the verdict ran out, for a reason not found in the library (its
-    // alarm closes the read, `@alchemy.run/domain/src/DurableObjects.ts`, `makeExpiry`). Not looked at on a deploy.
+    // it opened in two local runs. Allow for that observed alarm delay when checking the elapsed time.
     deepStrictEqual(Duration.isLessThanOrEqualTo(waited, Duration.seconds(75)), true)
   }).pipe(saidPerCall, Effect.scoped),
   { timeout: 120_000 }

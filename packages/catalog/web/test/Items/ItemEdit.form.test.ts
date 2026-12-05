@@ -1,6 +1,6 @@
 /**
- * The item editor against the verdicts recorded from `readItemForm` and `formOf` before deleting them (goals/forms,
- * step 6). The sweep checks the wire edits, the sentences by box, and the text and choices a stored item opens on.
+ * Checks the edits the item form sends, the validation messages beside each field, and the text and choices
+ * shown when a stored item is opened. Recorded cases preserve the original form's behavior.
  *
  * @packageDocumentation
  */

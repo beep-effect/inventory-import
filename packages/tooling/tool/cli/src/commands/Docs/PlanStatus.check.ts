@@ -1,6 +1,6 @@
 /**
- * The part of `docs check` that holds a plan's status cells: in every `goals/<goal>/PLAN.md`, each cell under a table's
- * `Status` heading is one of four words (`todo`, `doing`, `done`, `dropped`), and may be followed by one link.
+ * Checks the Status column in each goal plan. Each cell must contain `todo`, `doing`, `done` or `dropped`,
+ * optionally followed by one link.
  *
  * **Details**
  *

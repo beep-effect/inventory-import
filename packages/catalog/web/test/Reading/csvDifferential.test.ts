@@ -1,11 +1,7 @@
 /**
- * The definition of done for moving CSV reading onto @beep/csv: the reader gives exactly the table (cells, row
- * numbers, Notes, format) or exactly the problem the papaparse reader gave, for every CSV fixture, both samples and
- * generated text with stray quotes, quoted line breaks and an unclosed quote, read whole and in pieces of any size.
- * The papaparse reader's results were recorded in test/fixtures/csv-expected/ while it was still installed;
- * `bun cli/src/bin.main.ts parity record csv` (from apps/inventory) writes current-reader snapshots for an
- * intentional wire-shape change.
- * The comparison only reads the recorded snapshots.
+ * Compares CSV tables and problems against recorded papaparse results, including row numbers, notes and format.
+ * Samples and generated cases cover stray quotes, quoted line breaks and unclosed quotes, both whole and chunked.
+ * The comparison reads snapshots. The inventory CLI’s `parity record csv` command updates them for an intended format change.
  *
  * @packageDocumentation
  */

@@ -1,8 +1,7 @@
 /**
  * What the fold tests share: the model in memory under `Story`, the translation of a screen's presses into the model's
  * commands, a walk of seeded presses by one or two people with `act` as the reference, and the tallies a walk keeps.
- * The tests are `test/Review/ReviewModelFold*.fold.test.ts`, one file for each long property, so Vitest runs them side by side
- * (goals/ci-speed, step 16).
+ * Each long property runs independently so the test runner can schedule them in parallel.
  *
  * @packageDocumentation
  */
@@ -780,7 +779,7 @@ export const modelSide = (input: {
       const saw = topOf(stack)
       const covered = coveredIn(known(), row)
       // On a covered row the screen says whether the press leaves it reading as it reads through its groups: then it is
-      // no change, and recorded as nobody's (Benjamin, 2026-11-22: "No change, Ana's undo applies").
+      // no change, and recorded as nobody's.
       const asItReads = covered && holdsAlready(foldRow(known(), row), decision)
       const sawUndone = undoneChange(row)
       const command = (seen: {
@@ -2304,10 +2303,8 @@ export const nothingYet: Tally = {
   behindGroupUndos: 0
 }
 /**
- * What the 25 runs of two people add up to at the seed, every count of a tally: `ReviewModelFoldTwoPeople.fold.test.ts`
- * asserts each one with its reason and then the whole, and the property that names a row only when it changed it
- * (`ReviewModelFoldChanged.fold.test.ts`) meets the same counts but for `compared` and `noAnswer`. Each property runs in
- * a file of its own so that Vitest runs them side by side, so the second compares with this and not with the first's run.
+ * The expected tallies for 25 seeded two-person runs. Both properties compare their own results against these
+ * counts, allowing them to run independently. The changed-row property asserts its own `compared` and `noAnswer`.
  */
 export const twoPeopleTally: Tally = {
   groupActs: 461,

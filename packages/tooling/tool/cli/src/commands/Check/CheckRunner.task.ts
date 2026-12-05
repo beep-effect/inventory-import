@@ -25,6 +25,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { RepoError } from "../../Cli.errors.ts"
 import type { Entry } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
+import { compilerThreadEnv } from "../../internal/toolThreads.ts"
 import type { RunGuardShape } from "../Guard/RunGuard.service.ts"
 import { RunGuard } from "../Guard/RunGuard.service.ts"
 import type { TurboCounts } from "./CheckRecord.schema.ts"
@@ -36,6 +37,7 @@ import type { HostReadings, HostRun } from "./HostBudget.schema.ts"
 import {
   MemoryAtStart,
   MemoryFloor,
+  Width,
   ciMemoryWaitLimit,
   memoryFloorOf,
   memoryPollEvery,
@@ -310,6 +312,10 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
   )
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const tokenEnv = command.value === "turbo" ? yield* cacheTokenEnv() : {}
+  const threads =
+    O.isSome(host) && O.isSome(widths) && (!host.value.ci || host.value.pushStep)
+      ? yield* compilerThreadEnv(Width.widthText(widths.value.vitest))
+      : {}
   const child = ChildProcess.make(
     command.value,
     turboWords({
@@ -322,7 +328,7 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
       stdin: "inherit",
       stdout: "inherit",
       stderr: "inherit",
-      env: { ...O.match(widths, { onNone: () => ({}), onSome: vitestWidthEnv }), ...tokenEnv },
+      env: { ...O.match(widths, { onNone: () => ({}), onSome: vitestWidthEnv }), ...threads, ...tokenEnv },
       extendEnv: true,
       killSignal: "SIGINT",
       forceKillAfter: turboGrace

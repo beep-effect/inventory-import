@@ -1,7 +1,7 @@
 /**
  * `vendor alchemy repin <commit> [--no-full-check]`: moves the Alchemy packages this repository keeps as files to
- * another commit of the library's `main` ("main" is its head), step for step and sentence for sentence as
- * the Python script it replaced moved them (goals/commands-only, step 7). In order, stopping at the first step that fails:
+ * another commit of the library's main branch. Passing `main` resolves its current tip. The move stops at
+ * the first failed operation.
  *
  * **Details**
  *
@@ -14,7 +14,7 @@
  * 10. `bun run check:full -- --force`, unless `--no-full-check`.
  *
  * A step from 1 to 9 that fails puts every file it changed back as it was, and runs `bun install` again once
- * `bun install` had run. Step 10 failing leaves the pin moved and says which files to restore; a move that passed
+ * `bun install` had run. A failing full check leaves the pin moved and says which files to restore; a move that passed
  * says the same line, to leave it. The move starts only when every file it rewrites is as committed. Nothing is
  * committed.
  *
@@ -98,7 +98,7 @@ interface Fetched {
   readonly manifest: unknown
 }
 
-/** A package's manifest member: `package/package.json`. */
+/** The manifest entry in a registry tarball. */
 const manifestMember = (members: ReadonlyArray<TarMember>): O.Option<TarMember> =>
   A.findFirst(members, (member) => member.name === "package/package.json")
 

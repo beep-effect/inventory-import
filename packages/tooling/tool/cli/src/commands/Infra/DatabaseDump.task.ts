@@ -5,13 +5,12 @@
  *
  * **Details**
  *
- * Must not break: the file holds every person's email and password hash, so it is made readable by its owner alone
- * before the first row is written, it goes nowhere but his home folder, and a dump that did not finish is removed.
+ * The dump contains email addresses and password hashes. Before writing the first row, the command creates a file in the
+ * owner’s home directory that only the owner can read. It removes an incomplete dump.
  *
- * It is a dump, never called a backup: the rows of the tables as they were at one moment, with no schema. D1 refuses
- * to export a database that has a full-text index (`itemSearch`) unless the tables are named, so this names every
- * table but the index's own, SQLite's and the migrations' ledger; a restore gets those three from the migrations
- * (`docs/operations.md`, "A dump of a stage's database").
+ * The dump contains data only. D1 requires an explicit table list for a database with a full-text index.
+ * The export excludes the index’s internal tables, SQLite’s own tables and the migration ledger. A restore
+ * uses migrations to recreate the schema and those structures.
  *
  * @packageDocumentation
  */

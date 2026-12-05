@@ -1,21 +1,15 @@
 /**
- * Confirm pressed while the import's rows are one act behind its record, on D1, with the catalog's model on the memory
- * host (`heldStores`: `DraftRows`' writes behind a gate the test shuts and opens): `DraftRows` has
- * written the person's act on row 2 and not yet the undo of it. The confirm's handler waits until the rows are written
- * up to the import's last change, then builds its plan there and sends `ConfirmImport` (decision 18). The model
- * refuses a plan built at an earlier change, `PlanBehind`. The one thing not to break: no plan is built from rows that
- * are behind the record, so nothing is confirmed that the person did not see.
+ * Exercises Confirm while the draft-row projection is behind the import record. The test holds back a row undo,
+ * then releases it. The handler must build its plan from the projected rows at the latest change. A plan
+ * from an earlier change is refused with `PlanBehind`.
  *
- * A group's act the same (decision of 2026-11-30, "tested as built"): rows 2 and 3 left out as one group and what
- * `DraftRows` writes of it held back (`groupRows`), Confirm waits, then builds its plan at the group's change with both
- * rows left out. On the memory host the group's two events reach `DraftRows` in one batch, so the place's own wait for
- * a group's rows (`placeOf` in `DraftRows.projection.ts`, the import's count arriving first) is not reached here: it is
- * held by `ConfirmPress.api.test.ts` and `DraftRows.test.ts` on the twin.
+ * **Details**
  *
- * Said plainly: tests, not a proof. The handler waits on what `DraftRows` stored (`waitForDraftRows`, the place it
- * last wrote against the import's last change), not on `DraftRows.caughtUp`. A press that waits ten seconds and is
- * refused as still saving is `ConfirmRevision.slow.test.ts`'s; the refusal in the model's own words is the story of
- * `PlanBehind` in `Review.story.test.ts`.
+ * For a group action, both omitted rows must be absent from the plan. The memory host delivers both events in
+ * one batch, so this case covers waiting for that batch. The projection tests cover delivery of individual events.
+ * The handler waits on the last change actually stored by `DraftRows`.
+ *
+ * decision: 2026-11-30-a-confirm-before-a-group-s-rows-is-tested-as-built
  *
  * @packageDocumentation
  */

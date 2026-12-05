@@ -519,6 +519,55 @@ export const ledgerFindingLines = {
 }
 
 /**
+ * Read each file and compare its finding count with the ledger. An unread file keeps every diagnostic because its
+ * count is unknown. A file whose count grew shows the change before its findings so the new places can be located.
+ * Results follow the caller's file order.
+ *
+ * **Example** (Keeping all diagnostics when a file was only partly read)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { heldFindings } from "./listed.ts"
+ *
+ * const found = await Effect.runPromise(heldFindings({
+ *   files: ["a.ts"], ledger: { "a.ts": 2 }, path: "ledgers/names.json",
+ *   read: () => Effect.succeed(["a.ts:3", "unread"]),
+ *   isUnread: (finding) => finding === "unread", report: ({ words }) => words
+ * }))
+ * found // => ["a.ts:3", "unread"]
+ * ```
+ *
+ * @category programs
+ */
+export const heldFindings = <Finding, E, R>(input: {
+  readonly files: ReadonlyArray<string>
+  readonly ledger: Ledger
+  readonly path: string
+  readonly read: (file: string) => Effect.Effect<ReadonlyArray<Finding>, E, R>
+  readonly isUnread: (finding: NoInfer<Finding>) => boolean
+  readonly report: (at: {
+    readonly file: string
+    readonly words: string
+    readonly standing: Standing
+  }) => NoInfer<Finding>
+}): Effect.Effect<ReadonlyArray<Finding>, E, R> =>
+  Effect.map(
+    Effect.forEach(input.files, (file) => Effect.map(input.read(file), (found) => ({ file, found })), {
+      concurrency: 16
+    }),
+    (results) =>
+      A.flatMap(results, ({ file, found }): ReadonlyArray<Finding> => {
+        if (A.some(found, input.isUnread)) return found
+        const standing = standingOf(input.ledger, { file, now: A.length(found) })
+        if (O.isNone(standing)) return found
+        const words = standingWords(standing.value, input.path)
+        if (O.isNone(words)) return A.empty()
+        const change = input.report({ file, words: words.value, standing: standing.value })
+        return Standing.guards.Grew(standing.value) ? A.prepend(found, change) : A.of(change)
+      })
+  )
+
+/**
  * The line each finding of `spec`'s law prints.
  *
  * @category formatting

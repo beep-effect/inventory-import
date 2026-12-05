@@ -11,6 +11,29 @@ binds two HTTP servers to ephemeral ports on loopback. The frame reads an event 
 The test reads the two labels on screen and compares the CDP event data, in order, with the two labels the server sent.
 Run `bun run --cwd packages/tooling/tool/app-map test:slow` with system Chromium installed.
 
-The two origins have different ports on the same site. This observation covers that frame and its two SSE messages.
-The full capture's HAR, cross-site frame and WebSocket evidence, both workers, journal reconciliation and by-value
-scrub remain open.
+The first two origins used different ports on the same site. A second run used localhost for the frame and the numeric loopback address for the parent. Both labels appeared on screen, but the parent page's CDP listener received zero events. Listening on the cross-site frame itself returned both. The fixture now enables the frame listener before the guard releases its event-stream read and keeps the original same-site case.
+The [HAR fixture](../../../packages/tooling/tool/app-map/test/Har.slow.test.ts) used a synthetic sign-in host and an app on two loopback ports. Chromium visited the app before recording began. While the recorder was active, the fixture submitted a form on the sign-in host, visited an excluded app route, then loaded an ordinary app response. The saved HAR contained the ordinary URL and response body. It omitted the earlier visit, the sign-in host, the excluded route, and all four private markers. The returned manifest contained one path and its SHA-256 matched an independent digest of the saved file. A second recording stopped partway and left only an explicitly incomplete HAR in its own directory.
+
+The fixture placed the dedicated profile and browser artifacts under the user's external data folder and removed its own test directory on exit. The HAR uses Playwright's minimal mode with embedded content and an explicit list of recording hosts. An older target without that list can still be decoded. Recording requires at least one approved host. The full session's sign-in handoff, WebSocket evidence from the frame and both workers, journal reconciliation, and by-value scrub remain open.
+
+## Saved HTTP and stream evidence
+
+The [recorded-stream fixture](../../../packages/tooling/tool/app-map/test/RecordedStreams.slow.test.ts) runs one observation against two loopback origins. The cross-site frame first receives an event on an excluded path, then reads two permitted events and opens a WebSocket. The fixture server received one subscription and sent a JSON reply. The raw JSONL contained the two permitted events in order, the sent subscription and the received reply. The excluded marker and its path were absent.
+
+The HTTP archive contained the frame's event-stream URL. The recorder wrote both artifacts in one external run directory, then published their paths and SHA-256 values in a manifest. The test read back the manifest and independently hashed both files. An interrupted second run retained only the incomplete HAR and JSONL.
+
+Playwright also placed a copy of the received socket frame inside the HAR. Initially the scrubber removed a nested credential from JSONL but left that second copy. The rerun fed the complete HAR and JSONL file to the scrubber and checked the resulting bundle for the synthetic credential and a signed socket URL value. Neither remained, and the ordinary reply was still readable.
+
+The app-map typecheck and all four slow cases on this recording branch passed locally. This covers the cross-site frame. Dedicated and shared worker handling, and a guard-sent write compared with its server ledger, remain open for trial 4.
+
+## Verify the saved files before scrubbing
+
+`bun run beep map scrub --target <target.json> --manifest <manifest.json>` reads the session's `{"secrets":[...]}` from stdin. It verifies the target, checks that both recorded files share a run directory inside the target's external raw folder, and hashes the bytes it will scrub. A copied manifest can refer back to the original files. The command decodes the HTTP archive and requires valid JSONL for the stream recording before emitting a bundle.
+
+The cross-site browser fixture reopened its saved manifest and scrubbed the two files through this path. A separate CLI run on synthetic data printed a scrubbed bundle for the valid capture. A changed stream, malformed JSONL with a matching digest, and a manifest for another target each returned exit code 1 with empty stdout. These checks depend on the caller supplying the session's secret inventory.
+
+## Worker refusal
+
+The [worker fixture](../../../packages/tooling/tool/app-map/test/WorkerGuard.slow.test.ts) ran against local Chromium. In separate runs, a page created a dedicated worker and a shared worker while recording. Browser-level target discovery identified each type. Each run returned the worker-specific refusal, closed the persistent browser context, and left an incomplete HAR and JSONL with no published manifest. A third run started with an active dedicated worker. The recorder closed that browser before the observation callback ran or any artifact was written.
+
+The recorder now uses the trial's refusal option for workers. These tests exercise ordinary worker creation and a pre-existing worker. They establish that the recorder withholds an incomplete observation. The trial 7 review of network enforcement has its own gate.

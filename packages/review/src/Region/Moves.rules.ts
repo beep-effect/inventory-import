@@ -1,7 +1,5 @@
 /**
- * Where "Next problem" stops and where focus goes once the next draw is on screen: the two shapes a region's table
- * steers by. Moved from `internal/atoms/moves.ts`; each `Data.TaggedEnum` sits in the rules file beside the code
- * that reads it.
+ * Describes where Next problem stops and where the review table sends focus after the next render.
  *
  * @packageDocumentation
  */

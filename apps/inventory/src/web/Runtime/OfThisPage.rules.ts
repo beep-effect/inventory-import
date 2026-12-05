@@ -27,8 +27,7 @@ import { MemberKey } from "@inventory/kernel/Member"
 
 /**
  * The member this page is for, as every call names it in `pageMemberHeader`: none where the page has no registry or
- * is for nobody (the sign-in page). The one owner of that rule, for the API's client here and the model calls
- * (./Models.runtime.ts).
+ * is for nobody (the sign-in page). The API client and the model clients both use this lookup.
  *
  * @category programs
  */

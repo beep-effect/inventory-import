@@ -131,9 +131,8 @@ export const previewAccessName = "PREVIEW_ACCESS"
 export const signUpName = "SIGN_UP"
 
 /**
- * The repository on GitHub whose settings the repository's stack writes (`repository` in
- * `packages/infra/src/GitHub.stack.ts`; kept in step by hand, since nothing in the tooling may import the stack).
- * Every question this command puts to GitHub names it, so an answer never comes from a fork or another remote.
+ * Identifies the GitHub repository managed by the infrastructure stack. Setup directs queries to this repository
+ * even when the local checkout belongs to a fork or points to another remote.
  *
  * @category constants
  */
@@ -408,8 +407,7 @@ export const reasonOf = (answer: { readonly stdout: string; readonly stderr: str
 }
 
 /**
- * Whether op's lines say its client never reached the 1Password app, as in Benjamin's run ("error initializing
- * client: connecting to desktop app").
+ * Recognizes a 1Password CLI error connecting to the desktop app while initializing its client.
  *
  * **Example** (Recognizing a disconnected credential client)
  *
@@ -749,10 +747,9 @@ export const accountIn = (shown: string): O.Option<string> => {
 }
 
 /**
- * What a failed `state bootstrap` says. Alchemy reports any failure to read the account's workers.dev subdomain as
- * the credentials not reaching the account, and a new account has none. By his token that is asked before step 1;
- * by a login nothing here may ask it (cf has no command for it, and the login's token is Alchemy's), so the stop
- * names it as the likely cause when Alchemy said so.
+ * Explains a state bootstrap failure when Alchemy cannot read the account’s workers.dev subdomain. Token-based
+ * setup can check the subdomain before bootstrapping. With a profile login, a missing subdomain is one possible
+ * cause of the account-access error and the message directs the owner to check it.
  *
  * @category formatting
  */

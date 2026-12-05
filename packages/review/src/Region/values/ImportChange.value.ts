@@ -1,5 +1,5 @@
 /**
- * `ImportChange`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
+ * Records how an imported cell value changed and who put the change into effect.
  *
  * @packageDocumentation
  */

@@ -1,27 +1,20 @@
 /**
- * An exported component takes its props as a type named `<Component>Props`, declared in its own file
- * (`docs/standards/building-screens.md`). A type alias or an interface, exported or not, generics allowed
- * (`ListTableProps<Row>`); a component with no parameter passes. An inline type literal, another type written in its
- * place, a type of another name and a `<Component>Props` another file declares are each refused, with what to write;
- * so is a default export with no name that takes props, which is asked for a name.
+ * Checks that each exported UI component taking props declares its own named props type in the same file.
+ * For example, a generic `ListTable` can take `ListTableProps<Row>` declared as a type alias or interface.
  *
  * **Details**
  *
- * What is read: every `.tsx` file of a UI package's `src/` and of an app's `src/web/` (`internal/uiPackages.ts`, the
- * one answer to which files are UI), `internal/` included; not a test (`isTest`), and not the kit's vendored folders.
- * Which components a file declares is the one finder's answer (`internal/uiComponentsCode.ts`); what one file breaks,
- * and what that reading does not see, is in `internal/propsTypesCode.ts`.
- *
- * `ledgers/props-types.json` in each package lists the files that broke the rule when the law came, each with how many
- * components, which only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not
- * listed is refused for its first place. A file's line comes off in the commit that names its props.
+ * A component without parameters needs no props declaration. A default export taking props needs a component
+ * name so the checker can match its props type. Inline, differently named and imported props types are refused.
+ * The check reads TSX in UI packages and the app's browser code, including internal components. Tests and
+ * vendored kit files are excluded. Each package's ledger counts outstanding components by file and permits
+ * that count to fall as components adopt their own props types.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -35,18 +28,10 @@ import { collapsedLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { LawRead, Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
-import type { Ledger } from "./internal/ledger.ts"
-import {
-  Standing,
-  ledgerAgainst,
-  ledgerFiles,
-  ledgerShard,
-  readLedger,
-  standingOf,
-  standingWords
-} from "./internal/ledger.ts"
+import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
   codeFiles,
+  heldFindings,
   ledgerFindingLines,
   ledgerLawCases,
   listedPlaces,
@@ -228,22 +213,6 @@ const answered = (input: {
       )
     : A.of(PropsTypesFinding.cases.Clean.make({ listed: input.listed }))
 
-/** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
-const againstLedger =
-  (ledger: Ledger) => (at: { readonly file: string; readonly found: ReadonlyArray<PropsTypesFinding> }) =>
-    O.match(standingOf(ledger, { file: at.file, now: A.length(at.found) }), {
-      onNone: () => at.found,
-      onSome: (standing) =>
-        O.match(standingWords(standing, propsTypesLedger), {
-          onNone: () => A.empty<PropsTypesFinding>(),
-          // A file that gained a place shows them all, so the new one is found among them.
-          onSome: (words) => {
-            const said = PropsTypesFinding.cases.Standing.make({ file: at.file, words, standing })
-            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<PropsTypesFinding>(said)
-          }
-        })
-    })
-
 /** The places in one file, each as a finding at its line, or why it was not read. */
 const placesIn = Effect.fn("PropsTypes.placesIn")(function* (
   file: string
@@ -291,16 +260,14 @@ export const propsTypes = Effect.fn("PropsTypes.propsTypes")(function* (): Effec
     )
   }
   const files = listed.success
-  const found = yield* Effect.forEach(
+  const held = yield* heldFindings({
     files,
-    (file) => Effect.map(placesIn(file), (places) => ({ file, found: places })),
-    { concurrency: 16 }
-  )
-  // A file the law could not read says only that: its places are unknown, so it is never held to the ledger, where it
-  // would read as clean and be told to take its line off, which the ledger cannot give back.
-  const held = A.flatMap(found, ({ file, found: places }) =>
-    A.some(places, PropsTypesFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
-  )
+    ledger: ledger.success,
+    path: propsTypesLedger,
+    read: placesIn,
+    isUnread: PropsTypesFinding.guards.Unread,
+    report: (at) => PropsTypesFinding.cases.Standing.make(at)
+  })
   const against = yield* ledgerAgainst({ path: propsTypesLedger, now: ledger.success, files })
   return answered({
     problems: A.appendAll(

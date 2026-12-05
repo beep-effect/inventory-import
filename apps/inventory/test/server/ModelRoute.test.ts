@@ -5,7 +5,7 @@
  * else; an unhosted model or obsolete address reaches nothing. A live read forwards its addressed member
  * so the model can compare the address against its own session verdict. What it does not hold: a 101
  * coming back with its socket (Node's `Response` takes no 101), which the harness test beside the stack test and the
- * browser hold, and the model's own refusal, which `apps/model/test` holds.
+ * browser hold, and the model's own refusal, which the model Worker's own tests exercise.
  *
  * @packageDocumentation
  */

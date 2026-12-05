@@ -8,8 +8,7 @@
  * **Details**
  *
  * The entry loads this file only after `--version` alone has had its answer (`bin.main.ts`), so the table costs that
- * start nothing. Every package's check starts `laws` commands, and an agent's tool call starts `hook`: what each
- * loads is held to a budget (`test/Startup.test.ts`).
+ * start nothing. Every package's check starts `laws` commands, and an agent's tool call starts `hook`: startup tests limit how much either command may load.
  *
  * @packageDocumentation
  */

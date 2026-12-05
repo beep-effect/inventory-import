@@ -1,7 +1,6 @@
 /**
  * An import the catalog's model has no record of (staged in D1 before the model ran, or put there another way) is
- * confirmed, taken back, reopened and removed as before: each endpoint writes today's D1 write and logs the press
- * (Benjamin, 2026-11-30). The one thing not to break: only "no record" falls back; the model still holds nothing of
+ * confirmed, taken back, reopened and removed through D1. Each endpoint logs the press. Only a missing model record permits the fallback; the model still holds nothing of
  * the import afterwards, and every count is read from what D1 stored.
  *
  * @packageDocumentation

@@ -328,7 +328,7 @@ const decide: {
       focus: O.orElse(focus, () => O.map(A.head(changes), (change) => change.row))
     }
     // A new decision starts a new future: what was taken back can no longer be redone. History keeps the newest 200
-    // steps, as saved progress does, so saving never stops (Benjamin, 2026-12-01).
+    // steps, as saved progress does, so saving never stops.
     return Outcome.Acted({
       state: { decisions, undo: A.takeRight([...state.undo, step], undoStepsKept), redo: [] },
       notice,

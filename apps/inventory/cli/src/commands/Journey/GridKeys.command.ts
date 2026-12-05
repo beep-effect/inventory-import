@@ -1,19 +1,11 @@
 /**
- * `journey grid-keys`: the data grid's typing, checked in a real browser (`bun run grid:keys` from apps/inventory).
+ * Checks which value the grid stores when typing opens a focused cell's editor. The journey exercises text,
+ * number, URL and long-text cells in plain columns and columns with a custom cell renderer. Reading the stored
+ * value catches dropped first keystrokes, including a typed 56 becoming 6. Page errors and warnings also fail the run.
  *
- * Typing on a focused cell opens its editor, and what was typed is what must be stored. Twice that went wrong without
- * a word: the grid's own fallback stored 6 for a typed 56, and a column with its own `cell` lost the key that opened
- * its editor. So this types on every editor that takes typing (text, number, url, long text), in a plain column and
- * in a column with its own `cell`, on the development page /gallery/grid, and reads what the grid stored from the
- * list under it. It fails on any value that is not the one in `GridKeys.rules.ts`, and on anything the page logs as an
- * error or a warning.
- *
- * The other editors (select, multi-select, date, file, the boolean's checkbox) are as published and are not typed on
- * here: the published select and multi-select drop the key that opens them.
- *
- * It needs Chromium or Chrome: CHROME_PATH, or the first of the usual places. With none it fails; it never passes
- * without having typed. CI runs it after the full check (.github/workflows/ci.yml), and it is run by hand after a
- * change to the grid. It is not a turbo task: its answer depends on a browser, which no input names.
+ * Run `bun run grid:keys` with Chromium or Chrome available. The command fails if it cannot find a browser.
+ * The select, multi-select, date, file and checkbox editors are outside the typing cases. CI runs the journey
+ * separately because its result depends on the installed browser.
  *
  * @packageDocumentation
  */

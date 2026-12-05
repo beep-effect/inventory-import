@@ -34,7 +34,7 @@ import { $I } from "../../../internal/identity.ts"
 import { linesOf } from "./lines.ts"
 import { isIdentityMatch } from "./loopLawsCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, syntaxNodeTypes } from "./tryCode.ts"
+import { child, children, isNode, syntaxNodeTypes, stringField as text } from "./tryCode.ts"
 
 /** The four ways code answers a question its schema should have answered. */
 const DefaultsKind = LiteralKit(["Fallback", "Absence", "Unwrap", "Normalise"]).pipe(
@@ -156,10 +156,6 @@ export declare namespace DefaultsRead {
  */
 export type { DefaultsPlace }
 
-const text: {
-  (key: string): (node: Node) => O.Option<string>
-  (node: Node, key: string): O.Option<string>
-} = dual(2, (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString))
 
 // What a comparison's side is once its brackets and its type notes are taken off: `(x as Y)!` is `x`.
 const wrappers = ["ParenthesizedExpression", "TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression"]

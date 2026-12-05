@@ -63,8 +63,8 @@ const unnamed = {
 }
 
 /**
- * What the property found on #410's CI (54 runs, 2 shrinks): the same fact with an explicit `undefined` name, which a
- * JSON round trip drops, so it came back unequal.
+ * An explicit `undefined` name disappears in a JSON round trip. The codec must preserve an absent name
+ * when it reconstructs the fact.
  */
 const shrunk = { kind: "Fact", payload: { ...unnamed.payload, byName: undefined } }
 

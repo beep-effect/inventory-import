@@ -436,8 +436,7 @@ const pinValue = (key: string) =>
  *
  * **Details**
  *
- * The parts of `packages/ontology/robot.lock.json` the reasoner's job reads: the release, the jar's hash and Java's
- * major version. The file is the ontology package's; this reads it as JSON, and imports nothing of that package.
+ * The reasoner reads the release, JAR checksum and Java major version from the ontology package’s JSON lockfile.
  *
  * @category models
  */

@@ -1,6 +1,5 @@
 /**
- * The region's own part: what the run did, behind the toolbar's Activity button.
- * `ReviewRegion.component.tsx` draws it. Moved from `internal/region/ActivityPanel.tsx`.
+ * Shows what the import run did when the person opens Activity from the review toolbar.
  *
  * @packageDocumentation
  */

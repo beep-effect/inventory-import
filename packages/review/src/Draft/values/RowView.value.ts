@@ -1,5 +1,5 @@
 /**
- * `RowView`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
+ * Carries the row's review status and cell text, including the original values for comparison.
  *
  * @packageDocumentation
  */

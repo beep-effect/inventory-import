@@ -29,7 +29,7 @@ const fetchRuntime = ManagedRuntime.make(FetchHttpClient.layer)
 /**
  * The browser's HTTP client for a model's protocol (`@alchemy.run/domain`'s `protocolWebSocket` or `protocolHttp`),
  * which the app gives the client layer of every model it mounts. The library sends a call's request with no check of
- * its status (node_modules/effect/src/rpc/RpcClient.ts, `makeHttpExchange`: `client.post("", { body })`), and its
+ * its status in `makeHttpExchange`, and its
  * server answers every call it handles with 200; so an answer with another status is the edge's or a proxy's (a
  * deploy's 503, a 502, a rate limit's 429), and here it fails as that status. Without this it fails as "Received
  * empty HTTP response from RPC server", which `isTransient` cannot ask again and `sayError` says as an unreadable

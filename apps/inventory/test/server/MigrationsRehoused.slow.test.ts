@@ -1,5 +1,5 @@
 /**
- * The re-housed migrations on Alchemy's ledger (goals/drizzle, step 2): a database migrated from the flat folder, as
+ * Checks that Alchemy recognizes migrations after they move into folders. A database migrated from flat files, as
  * production was at `v0.7.0` (0001 to 0008) and as staging was at the commit before the re-housing (0001 to 0014),
  * then migrated from the folders, with the installed `@alchemy.run/sql` and `@alchemy.run/cloudflare`'s D1 executor:
  * the code a deploy and `bun run dev` run. Each applied row is carried to its folder's name by its hash (id, hash and

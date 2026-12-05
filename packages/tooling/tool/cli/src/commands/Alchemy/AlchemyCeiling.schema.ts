@@ -1,6 +1,6 @@
 /**
  * What `vendor alchemy ceiling` reads and says: the blocks of Alchemy the code imports, the release of a package npm
- * serves, and each block that release does not hold (goals/reference-grade, step 12).
+ * serves, and each block missing from that release.
  *
  * @packageDocumentation
  */

@@ -159,6 +159,34 @@ describe("describeWorkbook", () => {
     })
   )
 
+  it.effect.each([
+    {
+      labels: ["Total"],
+      rows: [3],
+      message: "Row 3 looks like a total. It is kept as a row: use it to check the sums, not as items."
+    },
+    {
+      labels: ["Subtotal", "Grand total"],
+      rows: [3, 4],
+      message: "Rows 3 and 4 look like a total. They are kept as rows: use them to check the sums, not as items."
+    }
+  ])(
+    "keeps the total rows and names them in one warning for $labels",
+    Effect.fnUntraced(function* ({ labels, rows, message }): Effect.fn.Return<void, FileProblem> {
+      const totalRows = A.map(labels, (label) => [t(label), n(12)])
+      const table = yield* describeWorkbook({
+        fileName: "stock.xlsx",
+        sheets: [sheet(grid([[t("SKU"), t("Qty")], [t("BRK-040"), n(12)], ...totalRows]), "Items")],
+        sheet: O.none(),
+        notes: []
+      })
+      expect(A.map(table.rows, (row) => row.cells)).toEqual([[t("BRK-040"), n(12)], ...totalRows])
+      expect(A.filter(table.notes, (note) => note.kind === "TotalRow")).toMatchObject([
+        { level: "Warning", rows, message }
+      ])
+    })
+  )
+
   it.effect(
     "prefers a wide table over a longer one-column notes sheet",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {

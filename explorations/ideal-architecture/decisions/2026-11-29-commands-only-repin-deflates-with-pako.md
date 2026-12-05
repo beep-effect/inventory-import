@@ -3,6 +3,8 @@ type: Decision
 title: "commands only: `beep vendor alchemy repin` deflates with pako, so its tarballs equal `repin.py`'s"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Alchemy/Deflate.service.ts
 ---
 
 Step 7 of `goals/commands-only` ports `vendor/alchemy/repin.py` to `beep vendor alchemy repin`. The port writes the

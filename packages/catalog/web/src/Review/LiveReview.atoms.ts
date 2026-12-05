@@ -503,7 +503,7 @@ const isGroupUndo = QueuedCommand.guards.UndoGroup
 
 /**
  * Once a group's undo has landed, the rows of it another person changed since, which stay as they are, said once:
- * "Row 14 was changed by Dana Whitfield and stays" (Benjamin: said after the undo only, never warned before).
+ * "Row 14 was changed by Dana Whitfield and stays" after the undo completes.
  */
 const sayWhatStays = ({
   registry,

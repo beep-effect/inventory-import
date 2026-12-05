@@ -30,7 +30,7 @@ import { Project, ts } from "ts-morph"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
-import { syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
+import { syntaxNodeTypes, stringField as textOf } from "../Laws/internal/tryCode.ts"
 import type { AlchemyRelease, BlockMissing } from "./AlchemyCeiling.schema.ts"
 import { AlchemyBlock, CeilingGap } from "./AlchemyCeiling.schema.ts"
 
@@ -43,10 +43,6 @@ const childOf: {
   (node: Node, key: string): O.Option<Node>
 } = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
 const nodesOf = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])
-const textOf: {
-  (key: string): (node: Node) => O.Option<string>
-  (node: Node, key: string): O.Option<string>
-} = dual(2, (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString))
 const childrenOf = (node: Node): ReadonlyArray<Node> =>
   A.flatMap(R.values(node), (value) => (isNode(value) ? [value] : nodesOf(value)))
 /** Walk the AST in preorder with each node's immediate parent. */

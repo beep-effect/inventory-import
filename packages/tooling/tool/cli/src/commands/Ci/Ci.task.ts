@@ -102,10 +102,8 @@ export const maskDeployEmails = Effect.fn("Ci.maskDeployEmails")(function* (): E
 })
 
 /**
- * The law names with at least one ledger part in a committed tree, each part at the root or under a folder checked
- * against the workspaces (`LedgerPart`). A law's marker, `ledgers/<law>.reads.json` (which rules its ledger was written
- * for, `ledger.ts`), is no part and names no law: a base from before the marker holds the ledgers as well as one after
- * it, and the law itself judges the marker against that base.
+ * Lists laws with a committed ledger at the root or in a recognized workspace. The separate marker records which
+ * rules the writer used. Older commits can supply ledger data even when they predate that marker.
  */
 const ledgerNames = (files: ReadonlyArray<string>): ReadonlyArray<string> => {
   const packages = packageFolders(files)

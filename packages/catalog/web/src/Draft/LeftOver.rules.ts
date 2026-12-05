@@ -465,7 +465,7 @@ export const linesTitle = linesTitleFor(englishWords)
 
 /**
  * What a match did to the field whose decisions it took back: matched again, cleared, or moved off its column, led by
- * whoever matched. A match whose event has no recorded name says the same words without it (Benjamin, 2026-11-30).
+ * whoever matched. A match whose event has no recorded name says the same words without it.
  *
  * **Example** (Describing a cleared SKU match without an actor name)
  *

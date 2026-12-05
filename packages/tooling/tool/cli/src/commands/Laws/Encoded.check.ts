@@ -22,6 +22,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -31,11 +32,10 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
-import { readEntries, readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
+import { generatedTestSources } from "./internal/generatedTestSources.ts"
 import { asOwner, exportName } from "./internal/importPathsCode.ts"
-import { hashedKitFiles } from "./internal/kit.ts"
 import { writtenEncodeds } from "./internal/shapesCode.ts"
 import { parsedAs } from "./internal/tryCode.ts"
 
@@ -279,8 +279,6 @@ export const driftTest = (written: ReadonlyArray<Written>): O.Option<string> => 
   )
 }
 
-const isSource = (file: string): boolean => O.isSome(Str.match(/\.tsx?$/)(file)) && !Str.endsWith(".d.ts")(file)
-
 /**
  * Runs the law over every package git would commit, or over the one `only` names: `write` writes each drift test that
  * is missing or stale and removes one no longer needed.
@@ -294,33 +292,14 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
   const write = run.write
   // The one package asked for, as a folder from the root.
   const only = O.map(run.only, (folder) => repo.relative(repo.resolve(folder), repo.root))
-  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
-  if (git.code !== 0) {
-    const why = yield* readLine(git.stderr)
-    return [EncodedFinding.cases.Unlisted.make({ why })]
-  }
-  const hashed = yield* hashedKitFiles()
-  const entries = yield* readEntries(git.stdout)
-  const tracked = A.filter(
-    entries,
-    (file) => !A.some(shapesLeftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
-  )
-  const everyPackage = A.sort(
-    A.flatMap(tracked, (file) =>
-      file === "package.json" || !Str.endsWith("/package.json")(file)
-        ? []
-        : [Str.slice(0, file.length - "/package.json".length)(file)]
-    ),
-    Order.String
-  )
+  const inventory = yield* generatedTestSources()
+  if (Result.isFailure(inventory)) return [EncodedFinding.cases.Unlisted.make({ why: inventory.failure })]
+  const { everyPackage, sourcesFor } = inventory.success
   if (O.isSome(only) && !A.contains(everyPackage, only.value)) {
     return [EncodedFinding.cases.NoPackage.make({ folder: only.value })]
   }
   // The packages this run writes or checks: the one asked for, or all of them.
   const packages = O.match(only, { onNone: () => everyPackage, onSome: A.of })
-  // A file belongs to the deepest package whose folder holds it.
-  const ownerOf = (file: string): O.Option<string> =>
-    A.last(A.filter(everyPackage, (folder) => Str.startsWith(`${folder}/`)(file)))
   // What each package exports: a test imports an exported file by the package's name (imports.md, IM-4).
   const workspaces = yield* repo.workspaces
   const emptyOutputs = R.fromEntries(
@@ -342,10 +321,7 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
     packages,
     Effect.fnUntraced(function* (folder: string): Effect.fn.Return<ReadonlyArray<EncodedFinding>, RepoError> {
       const owner = A.findFirst(owners, (one) => one.dir === folder)
-      const sources = A.filter(
-        tracked,
-        (file) => Str.startsWith(`${folder}/src/`)(file) && isSource(file) && O.contains(ownerOf(file), folder)
-      )
+      const sources = sourcesFor(folder)
       const written = yield* Effect.forEach(
         sources,
         (file) =>

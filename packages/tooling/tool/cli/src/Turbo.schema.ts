@@ -1,13 +1,7 @@
 /**
- * What a `turbo.json` key and input say, each read once by its schema into a union (goals/schema-and-unions, step 7:
- * cluster C09). The check, the config sync, the patches check and the model-inputs law each took a task's name apart
- * by its `//#` and `#`, and an input by its `$TURBO_DEFAULT$`, `$TURBO_ROOT$/` and `!`. Each is a union here, told
- * apart with its `.match` and `.guards`.
- *
- * **Details**
- *
- * The one thing not to break: encoding gives back the text as turbo reads it, so a name or an input written again is
- * the one that was read.
+ * Decodes Turbo task keys and input patterns for the repository checks. Task keys distinguish root,
+ * workspace and unqualified tasks. Input patterns distinguish defaults, root-relative paths and exclusions.
+ * Encoding preserves the spelling Turbo expects.
  *
  * @packageDocumentation
  */
@@ -445,7 +439,7 @@ export const docPackageScripts = {
 }
 
 /**
- * The package whose `turbo.json` declares the laws, which left the root (goals/root-scripts).
+ * The workspace that declares the repository law tasks.
  *
  * @category constants
  */

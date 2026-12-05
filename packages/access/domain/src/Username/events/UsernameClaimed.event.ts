@@ -15,8 +15,15 @@ import { $I } from "../../internal/identity.ts"
  *
  * @category models
  */
-export class UsernameClaimed extends Domain.Event(
+export class Event extends Domain.Event(
   "UsernameClaimed",
   { userId: UserId },
   $I.named("UsernameClaimed", { description: "The account that acquired this username" })
 ) {}
+
+/**
+ * Read the new owner from the claim event.
+ *
+ * @category getters
+ */
+export const evolve = (event: Event) => event.userId

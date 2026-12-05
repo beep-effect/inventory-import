@@ -178,8 +178,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
 }
 
 /**
- * The whole app on a given database, identity and sign-in. Settings come from the ConfigProvider the caller provides
- * (src/server/Settings.config.ts).
+ * The whole app on a given database, identity and sign-in. The caller provides the ConfigProvider for server settings.
  * `production` picks the log format's default and the sign-in defaults; `docs` mounts the API reference page; `auth`
  * is Better Auth on the D1 binding (`signIn` in SignIn.layer.ts), which the identity, the session answer and /api/auth/* share;
  * `http` is how it reaches the collector, so a test can answer for it without the network.

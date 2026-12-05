@@ -32,6 +32,14 @@ export class CaptureInput extends S.Opaque<CaptureInput, { readonly brand: uniqu
     )
   }).pipe($I.annotate("CaptureInput", { description: "HAR entries, stream texts and session-held secret values" }))
 ) {
+  static readonly HarFromJson = S.fromJsonString(CaptureInput.fields.har).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+  )
+
+  static readonly SecretInventoryFromJson = S.fromJsonString(S.Struct({ secrets: CaptureInput.fields.secrets })).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+  )
+
   static readonly FromJson = S.fromJsonString(CaptureInput).pipe(
     withStatics((codec) => ({
       decodeEffect: S.decodeEffect(codec)

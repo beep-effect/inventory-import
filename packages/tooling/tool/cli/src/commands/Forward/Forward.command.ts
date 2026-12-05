@@ -49,7 +49,7 @@ export const agentsCommand = forwarding({
 }).pipe(example({ words: "--help", does: "Lists the agent record's commands" }))
 
 /**
- * `beep app <group> <command>`: the app's CLI, from `apps/inventory`.
+ * `beep app <group> <command>`: forwards the group, command and remaining arguments to the inventory app CLI.
  *
  * @category programs
  */
@@ -65,7 +65,7 @@ export const appCommand = forwarding({
 )
 
 /**
- * `beep ontology <command>`: the ontology's CLI, from `packages/ontology`.
+ * `beep ontology <command>`: forwards the command and remaining arguments to the ontology CLI.
  *
  * @category programs
  */

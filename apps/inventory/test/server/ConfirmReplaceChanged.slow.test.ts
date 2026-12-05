@@ -1,8 +1,10 @@
 /**
- * An item a Confirm would replace, edited on the Items page between the preview and the press: the confirm is refused,
- * nothing is written, the edit stands, and the refusal names the item
- * (decisions/2026-12-01-confirm-asks-again-when-an-item-it-would-replace-changed-since-the-preview.md). On the real
- * handlers, the catalog's model and SQL, a fresh D1.
+ * Edits an item between preview and Confirm using the catalog model, the real handlers and a fresh D1 database.
+ * Confirm must name the changed item in its refusal, leave the edit intact and write nothing.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-confirm-asks-again-when-an-item-it-would-replace-changed-since-the-preview
  *
  * @packageDocumentation
  */

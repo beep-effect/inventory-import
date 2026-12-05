@@ -1,28 +1,12 @@
 /**
- * `journey two-reviewers`: two reviewers, one draft, in a real browser (`bun run two-reviewers` from apps/inventory).
+ * Runs two independently signed-in reviewers against one draft. Dana fixes two rows as a group, Marcus changes
+ * one row, then Dana undoes the group. After a reload both screens must show Marcus's row intact, including
+ * the group fix, and the other row without the fix. Dana must see one notice naming the retained row and its editor.
  *
- * The case Benjamin ruled on (explorations/alchemy-domain/DECISIONS.md, "Group undo, changed row": "Row 14 stays
- * whole"), played through the normal review screen by two people signed in apart: Dana accepts a fix for a group of
- * two rows, Marcus settles another question on one of them, Dana undoes her group. After both reload, the row Marcus
- * changed must still show his value and the group's fix and say it was his change that stayed, and the other row
- * must have lost the group's fix (goals/repository-acceptance, step 4).
- *
- * Once Dana's undo has landed, her screen must also say, once, that the row Marcus changed stays ("Row 135 was changed
- * by Marcus Oyelaran and stays"; decisions/2026-11-30-review-names-who-changed-a-row-on-the-row-and-after-a-group-undo).
- *
- * Then Dana confirms the messy sample itself on the same fresh database, and the Items screen must count 155: the
- * stores under sign-in, the review and the import, seen working in a browser.
- *
- * CI runs `--expect chosen`, the review on the model. `--expect former` holds the group undo from before the review
- * moved to the model, which took the later change with it.
- *
- * The draft is a 200-row copy of `public/samples/items_messy.csv` (`TwoReviewers.rules.ts`, `draftText`),
- * uploaded through the Upload step as a chosen file is. `--expect chosen` starts the local two-Worker stack
- * (`bun run beep infra dev`), which keeps its state in memory, so every start has an empty database. `--expect former` starts this checkout's
- * development server on a free port and an empty database of its own (`INVENTORY_LOCAL_STATE`, a new folder). Neither
- * touches the developer's database.
- *
- * It needs Chromium or Chrome: CHROME_PATH, or the first of the usual places. With none it fails.
+ * The command uploads a 200-row draft through the review screen. Dana also confirms the messy sample on the
+ * fresh database and checks that the Items screen counts 155 items. The default `--expect chosen` uses the
+ * local two-Worker stack with in-memory state. The `former` expectation exercises the earlier undo behavior
+ * on a development server with an isolated database and a free port. Both require Chrome or Chromium.
  *
  * @packageDocumentation
  */
