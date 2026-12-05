@@ -1025,6 +1025,8 @@
       ],
       "outputs": []
     },
+    // The compiler follows imports across workspaces and inspects the installed dependencies.
+    "scratch:check": { "cache": false },
     // Every package with screens is in both lists Tailwind reads class names from (`beep laws screens`).
     "screens:check": {
       "dependsOn": ["transit"],

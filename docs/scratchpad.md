@@ -10,10 +10,9 @@ tags: [tooling, experiments, scratchpad]
 `scratchpad/` is a folder beside the workspaces, not one of them, that can import every package of the repository:
 bun keeps one `node_modules` at the root, which holds every package and every library, and an experiment imports
 them from there. An idea is tried there in a
-folder of its own, with its tests under `test/` mirroring the source subfolders. The build never reads an experiment, `bun run check` reads one only for what must
-never be committed (a key, a home path), for an import of it, and for formatting. What does
-read the scratchpad today is listed at the end of this page. The price of that freedom is that an experiment ends: its code graduates into a
-package, where every rule applies, or it is dropped, and one line of what it taught stays.
+folder of its own, with its tests under `test/` mirroring the source subfolders. The repository check checks formatting and types in the scratchpad, applies the shared Effect diagnostics,
+checks for secrets and machine-local paths, and enforces its import boundary. The enforcement section below lists
+the checks. An experiment ends when its code graduates into a package or it is dropped. Record what it taught in the log.
 
 ## From an idea to its end
 
@@ -53,7 +52,7 @@ it); until then the test's name says they were not run, and they were checked by
 
 ## What is and is not enforced inside it
 
-- **On, in `bun run beep scratch check`:** the type-checker with the repository's whole Effect profile (`tsconfig.base.json`, nothing
+- **Checked by `bun run check` and directly by `bun run beep scratch check`:** the type-checker with the repository's whole Effect profile (`tsconfig.base.json`, nothing
   turned off). What it says of an experiment is what it would say of a package. No file may turn a diagnostic off.
   `bun run beep scratch check` refuses, with the file and line:
   - any `@effect-diagnostics` line, wherever it stands (the checker reads it in a string too);

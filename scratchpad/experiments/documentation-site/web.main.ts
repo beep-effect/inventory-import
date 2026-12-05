@@ -13,7 +13,7 @@ import * as HtmlHydrate from "effect/ui/html/HtmlHydrate"
 import model from "./Reference.model.json"
 import { pages, pathOf } from "./Reference.rules.ts"
 import { Reference } from "./Reference.schema.ts"
-import { ReferencePage } from "./ReferencePage.component.ts"
+import { ReferenceComponents } from "./ReferencePage.component.ts"
 
 const State = S.fromJsonString(S.Record(S.String, S.Unknown))
 
@@ -26,7 +26,7 @@ const main = Effect.gen(function* () {
   if (O.isNone(here) || root === null || script === null) return
   const state = yield* S.decodeEffect(State)(script.textContent ?? "{}")
   const props = { reference, moduleName: here.value.module.moduleName, apiName: here.value.api.apiName }
-  return yield* Layer.launch(HtmlHydrate.hydrate(ReferencePage, props, root, state))
+  return yield* Layer.launch(HtmlHydrate.hydrate(ReferenceComponents.ReferencePage, props, root, state))
 })
 
 Effect.runFork(main)

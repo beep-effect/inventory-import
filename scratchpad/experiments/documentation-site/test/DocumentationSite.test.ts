@@ -9,7 +9,7 @@ import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/Fil
 import model from "../Reference.model.json"
 import { llmsTxt, pages, toMarkdown } from "../Reference.rules.ts"
 import { Reference } from "../Reference.schema.ts"
-import { PageMessage, ReferencePage, update } from "../ReferencePage.component.ts"
+import { PageMessage, ReferenceComponents, update } from "../ReferencePage.component.ts"
 
 const reference = Effect.runSync(S.decodeUnknownEffect(Reference)(model))
 
@@ -21,7 +21,7 @@ describe("documentation-site", () => {
 
   it.effect("the page flips its theme in a story", () =>
     Effect.gen(function* () {
-      const story = yield* Story.make(ReferencePage, {
+      const story = yield* Story.make(ReferenceComponents.ReferencePage, {
         reference,
         moduleName: "Staging/values/FileProblem.value",
         apiName: "fileProblemTitle"

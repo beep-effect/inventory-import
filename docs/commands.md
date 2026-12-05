@@ -140,6 +140,7 @@ ledger rises once for a new rule").
 | `schema-messages:check` | Schema annotations describe values and a catalog words their issues |
 | `schema-types:check` | Every exported schema exports its types under its own name, and no code writes typeof X.Type |
 | `scopes:check` | No scope opened by hand without the guard that closes it on every exit |
+| `scratch:check` | No install inside an experiment, a note for each, and the type-checker with the Effect diagnostics over all of them |
 | `screens:check` | Every package with screens is in both lists the stylesheet is built from |
 | `scripts:check` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow, and the root package.json keeps only the names of its closed list, each other command reached as `bun run beep <group> <command>` (`docs/standards/commands-only.md`) |
 | `service-shape:check` | Every service's shape is a named XShape interface and its layers name each member |

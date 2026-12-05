@@ -14,7 +14,7 @@ import { document } from "virtual:effect/ui/document"
 import model from "./Reference.model.json"
 import { pages, pathOf } from "./Reference.rules.ts"
 import { Reference } from "./Reference.schema.ts"
-import { ReferencePage } from "./ReferencePage.component.ts"
+import { ReferenceComponents } from "./ReferencePage.component.ts"
 
 const reference = S.decodeUnknownEffect(Reference)(model)
 
@@ -25,7 +25,7 @@ export default HttpRouter.addAll(
       HttpRouter.route(
         "GET",
         pathOf(page, decoded.package),
-        HtmlServer.renderToHtml(ReferencePage, {
+        HtmlServer.renderToHtml(ReferenceComponents.ReferencePage, {
           reference: decoded,
           moduleName: page.module.moduleName,
           apiName: page.api.apiName

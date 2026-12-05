@@ -81,7 +81,7 @@ const ExampleBlock = <M>(h: Html.H<M>, example: Example) =>
     )
 
 /** The page. */
-export const ReferencePage = Html.component({
+const ReferencePage = Html.component({
   name: "ReferencePage",
   props: PageProps,
   model: PageModel,
@@ -244,3 +244,6 @@ export const ReferencePage = Html.component({
       )
   }
 })
+
+/** Components for rendering and hydrating the reference page. */
+export const ReferenceComponents = { ReferencePage }

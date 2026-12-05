@@ -1,7 +1,7 @@
 # The scratchpad
 
 A place to try an idea against the repository's own packages. Every package is importable by its name; an idea gets
-a folder under `experiments/` with a `test/` folder for its tests. The repository formatter checks experiment files. Run the scratch check for the compiler and Effect diagnostics.
+a folder under `experiments/` with a `test/` folder for its tests. The repository check covers formatting, TypeScript, and the shared Effect diagnostics. To run the compiler and Effect checks on their own, use `bun run beep scratch check`.
 
 ```sh
 bun run beep scratch new my-idea --template probe
