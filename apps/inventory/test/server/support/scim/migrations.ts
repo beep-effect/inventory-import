@@ -38,12 +38,17 @@ const MigrationSnapshot = S.JsonObject.pipe(
 )
 // The parts of a snapshot that place it in the history: drizzle-kit 1.0 lets branches each add migrations from one
 // parent, so a migration is compared with its own parent, never with the folder before it.
-const MigrationLinks = S.Struct({ id: S.String, prevIds: S.NonEmptyArray(S.String), ddl: S.Array(S.JsonObject) }).pipe(
-  $I.annotate("MigrationLinks", { description: "Where a PostgreSQL migration snapshot sits in the migration history" }),
-  withStatics((value) => ({
-    FromJson: S.fromJsonString(value).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) })))
-  }))
-)
+class MigrationLinks extends S.Opaque<MigrationLinks, { readonly brand: unique symbol }>()(
+  S.Struct({ id: S.String, prevIds: S.NonEmptyArray(S.String), ddl: S.Array(S.JsonObject) }).pipe(
+    $I.annotate("MigrationLinks", {
+      description: "Where a PostgreSQL migration snapshot sits in the migration history"
+    })
+  )
+) {
+  static readonly FromJson = S.fromJsonString(MigrationLinks).pipe(
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+  )
+}
 const entityKey = (entry: S.JsonObject) =>
   A.join(
     A.map([entry.entityType, entry.schema, entry.table, entry.name], (part) => String(part)),

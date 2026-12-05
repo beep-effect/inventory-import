@@ -17,8 +17,6 @@ import * as Str from "effect/String"
 
 import type { D1Database } from "@cloudflare/workers-types"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
-
 import { $I } from "./identity.ts"
 import { readCapsule, storeCapsule } from "./rehearsalCapsules.ts"
 import type { RehearsalCaptureReceipt, RehearsalRestoreReceipt } from "./rehearsalEntrypoints.ts"
@@ -28,27 +26,39 @@ import { RehearsalModel, signRehearsalRequest } from "./rehearsalEnvelope.ts"
 const logicalName = S.NonEmptyString.check(S.makeFilter((value) => new TextEncoder().encode(value).length <= 1024))
 const digest = S.String.check(S.isPattern(/^[a-f0-9]{64}$/))
 const common = { runId: S.NonEmptyString, model: RehearsalModel }
-const Capture = S.Struct({
-  ...common,
-  logicalName,
-  // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
-  operation: S.Literal("capture"),
-  sourceObjectId: digest
-}).pipe(withStatics((schema) => ({ is: S.is(schema) })))
-const Restore = S.Struct({
-  ...common,
-  logicalName,
-  // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
-  operation: S.Literal("restore"),
-  schemaSha256: digest,
-  capsuleSha256: digest
-}).pipe(withStatics((schema) => ({ is: S.is(schema) })))
-const Identify = S.Struct({
-  ...common,
-  // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
-  operation: S.Literal("identify"),
-  names: S.Array(logicalName).check(S.isMinLength(1), S.isMaxLength(128))
-}).pipe(withStatics((schema) => ({ is: S.is(schema) })))
+class Capture extends S.Opaque<Capture, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...common,
+    logicalName,
+    // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
+    operation: S.Literal("capture"),
+    sourceObjectId: digest
+  }).pipe($I.annotate("Capture", { description: "A request to capture one inventoried object" }))
+) {
+  static readonly is = S.is(this)
+}
+class Restore extends S.Opaque<Restore, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...common,
+    logicalName,
+    // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
+    operation: S.Literal("restore"),
+    schemaSha256: digest,
+    capsuleSha256: digest
+  }).pipe($I.annotate("Restore", { description: "A request to restore one authenticated capsule" }))
+) {
+  static readonly is = S.is(this)
+}
+class Identify extends S.Opaque<Identify, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...common,
+    // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
+    operation: S.Literal("identify"),
+    names: S.Array(logicalName).check(S.isMinLength(1), S.isMaxLength(128))
+  }).pipe($I.annotate("Identify", { description: "A request to identify inventoried objects by name" }))
+) {
+  static readonly is = S.is(this)
+}
 
 interface SnapshotObject {
   captureRehearsal(request: {

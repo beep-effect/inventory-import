@@ -105,7 +105,7 @@ const capture = Effect.fn("Map.captureArtifacts")(function* <E, R>(input: {
     )
   )
   const joined = paths.join(runFolder, "incomplete-network.har")
-  const encodedHar = yield* NetworkArchive.FromJson.encodeEffect({
+  const encodedHar = yield* NetworkArchive.FromJson.encodeUnknownEffect({
     log: { ...browser.log, entries }
   }).pipe(Effect.mapError(() => "Could not encode the network archive."))
   yield* fs.writeFileString(joined, encodedHar, { flag: "wx", mode: 0o600 })

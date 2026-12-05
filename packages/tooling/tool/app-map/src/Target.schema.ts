@@ -360,22 +360,32 @@ export class CaptureManifest extends S.Opaque<CaptureManifest, { readonly brand:
  *
  * @category models
  */
-export const NetworkArchive = S.Struct({
-  log: S.StructWithRest(
-    S.Struct({ entries: S.Array(S.JsonObject).pipe(S.annotateKey({ description: "Recorded requests" })) }),
-    [S.Record(S.String, S.Json)]
-  ).pipe(S.annotateKey({ description: "The archive's log, its other fields kept as written" }))
-}).pipe(
-  $I.annotate("NetworkArchive", { description: "An HTTP archive written by the browser" }),
-  withStatics((archive) => ({
-    FromJson: S.fromJsonString(archive).pipe(
-      withStatics((codec) => ({
-        decodeEffect: S.decodeEffect(codec),
-        encodeEffect: S.encodeEffect(codec)
-      }))
-    )
-  }))
-)
+export class NetworkArchive extends S.Opaque<NetworkArchive, { readonly brand: unique symbol }>()(
+  S.Struct({
+    log: S.StructWithRest(
+      S.Struct({ entries: S.Array(S.JsonObject).pipe(S.annotateKey({ description: "Recorded requests" })) }),
+      [S.Record(S.String, S.Json)]
+    ).pipe(S.annotateKey({ description: "The archive's log, its other fields kept as written" }))
+  }).pipe($I.annotate("NetworkArchive", { description: "An HTTP archive written by the browser" }))
+) {
+  static readonly FromJson = S.fromJsonString(NetworkArchive).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeUnknownEffect: S.encodeUnknownEffect(codec)
+    }))
+  )
+}
+
+export declare namespace NetworkArchive {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly log: { readonly entries: ReadonlyArray<S.JsonObject>; readonly [key: string]: S.Json }
+  }
+}
 
 /**
  * Pending writes and the record IDs and versions confirmed by the server
