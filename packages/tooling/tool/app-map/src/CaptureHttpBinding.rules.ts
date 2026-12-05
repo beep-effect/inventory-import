@@ -58,6 +58,9 @@ const setName: {
 
 type Match = NonNullable<ReturnType<typeof matchHttpRule>>
 type Action = Exclude<Target["rules"][number]["action"], (typeof Target.action.cases.Call)["Type"]>
+type HttpAddress = (typeof Target.address.cases.Http)["Type"]
+type Reply = NonNullable<Target["rules"][number]["httpRecordReply"]>
+type Receipt = ReadonlyArray<{ readonly id: string; readonly version?: string }>
 
 /** Find business candidates while leaving reads, calls and GraphQL to the request guard.
  * @category getters
@@ -73,6 +76,106 @@ export const businessRoute = ({ target, req }: { readonly target: Target; readon
     return undefined
   const matched = matchHttpRule({ target, method: req.method, host: url.host, pathname: url.pathname })
   return matched !== undefined && !Target.action.guards.Call(matched.rule.action) ? matched : undefined
+}
+
+const routeShape = /^(?:\/(?:[A-Za-z0-9_-]+|:[a-zA-Z_]\w*))+$/u
+
+// The rule's HTTP address and write action, when its route has a supported shape.
+const businessAddress = (rule: Match["rule"]): O.Option<{ readonly address: HttpAddress; readonly action: Action }> =>
+  Target.address.guards.Http(rule.address) &&
+  routeShape.test(rule.address.route) &&
+  !Target.action.guards.Call(rule.action)
+    ? O.some({ address: rule.address, action: rule.action })
+    : O.none()
+
+// Each route parameter appears once and is one of the rule's ID fields.
+const boundParameters = ({ route, idFields }: { readonly route: string; readonly idFields: ReadonlyArray<string> }) => {
+  const parameters = A.filter(Str.split(route, "/"), (segment) => Str.startsWith(segment, ":"))
+  return (
+    A.dedupe(parameters).length === parameters.length &&
+    A.every(parameters, (segment) => A.contains(idFields, "route." + Str.slice(segment, 1)))
+  )
+}
+
+// A delete's reply carries no version; every other write's reply does.
+const versionDeclared = ({ reply, action }: { readonly reply: Reply; readonly action: Action }) =>
+  Target.action.guards.Delete(action) ? reply.version === undefined : reply.version !== undefined
+
+const declaredReply = ({ reply, action }: { readonly reply: Reply | undefined; readonly action: Action }) =>
+  reply !== undefined && A.contains([200, 201], reply.status) && versionDeclared({ reply, action })
+    ? O.some(reply)
+    : O.none()
+
+const businessBody = (req: GuardRequest): O.Option<S.JsonObject> =>
+  O.filter(req.body === undefined ? O.some({}) : decodeObject(req.body), simpleBody)
+
+const selectedField = (action: Action): string | undefined => {
+  if (Target.action.guards.Create(action)) return undefined
+  return Target.action.guards.Child(action) ? action.parentField : action.idField
+}
+
+// The ID an update, delete or child write selects, from a field the rule lists.
+const selectedId = ({
+  action,
+  args,
+  fields
+}: {
+  readonly action: Action
+  readonly args: Readonly<Record<string, unknown>>
+  readonly fields: ReadonlyArray<string>
+}): Effect.Effect<unknown, string> => {
+  const selected = selectedField(action)
+  const id = selected === undefined ? undefined : at(args, selected)
+  return Target.action.guards.Create(action) || (isId(id) && selected !== undefined && A.contains(fields, selected))
+    ? Effect.succeed(id)
+    : Effect.fail("Unsupported selected record ID binding")
+}
+
+// The body path of a create's generated name, from a field the rule lists.
+const generatedNamePath = ({
+  action,
+  body,
+  fields
+}: {
+  readonly action: Action
+  readonly body: S.JsonObject
+  readonly fields: ReadonlyArray<string>
+}): Effect.Effect<string | undefined, string> => {
+  if (!Target.action.guards.Create(action)) return Effect.undefined
+  const namePath = Str.startsWith(action.nameField, "body.") ? Str.slice(action.nameField, 5) : undefined
+  return namePath !== undefined && P.isString(at(body, namePath)) && A.contains(fields, action.nameField)
+    ? Effect.succeed(namePath)
+    : Effect.fail("Unsupported generated record name binding")
+}
+
+const knownRecord = ({ records, id }: { readonly records: RecordList; readonly id: string }) =>
+  A.some(records.entries, (entry) => !RecordList.entry.guards.Pending(entry) && entry.id === id)
+
+const versioned = ({ id, version }: { readonly id: string; readonly version: unknown }): Receipt | undefined =>
+  isVersion(version) || integerVersion(version) ? [{ id, version: String(version) }] : undefined
+
+// What a reply confirms: the written record's ID and, where the rule declares one, its version.
+const confirmReply = ({
+  reply,
+  creates,
+  records,
+  status,
+  text
+}: {
+  readonly reply: Reply
+  readonly creates: boolean
+  readonly records: RecordList
+  readonly status: number
+  readonly text: string
+}): Receipt | undefined => {
+  if (status !== reply.status) return undefined
+  const decoded = decodeObject(text)
+  if (O.isNone(decoded)) return undefined
+  const returned = at(decoded.value, reply.id)
+  if (!isId(returned)) return undefined
+  if (creates && knownRecord({ records, id: returned })) return undefined
+  if (reply.version === undefined) return [{ id: returned }]
+  return versioned({ id: returned, version: at(decoded.value, reply.version) })
 }
 
 /** Establish the exact outgoing body, selected IDs, journal operation, and receipt before any transport.
@@ -91,46 +194,26 @@ export const bindBusinessRoute = Effect.fn("Map.bindBusinessRoute")(function* (i
       readonly status: number
       readonly text: string
       readonly records: RecordList
-    }) => ReadonlyArray<{ readonly id: string; readonly version?: string }> | undefined
+    }) => Receipt | undefined
   },
   string
 > {
   const { matched, req } = input
-  const { action, address, httpRecordReply: reply, fields, idFields } = matched.rule
-  if (
-    !Target.address.guards.Http(address) ||
-    !/^(?:\/(?:[A-Za-z0-9_-]+|:[a-zA-Z_]\w*))+$/u.test(address.route) ||
-    Target.action.guards.Call(action)
-  )
-    return yield* Effect.fail("Unsupported business route binding")
-  const parameters = A.filter(Str.split(address.route, "/"), (segment) => Str.startsWith(segment, ":"))
-  if (
-    A.dedupe(parameters).length !== parameters.length ||
-    !A.every(parameters, (segment) => A.contains(idFields, "route." + Str.slice(segment, 1)))
-  )
+  const { fields, idFields } = matched.rule
+  const bound = businessAddress(matched.rule)
+  if (O.isNone(bound)) return yield* Effect.fail("Unsupported business route binding")
+  const { address, action } = bound.value
+  if (!boundParameters({ route: address.route, idFields }))
     return yield* Effect.fail("Unsupported business route parameters")
-  if (
-    reply === undefined ||
-    !A.contains([200, 201], reply.status) ||
-    (Target.action.guards.Delete(action) ? reply.version !== undefined : reply.version === undefined)
-  )
-    return yield* Effect.fail("Unsupported business response binding")
+  const declared = declaredReply({ reply: matched.rule.httpRecordReply, action })
+  if (O.isNone(declared)) return yield* Effect.fail("Unsupported business response binding")
+  const reply = declared.value
 
-  const body = req.body === undefined ? O.some({}) : decodeObject(req.body)
-  if (O.isNone(body) || !simpleBody(body.value)) return yield* Effect.fail("Unsupported business body shape")
-  const args = { body: body.value, route: matched.route }
-  const create = Target.action.guards.Create(action)
-  const selected = create ? undefined : Target.action.guards.Child(action) ? action.parentField : action.idField
-  const id = selected === undefined ? undefined : at(args, selected)
-  if (!create && (!isId(id) || selected === undefined || !A.contains(fields, selected)))
-    return yield* Effect.fail("Unsupported selected record ID binding")
-
-  const namePath = create && Str.startsWith(action.nameField, "body.") ? Str.slice(action.nameField, 5) : undefined
-  if (
-    create &&
-    (namePath === undefined || !P.isString(at(body.value, namePath)) || !A.contains(fields, action.nameField))
-  )
-    return yield* Effect.fail("Unsupported generated record name binding")
+  const body = businessBody(req)
+  if (O.isNone(body)) return yield* Effect.fail("Unsupported business body shape")
+  const id = yield* selectedId({ action, args: { body: body.value, route: matched.route }, fields })
+  const namePath = yield* generatedNamePath({ action, body: body.value, fields })
+  const creates = Target.action.guards.Create(action) || Target.action.guards.Child(action)
 
   return {
     action,
@@ -140,20 +223,6 @@ export const bindBusinessRoute = Effect.fn("Map.bindBusinessRoute")(function* (i
       if (namePath === undefined) return O.some(req.body)
       return name === undefined ? O.none() : encodeObject(setName(body.value, Str.split(namePath, "."), name))
     },
-    receipt: ({ records, status, text }) => {
-      if (status !== reply.status) return undefined
-      const decoded = decodeObject(text)
-      if (O.isNone(decoded)) return undefined
-      const returned = at(decoded.value, reply.id)
-      if (!isId(returned)) return undefined
-      if (
-        (create || Target.action.guards.Child(action)) &&
-        A.some(records.entries, (entry) => !RecordList.entry.guards.Pending(entry) && entry.id === returned)
-      )
-        return undefined
-      if (reply.version === undefined) return [{ id: returned }]
-      const version = at(decoded.value, reply.version)
-      return isVersion(version) || integerVersion(version) ? [{ id: returned, version: String(version) }] : undefined
-    }
+    receipt: ({ records, status, text }) => confirmReply({ reply, creates, records, status, text })
   }
 })

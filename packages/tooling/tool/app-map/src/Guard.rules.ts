@@ -117,6 +117,12 @@ const createNameAllowed = ({
 const writePrefix = ({ target, records }: RuleInput) =>
   target.folders.records === undefined || records.target !== target.id ? undefined : target.prefix
 
+const authorizeCreate = (input: {
+  readonly args: RuleInput["args"]
+  readonly field: string
+  readonly prefix: string
+}): Decision => (createNameAllowed(input) ? pass : refuse("Missing record prefix"))
+
 const authorizeWrite = (input: RuleInput): Decision => {
   const { records, rule, args } = input
   const action = rule.action
@@ -126,8 +132,7 @@ const authorizeWrite = (input: RuleInput): Decision => {
   if (prefix === undefined) return refuse("Write scope is missing")
   if (!HashMap.isEmpty(openRequests(records)))
     return refuse("Reconcile the pending write before changing another record")
-  if (Target.action.guards.Create(action))
-    return createNameAllowed({ args, field: action.nameField, prefix }) ? pass : refuse("Missing record prefix")
+  if (Target.action.guards.Create(action)) return authorizeCreate({ args, field: action.nameField, prefix })
   return authorizeOwner({
     records,
     args,

@@ -36,6 +36,34 @@ const envelopeFromUrl = (url: URL): unknown => {
   return args
 }
 
+const unsafeParameter = ({
+  params,
+  key,
+  value
+}: {
+  readonly params: Record<string, string>
+  readonly key: string
+  readonly value: string
+}) =>
+  !/^[A-Za-z0-9_-]+$/.test(value) || R.has(params, key) || A.contains(["__proto__", "constructor", "prototype"], key)
+
+// Match one template segment, binding it into params when it is a parameter; false when it does not match.
+const bindSegment = ({
+  params,
+  segment,
+  value
+}: {
+  readonly params: Record<string, string>
+  readonly segment: string
+  readonly value: string
+}): boolean => {
+  if (!/^:[a-zA-Z_]\w*$/.test(segment)) return segment === value
+  const key = Str.slice(segment, 1)
+  if (unsafeParameter({ params, key, value })) return false
+  params[key] = value
+  return true
+}
+
 const bindings = ({ template, path }: { readonly template: string; readonly path: string }) => {
   const segments = Str.split(template, "/")
   const values = Str.split(path, "/")
@@ -43,17 +71,7 @@ const bindings = ({ template, path }: { readonly template: string; readonly path
   const params: Record<string, string> = {}
   for (const [i, segment] of segments.entries()) {
     const value = values[i]
-    if (value === undefined) return undefined
-    if (/^:[a-zA-Z_]\w*$/.test(segment)) {
-      const key = Str.slice(segment, 1)
-      if (
-        !/^[A-Za-z0-9_-]+$/.test(value) ||
-        R.has(params, key) ||
-        A.contains(["__proto__", "constructor", "prototype"], key)
-      )
-        return undefined
-      params[key] = value
-    } else if (segment !== value) return undefined
+    if (value === undefined || !bindSegment({ params, segment, value })) return undefined
   }
   return params
 }
@@ -246,19 +264,26 @@ const requestMediaType = ({ req, url }: RequestContext): string | undefined => {
   return Str.toLowerCase(Str.trim(Str.split(headers["content-type"] ?? "", ";")[0]))
 }
 
-const decide = (ctx: RequestContext): Decision => {
-  if (signingInAt(ctx.target, ctx.req, ctx.url)) return reachable(ctx) ? pass : refuse("Origin is outside the target")
-  if (!allowedOrigin(ctx)) return refuse("Origin is outside the target")
-  if (deniedPath(ctx)) return refuse("Denied path")
-  const { req, url, target, schema, records, allowRecordWrite } = ctx
+const graphqlPath = ({ target, url }: RequestContext): boolean =>
+  url.host === target.apiHost && A.contains(target.graphqlPaths, url.pathname)
+
+const judgeEndpoint = (ctx: RequestContext): Decision => {
+  const { req, target, schema, records, allowRecordWrite } = ctx
   const type = requestMediaType(ctx)
   if (type === undefined) return refuse("Request override")
-  if (url.host !== target.apiHost || !A.contains(target.graphqlPaths, url.pathname)) return judgeHttp({ ctx, type })
+  if (!graphqlPath(ctx)) return judgeHttp({ ctx, type })
   if (schema === undefined) return refuse("GraphQL schema unavailable")
   return judgeGraphql({
     ctx: { target, records, schema, method: req.method, socket: req.socket, allowRecordWrite },
     envelope: graphqlEnvelope({ ctx, type })
   })
+}
+
+const decide = (ctx: RequestContext): Decision => {
+  if (signingInAt(ctx.target, ctx.req, ctx.url)) return reachable(ctx) ? pass : refuse("Origin is outside the target")
+  if (!allowedOrigin(ctx)) return refuse("Origin is outside the target")
+  if (deniedPath(ctx)) return refuse("Denied path")
+  return judgeEndpoint(ctx)
 }
 
 /**

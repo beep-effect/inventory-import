@@ -100,6 +100,113 @@ interface Owner {
 const graphQlEndpoint = ({ target, url }: { readonly target: Target; readonly url: URL | null }) =>
   url?.host === target.apiHost && A.contains(target.graphqlPaths, url.pathname)
 
+const methods = ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]
+
+const unsupportedRouting = ({
+  request,
+  url,
+  method,
+  signingIn
+}: {
+  readonly request: Request
+  readonly url: URL
+  readonly method: string
+  readonly signingIn: boolean
+}) =>
+  url.href !== request.url() ||
+  Str.isNonEmpty(url.hash) ||
+  !A.contains(methods, method) ||
+  // A hop the transport answered with a redirect, which it does only while the person signs in.
+  (request.redirectedFrom() !== null && !signingIn)
+
+const allowedHeader = ({ target, key }: { readonly target: Target; readonly key: string }) =>
+  HashSet.has(requestHeaders, key) || clientHint.test(key) || A.contains(target.capture.requestHeaders ?? [], key)
+
+const unframedValue = ({ key, value, url }: { readonly key: string; readonly value: string; readonly url: URL }) =>
+  /[\r\n\0]/u.test(value) ||
+  (key === "host" && value !== url.host) ||
+  (key === "connection" && !/^(?:keep-alive|close)$/i.test(value))
+
+const pickHeaders = ({
+  pairs,
+  target,
+  url
+}: {
+  readonly pairs: ReadonlyArray<{ readonly name: string; readonly value: string }>
+  readonly target: Target
+  readonly url: URL
+}): O.Option<Record<string, string>> => {
+  const headers: Record<string, string> = {}
+  for (const { name, value } of pairs) {
+    const key = Str.toLowerCase(name)
+    if (!allowedHeader({ target, key }) || R.has(headers, key) || unframedValue({ key, value, url })) return O.none()
+    headers[key] = value
+  }
+  return O.some(headers)
+}
+
+const incompleteBody = ({ raw, length }: { readonly raw: Buffer | null; readonly length: string | undefined }) =>
+  length !== undefined && (!/^\d+$/u.test(length) || Number(length) !== (raw?.length ?? 0))
+
+const missingBody = ({
+  raw,
+  method,
+  type,
+  length
+}: {
+  readonly raw: Buffer | null
+  readonly method: string
+  readonly type: string
+  readonly length: string | undefined
+}) => raw === null && !readMethod(method) && Str.isNonEmpty(type) && length !== "0"
+
+const checkBody = ({
+  raw,
+  method,
+  headers
+}: {
+  readonly raw: Buffer | null
+  readonly method: string
+  readonly headers: Record<string, string>
+}): Effect.Effect<void, string> => {
+  const length = headers["content-length"]
+  if (incompleteBody({ raw, length })) return Effect.fail("Incomplete HTTP body")
+  if (missingBody({ raw, method, type: headers["content-type"] ?? "", length }))
+    return Effect.fail("HTTP body unavailable")
+  return Effect.void
+}
+
+// Supply a fresh framing header for the exact bytes sent. An empty cookie header preserves browser omission.
+const reframe = (headers: Record<string, string>) => {
+  delete headers["content-length"]
+  delete headers.connection
+  delete headers.host
+  headers.cookie ??= ""
+}
+
+const guardRequest = ({
+  url,
+  method,
+  headers,
+  body,
+  signingIn
+}: {
+  readonly url: URL
+  readonly method: string
+  readonly headers: Record<string, string>
+  readonly body: string | undefined
+  readonly signingIn: boolean
+}) =>
+  GuardRequest.make({
+    url: url.href,
+    method,
+    headers,
+    ...(body === undefined ? {} : { body }),
+    socket: false,
+    apiRequestsLastMinute: 0,
+    ...(signingIn ? { signingIn } : {})
+  })
+
 const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   request,
   graphql,
@@ -113,63 +220,30 @@ const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
 }): Effect.fn.Return<GuardRequest, string> {
   const url = URL.parse(request.url())
   const method = request.method()
-  if (
-    url === null ||
-    url.href !== request.url() ||
-    Str.isNonEmpty(url.hash) ||
-    !A.contains(["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"], method) ||
-    // A hop the transport answered with a redirect, which it does only while the person signs in.
-    (request.redirectedFrom() !== null && !signingIn)
-  )
+  if (url === null || unsupportedRouting({ request, url, method, signingIn }))
     return yield* Effect.fail("Unsupported HTTP routing")
   const pairs = yield* Effect.tryPromise({
     try: () => request.headersArray(),
     catch: () => "Could not inspect HTTP headers"
   }).pipe(Effect.timeoutOrElse({ duration: deadlineMs, orElse: () => Effect.fail("Could not inspect HTTP headers") }))
-  const headers: Record<string, string> = {}
-  for (const { name, value } of pairs) {
-    const key = Str.toLowerCase(name)
-    if (
-      (!HashSet.has(requestHeaders, key) &&
-        !clientHint.test(key) &&
-        !A.contains(target.capture.requestHeaders ?? [], key)) ||
-      R.has(headers, key) ||
-      /[\r\n\0]/u.test(value) ||
-      (key === "host" && value !== url.host) ||
-      (key === "connection" && !/^(?:keep-alive|close)$/i.test(value))
-    )
-      return yield* Effect.fail("Unsupported HTTP routing or framing header")
-    headers[key] = value
-  }
+  const picked = pickHeaders({ pairs, target, url })
+  if (O.isNone(picked)) return yield* Effect.fail("Unsupported HTTP routing or framing header")
+  const headers = picked.value
 
   const raw = request.postDataBuffer()
-  const length = headers["content-length"]
-  if (length !== undefined && (!/^\d+$/u.test(length) || Number(length) !== (raw?.length ?? 0)))
-    return yield* Effect.fail("Incomplete HTTP body")
+  yield* checkBody({ raw, method, headers })
   const type = headers["content-type"] ?? ""
-  if (raw === null && !readMethod(method) && Str.isNonEmpty(type) && length !== "0")
-    return yield* Effect.fail("HTTP body unavailable")
-
-  // Supply a fresh framing header for the exact bytes sent. An empty cookie header preserves browser omission.
-  delete headers["content-length"]
-  delete headers.connection
-  delete headers.host
-  headers.cookie ??= ""
+  reframe(headers)
 
   // A sign-in form is sent as written; it is never recorded.
   const body = signingInAt(target, { signingIn }, url)
     ? yield* signInBody({ raw, method })
     : yield* decodeBody({ raw, method, type, graphql })
-  return GuardRequest.make({
-    url: url.href,
-    method,
-    headers,
-    ...(body === undefined ? {} : { body }),
-    socket: false,
-    apiRequestsLastMinute: 0,
-    ...(signingIn ? { signingIn } : {})
-  })
+  return guardRequest({ url, method, headers, body, signingIn })
 })
+
+const unsupportedBody = ({ raw, method }: { readonly raw: Buffer; readonly method: string }) =>
+  readMethod(method) || raw.length > bodyLimit
 
 const decodeBody = Effect.fn("Map.decodeCaptureHttpBody")(function* (input: {
   readonly raw: Buffer | null
@@ -179,7 +253,7 @@ const decodeBody = Effect.fn("Map.decodeCaptureHttpBody")(function* (input: {
 }): Effect.fn.Return<string | undefined, string> {
   const { raw, method, type, graphql } = input
   if (raw === null) return undefined
-  if (readMethod(method) || raw.length > bodyLimit) return yield* Effect.fail("Unsupported HTTP body")
+  if (unsupportedBody({ raw, method })) return yield* Effect.fail("Unsupported HTTP body")
   const text = yield* Effect.try({ try: () => utf8.decode(raw), catch: () => "Invalid UTF-8 HTTP body" })
   if (graphql && graphqlType.test(type)) return text
   if (!jsonType.test(type)) return yield* Effect.fail("Unsupported HTTP media type")
@@ -194,7 +268,7 @@ const signInBody = Effect.fn("Map.decodeSignInHttpBody")(function* (input: {
 }): Effect.fn.Return<string | undefined, string> {
   const { raw, method } = input
   if (raw === null) return undefined
-  if (readMethod(method) || raw.length > bodyLimit) return yield* Effect.fail("Unsupported HTTP body")
+  if (unsupportedBody({ raw, method })) return yield* Effect.fail("Unsupported HTTP body")
   return yield* Effect.try({ try: () => utf8.decode(raw), catch: () => "Invalid UTF-8 HTTP body" })
 })
 
@@ -270,6 +344,14 @@ const browserReply = ({ response, body }: { readonly response: APIResponse; read
   return { status: response.status(), headers, body }
 }
 
+type BusinessMatch = NonNullable<ReturnType<typeof businessRoute>>
+
+// A request to a sign-in host while the person signs in is never a business write.
+const businessMatch = ({ target, req }: { readonly target: Target; readonly req: GuardRequest }) => {
+  const at = URL.parse(req.url)
+  return at !== null && signingInAt(target, req, at) ? undefined : businessRoute({ target, req })
+}
+
 /**
  * Install the final HTTP handler on an owned offline context. The owner enables networking after installation
  * and supplies its current recording gate. The context's authenticated API transport carries each admitted
@@ -325,14 +407,23 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
             req: GuardRequest.make({ ...req, apiRequestsLastMinute: count })
           })
 
-    if (stopped) return yield* withheld("Capture session stopped")
-    const signingIn = owner.signingIn?.() === true
-    const captured = yield* Effect.result(captureRequest({ request, graphql, target, signingIn }))
-    if (Result.isFailure(captured)) return yield* withheld(captured.failure)
-    const req = captured.success
-    const at = URL.parse(req.url)
-    const matched = at !== null && signingInAt(target, req, at) ? undefined : businessRoute({ target, req })
-    if (matched !== undefined) {
+    // A write the journal could not confirm stops the session, unless the guard refused it.
+    const unconfirmed = Effect.fnUntraced(function* (
+      error: RecordJournalError | string
+    ): Effect.fn.Return<void, string> {
+      if (S.is(RecordJournalError)(error) && Decision.guards.Refuse(error.decision))
+        return yield* withheld(error.decision.reason)
+      stop("Business write could not be confirmed")
+      return yield* withheld("Business write could not be confirmed")
+    })
+
+    const business = Effect.fnUntraced(function* ({
+      matched,
+      req
+    }: {
+      readonly matched: BusinessMatch
+      readonly req: GuardRequest
+    }): Effect.fn.Return<void, string> {
       if (journal === undefined || !owner.mayWrite())
         return yield* withheld("Business writes require verified recording")
       const bound = yield* Effect.result(bindBusinessRoute({ matched, req }))
@@ -400,43 +491,53 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
           }
         })
       )
-      if (Result.isFailure(written)) {
-        const error = written.failure
-        if (S.is(RecordJournalError)(error) && Decision.guards.Refuse(error.decision))
-          return yield* withheld(error.decision.reason)
-        stop("Business write could not be confirmed")
-        return yield* withheld("Business write could not be confirmed")
-      }
+      if (Result.isFailure(written)) return yield* unconfirmed(written.failure)
       if (reply === undefined) return yield* Effect.fail("Business write reply missing")
       return yield* fulfill({ route, reply })
-    }
-
-    const records =
-      journal === undefined
-        ? empty
-        : yield* journal.read.pipe(Effect.mapError(() => "Could not read the record journal"))
-    const decision = yield* pace.request(req.url, (count) => decide({ req, records, count, allowRecordWrite: false }))
-    if (Decision.guards.PersistedQueryNotFound(decision))
-      return yield* fulfill({
-        route,
-        reply: {
-          status: 200,
-          json: { errors: [{ message: "PersistedQueryNotFound", extensions: { code: "PERSISTED_QUERY_NOT_FOUND" } }] }
-        }
-      })
-    if (!Decision.guards.Pass(decision)) return yield* withheld(decision.reason)
-    if (stopped) return yield* withheld("Capture session stopped")
-    return yield* fetchReply({
-      context,
-      req,
-      use: (response) =>
-        (redirect(response.status()) && !(signingIn && signInRedirect({ target, from: req.url, response }))) ||
-        streaming(response.headers())
-          ? withheld("Unsupported HTTP response routing or stream")
-          : replyBytes(response).pipe(
-              Effect.flatMap((body) => fulfill({ route, reply: browserReply({ response, body }) }))
-            )
     })
+
+    const release = Effect.fnUntraced(function* ({
+      req,
+      signingIn
+    }: {
+      readonly req: GuardRequest
+      readonly signingIn: boolean
+    }): Effect.fn.Return<void, string> {
+      const records =
+        journal === undefined
+          ? empty
+          : yield* journal.read.pipe(Effect.mapError(() => "Could not read the record journal"))
+      const decision = yield* pace.request(req.url, (count) => decide({ req, records, count, allowRecordWrite: false }))
+      if (Decision.guards.PersistedQueryNotFound(decision))
+        return yield* fulfill({
+          route,
+          reply: {
+            status: 200,
+            json: { errors: [{ message: "PersistedQueryNotFound", extensions: { code: "PERSISTED_QUERY_NOT_FOUND" } }] }
+          }
+        })
+      if (!Decision.guards.Pass(decision)) return yield* withheld(decision.reason)
+      if (stopped) return yield* withheld("Capture session stopped")
+      return yield* fetchReply({
+        context,
+        req,
+        use: (response) =>
+          (redirect(response.status()) && !(signingIn && signInRedirect({ target, from: req.url, response }))) ||
+          streaming(response.headers())
+            ? withheld("Unsupported HTTP response routing or stream")
+            : replyBytes(response).pipe(
+                Effect.flatMap((body) => fulfill({ route, reply: browserReply({ response, body }) }))
+              )
+      })
+    })
+
+    if (stopped) return yield* withheld("Capture session stopped")
+    const signingIn = owner.signingIn?.() === true
+    const captured = yield* Effect.result(captureRequest({ request, graphql, target, signingIn }))
+    if (Result.isFailure(captured)) return yield* withheld(captured.failure)
+    const req = captured.success
+    const matched = businessMatch({ target, req })
+    return matched === undefined ? yield* release({ req, signingIn }) : yield* business({ matched, req })
   })
 
   yield* routeRequests({

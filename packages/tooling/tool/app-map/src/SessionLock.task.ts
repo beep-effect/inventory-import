@@ -61,6 +61,32 @@ const identify = Effect.fn("Map.identifyProcess")(function* (
   return ProcessIdentity.make({ pid, startTicks })
 })
 
+// A lock directory that group or others may access, or that another user owns.
+const sharedDirectory = (info: { readonly mode: number; readonly uid: O.Option<number> }) =>
+  (info.mode & 0o077) !== 0 || !O.contains(info.uid, Process.getuid?.() ?? -1)
+
+// Refuse while the previous session's owner or browser, from this boot, may still be running.
+const checkPreviousSession = Effect.fnUntraced(function* ({
+  file,
+  boot
+}: {
+  readonly file: string
+  readonly boot: string
+}): Effect.fn.Return<void, Failure, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const saved = yield* fs.readFileString(file)
+  const previous = yield* S.decodeEffect(receipt)(saved).pipe(
+    Effect.mapError(() => "Inspect the unreadable session lock receipt.")
+  )
+  if (previous.boot !== boot) return
+  if ((yield* processStart(previous.owner.pid)) === previous.owner.startTicks)
+    return yield* Effect.fail("The previous session owner is still running.")
+  if (previous.browser === undefined)
+    return yield* Effect.fail("Inspect the interrupted browser startup before clearing its lock receipt.")
+  if ((yield* processStart(previous.browser.pid)) === previous.browser.startTicks)
+    return yield* Effect.fail("The previous browser is still running.")
+})
+
 /** A kernel lease held across the owner's sequential browser launches.
  * @category models
  */
@@ -84,8 +110,7 @@ export const sessionLock = Effect.fn("Map.sessionLock")(function* (input: {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const directory = yield* externalDirectory({ raw: input.lock, targetDirectory: input.targetDirectory })
   const info = yield* fs.stat(directory)
-  if ((info.mode & 0o077) !== 0 || !O.contains(info.uid, Process.getuid?.() ?? -1))
-    return yield* Effect.fail("Choose an owner-only session lock directory.")
+  if (sharedDirectory(info)) return yield* Effect.fail("Choose an owner-only session lock directory.")
   const holder = yield* spawner.spawn(
     ChildProcess.make("flock", ["--nonblock", "--no-fork", directory, "cat"], {
       stdin: Stream.concat(Stream.make("ready\n"), Stream.never).pipe(Stream.encodeText),
@@ -104,20 +129,7 @@ export const sessionLock = Effect.fn("Map.sessionLock")(function* (input: {
   const file = paths.join(directory, "owner.json")
   const boot = yield* fs.readFileString("/proc/sys/kernel/random/boot_id").pipe(Effect.map(Str.trim))
   const owner = yield* identify(Process.pid)
-  if (yield* fs.exists(file)) {
-    const saved = yield* fs.readFileString(file)
-    const previous = yield* S.decodeEffect(receipt)(saved).pipe(
-      Effect.mapError(() => "Inspect the unreadable session lock receipt.")
-    )
-    if (previous.boot === boot) {
-      if ((yield* processStart(previous.owner.pid)) === previous.owner.startTicks)
-        return yield* Effect.fail("The previous session owner is still running.")
-      if (previous.browser === undefined)
-        return yield* Effect.fail("Inspect the interrupted browser startup before clearing its lock receipt.")
-      if ((yield* processStart(previous.browser.pid)) === previous.browser.startTicks)
-        return yield* Effect.fail("The previous browser is still running.")
-    }
-  }
+  if (yield* fs.exists(file)) yield* checkPreviousSession({ file, boot })
   const save = Effect.fn("Map.saveSessionOwner")(function* (
     browser?: ProcessIdentity
   ): Effect.fn.Return<void, Failure, Scope.Scope> {

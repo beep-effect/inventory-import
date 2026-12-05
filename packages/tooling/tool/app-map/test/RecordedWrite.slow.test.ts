@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -80,31 +81,50 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
       const schema = G.buildSchema(
         "type Query { items: String } type Mutation { ping: String, create(name: String!): String }"
       )
+      const readPending = fs.readFileString(journalPath).pipe(Effect.flatMap(S.decodeEffect(recordJson)))
+      const patchItem = Effect.gen(function* () {
+        const pending = yield* readPending
+        selections.push(pending)
+        return HttpServerResponse.text('{"item":{"id":"item-1","version":2}}', { contentType: "application/json" })
+      }).pipe(Effect.orDie)
+      const createItem = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
+        const body = yield* request.text
+        const pending = yield* readPending
+        const reply = yield* S.encodeEffect(receipt)({ id: "item-" + (ledger.length + 1), version: "1" })
+        ledger.push({ body, reply, pending })
+        if (ledger.length > 1) return HttpServerResponse.redirect("/landed", { status: 307 })
+        return HttpServerResponse.text(reply, { status: 201, contentType: "application/json" })
+      })
+      // Each route by its method and path; anything else is not found.
+      const routes: ReadonlyArray<
+        readonly [
+          string,
+          (request: HttpServerRequest.HttpServerRequest) => Effect.Effect<HttpServerResponse.HttpServerResponse>
+        ]
+      > = [
+        ["GET /", () => Effect.succeed(screen)],
+        [
+          "POST /graphql",
+          (request) =>
+            Effect.succeed(
+              HttpServerResponse.text('{"data":{}}', {
+                contentType: "application/json",
+                status: request.headers.cookie === "fixture_session=ready" ? 200 : 401
+              })
+            )
+        ],
+        ["PATCH /items/item-1", () => patchItem],
+        ["GET /redirect", () => Effect.succeed(HttpServerResponse.redirect("/landed"))],
+        ["POST /items", (request) => createItem(request).pipe(Effect.orDie)]
+      ]
       const app = yield* originFor(
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest
-          seen.push(request.method + " " + request.url)
-          if (request.url === "/" && request.method === "GET") return screen
-          if (request.url === "/graphql" && request.method === "POST")
-            return HttpServerResponse.text('{"data":{}}', {
-              contentType: "application/json",
-              status: request.headers.cookie === "fixture_session=ready" ? 200 : 401
-            })
-          if (request.url === "/items/item-1" && request.method === "PATCH") {
-            const pending = yield* fs.readFileString(journalPath).pipe(Effect.flatMap(S.decodeEffect(recordJson)))
-            selections.push(pending)
-            return HttpServerResponse.text('{"item":{"id":"item-1","version":2}}', {
-              contentType: "application/json"
-            })
-          }
-          if (request.url === "/redirect" && request.method === "GET") return HttpServerResponse.redirect("/landed")
-          if (request.url !== "/items" || request.method !== "POST") return HttpServerResponse.empty({ status: 404 })
-          const body = yield* request.text
-          const pending = yield* fs.readFileString(journalPath).pipe(Effect.flatMap(S.decodeEffect(recordJson)))
-          const reply = yield* S.encodeEffect(receipt)({ id: "item-" + (ledger.length + 1), version: "1" })
-          ledger.push({ body, reply, pending })
-          if (ledger.length > 1) return HttpServerResponse.redirect("/landed", { status: 307 })
-          return HttpServerResponse.text(reply, { status: 201, contentType: "application/json" })
+          const key = request.method + " " + request.url
+          seen.push(key)
+          const route = A.findFirst(routes, ([name]) => name === key)
+          if (O.isNone(route)) return HttpServerResponse.empty({ status: 404 })
+          return yield* route.value[1](request)
         }).pipe(Effect.orDie)
       )
       const host = new URL(app).host

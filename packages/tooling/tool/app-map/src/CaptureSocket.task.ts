@@ -71,6 +71,86 @@ const readFrame = (message: string | Buffer) =>
 const emptyControl = (frame: GraphqlFrame): boolean =>
   frame.id === undefined && (frame.payload == null || (isObject(frame.payload) && R.isEmptyRecord(frame.payload)))
 
+const unsupportedEndpoint = ({
+  parsed,
+  protocol,
+  others
+}: {
+  readonly parsed: URL | null
+  readonly protocol: string | undefined
+  readonly others: ReadonlyArray<string>
+}) =>
+  parsed === null ||
+  Str.isNonEmpty(parsed.search) ||
+  Str.isNonEmpty(parsed.hash) ||
+  A.isReadonlyArrayNonEmpty(others) ||
+  (protocol !== "graphql-transport-ws" && protocol !== "graphql-ws")
+
+const readReply = (message: string | Buffer) => (P.isString(message) ? readFrame(message) : O.none())
+
+const controlReply = (frame: GraphqlFrame): boolean =>
+  frame.id === undefined && (frame.payload == null || isObject(frame.payload))
+
+const keepAlive = ({ type, modern }: { readonly type: string; readonly modern: boolean }) =>
+  modern ? type === "ping" || type === "pong" : type === "ka"
+
+// The server's acknowledgement of the connection the browser opened.
+const acknowledges = ({ frame, phase }: { readonly frame: GraphqlFrame; readonly phase: Phase }) =>
+  controlReply(frame) && frame.type === "connection_ack" && Phase.is.WaitingForAck(phase)
+
+// A keep-alive, or the legacy protocol's refusal of the connection before its acknowledgement.
+const forwardedControl = ({
+  frame,
+  modern,
+  phase
+}: {
+  readonly frame: GraphqlFrame
+  readonly modern: boolean
+  readonly phase: Phase
+}) =>
+  controlReply(frame) &&
+  (keepAlive({ type: frame.type, modern }) ||
+    (!modern && frame.type === "connection_error" && Phase.is.WaitingForAck(phase)))
+
+const terminalReply = ({ frame, modern }: { readonly frame: GraphqlFrame; readonly modern: boolean }) =>
+  frame.type === "complete"
+    ? frame.payload === undefined
+    : frame.type === "error" && (modern ? A.isArray(frame.payload) : isObject(frame.payload))
+
+const dataReply = ({ frame, modern }: { readonly frame: GraphqlFrame; readonly modern: boolean }) =>
+  frame.type === (modern ? "next" : "data") && isObject(frame.payload)
+
+const initFrame = ({ frame, phase }: { readonly frame: GraphqlFrame; readonly phase: Phase }) =>
+  frame.type === "connection_init" && Phase.is.Opening(phase) && emptyControl(frame)
+
+const pingFrame = ({ frame, modern }: { readonly frame: GraphqlFrame; readonly modern: boolean }) =>
+  modern && (frame.type === "ping" || frame.type === "pong") && emptyControl(frame)
+
+const terminateFrame = ({ frame, modern }: { readonly frame: GraphqlFrame; readonly modern: boolean }) =>
+  !modern && frame.type === "connection_terminate" && emptyControl(frame)
+
+const cancelFrame = ({ frame, modern }: { readonly frame: GraphqlFrame; readonly modern: boolean }) =>
+  frame.type === (modern ? "complete" : "stop") && frame.payload === undefined
+
+const unsupportedOperation = ({
+  frame,
+  modern,
+  id,
+  active
+}: {
+  readonly frame: GraphqlFrame
+  readonly modern: boolean
+  readonly id: string
+  readonly active: MutableHashSet.MutableHashSet<string>
+}) =>
+  frame.type !== (modern ? "subscribe" : "start") ||
+  !isObject(frame.payload) ||
+  MutableHashSet.has(active, id) ||
+  MutableHashSet.size(active) >= 128
+
+const operationRefusal = (decision: Decision) =>
+  Decision.guards.Refuse(decision) ? decision.reason : "GraphQL WebSocket operation was not released."
+
 /**
  * Install the context-wide GraphQL WebSocket guard while the capture browser is offline and before navigation.
  *
@@ -174,13 +254,7 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       if (!Queue.offerUnsafe(messages, message)) fork(refuse("socket-frame", "Too many queued WebSocket frames."))
     })
 
-    if (
-      parsed === null ||
-      Str.isNonEmpty(parsed.search) ||
-      Str.isNonEmpty(parsed.hash) ||
-      A.isReadonlyArrayNonEmpty(others) ||
-      (!modern && protocol !== "graphql-ws")
-    ) {
+    if (unsupportedEndpoint({ parsed, protocol, others })) {
       return yield* refuse("socket-upgrade", "Unsupported GraphQL WebSocket endpoint or protocol.")
     }
     const admitted = yield* request(endpointProbe, emptyRecords).pipe(
@@ -196,86 +270,77 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
     server.onClose((code) => {
       if (finish()) fork(closePage(code ?? 1000).pipe(Effect.catch(() => Effect.sync(stopAll))))
     })
+    // Forward a reply to an operation the browser started; false when the reply is no such thing.
+    const operationReply = ({
+      frame,
+      message
+    }: {
+      readonly frame: GraphqlFrame
+      readonly message: string | Buffer
+    }): boolean => {
+      const id = frame.id
+      if (!Phase.is.Ready(phase) || id === undefined) return false
+      const terminal = terminalReply({ frame, modern })
+      if (!terminal && !dataReply({ frame, modern })) return false
+      if (!MutableHashSet.has(active, id)) return true
+      if (terminal) MutableHashSet.remove(active, id)
+      page.send(message)
+      return true
+    }
     const receive = (message: string | Buffer) => {
       if (closed || stopped) return
-      const decoded = readFrame(message)
-      if (O.isNone(decoded) || !P.isString(message)) {
+      const decoded = readReply(message)
+      if (O.isNone(decoded)) {
         fork(refuse("socket-reply", "Unsupported GraphQL WebSocket reply."))
         return
       }
-      const { id, type, payload } = decoded.value
-      const control = id === undefined && (payload == null || isObject(payload))
-      if (control && type === "connection_ack" && Phase.is.WaitingForAck(phase)) {
+      const frame = decoded.value
+      if (acknowledges({ frame, phase })) {
         phase = Phase.Enum.Ready
         page.send(message)
         return
       }
-      if (control && (modern ? type === "ping" || type === "pong" : type === "ka")) {
+      if (forwardedControl({ frame, modern, phase })) {
         page.send(message)
         return
       }
-      if (!modern && control && type === "connection_error" && Phase.is.WaitingForAck(phase)) {
-        page.send(message)
-        return
-      }
-      if (Phase.is.Ready(phase) && id !== undefined) {
-        const terminal =
-          type === "complete"
-            ? payload === undefined
-            : type === "error" && (modern ? A.isArray(payload) : isObject(payload))
-        const data = type === (modern ? "next" : "data") && isObject(payload)
-        if (terminal || data) {
-          if (!MutableHashSet.has(active, id)) return
-          if (terminal) MutableHashSet.remove(active, id)
-          page.send(message)
-          return
-        }
-      }
+      if (operationReply({ frame, message })) return
       fork(refuse("socket-reply", "Unsupported GraphQL WebSocket reply."))
     }
     server.onMessage((message) => {
       if (Result.isFailure(Result.try(() => receive(message)))) stopAll()
     })
 
-    const send = Effect.fnUntraced(function* (message: string): Effect.fn.Return<void, string> {
-      if (closed || stopped) return
-      const decoded = decode(message)
-      if (O.isNone(decoded)) return yield* refuse("socket-frame", "Invalid GraphQL WebSocket message.")
-      const frame = decoded.value
-      const { id, type, payload } = frame
-      const encoded = encode(frame)
-      if (Result.isFailure(encoded)) return yield* Effect.fail(uncertain)
-      const body = encoded.success
-
-      if (type === "connection_init" && Phase.is.Opening(phase) && emptyControl(frame)) {
+    // Forward a protocol control frame; false when the frame is no control the phase allows.
+    const sendControl = Effect.fnUntraced(function* ({
+      frame,
+      body
+    }: {
+      readonly frame: GraphqlFrame
+      readonly body: string
+    }): Effect.fn.Return<boolean> {
+      if (initFrame({ frame, phase })) {
         phase = Phase.Enum.WaitingForAck
         server.send(body)
-        return
+        return true
       }
-      if (modern && (type === "ping" || type === "pong") && emptyControl(frame)) {
+      if (pingFrame({ frame, modern })) {
         server.send(body)
-        return
+        return true
       }
-      if (!modern && type === "connection_terminate" && emptyControl(frame)) {
-        server.send(body)
-        return yield* close(1000)
-      }
-      if (!Phase.is.Ready(phase) || id === undefined)
-        return yield* refuse("socket-frame", "The GraphQL WebSocket is not ready for this message.")
-      if (type === (modern ? "complete" : "stop") && payload === undefined) {
-        if (MutableHashSet.has(active, id)) {
-          MutableHashSet.remove(active, id)
-          server.send(body)
-        }
-        return
-      }
-      if (
-        type !== (modern ? "subscribe" : "start") ||
-        !isObject(payload) ||
-        MutableHashSet.has(active, id) ||
-        MutableHashSet.size(active) >= 128
-      )
-        return yield* refuse("socket-operation", "Unsupported GraphQL WebSocket operation.")
+      if (!terminateFrame({ frame, modern })) return false
+      server.send(body)
+      yield* close(1000)
+      return true
+    })
+
+    const admit = Effect.fnUntraced(function* ({
+      id,
+      body
+    }: {
+      readonly id: string
+      readonly body: string
+    }): Effect.fn.Return<void, string> {
       const current =
         journal === undefined ? Effect.succeed(emptyRecords) : journal.read.pipe(Effect.mapError(() => uncertain))
       const decision = yield* current.pipe(
@@ -285,14 +350,43 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       )
       if (closed || stopped || O.isNone(decision)) return
       if (!Decision.guards.Pass(decision.value))
-        return yield* refuse(
-          "socket-operation",
-          Decision.guards.Refuse(decision.value)
-            ? decision.value.reason
-            : "GraphQL WebSocket operation was not released."
-        )
+        return yield* refuse("socket-operation", operationRefusal(decision.value))
       MutableHashSet.add(active, id)
       server.send(body)
+    })
+
+    const sendOperation = Effect.fnUntraced(function* ({
+      frame,
+      body
+    }: {
+      readonly frame: GraphqlFrame
+      readonly body: string
+    }): Effect.fn.Return<void, string> {
+      const id = frame.id
+      if (!Phase.is.Ready(phase) || id === undefined)
+        return yield* refuse("socket-frame", "The GraphQL WebSocket is not ready for this message.")
+      if (cancelFrame({ frame, modern })) {
+        if (MutableHashSet.has(active, id)) {
+          MutableHashSet.remove(active, id)
+          server.send(body)
+        }
+        return
+      }
+      if (unsupportedOperation({ frame, modern, id, active }))
+        return yield* refuse("socket-operation", "Unsupported GraphQL WebSocket operation.")
+      return yield* admit({ id, body })
+    })
+
+    const send = Effect.fnUntraced(function* (message: string): Effect.fn.Return<void, string> {
+      if (closed || stopped) return
+      const decoded = decode(message)
+      if (O.isNone(decoded)) return yield* refuse("socket-frame", "Invalid GraphQL WebSocket message.")
+      const frame = decoded.value
+      const encoded = encode(frame)
+      if (Result.isFailure(encoded)) return yield* Effect.fail(uncertain)
+      const body = encoded.success
+      if (yield* sendControl({ frame, body })) return
+      return yield* sendOperation({ frame, body })
     })
 
     fork(

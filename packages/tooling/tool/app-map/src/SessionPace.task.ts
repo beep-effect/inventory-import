@@ -15,6 +15,9 @@ import { countsAgainstBudget } from "./RequestGuard.rules.ts"
 import type { Target } from "./Target.schema.ts"
 
 const minute = 60_000_000_000n
+// A refusal or a missing persisted query returns at once, whatever the budget.
+const settles = (decision: Decision) =>
+  Decision.guards.Refuse(decision) || Decision.guards.PersistedQueryNotFound(decision)
 
 /** A request is judged again after waiting. Actions and background API requests use independent clocks.
  * @category models
@@ -68,6 +71,11 @@ export const makeSessionPace = Effect.fn("Map.makeSessionPace")(function* (
   const interval = BigInt(target.pace.actionIntervalMs) * 1_000_000n
   let previousAction: bigint | undefined
   let released: ReadonlyArray<bigint> = []
+  // Count a released request against the budget at the time it was judged.
+  const reserve = ({ decision, now }: { readonly decision: Decision; readonly now: bigint }) => {
+    if (Decision.guards.Pass(decision)) released = A.append(released, now)
+    return decision
+  }
   /** Judge one request against the budget, waiting while the decision is to hold. */
   const request: SessionPace["request"] = dual(
     2,
@@ -82,12 +90,9 @@ export const makeSessionPace = Effect.fn("Map.makeSessionPace")(function* (
         const now = clock.monotonicTimeNanosUnsafe()
         released = A.filter(released, (started) => started > now - minute)
         const decision = decide(released.length)
-        if (Decision.guards.Refuse(decision) || Decision.guards.PersistedQueryNotFound(decision)) return decision
+        if (settles(decision)) return decision
         const oldest = released[0]
-        if (oldest === undefined || released.length < target.pace.requestsPerMinute) {
-          if (Decision.guards.Pass(decision)) released = A.append(released, now)
-          return decision
-        }
+        if (oldest === undefined || released.length < target.pace.requestsPerMinute) return reserve({ decision, now })
         yield* clock.sleep(Duration.nanos(oldest + minute - now))
       }
     })
