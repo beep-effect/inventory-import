@@ -4,6 +4,7 @@ title: "Every failure is said in the app's own words, and a missing code chunk o
 date: 2026-12-01
 state: answered
 governs:
+  - packages/access/web/src/Access/AuthWords.rules.ts
   - packages/kernel/src/Actor.context.ts#requireRole
   - packages/drivers/better-auth/src/BetterAuthClient.schema.ts#BetterAuthRefused
   - packages/drivers/better-auth/src/BetterAuthClient.schema.ts#BetterAuthClientNotLoaded

@@ -386,7 +386,56 @@ const untitled = (session: Session): Session =>
  * @category getters
  */
 export const merged: {
+  /**
+   * Data-last. Recording the first session to open the pull request.
+   *
+   * **Example** (Recording the first session to open the pull request)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { merged, stampContext } from "./Provenance.rules.ts"
+   * import { SessionFacts } from "./Provenance.schema.ts"
+   *
+   * const facts = SessionFacts.make({
+   *   threadId: O.some("review"), sessionId: O.none(), threadTitle: O.none(), sessionName: O.none(),
+   *   harness: "ClaudeCode", entrypoint: O.none(), model: O.none()
+   * })
+   * const opened = stampContext({
+   *   facts, pr: O.some(7), branch: O.none(), workspace: O.none(), packets: O.none(),
+   *   role: "Opened", titles: true, now: DateTime.makeUnsafe(0)
+   * })
+   * const footer = merged(opened)(O.none())
+   * A.map(footer.sessions, (session) => session.role) // => ["Opened"]
+   * ```
+   */
   (context: StampContext): (self: O.Option<Footer>) => Footer
+  /**
+   * Data-first. Keeping an opening session when it pushes again.
+   *
+   * **Example** (Keeping an opening session when it pushes again)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { merged, stampContext } from "./Provenance.rules.ts"
+   * import { SessionFacts } from "./Provenance.schema.ts"
+   *
+   * const facts = SessionFacts.make({
+   *   threadId: O.some("review"), sessionId: O.none(), threadTitle: O.none(), sessionName: O.none(),
+   *   harness: "ClaudeCode", entrypoint: O.none(), model: O.none()
+   * })
+   * const opened = stampContext({
+   *   facts, pr: O.some(7), branch: O.none(), workspace: O.none(), packets: O.none(),
+   *   role: "Opened", titles: true, now: DateTime.makeUnsafe(0)
+   * })
+   * const first = merged(O.none(), opened)
+   * const pushed = merged(O.some(first), stampContext({ ...opened, role: "Pushed", now: DateTime.makeUnsafe(1000) }))
+   * A.map(pushed.sessions, (session) => session.role) // => ["Opened"]
+   * ```
+   */
   (self: O.Option<Footer>, context: StampContext): Footer
 } = dual(2, (self: O.Option<Footer>, context: StampContext): Footer => {
   const existing = O.match(self, { onNone: () => A.empty<Session>(), onSome: (footer) => footer.sessions })
