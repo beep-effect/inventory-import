@@ -19,7 +19,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * The three events `ci.yml` runs on, which the census counts; a run of any other event is counted apart.
+ * An event ci.yml runs on: a pull request, a merge group or a push
+ *
+ * **Details**
+ *
+ * The census counts these three; a run of any other event is counted apart.
  *
  * @category models
  */
@@ -40,7 +44,7 @@ export declare namespace CiEvent {
 }
 
 /**
- * How a run or a job of GitHub Actions ended.
+ * How a run or a job of GitHub Actions ended
  *
  * @category models
  */
@@ -83,7 +87,7 @@ const conclusion = Conclusion.pipe(
 )
 
 /**
- * A run of `ci.yml`
+ * A run of ci.yml
  *
  * **Details**
  *

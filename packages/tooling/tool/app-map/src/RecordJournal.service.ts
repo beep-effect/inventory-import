@@ -68,7 +68,7 @@ declare namespace CreateLookupReply {
 }
 
 /**
- * A journal operation could not be persisted, authorized or confirmed
+ * A journal operation could not be persisted, authorized or confirmed.
  *
  * @category errors
  */

@@ -175,7 +175,7 @@ export declare namespace NewIssue {
 }
 
 /**
- * The completed runs of `ci.yml` made in a window
+ * The completed runs of ci.yml made in a window
  *
  * @category models
  */

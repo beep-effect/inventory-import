@@ -70,9 +70,37 @@ export const requiredNames: ReadonlyArray<string> = ["Check, test and build", "P
  * @category getters
  */
 export const percentile: {
-  /** Data-last: the percentile `rank`, from 0 to 100, of the times it is given. */
+  /**
+   * Data-last: the percentile `rank`, from 0 to 100, of the times it is given.
+   *
+   * **Example** (The 95th percentile of twenty times, piped)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Duration from "effect/Duration"
+   * import { pipe } from "effect/Function"
+   * import { percentile } from "./Census.rules.ts"
+   *
+   * pipe(
+   *   A.makeBy(20, (index) => Duration.seconds(index + 1)),
+   *   percentile(95)
+   * ) // => Some(19 seconds)
+   * ```
+   */
   (rank: number): (self: ReadonlyArray<Duration.Duration>) => O.Option<Duration.Duration>
-  /** Data-first: the percentile `rank`, from 0 to 100, of `self`. */
+  /**
+   * Data-first: the percentile `rank`, from 0 to 100, of `self`.
+   *
+   * **Example** (No percentile of no times)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Duration from "effect/Duration"
+   * import { percentile } from "./Census.rules.ts"
+   *
+   * percentile(A.empty<Duration.Duration>(), 50) // => None
+   * ```
+   */
   (self: ReadonlyArray<Duration.Duration>, rank: number): O.Option<Duration.Duration>
 } = dual(2, (self: ReadonlyArray<Duration.Duration>, rank: number): O.Option<Duration.Duration> => {
   const sorted = A.sort(self, Duration.Order)

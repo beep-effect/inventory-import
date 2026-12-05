@@ -122,7 +122,6 @@ const resume = Effect.fn("BrowserAccounts.continue")(function* (input: {
  * List and select by stable account ID. Better Auth reads the matching token only from this browser's signed cookies.
  * When the active account's session has ended (signed out elsewhere, or reset by an operator), the browser offers the
  * accounts still signed in on it and opens one only once someone chooses it.
- *
  * decision: 2026-12-05-a-browser-offers-continue-as-the-account-still-signed-in
  *
  * @category constants
