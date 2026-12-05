@@ -22,6 +22,7 @@ import {
 } from "@inventory/ui/components/dropdown-menu"
 
 import type { Calculation } from "../table/Totals.ts"
+import { returnFocusInPlace } from "./FocusAfterDraw.runtime.ts"
 import { totalsWords } from "./TotalsWords.data.ts"
 
 /**
@@ -88,7 +89,7 @@ export const DataTableTotal = (props: DataTableTotalProps) => (
         )
       })}
     </DropdownMenuTrigger>
-    <DropdownMenuContent align={props.end ? "end" : "start"} side="top" className="w-40">
+    <DropdownMenuContent align={props.end ? "end" : "start"} side="top" className="w-40" onCloseAutoFocus={returnFocusInPlace}>
       <DropdownMenuCheckboxItem checked={O.isNone(props.chosen)} onClick={() => props.onChoose(O.none())}>
         {totalsWords.none}
       </DropdownMenuCheckboxItem>

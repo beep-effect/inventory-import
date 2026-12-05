@@ -31,6 +31,7 @@ import {
 
 import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
 import { columnWords } from "./ColumnWords.data.ts"
+import { returnFocusInPlace } from "./FocusAfterDraw.runtime.ts"
 import { formatWords } from "./FormatWords.data.ts"
 import { groupWords } from "./GroupWords.data.ts"
 import { HeadingFacts, headingEntries } from "./HeadingMenu.rules.ts"
@@ -211,6 +212,7 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
         align="start"
         sideOffset={0}
         className="w-36 min-w-(--radix-dropdown-menu-trigger-width) data-closed:fill-mode-forwards"
+        onCloseAutoFocus={returnFocusInPlace}
       >
         {sorts && (
           <>
