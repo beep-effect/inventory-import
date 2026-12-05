@@ -55,7 +55,8 @@ branch). Step 2 stays at doing: its kill test is a measurement on the host, and 
   alternates name this repository's objects; only a baseline may reach them through one more folder, and that folder
   must be one of the hook's checkouts.
 - **Signals.** `check run` starts turbo with `SIGINT` as its stop signal and sends `SIGKILL` to the group 20 seconds
-  later; a hook step gets `SIGTERM`, then `SIGKILL` after 30 seconds.
+  later; a hook step gets `SIGTERM`, then `SIGKILL` after 40 seconds, the
+  design's grace for a step.
 - **The PASS line** says the minutes the check took and, over ten minutes, to run `git ls-remote <remote> <ref>`
   before pushing again if `git push` exits 141 or prints no ref update.
 
@@ -84,7 +85,7 @@ stop them.
    lists the lease as DEAD with its folder and ref. The next `bun run beep ci preflight HEAD` prints
    `CLEANED 1 leftovers of pushes whose process is gone: 1 folders, 1 refs` and the lease is gone from
    `~/.cache/beep/pre-push/<repository>/` and from `git for-each-ref refs/beep/pre-push/`.
-2. Run preflight in a terminal and close the terminal (`kill -HUP` its pid) while turbo runs. Within 30 seconds no
+2. Run preflight in a terminal and close the terminal (`kill -HUP` its pid) while turbo runs. Within 45 seconds no
    turbo or step of it is left (`ps -eo pid,pgid,args | grep turbo`), and the lease folder and ref are gone without a
    sweep.
 3. Ctrl-C a preflight while turbo runs: turbo stops within 20 seconds, the lease is removed.

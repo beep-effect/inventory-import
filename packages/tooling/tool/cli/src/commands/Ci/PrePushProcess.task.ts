@@ -29,9 +29,10 @@ const toolEnvironment = Config.all({
 
 /**
  * How long a step has to stop after SIGTERM before its whole process group gets SIGKILL. A step that runs a check
- * gives its own turbo 20 seconds and then SIGKILL (`CheckRunner.task.ts`), so this is longer than that.
+ * gives its own turbo 20 seconds and then SIGKILL (`CheckRunner.task.ts`), so this is longer than that, with room for
+ * the step's own finalizers after turbo's.
  */
-const stepGrace = Duration.seconds(30)
+const stepGrace = Duration.seconds(40)
 
 /**
  * The terminal output and exit status of a local publication process.
