@@ -379,6 +379,11 @@ The main push for #1151 passed on its first attempt. At 06:53 UTC on December 5,
 [main CI at the pin](https://github.com/beep-effect/inventory-import/actions/runs/47488945299) passed on its
 first attempt. The orchestrator received the full SHA for the fresh item-field trial.
 
+The orchestrator reported that the Opus run reached its weekly quota before producing a receipt or a
+pull request. Benjamin chose Codex `gpt-6.2-sol` at medium effort for the replacement. The orchestrator
+started it with the same brief and clone. The evaluator changed between trials; the pinned commit and
+hosted draft-PR procedure stayed the same.
+
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
 Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
 normalization and flagged a test file for formatting. The agent used an exact match on trimmed text and
