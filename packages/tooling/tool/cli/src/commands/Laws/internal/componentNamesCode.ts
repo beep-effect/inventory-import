@@ -166,10 +166,11 @@ const namedPartsOf = (file: string): NamedFile.Encoded => {
  * **Example** (Reading a screen stem from its source path)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { NamedFilePath } from "./componentNamesCode.ts"
  *
- * const file = S.decodeSync(NamedFilePath)("packages/catalog/web/src/ItemsPage.screen.tsx")
+ * const file = Result.getOrThrow(S.decodeResult(NamedFilePath)("packages/catalog/web/src/ItemsPage.screen.tsx"))
  * file.kind // => "screen"
  * file.stem // => "ItemsPage"
  * ```

@@ -58,7 +58,7 @@ export const toastError: {
    *
    * toastError({ lead: O.some("Open the report again.") })(failure)
    * const latest = toast.getHistory().at(-1)
-   * const message = latest && "description" in latest ? latest.description : undefined
+   * const message = latest !== undefined && "description" in latest ? latest.description : undefined
    * message // => "Open the report again. Reload to carry on."
    * ```
    */
@@ -78,7 +78,7 @@ export const toastError: {
    *
    * toastError(failure, { lead: O.none() })
    * const latest = toast.getHistory().at(-1)
-   * const message = latest && "title" in latest ? latest.title : undefined
+   * const message = latest !== undefined && "title" in latest ? latest.title : undefined
    * message // => "A newer version is out"
    * ```
    */

@@ -327,7 +327,7 @@ export class XlsxRange extends S.Opaque<XlsxRange, { readonly brand: unique symb
      * import * as O from "effect/Option"
      *
      * const includesD2 = XlsxRange.contains(O.getOrThrow(XlsxAddress.parse("D2")))
-     * includesD2(O.getOrThrow(XlsxRange.parse("B2:C3"))) // => false
+     * XlsxRange.parse("B2:C3").pipe(O.getOrThrow, includesD2) // => false
      * ```
      */
     (address: Pick<XlsxAddress, "column" | "row">): (range: Pick<XlsxRange, "first" | "last">) => boolean

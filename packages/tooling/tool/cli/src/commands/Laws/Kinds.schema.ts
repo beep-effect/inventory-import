@@ -862,10 +862,11 @@ export const patternKey = (kind: string): readonly [key: string, target: string]
  * **Example** (Extracting a component kind from a package export pattern)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { KindKey } from "./Kinds.schema.ts"
  *
- * S.decodeSync(KindKey)("./*.component") // => "component"
+ * Result.getOrThrow(S.decodeResult(KindKey)("./*.component")) // => "component"
  * ```
  *
  * @category models

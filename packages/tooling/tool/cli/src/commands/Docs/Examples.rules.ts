@@ -151,10 +151,11 @@ export const fencesAmong: {
    * **Example** (Numbering the first code line after the opening fence)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import { fencesAmong } from "./Examples.rules.ts"
    *
-   * const marker = String.fromCharCode(96).repeat(3)
-   * const value = ["*", " * " + marker + "ts", " * const price = 4", " * " + marker].join("\n")
+   * const marker = String.fromCharCode(96, 96, 96)
+   * const value = A.join(["*", " * " + marker + "ts", " * const price = 4", " * " + marker], "\n")
    * const block = { type: "Block", value, start: 0 }
    *
    * fencesAmong(() => 10)([block])[0]?.fence.line // => 11
@@ -167,10 +168,11 @@ export const fencesAmong: {
    * **Example** (Extracting the code inside a documentation example)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import { fencesAmong } from "./Examples.rules.ts"
    *
-   * const marker = String.fromCharCode(96).repeat(3)
-   * const value = ["*", " * " + marker + "ts", " * const price = 4", " * " + marker].join("\n")
+   * const marker = String.fromCharCode(96, 96, 96)
+   * const value = A.join(["*", " * " + marker + "ts", " * const price = 4", " * " + marker], "\n")
    * const block = { type: "Block", value, start: 0 }
    *
    * fencesAmong([block], () => 10)[0]?.fence.code // => "const price = 4"
@@ -194,10 +196,11 @@ export const fenceOffsets: {
    * **Example** (Ignoring a runnable fence during a broken-example sweep)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import { fenceOffsets } from "./Examples.rules.ts"
    *
-   * const marker = String.fromCharCode(96).repeat(3)
-   * const value = ["*", " * " + marker + "ts", " * const price = 4", " * " + marker].join("\n")
+   * const marker = String.fromCharCode(96, 96, 96)
+   * const value = A.join(["*", " * " + marker + "ts", " * const price = 4", " * " + marker], "\n")
    * const block = { type: "Block", value, start: 0 }
    *
    * fenceOffsets(["Broken"])([block]) // => []
@@ -210,10 +213,11 @@ export const fenceOffsets: {
    * **Example** (Finding the source location of a runnable fence)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import { fenceOffsets } from "./Examples.rules.ts"
    *
-   * const marker = String.fromCharCode(96).repeat(3)
-   * const value = ["*", " * " + marker + "ts", " * const price = 4", " * " + marker].join("\n")
+   * const marker = String.fromCharCode(96, 96, 96)
+   * const value = A.join(["*", " * " + marker + "ts", " * const price = 4", " * " + marker], "\n")
    * const block = { type: "Block", value, start: 0 }
    *
    * fenceOffsets([block], ["Run"]) // => [4]

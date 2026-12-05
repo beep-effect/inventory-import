@@ -428,10 +428,11 @@ export const patchKeyText = (target: PatchTarget.Encoded): string => `${target.p
  * **Example** (Keeping the scope when reading a patch target)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { PatchKey } from "./Patches.schema.ts"
  *
- * const target = S.decodeSync(PatchKey)("@alchemy.run/domain@vendor/a.tgz")
+ * const target = Result.getOrThrow(S.decodeResult(PatchKey)("@alchemy.run/domain@vendor/a.tgz"))
  * target.package // => "@alchemy.run/domain"
  * target.appliesTo // => "vendor/a.tgz"
  * ```
@@ -476,10 +477,11 @@ export declare namespace PatchKey {
  * **Example** (Reading the local tarball from an override)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { FileSpec } from "./Patches.schema.ts"
  *
- * S.decodeSync(FileSpec)("file:patches/kept/a-1.0.0.tgz") // => "patches/kept/a-1.0.0.tgz"
+ * Result.getOrThrow(S.decodeResult(FileSpec)("file:patches/kept/a-1.0.0.tgz")) // => "patches/kept/a-1.0.0.tgz"
  * ```
  *
  * @category models

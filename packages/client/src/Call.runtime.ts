@@ -76,7 +76,7 @@ export const makeApi: {
    * import * as ManagedRuntime from "effect/ManagedRuntime"
    * import { makeApi } from "@inventory/client/Call.runtime"
    *
-   * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+   * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Call.runtime.1/Stock") {}
    * const runtime = ManagedRuntime.make(Layer.succeed(Stock, { count: 7 }))
    *
    * const api = makeApi(Stock)(runtime)
@@ -97,7 +97,7 @@ export const makeApi: {
    * import * as ManagedRuntime from "effect/ManagedRuntime"
    * import { makeApi } from "@inventory/client/Call.runtime"
    *
-   * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+   * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Call.runtime.2/Stock") {}
    * const runtime = ManagedRuntime.make(Layer.succeed(Stock, { count: 7 }))
    *
    * const api = makeApi(runtime, Stock)

@@ -154,7 +154,7 @@ export interface PendingChange<Input> {
      * import { makeModelAtoms, type PendingChange } from "@inventory/client/Model.runtime"
      * import { Sent } from "@inventory/client/Model.schema"
      *
-     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Model.runtime.1/Stock") {}
      * const model = makeModelAtoms(Stock, { liveClient: () => Layer.succeed(Stock, { count: 4 }) })
      * const view = model.predicted<string, number, never, never, never, never>({
      *   watch: dual(2, (_stock: typeof Stock.Service, _key: string) => Stream.empty),
@@ -194,7 +194,7 @@ export interface PendingChange<Input> {
      * import { makeModelAtoms, type PendingChange } from "@inventory/client/Model.runtime"
      * import { Sent } from "@inventory/client/Model.schema"
      *
-     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Model.runtime.2/Stock") {}
      * const model = makeModelAtoms(Stock, { liveClient: () => Layer.succeed(Stock, { count: 4 }) })
      * const view = model.predicted<string, number, never, never, never, never>({
      *   watch: dual(2, (_stock: typeof Stock.Service, _key: string) => Stream.empty),
@@ -376,7 +376,7 @@ export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
      * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
      * import { makeModelAtoms, type ModelAtoms } from "@inventory/client/Model.runtime"
      *
-     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Model.runtime.3/Stock") {}
      * const model: ModelAtoms<Stock, typeof Stock.Service> = makeModelAtoms(Stock, {
      *   liveClient: () => Layer.succeed(Stock, { count: 4 })
      * })
@@ -406,7 +406,7 @@ export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
      * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
      * import { makeModelAtoms, type ModelAtoms } from "@inventory/client/Model.runtime"
      *
-     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Model.runtime.4/Stock") {}
      * const model: ModelAtoms<Stock, typeof Stock.Service> = makeModelAtoms(Stock, {
      *   liveClient: () => Layer.succeed(Stock, { count: 4 })
      * })
@@ -515,7 +515,7 @@ export const makeModelAtoms: {
    * import * as Stream from "effect/Stream"
    * import { makeModelAtoms } from "@inventory/client/Model.runtime"
    *
-   * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+   * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Model.runtime.5/Stock") {}
    * const live = { liveClient: () => Layer.succeed(Stock, { count: 7 }) }
    *
    * const model = makeModelAtoms(live)(Stock)
@@ -535,7 +535,7 @@ export const makeModelAtoms: {
    * import * as Stream from "effect/Stream"
    * import { makeModelAtoms } from "@inventory/client/Model.runtime"
    *
-   * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+   * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Model.runtime.6/Stock") {}
    * const live = { liveClient: () => Layer.succeed(Stock, { count: 7 }) }
    *
    * const model = makeModelAtoms(Stock, live)

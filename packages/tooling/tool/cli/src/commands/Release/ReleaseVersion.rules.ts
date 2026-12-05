@@ -425,11 +425,13 @@ const CherryLine = S.String.pipe(
  * **Example** (Distinguishing new commits from changes already held)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import * as Result from "effect/Result"
  * import { comparedOf } from "./ReleaseVersion.rules.ts"
  *
  * const sha = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
- * Result.getOrThrow(comparedOf(`+ ${sha}\n- ${sha}`)) // => [{ sha, held: false }, { sha, held: true }]
+ * const commits = Result.getOrThrow(comparedOf(`+ ${sha}\n- ${sha}`))
+ * A.map(commits, (commit) => [commit.sha, commit.held]) // => [[sha, false], [sha, true]]
  * ```
  *
  * **Example** (Reporting the malformed cherry line)

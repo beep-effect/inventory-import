@@ -58,10 +58,11 @@ export const jobStateOf = (job: { readonly status: string; readonly conclusion: 
  * **Example** (Reading a full commit ID from the checkout steps)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import * as O from "effect/Option"
  * import { testedMainOf } from "./PrMerge.rules.ts"
  *
- * const sha = "a".repeat(40)
+ * const sha = Str.repeat(40)("a")
  * testedMainOf(["Run actions/checkout@v4", `The main this run tested, ${sha}`]) // => O.some(sha)
  * testedMainOf(["The main this run tested, abc"]) // => O.none()
  * ```

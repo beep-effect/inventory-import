@@ -226,6 +226,7 @@ export const variantsText: {
    * **Example** (Formatting nonempty spellings while retaining the empty label)
    *
    * ```ts
+   * import * as Str from "effect/String"
    * import { fixGroupOf, gathered, variantsText } from "@inventory/review/Draft/Groups.rules"
    * import { Fix } from "@inventory/review/Region/values/Fix.value"
    * import { Why } from "@inventory/review/Region/values/Why.value"
@@ -237,7 +238,7 @@ export const variantsText: {
    * group.add("row-3", "", fix)
    * const summary = fixGroupOf(["unit", group])
    *
-   * variantsText((text) => text.toUpperCase())(summary) // => "EA (2) · empty (1)"
+   * variantsText(Str.toUpperCase)(summary) // => "EA (2) · empty (1)"
    * ```
    */
   (display: (value: string) => string): (group: FixGroup) => string

@@ -833,7 +833,8 @@ const isText = (value: unknown): boolean => {
  *
  * const source = "Effect.die(\"bad data\")"
  * const { program } = parsedAs({ file: "reader.ts", source })
- * stringDies(O.getOrThrow(program))
+ * const tree = O.getOrThrow(program)
+ * stringDies(tree)
  * // => [0]
  * ```
  *

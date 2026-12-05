@@ -57,9 +57,10 @@ const isMarkdown = (file: string): boolean => Str.endsWith(".md")(file) || Str.e
  * **Example** (Ignoring conflict markers inside a Markdown fence)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import { markdownMarkers } from "./ConflictMarkers.check.ts"
  *
- * const fence = "`".repeat(3)
+ * const fence = Str.repeat(3)("`")
  * markdownMarkers(["# A", "=======", fence, "<<<<<<< ours", fence]) // => []
  * ```
  *

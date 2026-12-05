@@ -537,10 +537,11 @@ declare namespace PathHead {
  * **Example** (Finding the goal that owns a changed plan)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { PacketFromPath } from "./Provenance.schema.ts"
  *
- * const packet = S.decodeSync(PacketFromPath)("goals/x/PLAN.md")
+ * const packet = Result.getOrThrow(S.decodeResult(PacketFromPath)("goals/x/PLAN.md"))
  * packet.root // => "goals"
  * packet.slug // => "x"
  * ```

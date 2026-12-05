@@ -884,10 +884,11 @@ export const keysIn = (text: string): ReadonlyArray<string> =>
  * **Example** (Trimming the keys named by a mutant filter)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { MutantKeys } from "./Mutants.schema.ts"
  *
- * S.decodeSync(MutantKeys)("a, b") // => ["a", "b"]
+ * Result.getOrThrow(S.decodeResult(MutantKeys)("a, b")) // => ["a", "b"]
  * ```
  *
  * @category models

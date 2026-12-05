@@ -105,10 +105,11 @@ const writtenVersionOf = (text: string): WrittenVersion => {
  * **Example** (Keeping the comparison operator when parsing a version)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { VersionSpec } from "./VersionSync.task.ts"
  *
- * const requested = S.decodeSync(VersionSpec)(">=22")
+ * const requested = Result.getOrThrow(S.decodeResult(VersionSpec)(">=22"))
  * requested.lead // => ">="
  * requested.version // => "22"
  * ```

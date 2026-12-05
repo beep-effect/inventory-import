@@ -181,6 +181,7 @@ const conditionsOf = (node: Node): ReadonlyArray<unknown> =>
  * **Example** (Locating length and empty-string comparisons)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import * as O from "effect/Option"
  * import { parsedAs } from "./tryCode.ts"
  * import { emptinessTests } from "./idiomsCode.ts"
@@ -190,7 +191,7 @@ const conditionsOf = (node: Node): ReadonlyArray<unknown> =>
  * const parsed = parsedAs({ file, source })
  * const program = O.getOrThrow(parsed.program)
  * const offsets = new Set(emptinessTests(program))
- * offsets.has(source.indexOf("rows")) && offsets.has(source.lastIndexOf("name")) // => true
+ * offsets.has(O.getOrThrow(Str.indexOf("rows")(source))) && offsets.has(O.getOrThrow(Str.lastIndexOf("name")(source))) // => true
  * offsets.size // => 2
  * ```
  *
@@ -244,6 +245,7 @@ export const nativeArrayCalls: {
    * **Example** (Locating a native array membership call)
    *
    * ```ts
+   * import * as Str from "effect/String"
    * import * as O from "effect/Option"
    * import { parsedAs } from "./tryCode.ts"
    * import { nativeArrayCalls } from "./idiomsCode.ts"
@@ -252,7 +254,7 @@ export const nativeArrayCalls: {
    * const source = "const kept = xs.includes(x)"
    * const parsed = parsedAs({ file, source })
    * const program = O.getOrThrow(parsed.program)
-   * nativeArrayCalls({ file, source, comments: parsed.comments })(program) // => [source.indexOf("xs")]
+   * nativeArrayCalls({ file, source, comments: parsed.comments })(program) // => [O.getOrThrow(Str.indexOf("xs")(source))]
    * ```
    */
   (read: ListedSource): (program: Node) => ReadonlyArray<number>
@@ -262,6 +264,7 @@ export const nativeArrayCalls: {
    * **Example** (Locating a native array membership call)
    *
    * ```ts
+   * import * as Str from "effect/String"
    * import * as O from "effect/Option"
    * import { parsedAs } from "./tryCode.ts"
    * import { nativeArrayCalls } from "./idiomsCode.ts"
@@ -270,7 +273,7 @@ export const nativeArrayCalls: {
    * const source = "const kept = xs.includes(x)"
    * const parsed = parsedAs({ file, source })
    * const program = O.getOrThrow(parsed.program)
-   * nativeArrayCalls(program, { file, source, comments: parsed.comments }) // => [source.indexOf("xs")]
+   * nativeArrayCalls(program, { file, source, comments: parsed.comments }) // => [O.getOrThrow(Str.indexOf("xs")(source))]
    * ```
    */
   (program: Node, read: ListedSource): ReadonlyArray<number>

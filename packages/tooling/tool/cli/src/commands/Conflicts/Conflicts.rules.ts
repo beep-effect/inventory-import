@@ -107,9 +107,11 @@ export const censusLines: {
    * **Example** (Naming the revision used for the census)
    *
    * ```ts
+   * import * as Str from "effect/String"
+   * import * as O from "effect/Option"
    * import { censusLines } from "./Conflicts.rules.ts"
    *
-   * censusLines("release")([])[0]?.text.startsWith("conflicts census at release:") // => true
+   * O.exists(O.fromUndefinedOr(censusLines("release")([])[0]), (line) => Str.startsWith("conflicts census at release:")(line.text)) // => true
    * ```
    */
   (at: string): (merges: ReadonlyArray<ReplayedMerge>) => ReadonlyArray<Line>
@@ -119,9 +121,11 @@ export const censusLines: {
    * **Example** (Reporting a census with no merges)
    *
    * ```ts
+   * import * as Str from "effect/String"
+   * import * as O from "effect/Option"
    * import { censusLines } from "./Conflicts.rules.ts"
    *
-   * censusLines([], "main")[0]?.text.includes("0 of 0 merges conflicted") // => true
+   * O.exists(O.fromUndefinedOr(censusLines([], "main")[0]), (line) => Str.includes("0 of 0 merges conflicted")(line.text)) // => true
    * ```
    */
   (merges: ReadonlyArray<ReplayedMerge>, at: string): ReadonlyArray<Line>

@@ -83,7 +83,7 @@ export const onceEnded: {
    *   if (Exit.isSuccess(exit)) seen.push(exit.value)
    * })
    * const ready = Effect.succeed(7)
-   * await Effect.runPromise(finish(ready))
+   * await ready.pipe(finish, Effect.runPromise)
    * seen
    * // => [7]
    * ```

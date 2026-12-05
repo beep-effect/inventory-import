@@ -69,7 +69,7 @@ const Cost = S.declare(isCost).pipe(
  * const decode = S.decodeEffect(UnitCost)
  * const encode = S.encodeEffect(UnitCost)
  * const cost = await Effect.runPromise(decode("12.50"))
- * await Effect.runPromise(encode(cost)) // => "12.5"
+ * await cost.pipe(encode, Effect.runPromise) // => "12.5"
  * ```
  *
  * @category models

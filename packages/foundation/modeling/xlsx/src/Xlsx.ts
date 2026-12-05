@@ -480,7 +480,7 @@ export const parse: {
    * import { XlsxCodecOptions } from "@beep/xlsx/XlsxOptions"
    * import * as Result from "effect/Result"
    *
-   * const result = await Effect.runPromise(Effect.result(Xlsx.parse(XlsxCodecOptions.default.read)(new TextEncoder().encode("SKU,Qty"))))
+   * const result = await Xlsx.parse(XlsxCodecOptions.default.read)(new TextEncoder().encode("SKU,Qty")).pipe(Effect.result, Effect.runPromise)
    * Result.isFailure(result) // => true
    * ```
    */
@@ -627,6 +627,7 @@ export const sheets: {
    * **Example** (Counting data rows in an empty tab)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import * as Xlsx from "@beep/xlsx/Xlsx"
    * import * as Effect from "effect/Effect"
    * import { XlsxCodecOptions } from "@beep/xlsx/XlsxOptions"
@@ -636,7 +637,7 @@ export const sheets: {
    * const book = XlsxWorkbook.make({ sheets: [XlsxWorksheet.make({ info })], dateSystem: "Date1904" })
    * const bytes = await Effect.runPromise(Xlsx.stringify(book, XlsxCodecOptions.default.write))
    * const value = await Effect.runPromise(Xlsx.sheets(bytes, XlsxCodecOptions.default.read))
-   * value.map((sheet) => sheet.rowsWithValues) // => [0]
+   * A.map(value, (sheet) => sheet.rowsWithValues) // => [0]
    * ```
    */
   (bytes: Uint8Array, options: AnyReadOptions): Effect.Effect<ReadonlyArray<XlsxSheetCount>, XlsxParseError>
@@ -646,6 +647,7 @@ export const sheets: {
    * **Example** (Listing names for a sheet chooser)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import * as Xlsx from "@beep/xlsx/Xlsx"
    * import * as Effect from "effect/Effect"
    * import { XlsxCodecOptions } from "@beep/xlsx/XlsxOptions"
@@ -655,7 +657,7 @@ export const sheets: {
    * const book = XlsxWorkbook.make({ sheets: [XlsxWorksheet.make({ info })], dateSystem: "Date1904" })
    * const bytes = await Effect.runPromise(Xlsx.stringify(book, XlsxCodecOptions.default.write))
    * const value = await Effect.runPromise(Xlsx.sheets(XlsxCodecOptions.default.read)(bytes))
-   * value.map((sheet) => sheet.info.name) // => ["Stock"]
+   * A.map(value, (sheet) => sheet.info.name) // => ["Stock"]
    * ```
    */
   (options: AnyReadOptions): (bytes: Uint8Array) => Effect.Effect<ReadonlyArray<XlsxSheetCount>, XlsxParseError>
@@ -688,7 +690,7 @@ export const rows: {
    * const info = XlsxSheetInfo.make({ name: "Stock" })
    * const book = XlsxWorkbook.make({ sheets: [XlsxWorksheet.make({ info })], dateSystem: "Date1904" })
    * const bytes = await Effect.runPromise(Xlsx.stringify(book, XlsxCodecOptions.default.write))
-   * const value = await Effect.runPromise(Stream.runCollect(Xlsx.rows(bytes, "Stock", XlsxCodecOptions.default.read)))
+   * const value = await Xlsx.rows(bytes, "Stock", XlsxCodecOptions.default.read).pipe(Stream.runCollect, Effect.runPromise)
    * value.length // => 0
    * ```
    */
@@ -709,7 +711,7 @@ export const rows: {
    * const info = XlsxSheetInfo.make({ name: "Stock" })
    * const book = XlsxWorkbook.make({ sheets: [XlsxWorksheet.make({ info })], dateSystem: "Date1904" })
    * const bytes = await Effect.runPromise(Xlsx.stringify(book, XlsxCodecOptions.default.write))
-   * const result = await Effect.runPromise(Effect.result(Stream.runCollect(Xlsx.rows("Missing", XlsxCodecOptions.default.read)(bytes))))
+   * const result = await Xlsx.rows("Missing", XlsxCodecOptions.default.read)(bytes).pipe(Stream.runCollect, Effect.result, Effect.runPromise)
    * Result.isFailure(result) // => true
    * ```
    */
@@ -787,7 +789,7 @@ export const sheetLayout: {
    * const info = XlsxSheetInfo.make({ name: "Stock" })
    * const book = XlsxWorkbook.make({ sheets: [XlsxWorksheet.make({ info })], dateSystem: "Date1904" })
    * const bytes = await Effect.runPromise(Xlsx.stringify(book, XlsxCodecOptions.default.write))
-   * const result = await Effect.runPromise(Effect.result(Xlsx.sheetLayout("Missing", XlsxCodecOptions.default.read)(bytes)))
+   * const result = await Xlsx.sheetLayout("Missing", XlsxCodecOptions.default.read)(bytes).pipe(Effect.result, Effect.runPromise)
    * Result.isFailure(result) // => true
    * ```
    */
@@ -933,6 +935,7 @@ export const recordsFromBytes: {
    * **Example** (Reading quantity under its original heading)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import * as Xlsx from "@beep/xlsx/Xlsx"
    * import * as Effect from "effect/Effect"
    * import { XlsxCodecOptions } from "@beep/xlsx/XlsxOptions"
@@ -943,7 +946,7 @@ export const recordsFromBytes: {
    * const records = [{ Quantity: XlsxNumber.make({ value: 7 }) }]
    * const bytes = await Effect.runPromise(codec.encode(records))
    * const decoded = await Effect.runPromise(codec.decode(bytes))
-   * decoded.map((row) => row.Quantity) // => [XlsxNumber.make({ value: 7 })]
+   * A.map(decoded, (row) => row.Quantity) // => [XlsxNumber.make({ value: 7 })]
    * ```
    */
   (input: SheetInput, options: CodecOptions): S.Codec<ReadonlyArray<XlsxRecord>, Uint8Array>
@@ -953,6 +956,7 @@ export const recordsFromBytes: {
    * **Example** (Keeping an item code as text)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import * as Xlsx from "@beep/xlsx/Xlsx"
    * import * as Effect from "effect/Effect"
    * import { XlsxCodecOptions } from "@beep/xlsx/XlsxOptions"
@@ -963,7 +967,7 @@ export const recordsFromBytes: {
    * const records = [{ SKU: XlsxText.make({ text: "007" }) }]
    * const bytes = await Effect.runPromise(codec.encode(records))
    * const decoded = await Effect.runPromise(codec.decode(bytes))
-   * decoded.map((row) => row.SKU) // => [XlsxText.make({ text: "007" })]
+   * A.map(decoded, (row) => row.SKU) // => [XlsxText.make({ text: "007" })]
    * ```
    */
   (options: CodecOptions): (input: SheetInput) => S.Codec<ReadonlyArray<XlsxRecord>, Uint8Array>
@@ -1006,6 +1010,7 @@ export const sheetFromBytes: {
    * **Example** (Checking a quantity against its row schema)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import * as Xlsx from "@beep/xlsx/Xlsx"
    * import * as Effect from "effect/Effect"
    * import { XlsxCodecOptions } from "@beep/xlsx/XlsxOptions"
@@ -1018,7 +1023,7 @@ export const sheetFromBytes: {
    * const records = [{ Quantity: XlsxNumber.make({ value: 7 }) }]
    * const bytes = await Effect.runPromise(codec.encode(records))
    * const decoded = await Effect.runPromise(codec.decode(bytes))
-   * decoded.map((item) => item.Quantity.value) // => [7]
+   * A.map(decoded, (item) => item.Quantity.value) // => [7]
    * ```
    */
   <A, RD = never, RE = never>(
@@ -1032,6 +1037,7 @@ export const sheetFromBytes: {
    * **Example** (Preserving leading zeros in a typed column)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import * as Xlsx from "@beep/xlsx/Xlsx"
    * import * as Effect from "effect/Effect"
    * import { XlsxCodecOptions } from "@beep/xlsx/XlsxOptions"
@@ -1040,11 +1046,11 @@ export const sheetFromBytes: {
    *
    * const input = { sheet: "Stock", header: "First" } as const
    * const row = S.Struct({ SKU: S.toType(XlsxText) })
-   * const codec = Xlsx.bind(Xlsx.sheetFromBytes(input, XlsxCodecOptions.default)(row))
+   * const codec = row.pipe(Xlsx.sheetFromBytes(input, XlsxCodecOptions.default), Xlsx.bind)
    * const records = [{ SKU: XlsxText.make({ text: "007" }) }]
    * const bytes = await Effect.runPromise(codec.encode(records))
    * const decoded = await Effect.runPromise(codec.decode(bytes))
-   * decoded.map((item) => item.SKU.text) // => ["007"]
+   * A.map(decoded, (item) => item.SKU.text) // => ["007"]
    * ```
    */
   (

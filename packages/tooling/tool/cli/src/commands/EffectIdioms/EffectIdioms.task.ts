@@ -105,7 +105,8 @@ export const classifyEffectModules: {
    * const tables = EffectModuleTables.make({ needs: {}, exclusions: {}, overlay: {} })
    *
    * const stale = EffectModuleTables.make({ ...tables, needs: { "effect/Old": ["text"] } })
-   * Effect.runSync(Effect.flip(classifyEffectModules(stale)(installed)))._tag // => "EffectIdiomsError"
+   * const refused = classifyEffectModules(stale)(installed).pipe(Effect.flip)
+   * Effect.runSync(refused)._tag // => "EffectIdiomsError"
    * ```
    */
   (

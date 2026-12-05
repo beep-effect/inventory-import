@@ -40,10 +40,7 @@ const text: {
   (node: Node, key: string): O.Option<string>
 } = dual(2, (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString))
 /** Every node under one, each with its parent, the node first. */
-const walk: {
-  (parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): (node: Node) => void
-  (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void
-} = dual(3, (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void => {
+const walk: typeof walkTree = dual(3, (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void => {
   visit(node, parent)
   for (const next of children(node)) walk(next, O.some(node), visit)
 })
@@ -110,15 +107,7 @@ const boundNames = (program: Node): ReadonlyArray<string> => {
 }
 
 /** The program and the comments of one file. */
-const parse: {
-  (
-    source: string
-  ): (path: string) => { readonly program: O.Option<Node>; readonly comments: ReturnType<typeof parseSync>["comments"] }
-  (
-    path: string,
-    source: string
-  ): { readonly program: O.Option<Node>; readonly comments: ReturnType<typeof parseSync>["comments"] }
-} = dual(
+const parse: typeof parseFile = dual(
   2,
   (
     path: string,
@@ -199,10 +188,7 @@ const is: {
 } = dual(3, (parent: Node, key: string, node: Node): boolean => parent[key] === node)
 
 /** Positions where an identifier is a property's name, not a reference to a binding. */
-const isName: {
-  (parent: Node): (node: Node) => boolean
-  (node: Node, parent: Node): boolean
-} = dual(
+const isName: typeof isPropertyName = dual(
   2,
   (node: Node, parent: Node): boolean =>
     (parent.type === "MemberExpression" && is(parent, "property", node) && parent["computed"] !== true) ||
@@ -227,10 +213,7 @@ const isName: {
 )
 
 /** Positions where an identifier declares a new binding, which would shadow an import of the same name. */
-const declares: {
-  (parent: Node): (node: Node) => boolean
-  (node: Node, parent: Node): boolean
-} = dual(
+const declares: typeof isDeclaration = dual(
   2,
   (node: Node, parent: Node): boolean =>
     (parent.type === "VariableDeclarator" && is(parent, "id", node)) ||
@@ -503,28 +486,160 @@ export const childOf: {
  *
  * @category getters
  */
-export const walkTree = walk
+export const walkTree: {
+  /**
+   * Data-last. Recording the parent of each visited node.
+   *
+   * **Example** (Recording the parent of each visited node)
+   *
+   * ```ts
+   * import { walkTree } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const sku = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const field = { type: "MemberExpression", start: 0, end: 9, property: sku, computed: false }
+   *
+   * const parents: string[] = []
+   * walkTree(O.none(), (_node, parent) => parents.push(O.match(parent, { onNone: () => "root", onSome: (p) => p.type })))(field)
+   * parents // => ["root", "MemberExpression"]
+   * ```
+   */
+  (parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): (node: Node) => void
+  /**
+   * Data-first. Visiting the expression before its property.
+   *
+   * **Example** (Visiting the expression before its property)
+   *
+   * ```ts
+   * import { walkTree } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const sku = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const field = { type: "MemberExpression", start: 0, end: 9, property: sku, computed: false }
+   *
+   * const seen: string[] = []
+   * walkTree(field, O.none(), (node) => seen.push(node.type))
+   * seen // => ["MemberExpression", "Identifier"]
+   * ```
+   */
+  (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void
+} = walk
 
 /**
  * The program and the comments of one file.
  *
  * @category converting
  */
-export const parseFile = parse
+export const parseFile: {
+  /**
+   * Data-last. Keeping comments with the parsed file.
+   *
+   * **Example** (Keeping comments with the parsed file)
+   *
+   * ```ts
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * parseFile("// Stock count\nconst count = 2")("stock.ts").comments.length // => 1
+   * ```
+   */
+  (
+    source: string
+  ): (path: string) => { readonly program: O.Option<Node>; readonly comments: ReturnType<typeof parseSync>["comments"] }
+  /**
+   * Data-first. Returning a program for an empty file.
+   *
+   * **Example** (Returning a program for an empty file)
+   *
+   * ```ts
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * O.map(parseFile("stock.ts", "").program, (node) => node.type) // => O.some("Program")
+   * ```
+   */
+  (
+    path: string,
+    source: string
+  ): { readonly program: O.Option<Node>; readonly comments: ReturnType<typeof parseSync>["comments"] }
+} = parse
 
 /**
  * Whether an identifier is a property's name at its place, not a reference to a binding.
  *
  * @category predicates
  */
-export const isPropertyName = isName
+export const isPropertyName: {
+  /**
+   * Data-last. Treating a computed key as a reference.
+   *
+   * **Example** (Treating a computed key as a reference)
+   *
+   * ```ts
+   * import { isPropertyName } from "./effectImportsCode.ts"
+   *
+   * const sku = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const field = { type: "MemberExpression", start: 0, end: 9, property: sku, computed: false }
+   *
+   * isPropertyName({ ...field, computed: true })(sku) // => false
+   * ```
+   */
+  (parent: Node): (node: Node) => boolean
+  /**
+   * Data-first. Recognizing the literal property in a member expression.
+   *
+   * **Example** (Recognizing the literal property in a member expression)
+   *
+   * ```ts
+   * import { isPropertyName } from "./effectImportsCode.ts"
+   *
+   * const sku = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const field = { type: "MemberExpression", start: 0, end: 9, property: sku, computed: false }
+   *
+   * isPropertyName(sku, field) // => true
+   * ```
+   */
+  (node: Node, parent: Node): boolean
+} = isName
 
 /**
  * Whether an identifier declares a new binding at its place, which would shadow an import of the same name.
  *
  * @category predicates
  */
-export const isDeclaration = declares
+export const isDeclaration: {
+  /**
+   * Data-last. Distinguishing the initializer from the binding.
+   *
+   * **Example** (Distinguishing the initializer from the binding)
+   *
+   * ```ts
+   * import { isDeclaration } from "./effectImportsCode.ts"
+   *
+   * const sku = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const binding = { type: "VariableDeclarator", start: 0, end: 7, id: sku }
+   *
+   * const value = { ...sku, name: "quantity" }
+   * isDeclaration({ ...binding, init: value })(value) // => false
+   * ```
+   */
+  (parent: Node): (node: Node) => boolean
+  /**
+   * Data-first. Finding a shadowing variable declaration.
+   *
+   * **Example** (Finding a shadowing variable declaration)
+   *
+   * ```ts
+   * import { isDeclaration } from "./effectImportsCode.ts"
+   *
+   * const sku = { type: "Identifier", name: "sku", start: 0, end: 3 }
+   * const binding = { type: "VariableDeclarator", start: 0, end: 7, id: sku }
+   *
+   * isDeclaration(sku, binding) // => true
+   * ```
+   */
+  (node: Node, parent: Node): boolean
+} = declares
 
 /**
  * `source` with `edits` written in, the latest first so each place is read before the text moves; none when two

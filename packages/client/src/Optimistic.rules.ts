@@ -64,6 +64,7 @@ export interface OptimisticChange<Input> {
      * **Example** (Preparing the increment before choosing its registry)
      *
      * ```ts
+     * import * as A from "effect/Array"
      * import * as O from "effect/Option"
      * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
      * import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -71,13 +72,14 @@ export interface OptimisticChange<Input> {
      * import { shown } from "@inventory/client/Optimistic.atoms"
      * import { optimisticChange, type OptimisticChange } from "@inventory/client/Optimistic.rules"
      *
-     * const counter = shown(Atom.make(AsyncResult.success(10)))
+     * const initial = Atom.make(AsyncResult.success(10))
+     * const counter = shown(initial)
      * const change: OptimisticChange<number> = optimisticChange(counter, (n, by: number) => n + by)
      * const registry = AtomRegistry.make()
      * const pressed = { press: 1, member: O.none() }
      *
      * change.put(pressed, 3)(registry)
-     * const values = registry.get(counter.pending).map((entry) => entry.apply(10))
+     * const values = A.map(registry.get(counter.pending), (entry) => entry.apply(10))
      * registry.dispose()
      * values // => [13]
      * ```
@@ -89,6 +91,7 @@ export interface OptimisticChange<Input> {
      * **Example** (Showing a pending increment)
      *
      * ```ts
+     * import * as A from "effect/Array"
      * import * as O from "effect/Option"
      * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
      * import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -96,13 +99,14 @@ export interface OptimisticChange<Input> {
      * import { shown } from "@inventory/client/Optimistic.atoms"
      * import { optimisticChange, type OptimisticChange } from "@inventory/client/Optimistic.rules"
      *
-     * const counter = shown(Atom.make(AsyncResult.success(10)))
+     * const initial = Atom.make(AsyncResult.success(10))
+     * const counter = shown(initial)
      * const change: OptimisticChange<number> = optimisticChange(counter, (n, by: number) => n + by)
      * const registry = AtomRegistry.make()
      * const pressed = { press: 1, member: O.none() }
      *
      * change.put(registry, pressed, 3)
-     * const values = registry.get(counter.pending).map((entry) => entry.apply(10))
+     * const values = A.map(registry.get(counter.pending), (entry) => entry.apply(10))
      * registry.dispose()
      * values // => [13]
      * ```
@@ -117,6 +121,7 @@ export interface OptimisticChange<Input> {
      * **Example** (Reusing the set of settled presses)
      *
      * ```ts
+     * import * as A from "effect/Array"
      * import * as O from "effect/Option"
      * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
      * import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -124,7 +129,8 @@ export interface OptimisticChange<Input> {
      * import { shown } from "@inventory/client/Optimistic.atoms"
      * import { optimisticChange, type OptimisticChange } from "@inventory/client/Optimistic.rules"
      *
-     * const counter = shown(Atom.make(AsyncResult.success(10)))
+     * const initial = Atom.make(AsyncResult.success(10))
+     * const counter = shown(initial)
      * const change: OptimisticChange<number> = optimisticChange(counter, (n, by: number) => n + by)
      * const registry = AtomRegistry.make()
      * const pressed = { press: 1, member: O.none() }
@@ -132,7 +138,7 @@ export interface OptimisticChange<Input> {
      * change.put(registry, { ...pressed, press: 2 }, 4)
      *
      * change.takeOff([1])(registry)
-     * const remaining = registry.get(counter.pending).map((entry) => entry.press)
+     * const remaining = A.map(registry.get(counter.pending), (entry) => entry.press)
      * registry.dispose()
      * remaining // => [2]
      * ```
@@ -144,6 +150,7 @@ export interface OptimisticChange<Input> {
      * **Example** (Removing only the settled press)
      *
      * ```ts
+     * import * as A from "effect/Array"
      * import * as O from "effect/Option"
      * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
      * import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -151,7 +158,8 @@ export interface OptimisticChange<Input> {
      * import { shown } from "@inventory/client/Optimistic.atoms"
      * import { optimisticChange, type OptimisticChange } from "@inventory/client/Optimistic.rules"
      *
-     * const counter = shown(Atom.make(AsyncResult.success(10)))
+     * const initial = Atom.make(AsyncResult.success(10))
+     * const counter = shown(initial)
      * const change: OptimisticChange<number> = optimisticChange(counter, (n, by: number) => n + by)
      * const registry = AtomRegistry.make()
      * const pressed = { press: 1, member: O.none() }
@@ -159,7 +167,7 @@ export interface OptimisticChange<Input> {
      * change.put(registry, { ...pressed, press: 2 }, 4)
      *
      * change.takeOff(registry, [1])
-     * const remaining = registry.get(counter.pending).map((entry) => entry.press)
+     * const remaining = A.map(registry.get(counter.pending), (entry) => entry.press)
      * registry.dispose()
      * remaining // => [2]
      * ```
@@ -187,7 +195,8 @@ export const optimisticChange: {
    * import { shown } from "@inventory/client/Optimistic.atoms"
    * import { optimisticChange } from "@inventory/client/Optimistic.rules"
    *
-   * const counter = shown(Atom.make(AsyncResult.success(10)))
+   * const initial = Atom.make(AsyncResult.success(10))
+   * const counter = shown(initial)
    * const increment = (current: number, amount: number) => current + amount
    *
    * const change = optimisticChange(increment)(counter)
@@ -206,7 +215,8 @@ export const optimisticChange: {
    * import { shown } from "@inventory/client/Optimistic.atoms"
    * import { optimisticChange } from "@inventory/client/Optimistic.rules"
    *
-   * const counter = shown(Atom.make(AsyncResult.success(10)))
+   * const initial = Atom.make(AsyncResult.success(10))
+   * const counter = shown(initial)
    * const increment = (current: number, amount: number) => current + amount
    *
    * const change = optimisticChange(counter, increment)

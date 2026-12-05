@@ -182,7 +182,7 @@ export const settle: {
    * import * as Effect from "effect/Effect"
    *
    * const result = settle("Update failed")(() => Effect.fail("Quantity must be positive"))
-   * Effect.runSync(Effect.flip(result)) // => "Quantity must be positive"
+   * result.pipe(Effect.flip, Effect.runSync) // => "Quantity must be positive"
    * ```
    */
   (sentence: string): <T>(run: () => T | Effect.Effect<T, string>) => Effect.Effect<T, string>

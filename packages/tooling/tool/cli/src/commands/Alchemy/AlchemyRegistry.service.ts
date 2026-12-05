@@ -274,12 +274,13 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
  * **Example** (Refusing a registry file with the wrong digest)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import { namedBy } from "./AlchemyRegistry.service.ts"
  *
- * const digest = "a".repeat(64)
+ * const digest = Str.repeat(64)("a")
  * const address = `https://pkg.alchemy.run/alchemy/-/${digest}.tgz`
  * namedBy({ address, sha256: digest }) // => true
- * namedBy({ address, sha256: "b".repeat(64) }) // => false
+ * namedBy({ address, sha256: Str.repeat(64)("b") }) // => false
  * ```
  *
  * @category predicates

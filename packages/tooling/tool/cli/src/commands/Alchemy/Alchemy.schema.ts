@@ -336,11 +336,13 @@ const registryAddress = /^https:\/\/pkg\.alchemy\.run\/((?:@[^/]+\/)?[^/]+)\/-\/
  * **Example** (Reading a tarball address and its digest)
  *
  * ```ts
+ * import * as Str from "effect/String"
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { RegistryAddress } from "./Alchemy.schema.ts"
  *
- * const digest = "a".repeat(64)
- * const file = S.decodeSync(RegistryAddress)(`https://pkg.alchemy.run/alchemy/-/${digest}.tgz`)
+ * const digest = Str.repeat(64)("a")
+ * const file = Result.getOrThrow(S.decodeResult(RegistryAddress)(`https://pkg.alchemy.run/alchemy/-/${digest}.tgz`))
  * file.package // => "alchemy"
  * file.sha256 // => digest
  * ```

@@ -397,11 +397,13 @@ export const readListed: {
    * **Example** (Converting an offending source offset to its line)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as Str from "effect/String"
    * import { foundIn } from "./budget.ts"
    * import { readListed } from "./listed.ts"
    *
    * const source = "export const a = 1\nexport const b = 2"
-   * const report = readListed(() => [source.indexOf("b =")])({ file: "a.ts", source })
+   * const report = readListed(() => [O.getOrThrow(Str.indexOf("b =")(source))])({ file: "a.ts", source })
    * foundIn(report) // => [2]
    * ```
    */
@@ -414,11 +416,13 @@ export const readListed: {
    * **Example** (Converting an offending source offset to its line)
    *
    * ```ts
+   * import * as O from "effect/Option"
+   * import * as Str from "effect/String"
    * import { foundIn } from "./budget.ts"
    * import { readListed } from "./listed.ts"
    *
    * const source = "export const a = 1\nexport const b = 2"
-   * const report = readListed({ file: "a.ts", source }, () => [source.indexOf("b =")])
+   * const report = readListed({ file: "a.ts", source }, () => [O.getOrThrow(Str.indexOf("b =")(source))])
    * foundIn(report) // => [2]
    * ```
    */

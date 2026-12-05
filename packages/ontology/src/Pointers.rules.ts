@@ -1207,6 +1207,7 @@ export const pointerFindings: {
    * **Example** (Detecting a schema missing from the enrolment list)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import { PointerInput, pointerFindings } from "./Pointers.rules.ts"
    * import { Vocabulary } from "@beep/vocabulary/Model"
    * import { vocabulary } from "@inventory/kernel/Terms"
@@ -1216,7 +1217,7 @@ export const pointerFindings: {
    * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
    * const input = PointerInput.make({ vocabulary: terms, prefix: "inv", tenant: "Tenant", slices: [], enrolment: [], placements: [] })
    * const found = pointerFindings({ Unlisted: S.String }, {})(input)
-   * found.some((item) => item.entry === "Unlisted" && item.rule === "P1") // => true
+   * A.some(found, (item) => item.entry === "Unlisted" && item.rule === "P1") // => true
    * ```
    */
   (enrolled: EnrolledSchemas, variants: VariantSchemas): (input: PointerInput) => ReadonlyArray<PointerFinding>
@@ -1226,6 +1227,7 @@ export const pointerFindings: {
    * **Example** (Detecting a schema missing from the enrolment list)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import { PointerInput, pointerFindings } from "./Pointers.rules.ts"
    * import { Vocabulary } from "@beep/vocabulary/Model"
    * import { vocabulary } from "@inventory/kernel/Terms"
@@ -1235,7 +1237,7 @@ export const pointerFindings: {
    * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
    * const input = PointerInput.make({ vocabulary: terms, prefix: "inv", tenant: "Tenant", slices: [], enrolment: [], placements: [] })
    * const found = pointerFindings(input, { Unlisted: S.String }, {})
-   * found.some((item) => item.entry === "Unlisted" && item.rule === "P1") // => true
+   * A.some(found, (item) => item.entry === "Unlisted" && item.rule === "P1") // => true
    * ```
    */
   (input: PointerInput, enrolled: EnrolledSchemas, variants: VariantSchemas): ReadonlyArray<PointerFinding>

@@ -197,7 +197,6 @@ export const firstCellName: {
    * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
    * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
    * import * as O from "effect/Option"
-   * import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
    *
    * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
    * const cells = totalCells([{ id: "sku" }], row.cells)

@@ -31,9 +31,10 @@ export const formatDate: {
    * **Example** (Showing a date at the specified time zone)
    *
    * ```ts
+   * import * as DateTime from "effect/DateTime"
    * import { formatDate } from "@inventory/ui/components/data-table/format"
    *
-   * formatDate(new Date("2024-05-12T00:00:00Z"), { timeZone: "UTC" }) // => "May 12, 2024"
+   * formatDate(DateTime.toDateUtc(DateTime.makeUnsafe("2024-05-12T00:00:00Z")), { timeZone: "UTC" }) // => "May 12, 2024"
    * ```
    */
   (date: Date | undefined, opts: Intl.DateTimeFormatOptions): string

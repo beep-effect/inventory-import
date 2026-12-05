@@ -558,7 +558,7 @@ export interface Query<A, E> extends Atom.Writable<AsyncResult.AsyncResult<A, E>
      * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
      * import { makeApiAtoms, type Query } from "@inventory/client/Api.runtime"
      *
-     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.5/Stock") {}
      * const api = makeApiAtoms(Stock)
      * const registry = AtomRegistry.make()
      * const stock: Query<number, never> = api.query((client) => Effect.succeed(client.count), {
@@ -584,7 +584,7 @@ export interface Query<A, E> extends Atom.Writable<AsyncResult.AsyncResult<A, E>
      * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
      * import { makeApiAtoms, type Query } from "@inventory/client/Api.runtime"
      *
-     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.6/Stock") {}
      * const api = makeApiAtoms(Stock)
      * const registry = AtomRegistry.make()
      * const stock: Query<number, never> = api.query((client) => Effect.succeed(client.count), {
@@ -626,7 +626,7 @@ export interface ApiAtoms<Id, Client> {
      * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
      * import { makeApiAtoms, type ApiAtoms } from "@inventory/client/Api.runtime"
      *
-     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.7/Stock") {}
      * const api: ApiAtoms<Stock, typeof Stock.Service> = makeApiAtoms(Stock)
      * const registry = AtomRegistry.make()
      * const options = { keep: "Unwatched", reactivityKeys: O.none() } as const
@@ -651,7 +651,7 @@ export interface ApiAtoms<Id, Client> {
      * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
      * import { makeApiAtoms, type ApiAtoms } from "@inventory/client/Api.runtime"
      *
-     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.8/Stock") {}
      * const api: ApiAtoms<Stock, typeof Stock.Service> = makeApiAtoms(Stock)
      * const registry = AtomRegistry.make()
      * const options = { keep: "Unwatched", reactivityKeys: O.none() } as const

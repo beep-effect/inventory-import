@@ -653,7 +653,8 @@ export const sayCause: {
    * import { sayCause } from "@inventory/client/SayError.rules"
    *
    * const explain = sayCause({ fields: {} })
-   * O.isNone(explain(Cause.interrupt()))
+   * const explanation = explain(Cause.interrupt())
+   * O.isNone(explanation)
    * // => true
    * ```
    */

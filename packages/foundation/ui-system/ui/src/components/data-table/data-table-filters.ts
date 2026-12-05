@@ -67,8 +67,10 @@ export const matchesFilter: {
    * ```ts
    * import { matchesFilter } from "@inventory/ui/components/data-table/data-table-filters"
    *
+   * import * as A from "effect/Array"
+   *
    * const matches = matchesFilter({ operator: "iLike", variant: "text", value: "box" })
-   * ["Blue BOX", "crate"].filter(matches) // => ["Blue BOX"]
+   * A.filter(["Blue BOX", "crate"], matches) // => ["Blue BOX"]
    * ```
    */
   (filter: Pick<ColumnFilterItem, "operator" | "variant" | "value">): (cellValue: unknown) => boolean
