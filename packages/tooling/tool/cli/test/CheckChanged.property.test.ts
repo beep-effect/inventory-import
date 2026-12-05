@@ -7,6 +7,7 @@ import * as O from "effect/Option"
 import type { PlatformError } from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { vi } from "vitest"
 
@@ -206,7 +207,7 @@ describe("changed check planner", () => {
     expect(plan.sentence).toContain("lint of 1 package")
   })
   it("checks transitive dependents but runs only the changed package's tests and prove", () => {
-    const plan = changedCheckPlan(ChangedCheckInput.make({ ...input, changedPackages: [model.name] }))
+    const plan = changedCheckPlan(ChangedCheckInput.make(Struct.assign(input, { changedPackages: [model.name] })))
     expect(plan.words).toEqual([
       "turbo",
       "run",
@@ -221,12 +222,14 @@ describe("changed check planner", () => {
     expect(plan.sentence).toContain("Dependents' tests run in `bun run check`")
   })
   it("runs only root laws when no workspace changed", () => {
-    const plan = changedCheckPlan(ChangedCheckInput.make({ ...input, changedPackages: [] }))
+    const plan = changedCheckPlan(ChangedCheckInput.make(Struct.assign(input, { changedPackages: [] })))
     expect(plan.words).toEqual(["turbo", "run", ...input.rootTasks])
     expect(plan.sentence).toBe("check:changed: no package changed since 12345678; root laws only.")
   })
   it("runs every package's own tests and proofs for shared root changes even if turbo selects none", () => {
-    const plan = changedCheckPlan(ChangedCheckInput.make({ ...input, changedPackages: [], globalChange: true }))
+    const plan = changedCheckPlan(
+      ChangedCheckInput.make(Struct.assign(input, { changedPackages: [], globalChange: true }))
+    )
     expect(plan.words).toEqual([
       "turbo",
       "run",
@@ -245,7 +248,9 @@ describe("changed check planner", () => {
   it("does not invent a test script for a package without one and terminates on dependency cycles", () => {
     const a = CheckPackage.make({ name: "@x/a", scripts: [], dependencies: ["@x/b"] })
     const b = CheckPackage.make({ name: "@x/b", scripts: ["test"], dependencies: ["@x/a"] })
-    const plan = changedCheckPlan(ChangedCheckInput.make({ ...input, packages: [a, b], changedPackages: [a.name] }))
+    const plan = changedCheckPlan(
+      ChangedCheckInput.make(Struct.assign(input, { packages: [a, b], changedPackages: [a.name] }))
+    )
     expect(plan.words).toEqual(["turbo", "run", "check", "lint", ...input.rootTasks, "--filter=...[1234567890]"])
     expect(plan.sentence).toContain("lint of 2 packages")
   })

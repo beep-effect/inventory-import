@@ -18,6 +18,7 @@ import * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import type * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { SourceFile, Type } from "ts-morph"
 import { Node, Project, ts } from "ts-morph"
@@ -268,7 +269,7 @@ const entryOf: {
   (name: string, doc: SchemaDoc): (probe: SourceFile) => SchemaIndexEntry
   (probe: SourceFile, name: string, doc: SchemaDoc): SchemaIndexEntry
 } = dual(3, (probe: SourceFile, name: string, doc: SchemaDoc): SchemaIndexEntry => {
-  const combinator = SchemaIndexCombinator.make({ name, ...doc })
+  const combinator = SchemaIndexCombinator.make(Struct.assign({ name }, doc))
   return pipe(
     O.fromNullishOr(probe.getVariableDeclaration(`_${name}`)),
     O.flatMap((declaration) => {
@@ -281,18 +282,22 @@ const entryOf: {
               O.map(
                 O.all([propertyType(type, "t", declaration), propertyType(type, "e", declaration)]),
                 ([decoded, encoded]) =>
-                  SchemaIndexCodec.make({
-                    name,
-                    decoded: typeText(decoded),
-                    encoded: typeText(encoded),
-                    ...doc
-                  })
+                  SchemaIndexCodec.make(
+                    Struct.assign(
+                      {
+                        name,
+                        decoded: typeText(decoded),
+                        encoded: typeText(encoded)
+                      },
+                      doc
+                    )
+                  )
               ),
             Fn: (): O.Option<SchemaIndexEntry> =>
               pipe(
                 propertyType(type, "r", declaration),
                 O.flatMap((result) => propertyType(result, "check", declaration)),
-                O.map((input) => SchemaIndexCheck.make({ name, input: typeText(input), ...doc }))
+                O.map((input) => SchemaIndexCheck.make(Struct.assign({ name, input: typeText(input) }, doc)))
               ),
             Other: (): O.Option<SchemaIndexEntry> => O.none()
           })
@@ -388,7 +393,7 @@ export const extractSchemaIndex = Effect.fn("SchemaIdioms.extractSchemaIndex")(f
     > {
       const docs = yield* readSourceDocs(project, effectRoot, module)
       const names = valueExportNames(file)
-      return A.map(names, (name) => SchemaGetterEntry.make({ module, name, ...docOf(docs, name) }))
+      return A.map(names, (name) => SchemaGetterEntry.make(Struct.assign({ module, name }, docOf(docs, name))))
     }),
     { concurrency: 1 }
   )

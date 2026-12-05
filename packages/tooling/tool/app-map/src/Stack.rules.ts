@@ -13,6 +13,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Base64 from "effect/encoding/Base64"
 
 import { sha1 } from "@noble/hashes/legacy.js"
@@ -575,15 +576,16 @@ export const mergeFindings = (findings: ReadonlyArray<StackFinding>): ReadonlyAr
   A.sortWith(
     A.map(R.values(A.groupBy(findings, (finding) => `${finding.source}\u0000${finding.name}`)), (same) => {
       const [first] = same
-      return StackFinding.make({
-        ...first,
-        kind: A.some(same, (finding) => FindingKind.is.Observed(finding.kind))
-          ? FindingKind.Enum.Observed
-          : FindingKind.Enum.Inferred,
-        version: O.firstSomeOf(A.map(same, (finding) => finding.version)),
-        vulnerabilities: A.dedupe(A.flatMap(same, (finding) => finding.vulnerabilities)),
-        evidence: A.flatMap(same, (finding) => finding.evidence)
-      })
+      return StackFinding.make(
+        Struct.assign(first, {
+          kind: A.some(same, (finding) => FindingKind.is.Observed(finding.kind))
+            ? FindingKind.Enum.Observed
+            : FindingKind.Enum.Inferred,
+          version: O.firstSomeOf(A.map(same, (finding) => finding.version)),
+          vulnerabilities: A.dedupe(A.flatMap(same, (finding) => finding.vulnerabilities)),
+          evidence: A.flatMap(same, (finding) => finding.evidence)
+        })
+      )
     }),
     (finding) => finding.name,
     Order.String

@@ -9,6 +9,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import {
   anchorless,
@@ -217,11 +218,11 @@ describe("a plan's repairs, generated from the schema", () => {
       expected: "new"
     })
     const plan = (second: Drift) => S.decodeOption(Plan)({ checked: 1, drifts: [first, second], problems: [] })
-    assertNone(plan(Drift.make({ ...first, text: "different" })))
-    expect(plan(Drift.make({ ...first }))).toEqual(
+    assertNone(plan(Drift.make(Struct.assign(first, { text: "different" }))))
+    expect(plan(Drift.make(Struct.assign(first, {})))).toEqual(
       O.some(Plan.make({ checked: 1, drifts: [first, first], problems: [] }))
     )
-    const adjacent = Drift.make({ ...first, start: 2, end: 4 })
+    const adjacent = Drift.make(Struct.assign(first, { start: 2, end: 4 }))
     expect(plan(adjacent)).toEqual(O.some(Plan.make({ checked: 1, drifts: [first, adjacent], problems: [] })))
   })
 

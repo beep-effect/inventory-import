@@ -19,6 +19,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Hex from "effect/encoding/Hex"
 import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -126,7 +127,7 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
       })
       const manifest = yield* recordHar({ context, target, targetDirectory: home, during }).pipe(step("record"))
       const stoppedRoot = paths.join(raw, "stopped")
-      const stopped = Target.make({ ...target, folders: { ...target.folders, raw: stoppedRoot } })
+      const stopped = Target.make(Struct.assign(target, { folders: { ...target.folders, raw: stoppedRoot } }))
       const stoppedResult = yield* Effect.result(
         recordHar({
           context,

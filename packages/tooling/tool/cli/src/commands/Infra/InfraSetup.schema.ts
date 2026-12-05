@@ -15,6 +15,7 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -971,4 +972,4 @@ export const updateFound: {
    * ```
    */
   (found: Found, changes: Partial<Found>): Found
-} = dual(2, (found: Found, changes: Partial<Found>): Found => Found.make({ ...found, ...changes }))
+} = dual(2, (found: Found, changes: Partial<Found>): Found => Found.make(Struct.assign(found, changes)))

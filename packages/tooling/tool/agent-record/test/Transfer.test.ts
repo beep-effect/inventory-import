@@ -19,6 +19,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as McpClient from "effect/ai/McpClient"
 import type { McpClientError } from "effect/ai/McpClientError"
 import * as McpProtocol from "effect/ai/McpProtocol"
@@ -306,11 +307,12 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
         url,
         build: ({ publish, unread }) =>
           publish(
-            buildBriefing({
-              ...stamp,
-              candidates,
-              coverage: { ...stamp.coverage, unreadSessions: unread(stamp.repository) }
-            })
+            buildBriefing(
+              Struct.assign(stamp, {
+                candidates,
+                coverage: { ...stamp.coverage, unreadSessions: unread(stamp.repository) }
+              })
+            )
           )
       }).pipe(
         Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),

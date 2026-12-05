@@ -19,6 +19,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Hex from "effect/encoding/Hex"
 import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -196,7 +197,7 @@ layer(NodeServices.layer)("recorded stream evidence", (it) => {
       expect(Str.includes(bundle, "fixture-frame-token")).toBe(false)
       expect(Str.includes(bundle, "fixture-signed-socket")).toBe(false)
       const wrongTarget = yield* Effect.result(
-        readManifestInput({ ...source, target: Target.make({ ...target, id: "another-fixture" }) })
+        readManifestInput({ ...source, target: Target.make(Struct.assign(target, { id: "another-fixture" })) })
       )
       expect(wrongTarget).toEqual(Result.fail("Capture manifest belongs to another target."))
       yield* fs.writeFileString(entry.path, saved + "changed after recording")
@@ -206,7 +207,7 @@ layer(NodeServices.layer)("recorded stream evidence", (it) => {
       const interrupted = yield* Effect.result(
         recordNetwork({
           context,
-          target: Target.make({ ...target, folders: { ...target.folders, raw: abortedRaw } }),
+          target: Target.make(Struct.assign(target, { folders: { ...target.folders, raw: abortedRaw } })),
           targetDirectory: homedir(),
           during: () => Effect.fail("session stopped")
         })

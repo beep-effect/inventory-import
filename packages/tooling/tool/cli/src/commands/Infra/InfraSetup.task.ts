@@ -43,6 +43,7 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -606,7 +607,7 @@ const zoneWithoutLogin = Effect.fn("InfraSetup.zoneWithoutLogin")(function* (
           : `Cloudflare: cf could not say which account holds the zone ${productionZone}${failed}.`
     })
   )
-  return { ...found, zoneHolder: holder }
+  return Struct.assign(found, { zoneHolder: holder })
 })
 
 const visibleAccounts = Effect.fn("InfraSetup.visibleAccounts")(function* (): Effect.fn.Return<
@@ -708,12 +709,13 @@ const chooseOtherAccount = Effect.fn("InfraSetup.chooseOtherAccount")(function* 
     preview: previews,
     refusal: "Stopped: the accounts were not confirmed. Name them with `--production-account` and `--preview-account`."
   })
-  return O.some({
-    ...found,
-    preview: PreviewAccount.cases.Chosen.make({ account: previews }),
-    production: holder,
-    zoneHolder: holder
-  })
+  return O.some(
+    Struct.assign(found, {
+      preview: PreviewAccount.cases.Chosen.make({ account: previews }),
+      production: holder,
+      zoneHolder: holder
+    })
+  )
 })
 
 const checkPickedAccounts = Effect.fn("InfraSetup.checkPickedAccounts")(function* ({
@@ -762,15 +764,14 @@ const chooseRoleAccounts = Effect.fn("InfraSetup.chooseRoleAccounts")(function* 
     ? yield* pick({ role: "Production", wanted: options.productionAccount, accounts, holder }).pipe(Effect.asSome)
     : found.production
   yield* checkPickedAccounts({ both, preview, production, holder })
-  return {
-    ...found,
+  return Struct.assign(found, {
     preview: O.match(preview, {
       onNone: () => found.preview,
       onSome: (account) => PreviewAccount.cases.Chosen.make({ account })
     }),
     production,
     zoneHolder: holder
-  }
+  })
 })
 
 const cloudflare: {
@@ -1202,7 +1203,7 @@ const gitHubLogin: {
     yield* workstation.say(
       `GitHub: gh is logged in as ${who.value}. A production deploy will wait for ${approver} to approve it.`
     )
-    return { ...found, approver: O.some(approver) }
+    return Struct.assign(found, { approver: O.some(approver) })
   })
 )
 
@@ -1347,11 +1348,10 @@ const checkedSetupOptions = Effect.fn("InfraSetup.checkedSetupOptions")(function
 ): Effect.fn.Return<SetupOptions, SetupStopped> {
   if (!A.isReadonlyArrayNonEmpty(given.sizes)) {
     if (given.dryRun)
-      return {
-        ...given,
+      return Struct.assign(given, {
         sizes: SetupSize.literals,
         user: S.is(StageName)(given.user) ? given.user : "<user>"
-      }
+      })
     return yield* stop(
       "Say how much to set up: `--test-stage` (a test stage and its address), `--staging` (the repository's stack) or `--production`. `--dry-run` prints the steps and starts nothing."
     )

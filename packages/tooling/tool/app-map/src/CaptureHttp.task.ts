@@ -12,6 +12,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { GraphQLSchema } from "graphql"
@@ -404,7 +405,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
             schema,
             records,
             allowRecordWrite,
-            req: GuardRequest.make({ ...req, apiRequestsLastMinute: count })
+            req: GuardRequest.make(Struct.assign(req, { apiRequestsLastMinute: count }))
           })
 
     // A write the journal could not confirm stops the session, unless the guard refused it.
@@ -474,7 +475,8 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
           prepare: ({ records, name }) => {
             const body = binding.bodyFor(name)
             if (O.isNone(body)) return { decision: refuse("Could not prepare the generated name"), send: Effect.void }
-            const outgoing = body.value === undefined ? req : GuardRequest.make({ ...req, body: body.value })
+            const outgoing =
+              body.value === undefined ? req : GuardRequest.make(Struct.assign(req, { body: body.value }))
             return {
               decision: owner.mayWrite()
                 ? decide({ req: outgoing, records, count: 0, allowRecordWrite: true })

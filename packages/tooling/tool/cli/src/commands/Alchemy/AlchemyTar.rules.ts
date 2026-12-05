@@ -18,6 +18,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { TarMember } from "./Alchemy.schema.ts"
 
@@ -339,13 +340,14 @@ const memberBytes = (member: TarMember): ReadonlyArray<Uint8Array> => {
         }),
         padded(records)
       ]
-  const header = ustarHeader({
-    ...member,
-    uid: overflows({ value: member.uid, digits: 8 }) ? 0 : member.uid,
-    gid: overflows({ value: member.gid, digits: 8 }) ? 0 : member.gid,
-    size: overflows({ value: member.size, digits: 12 }) ? 0 : member.size,
-    mtime: overflows({ value: member.mtime, digits: 12 }) ? 0 : member.mtime
-  })
+  const header = ustarHeader(
+    Struct.assign(member, {
+      uid: overflows({ value: member.uid, digits: 8 }) ? 0 : member.uid,
+      gid: overflows({ value: member.gid, digits: 8 }) ? 0 : member.gid,
+      size: overflows({ value: member.size, digits: 12 }) ? 0 : member.size,
+      mtime: overflows({ value: member.mtime, digits: 12 }) ? 0 : member.mtime
+    })
+  )
   const content = O.match(member.content, { onNone: () => [], onSome: (bytes) => [padded(bytes)] })
   return [...paxHeader, header, ...content]
 }

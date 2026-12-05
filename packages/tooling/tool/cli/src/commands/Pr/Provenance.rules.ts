@@ -22,6 +22,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -376,7 +377,7 @@ class StampContext extends S.Opaque<StampContext, { readonly brand: unique symbo
 
 /** A line with its titles taken out, for a clone that publishes none. */
 const untitled = (session: Session): Session =>
-  Session.make({ ...session, threadTitle: O.none(), sessionName: O.none() })
+  Session.make(Struct.assign(session, { threadTitle: O.none(), sessionName: O.none() }))
 
 /**
  * The footer after a stamp: the existing one's sessions with the current session added newest first, or its line
@@ -441,7 +442,7 @@ export const merged: {
   const existing = O.match(self, { onNone: () => A.empty<Session>(), onSome: (footer) => footer.sessions })
   const key = keyOf(context.facts)
   const matches = (session: Session) => O.makeEquivalence(Str.Equivalence)(keyOf(session), key)
-  const fresh = Session.make({ ...context.facts, role: context.role, stampedAt: context.now })
+  const fresh = Session.make(Struct.assign(context.facts, { role: context.role, stampedAt: context.now }))
   const found = O.flatMap(A.findFirstIndex(existing, matches), (index) =>
     O.map(A.get(existing, index), (old) => ({ index, old }))
   )
@@ -461,7 +462,7 @@ export const merged: {
       })
       return sameSession(refreshed, old)
         ? existing
-        : A.prepend(A.remove(existing, index), Session.make({ ...refreshed, stampedAt: context.now }))
+        : A.prepend(A.remove(existing, index), Session.make(Struct.assign(refreshed, { stampedAt: context.now })))
     }
   })
   return Footer.make({

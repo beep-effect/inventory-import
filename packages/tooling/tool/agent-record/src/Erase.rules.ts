@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { Harness } from "@beep/agent-record-model/Common"
 import type { Segment } from "@beep/agent-record-model/Evidence"
@@ -95,14 +96,14 @@ export const selectSession = (input: {
       const manifestKey = ObjectKey.make(`${prefix}manifest.json`)
       const blobs = A.map(plan.unreferenced, (hash) => ObjectKey.make(`${prefix}segments/${hash}.seg`))
       const retained = A.isReadonlyArrayNonEmpty(plan.retained)
-        ? O.some(Manifest.make({ ...capture.manifest, segments: plan.retained }))
+        ? O.some(Manifest.make(Struct.assign(capture.manifest, { segments: plan.retained })))
         : O.none()
       return { manifestKey, retained, blobs }
     }
   )
   return Result.succeed({
     updates,
-    erased: ErasedSession.make({ ...input.target, sender }),
+    erased: ErasedSession.make(Struct.assign(input.target, { sender })),
     objects: A.reduce(updates, 0, (count, update) => count + update.blobs.length + (O.isNone(update.retained) ? 1 : 0))
   })
 }

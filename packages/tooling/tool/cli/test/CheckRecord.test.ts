@@ -14,6 +14,7 @@ import * as Duration from "effect/Duration"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { baselineWords } from "../src/commands/Check/CheckBaseline.schema.ts"
 import type { RecordingProcess } from "../src/commands/Check/CheckRecord.schema.ts"
@@ -75,9 +76,9 @@ const endedOf = (id: string) =>
 
 describe("a width in a record", () => {
   it("keeps the text, the count, the source's name and what the source adds", () => {
-    expect({
-      ...recordWidthOf(Width.cases.Environment.make({ variable: "TURBO_CONCURRENCY", text: "50%" }))
-    }).toEqual({
+    expect(
+      Struct.assign(recordWidthOf(Width.cases.Environment.make({ variable: "TURBO_CONCURRENCY", text: "50%" })), {})
+    ).toEqual({
       text: "50%",
       count: O.none(),
       source: "Environment",
@@ -86,7 +87,7 @@ describe("a width in a record", () => {
       lanes: O.none(),
       threads: O.none()
     })
-    expect({ ...recordWidthOf(Width.cases.Shared.make({ count: 2, runs: 4 })) }).toEqual({
+    expect(Struct.assign(recordWidthOf(Width.cases.Shared.make({ count: 2, runs: 4 })), {})).toEqual({
       text: "2",
       count: O.some(2),
       source: "Shared",
@@ -209,7 +210,9 @@ describe("a width in a record", () => {
   })
 
   it("keeps a ceiling's variable, and a shared width's lanes only when its run's part was split", () => {
-    expect({ ...recordWidthOf(Width.cases.Ceiling.make({ variable: "BEEP_VITEST_CEILING", count: 1 })) }).toEqual({
+    expect(
+      Struct.assign(recordWidthOf(Width.cases.Ceiling.make({ variable: "BEEP_VITEST_CEILING", count: 1 })), {})
+    ).toEqual({
       text: "1",
       count: O.some(1),
       source: "Ceiling",

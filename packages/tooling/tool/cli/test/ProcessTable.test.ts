@@ -20,6 +20,7 @@ import type { PlatformError } from "effect/PlatformError"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { ProcStat } from "../src/commands/Check/ProcessTable.schema.ts"
 import {
@@ -52,7 +53,7 @@ describe("a process's stat line", () => {
         start: 987654
       })
     )
-    expect(O.map(stat, (s) => ({ ...s }))).toEqual(
+    expect(O.map(stat, (s) => Struct.assign(s, {}))).toEqual(
       O.some({
         pid: 4242,
         name: "bun (x) ) y",
@@ -69,7 +70,7 @@ describe("a process's stat line", () => {
 
   it("reads a zombie from field 3, and every other field as before", () => {
     const line = statLine({ pid: 301, name: "vitest", ppid: 300, group: 300, start: 5200, state: "Z" })
-    expect(O.map(procStatOf(line), (s) => ({ ...s }))).toEqual(
+    expect(O.map(procStatOf(line), (s) => Struct.assign(s, {}))).toEqual(
       O.some({
         pid: 301,
         name: "vitest",
@@ -98,19 +99,19 @@ describe("a process's memory", () => {
     const memory = procMemoryOf(
       statusText({ pid: 9, name: "tsrs", ppid: 1, memory: { anon: 51200, resident: 90000, peak: 120000 } })
     )
-    expect({ ...memory }).toEqual({ anonKib: 51200, residentKib: 90000, peakKib: 120000 })
+    expect(Struct.assign(memory, {})).toEqual({ anonKib: 51200, residentKib: 90000, peakKib: 120000 })
   })
 
   it("reads a kernel thread, which has no Rss lines, as zeros", () => {
     const memory = procMemoryOf(statusText({ pid: 2, name: "kthreadd", ppid: 0 }))
-    expect({ ...memory }).toEqual({ anonKib: 0, residentKib: 0, peakKib: 0 })
+    expect(Struct.assign(memory, {})).toEqual({ anonKib: 0, residentKib: 0, peakKib: 0 })
   })
 })
 
 describe("the host's sample", () => {
   it("reads memory, swap, load and memory pressure from the host's files", () => {
     const sample = hostSampleOf(fixtureHost)
-    expect(O.map(sample, (s) => ({ ...s }))).toEqual(
+    expect(O.map(sample, (s) => Struct.assign(s, {}))).toEqual(
       O.some({
         totalKib: 67108864,
         availableKib: 41943040,

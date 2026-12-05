@@ -13,6 +13,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -71,7 +72,7 @@ export const enroll = Effect.fn("agents.enroll")(function* (input: {
   const path = yield* Path.Path
   if (path.resolve(input.tokenFile) === path.resolve(input.enrollmentFile))
     return yield* stop("Give different paths for the token and enrollment files.")
-  const local = LocalEnrollment.make({ ...input.local, worker: input.url })
+  const local = LocalEnrollment.make(Struct.assign(input.local, { worker: input.url }))
   const text = yield* S.encodeEffect(LocalEnrollmentFromJson)(local).pipe(
     Effect.mapError(() => stop("Invalid local enrollment."))
   )
