@@ -23,6 +23,7 @@ import { CredentialsFromEnv as cloudflareCredentials } from "@distilled.cloud/cl
 import * as D1 from "@distilled.cloud/cloudflare/d1"
 import * as EmailSending from "@distilled.cloud/cloudflare/email-sending"
 import * as Hyperdrive from "@distilled.cloud/cloudflare/hyperdrive"
+import * as Turnstile from "@distilled.cloud/cloudflare/turnstile"
 import * as Workers from "@distilled.cloud/cloudflare/workers"
 import * as Neon from "@distilled.cloud/neon"
 import type { Credentials as NeonCredentials } from "@distilled.cloud/neon/Credentials"
@@ -217,6 +218,54 @@ const hasTrialStores = ({
     (binding) => binding.type === "hyperdrive" && binding.name === "AUTH_DATABASE" && binding.id === hyperdriveId
   )
 
+type TrialBindings = Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList
+
+const isWidgetBinding = (binding: TrialBindings[number]) =>
+  binding.name === "AUTH_TURNSTILE_SECRET" || binding.name === "AUTH_TURNSTILE_SITE_KEY"
+
+/** Compare the two site bindings and the provider's allowlist with the deployed Worker route. */
+const checkWidget = Effect.fn("auth.checkTrialWidget")(function* ({
+  accountId,
+  hostname,
+  siteBindings,
+  modelBindings
+}: {
+  readonly accountId: string
+  readonly hostname: string
+  readonly siteBindings: TrialBindings
+  readonly modelBindings: TrialBindings
+}): Effect.fn.Return<void, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> {
+  if (A.some(modelBindings, isWidgetBinding)) return yield* failed("The private model has a Turnstile binding.")
+  const expected = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_HOST").pipe(Config.option)
+  if (O.isNone(expected)) {
+    if (A.some(siteBindings, isWidgetBinding)) return yield* failed("The site has an unexpected Turnstile binding.")
+    return
+  }
+  if (expected.value !== hostname) return yield* failed("The Turnstile hostname differs from the deployed site.")
+  const sitekey = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_SITE_KEY")
+  const keyBound = A.some(
+    siteBindings,
+    (b) => b.name === "AUTH_TURNSTILE_SITE_KEY" && b.type === "plain_text" && b.text === sitekey
+  )
+  const secretBound = A.some(siteBindings, (b) => b.name === "AUTH_TURNSTILE_SECRET" && b.type === "secret_text")
+  if (!keyBound || !secretBound)
+    return yield* failed("The site requires the stage widget's public key and secret binding.")
+  const widget = yield* Turnstile.getWidget({ accountId, sitekey }).pipe(
+    read("Cloudflare could not read the trial widget.")
+  )
+  if (
+    widget.sitekey !== sitekey ||
+    widget.mode !== "managed" ||
+    widget.clearanceLevel !== "no_clearance" ||
+    widget.domains.length !== 1 ||
+    widget.domains[0] !== hostname
+  )
+    return yield* failed(
+      "The trial widget must use managed challenges on the deployed hostname with pre-clearance disabled."
+    )
+  yield* Console.log(`Verified the managed Turnstile widget for ${hostname}.`)
+})
+
 /** Follow the site's model binding and verify both Workers before preparing a fixture. */
 const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
   accountId,
@@ -236,7 +285,7 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
   readonly mailbox: Redacted.Redacted<string>
   readonly accessOnly: boolean
   readonly resendFrom: O.Option<Redacted.Redacted<string>>
-}): Effect.fn.Return<string, CommandFailed, CfCredentials | HttpClient.HttpClient> {
+}): Effect.fn.Return<string, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> {
   const bindingsFor = (scriptName: string) =>
     Workers.getScriptScriptAndVersionSetting({ accountId, scriptName }).pipe(
       read("Cloudflare could not read the Worker bindings."),
@@ -264,6 +313,7 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
   if (route.enabled) return yield* failed("The integration model must remain private.")
   const problem = trialMailProblem({ siteBindings, modelBindings, accessOnly, hostname, mailbox, resendFrom })
   if (O.isSome(problem)) return yield* failed(problem.value)
+  yield* checkWidget({ accountId, hostname, siteBindings, modelBindings })
   return model.value.service
 })
 

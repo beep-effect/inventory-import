@@ -175,6 +175,19 @@ A deployed test or preview stage is seeded with the same accounts and gets a pas
 (`TEST_ACCOUNT_PASSWORD`, minted by the stack). There the password above opens nothing, sign-up is closed, and the
 sign-in page offers no account in one click: whoever deployed the stage has the password and types it.
 
+## Turnstile on the integration stage
+
+Deploy the Resend inbox trial using the [hosted trial procedure](../goals/auth-provider-foundations/history/2026-12-04-hosted-trial.md).
+On the first apply, leave `AUTH_INTEGRATION_TURNSTILE_HOST` unset. Read the hostname from the deployed site's
+`url` output and set `AUTH_INTEGRATION_TURNSTILE_HOST` to that hostname without the scheme or path. Apply the
+same Alchemy stage again. It creates a managed widget for that hostname and binds its verification secret to the website.
+
+Set `AUTH_INTEGRATION_TURNSTILE_SITE_KEY` to the second apply's public `authTurnstileSiteKey` output. Run
+`bun run beep app auth trial` with the same hostname and the other trial settings. The command reads the widget
+and both Workers through Distilled. It checks the hostname, pre-clearance setting, public key and secret binding
+before allowing fixture preparation. Record this provider readback separately from any browser challenge or
+sign-in result. Retain the public site key so the teardown check can confirm the widget is gone.
+
 ## Checking it by hand
 
 `curl -c jar -H 'origin: http://localhost:1337' -H 'content-type: application/json'

@@ -64,7 +64,7 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import { authIntegration, trialEmail, trialResend } from "./internal/authIntegration.ts"
+import { authIntegration, trialEmail, trialResend, trialTurnstile } from "./internal/authIntegration.ts"
 import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -157,6 +157,7 @@ export const inventory = Effect.gen(function* () {
 
   const inbox = StagePlan.guards.AuthIntegration(plan)
   const resend = inbox ? yield* trialResend : O.none()
+  const widget = O.isSome(resend) ? yield* trialTurnstile : O.none()
   const email = inbox && O.isNone(resend) ? yield* Effect.asSome(trialEmail) : O.none()
   const accessOnly = StagePlan.guards.AuthAccess(plan)
   const trial = accessOnly || inbox ? yield* Effect.asSome(authIntegration) : O.none()
@@ -361,6 +362,10 @@ export const inventory = Effect.gen(function* () {
         onNone: () => ({}),
         onSome: ({ from, mailbox, key }) => ({ AUTH_EMAIL_FROM: from, AUTH_RESEND_TO: mailbox, AUTH_RESEND_KEY: key })
       }),
+      ...O.match(widget, {
+        onNone: () => ({}),
+        onSome: (widget) => ({ AUTH_TURNSTILE_SITE_KEY: widget.sitekey, AUTH_TURNSTILE_SECRET: widget.secret })
+      }),
       BETTER_AUTH_SECRET: signInSecret,
       ...modelIds,
       TELEMETRY_TRACE_SAMPLING_RATE: String(headSamplingRate),
@@ -401,6 +406,7 @@ export const inventory = Effect.gen(function* () {
   return {
     stage: plan.stage,
     url: website.url,
+    ...O.getSomesStruct({ authTurnstileSiteKey: O.map(widget, (widget) => widget.sitekey) }),
     ...O.match(trial, {
       onNone: () => ({}),
       onSome: ({ branch, project, connection }) => ({

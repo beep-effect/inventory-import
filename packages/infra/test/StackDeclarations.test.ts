@@ -590,6 +590,7 @@ layer(
       expect(resourceProps(stack, "Database")).toMatchObject({ importFiles: [] })
       expect(stack.resources).not.toHaveProperty("AuthSender")
       expect(outputs).not.toHaveProperty("authSenderId")
+      expect(stack.resources).not.toHaveProperty("AuthTurnstile")
       expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
       for (const worker of ["Website", "ModelWorker"]) {
         expect(resourceProps(stack, worker)).not.toHaveProperty("domain")
@@ -625,6 +626,7 @@ layer(
       const site = resourceProps(stack, "Website")
       expect(site).toMatchObject({ workersDev: true, env: { AUTH_EMAIL_FROM: "sender@example.test" } })
       expect(site).not.toHaveProperty("domain")
+      expect(stack.resources).not.toHaveProperty("AuthTurnstile")
       const bindings = websiteEnv(stack)
       expect(Redacted.isRedacted(bindings.AUTH_RESEND_KEY)).toBe(true)
       expect(Redacted.isRedacted(bindings.AUTH_RESEND_TO)).toBe(true)
@@ -632,6 +634,44 @@ layer(
       for (const name of ["AUTH_RESEND_KEY", "AUTH_RESEND_TO", "AUTH_EMAIL_FROM"]) {
         expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env." + name)
       }
+    })
+  )
+})
+
+const widgetHost = "inventory-website-auth-integration-abc123.preview.workers.dev"
+
+layer(
+  declarationLayer({
+    stage: "auth-integration",
+    env: {
+      AUTH_INTEGRATION_TURNSTILE_HOST: widgetHost,
+      AUTH_INTEGRATION_RESEND_FROM: "sender@example.test",
+      AUTH_INTEGRATION_MAILBOX: "controlled@example.test",
+      AUTH_INTEGRATION_RESEND_SEND_KEY: "synthetic-sender-key",
+      AUTH_INTEGRATION_SCIM_TOKEN: "synthetic-directory-credential",
+      AUTH_INTEGRATION_NEON_ORG: "org-synthetic"
+    }
+  })
+)("inbox trial with Turnstile", (it) => {
+  it.effect(
+    "restricts the widget to the inbox site and keeps both bindings off the private model",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<typeof inventoryForStage>,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
+      const outputs = yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      expect(resourceProps(stack, "AuthTurnstile")).toMatchObject({
+        domains: [widgetHost],
+        mode: "managed",
+        clearanceLevel: "no_clearance"
+      })
+      for (const name of ["AUTH_TURNSTILE_SITE_KEY", "AUTH_TURNSTILE_SECRET"]) {
+        expect(websiteEnv(stack)).toHaveProperty(name)
+        expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env." + name)
+      }
+      expect(outputs).toHaveProperty("authTurnstileSiteKey")
     })
   )
 })
