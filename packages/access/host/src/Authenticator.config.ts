@@ -44,12 +44,20 @@ const enrollmentCookie = (ctx: GenericEndpointContext) =>
 const deadline = DateTime.now.pipe(Effect.map(DateTime.add({ minutes: 5 })), Effect.map(DateTime.toDateUtc))
 const proofFor = (session: string) => "authenticator-confirmed-" + session
 
+/** Only a cookie signed by Inventory identifies the enrollment that this browser started. */
+const enrollmentRequestId = Effect.fnUntraced(function* (
+  ctx: GenericEndpointContext
+): Effect.fn.Return<string, APIError> {
+  const cookie = enrollmentCookie(ctx)
+  const identifier = yield* Effect.promise(() => ctx.getSignedCookie(cookie.name, ctx.context.secret))
+  if (!identifier) return yield* Effect.fail(enrollmentRefused())
+  return identifier
+})
+
 /** Check the browser binding before the sign-in route consumes the member's email code. */
 const pendingRequest = (ctx: GenericEndpointContext) => (sessionId: string) =>
   Effect.gen(function* () {
-    const cookie = enrollmentCookie(ctx)
-    const identifier = yield* Effect.promise(() => ctx.getSignedCookie(cookie.name, ctx.context.secret))
-    if (!identifier) return yield* Effect.fail(enrollmentRefused())
+    const identifier = yield* enrollmentRequestId(ctx)
     const pending = yield* Effect.promise(() => ctx.context.internalAdapter.findVerificationValue(identifier))
     const now = yield* DateTime.nowAsDate
     if (pending?.value !== sessionId || pending.expiresAt <= now) return yield* Effect.fail(enrollmentRefused())
@@ -95,8 +103,7 @@ const rememberConfirmation = createAuthMiddleware((ctx) =>
     const next = ctx.context.newSession
     if (!previous || !next || previous.user.id !== next.user.id) return
     const cookie = enrollmentCookie(ctx)
-    const identifier = yield* Effect.promise(() => ctx.getSignedCookie(cookie.name, ctx.context.secret))
-    if (!identifier) return yield* Effect.fail(enrollmentRefused())
+    const identifier = yield* enrollmentRequestId(ctx)
     const request = yield* Effect.promise(() => ctx.context.internalAdapter.consumeVerificationValue(identifier))
     if (request?.value !== previous.session.id) return yield* Effect.fail(enrollmentRefused())
     const saved = yield* Effect.promise(() =>

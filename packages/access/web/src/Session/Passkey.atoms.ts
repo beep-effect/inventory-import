@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Atom from "effect/reactivity/Atom"
 
 import { memberPasskeys } from "@beep/better-auth/Client"
+import { perKey } from "@beep/browser/PerKey"
 
 import { refreshSession } from "./Session.atoms.ts"
 
@@ -23,7 +24,7 @@ export const passkeysOpen = Atom.make(false)
  *
  * @category constants
  */
-export const passkeySettings = Atom.family((_member: string) => {
+export const passkeySettings = perKey((_member: string) => {
   const list = Atom.make(() => memberPasskeys.list)
   return {
     list,

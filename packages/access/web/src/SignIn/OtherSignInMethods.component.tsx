@@ -1,0 +1,26 @@
+/**
+ * Additional methods offered on the sign-in form.
+ *
+ * @packageDocumentation
+ */
+
+import * as O from "effect/Option"
+
+import { PasskeySignIn } from "../Session/Passkey.component.tsx"
+import { EmailCodeSignIn } from "./EmailCodeSignIn.screen.tsx"
+import type { SignInProps } from "./SignIn.screen.tsx"
+
+/**
+ * Offer passkey and email-code sign-in when enabled for this site.
+ *
+ * @category constructors
+ */
+export function OtherSignInMethods({ features }: SignInProps) {
+  const emailCode = O.exists(features, (offer) => O.contains(offer.emailCode, true))
+  return (
+    <>
+      <PasskeySignIn features={features} />
+      {emailCode ? <EmailCodeSignIn /> : null}
+    </>
+  )
+}
