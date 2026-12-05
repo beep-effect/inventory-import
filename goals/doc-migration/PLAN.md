@@ -7,7 +7,7 @@ description: The sweeps of the doc-migration goal and their status.
 # Plan
 
 [SPEC](SPEC.md) holds the objective and acceptance; the [brief](../../explorations/documentation/BRIEF.md) holds the sketch and its rabbit holes.
-Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
+The remaining sweeps share [PR #1087](https://github.com/beep-effect/inventory-import/pull/1087). The [package review record](history/2026-12-04-verified-package-review.md) records which packages received a review and which had an empty queue.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
@@ -20,4 +20,4 @@ Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
 
 ## Blockers
 
-Waits on `doc-standard` and `doc-loop`.
+The documentation standard has landed. Step 5 still depends on the [documentation loop’s acceptance run](../doc-loop/SPEC.md). The package sweeps in steps 1–4 can proceed independently of that run.
