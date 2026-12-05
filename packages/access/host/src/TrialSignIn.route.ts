@@ -39,6 +39,7 @@ import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
+import { configuredDub } from "./DubLead.config.ts"
 import { mcpIssuer } from "./McpIssuer.config.ts"
 import { configuredBilling } from "./OrganizationBilling.config.ts"
 import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./TrialPostgres.config.ts"
@@ -111,6 +112,7 @@ export const trialSignIn = (input: {
       })
       if (Result.isFailure(billing)) return yield* Effect.die(billing.failure)
       const organizationBillingPlugin = billing.success
+      const dub = configuredDub(settings.dubToken)
       const keys = BetterAuthSettings.make({
         secret: settings.secret,
         publicUrl: settings.publicUrl,
@@ -148,7 +150,8 @@ export const trialSignIn = (input: {
               signInCodes: directory ? O.none() : input.delivery,
               directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none(),
               issuer: mcpIssuer(resolved.baseURL),
-              billing: organizationBillingPlugin
+              billing: organizationBillingPlugin,
+              dub
             })
           })
         })

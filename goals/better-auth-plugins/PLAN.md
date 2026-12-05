@@ -28,7 +28,7 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 16 | Device Authorization and CIMD. | 15 | todo |
 | 17 | API Key and Agent Auth. | 15 | todo |
 | 18 | Stripe in test mode. | 4 | doing |
-| 19 | Dub. | 4 | todo |
+| 19 | Dub. | 4 | doing |
 | 20 | Move staging's authentication store to PostgreSQL through Alchemy as the cutover rehearsal, with stable identifiers read before and after. | 5–19 | todo |
 | 21 | Reconcile every line of the capture against `main`, tear down or name what is kept, and close the goal in its own pull request. | 2–20 | todo |
 

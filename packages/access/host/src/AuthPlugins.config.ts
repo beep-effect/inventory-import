@@ -55,6 +55,8 @@ export const authPlugins = (input: {
   readonly operators?: ReadonlyArray<string>
   /** Organization billing, present only when a test key and webhook secret are configured. */
   readonly billing?: O.Option<AuthPluginDeclaration>
+  /** Dub lead tracking, present only when a token is configured. */
+  readonly dub?: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
   oauthAndMcp(input.issuer ?? loopbackIssuer),
   ...O.toArray(input.challenge),
@@ -67,5 +69,6 @@ export const authPlugins = (input: {
   browserHandoff,
   ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
   ...O.toArray(input.directory),
-  ...optional(input.billing)
+  ...optional(input.billing),
+  ...optional(input.dub)
 ]

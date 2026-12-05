@@ -44,6 +44,7 @@ import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
+import { configuredDub } from "./DubLead.config.ts"
 import { mcpIssuer } from "./McpIssuer.config.ts"
 import { configuredBilling } from "./OrganizationBilling.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
@@ -126,7 +127,8 @@ export const signIn = (options: {
               directory: O.none(),
               issuer: mcpIssuer(resolved.baseURL),
               operators,
-              billing: organizationBillingPlugin
+              billing: organizationBillingPlugin,
+              dub: configuredDub(settings.dubToken)
             })
           })
           return options.configureReference(composed)

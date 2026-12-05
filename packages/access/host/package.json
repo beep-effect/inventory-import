@@ -55,6 +55,7 @@
     "./AccountRecovery": "./src/AccountRecovery.config.ts",
     "./Authenticator": "./src/Authenticator.config.ts",
     "./Passkey": "./src/Passkey.config.ts",
+    "./DubLead": "./src/DubLead.config.ts",
     "./OrganizationBilling": "./src/OrganizationBilling.config.ts"
   },
   "scripts": {

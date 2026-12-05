@@ -17,6 +17,7 @@ import { PublicUrl } from "@beep/better-auth/BetterAuthConfig"
 import { SignUpInvited, SignUpOpen } from "@inventory/access-domain/Session/values/SignUpRule.value"
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
 
+import { DubTokenSetting } from "./DubLead.config.ts"
 import { StripeSecretSetting, WebhookSecretSetting } from "./OrganizationBilling.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 import { $I } from "./internal/identity.ts"
@@ -133,6 +134,8 @@ export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalSta
  *   `STRIPE_WEBHOOK_SECRET`.
  * - `STRIPE_WEBHOOK_SECRET`: secret. The `whsec_` value Stripe signs webhooks with, supplied from an `op://` reference.
  *   Empty leaves billing off.
+ * - `DUB_API_KEY`: secret. A Dub token, supplied from an `op://` reference. Empty sends no lead. A lead is Dub's click
+ *   id and the new account's id, and only for an email sign-up the admission rule allows.
  *
  * @category constructors
  */
@@ -149,7 +152,10 @@ export const authSettings = (build: { readonly production: boolean }) =>
       Config.withDefault(build.production ? SignUpInvited.make({ emails: [] }) : SignUpOpen.make({}))
     ),
     stripeSecretKey: Config.schema(StripeSecretSetting, "STRIPE_SECRET_KEY").pipe(Config.withDefault(O.none())),
-    stripeWebhookSecret: Config.schema(WebhookSecretSetting, "STRIPE_WEBHOOK_SECRET").pipe(Config.withDefault(O.none()))
+    stripeWebhookSecret: Config.schema(WebhookSecretSetting, "STRIPE_WEBHOOK_SECRET").pipe(
+      Config.withDefault(O.none())
+    ),
+    dubToken: Config.schema(DubTokenSetting, "DUB_API_KEY").pipe(Config.withDefault(O.none()))
   })
 
 /**
