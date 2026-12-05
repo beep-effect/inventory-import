@@ -10,7 +10,6 @@
   "apps/model/src/Retention.data.ts": 1,
   "apps/model/src/Session.layer.ts": 1,
   "apps/model/src/SignIn.layer.ts": 1,
-  "apps/model/src/Telemetry.layer.ts": 1,
   "apps/model/test/Database.slow.test.ts": 2,
   "apps/model/test/Spans.slow.test.ts": 1,
   "apps/model/test/Telemetry.test.ts": 1,

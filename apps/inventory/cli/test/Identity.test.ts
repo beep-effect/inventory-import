@@ -11,6 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 
+import { testUtilsMarker } from "../../src/build/ProductionIdentity.rules.ts"
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { buildCommand } from "../src/commands/Build/Build.command.ts"
 import { cleanSentence, foundSentence, notOneSentence } from "../src/commands/Build/Identity.command.ts"
@@ -55,6 +56,18 @@ describe("build identity", () => {
             ])
           )
         )
+      })
+    )
+  )
+
+  it.effect("fails on Better Auth's Test Utils plugin in a chunk, as it fails on the header identity", () =>
+    identity({
+      ...worker,
+      "dist/inventory/assets/auth.js": `const t=(e={})=>({id:"test-utils",init(n){const s=["sign-in-otp-","${testUtilsMarker}"]}})`
+    }).pipe(
+      Effect.map((ran) => {
+        expect(ran.out).toEqual([])
+        expect(ran.result).toEqual(failedWith(foundSentence([{ file: "assets/auth.js", marker: testUtilsMarker }])))
       })
     )
   )

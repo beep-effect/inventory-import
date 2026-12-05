@@ -1,0 +1,27 @@
+[Unit]
+Description=Inventory Import sign-in Chrome on its private display
+BindsTo=inventory-import-agent-display.service
+After=inventory-import-agent-display.service
+
+[Service]
+Type=exec
+UMask=0077
+UnsetEnvironment=WAYLAND_DISPLAY WAYLAND_SOCKET
+Environment=DISPLAY=:97
+Environment=XAUTHORITY=%t/inventory-import-agent-display/Xauthority
+Environment=HOME=%h/.local/share/inventory-import-agent-chrome
+Environment=XDG_CONFIG_HOME=%h/.local/share/inventory-import-agent-chrome/config
+Environment=XDG_CACHE_HOME=%h/.local/share/inventory-import-agent-chrome/cache
+Environment=XDG_DATA_HOME=%h/.local/share/inventory-import-agent-chrome/data
+Environment=XDG_STATE_HOME=%h/.local/share/inventory-import-agent-chrome/state
+# Chrome forwards a launch to the process that already owns the profile, even across displays.
+ExecStartPre=:/usr/bin/bash -ec 'lock="$HOME/chrome/SingletonLock"; [[ ! -L "$lock" ]] && exit 0; owner=$(readlink "$lock"); pid=${owner##*-}; [[ ${owner%%-*} == "$(hostname)" && $pid =~ ^[0-9]+$ && ! -e /proc/$pid ]]'
+ExecStartPre=/usr/bin/rm -f %h/.local/share/inventory-import-agent-chrome/chrome/DevToolsActivePort
+ExecStart=/opt/google/chrome/google-chrome --ozone-platform=x11 \
+    --user-data-dir=%h/.local/share/inventory-import-agent-chrome/chrome --profile-directory=Default \
+    --remote-debugging-port=0 --remote-debugging-address=127.0.0.1 \
+    --no-first-run --no-default-browser-check --disable-sync --disable-extensions about:blank
+ExecStartPost=:/usr/bin/timeout 15 /usr/bin/sh -c 'until test -s "$HOME/chrome/DevToolsActivePort"; do sleep 0.1; done'
+KillMode=mixed
+StandardOutput=null
+StandardError=null
