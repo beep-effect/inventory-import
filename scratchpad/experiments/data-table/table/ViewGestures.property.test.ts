@@ -205,38 +205,46 @@ const drawnEdges = (widths: ReadonlyArray<number>, frame: number): ReadonlyArray
   return A.map(widths, (_, index) => A.reduce(A.take(widths, index + 1), 0, (sum, width) => sum + width * scale))
 }
 
+// What a drag must set for a row: a whole width in range whose edge is drawn nearest the pointer among the widths
+// in range. The layout draws a column's edge further along as its width grows, so the nearest is the one no
+// neighbour in range beats; at an end of the range that also holds when the nearest whole width is the end itself,
+// not only when the pointer is past it.
+const dragSets = (row: typeof Row.Type) => {
+  const sum = (widths: ReadonlyArray<number>) => A.reduce(widths, 0, (total, width) => total + width)
+  const own = widthForEdge(
+    row.pointer,
+    { before: sum(row.before), after: sum(row.after) + sum(row.display), frame: row.frame },
+    [widthLeast, widthMost]
+  )
+  expect(Number.isInteger(own) && own >= widthLeast && own <= widthMost).toBe(true)
+  // The dragged column's edge as the layout draws the table with that width.
+  const edgeAt = (width: number) =>
+    drawnEdges(A.appendAll(A.append(row.before, width), A.appendAll(row.after, row.display)), row.frame)[
+      row.before.length
+    ]!
+  const missBy = (width: number) => Math.abs(edgeAt(width) - row.pointer)
+  const neighbours = A.filter([own - 1, own + 1], (width) => width >= widthLeast && width <= widthMost)
+  // A width is whole, so a table spread k times draws its edge in steps of k px: the width is the whole one nearest
+  // the pointer, and within a pixel wherever the table is spread by at most twice and the width is not held.
+  expect(missBy(own)).toBeLessThanOrEqual(Math.min(...A.map(neighbours, missBy)) + 0.01)
+  const total = sum(row.before) + own + sum(row.after) + sum(row.display)
+  if (own > widthLeast && own < widthMost && total * 2 >= row.frame) expect(missBy(own)).toBeLessThanOrEqual(1)
+  // Held at the least, the pointer is before the edge the next width draws; held at the most, past the one before.
+  if (own === widthLeast) expect(row.pointer).toBeLessThanOrEqual(edgeAt(widthLeast + 1))
+  if (own === widthMost) expect(row.pointer).toBeGreaterThanOrEqual(edgeAt(widthMost - 1))
+}
+
 describe("a drag on a heading's edge", () => {
   it.prop(
     "sets the whole width the browser's layout draws nearest the pointer, or the nearest end of the range",
     [Row],
-    ([row]) => {
-      const sum = (widths: ReadonlyArray<number>) => A.reduce(widths, 0, (total, width) => total + width)
-      const own = widthForEdge(
-        row.pointer,
-        { before: sum(row.before), after: sum(row.after) + sum(row.display), frame: row.frame },
-        [widthLeast, widthMost]
-      )
-      expect(Number.isInteger(own) && own >= widthLeast && own <= widthMost).toBe(true)
-      // The dragged column's edge as the layout draws the table with that width.
-      const edgeAt = (width: number) =>
-        drawnEdges(A.appendAll(A.append(row.before, width), A.appendAll(row.after, row.display)), row.frame)[
-          row.before.length
-        ]!
-      const missBy = (width: number) => Math.abs(edgeAt(width) - row.pointer)
-      if (own > widthLeast && own < widthMost) {
-        // A width is whole, so a table spread k times draws its edge in steps of k px: the width is the whole one
-        // nearest the pointer, and within a pixel wherever the table is spread by at most twice.
-        expect(missBy(own)).toBeLessThanOrEqual(Math.min(missBy(own - 1), missBy(own + 1)) + 0.01)
-        const total = sum(row.before) + own + sum(row.after) + sum(row.display)
-        if (total * 2 >= row.frame) expect(missBy(own)).toBeLessThanOrEqual(1)
-      } else if (own === widthLeast) {
-        // Held at the least: the pointer is at or before the edge the least width draws.
-        expect(row.pointer).toBeLessThanOrEqual(edgeAt(widthLeast) + 1)
-      } else {
-        // Held at the most: the pointer is at or past the edge the most width draws.
-        expect(row.pointer).toBeGreaterThanOrEqual(edgeAt(widthMost) - 1)
-      }
-    },
+    ([row]) => dragSets(row),
     { arbitrary: { runs: 600 } }
   )
+
+  // A case the property once failed on: the solved width, 48.26, is whole at the least, and the pointer (285) is past
+  // the least's edge (283.66) by more than a pixel; 48 is still the nearest, as 49 draws at 288.88.
+  it("sets the least where the least is the nearest whole width, though the pointer is past its edge", () => {
+    dragSets({ before: [], after: [169], display: [73, 130], frame: 2482, pointer: 285 })
+  })
 })
