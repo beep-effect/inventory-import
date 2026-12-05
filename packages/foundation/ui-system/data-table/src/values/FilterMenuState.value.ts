@@ -30,6 +30,20 @@ export const RowKey = S.NonEmptyString.pipe(
  */
 export type RowKey = typeof RowKey.Type
 
+/**
+ * Companion namespace for {@link RowKey}.
+ *
+ * @category type-level
+ */
+export declare namespace RowKey {
+  /**
+   * Encoded form of {@link RowKey}.
+   *
+   * @category type-level
+   */
+  export type Encoded = string
+}
+
 const key = RowKey.annotateKey({ description: "The row's key." })
 
 /**
@@ -64,12 +78,46 @@ export const FilterMenuRow = S.TaggedUnion({
 export type FilterMenuRow = typeof FilterMenuRow.Type
 
 /**
+ * Companion namespace for {@link FilterMenuRow}.
+ *
+ * @category type-level
+ */
+export declare namespace FilterMenuRow {
+  /**
+   * A condition of the query.
+   *
+   * @category type-level
+   */
+  export type Applied = Extract<FilterMenuRow, { readonly _tag: "Applied" }>
+  /**
+   * A row still being written.
+   *
+   * @category type-level
+   */
+  export type Pending = Extract<FilterMenuRow, { readonly _tag: "Pending" }>
+  /**
+   * Encoded form of {@link FilterMenuRow}.
+   *
+   * @category type-level
+   */
+  export type Encoded =
+    | { readonly _tag: "Applied"; readonly key: RowKey.Encoded; readonly filter: ObjectFilter.Encoded }
+    | {
+        readonly _tag: "Pending"
+        readonly key: RowKey.Encoded
+        readonly property: PropertyApiName.Encoded
+        readonly operator: ConditionOperator.Encoded
+        readonly texts: ReadonlyArray<string>
+      }
+}
+
+/**
  * What one row of the menu reads as: its field, its comparison and its value as text (none, one, the two ends, or the
  * values picked). The fields of a `Pending` row, less its key.
  *
  * @category models
  */
-export type RowDraft = Omit<typeof FilterMenuRow.cases.Pending.Type, "_tag" | "key">
+export type RowDraft = Omit<FilterMenuRow.Pending, "_tag" | "key">
 
 /**
  * What the filter menu shows and writes: its rows, the join between them and how many rows it has made (the next
@@ -97,8 +145,8 @@ export declare namespace FilterMenuState {
    * @category type-level
    */
   export interface Encoded {
-    readonly rows: ReadonlyArray<typeof FilterMenuRow.Encoded>
-    readonly join: Join
+    readonly rows: ReadonlyArray<FilterMenuRow.Encoded>
+    readonly join: Join.Encoded
     readonly made: number
   }
 }

@@ -35,5 +35,5 @@ export declare namespace Level {
    *
    * @category type-level
    */
-  export type Encoded = typeof Level.Encoded
+  export type Encoded = "Property" | "ValueType" | "DataType"
 }

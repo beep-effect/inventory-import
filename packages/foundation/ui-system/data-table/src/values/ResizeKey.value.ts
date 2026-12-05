@@ -25,3 +25,17 @@ export const ResizeKey = LiteralKit(["Narrow", "Widen", "Reset", "Enter", "Leave
  * @category models
  */
 export type ResizeKey = typeof ResizeKey.Type
+
+/**
+ * Companion namespace for {@link ResizeKey}.
+ *
+ * @category type-level
+ */
+export declare namespace ResizeKey {
+  /**
+   * Encoded form of {@link ResizeKey}.
+   *
+   * @category type-level
+   */
+  export type Encoded = "Narrow" | "Widen" | "Reset" | "Enter" | "Leave"
+}

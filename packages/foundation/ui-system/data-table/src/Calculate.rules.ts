@@ -87,7 +87,7 @@ export const coverageOf: {
  */
 export const likeWithLike = (
   cells: ReadonlyArray<TotalCell>
-): Result.Result<O.Option<string>, typeof TotalValue.cases.MixedUnits.Type> => {
+): Result.Result<O.Option<string>, Extract<TotalValue, { readonly _tag: "MixedUnits" }>> => {
   const units = A.dedupe(A.getSomes(A.map(cells, (cell) => cell.unit)))
   const withoutUnit = A.some(cells, (cell) => O.isNone(cell.unit))
   return units.length + (withoutUnit && A.isReadonlyArrayNonEmpty(units) ? 1 : 0) > 1

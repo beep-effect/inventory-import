@@ -24,8 +24,17 @@ import { pageLines, revealDelta, settle } from "./GridMove.rules.ts"
 import { gridMarks } from "./GridRegion.data.ts"
 import { getIsEditableTarget } from "./MenuKeys.rules.ts"
 import { EditAccess, EditIntent } from "./values/EditorKey.value.ts"
-import type { GridCell, GridFocus, GridLine, GridOutline } from "./values/GridState.value.ts"
-import { GridAt, GridIntent, GridState, GridLine as Line } from "./values/GridState.value.ts"
+import type { GridLine } from "./values/GridState.value.ts"
+import {
+  GridAt,
+  GridBox,
+  GridCell,
+  GridFocus,
+  GridIntent,
+  GridOutline,
+  GridState,
+  GridLine as Line
+} from "./values/GridState.value.ts"
 import type { BodyLineKind } from "./values/RowWindow.value.ts"
 
 const handleSelector = "[data-slot=column-resize-handle]"
@@ -123,7 +132,7 @@ export const readOutline: {
     O.getOrElse(() => estimatedLine)
   )
   return A.isReadonlyArrayNonEmpty(lines) && A.isReadonlyArrayNonEmpty(columns)
-    ? O.some({ lines, columns, page: pageLines(room, line) })
+    ? O.some(GridOutline.make({ lines, columns, page: pageLines(room, line) }))
     : O.none()
 })
 
@@ -153,10 +162,10 @@ const cellAt = (
     O.flatMap(O.fromNullishOr(element.closest(lineSelector)), (row) =>
       region.contains(row)
         ? O.some({
-            cell: {
+            cell: GridCell.make({
               line: row.getAttribute(gridMarks.line) ?? "",
               column: element.getAttribute(gridMarks.column) ?? ""
-            },
+            }),
             element,
             group: row.getAttribute(gridMarks.kind) === "Group"
           })
@@ -190,15 +199,15 @@ const reveal = (region: HTMLElement, target: HTMLElement): void =>
       const end = px(region.style.scrollPaddingInlineEnd)
       const top = box.top + region.clientTop
       const left = box.left + region.clientLeft
-      const port = {
+      const port = GridBox.make({
         top: top + heightOf(region.querySelector("thead")),
         bottom: top + region.clientHeight - heightOf(region.querySelector("tfoot")),
         left: left + (rtl ? end : start),
         right: left + region.clientWidth - (rtl ? start : end)
-      }
+      })
       const drawn = cell.getBoundingClientRect()
       const delta = revealDelta({
-        cell: { top: drawn.top, bottom: drawn.bottom, left: drawn.left, right: drawn.right },
+        cell: GridBox.make({ top: drawn.top, bottom: drawn.bottom, left: drawn.left, right: drawn.right }),
         port,
         held: { x: cell.style.position === "sticky", y: cell.closest("thead,tfoot") !== null }
       })
@@ -370,7 +379,7 @@ export const gridRegion: {
           const handle = target.matches(handleSelector)
           const control = target.hasAttribute(gridMarks.target)
           if (!handle && !control && target !== at.element) return
-          const focus = settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 }))
+          const focus = settle(outline, O.some(GridFocus.make({ cell: cellOf(at), line: 0, column: 0 })))
           const access = O.match(edit, { onNone: () => viewer, onSome: (found) => found.access })
           EditIntent.match(editIntent(outline, GridAt.make({ focus, control, handle }), key, access), {
             Grid: ({ intent }) =>
@@ -380,17 +389,17 @@ export const gridRegion: {
                 Focus: ({ cell }) => {
                   event.preventDefault()
                   // The stop first, so focus on a group's button keeps the column the key came from.
-                  const next = settle(outline, O.some({ cell, line: 0, column: 0 }))
+                  const next = settle(outline, O.some(GridFocus.make({ cell, line: 0, column: 0 })))
                   update((now) => GridState.make({ ...now, stop: O.some(next) }))
                   focusDrawn(region, cell)
                 },
                 Open: ({ line }) => {
                   event.preventDefault()
-                  O.map(targetOf(region, { line, column: at.cell.column }), (button) => button.click())
+                  O.map(targetOf(region, GridCell.make({ line, column: at.cell.column })), (button) => button.click())
                 },
                 Close: ({ line }) => {
                   event.preventDefault()
-                  O.map(targetOf(region, { line, column: at.cell.column }), (button) => button.click())
+                  O.map(targetOf(region, GridCell.make({ line, column: at.cell.column })), (button) => button.click())
                 }
               }),
             Edit: (intent) => {
@@ -416,7 +425,7 @@ export const gridRegion: {
       O.map(
         O.all({ at: cellAt(region, target), outline: readOutline(region, body), found: edit }),
         ({ at, outline, found }) => {
-          const focus = settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 }))
+          const focus = settle(outline, O.some(GridFocus.make({ cell: cellOf(at), line: 0, column: 0 })))
           const control = target.closest(targetSelector) !== null
           const handle = target.closest(handleSelector) !== null
           const intent = doubleClickIntent(outline, GridAt.make({ focus, control, handle }), found.access)
@@ -431,7 +440,7 @@ export const gridRegion: {
       focused.pipe(
         O.flatMap((at) =>
           O.map(readOutline(region, O.none()), (outline) =>
-            settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 }))
+            settle(outline, O.some(GridFocus.make({ cell: cellOf(at), line: 0, column: 0 })))
           )
         ),
         O.match({

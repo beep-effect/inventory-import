@@ -52,15 +52,16 @@ const kit = Kit.withCells(catalogKit, cells)
 
 // A row with a plain text, a stock code, a list of groups holding a value type with its own entry, and a time with
 // who set it.
-const Line = S.Struct({
-  code: S.String,
-  sku: Sku,
-  groups: S.Array(S.Struct({ cost: Cents })),
-  at: S.DateTimeUtc,
-  by: S.String,
-  count: S.Int
-})
-type Line = typeof Line.Type
+class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
+  S.Struct({
+    code: S.String,
+    sku: Sku,
+    groups: S.Array(S.Struct({ cost: Cents })),
+    at: S.DateTimeUtc,
+    by: S.String,
+    count: S.Int
+  })
+) {}
 
 const metadata = Result.getOrThrow(
   Metadata.fromSchema(Line, kit.valueTypes, { primaryKey: "code", titleProperty: "code" })
@@ -68,14 +69,14 @@ const metadata = Result.getOrThrow(
 
 const named = (name: string): CellEntry => kit.cells.pipe(HashMap.get(CellName.make(name)), O.getOrThrow)
 
-const line: Line = {
+const line = Line.make({
   code: "not a sku",
   sku: Sku.make("ABC-1234"),
   groups: [{ cost: Cents.make(250) }],
   at: DateTime.makeUnsafe("2024-06-19T10:00:00.000Z"),
   by: "Sample import",
   count: 3
-}
+})
 
 describe("Kit.withCells", () => {
   it("registers each cell under its name, classified against the kit's value types, with no problems", () => {

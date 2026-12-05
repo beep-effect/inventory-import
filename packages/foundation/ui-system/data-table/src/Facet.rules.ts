@@ -122,7 +122,7 @@ export interface Held<Row> {
 const keptWithin = (filter: ObjectFilter, within: ObjectFilter | undefined): ObjectFilter =>
   within === undefined ? filter : FilterBehavior.every([filter, within])
 
-type ValuesRequest = typeof FacetRequest.cases.Values.Type
+type ValuesRequest = Extract<FacetRequest, { readonly _tag: "Values" }>
 
 // How many held rows a filter keeps, with the query's search.
 const counter = <Row>({ rows, metadata, options, within }: Held<Row>, query: TableQuery) => {

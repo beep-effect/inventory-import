@@ -25,8 +25,7 @@ import type { EditorKind } from "@inventory/data-table/values/EditorKind.value"
 import { EditAccess, EditIntent, EditKey, EditorKey } from "@inventory/data-table/values/EditorKey.value"
 import type { KeyPress } from "@inventory/data-table/EditKeys.rules"
 import { doubleClickIntent, editIntent, editKeyOf, editorKeyOf, tabTarget } from "@inventory/data-table/EditKeys.rules"
-import type { GridOutline } from "@inventory/data-table/values/GridState.value"
-import { GridAt, GridFocus, GridIntent, GridKey, GridLine } from "@inventory/data-table/values/GridState.value"
+import { GridAt, GridFocus, GridIntent, GridKey, GridLine, GridOutline } from "@inventory/data-table/values/GridState.value"
 import { gridIntent, itemLine, rowKeyOfLine, settle } from "@inventory/data-table/GridMove.rules"
 import { headingLine, totalsLine } from "@inventory/data-table/GridMove.data"
 import { isEditableElement } from "@inventory/data-table/MenuKeys.rules"
@@ -42,7 +41,7 @@ const press = (key: string, mods: Partial<Record<"ctrlKey" | "metaKey" | "altKey
 
 const columns = ["name", "uom", "unitCost", "quantityOnHand", "firstReceivedOn", "sku"] as const
 const edits = ["name", "uom", "unitCost", "quantityOnHand", "firstReceivedOn"]
-const outline: GridOutline = {
+const outline = GridOutline.make({
   lines: [
     GridLine.cases.Heading.make({}),
     GridLine.cases.Item.make({ key: itemLine("a") }),
@@ -51,7 +50,7 @@ const outline: GridOutline = {
   ],
   columns: [...columns],
   page: 2
-}
+})
 const editor = EditAccess.cases.Editor.make({ edits })
 const viewer = EditAccess.cases.Viewer.make({})
 

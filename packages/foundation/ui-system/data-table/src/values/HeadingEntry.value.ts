@@ -35,3 +35,17 @@ export const HeadingEntry = LiteralKit([
  * @category models
  */
 export type HeadingEntry = typeof HeadingEntry.Type
+
+/**
+ * Companion namespace for {@link HeadingEntry}.
+ *
+ * @category type-level
+ */
+export declare namespace HeadingEntry {
+  /**
+   * Encoded form of {@link HeadingEntry}.
+   *
+   * @category type-level
+   */
+  export type Encoded = "Sort" | "Hide" | "Format" | "GroupBy" | "MoveLeft" | "MoveRight" | "Pin" | "Unpin"
+}

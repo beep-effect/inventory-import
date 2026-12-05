@@ -54,7 +54,7 @@ export declare namespace EditKey {
      */
     export interface Encoded {
       readonly _tag: "Grid"
-      readonly key: GridKey
+      readonly key: GridKey.Encoded
     }
   }
   /**
@@ -193,7 +193,8 @@ export declare namespace EditAccess {
  */
 export const EditIntent = S.TaggedUnion({
   Grid: { intent: GridIntent.pipe(S.annotateKey({ description: "What the grid does with the key." })) },
-  Edit: { cell: GridCell.pipe(S.annotateKey({ description: "The cell whose editor opens." })) },
+  // The cell whose editor opens.
+  Edit: { cell: GridCell },
   Undo: {},
   Explain: { column: S.String.pipe(S.annotateKey({ description: "The column that does not edit." })) }
 }).pipe($I.annotate("EditIntent", { description: "What a key does with editing in play." }))
@@ -230,7 +231,7 @@ export declare namespace EditIntent {
      */
     export interface Encoded {
       readonly _tag: "Grid"
-      readonly intent: GridIntent
+      readonly intent: GridIntent.Encoded
     }
   }
   /**
@@ -252,7 +253,7 @@ export declare namespace EditIntent {
      */
     export interface Encoded {
       readonly _tag: "Edit"
-      readonly cell: GridCell
+      readonly cell: GridCell.Encoded
     }
   }
   /**

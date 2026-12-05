@@ -29,8 +29,6 @@ export interface CellReadingProps<A, Fields> extends CellProps<A> {
   readonly fields: Fields
 }
 
-const noFields = S.Struct({}).ast
-
 /**
  * A cell registered under a name. Made only by {@link NamedCell.of} and {@link NamedCell.reading}, so its value's type
  * is checked against its cell where it is written, and afterwards held behind its schema's guard: the kit keeps many
@@ -89,7 +87,8 @@ export class NamedCell<A> {
     return new NamedCell(
       schema,
       isValue,
-      noFields,
+      // No other fields: the cell reads its value alone.
+      S.Struct({}).ast,
       (value, property) => (isValue(value) ? O.some(React.createElement(cell, { value, property })) : O.none()),
       O.fromUndefinedOr(words)
     )

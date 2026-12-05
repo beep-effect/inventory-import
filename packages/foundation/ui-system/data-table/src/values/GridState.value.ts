@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -41,21 +42,51 @@ export const GridLine = S.TaggedUnion({
 export type GridLine = typeof GridLine.Type
 
 /**
+ * Companion namespace for {@link GridLine}.
+ *
+ * @category type-level
+ */
+export declare namespace GridLine {
+  /**
+   * Encoded form of {@link GridLine}.
+   *
+   * @category type-level
+   */
+  export type Encoded =
+    | { readonly _tag: "Heading" }
+    | { readonly _tag: "Group"; readonly key: string; readonly open: boolean }
+    | { readonly _tag: "Item"; readonly key: string }
+    | { readonly _tag: "Totals" }
+}
+
+/**
  * One cell of the grid, named by its line's key and its column's id.
  *
  * @category models
  */
-export const GridCell = S.Struct({
-  line: S.String.annotateKey({ description: "The line's key: `heading`, `totals`, `item:<key>` or `group:<path>`." }),
-  column: S.String.annotateKey({ description: "The column's id." })
-}).pipe($I.annotate("GridCell", { description: "One cell of the grid, by its line and its column." }))
+export class GridCell extends S.Opaque<GridCell, { readonly brand: unique symbol }>()(
+  S.Struct({
+    line: S.String.annotateKey({ description: "The line's key: `heading`, `totals`, `item:<key>` or `group:<path>`." }),
+    column: S.String.annotateKey({ description: "The column's id." })
+  }).pipe($I.annotate("GridCell", { description: "One cell of the grid, by its line and its column." }))
+) {}
 
 /**
- * Runtime type of {@link GridCell}.
+ * Companion namespace for {@link GridCell}.
  *
- * @category models
+ * @category type-level
  */
-export type GridCell = typeof GridCell.Type
+export declare namespace GridCell {
+  /**
+   * Encoded form of {@link GridCell}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly line: string
+    readonly column: string
+  }
+}
 
 const Place = S.Int.check(S.isGreaterThanOrEqualTo(0))
 
@@ -65,18 +96,33 @@ const Place = S.Int.check(S.isGreaterThanOrEqualTo(0))
  *
  * @category models
  */
-export const GridFocus = S.Struct({
-  cell: GridCell,
-  line: Place.annotateKey({ description: "The line's place among the grid's lines when the cell took the stop." }),
-  column: Place.annotateKey({ description: "The column's place among the shown columns when the cell took the stop." })
-}).pipe($I.annotate("GridFocus", { description: "The cell that holds the grid's tab stop, and where it stood." }))
+export class GridFocus extends S.Opaque<GridFocus, { readonly brand: unique symbol }>()(
+  S.Struct({
+    cell: GridCell,
+    line: Place.annotateKey({ description: "The line's place among the grid's lines when the cell took the stop." }),
+    column: Place.annotateKey({
+      description: "The column's place among the shown columns when the cell took the stop."
+    })
+  }).pipe($I.annotate("GridFocus", { description: "The cell that holds the grid's tab stop, and where it stood." }))
+) {}
 
 /**
- * Runtime type of {@link GridFocus}.
+ * Companion namespace for {@link GridFocus}.
  *
- * @category models
+ * @category type-level
  */
-export type GridFocus = typeof GridFocus.Type
+export declare namespace GridFocus {
+  /**
+   * Encoded form of {@link GridFocus}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly cell: GridCell.Encoded
+    readonly line: number
+    readonly column: number
+  }
+}
 
 /**
  * The grid as the keys move over it: its lines in order, its shown columns in order, and how many lines a screen
@@ -84,18 +130,31 @@ export type GridFocus = typeof GridFocus.Type
  *
  * @category models
  */
-export const GridOutline = S.Struct({
-  lines: S.NonEmptyArray(GridLine),
-  columns: S.NonEmptyArray(S.String),
-  page: S.Int.check(S.isGreaterThanOrEqualTo(1)).annotateKey({ description: "The lines one screen holds." })
-}).pipe($I.annotate("GridOutline", { description: "The grid's lines and columns in order, and a screen's lines." }))
+export class GridOutline extends S.Opaque<GridOutline, { readonly brand: unique symbol }>()(
+  S.Struct({
+    lines: S.NonEmptyArray(GridLine),
+    columns: S.NonEmptyArray(S.String),
+    page: S.Int.check(S.isGreaterThanOrEqualTo(1)).annotateKey({ description: "The lines one screen holds." })
+  }).pipe($I.annotate("GridOutline", { description: "The grid's lines and columns in order, and a screen's lines." }))
+) {}
 
 /**
- * Runtime type of {@link GridOutline}.
+ * Companion namespace for {@link GridOutline}.
  *
- * @category models
+ * @category type-level
  */
-export type GridOutline = typeof GridOutline.Type
+export declare namespace GridOutline {
+  /**
+   * Encoded form of {@link GridOutline}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly lines: readonly [GridLine.Encoded, ...ReadonlyArray<GridLine.Encoded>]
+    readonly columns: readonly [string, ...ReadonlyArray<string>]
+    readonly page: number
+  }
+}
 
 /**
  * A key the grid reads: the arrows, Home and End, Ctrl+Home and Ctrl+End (`GridHome`, `GridEnd`), Page Up and Page
@@ -127,23 +186,63 @@ export const GridKey = LiteralKit([
 export type GridKey = typeof GridKey.Type
 
 /**
+ * Companion namespace for {@link GridKey}.
+ *
+ * @category type-level
+ */
+export declare namespace GridKey {
+  /**
+   * Encoded form of {@link GridKey}.
+   *
+   * @category type-level
+   */
+  export type Encoded =
+    | "Up"
+    | "Down"
+    | "Left"
+    | "Right"
+    | "Home"
+    | "End"
+    | "GridHome"
+    | "GridEnd"
+    | "PageUp"
+    | "PageDown"
+    | "Enter"
+    | "Space"
+    | "Escape"
+}
+
+/**
  * Where a key was pressed: the cell holding focus, whether focus is on a control of that cell (a heading's or a
  * total's menu, a group's button) and whether it is on a heading's resize handle.
  *
  * @category models
  */
-export const GridAt = S.Struct({
-  focus: GridFocus,
-  control: S.Boolean.annotateKey({ description: "Focus is on the cell's control, which acts on Enter and Space." }),
-  handle: S.Boolean.annotateKey({ description: "Focus is on the heading's resize handle, whose own keys size it." })
-}).pipe($I.annotate("GridAt", { description: "Where in the grid a key was pressed." }))
+export class GridAt extends S.Opaque<GridAt, { readonly brand: unique symbol }>()(
+  S.Struct({
+    focus: GridFocus,
+    control: S.Boolean.annotateKey({ description: "Focus is on the cell's control, which acts on Enter and Space." }),
+    handle: S.Boolean.annotateKey({ description: "Focus is on the heading's resize handle, whose own keys size it." })
+  }).pipe($I.annotate("GridAt", { description: "Where in the grid a key was pressed." }))
+) {}
 
 /**
- * Runtime type of {@link GridAt}.
+ * Companion namespace for {@link GridAt}.
  *
- * @category models
+ * @category type-level
  */
-export type GridAt = typeof GridAt.Type
+export declare namespace GridAt {
+  /**
+   * Encoded form of {@link GridAt}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly focus: GridFocus.Encoded
+    readonly control: boolean
+    readonly handle: boolean
+  }
+}
 
 /**
  * What a key does in the grid.
@@ -173,24 +272,57 @@ export const GridIntent = S.TaggedUnion({
 export type GridIntent = typeof GridIntent.Type
 
 /**
+ * Companion namespace for {@link GridIntent}.
+ *
+ * @category type-level
+ */
+export declare namespace GridIntent {
+  /**
+   * Encoded form of {@link GridIntent}.
+   *
+   * @category type-level
+   */
+  export type Encoded =
+    | { readonly _tag: "Focus"; readonly cell: GridCell.Encoded }
+    | { readonly _tag: "Open"; readonly line: string }
+    | { readonly _tag: "Close"; readonly line: string }
+    | { readonly _tag: "Stay" }
+    | { readonly _tag: "Pass" }
+}
+
+/**
  * A box on screen, in pixels from the window's top left: a cell, or the part of the scrolling region that shows rows
  * (inside its border, under the held heading, above the held totals, between the held columns).
  *
  * @category models
  */
-export const GridBox = S.Struct({
-  top: S.Finite,
-  bottom: S.Finite,
-  left: S.Finite,
-  right: S.Finite
-}).pipe($I.annotate("GridBox", { description: "A box on screen, in pixels from the window's top left." }))
+export class GridBox extends S.Opaque<GridBox, { readonly brand: unique symbol }>()(
+  S.Struct({
+    top: S.Finite,
+    bottom: S.Finite,
+    left: S.Finite,
+    right: S.Finite
+  }).pipe($I.annotate("GridBox", { description: "A box on screen, in pixels from the window's top left." }))
+) {}
 
 /**
- * Runtime type of {@link GridBox}.
+ * Companion namespace for {@link GridBox}.
  *
- * @category models
+ * @category type-level
  */
-export type GridBox = typeof GridBox.Type
+export declare namespace GridBox {
+  /**
+   * Encoded form of {@link GridBox}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly top: number
+    readonly bottom: number
+    readonly left: number
+    readonly right: number
+  }
+}
 
 /**
  * One table's grid as a person holds it: the cell with the tab stop (none before the table first drew), whether
@@ -199,23 +331,38 @@ export type GridBox = typeof GridBox.Type
  *
  * @category models
  */
-export const GridState = S.Struct({
-  stop: S.Option(GridFocus),
-  holding: S.Boolean.annotateKey({ description: "Focus is in the grid, or in a menu opened from one of its cells." }),
-  pending: S.Option(
-    S.Struct({
-      cell: GridCell,
-      until: S.Finite.annotateKey({ description: "The time (ms, the page's clock) after which it is given up." })
+export class GridState extends S.Opaque<GridState, { readonly brand: unique symbol }>()(
+  S.Struct({
+    stop: S.Option(GridFocus),
+    holding: S.Boolean.annotateKey({ description: "Focus is in the grid, or in a menu opened from one of its cells." }),
+    pending: S.Option(
+      S.Struct({
+        cell: GridCell,
+        until: S.Finite.annotateKey({ description: "The time (ms, the page's clock) after which it is given up." })
+      })
+    ).annotateKey({
+      description:
+        "A cell a key moved focus to that was not drawn yet (a long body draws its line on the next draw): focused once it is drawn."
     })
-  ).annotateKey({
-    description:
-      "A cell a key moved focus to that was not drawn yet (a long body draws its line on the next draw): focused once it is drawn."
-  })
-}).pipe($I.annotate("GridState", { description: "Which cell holds the grid's tab stop, and whether focus is in it." }))
+  }).pipe(
+    $I.annotate("GridState", { description: "Which cell holds the grid's tab stop, and whether focus is in it." })
+  )
+) {}
 
 /**
- * Runtime type of {@link GridState}.
+ * Companion namespace for {@link GridState}.
  *
- * @category models
+ * @category type-level
  */
-export type GridState = typeof GridState.Type
+export declare namespace GridState {
+  /**
+   * Encoded form of {@link GridState}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly stop: O.Option<GridFocus.Encoded>
+    readonly holding: boolean
+    readonly pending: O.Option<{ readonly cell: GridCell.Encoded; readonly until: number }>
+  }
+}

@@ -43,33 +43,48 @@ describe("the grid's moves as schemas", () => {
 })
 
 // A table as the keys see it: its body lines (a group's row, open or closed, or an item's row), its columns, a page.
-const Shape = S.Struct({
-  body: S.Array(S.Struct({ group: S.Boolean, open: S.Boolean })).check(S.isMaxLength(12)),
-  columns: S.Int.check(S.isBetween({ minimum: 1, maximum: 6 })),
-  page: S.Int.check(S.isBetween({ minimum: 1, maximum: 20 })),
-  line: S.Int.check(S.isBetween({ minimum: 0, maximum: 40 })),
-  column: S.Int.check(S.isBetween({ minimum: 0, maximum: 10 })),
-  key: GridKey,
-  control: S.Boolean,
-  handle: S.Boolean
-})
-type Shape = typeof Shape.Type
+class Shape extends S.Opaque<Shape, { readonly brand: unique symbol }>()(
+  S.Struct({
+    body: S.Array(S.Struct({ group: S.Boolean, open: S.Boolean })).check(S.isMaxLength(12)),
+    columns: S.Int.check(S.isBetween({ minimum: 1, maximum: 6 })),
+    page: S.Int.check(S.isBetween({ minimum: 1, maximum: 20 })),
+    line: S.Int.check(S.isBetween({ minimum: 0, maximum: 40 })),
+    column: S.Int.check(S.isBetween({ minimum: 0, maximum: 10 })),
+    key: GridKey,
+    control: S.Boolean,
+    handle: S.Boolean
+  })
+) {}
 
-const outlineOf = (shape: Shape): GridOutline => ({
-  lines: [
-    GridLine.cases.Heading.make({}),
-    ...A.map(shape.body, (line, index) =>
-      line.group
-        ? GridLine.cases.Group.make({ key: groupLine([String(index)]), open: line.open })
-        : GridLine.cases.Item.make({ key: itemLine(String(index)) })
-    ),
-    GridLine.cases.Totals.make({})
-  ],
-  columns: A.map(A.range(0, shape.columns - 1), (index) => `c${index}`),
-  page: shape.page
-})
+declare namespace Shape {
+  interface Encoded {
+    readonly body: ReadonlyArray<{ readonly group: boolean; readonly open: boolean }>
+    readonly columns: number
+    readonly page: number
+    readonly line: number
+    readonly column: number
+    readonly key: GridKey.Encoded
+    readonly control: boolean
+    readonly handle: boolean
+  }
+}
 
-const atOf = (outline: GridOutline, shape: Shape): GridAt => {
+const outlineOf = (shape: Shape.Encoded): GridOutline =>
+  GridOutline.make({
+    lines: [
+      GridLine.cases.Heading.make({}),
+      ...A.map(shape.body, (line, index) =>
+        line.group
+          ? GridLine.cases.Group.make({ key: groupLine([String(index)]), open: line.open })
+          : GridLine.cases.Item.make({ key: itemLine(String(index)) })
+      ),
+      GridLine.cases.Totals.make({})
+    ],
+    columns: A.map(A.range(0, shape.columns - 1), (index) => `c${index}`),
+    page: shape.page
+  })
+
+const atOf = (outline: GridOutline, shape: Shape.Encoded): GridAt => {
   const line = shape.line % outline.lines.length
   const column = shape.column % outline.columns.length
   return GridAt.make({
@@ -174,28 +189,30 @@ describe("a key press over any grid", () => {
   )
 })
 
-const Span = S.Struct({
-  start: S.Int.check(S.isBetween({ minimum: -2000, maximum: 4000 })),
-  length: S.Int.check(S.isBetween({ minimum: 1, maximum: 400 }))
-})
+class Span extends S.Opaque<Span, { readonly brand: unique symbol }>()(
+  S.Struct({
+    start: S.Int.check(S.isBetween({ minimum: -2000, maximum: 4000 })),
+    length: S.Int.check(S.isBetween({ minimum: 1, maximum: 400 }))
+  })
+) {}
 
 describe("a cell scrolled into view", () => {
   it.prop(
     "lies inside the room that shows rows when it fits, moves nothing when it shows, and never moves a held axis",
     [Span, Span, Span, Span, S.Boolean, S.Boolean],
     ([cellX, cellY, portX, portY, heldX, heldY]) => {
-      const cell = {
+      const cell = GridBox.make({
         left: cellX.start,
         right: cellX.start + cellX.length,
         top: cellY.start,
         bottom: cellY.start + cellY.length
-      }
-      const port = {
+      })
+      const port = GridBox.make({
         left: portX.start,
         right: portX.start + portX.length + 400,
         top: portY.start,
         bottom: portY.start + portY.length + 400
-      }
+      })
       const delta = revealDelta({ cell, port, held: { x: heldX, y: heldY } })
       const moved = {
         left: cell.left - delta.x,

@@ -26,13 +26,15 @@ describe("the window as schemas", () => {
   })
 })
 
-const Body = S.Struct({
-  heights: S.Array(S.Int.check(S.isBetween({ minimum: 1, maximum: 80 }))).check(S.isMaxLength(120)),
-  offset: S.Int.check(S.isBetween({ minimum: -200, maximum: 10_000 })),
-  viewport: S.Int.check(S.isBetween({ minimum: 0, maximum: 1_500 })),
-  overscan: S.Int.check(S.isBetween({ minimum: 0, maximum: 6 })),
-  keep: S.Option(S.Int.check(S.isBetween({ minimum: 0, maximum: 130 })))
-})
+class Body extends S.Opaque<Body, { readonly brand: unique symbol }>()(
+  S.Struct({
+    heights: S.Array(S.Int.check(S.isBetween({ minimum: 1, maximum: 80 }))).check(S.isMaxLength(120)),
+    offset: S.Int.check(S.isBetween({ minimum: -200, maximum: 10_000 })),
+    viewport: S.Int.check(S.isBetween({ minimum: 0, maximum: 1_500 })),
+    overscan: S.Int.check(S.isBetween({ minimum: 0, maximum: 6 })),
+    keep: S.Option(S.Int.check(S.isBetween({ minimum: 0, maximum: 130 })))
+  })
+) {}
 
 describe("a window over any body", () => {
   it.prop(

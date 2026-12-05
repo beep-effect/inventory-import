@@ -36,6 +36,20 @@ export const Sku = S.String.check(S.isPattern(/^[A-Z]{3}-[0-9]{4}$/)).pipe(
 export type Sku = typeof Sku.Type
 
 /**
+ * Companion namespace for {@link Sku}.
+ *
+ * @category fixtures
+ */
+export declare namespace Sku {
+  /**
+   * Encoded form of {@link Sku}.
+   *
+   * @category fixtures
+   */
+  export type Encoded = string
+}
+
+/**
  * Money as whole cents, owned by its package: a named value type on `Integer`.
  *
  * @category fixtures
@@ -51,6 +65,20 @@ export const Cents = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
  * @category fixtures
  */
 export type Cents = typeof Cents.Type
+
+/**
+ * Companion namespace for {@link Cents}.
+ *
+ * @category fixtures
+ */
+export declare namespace Cents {
+  /**
+   * Encoded form of {@link Cents}.
+   *
+   * @category fixtures
+   */
+  export type Encoded = number
+}
 
 const Category = LiteralKit(["RawMaterials", "Components", "FinishedGoods", "Packaging", "Supplies"]).pipe(
   $I.annotate("Category", { description: "What kind of item it is" })
@@ -92,6 +120,34 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
     stocking: S.Union([Active, Retired]).pipe(S.annotateKey({ description: "Whether it is stocked" }))
   }).pipe($I.annotate("ItemRow", { description: "An item as a list shows it" }))
 ) {}
+
+/**
+ * Companion namespace for {@link ItemRow}.
+ *
+ * @category fixtures
+ */
+export declare namespace ItemRow {
+  /**
+   * Encoded form of {@link ItemRow}.
+   *
+   * @category fixtures
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly sku: Sku.Encoded
+    readonly name: string
+    readonly category: "RawMaterials" | "Components" | "FinishedGoods" | "Packaging" | "Supplies"
+    readonly uom: "EA" | "BX" | "KG" | "M" | "L"
+    readonly quantityOnHand: number
+    readonly unitCost: Cents.Encoded
+    readonly updatedAt: string
+    readonly reorderPoint?: number
+    readonly firstReceivedOn?: string
+    readonly stocking:
+      | { readonly _tag: "Active"; readonly since: string }
+      | { readonly _tag: "Retired"; readonly reason: string }
+  }
+}
 
 /**
  * A text cell.

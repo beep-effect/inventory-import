@@ -13,13 +13,20 @@ import {
   revealDelta,
   settle
 } from "@inventory/data-table/GridMove.rules"
-import type { GridKey, GridOutline } from "@inventory/data-table/values/GridState.value"
-import { GridAt, GridFocus, GridIntent, GridLine } from "@inventory/data-table/values/GridState.value"
+import type { GridKey } from "@inventory/data-table/values/GridState.value"
+import {
+  GridAt,
+  GridBox,
+  GridFocus,
+  GridIntent,
+  GridLine,
+  GridOutline
+} from "@inventory/data-table/values/GridState.value"
 
 const columns = ["name", "sku", "unitCost"] as const
 
 // The headings, two rows and the totals, as an ungrouped table draws them.
-const plain: GridOutline = {
+const plain = GridOutline.make({
   lines: [
     GridLine.cases.Heading.make({}),
     GridLine.cases.Item.make({ key: itemLine("a") }),
@@ -28,10 +35,10 @@ const plain: GridOutline = {
   ],
   columns: [...columns],
   page: 2
-}
+})
 
 // Grouped: an open group with two rows, then a closed group.
-const grouped: GridOutline = {
+const grouped = GridOutline.make({
   lines: [
     GridLine.cases.Heading.make({}),
     GridLine.cases.Group.make({ key: groupLine(["components"]), open: true }),
@@ -42,7 +49,7 @@ const grouped: GridOutline = {
   ],
   columns: [...columns],
   page: 2
-}
+})
 
 const at = (
   outline: GridOutline,
@@ -224,18 +231,34 @@ describe("a screen of lines and a cell scrolled into view", () => {
   })
 
   it("scrolls up for a cell under the held heading, down for one under the totals, and not at all for a held axis", () => {
-    const port = { top: 136, bottom: 800, left: 200, right: 1300 }
+    const port = GridBox.make({ top: 136, bottom: 800, left: 200, right: 1300 })
     expect(
-      revealDelta({ cell: { top: 110, bottom: 147, left: 300, right: 400 }, port, held: { x: false, y: false } })
+      revealDelta({
+        cell: GridBox.make({ top: 110, bottom: 147, left: 300, right: 400 }),
+        port,
+        held: { x: false, y: false }
+      })
     ).toEqual({ x: 0, y: -26 })
     expect(
-      revealDelta({ cell: { top: 790, bottom: 827, left: 300, right: 400 }, port, held: { x: false, y: false } })
+      revealDelta({
+        cell: GridBox.make({ top: 790, bottom: 827, left: 300, right: 400 }),
+        port,
+        held: { x: false, y: false }
+      })
     ).toEqual({ x: 0, y: 27 })
     expect(
-      revealDelta({ cell: { top: 300, bottom: 337, left: 150, right: 254 }, port, held: { x: false, y: false } })
+      revealDelta({
+        cell: GridBox.make({ top: 300, bottom: 337, left: 150, right: 254 }),
+        port,
+        held: { x: false, y: false }
+      })
     ).toEqual({ x: -50, y: 0 })
     expect(
-      revealDelta({ cell: { top: 110, bottom: 147, left: 0, right: 200 }, port, held: { x: true, y: true } })
+      revealDelta({
+        cell: GridBox.make({ top: 110, bottom: 147, left: 0, right: 200 }),
+        port,
+        held: { x: true, y: true }
+      })
     ).toEqual({
       x: 0,
       y: 0
