@@ -390,9 +390,9 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         }
       })
       expect(person.status).toBe(201)
-      const identity = yield* Effect.promise(() => db.select().from(schema.scimUser))
-      expect(identity).toMatchObject([{ userId: "usr_dana", provisioningDomainId: "org_prairie" }])
-      const [linked] = identity
+      const directoryUsers = yield* Effect.promise(() => db.select().from(schema.scimUser))
+      expect(directoryUsers).toMatchObject([{ userId: "usr_dana", provisioningDomainId: "org_prairie" }])
+      const [linked] = directoryUsers
       assert.isDefined(linked)
       const assignment = yield* send({
         site: newSite,
