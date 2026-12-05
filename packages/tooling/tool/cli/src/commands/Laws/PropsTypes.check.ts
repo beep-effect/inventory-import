@@ -21,7 +21,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -34,18 +33,10 @@ import { collapsedLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
-import type { Ledger } from "./internal/ledger.ts"
-import {
-  Standing,
-  ledgerAgainst,
-  ledgerFiles,
-  ledgerShard,
-  readLedger,
-  standingOf,
-  standingWords
-} from "./internal/ledger.ts"
+import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
   codeFiles,
+  heldFindings,
   ledgerFindingLines,
   ledgerLawCases,
   listedPlaces,
@@ -226,22 +217,6 @@ const answered = (input: {
       )
     : A.of(PropsTypesFinding.cases.Clean.make({ listed: input.listed }))
 
-/** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
-const againstLedger =
-  (ledger: Ledger) => (at: { readonly file: string; readonly found: ReadonlyArray<PropsTypesFinding> }) =>
-    O.match(standingOf(ledger, { file: at.file, now: A.length(at.found) }), {
-      onNone: () => at.found,
-      onSome: (standing) =>
-        O.match(standingWords(standing, propsTypesLedger), {
-          onNone: () => A.empty<PropsTypesFinding>(),
-          // A file that gained a place shows them all, so the new one is found among them.
-          onSome: (words) => {
-            const said = PropsTypesFinding.cases.Standing.make({ file: at.file, words, standing })
-            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<PropsTypesFinding>(said)
-          }
-        })
-    })
-
 /** The places in one file, each as a finding at its line, or why it was not read. */
 const placesIn = Effect.fn("PropsTypes.placesIn")(function* (
   file: string
@@ -289,16 +264,14 @@ export const propsTypes = Effect.fn("PropsTypes.propsTypes")(function* (): Effec
     )
   }
   const files = listed.success
-  const found = yield* Effect.forEach(
+  const held = yield* heldFindings({
     files,
-    (file) => Effect.map(placesIn(file), (places) => ({ file, found: places })),
-    { concurrency: 16 }
-  )
-  // A file the law could not read says only that: its places are unknown, so it is never held to the ledger, where it
-  // would read as clean and be told to take its line off, which the ledger cannot give back.
-  const held = A.flatMap(found, ({ file, found: places }) =>
-    A.some(places, PropsTypesFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
-  )
+    ledger: ledger.success,
+    path: propsTypesLedger,
+    read: placesIn,
+    isUnread: PropsTypesFinding.guards.Unread,
+    report: (at) => PropsTypesFinding.cases.Standing.make(at)
+  })
   const against = yield* ledgerAgainst({ path: propsTypesLedger, now: ledger.success, files })
   return answered({
     problems: A.appendAll(
