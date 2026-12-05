@@ -1130,10 +1130,43 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
  * @category programs
  */
 export const defaults: {
+  /**
+   * Data-last. Refusing to rewrite a workspace baseline from one file.
+   *
+   * **Example** (Refusing to rewrite a workspace baseline from one file)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { defaults } from "./Defaults.check.ts"
+   * import { inGitTree } from "../../../test/support/tree.ts"
+   *
+   * const file = "packages/items/src/value.ts"
+   * const run = defaults({ write: true, exempt: [] })([file])
+   * const findings = await Effect.runPromise(inGitTree({ [file]: "export const count = 1" }, run))
+   * findings.map((finding) => finding._tag) // => ["NoWrite"]
+   * ```
+   */
   (options: {
     readonly write: boolean
     readonly exempt: ReadonlyArray<DefaultsExemption>
   }): (self: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<DefaultsFinding>, RepoError | S.SchemaError, Repo>
+  /**
+   * Data-first. Counting a clean file in the requested scope.
+   *
+   * **Example** (Counting a clean file in the requested scope)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { defaults } from "./Defaults.check.ts"
+   * import { inGitTree } from "../../../test/support/tree.ts"
+   *
+   * const file = "packages/items/src/value.ts"
+   * const run = defaults([file], { write: false, exempt: [] })
+   * const findings = await Effect.runPromise(inGitTree({ [file]: "export const count = 1" }, run))
+   * const files = findings.flatMap((finding) => finding._tag === "Clean" ? [finding.files] : [])
+   * files // => [1]
+   * ```
+   */
   (
     self: ReadonlyArray<string>,
     options: { readonly write: boolean; readonly exempt: ReadonlyArray<DefaultsExemption> }
