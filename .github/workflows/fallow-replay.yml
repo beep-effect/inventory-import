@@ -1,4 +1,4 @@
-name: Compare CLI report clones and rendered output on both revisions
+name: Measure review table options, boundary contracts and ontology
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -7,13 +7,26 @@ permissions:
 env:
   FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  measure:
+  measured:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 85
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        source: [a439443c1f122ffd935459b12c453accde319b16, de596da099f24b3075967a0130bb87ccca6b7014]
+        include:
+          - owner: packages/review
+            name: review-options
+            source: 06790ca7aa69f1b66e0d3ba0941b7874c46297ee
+          - owner: packages/access/contract
+            name: access-contract
+            source: 96a00c8d07f6e34cf888e242d1fe7c52ee5bd376
+          - owner: packages/catalog/contract
+            name: catalog-contract
+            source: 96a00c8d07f6e34cf888e242d1fe7c52ee5bd376
+          - owner: packages/ontology
+            name: ontology
+            source: 96a00c8d07f6e34cf888e242d1fe7c52ee5bd376
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,14 +39,19 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - run: bunx fallow --version
-      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
-      - run: bunx fallow health --complexity --max-cyclomatic 7 --max-cognitive 10 --max-crap 30 --no-cache --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
+      - name: Run package tests and measure its source
+        working-directory: ${{ matrix.owner }}
+        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - name: Save all measured results for the owning package
+        env:
+          OWNER: ${{ matrix.owner }}
+        run: |
+          jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: formatting-${{ matrix.source }}
+          name: measured-${{ matrix.name }}
           path: |
-            ${{ runner.temp }}/dupes.json
-            ${{ runner.temp }}/health.json
-      - working-directory: packages/tooling/tool/cli
-        run: bun run test test/CheckHistory.test.ts test/CheckRecord.test.ts test/CheckRecord.property.test.ts test/Leftovers.test.ts
+            ${{ runner.temp }}/package-health.json
+            ${{ runner.temp }}/coverage/coverage-final.json
