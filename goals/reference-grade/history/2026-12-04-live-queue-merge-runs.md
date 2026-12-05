@@ -490,7 +490,7 @@ received both jobs for the Better Auth owner. [First-parent job](https://github.
 The CLI job on both commits reported the same two compiler failures. Ten examples in `identityChains.ts` import
 `field` from `identitySyntax.ts`, which does not export it. The orchestrator routed them to the Fallow law-clones
 owner. In `RegeneratePages.test.ts:34`, a condition reads an optional boolean. [#1289](https://github.com/beep-effect/inventory-import/pull/1289)
-sets its default to false at `bab7f6685`. Its hosted result and landing were pending at readback.
+sets its default to false at `bab7f6685` and merged at `d38bd72d`.
 [First-parent CLI job](https://github.com/beep-effect/inventory-import/actions/runs/47521358817/job/145678223648) ·
 [#1286 main CLI job](https://github.com/beep-effect/inventory-import/actions/runs/47521367314/job/145678248991)
 
@@ -508,3 +508,5 @@ The access web lint rejected `border-t` and `pt-4` on the collapsible in `Browse
 [Auth repair #1315](https://github.com/beep-effect/inventory-import/pull/1315) removes those classes at `6d8049ae8` and retains the startup log test change. Its [hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47527114193) was pending at readback.
 [First-parent package job](https://github.com/beep-effect/inventory-import/actions/runs/47521358817/job/145678223553) ·
 [#1286 main package job](https://github.com/beep-effect/inventory-import/actions/runs/47521367314/job/145678249067)
+
+On `68280b3c`, the [first main CI run for #1286](https://github.com/beep-effect/inventory-import/actions/runs/47521367314) finished with failures in the root laws, slow tests, CLI and remaining package shard. The [aggregate check](https://github.com/beep-effect/inventory-import/actions/runs/47521367314/job/145695452945) also failed. This revision cannot serve as the passing reference for the next trial.
