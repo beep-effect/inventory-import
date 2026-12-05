@@ -497,9 +497,11 @@ active stays open with its owner named.
 
 ## Current blocker
 
-The consecutive main and nightly runs and the three inside trials are still open. The independent re-rating waits
-for Alchemy domain uptake and repository acceptance to finish. The two-reviewer and staging receipts cover the
-paths they exercised. The eight open rows in step 9 still need their own settlement.
+The [main-push streak](history/2026-12-04-live-queue-merge-runs.md#twenty-consecutive-green-pushes) has passed.
+The scheduled proof streak and the item-field trial remain open. The review-rule and context-package trials
+passed at the recorded pin. The independent re-rating waits for Alchemy domain uptake and repository acceptance
+to finish. The two-reviewer and staging receipts cover the paths they exercised. The eight open rows in step 9
+still need their own settlement.
 
 ## Choices made along the way
 
