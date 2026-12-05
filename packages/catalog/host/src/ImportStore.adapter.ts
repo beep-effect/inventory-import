@@ -103,7 +103,6 @@ export const ImportStoreD1 = Layer.effect(
     const takeBackState: ImportStoreShape["takeBackState"] = takeBacks.takeBackState
     const takeBackCounts: ImportStoreShape["takeBackCounts"] = takeBacks.takeBackCounts
     const decisions: ImportStoreShape["decisions"] = staged.decisions
-    const decide: ImportStoreShape["decide"] = lists.decide
     const reopen: ImportStoreShape["reopen"] = lists.reopen
     const listOpen: ImportStoreShape["listOpen"] = lists.listOpen
     const listPast: ImportStoreShape["listPast"] = lists.listPast
@@ -215,7 +214,6 @@ export const ImportStoreD1 = Layer.effect(
       takeBackState,
       takeBackCounts,
       decisions,
-      decide,
       reopen,
       listOpen,
       listPast,

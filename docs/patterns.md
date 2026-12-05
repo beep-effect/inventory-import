@@ -408,17 +408,16 @@ step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will
 - **Each Confirm is a recorded batch.** One `importBatch` row per Confirm; each record it creates names it
   (`batchId`) and starts at `revision` 1. Records, outcomes, changes, the audit line and the import's status are one
   atomic batch, and every statement checks that the import is still open, so a second Confirm writes nothing.
-- **A save names what its decisions were made on.** `PUT /api/v1/imports/:id/decisions` takes `SaveRequest`: the
-  rows whose decision is new or taken back, and `madeOn`, for each row of `set`, the draft's revision the screen held
-  when that row was last decided (a key that names no row of `set` is not read). Each column choice records the first
-  revision that has it (`MappingChoice.at`) and each match the fields it moved (`ColumnMove`); every row is judged on
-  its own revision by `withoutStaleDecisions` (`packages/catalog/domain/src/Import/Rematch.rules.ts`), and a part of
-  its decision that rests on a column matched again since is not applied, of four kinds: an accept or an undone fix
-  of that field (`accept`, `undo`), a Replace, Keep-stored or keep-one-of-two after the SKU's column (`stored`,
-  `twin`), a Replace or Keep-stored after another column where the row now compares otherwise with its stored item
-  (`stored`). The rest of the row's decision is applied, and the answer names each part in `notApplied` by row, field
-  and kind. A confirm carries the same `madeOn` for the rows it carries, and is refused whole (`AcceptsTakenBack`,
-  409) when any part of one of them would not be applied.
+- **A confirm names what its unsent decisions were made on.** `ConfirmRequest` carries the rows the screen has not
+  sent yet and `madeOn`, for each row of `set`, the draft's revision the screen held when that row was last decided (a
+  key that names no row of `set` is not read). Each column choice records the first revision that has it
+  (`MappingChoice.at`) and each match the fields it moved (`ColumnMove`); every row is judged on its own revision by
+  `withoutStaleDecisions` (`packages/catalog/domain/src/Import/Rematch.rules.ts`), and a part of its decision that
+  rests on a column matched again since would not be applied, of four kinds: an accept or an undone fix of that field
+  (`accept`, `undo`), a Replace, Keep-stored or keep-one-of-two after the SKU's column (`stored`, `twin`), a Replace or
+  Keep-stored after another column where the row now compares otherwise with its stored item (`stored`). The confirm
+  is refused whole (`AcceptsTakenBack`, 409) when any part of one of them would not be applied. A row's decision
+  already sent is a command to the import's model, below.
 - **A row's act is refused by name when someone acted on it first.** The screen sends each press as a command that
   names what its sender saw (`DecideRow`, `UndoRowStep`, `DecideGroup`, `UndoGroup`); the import refuses one made on
   an older picture (`DecidedSince`, `PutBackSince`, `NoLongerThere`, `UndoneSince`, `MatchedSince`), and the screen
