@@ -488,6 +488,21 @@ export interface BetterAuthShape {
  */
 export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($I.id("BetterAuth")) {
   /**
+   * A Better Auth that only reads sessions with `session`: it mounts no route, so every /api/auth request answers 404,
+   * names no endpoint and has no public origin.
+   *
+   * **When to use**
+   *
+   * A Worker that reads the site's sessions without answering sign-in, and a test that stands in for sign-in.
+   */
+  static readonly sessionsOnly = (session: BetterAuthShape["session"]): BetterAuthShape => {
+    const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* (): Effect.fn.Return<Response> {
+      return yield* Effect.succeed(new Response(null, { status: 404 }))
+    })
+    return BetterAuth.of({ publicOrigin: O.none(), handle, endpoint: () => "unknown", session })
+  }
+
+  /**
    * Better Auth from the settings and the host's options. In production a missing or short secret fails with
    * `BetterAuthConfigError`; in development a random one is made and a warning logged. A setup Better Auth cannot
    * start (its database adapter or a plugin throws) fails with `BetterAuthError`, operation `Start`.
