@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [28642bbd6e9814324a4f6775cad1377e97b50bc7]
+        source: [8bbd86a765f8d7eade215ec4a87b361fa96a6c6b]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,7 +29,7 @@ jobs:
       - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
       - working-directory: packages/review
-        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Region/ReviewRegion.component.tsx --coverage.include=src/Region/ReviewToolbar.component.tsx --coverage.reportsDirectory="$RUNNER_TEMP/review"
+        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Region/ReviewRegion.component.tsx --coverage.include=src/Region/ReviewToolbar.component.tsx --coverage.include=src/Region/ReviewFilters.component.tsx --coverage.reportsDirectory="$RUNNER_TEMP/review"
       - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/review" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
