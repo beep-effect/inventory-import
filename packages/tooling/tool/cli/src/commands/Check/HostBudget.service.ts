@@ -362,8 +362,11 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
       Effect.gen(function* () {
         const real = yield* HostBudget
         const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
+        const readings: HostBudgetShape["readings"] = real.readings
+        const joined: HostBudgetShape["joined"] = real.joined
+        const others: HostBudgetShape["others"] = real.others
         const memory: HostBudgetShape["memory"] = memoryAt(input.procRoot).pipe(Effect.provideContext(services))
-        return HostBudget.of({ ...real, memory })
+        return HostBudget.of({ readings, joined, others, memory })
       })
     ).pipe(Layer.provide(HostBudget.layer))
 

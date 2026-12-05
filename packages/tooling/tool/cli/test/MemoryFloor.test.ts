@@ -115,15 +115,21 @@ describe("the memory floor", () => {
     expect(memoryFloorOf({ host: HostReadings.make({ ...twelve, memoryFloor: O.some("12.5") }), memory })).toEqual(
       MemoryFloor.cases.Environment.make({ gib: 12.5 })
     )
-    expect(memoryFloorOf({ host: HostReadings.make({ ...twelve, memoryFloor: O.some("0") }), memory })._tag).toBe("Off")
-    expect(memoryFloorOf({ host: HostReadings.make({ ...twelve, ci: true }), memory })._tag).toBe("Off")
+    expect(
+      MemoryFloor.guards.Off(
+        memoryFloorOf({ host: HostReadings.make({ ...twelve, memoryFloor: O.some("0") }), memory })
+      )
+    ).toBe(true)
+    expect(MemoryFloor.guards.Off(memoryFloorOf({ host: HostReadings.make({ ...twelve, ci: true }), memory }))).toBe(
+      true
+    )
     expect(
       memoryFloorOf({ host: HostReadings.make({ ...twelve, ci: true, memoryFloor: O.some("4") }), memory })
     ).toEqual(MemoryFloor.cases.Environment.make({ gib: 4 }))
     // A 16 GiB runner never meets the workstation's 24 GiB, so no floor holds it.
     const runner = O.some(memoryOf({ totalGib: 16, availableGib: 14, swapFreeGib: 4 }))
-    expect(memoryFloorOf({ host: twelve, memory: runner })._tag).toBe("Off")
-    expect(memoryFloorOf({ host: twelve, memory: O.none() })._tag).toBe("Off")
+    expect(MemoryFloor.guards.Off(memoryFloorOf({ host: twelve, memory: runner }))).toBe(true)
+    expect(MemoryFloor.guards.Off(memoryFloorOf({ host: twelve, memory: O.none() }))).toBe(true)
   })
 
   it("holds a run under it and lets one at or above it go", () => {

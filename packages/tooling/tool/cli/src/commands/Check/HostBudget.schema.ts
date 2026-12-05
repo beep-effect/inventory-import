@@ -21,7 +21,7 @@
  * its steps in place of exact widths, with the budget file and the push's own run named by path (`BEEP_HOST_BUDGET`,
  * `BEEP_HOST_RUN`), since its steps run with a home of their own.
  *
- * Memory bounds a run as well, and is the one thing a run waits for (the decision of 2026-12-04): while the host's
+ * Memory bounds a run as well, and is the one thing a run waits for: while the host's
  * available memory is under a floor (`memoryBudget.floor`, 24 GiB on the workstation, `BEEP_MEMORY_FLOOR_GIB` to name
  * another), a run waits before it starts and says so; once it starts, turbo starts no more tasks at once than the
  * memory above the floor carries at what one task was measured to hold (`memoryBudget.perTask`, `memoryWidths`). CPUs
@@ -126,11 +126,11 @@ export declare namespace CeilingText {
 }
 
 /**
- * A memory floor as `BEEP_MEMORY_FLOOR_GIB` gives it: GiB, a whole number or one with a fraction; `0` turns it off
+ * A memory floor as BEEP_MEMORY_FLOOR_GIB gives it: GiB, a whole number or one with a fraction
  *
  * **Details**
  *
- * `24`, `12.5` and `0` are floors; `24G`, `-1` and `24 GiB` are not, and are said and passed over.
+ * `0` turns the floor off. `24`, `12.5` and `0` are floors; `24G`, `-1` and `24 GiB` are not, and are said and passed over.
  *
  * @category models
  */
@@ -275,7 +275,7 @@ export declare namespace MemoryBudget {
  *
  * **Details**
  *
- * The floor is the 24 GiB the decision of 2026-12-04 proposed for the workstation. The figure a task holds is the
+ * The floor is the 24 GiB proposed for the workstation when runs were let wait for memory. The figure a task holds is the
  * worst of the records taken so far, one `check:changed` holding 9.1 GiB private at three turbo tasks; the
  * baseline's numbers replace it here, and nowhere else.
  *
@@ -1080,7 +1080,7 @@ export const memoryFloorOf = (input: {
   if (O.isNone(input.memory))
     return MemoryFloor.cases.Off.make({ reason: "the host's memory could not be read from /proc/meminfo" })
   const memory = input.memory.value
-  const named = O.flatMap(input.host.memoryFloor, S.decodeOption(S.NumberFromString))
+  const named = O.flatMap(input.host.memoryFloor, S.decodeOption(S.FiniteFromString))
   const floor = O.match(named, {
     onSome: (gib) =>
       gib === 0
@@ -1109,8 +1109,10 @@ export const memoryFloorOf = (input: {
  *
  * @category predicates
  */
-export const memoryShort = (input: { readonly memory: HostMemory; readonly floor: MemoryFloor }): boolean =>
-  O.exists(floorGibOf(input.floor), (gib) => input.memory.availableKib < gib * kibPerGib)
+export const memoryShort = (input: {
+  readonly memory: Pick<HostMemory, "availableKib">
+  readonly floor: MemoryFloor
+}): boolean => O.exists(floorGibOf(input.floor), (gib) => input.memory.availableKib < gib * kibPerGib)
 
 /**
  * How many tasks at once the memory above the floor carries, at what one task was measured to hold; at least one.
@@ -1119,9 +1121,9 @@ export const memoryShort = (input: { readonly memory: HostMemory; readonly floor
  * @category getters
  */
 export const tasksCarried = (input: {
-  readonly memory: HostMemory
+  readonly memory: Pick<HostMemory, "availableKib">
   readonly floor: MemoryFloor
-  readonly perTask?: MemoryFigure
+  readonly perTask?: Pick<MemoryFigure, "gib">
 }): O.Option<number> => {
   const perTask = input.perTask ?? memoryBudget.perTask
   return O.map(floorGibOf(input.floor), (gib) =>
@@ -1143,11 +1145,11 @@ export const tasksCarried = (input: {
  */
 export const memoryWidths = (input: {
   readonly widths: CheckWidths
-  readonly memory: HostMemory
+  readonly memory: Pick<HostMemory, "availableKib">
   readonly floor: MemoryFloor
   readonly cpus: number
   readonly lanes?: number
-  readonly perTask?: MemoryFigure
+  readonly perTask?: Pick<MemoryFigure, "gib">
 }): CheckWidths => {
   const { widths } = input
   if (Width.guards.Caller(widths.turbo)) return widths
