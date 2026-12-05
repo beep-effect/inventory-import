@@ -512,8 +512,9 @@ describe("docs model, the repository's additions", () => {
         description: "An item of the catalogue",
         examples: ['{ name: "a" }'],
         default: '{ name: "b" }',
-        about: expect.objectContaining({ via: "Class", term: "inv:Item" })
+        about: expect.objectContaining({ via: "Class" })
       })
+      expect(api("Item").annotations).toHaveProperty("about.term", "inv:Item")
       expect(api("Box").annotations).toMatchObject({ identifier: "Box", description: "A box of items" })
       expect(api("Added").annotations).toEqual({
         identifier: "Added",
@@ -547,8 +548,9 @@ describe("docs model, the repository's additions", () => {
         description: "A stored row",
         examples: [],
         default: null,
-        about: expect.objectContaining({ via: "Class", term: "inv:Row" })
+        about: expect.objectContaining({ via: "Class" })
       })
+      expect(api("Row").annotations).toHaveProperty("about.term", "inv:Row")
     })
   )
 
