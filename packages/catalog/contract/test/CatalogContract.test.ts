@@ -19,12 +19,6 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
-import * as HttpApi from "effect/http-api/HttpApi"
-import * as HttpApiClient from "effect/http-api/HttpApiClient"
-import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
-import * as HttpClientError from "effect/http/HttpClientError"
-import * as HttpClientRequest from "effect/http/HttpClientRequest"
-import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
@@ -32,7 +26,7 @@ import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/Cata
 import { Text, ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
 import { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
-import { ImportsApi, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
+import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
@@ -419,35 +413,6 @@ describe("stored change provenance", () => {
       })
     )
   })
-})
-
-describe("the published decide response", () => {
-  it.effect(
-    "defaults an older response and preserves a current conflict with no stored decision",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      HttpApiEndpoint.Errors<typeof ImportsApi.endpoints.decide> | HttpClientError.HttpClientError | S.SchemaError
-    > {
-      const decode = HttpApiClient.decodeResponse(HttpApi.make("decideTest").add(ImportsApi), {
-        group: "imports",
-        endpoint: "decide"
-      })
-      const request = HttpClientRequest.put("/imports/550e8400-e29b-41d4-a716-446655440000/decisions")
-      const older = yield* decode(
-        HttpClientResponse.fromWeb(request, new Response('{"revision":7,"changed":false,"notApplied":[]}'))
-      )
-      expect(older.decidedSince).toEqual([])
-      const current = yield* decode(
-        HttpClientResponse.fromWeb(
-          request,
-          new Response(
-            '{"revision":8,"changed":false,"notApplied":[],"decidedSince":[{"rowId":"row-7","theirs":null}]}'
-          )
-        )
-      )
-      expect(current.decidedSince).toEqual([{ rowId: "row-7", theirs: O.none() }])
-    })
-  )
 })
 
 describe("a decision invalidated by a rematch", () => {

@@ -386,7 +386,6 @@
     "RootDeclaration:Value:@inventory/catalog-web/Draft/Draft.runtime.removedHere": "d3513d7314b6a302ab3384d49362e360ebad3bc47d99601932ec1edbf98ff115:36e20fe032a34f9edc232f563b84e32c6ffdd20fde4a6d016559cb297b06df6b",
     "RootDeclaration:Value:@inventory/catalog-web/Draft/DraftHolds.data.noRows": "de48f97875ae8eac85b1fba0912f362dc17c9d1fc30115250a8f5094d66661f2:01ebc7ce9fdca9aab6da872aba1bee8a56069eccc49b5ff7e284a2f4b2ae1a79",
     "RootDeclaration:Value:@inventory/catalog-web/Draft/DraftHolds.data.noSides": "cf5034279d1fe61ac0a4969601ea78961b828152d5340847d0e6f6016493f108:c888e8aa71555cc81fbb780037f1dbe3f2f3631ae12b4079618a840ab22b87c3",
-    "RootDeclaration:Value:@inventory/catalog-web/Draft/DraftHolds.data.overBound": "bafcce4a028d956fe07f3a9809482d847fcfd38e101ab748482f71a1c2cac179:1b00f7b58dd2c29971e51c0c68338a36f999043adf1723e04e8a3b40c40c5861",
     "RootDeclaration:Value:@inventory/catalog-web/Draft/DraftHolds.rules.changeLatest": "4048d1bd9a0511d230db0806a397da9cdb12177e88e633c5ce0db9b19ba2563c:207eded5871a46fc739c8a27dcb70ebf81ee4ba521ab3e7abef4fd52c19834ee",
     "RootDeclaration:Value:@inventory/catalog-web/Draft/DraftHolds.rules.changesOf": "32e51e4c748ef878405dc70d5dd48f39cda855521df18da5a1207e39df65bfa6:f4094766167b48701983e3850464892785c546eee168e669a054083a8e5f1b36",
     "RootDeclaration:Value:@inventory/catalog-web/Draft/DraftHolds.rules.decidedAgain": "f4b4179c444ed8fc23872c7c37f502230d63dd9890af85a1dbe218ad0fc5629a:79483eaeb2a3f29c6c5ebf2c6f8759388962a2160b2c8d3a8da1ffce51c2636e",

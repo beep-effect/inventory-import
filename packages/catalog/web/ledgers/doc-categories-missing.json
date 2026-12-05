@@ -42,7 +42,7 @@
   "packages/catalog/web/src/Draft/Draft.data.ts": 2,
   "packages/catalog/web/src/Draft/Draft.rules.ts": 11,
   "packages/catalog/web/src/Draft/Draft.runtime.ts": 15,
-  "packages/catalog/web/src/Draft/DraftHolds.data.ts": 3,
+  "packages/catalog/web/src/Draft/DraftHolds.data.ts": 2,
   "packages/catalog/web/src/Draft/DraftHolds.rules.ts": 24,
   "packages/catalog/web/src/Draft/DraftNaming.rules.ts": 9,
   "packages/catalog/web/src/Draft/DraftParts.rules.ts": 8,
