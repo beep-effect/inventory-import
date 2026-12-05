@@ -366,7 +366,7 @@ copied tests included, with no override.
   a `catch` that returns a typed error. The global `Error` is refused in an Effect's failure channel and in a `catch`
   callback (`globalErrorInEffectFailure`, `globalErrorInEffectCatch`); the type-check reads no `throw` in plain code,
   so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)). No Promise is
-  written (`promises:check`). The law reads every code file git would commit outside `.agents/`, the scratchpad
+  written (`promises:check`). The law reads every code file git would commit outside `.agents/`
   and `vendor/` by name, with oxlint's typed rules, and with TypeScript's checker. The checker refuses a Promise
   expression that no slot's own type asks for. Only the files `promiseEntryPoints` names may run an Effect as a Promise
   and name its type. These include the Worker's and the browser's roots, Better Auth's hooks and Web Locks in
@@ -404,7 +404,10 @@ copied tests included, with no override.
   `@inventory/review`), and `LintOverrides.test.ts` holds each restated list equal to the atoms rule's but for its one
   exception. The one folder left out is the components copied into `packages/foundation/ui-system/ui/src/components/`,
   kept as their registry wrote them. A cast (`as unknown as`) is the assertion ban's; the kit's eight are listed for
-  beep-effect (`goals/package-quality-loop/beep-effect.md`).
+  beep-effect (`goals/package-quality-loop/beep-effect.md`). One rule is off in every config rather than in a line:
+  `typescript/unbound-method`, which the editor's type-aware lint raises on Effect's schema makers passed on their own
+  (`PatchFile.make`), safe because they are bound when read. The root `.oxlintrc.json` says why (Benjamin,
+  2026-12-05; `explorations/ideal-architecture/decisions/2026-12-05-unbound-method-is-off-in-every-lint.md`).
 - **No switch statement** in JavaScript, TypeScript or JSDoc examples. `bun run beep laws switch` reports
   the statement and the match APIs to use. `hook idioms` gives the same guidance as an advisory hint. See
   [No switch statement](standards/no-switch.md) for coverage and the matcher choices.

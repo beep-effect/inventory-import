@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -194,8 +195,6 @@ const checkKey =
 export const checkOrdering: {
   (properties: PropertyTable): (orderBy: ReadonlyArray<PropertyOrdering>) => ReadonlyArray<OrderingViolation>
   (orderBy: ReadonlyArray<PropertyOrdering>, properties: PropertyTable): ReadonlyArray<OrderingViolation>
-} = dual(
-  2,
-  (orderBy: ReadonlyArray<PropertyOrdering>, properties: PropertyTable): ReadonlyArray<OrderingViolation> =>
-    A.flatMap(orderBy, checkKey(properties))
+} = dual(2, (orderBy: ReadonlyArray<PropertyOrdering>, properties: PropertyTable): ReadonlyArray<OrderingViolation> =>
+  A.flatMap(orderBy, checkKey(properties))
 )

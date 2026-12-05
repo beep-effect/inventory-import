@@ -71,7 +71,7 @@ const standard = "docs/standards/schema-first.md"
  *
  * @category constants
  */
-export const unionsRead: ReadonlyArray<string> = ["apps/", "packages/"]
+export const unionsRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
 
 /**
  * No union told apart by hand or left open, or a refusal and each place

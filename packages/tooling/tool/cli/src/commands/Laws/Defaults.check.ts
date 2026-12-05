@@ -47,7 +47,7 @@
  * Without `from`, a branch that split files a baseline on another branch named turned main red, since the baseline
  * had no way to say the move.
  *
- * Left alone: the vendored kit and components, `.agents`, the scratchpad and `packages/tooling` (this package reads
+ * Left alone: the vendored kit and components, `.agents` and `packages/tooling` (this package reads
  * arguments and files, not the business's data).
  *
  * @packageDocumentation
@@ -67,7 +67,6 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -447,6 +446,8 @@ const readsAsNow = (reads: ReadonlyArray<string>): boolean => A.join(reads, "\n"
 const ownCode = A.appendAll(
   A.map(
     [
+      "scratchpad/**/*.ts",
+      "scratchpad/**/*.tsx",
       "apps/*/src/**/*.ts",
       "apps/*/src/**/*.tsx",
       "apps/*/test/**/*.ts",
@@ -464,7 +465,7 @@ const ownCode = A.appendAll(
     ],
     (pattern) => `:(glob)${pattern}`
   ),
-  [...vendoredPathspecs, ":!packages/tooling", ":!.agents", `:!${scratchpadFolder}`]
+  [...vendoredPathspecs, ":!packages/tooling", ":!.agents"]
 )
 
 /**
@@ -487,9 +488,8 @@ export const defaultsReads = (file: string): boolean =>
   (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) &&
   !Str.startsWith("packages/tooling/")(file) &&
   !Str.startsWith(".agents/")(file) &&
-  !Str.startsWith(`${scratchpadFolder}/`)(file) &&
   !isVendoredUi(file) &&
-  /^(?:apps\/[^/]+\/(?:src|test)\/|packages\/(?:.+\/)?(?:src|test)\/|packages\/(?:client|review|foundation\/ui-system\/ui)\/)/.test(
+  /^(?:scratchpad\/|apps\/[^/]+\/(?:src|test)\/|packages\/(?:.+\/)?(?:src|test)\/|packages\/(?:client|review|foundation\/ui-system\/ui)\/)/.test(
     file
   )
 

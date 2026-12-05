@@ -27,7 +27,7 @@ const ConsentRedirect = S.Struct({
 /**
  * The client id on the consent address, when the authorization redirect put one there.
  *
- * @category atoms
+ * @category getters
  */
 export const consentClientId: Atom.Atom<O.Option<string>> = Atom.map(location, ({ params }) =>
   O.fromNullishOr(params.get("client_id"))
@@ -38,7 +38,7 @@ const signedQuery = Atom.map(location, ({ params }) => params.toString())
 /**
  * The registered client's name. A missing client reads as a failure the screen says in words.
  *
- * @category atoms
+ * @category getters
  */
 export const consentClientName: Atom.Atom<AsyncResult.AsyncResult<string, string>> = Atom.make((get) => {
   const id = get(consentClientId)
@@ -63,7 +63,7 @@ export const consentClientName: Atom.Atom<AsyncResult.AsyncResult<string, string
 /**
  * Posts Allow or Deny. A successful answer leaves this page for the address Better Auth returns.
  *
- * @category atoms
+ * @category programs
  */
 export const decideConsent = Atom.fn((accept: boolean, get) =>
   Effect.tryPromise({
