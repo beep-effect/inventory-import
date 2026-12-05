@@ -167,7 +167,7 @@ it.effect(
     )
     span.end(1n, Exit.die(Invariant.make({ message: address })))
     const exit = Match.valueTags(span.status, { Ended: (ended) => O.some(ended.exit), Started: () => O.none() })
-    expect(exit).toEqual(O.some(Exit.die("Invariant")))
+    expect(exit).toEqual(O.some(Exit.die({ name: "Invariant", message: "" })))
   })
 )
 
