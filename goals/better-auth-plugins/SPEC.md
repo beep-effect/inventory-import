@@ -24,6 +24,8 @@ Compared on 2026-12-05 against `origin/main` at `5e10d0980`. No open pull reques
 - Ordinary stages (`dev_`, `pr-`, `test_`, `staging`, `prod`) keep Better Auth on D1 without transactions. PostgreSQL through Hyperdrive exists on the dedicated trial stages only, and both were torn down after their receipts.
 - SCIM provisioning, a role change and deactivation ran on the hosted access stage. Email-code delivery and redemption ran on the hosted inbox stage through Resend. [Access receipt](../auth-provider-foundations/history/2026-12-05-access-trial-receipt.md) · [Inbox receipt](../auth-provider-foundations/history/2026-12-05-inbox-trial-receipt.md)
 
+The [December 5 capture audit](history/2026-12-05-capture-on-main.md) records the implementation and remaining proof for every requested capability on main at `742e49ecc`.
+
 ## Capabilities
 
 Every row of the capture has one owner, one outcome a person or a caller can observe, and one acceptance check. The owner is the package that holds the rule; `access-host` composes each plugin, `access-web` holds its screens, `infra` its stage resources. "Hosted" means the dedicated integration stage, exercised through the browser, the API or the provider.
