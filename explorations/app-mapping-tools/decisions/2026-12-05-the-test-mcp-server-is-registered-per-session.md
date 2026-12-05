@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: "The guarded test MCP server is added per session"
+title: "The test MCP server is registered per session"
 date: 2026-12-05
 state: answered
 decides: goals/app-mapping-tools#23
@@ -14,7 +14,7 @@ recommended: "Per session"
 answer: "Per session"
 ---
 
-# The guarded test MCP server is added per session
+# The test MCP server is registered per session
 
 I chose; the agent recommended the same.
 
@@ -29,7 +29,12 @@ every session, added per session by the skills, or kept as `bunx` by reworking t
 
 Per session. The `map-test-*` skills tell the agent to add `playwright-test` with `claude mcp add` or
 `codex mcp add ... -- bun run beep map test --mcp --target <file>`, so only a session that needs it takes the target's
-lock. The reason the pinned `bunx` wording could not hold is written in the
+lock.
+
+The brief's pinned `bunx` wording could not hold. A `bunx` entry is a second copy of `@playwright/test` (1.65.2, the
+same version as the workspace's), and the guarded fixture imports the workspace's copy. Playwright keeps its suite
+state per loaded copy, so the `bunx` runner refused the seed's `test.describe()` with "You have two different versions
+of @playwright/test" and listed no test. The exact message and the paths of both copies are in the
 [step 23 trial record](../../../goals/app-mapping-tools/history/2026-12-05-map-test.md#why-the-entry-is-not-bunx).
 A Playwright MCP entry that needs no guarded fixture stays pinned under `bunx`: the repository's `playwright` entry
 (`@playwright/mcp@0.0.85`) is unchanged, and the ported skills use none.
