@@ -5,7 +5,6 @@ date: 2026-12-04
 state: answered
 chose: benjamin
 asked: dialog
-decides: explorations/data-table
 options:
   - "Plain table, arrows"
   - "role=\"grid\""
