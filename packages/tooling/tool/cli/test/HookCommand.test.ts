@@ -3,8 +3,9 @@
  * through `TestConsole`, standard input and output through a stand-in `Stdio`): what each hook says, on which stream,
  * and how it ends, for each case the old-against-new proof of step 4 compared (goals/commands-only/PLAN.md, "Step 4,
  * as built"). A refusal is `HookRefused`, which the CLI's ending turns into exit 2; anything else ends well, with exit
- * 0. A file an edit hook judges is planted under this checkout's git-ignored `.scratch/`, so the laws run here, in
- * this process, as they do for an edit in the checkout the program is in; it is removed when the case ends.
+ * 0. A file an edit hook judges is planted under this checkout's git-ignored `.scratch/` (one oxfmt must leave alone
+ * under `.scratch/dist/`, which `.oxfmtrc.json` ignores), so the laws run here, in this process, as they do for an edit
+ * in the checkout the program is in; it is removed when the case ends.
  *
  * @packageDocumentation
  */
@@ -22,6 +23,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Runtime from "effect/Runtime"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as Stdio from "effect/Stdio"
 import * as Str from "effect/String"
@@ -32,8 +34,12 @@ import * as Digest from "effect/crypto/Digest"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { HookRefused } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
 import { hookCommand } from "../src/commands/Hook/Hook.command.ts"
+import { within } from "../src/commands/Hook/Hook.task.ts"
+import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import { dualPlainSpec } from "../src/commands/Laws/ShapeRules.check.ts"
 import { prHookOutput } from "../src/commands/Pr/PrHook.task.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
@@ -113,8 +119,11 @@ const plantedIn = (under: string) =>
 /** A folder of its own under this checkout's git-ignored `.scratch/`, removed when the case ends. */
 const planted = plantedIn(".scratch")
 
-/** A folder of its own under this checkout's `scratchpad/`, which `.oxfmtrc.json` ignores, removed when the case ends. */
-const plantedUnformatted = plantedIn("scratchpad")
+/**
+ * A folder of its own under this checkout's git-ignored `.scratch/dist/`, which `.oxfmtrc.json` ignores (its pattern
+ * for every `dist` folder), removed when the case ends.
+ */
+const plantedUnformatted = plantedIn(".scratch/dist")
 
 const header = "/**\n * A module.\n *\n * @packageDocumentation\n */\n\n"
 
@@ -411,20 +420,36 @@ export const unshadowed = (a: Utc.Utc) => Utc.toEpochMillis(a) - 1
 /** The three hooks `hook edit` replaces, in the order it says their words. */
 const lawHookNames = A.make("defaults", "shapes", "idioms")
 
-/** `hook edit` said what the three hooks say, one after another, on the file it wrote: the same exit, words and hint. */
+const decodeHint = S.decodeUnknownOption(S.fromJsonString(IdiomHookOutput))
+
+/** The hint text a hook printed on standard output as Claude Code's JSON; empty when it printed none. */
+const hintOf = (out: string): string =>
+  O.getOrElse(
+    O.map(decodeHint(Str.trim(out)), (said) => said.hookSpecificOutput.additionalContext),
+    () => ""
+  )
+
+/**
+ * `hook edit` said what the three hooks say, one after another, on the file it wrote: the same exit; on a refusal,
+ * their words on standard error with the idioms hint after a blank line; otherwise the same hint on standard output.
+ */
 const sameAsThree = (ran: { readonly once: Hooked; readonly three: ReadonlyArray<Hooked> }) => {
-  expect(A.join(ran.once.err, "\n")).toBe(
-    A.join(
-      A.flatMap(ran.three, (three) => three.err),
-      "\n"
-    )
+  const words = A.join(
+    A.flatMap(ran.three, (three) => three.err),
+    "\n"
+  )
+  const hint = A.join(
+    A.map(ran.three, (three) => hintOf(three.out)),
+    ""
   )
   if (A.some(ran.three, (three) => Result.isFailure(three.ended))) {
     assertFailure(ran.once.ended, HookRefused.make({}))
     expect(ran.once.out).toBe("")
+    expect(A.join(ran.once.err, "\n")).toBe(Str.isEmpty(hint) ? words : `${words}\n\n${hint}`)
     return
   }
   assertSuccess(ran.once.ended, undefined)
+  expect(ran.once.err).toEqual([])
   expect(ran.once.out).toBe(
     A.join(
       A.map(ran.three, (three) => three.out),
@@ -448,10 +473,30 @@ const editedThenThree = Effect.fn("HookCommandTest.editedThenThree")(function* (
   return { once, three, text }
 })
 
+/** What this checkout's oxfmt prints for `text` given on standard input under the file's path from the root. */
+const oxfmtOf = Effect.fn("HookCommandTest.oxfmtOf")(
+  function* (input: { readonly file: string; readonly text: string }): Effect.fn.Return<string, RepoError, Repo> {
+    const repo = yield* Repo
+    const answer = yield* repo.run(
+      repo.join(checkout, "node_modules", ".bin", "oxfmt"),
+      [`--stdin-filepath=${repo.relative(input.file, checkout)}`],
+      { cwd: checkout, stdin: input.text }
+    )
+    return answer.stdout
+  },
+  within(Repo.layer({ cwd: checkout }))
+)
+
 /** The source of a file the idioms hint reads: one switch statement, on one line, which oxfmt spreads out. */
 const switchSource = `${header}export function select(value: number) { switch (value) { case 1: return true; default: return false } }\n`
 
-/** Another checkout whose `Hook.command.ts` makes `hook edit`, with a stand-in program. */
+/** A function of two plain values, which the dual law refuses, spaced as oxfmt would not leave it. */
+const spacedFallbacks = "export const a = (x?: number,   y?: number) => (x ?? 0) + (y ?? 0);\n"
+
+/** The program of another checkout that makes every hook: it says so and exits 1 for `edit`, 2 for the others. */
+const failingEdit = 'console.error("said by its own checkout")\nprocess.exit(process.argv[3] === "edit" ? 1 : 2)\n'
+
+/** Another checkout whose `Hook.command.ts` makes `hook edit` beside `hook defaults` and `hook idioms`. */
 const otherCheckoutWithEdit = Effect.fn("HookCommandTest.otherCheckoutWithEdit")(function* (
   program: string
 ): Effect.fn.Return<
@@ -464,38 +509,39 @@ const otherCheckoutWithEdit = Effect.fn("HookCommandTest.otherCheckoutWithEdit")
   const root = yield* otherCheckout(program)
   yield* fs.writeFileString(
     path.join(root, "packages/tooling/tool/cli/src/commands/Hook/Hook.command.ts"),
-    'Command.make("edit", {}, () => run)\n'
+    'Command.make("defaults", {}, () => run)\nCommand.make("idioms", {}, () => run)\nCommand.make("edit", {}, () => run)\n'
   )
   return root
 })
 
-layer(services, { timeout: "180 seconds" })("hook edit, run as Claude Code runs it", (it) => {
-  it.effect(
-    "says what the three hooks say on the file it formatted, with the same exit, on each file they judge",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+layer(services, { timeout: "120 seconds" })("hook edit, run as Claude Code runs it", (it) => {
+  it.effect.each([
+    { fixture: "a file the dual law refuses", source: editedFiles["fallbacks.ts"], refused: true, hinted: false },
+    { fixture: "a switch the idioms hint names", source: switchSource, refused: false, hinted: true },
+    { fixture: "a file oxfmt changes", source: `${header}export const one   =  1;\n`, refused: false, hinted: false },
+    { fixture: "a refused file oxfmt changes", source: `${header}${spacedFallbacks}`, refused: true, hinted: false },
+    {
+      fixture: "a refused file that holds a switch",
+      source: `${header}${spacedFallbacks}export function select(value: number) { switch (value) { case 1: return true; default: return false } }\n`,
+      refused: true,
+      hinted: true
+    }
+  ])(
+    "on $fixture, writes what oxfmt prints and says what the three hooks say on it, the hint after any refusal",
+    Effect.fnUntraced(function* ({
+      source,
+      refused,
+      hinted
+    }): Effect.fn.Return<void, PlatformError.PlatformError | RepoError, Services | Scope.Scope> {
       const path = yield* Path.Path
-      const folder = yield* planted({
-        ...editedFiles,
-        "select.ts": switchSource,
-        "spaced.ts": `${header}export const one   =  1;\n`,
-        "spacedFallbacks.ts": `${header}export const a = (x?: number,   y?: number) => (x ?? 0) + (y ?? 0);\n`
-      })
-      const fallbacks = yield* editedThenThree(path.join(folder, "fallbacks.ts"))
-      const good = yield* editedThenThree(path.join(folder, "good.ts"))
-      const notes = yield* editedThenThree(path.join(folder, "notes.md"))
-      const select = yield* editedThenThree(path.join(folder, "select.ts"))
-      const spaced = yield* editedThenThree(path.join(folder, "spaced.ts"))
-      const spacedFallbacks = yield* editedThenThree(path.join(folder, "spacedFallbacks.ts"))
-      A.forEach([fallbacks, good, notes, select, spaced, spacedFallbacks], sameAsThree)
-      assertFailure(fallbacks.once.ended, HookRefused.make({}))
-      silent(good.once)
-      silent(notes.once)
-      expect(select.once.out).toContain("effect/Match")
-      expect(select.text).not.toBe(switchSource)
-      silent(spaced.once)
-      expect(spaced.text).toBe(`${header}export const one = 1\n`)
-      assertFailure(spacedFallbacks.once.ended, HookRefused.make({}))
-      expect(spacedFallbacks.text).toBe(`${header}export const a = (x?: number, y?: number) => (x ?? 0) + (y ?? 0)\n`)
+      const folder = yield* planted({ "edited.ts": source })
+      const file = path.join(folder, "edited.ts")
+      const expected = yield* oxfmtOf({ file, text: source })
+      const ran = yield* editedThenThree(file)
+      sameAsThree(ran)
+      expect(ran.text).toBe(expected)
+      expect(A.isReadonlyArrayNonEmpty(ran.once.err)).toBe(refused)
+      expect(Str.includes("effect/Match")(`${A.join(ran.once.err, "\n")}${ran.once.out}`)).toBe(hinted)
     }, Effect.scoped)
   )
 
@@ -513,7 +559,11 @@ layer(services, { timeout: "180 seconds" })("hook edit, run as Claude Code runs 
 
   it.effect(
     "never fails: a payload that is not JSON, a file that is gone, outside a checkout, of another ending or that oxfmt cannot read",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | RepoError,
+      Services | Scope.Scope
+    > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const broken = `${header}export const = ;\n`
@@ -521,6 +571,7 @@ layer(services, { timeout: "180 seconds" })("hook edit, run as Claude Code runs 
       const outside = yield* fs.makeTempDirectoryScoped({ prefix: "hook-command-outside-" })
       const loose = `${header}export const one   =  1;\n`
       yield* fs.writeFileString(path.join(outside, "loose.ts"), loose)
+      const data = yield* oxfmtOf({ file: path.join(folder, "data.json"), text: '{"a":1}' })
       const quiet = yield* Effect.forEach(
         [
           "not json",
@@ -539,7 +590,7 @@ layer(services, { timeout: "180 seconds" })("hook edit, run as Claude Code runs 
         (file) => fs.readFileString(file),
         { concurrency: 1 }
       )
-      expect(texts).toEqual(['{ "a": 1 }\n', "#   notes\n", loose])
+      expect(texts).toEqual([data, "#   notes\n", loose])
       const unread = yield* editedThenThree(path.join(folder, "broken.ts"))
       sameAsThree(unread)
       expect(unread.text).toBe(broken)
@@ -568,6 +619,17 @@ layer(services, { timeout: "180 seconds" })("hook edit, run as Claude Code runs 
       expect(hinted.err).toEqual([])
       expect(hinted.out).toContain("effect/Match")
       expect(hinted.out).not.toContain("Message from the other checkout")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "falls back to the three hooks of another checkout whose hook edit exits neither 0 nor 2, and says what they say",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const other = yield* otherCheckoutWithEdit(failingEdit)
+      const ran = yield* editedThenThree(path.join(other, "packages/x/src/a.ts"))
+      sameAsThree(ran)
+      expect(ran.once.err).toEqual(["said by its own checkout\nsaid by its own checkout"])
     }, Effect.scoped)
   )
 

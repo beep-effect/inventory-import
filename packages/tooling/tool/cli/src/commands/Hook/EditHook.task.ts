@@ -18,6 +18,7 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -199,13 +200,13 @@ const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
 const encodeHint = S.encodeEffect(S.fromJsonString(IdiomHookOutput))
 
 /**
- * Render syntax-based idiom suggestions as one edit-hook response.
+ * The syntax-based idiom suggestions for the edited file, one a line, as plain text; empty when there are none.
  *
  * @category programs
  */
-export const idiomAdvice = Effect.fn("EditHook.idiomAdvice")(function* (
+export const idiomHints = Effect.fn("EditHook.idiomHints")(function* (
   edited: Edited
-): Effect.fn.Return<string, RepoError | S.SchemaError, Repo> {
+): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
   const file = repo.relative(edited.file, edited.root)
   if (!readsSwitches(file)) return ""
@@ -223,17 +224,11 @@ export const idiomAdvice = Effect.fn("EditHook.idiomAdvice")(function* (
         schemaFile.test(file) ? filterIdiomHints({ file, source }) : []
       )
   })
-  const hints = A.appendAll(syntaxHints, temporalIdiomHints({ file, source }))
-  if (A.isReadonlyArrayEmpty(hints)) return ""
-  return yield* encodeHint(
-    IdiomHookOutput.make({
-      hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: A.join(hints, "\n") }
-    })
-  )
+  return A.join(A.appendAll(syntaxHints, temporalIdiomHints({ file, source })), "\n")
 })
 
 /**
- * A law hook's refusal from the edited file's checkout and any advisory hint from the invoking hook.
+ * A law hook's refusal from the edited file's checkout and any advisory hint from the invoking hook, as plain text.
  *
  * @category models
  */
@@ -273,7 +268,7 @@ const lawHookAnswerOn = Effect.fn("EditHook.lawHookAnswerOn")(
     const refusal = yield* refusalOn(input)
     if (O.isSome(refusal)) return O.some({ refusal, hint: "" })
     if (input.hook !== "idioms") return O.none()
-    const hint = yield* idiomAdvice(input.edited).pipe(Effect.orElseSucceed(() => ""))
+    const hint = yield* idiomHints(input.edited).pipe(Effect.orElseSucceed(() => ""))
     return O.some({ refusal, hint })
   },
   Effect.catchCause((cause) => Effect.logDebug("An edit hook failed", cause).pipe(Effect.as(O.none<LawHookAnswer>())))
@@ -282,26 +277,28 @@ const lawHookAnswerOn = Effect.fn("EditHook.lawHookAnswerOn")(
 /** The three law hooks in the order `hook edit` says their words. */
 const lawHookOrder = A.make<[LawHook, LawHook, LawHook]>("defaults", "shapes", "idioms")
 
-/** The answers said as one: every refusal, as `refuse` prints each alone, in order; with none, the hints. */
+/**
+ * The answers said as one: every refusal, as `refuse` prints each alone, in order, and the idioms hint, which only
+ * `hook idioms` gives and only when it did not refuse itself; none when nothing is said.
+ */
 const saidAsOne = (answers: ReadonlyArray<LawHookAnswer>): O.Option<LawHookAnswer> => {
-  const refusals = A.map(A.getSomes(A.map(answers, ({ refusal }) => refusal)), (refusal) =>
-    Str.replace(/\n+$/, "")(refusal)
+  const refusals = A.filterMap(
+    answers,
+    Filter.fromPredicateOption(({ refusal }: LawHookAnswer) => O.map(refusal, Str.replace(/\n+$/, "")))
   )
-  if (A.isReadonlyArrayNonEmpty(refusals)) return O.some({ refusal: O.some(A.join(refusals, "\n")), hint: "" })
-  const hints = A.filter(
+  const hint = A.join(
     A.map(answers, ({ hint }) => hint),
-    Str.isNonEmpty
+    ""
   )
-  return A.match(hints, {
-    onEmpty: O.none,
-    onNonEmpty: (said): O.Option<LawHookAnswer> => O.some({ refusal: O.none(), hint: A.join(said, "\n") })
-  })
+  if (A.isReadonlyArrayEmpty(refusals) && Str.isEmpty(hint)) return O.none()
+  const refusal = A.match(refusals, { onEmpty: O.none, onNonEmpty: (said) => O.some(A.join(said, "\n")) })
+  return O.some({ refusal, hint })
 }
 
 /**
  * The three law hooks' answers on one file, said as one: every refusal, in the order defaults, shapes, idioms, each
- * as `refuse` would print it alone, so standard error holds what the three hooks wrote one after another; with no
- * refusal, the idioms hint. Each hook is asked as it would be alone, and one that fails says nothing.
+ * as `refuse` would print it alone, so standard error holds what the three hooks wrote one after another, and the
+ * idioms hint, when `hook idioms` gave one. Each hook is asked as it would be alone, and one that fails says nothing.
  *
  * @category programs
  */
@@ -368,7 +365,9 @@ export const fromHere = <Value, E>(
   )
 
 /**
- * Says a law hook's answer: the refusal on standard error with exit 2, else a hint on standard output, else nothing.
+ * Says a law hook's answer. A refusal goes on standard error with exit 2, and the idioms hint after it, past a blank
+ * line, because on exit 2 Claude Code gives the agent standard error only. With no refusal, the hint goes on standard
+ * output as the JSON whose `additionalContext` reaches the agent, with exit 0. Otherwise nothing is said.
  *
  * @category programs
  */
@@ -377,13 +376,19 @@ export const sayAnswer = Effect.fn("EditHook.sayAnswer")(function* (
 ): Effect.fn.Return<void, HookRefused, Stdio.Stdio> {
   if (O.isNone(answer)) return
   const { refusal, hint } = answer.value
-  if (O.isSome(refusal)) return yield* refuse(refusal.value)
-  if (Str.isNonEmpty(hint)) {
-    const stdio = yield* Stdio.Stdio
-    yield* Stream.run(Stream.make(`${hint}\n`), stdio.stdout()).pipe(
-      Effect.catchCause((cause) => Effect.logDebug("The idioms hint could not be printed", cause))
-    )
+  if (O.isSome(refusal)) {
+    const words = Str.isEmpty(hint) ? refusal.value : `${Str.replace(/\n+$/, "")(refusal.value)}\n\n${hint}`
+    return yield* refuse(words)
   }
+  if (Str.isEmpty(hint)) return
+  const line = yield* Effect.option(
+    encodeHint(IdiomHookOutput.make({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: hint } }))
+  )
+  if (O.isNone(line)) return
+  const stdio = yield* Stdio.Stdio
+  yield* Stream.run(Stream.make(`${line.value}\n`), stdio.stdout()).pipe(
+    Effect.catchCause((cause) => Effect.logDebug("The idioms hint could not be printed", cause))
+  )
 })
 
 /**

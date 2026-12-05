@@ -1,7 +1,7 @@
 /**
- * The names of the hooks Claude Code runs after an edit, as `hook <name>` makes them. The one thing not to break: a
- * name is also what another checkout's `Hook.command.ts` is searched for (`Command.make("<name>"`) before its program
- * is started, so a name is never written there any other way.
+ * The names of the hooks Claude Code runs after an edit, as `hook <name>` makes them, and what `hook edit` did to the
+ * file it read. The one thing not to break: a name is also what another checkout's `Hook.command.ts` is searched for
+ * (`Command.make("<name>"`) before its program is started, so a name is never written there any other way.
  *
  * @packageDocumentation
  */
@@ -59,4 +59,30 @@ export declare namespace LawHook {
    * @category models
    */
   export type Encoded = "defaults" | "shapes" | "idioms"
+}
+
+/**
+ * What `hook edit` did to the file it read
+ *
+ * **Details**
+ *
+ * `Written`: the formatted text differed and was written once. `Kept`: the formatted text is the text read, or oxfmt
+ * failed, so nothing was written. `ChangedUnder`: the file changed after it was read, so nothing was written and the
+ * laws are not asked. `Undecoded`: the file is not UTF-8, so it was neither formatted nor written.
+ *
+ * @category models
+ */
+export const EditWrite = LiteralKit(["Written", "Kept", "ChangedUnder", "Undecoded"]).pipe(
+  $I.annotate("EditWrite", { description: "What hook edit did to the file it read" })
+)
+
+export type EditWrite = typeof EditWrite.Type
+
+export declare namespace EditWrite {
+  /**
+   * `EditWrite` encodes as `"Written"`, `"Kept"`, `"ChangedUnder"`, or `"Undecoded"`.
+   *
+   * @category models
+   */
+  export type Encoded = "Written" | "Kept" | "ChangedUnder" | "Undecoded"
 }
