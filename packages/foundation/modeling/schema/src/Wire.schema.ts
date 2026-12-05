@@ -368,3 +368,48 @@ export declare namespace JsonValue {
    */
   export type Encoded = S.Json
 }
+
+/**
+ * A union's tag that still reads the spelling an older writer stored: decoding takes `current` or `legacy` and gives
+ * `current`, and encoding writes `current`.
+ *
+ * **When to use**
+ *
+ * A stored or sent record whose discriminator was renamed (`"inForce"` to `"InForce"`), when records written before
+ * the rename must keep reading.
+ *
+ * **Example** (Read a tag an older snapshot spelled in lower case)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ *
+ * import { tagOrLegacy } from "@beep/schema/Wire"
+ *
+ * const Held = S.Struct({ kind: tagOrLegacy({ current: "Refused", legacy: "refused" }) })
+ *
+ * const read = await Effect.runPromise(S.decodeEffect(Held)({ kind: "refused" }))
+ * read.kind // => "Refused"
+ * const written = await Effect.runPromise(S.encodeEffect(Held)({ kind: "Refused" }))
+ * written.kind // => "Refused"
+ * ```
+ *
+ * @category combinators
+ */
+export const tagOrLegacy = <const Current extends string, const Legacy extends string>({
+  current,
+  legacy
+}: {
+  readonly current: Current
+  readonly legacy: Legacy
+}) =>
+  // literal-case: the reader accepts the discriminator an older writer stored
+  S.Union([S.Literal(current), S.Literal(legacy)]).pipe(
+    S.decodeTo(
+      S.tag(current),
+      SchemaTransformation.transform({
+        decode: (_input: Current | Legacy) => current,
+        encode: (_value: Current): Current | Legacy => current
+      })
+    )
+  )
