@@ -20,6 +20,7 @@ import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -551,7 +552,8 @@ export const recordWidthOf = (width: Width): RecordWidth => {
       HostFile: () => base,
       Derived: () => base,
       Shared: ({ runs, lanes }) => ({ ...base, runs: O.some(runs), lanes: lanes > 1 ? O.some(lanes) : O.none() }),
-      Ceiling: ({ variable }) => ({ ...base, variable: O.some(variable) })
+      Ceiling: ({ variable }) => ({ ...base, variable: O.some(variable) }),
+      Memory: () => base
     })
   )
 }
@@ -645,6 +647,19 @@ export class TurboNote extends S.Opaque<TurboNote, { readonly brand: unique symb
     counts: TurboCounts.pipe(
       S.annotateKey({ description: "Turbo's counts; none when no summary could be told to be this run's" }),
       S.OptionFromOptionalKey
+    ),
+    waited: S.DurationFromMillis.pipe(
+      S.annotateKey({
+        description:
+          "How long it waited for memory before turbo started, 0 when it started at once; none in a line written before runs waited, or outside the budget"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    floorGib: S.Finite.check(S.isGreaterThan(0)).pipe(
+      S.annotateKey({ description: "The memory floor it was held to, in GiB; none when no floor held it" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("TurboNote", { description: "One turbo run of a recorded run" }))
 ) {}
@@ -661,6 +676,8 @@ export declare namespace TurboNote {
     readonly vitest?: RecordWidth.Encoded
     readonly runs?: number
     readonly counts?: TurboCounts.Encoded
+    readonly waited?: number
+    readonly floorGib?: number
   }
 }
 
