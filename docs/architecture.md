@@ -282,8 +282,8 @@ key, the feature's rules answer. The `modelCall` table stays, unused, until move
 
 ## What is there
 
-`bun install && bun run dev` is the whole setup: no key and no secret to make by hand (`bun run dev` writes the
-sign-in secret into `.dev.vars` the first time).
+After the one-time workstation setup, `bun install && bun run dev` starts Inventory. The dev command writes the
+sign-in secret into `.dev.vars` the first time. [Local development in a worktree](local-development.md)
 
 - **The frame**: a sidebar with the organization (a picker when there are two), the pages and the signed-in person's
   menu (theme, sign-out, the test accounts), a breadcrumb in the bar beside it, and `PageHeader` for each page's

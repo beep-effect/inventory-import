@@ -144,9 +144,10 @@ const typeAll = Effect.fn("journey.gridKeys.typeAll")(function* (input: {
   })
   page.on("pageerror", (error) => MutableRef.update(failures, A.append(threwLine(error))))
   page.on("console", (message) =>
-    O.map(loggedLine({ type: message.type(), text: message.text() }), (line) =>
-      MutableRef.update(failures, A.append(line))
-    )
+    O.map(loggedLine({ type: message.type(), text: message.text() }), (line) => {
+      const location = URL.parse(message.location().url)
+      MutableRef.update(failures, A.append(location === null ? line : `${line} (${location.pathname})`))
+    })
   )
   yield* Effect.tryPromise({ try: () => page.goto(`${input.origin}/gallery/grid`), catch: threw })
   yield* Effect.tryPromise({ try: () => page.locator('[data-slot="data-grid-cell"]').first().waitFor(), catch: threw })
