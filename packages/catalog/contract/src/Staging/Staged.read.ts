@@ -18,8 +18,7 @@ import { StagedRow, maxColumns } from "./values/StagedRow.value.ts"
 const bounded = (max: number) => S.String.check(S.isMaxLength(max))
 
 /**
- * The most rows one import stages. Past it the person is asked to split the file. Measured on a local D1
- * (`SCALE=50000 bun run test test/server/Scale.http.test.ts`): 50,000 rows stage in 6 to 16 s, review in 0.7 s
+ * The most rows one import stages. Past it the person is asked to split the file. Measured against local D1, 50,000 rows stage in 6 to 16 s, review in 0.7 s
  * and confirm in about 11 s, in 200 statements of two bound values each. Larger files were not measured.
  *
  * @category constants

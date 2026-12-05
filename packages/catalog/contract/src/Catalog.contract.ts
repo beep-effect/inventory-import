@@ -309,7 +309,9 @@ export class ImportsApi extends HttpApiGroup.make("imports")
 /**
  * A number in the address as it is written: ASCII digits only, checked before the text is read as a number, so `0x10`,
  * `1e2` or `2.0000000000000001` is refused (a 400) instead of opening another page than the one written. The app's
- * own links always write digits (Benjamin, 2026-12-01: "page and perPage digits only, with a 400 otherwise").
+ * own links always write digits.
+ *
+ * decision: 2026-12-01-the-published-api-document-applies-all-fourteen-fixes
  */
 const DigitsNumber = S.String.check(
   S.isPattern(/^[0-9]+$/, { expected: "digits only (0 to 9), such as 2", description: "ASCII digits only" })
@@ -385,9 +387,10 @@ export declare namespace ItemQueryParams {
 
 /**
  * The parameters of `ItemQueryParams` that hold what a person typed: the search words and the filters' values. A
- * request's span keeps their names and writes `REDACTED` for what they hold (Benjamin, 2026-11-29, "a span never
- * carries what the person typed in search or filters"): the server gives these names to
+ * request's span keeps their names and writes `REDACTED` for their values. The server gives these names to
  * `UrlParams.CurrentRedactedNames`. A new parameter a person types into is added here.
+ *
+ * decision: 2026-11-29-spans-redact-search
  *
  * @category constants
  */
@@ -411,7 +414,7 @@ export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: 
     httpApiStatus: 404
   }
 ) {
-  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Info line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
@@ -447,7 +450,7 @@ export class ItemChanged extends S.TaggedError<ItemChanged, { readonly brand: un
     httpApiStatus: 409
   }
 ) {
-  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Warn line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }

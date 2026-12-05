@@ -1,6 +1,6 @@
 /**
  * Two kinds of field the contract has many of, each described once: a moment and the name of who did something. The
- * sentence an error carries is public, in `values/ReasonForPerson.value.ts`, since the rejections' signatures name it.
+ * sentence an error carries is public, as `ReasonForPerson`, since the rejections' signatures name it.
  * Annotation only: both are plain strings on the wire and nothing is checked beyond that, so a stored value written
  * before a rule existed still decodes.
  *
