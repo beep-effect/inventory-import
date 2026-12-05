@@ -116,17 +116,44 @@ const isGeneralAt: {
   (code: string, at: number): boolean
 } = dual(2, (code: string, at: number): boolean => Str.toLowerCase(Str.slice(at, at + 7)(code)) === "general")
 const elapsed = /^\[(h+|m+|s+)\]$/i
-const numberRun = "0#?.,E+-%"
+const numberRun = /^[0#?.,E+%-]$/
+const dateLetters = "MDYHSEmdyhseg"
+const calendarOrMeridiem = /^(?:b[12]|a\/p|am\/pm)/i
 
-/** The end of the bracketed block that opens at `at`, one past its `]`. */
-const blockEnd: {
+/** One past the closing delimiter, or past the end of an unfinished quoted literal or bracket block. */
+const afterDelimiter = (
+  delimiter: string
+): {
   (at: number): (code: string) => number
   (code: string, at: number): number
-} = dual(2, (code: string, at: number): number => {
-  let i = at + 1
-  while (i < code.length && code[i] !== "]") i += 1
-  return i + 1
-})
+} =>
+  dual(
+    2,
+    (code: string, at: number): number => O.getOrElse(Str.indexOf(code, delimiter, at + 1), () => code.length) + 1
+  )
+
+const blockEnd = afterDelimiter("]")
+const quoteEnd = afterDelimiter('"')
+
+/** Advance past text that cannot introduce a date field, including the E inside a numeric exponent. */
+const afterFormatText = ({
+  code,
+  at,
+  c
+}: {
+  readonly code: string
+  readonly at: number
+  readonly c: string
+}): number => {
+  if (c === '"') return quoteEnd(code, at)
+  if (Str.includes(c)("\\_*")) return at + 2
+  if (c === "G" && isGeneralAt(code, at)) return at + 7
+  let next = at + 1
+  if (Str.includes(c)("0#.")) {
+    while (numberRun.test(Str.slice(next, next + 1)(code))) next += 1
+  }
+  return next
+}
 
 /**
  * Whether a format code shows its number as a date or a time: it has a year, month, day, hour or second letter, an
@@ -137,28 +164,15 @@ const blockEnd: {
 export const isDateFormat = (code: string): boolean => {
   let i = 0
   while (i < code.length) {
-    const c = code[i] ?? ""
-    if (c === "G" && isGeneralAt(code, i)) i += 7
-    else if (c === '"') {
-      i += 1
-      while (i < code.length && code[i] !== '"') i += 1
-      i += 1
-    } else if (c === "\\" || c === "_") i += 2
-    else if (c === "*") i += 2
-    else if (c === "[") {
+    const c = Str.slice(i, i + 1)(code)
+    if (c === "[") {
       const end = blockEnd(code, i)
       if (elapsed.test(Str.slice(i, end)(code))) return true
       i = end
-    } else if (c === "0" || c === "#" || c === ".") {
-      i += 1
-      while (i < code.length && Str.includes(code[i] ?? " ")(numberRun)) i += 1
-    } else if (c === "A" || c === "a") {
-      const upper = Str.toUpperCase(Str.slice(i, i + 5)(code))
-      if (upper === "AM/PM" || Str.startsWith("A/P")(upper)) return true
-      i += 1
-    } else if ((c === "B" || c === "b") && (code[i + 1] === "1" || code[i + 1] === "2")) return true
-    else if (Str.includes(c)("MDYHSEmdyhseg")) return true
-    else i += 1
+      continue
+    }
+    if (Str.includes(c)(dateLetters) || calendarOrMeridiem.test(Str.slice(i, i + 5)(code))) return true
+    i = afterFormatText({ code, at: i, c })
   }
   return false
 }
@@ -171,9 +185,8 @@ const quotedLiteralAt: {
   (at: number): (code: string) => O.Option<readonly [string, number]>
   (code: string, at: number): O.Option<readonly [string, number]>
 } = dual(2, (code: string, at: number): O.Option<readonly [string, number]> => {
-  let end = at + 1
-  while (end < code.length && code[end] !== '"') end += 1
-  return end < code.length ? O.some([Str.slice(at + 1, end)(code), end + 1]) : O.none()
+  const end = quoteEnd(code, at)
+  return end <= code.length ? O.some([Str.slice(at + 1, end - 1)(code), end]) : O.none()
 })
 
 const literalPieceAt: {
@@ -209,14 +222,7 @@ const literalFrom: {
   return [text, next]
 })
 
-/** What a format code is. A code with sections, colours, conditions, fractions or exponents is `Other`.
- *
- * @category converting
- */
-export const classify = (code: string): RawFormatKind => {
-  if (Str.isEmpty(code) || Str.toLowerCase(code) === "general") return { kind: "General" }
-  if (isDateFormat(code)) return { kind: "Date" }
-  if (zeroPadded.test(code)) return { kind: "ZeroPadded", width: code.length }
+const fixedFormat = (code: string): RawFormatKind => {
   const [prefix, start] = literalFrom(code, 0)
   let end = start
   while (end < code.length && Str.includes(code[end] ?? " ")("#,0.%")) end += 1
@@ -233,6 +239,17 @@ export const classify = (code: string): RawFormatKind => {
   }
 }
 
+/** What a format code is. A code with sections, colours, conditions, fractions or exponents is `Other`.
+ *
+ * @category converting
+ */
+export const classify = (code: string): RawFormatKind => {
+  if (Str.isEmpty(code) || Str.toLowerCase(code) === "general") return { kind: "General" }
+  if (isDateFormat(code)) return { kind: "Date" }
+  if (zeroPadded.test(code)) return { kind: "ZeroPadded", width: code.length }
+  return fixedFormat(code)
+}
+
 const stripDecimal = (text: string): string =>
   Str.includes(".")(text) ? Str.replace(/(?:\.0*|(\.\d*[1-9])0+)$/, "$1")(text) : text
 
@@ -240,6 +257,25 @@ const normalizeExponent = (text: string): string =>
   Str.includes("E")(text)
     ? Str.replace(/(E[+-])(\d)$/, "$10$2")(Str.replace(/(?:\.0*|(\.\d*[1-9])0+)E/, "$1E")(text))
     : text
+
+// Use decimal notation whenever the displayed digits fit the General column width.
+const fitGeneralDecimal = ({ value, width }: { readonly value: number; readonly width: number }): string => {
+  const exact = stripDecimal(value.toFixed(12))
+  if (exact.length <= width) return exact
+  const rounded = value.toPrecision(10)
+  return rounded.length <= width ? rounded : value.toExponential(5)
+}
+
+const generalDigits = (value: number): string => {
+  const magnitude = Math.floor(Math.log10(Math.abs(value)))
+  if (magnitude >= -4 && magnitude <= -1) return value.toPrecision(10 + magnitude)
+  const width = value < 0 ? 12 : 11
+  if (Math.abs(magnitude) <= 9) return fitGeneralDecimal({ value, width })
+  if (magnitude === 10) return Str.slice(0, 12)(value.toFixed(10))
+  const exact = stripDecimal(value.toFixed(11))
+  // At this magnitude a decimal rounded to zero would hide the entire value.
+  return exact.length > width || Number(exact) === 0 ? value.toPrecision(6) : exact
+}
 
 /**
  * A number as the General format shows it: an integer in full, otherwise at most eleven characters (twelve with a
@@ -249,26 +285,35 @@ const normalizeExponent = (text: string): string =>
  */
 export const renderGeneral = (value: number): string => {
   if (Number.isInteger(value) && Math.abs(value) < 2_147_483_648) return String(value)
-  const width = value < 0 ? 12 : 11
-  const magnitude = Math.floor(Math.log10(Math.abs(value)))
-  let text: string
-  if (magnitude >= -4 && magnitude <= -1) text = value.toPrecision(10 + magnitude)
-  else if (Math.abs(magnitude) <= 9) {
-    const exact = stripDecimal(value.toFixed(12))
-    const rounded = value.toPrecision(10)
-    text = exact.length <= width ? exact : rounded.length <= width ? rounded : value.toExponential(5)
-  } else if (magnitude === 10) text = Str.slice(0, 12)(value.toFixed(10))
-  else {
-    const exact = stripDecimal(value.toFixed(11))
-    text = exact.length > width || exact === "0" || exact === "-0" ? value.toPrecision(6) : exact
-  }
-  return stripDecimal(normalizeExponent(Str.toUpperCase(text)))
+  return stripDecimal(normalizeExponent(Str.toUpperCase(generalDigits(value))))
 }
 
 const grouped = (digits: string): string => {
   const first = digits.length % 3
   const groups = A.unfold(first, (i) => (i < digits.length ? O.some([Str.slice(i, i + 3)(digits), i + 3]) : O.none()))
   return A.join(first === 0 ? groups : A.prepend(groups, Str.slice(0, first)(digits)), ",")
+}
+
+const fixedDigits = ({
+  kind,
+  size
+}: {
+  readonly kind: Extract<RawFormatKind, { readonly kind: "Fixed" }>
+  readonly size: number
+}): O.Option<string> => {
+  const scaled = Math.round(size * (kind.percent ? 100 : 1) * 10 ** kind.decimals)
+  if (!(scaled < 1e21)) return O.none()
+  const digits = Str.padStart(kind.decimals + 1, "0")(String(scaled))
+  const whole = Str.slice(0, digits.length - kind.decimals)(digits)
+  const decimals = kind.decimals === 0 ? "" : `.${Str.slice(digits.length - kind.decimals)(digits)}`
+  return O.some(
+    `${kind.prefix}${kind.thousands ? grouped(whole) : whole}${decimals}${kind.percent ? "%" : ""}${kind.suffix}`
+  )
+}
+
+const paddedDigits = ({ size, width }: { readonly size: number; readonly width: number }): O.Option<string> => {
+  const whole = Math.round(size)
+  return whole < 1e21 ? O.some(Str.padStart(width, "0")(String(whole))) : O.none()
 }
 
 /** A number under a `ZeroPadded` or `Fixed` format, or None when it is too large to write out in digits.
@@ -280,20 +325,11 @@ export const renderNumber = (input: {
   readonly value: number
 }): O.Option<string> => {
   const { kind, value } = input
-  const sign = value < 0 ? "-" : ""
   const size = Math.abs(value)
-  if (RawFormatKind.guards.ZeroPadded(kind)) {
-    const whole = Math.round(size)
-    return whole < 1e21 ? O.some(`${sign}${Str.padStart(kind.width, "0")(String(whole))}`) : O.none()
-  }
-  const scaled = Math.round(size * (kind.percent ? 100 : 1) * 10 ** kind.decimals)
-  if (!(scaled < 1e21)) return O.none()
-  const digits = Str.padStart(kind.decimals + 1, "0")(String(scaled))
-  const whole = Str.slice(0, digits.length - kind.decimals)(digits)
-  const decimals = kind.decimals === 0 ? "" : `.${Str.slice(digits.length - kind.decimals)(digits)}`
-  return O.some(
-    `${sign}${kind.prefix}${kind.thousands ? grouped(whole) : whole}${decimals}${kind.percent ? "%" : ""}${kind.suffix}`
-  )
+  const digits = RawFormatKind.guards.ZeroPadded(kind)
+    ? paddedDigits({ size, width: kind.width })
+    : fixedDigits({ kind, size })
+  return O.map(digits, (text) => (value < 0 ? `-${text}` : text))
 }
 
 /** How many letters a date token ran to ("yyyy" is 4). */
@@ -342,22 +378,20 @@ const dateLiteral = ",$-+/():!^&'~{}<>=€ "
 /** The first section of a format code: what a positive number is shown with. */
 const firstSection = (code: string): readonly [section: string, sections: number] => {
   let i = 0
-  let cut = -1
+  let cut = code.length
   let sections = 1
   while (i < code.length) {
     const c = code[i] ?? ""
-    if (c === '"') {
-      i += 1
-      while (i < code.length && code[i] !== '"') i += 1
-    } else if (c === "\\") i += 1
+    if (c === '"') i = quoteEnd(code, i) - 1
+    else if (c === "\\") i += 1
     else if (c === "[") i = blockEnd(code, i) - 1
     else if (c === ";") {
-      if (cut === -1) cut = i
+      cut = Math.min(cut, i)
       sections += 1
     }
     i += 1
   }
-  return [cut === -1 ? code : Str.slice(0, cut)(code), sections]
+  return [Str.slice(0, cut)(code), sections]
 }
 
 /** Reads quoted, escaped, spaced or bare text in a date section. */
@@ -366,9 +400,8 @@ const dateTextFrom: {
   (section: string, at: number, c: string): O.Option<readonly [text: string, next: number]>
 } = dual(3, (section: string, at: number, c: string): O.Option<readonly [text: string, next: number]> => {
   if (c === '"') {
-    let end = at + 1
-    while (end < section.length && section[end] !== '"') end += 1
-    return O.some([Str.slice(at + 1, end)(section), end + 1])
+    const end = quoteEnd(section, at)
+    return O.some([Str.slice(at + 1, end - 1)(section), end])
   }
   if (c === "\\") return O.some([section[at + 1] ?? "", at + 2])
   if (c === "_") return O.some([" ", at + 2])
