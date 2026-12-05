@@ -20,6 +20,7 @@ import * as Iterable from "effect/Iterable"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 
 import { GripVertical, Settings2 } from "lucide-react"
 import type * as React from "react"
@@ -283,6 +284,13 @@ const ReorderedColumns = (props: {
   </FacetedGroup>
 )
 
+// The keys that move a column with Ctrl, and the places each moves it by.
+const reorderSteps: R.ReadonlyRecord<string, -1 | 1> = { ArrowUp: -1, ArrowDown: 1 }
+
+// Ctrl held without Alt, Meta or Shift.
+const isCtrlAlone = (event: React.KeyboardEvent<HTMLInputElement>): boolean =>
+  event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey
+
 // Ctrl+Up and Ctrl+Down in the search box move the highlighted column a place within its run, or say why it stays.
 const stepKey = ({
   event,
@@ -295,13 +303,13 @@ const stepKey = ({
   readonly onReorder: (order: ReadonlyArray<string>) => void
   readonly say: (text: string) => void
 }) => {
-  if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
-  if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
+  const step = R.get(reorderSteps, event.key)
+  if (!isCtrlAlone(event) || O.isNone(step)) return
   event.preventDefault()
   const highlighted = event.currentTarget.closest("[cmdk-root]")?.querySelector('[cmdk-item][aria-selected="true"]')
   // The list highlights by an option's words; the option carries its column's id.
   const id = O.fromNullishOr(highlighted?.getAttribute("data-column"))
-  const by = event.key === "ArrowUp" ? -1 : 1
+  const by = step.value
   id.pipe(
     O.flatMap((found) => A.findFirst(columns, (column) => column.id === found)),
     O.flatMap((column) => O.map(placeOf(columns, column.id), (at) => [column, at] as const)),

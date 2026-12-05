@@ -355,6 +355,57 @@ type ScanEvent = Data.TaggedEnum<{
 }>
 const ScanEvent = Data.taggedEnum<ScanEvent>()
 
+// One loaded project's pass over the files still waiting: each it holds is read, and leaves the waiting files.
+function* readWithProject({
+  project,
+  projectName,
+  waiting,
+  relative
+}: {
+  readonly project: Project
+  readonly projectName: string
+  readonly waiting: HashMap.HashMap<string, string>
+  readonly relative: (file: string) => string
+}): Generator<ScanEvent, HashMap.HashMap<string, string>> {
+  let left = waiting
+  for (const [absolute, file] of HashMap.toEntries(waiting)) {
+    const sourceFile = O.fromNullishOr(project.getSourceFile(absolute))
+    if (O.isNone(sourceFile)) continue
+    const reading = Result.try({
+      try: () => readFile({ file: sourceFile.value, project, projectName, relative }),
+      catch: (cause) => ({ file, reason: `read failed: ${Formatter.format(cause)}` })
+    })
+    yield Result.match(reading, {
+      onSuccess: (read) => ScanEvent.Read({ reading: read }),
+      onFailure: (failure) => ScanEvent.Failure({ failure })
+    })
+    left = HashMap.remove(left, absolute)
+  }
+  return left
+}
+
+// One project's turn: loaded from its configuration, or the failure to load it said, then its pass over the files.
+function* scanProject({
+  config,
+  waiting,
+  relative
+}: {
+  readonly config: string
+  readonly waiting: HashMap.HashMap<string, string>
+  readonly relative: (file: string) => string
+}): Generator<ScanEvent, HashMap.HashMap<string, string>> {
+  const loaded = Result.try({
+    try: () => new Project({ tsConfigFilePath: config }),
+    catch: (cause) => ({ file: relative(config), reason: `project did not load: ${Formatter.format(cause)}` })
+  })
+  if (Result.isFailure(loaded)) {
+    yield ScanEvent.Failure({ failure: loaded.failure })
+    return waiting
+  }
+  yield ScanEvent.Project()
+  return yield* readWithProject({ project: loaded.success, projectName: relative(config), waiting, relative })
+}
+
 /** A file belongs to the first project in traversal order that can read it. */
 function* examine({
   configs,
@@ -368,29 +419,7 @@ function* examine({
   let waiting = files
   for (const config of configs) {
     if (HashMap.isEmpty(waiting)) break
-    const loaded = Result.try({
-      try: () => new Project({ tsConfigFilePath: config }),
-      catch: (cause) => ({ file: relative(config), reason: `project did not load: ${Formatter.format(cause)}` })
-    })
-    if (Result.isFailure(loaded)) {
-      yield ScanEvent.Failure({ failure: loaded.failure })
-      continue
-    }
-    const project = loaded.success
-    yield ScanEvent.Project()
-    const projectName = relative(config)
-    for (const [absolute, file] of HashMap.toEntries(waiting)) {
-      const sourceFile = O.fromNullishOr(project.getSourceFile(absolute))
-      if (O.isNone(sourceFile)) continue
-      const reading = Result.try({
-        try: () => readFile({ file: sourceFile.value, project, projectName, relative }),
-        catch: (cause) => ({ file, reason: `read failed: ${Formatter.format(cause)}` })
-      })
-      yield Result.isSuccess(reading)
-        ? ScanEvent.Read({ reading: reading.success })
-        : ScanEvent.Failure({ failure: reading.failure })
-      waiting = HashMap.remove(waiting, absolute)
-    }
+    waiting = yield* scanProject({ config, waiting, relative })
   }
   for (const [, file] of HashMap.toEntries(waiting)) {
     yield ScanEvent.Failure({ failure: { file, reason: "in no TypeScript project of its package" } })

@@ -25,6 +25,7 @@ import { heldMismatch, heldRepresentation } from "./Classify.rules.ts"
 import { EditorKind, editorOf } from "./Edit.policy.ts"
 import { ColumnAccess } from "./Edit.ts"
 import type { CellEntry, Kit } from "./Kit.ts"
+import type { Offers } from "./Offers.ts"
 import { conditionKindOf } from "./QueryEdit.rules.ts"
 import { inheritedOffers } from "./Resolve.ts"
 import { isAddressKey } from "./TableAddress.ts"
@@ -122,6 +123,40 @@ const cellProblems: {
   )
 ])
 
+// A date column offers its range filter (the calendar) when its kit offers DateRange and its filter reads dates.
+const dateRangeOffered = (
+  definition: PropertyDefinition,
+  offered: Offers["filters"],
+  opening: ColumnDefinition["opening"]
+): boolean =>
+  A.contains(offered, "DateRange") &&
+  O.match(opening.filterKind, {
+    onNone: () => conditionKindOf(definition) === "Date",
+    onSome: (kind) => kind === "Date"
+  })
+
+// Whether a column can take a range filter: a date's calendar, or a number's slider where its kit offers Range.
+const rangeOffered = (
+  definition: PropertyDefinition,
+  offered: Offers["filters"],
+  opening: ColumnDefinition["opening"]
+): boolean =>
+  definition.dataType.type === "Date"
+    ? dateRangeOffered(definition, offered, opening)
+    : A.contains(NumericKind.literals, definition.dataType.type) && A.contains(offered, "Range")
+
+// A list of plain values lists its values where its kit offers Contains; a list of lists or of structs never does.
+const elementsListed = (elementType: PropertyType, offered: Offers["filters"]): boolean =>
+  !PropertyType.guards.Array(elementType) && !PropertyType.guards.Struct(elementType) && A.contains(offered, "Contains")
+
+// Whether a column's menus can list its values with counts: a list's elements, or any facet but a struct.
+const listOffered = (type: PropertyType, offered: Offers["filters"], facet: boolean): boolean =>
+  PropertyType.guards.Array(type) ? elementsListed(type.elementType, offered) : type.type !== "Struct" && facet
+
+// The problem an opening makes when it asks a column for what the column does not give.
+const refusedWhen = (asked: boolean, given: boolean, make: () => DefinitionProblem): Problems =>
+  asked && !given ? [make()] : []
+
 const columnProblems: {
   (
     definition: PropertyDefinition,
@@ -152,19 +187,8 @@ const columnProblems: {
     const inherited = inheritedOffers(kit, definition)
     const offered = A.filter(inherited.filters, (input) => !A.contains(without.filters, input))
     const facet = A.contains(offered, "Facet")
-    const range =
-      dataType === "Date"
-        ? A.contains(offered, "DateRange") &&
-          O.match(opening.filterKind, {
-            onNone: () => conditionKindOf(definition) === "Date",
-            onSome: (kind) => kind === "Date"
-          })
-        : A.contains(NumericKind.literals, dataType) && A.contains(offered, "Range")
-    const listed = PropertyType.guards.Array(type)
-      ? !PropertyType.guards.Array(type.elementType) &&
-        !PropertyType.guards.Struct(type.elementType) &&
-        A.contains(offered, "Contains")
-      : dataType !== "Struct" && facet
+    const range = rangeOffered(definition, offered, opening)
+    const listed = listOffered(type, offered, facet)
     const parameterSiblings = A.flatMap(
       A.getSomes([
         parameters.currency,
@@ -201,13 +225,13 @@ const columnProblems: {
           ? []
           : [problem.FilterKindNotFor.make({ column, kind, dataType })]
       ),
-      ...(A.contains(tableOpening.rangeFilters, column) && !range
-        ? [problem.RangeFilterNotFor.make({ column, dataType })]
-        : []),
-      ...(A.contains(tableOpening.quickFacets, column) && !facet
-        ? [problem.QuickFacetNotFor.make({ column, dataType })]
-        : []),
-      ...(opening.listed && !listed ? [problem.ListedNotFor.make({ column, dataType })] : []),
+      ...refusedWhen(A.contains(tableOpening.rangeFilters, column), range, () =>
+        problem.RangeFilterNotFor.make({ column, dataType })
+      ),
+      ...refusedWhen(A.contains(tableOpening.quickFacets, column), facet, () =>
+        problem.QuickFacetNotFor.make({ column, dataType })
+      ),
+      ...refusedWhen(opening.listed, listed, () => problem.ListedNotFor.make({ column, dataType })),
       ...A.map(
         [
           ...A.filter(without.filters, (offer) => !A.contains(inherited.filters, offer)),

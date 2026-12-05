@@ -8,7 +8,8 @@ import * as S from "effect/Schema"
 import * as UiSchema from "effect/ui/UiSchema"
 import * as Html from "effect/ui/html/Html"
 
-const HelloMessage = UiSchema.TaggedEnum({ Clicked: {} })
+/** The one message the component takes. */
+export const HelloMessage = UiSchema.TaggedEnum({ Clicked: {} })
 
 const Hello = Html.component({ name: "Hello", model: S.Struct({ n: S.Finite }), message: HelloMessage }).make({
   init: () => ({ n: 0 }),

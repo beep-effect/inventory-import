@@ -11,7 +11,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { day, when } from "@inventory/ui/Dates.rules"
 
-import { renderTime } from "./TodaysColumns.atoms.ts"
+import { todaysRenderTime } from "./TodaysColumns.atoms.ts"
 
 interface TodaysAddedCellProps {
   readonly row: StoredItem
@@ -23,7 +23,7 @@ interface TodaysAddedCellProps {
  * @category components
  */
 export function TodaysAddedCell({ row }: TodaysAddedCellProps) {
-  const now = useAtomValue(renderTime)
+  const now = useAtomValue(todaysRenderTime)
   const absolute = DateTime.formatIsoDateUtc(row.createdAt)
   const label = AsyncResult.match(now, {
     onInitial: () => absolute,

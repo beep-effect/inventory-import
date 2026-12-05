@@ -15,6 +15,7 @@ import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -303,25 +304,23 @@ const isOneValue = S.is(OneValueOperator)
 const isTwoValue = S.is(TwoValueOperator)
 const isSeveralValue = S.is(SeveralValueOperator)
 
-// A column's key text read back as a condition, or why not.
-const conditionOfText: {
-  (text: string): (column: { readonly property: PropertyDescription }) => Result.Result<Condition, string>
-  (column: { readonly property: PropertyDescription }, text: string): Result.Result<Condition, string>
-} = dual(2, (column: { readonly property: PropertyDescription }, text: string): Result.Result<Condition, string> => {
-  const property = PropertyApiName.make(column.property.name)
-  const found = A.findFirst(allNamesLongestFirst, ([, name]) => text === name || Str.startsWith(`${name}.`)(text))
-  if (O.isNone(found)) {
-    return Result.fail(`${column.property.name}: "${text}" names no comparison`)
-  }
-  const [operator, name] = found.value
-  const rest = text === name ? O.none<string>() : O.some(Str.slice(name.length + 1)(text))
-  // A value read as the column's data type, and one of its codes where the property lists them.
-  const codes = column.property.definition.options
-  const read = (typed: string): Result.Result<ScalarValue, string> =>
+// What reading one condition's values needs: its column, the property it names, the comparison's name in the address
+// and the reader of one value.
+interface ConditionReading {
+  readonly column: { readonly property: PropertyDescription }
+  readonly property: PropertyApiName
+  readonly name: string
+  readonly read: (typed: string) => Result.Result<ScalarValue, string>
+}
+
+// A value read as the column's data type, and one of its codes where the property lists them.
+const valueReader =
+  (column: { readonly property: PropertyDescription }) =>
+  (typed: string): Result.Result<ScalarValue, string> =>
     operandOf(column, typed).pipe(
       Result.mapError((kind) => `${column.property.name}: "${typed}" is not ${aKind(kind)}`),
       Result.flatMap((value) =>
-        O.match(codes, {
+        O.match(column.property.definition.options, {
           onNone: () => Result.succeed(value),
           onSome: (listed) =>
             A.contains(listed, value)
@@ -330,44 +329,102 @@ const conditionOfText: {
         })
       )
     )
-  if (isNoValue(operator)) {
-    return O.isNone(rest)
-      ? Result.succeed(Condition.cases.None.make({ property, operator }))
-      : Result.fail(`${column.property.name}: "${name}" takes no value`)
+
+// A comparison that takes no value, refused when the address gives it one.
+const noValueCondition = (
+  reading: ConditionReading,
+  operator: NoValueOperator,
+  rest: O.Option<string>
+): Result.Result<Condition, string> =>
+  O.isNone(rest)
+    ? Result.succeed(Condition.cases.None.make({ property: reading.property, operator }))
+    : Result.fail(`${reading.column.property.name}: "${reading.name}" takes no value`)
+
+// A comparison of two values (a range), in the order the reader supplied them.
+const twoValueCondition = (
+  reading: ConditionReading,
+  operator: TwoValueOperator,
+  items: ReadonlyArray<string>
+): Result.Result<Condition, string> => {
+  const { column, name, property, read } = reading
+  const ends = items.length === 2 ? O.all([A.head(items), A.get(items, 1)]) : O.none()
+  return O.match(ends, {
+    onNone: () => Result.fail(`${column.property.name}: "${name}" needs two values`),
+    onSome: ([first, last]) =>
+      Result.flatMap(Result.all([read(first), read(last)]), ([from, to]) =>
+        // A range keeps the order the reader supplied.
+        Result.match(conditionOfDraft(column, operator, [first, last]), {
+          onSuccess: () => Result.succeed(Condition.cases.Two.make({ property, operator, from, to })),
+          onFailure: () => Result.fail(`${column.property.name}: "${first}" is after "${last}"`)
+        })
+      )
+  })
+}
+
+// A comparison of several values: the first value that does not read refuses it, and it needs one at least.
+const severalValueCondition = (
+  reading: ConditionReading,
+  operator: SeveralValueOperator,
+  items: ReadonlyArray<string>
+): Result.Result<Condition, string> => {
+  const values = A.map(items, reading.read)
+  const failed = A.getFailures(values)
+  const chosen = A.getSuccesses(values)
+  return A.isReadonlyArrayNonEmpty(failed)
+    ? Result.fail(A.headNonEmpty(failed))
+    : A.isReadonlyArrayNonEmpty(chosen)
+      ? Result.succeed(Condition.cases.Several.make({ property: reading.property, operator, values: chosen }))
+      : Result.fail(`${reading.column.property.name}: "${reading.name}" needs a value`)
+}
+
+// A comparison that takes values, read from the text after its name.
+const valuedCondition = (
+  reading: ConditionReading,
+  operator: ConditionOperator,
+  text: string
+): Result.Result<Condition, string> => {
+  if (isOneValue(operator))
+    return Result.map(reading.read(text), (value) =>
+      Condition.cases.One.make({ property: reading.property, operator, value })
+    )
+  if (isTwoValue(operator)) return twoValueCondition(reading, operator, readList(text))
+  if (isSeveralValue(operator)) return severalValueCondition(reading, operator, readList(text))
+  return Result.fail(`${reading.column.property.name}: "${reading.name}" names no comparison`)
+}
+
+// A condition whose comparison was found by its name: the text after the name, when there is any, holds its values.
+const namedCondition = (
+  column: { readonly property: PropertyDescription },
+  text: string,
+  [operator, name]: readonly [ConditionOperator, string]
+): Result.Result<Condition, string> => {
+  const reading: ConditionReading = {
+    column,
+    property: PropertyApiName.make(column.property.name),
+    name,
+    read: valueReader(column)
   }
-  if (O.isNone(rest)) {
-    return Result.fail(`${column.property.name}: "${name}" needs a value`)
-  }
-  if (isOneValue(operator)) {
-    return Result.map(read(rest.value), (value) => Condition.cases.One.make({ property, operator, value }))
-  }
-  const items = readList(rest.value)
-  if (isTwoValue(operator)) {
-    const ends = items.length === 2 ? O.all([A.head(items), A.get(items, 1)]) : O.none()
-    return O.match(ends, {
-      onNone: () => Result.fail(`${column.property.name}: "${name}" needs two values`),
-      onSome: ([first, last]) =>
-        Result.flatMap(Result.all([read(first), read(last)]), ([from, to]) =>
-          // A range keeps the order the reader supplied.
-          Result.match(conditionOfDraft(column, operator, [first, last]), {
-            onSuccess: () => Result.succeed(Condition.cases.Two.make({ property, operator, from, to })),
-            onFailure: () => Result.fail(`${column.property.name}: "${first}" is after "${last}"`)
-          })
-        )
-    })
-  }
-  if (isSeveralValue(operator)) {
-    const values = A.map(items, read)
-    const failed = A.getFailures(values)
-    const chosen = A.getSuccesses(values)
-    return A.isReadonlyArrayNonEmpty(failed)
-      ? Result.fail(A.headNonEmpty(failed))
-      : A.isReadonlyArrayNonEmpty(chosen)
-        ? Result.succeed(Condition.cases.Several.make({ property, operator, values: chosen }))
-        : Result.fail(`${column.property.name}: "${name}" needs a value`)
-  }
-  return Result.fail(`${column.property.name}: "${name}" names no comparison`)
-})
+  const rest = text === name ? O.none<string>() : O.some(Str.slice(name.length + 1)(text))
+  if (isNoValue(operator)) return noValueCondition(reading, operator, rest)
+  return O.match(rest, {
+    onNone: () => Result.fail(`${column.property.name}: "${name}" needs a value`),
+    onSome: (after) => valuedCondition(reading, operator, after)
+  })
+}
+
+// A column's key text read back as a condition, or why not.
+const conditionOfText: {
+  (text: string): (column: { readonly property: PropertyDescription }) => Result.Result<Condition, string>
+  (column: { readonly property: PropertyDescription }, text: string): Result.Result<Condition, string>
+} = dual(2, (column: { readonly property: PropertyDescription }, text: string): Result.Result<Condition, string> =>
+  O.match(
+    A.findFirst(allNamesLongestFirst, ([, name]) => text === name || Str.startsWith(`${name}.`)(text)),
+    {
+      onNone: () => Result.fail(`${column.property.name}: "${text}" names no comparison`),
+      onSome: (found) => namedCondition(column, text, found)
+    }
+  )
+)
 
 // -----------------------------------------------------------------------------
 // The tree whole, as base64url JSON
@@ -935,6 +992,32 @@ const namedBefore: {
   A.some(A.take(parts, index), (part) => Str.startsWith(`${name}.`)(part))
 )
 
+// The sides an address may pin a column to, by their names in it.
+const pinSides: R.ReadonlyRecord<string, Exclude<ColumnPin, "None">> = { start: "Start", end: "End" }
+
+// A link pins to the start only: a pin to the end only repeats a column the table holds there, and a pin to the start
+// cannot move a column the table holds at the end. Each says why it is refused.
+const pinRefusals: {
+  readonly [K in Exclude<ColumnPin, "None">]: {
+    readonly refused: (heldAtEnd: boolean) => boolean
+    readonly why: string
+  }
+} = {
+  Start: { refused: (heldAtEnd) => heldAtEnd, why: "pins a column this table holds at the end" },
+  End: { refused: (heldAtEnd) => !heldAtEnd, why: "pins to the end, which a link cannot" }
+}
+
+// One known column's pin read from the address, or why it is refused.
+const pinRead = (
+  part: string,
+  name: string,
+  pin: Exclude<ColumnPin, "None">,
+  heldAtEnd: boolean
+): Result.Result<readonly [string, ColumnPin], string> => {
+  const refusal = pinRefusals[pin]
+  return refusal.refused(heldAtEnd) ? Result.fail(`pin: "${part}" ${refusal.why}`) : Result.succeed([name, pin])
+}
+
 /**
  * Reads a view from the address over the view the table opened with: `hide` says every hidden column (else `show`, the
  * columns shown that it opened hidden), `pin` every held one, `format` every formatted one, `total` every calculation
@@ -976,13 +1059,13 @@ export const readView: {
       return O.match(suffix, {
         onNone: () => Result.fail(`pin: "${part}"`),
         onSome: (side) =>
-          (side === "start" || side === "end") && known(name)
-            ? side === "end" && !heldAtEnd(name)
-              ? Result.fail(`pin: "${part}" pins to the end, which a link cannot`)
-              : side === "start" && heldAtEnd(name)
-                ? Result.fail(`pin: "${part}" pins a column this table holds at the end`)
-                : Result.succeed([name, side === "start" ? "Start" : "End"] as const)
-            : Result.fail(`pin: "${part}"`)
+          R.get(pinSides, side).pipe(
+            O.filter(() => known(name)),
+            O.match({
+              onNone: () => Result.fail(`pin: "${part}"`),
+              onSome: (pin) => pinRead(part, name, pin, heldAtEnd(name))
+            })
+          )
       })
     })
   )

@@ -568,9 +568,6 @@ export class Kit<Cells extends CellsShape = {}> {
     return floorOffers(this.byDataType, tag)
   }
 
-  /** Whether a value is a `Kit` made here. */
-  static readonly is = (input: unknown): input is Kit => P.isReadonlyObject(input) && #entryProblems in input
-
   /** The floor. A missing data type, a cell of the wrong value, or an offer outside the policy is a compile error. */
   static readonly byDataType = (entries: DataTypeEntries): Kit =>
     new Kit(entries, HashMap.empty(), ValueTypes.empty, HashMap.empty(), [])

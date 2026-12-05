@@ -21,5 +21,5 @@ Build: `node_modules/.bin/vite build --config experiments/documentation-site/vit
 ## What was found
 
 It builds and prerenders four pages. The site exports its effect/ui component through a record, as demonstrated in
-`ComponentExport.probe.ts`. Report:
+`ComponentExport.probe.ts`, whose component a story in `test/DocumentationSite.test.ts` clicks. Report:
 `explorations/documentation/research/09-a-trial-page-on-effect-ui.md`.

@@ -13,7 +13,7 @@ import * as ReactDOMClient from "react-dom/client"
 import { ThemeProvider } from "@inventory/ui/Theme.component"
 import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
-import { DataTable } from "./DataTable.screen.tsx"
+import { DataTableScreen } from "./DataTable.screen.tsx"
 
 import "./screen.css"
 
@@ -24,7 +24,7 @@ if (O.isSome(root)) {
       <RegistryProvider>
         <ThemeProvider>
           <TooltipProvider>
-            <DataTable />
+            <DataTableScreen />
           </TooltipProvider>
         </ThemeProvider>
       </RegistryProvider>

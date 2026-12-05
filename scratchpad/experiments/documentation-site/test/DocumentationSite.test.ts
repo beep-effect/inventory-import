@@ -9,6 +9,7 @@ import * as Story from "effect/ui/testing/Story"
 
 import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 
+import { Components, HelloMessage } from "../ComponentExport.probe.ts"
 import model from "../Reference.model.json"
 import { llmsTxt, pages, toMarkdown } from "../Reference.rules.ts"
 import { Reference } from "../Reference.schema.ts"
@@ -33,6 +34,16 @@ describe("documentation-site", () => {
       expect(story.model.dark).toBe(false)
       story.send(PageMessage.ClickedTheme())
       expect(story.model.dark).toBe(true)
+    })
+  )
+
+  it.effect(
+    "a component exported inside a record of components counts its clicks in a story",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const story = yield* Story.make(Components.Hello, {})
+      expect(story.model.n).toBe(0)
+      story.send(HelloMessage.Clicked())
+      expect(story.model.n).toBe(1)
     })
   )
 

@@ -43,7 +43,7 @@ import { TodaysTable } from "./reference/TodaysTable.component.tsx"
 import { ItemSample } from "./source/ScratchItems.query.ts"
 import { BuildFailure } from "./table/Table.ts"
 
-export const DataTable = () => {
+export const DataTableScreen = () => {
   const sample = useAtomValue(selectedSample)
   const setSample = useAtomSet(selectedSample)
   const tab = useAtomValue(shownTab)

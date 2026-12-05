@@ -770,7 +770,7 @@ function DateFilterValue({
           className={cn("w-full justify-start text-start", O.isNone(startDate) && "text-muted-foreground")}
         >
           <CalendarIcon />
-          <bdi className="truncate">{O.isSome(dayText) ? dayText.value : "Pick a date"}</bdi>
+          <bdi className="truncate">{O.getOrElse(dayText, () => "Pick a date")}</bdi>
         </Button>
       </PopoverTrigger>
       <PopoverContent dir={dir} id={listboxId} align="start" className="w-auto p-0">
@@ -780,11 +780,10 @@ function DateFilterValue({
             autoFocus
             captionLayout="dropdown"
             mode="range"
-            selected={
-              O.isNone(startDate)
-                ? undefined
-                : { from: startDate.value, to: O.isSome(endDate) ? endDate.value : undefined }
-            }
+            selected={startDate.pipe(
+              O.map((from) => ({ from, to: O.getOrUndefined(endDate) })),
+              O.getOrUndefined
+            )}
             onSelect={(range) =>
               onFilterUpdate({
                 key: filterKey,
@@ -806,7 +805,7 @@ function DateFilterValue({
             autoFocus
             captionLayout="dropdown"
             mode="single"
-            selected={O.isSome(startDate) ? startDate.value : undefined}
+            selected={O.getOrUndefined(startDate)}
             onSelect={(date) => {
               onFilterUpdate({
                 key: filterKey,

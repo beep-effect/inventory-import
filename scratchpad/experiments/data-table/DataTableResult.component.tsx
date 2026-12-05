@@ -6,6 +6,7 @@
 
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Bool from "effect/Boolean"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -104,6 +105,7 @@ import {
 } from "./table/QueryEdit.rules.ts"
 import { QueryRefused } from "./table/QueryRefused.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
+import type { TableQuery } from "./table/TableQuery.ts"
 import {
   chooseFormat,
   chooseTotal,
@@ -451,6 +453,28 @@ const BoundSkeleton = <Row,>(props: { readonly binding: TableBinding<Row> }) => 
   )
 }
 
+// Whether the query narrows the rows by a condition or a quick filter (a search aside).
+const isNarrowed = (query: TableQuery): boolean => O.isSome(query.where) || A.isReadonlyArrayNonEmpty(query.within)
+
+// Whether the query leaves out any row: a condition, a search or a quick filter.
+const isFiltered = (query: TableQuery): boolean => isNarrowed(query) || Str.isNonEmpty(query.search)
+
+// The heading's sort for assistive technology: the direction of the first key, where it is this column's.
+const ariaSortOf = (sorted: O.Option<PropertyOrdering>): "ascending" | "descending" | undefined =>
+  sorted.pipe(
+    O.map((key) => (O.contains(key.direction, "Desc") ? "descending" : "ascending")),
+    O.getOrUndefined
+  )
+
+// The summary's groups, when the view groups the rows and the summary has any.
+const groupingOf = (view: TableView, summary: O.Option<TableSummary>): O.Option<A.NonEmptyReadonlyArray<GroupNode>> =>
+  A.isReadonlyArrayNonEmpty(view.groupBy)
+    ? summary.pipe(
+        O.map((found) => found.groups),
+        O.filter(A.isReadonlyArrayNonEmpty)
+      )
+    : O.none()
+
 // The derived table in today's frame, or on a phone today's cards.
 const DerivedTable = <Row,>(props: {
   readonly binding: TableBinding<Row>
@@ -566,33 +590,67 @@ const DerivedTable = <Row,>(props: {
         onSome: PropertyOrdering.directionOf
       }
     )
-  const filtered = O.isSome(query.where) || Str.isNonEmpty(query.search) || A.isReadonlyArrayNonEmpty(query.within)
+  const filtered = isFiltered(query)
   const place = (slot: Slot<Row> & { readonly offset: number }) => ({
     id: slot.id,
     width: slot.width,
     pin: slot.pin,
     offset: slot.offset
   })
-  const head = A.map(slots, (slot) => {
-    if (Slot.$is("Display")(slot))
-      return (
-        <DataTableHead
-          key={slot.id}
-          column={place(slot)}
-          sort={undefined}
-          {...(resizable({ ofTheView: false, facts: O.none() }) ? { resize: resizeOf(slot, slot.display.label) } : {})}
-        >
-          {slot.display.label}
-        </DataTableHead>
-      )
-    const column = slot.column
+  // A display column's heading: its label, resizable where the frame allows it.
+  const displayHead = (slot: Slot<Row> & { readonly offset: number }, label: string) => (
+    <DataTableHead
+      key={slot.id}
+      column={place(slot)}
+      sort={undefined}
+      {...(resizable({ ofTheView: false, facts: O.none() }) ? { resize: resizeOf(slot, label) } : {})}
+    >
+      {label}
+    </DataTableHead>
+  )
+  // A property column's heading menu: sort, hide, its formats, grouping where the column groups, its moves.
+  const headerOf = (
+    column: ResolvedColumn<Row>,
+    kind: HeadingMode,
+    formats: HeadingFormats
+  ): DataTableColumnHeaderProps => {
     const name = column.property.name
-    const mode = R.get(binding.headings, name)
-    const kind = O.isSome(mode) ? mode.value : HeadingMode.Enum.Label
+    return {
+      label: column.label,
+      plain: HeadingMode.is.Label(kind),
+      sorted: sortedBy(name),
+      canSort: column.sortable,
+      canHide: !A.contains(binding.alwaysShown, name),
+      onSort: (direction) =>
+        setQuery(
+          chooseOrder(
+            query,
+            sortFirst(withOrderShown(query, binding.defaultOrder), PropertyApiName.make(name), direction).orderBy,
+            binding.defaultOrder
+          )
+        ),
+      onHide: () => setView(hideColumn(view, PropertyApiName.make(name))),
+      formats,
+      ...(groups(column)
+        ? {
+            grouping: {
+              grouped: A.contains(view.groupBy, name),
+              onToggle: () => setView(toggleGroupBy(view, PropertyApiName.make(name)))
+            }
+          }
+        : {}),
+      moves: movesOf(PropertyApiName.make(name)),
+      ...(view.typeIcons ? { typeIcon: typeIcon(column.property.definition.dataType.type) } : {}),
+      ...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})
+    }
+  }
+  // A property column's heading: its menu, its sort for assistive technology, resizable where the frame allows it.
+  const propertyHead = (slot: Slot<Row> & { readonly offset: number }, column: ResolvedColumn<Row>) => {
+    const name = column.property.name
+    const kind = O.getOrElse(R.get(binding.headings, name), () => HeadingMode.Enum.Label)
     // The Format submenu: each choice beside the column's first value of the shown rows drawn in it, worked out here
     // so that no row reaches the heading.
-    const original = columnNamed(binding, name)
-    const own = O.isSome(original) ? original.value : column
+    const own = O.getOrElse(columnNamed(binding, name), () => column)
     const firstShown = A.findFirst(props.rows, (row) => Drawn.$is("Shown")(own.draw(row)))
     const formats = (): HeadingFormats => ({
       options: A.map(own.formats, (choice) => ({
@@ -610,45 +668,15 @@ const DerivedTable = <Row,>(props: {
       }),
       onChoose: (id) => setView(chooseFormat(view, PropertyApiName.make(name), O.map(id, FormatChoiceId.make)))
     })
-    const sorted = O.filter(first, (key) => key.property === name)
-    const ariaSort = O.isSome(sorted)
-      ? O.contains(sorted.value.direction, "Desc")
-        ? "descending"
-        : "ascending"
-      : undefined
-    const header: DataTableColumnHeaderProps = {
-      label: column.label,
-      plain: HeadingMode.is.Label(kind),
-      sorted: sortedBy(name),
-      canSort: column.sortable,
-      canHide: !A.contains(binding.alwaysShown, name),
-      onSort: (direction) =>
-        setQuery(
-          chooseOrder(
-            query,
-            sortFirst(withOrderShown(query, binding.defaultOrder), PropertyApiName.make(name), direction).orderBy,
-            binding.defaultOrder
-          )
-        ),
-      onHide: () => setView(hideColumn(view, PropertyApiName.make(name))),
-      formats: formats(),
-      ...(groups(column)
-        ? {
-            grouping: {
-              grouped: A.contains(view.groupBy, name),
-              onToggle: () => setView(toggleGroupBy(view, PropertyApiName.make(name)))
-            }
-          }
-        : {}),
-      moves: movesOf(PropertyApiName.make(name)),
-      ...(view.typeIcons ? { typeIcon: typeIcon(column.property.definition.dataType.type) } : {}),
-      ...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})
-    }
+    const header = headerOf(column, kind, formats())
     return (
       <DataTableHead
         key={name}
         column={place(slot)}
-        sort={ariaSort}
+        sort={first.pipe(
+          O.filter((key) => key.property === name),
+          ariaSortOf
+        )}
         {...(resizable({ ofTheView: true, facts: O.some(headingFactsOf(header)) })
           ? { resize: resizeOf(slot, column.label) }
           : {})}
@@ -656,110 +684,111 @@ const DerivedTable = <Row,>(props: {
         <DataTableColumnHeader {...header} />
       </DataTableHead>
     )
-  })
+  }
+  const head = A.map(slots, (slot) =>
+    Slot.$is("Display")(slot) ? displayHead(slot, slot.display.label) : propertyHead(slot, slot.column)
+  )
   // A list that holds no rows has nothing to search, filter or sort: no toolbar, as today's held list.
-  const toolbar =
-    props.held === 0 ? null : (
-      <DataTableToolbar
-        search={
-          <SearchScope.Provider value={binding.query}>
-            <BoundSearch placeholder={binding.words.search} />
-          </SearchScope.Provider>
-        }
-        filtered={filtered}
-        onReset={() => setQuery(clearAll(query))}
-        viewOptions={
-          <React.Suspense
-            fallback={
-              <StandIn icon={<Settings2 className="text-muted-foreground" />} label="View" className="ms-auto" />
-            }
-          >
-            <LazyScreen
-              screen={viewOptions}
-              props={{
-                columns: A.filterMap(view.columns, (entry) =>
-                  A.contains(binding.alwaysShown, entry.property)
-                    ? Result.failVoid
-                    : columnNamed(binding, entry.property).pipe(
-                        O.map((column) => ({
-                          id: entry.property,
-                          label: column.label,
-                          shown: !entry.hidden,
-                          run: runOf(view, opened, entry.property)
-                        })),
-                        Result.fromOption(() => undefined)
-                      )
+  const drawToolbar = () => (
+    <DataTableToolbar
+      search={
+        <SearchScope.Provider value={binding.query}>
+          <BoundSearch placeholder={binding.words.search} />
+        </SearchScope.Provider>
+      }
+      filtered={filtered}
+      onReset={() => setQuery(clearAll(query))}
+      viewOptions={
+        <React.Suspense
+          fallback={<StandIn icon={<Settings2 className="text-muted-foreground" />} label="View" className="ms-auto" />}
+        >
+          <LazyScreen
+            screen={viewOptions}
+            props={{
+              columns: A.filterMap(view.columns, (entry) =>
+                A.contains(binding.alwaysShown, entry.property)
+                  ? Result.failVoid
+                  : columnNamed(binding, entry.property).pipe(
+                      O.map((column) => ({
+                        id: entry.property,
+                        label: column.label,
+                        shown: !entry.hidden,
+                        run: runOf(view, opened, entry.property)
+                      })),
+                      Result.fromOption(() => undefined)
+                    )
+              ),
+              onToggle: (id) =>
+                O.match(
+                  A.findFirst(view.columns, (entry) => entry.property === id),
+                  { onNone: () => undefined, onSome: (entry) => setView(toggleColumn(view, entry.property)) }
                 ),
-                onToggle: (id) =>
-                  O.match(
-                    A.findFirst(view.columns, (entry) => entry.property === id),
-                    { onNone: () => undefined, onSome: (entry) => setView(toggleColumn(view, entry.property)) }
+              onReorder: (listed) =>
+                O.map(
+                  reorderColumns(
+                    view,
+                    opened,
+                    A.map(listed, (id) => PropertyApiName.make(id))
                   ),
-                onReorder: (listed) =>
-                  O.map(
-                    reorderColumns(
-                      view,
-                      opened,
-                      A.map(listed, (id) => PropertyApiName.make(id))
-                    ),
-                    (next) => setView(next)
-                  ),
-                coverage: {
-                  label: totalsWords.coverage,
-                  on: view.coverage,
-                  onSwitch: () => setView(switchCoverage(view))
-                },
-                typeIcons: {
-                  label: columnWords.typeIcons,
-                  on: view.typeIcons,
-                  onSwitch: () => setView(switchTypeIcons(view))
-                },
-                ...(laidOutApart(view, opened) ? { onReset: () => setView(resetColumns(view, opened)) } : {})
-              }}
-            />
-          </React.Suspense>
+                  (next) => setView(next)
+                ),
+              coverage: {
+                label: totalsWords.coverage,
+                on: view.coverage,
+                onSwitch: () => setView(switchCoverage(view))
+              },
+              typeIcons: {
+                label: columnWords.typeIcons,
+                on: view.typeIcons,
+                onSwitch: () => setView(switchTypeIcons(view))
+              },
+              ...(laidOutApart(view, opened) ? { onReset: () => setView(resetColumns(view, opened)) } : {})
+            }}
+          />
+        </React.Suspense>
+      }
+    >
+      {A.map(binding.quickFacets, (property) => (
+        <QuickFacet key={property} binding={said} property={property} />
+      ))}
+      {/* Additions after today's quick filters: the slider and the calendar (today's Items has neither). */}
+      <React.Suspense
+        fallback={A.filterMap(binding.rangeFilters, (name) =>
+          columnNamed(binding, name).pipe(
+            O.map((column) => (
+              <StandIn key={name} icon={<CirclePlus className="text-muted-foreground" />} label={column.label} />
+            )),
+            Result.fromOption(() => undefined)
+          )
+        )}
+      >
+        <LazyScreen screen={rangeStrip} props={{ table: binding }} />
+      </React.Suspense>
+      {/* Cards have no headings to sort by: on a phone the Sort menu orders them, as on Items. */}
+      <React.Suspense fallback={<StandIn icon={<ArrowDownUp className="text-muted-foreground" />} label="Sort" />}>
+        <LazyScreen screen={sortMenu} props={{ table: { ...binding, columns: ordered } }} />
+      </React.Suspense>
+      <React.Suspense fallback={<StandIn icon={<ListFilter className="text-muted-foreground" />} label="Filter" />}>
+        <LazyScreen screen={filterMenu} props={{ table: said }} />
+      </React.Suspense>
+      {/* An addition after today's Sort and Filter: the Group menu (View stays last, as today's). */}
+      <React.Suspense
+        fallback={
+          // Drawn as the menu draws it: its icon alone while nothing is grouped (`groupIconAlone`).
+          groupIconAlone(view.groupBy) ? (
+            <Button variant="outline" size="icon" disabled aria-label={groupWords.group}>
+              <ListTree className="text-muted-foreground" />
+            </Button>
+          ) : (
+            <StandIn icon={<ListTree className="text-muted-foreground" />} label={groupWords.group} />
+          )
         }
       >
-        {A.map(binding.quickFacets, (property) => (
-          <QuickFacet key={property} binding={said} property={property} />
-        ))}
-        {/* Additions after today's quick filters: the slider and the calendar (today's Items has neither). */}
-        <React.Suspense
-          fallback={A.filterMap(binding.rangeFilters, (name) =>
-            columnNamed(binding, name).pipe(
-              O.map((column) => (
-                <StandIn key={name} icon={<CirclePlus className="text-muted-foreground" />} label={column.label} />
-              )),
-              Result.fromOption(() => undefined)
-            )
-          )}
-        >
-          <LazyScreen screen={rangeStrip} props={{ table: binding }} />
-        </React.Suspense>
-        {/* Cards have no headings to sort by: on a phone the Sort menu orders them, as on Items. */}
-        <React.Suspense fallback={<StandIn icon={<ArrowDownUp className="text-muted-foreground" />} label="Sort" />}>
-          <LazyScreen screen={sortMenu} props={{ table: { ...binding, columns: ordered } }} />
-        </React.Suspense>
-        <React.Suspense fallback={<StandIn icon={<ListFilter className="text-muted-foreground" />} label="Filter" />}>
-          <LazyScreen screen={filterMenu} props={{ table: said }} />
-        </React.Suspense>
-        {/* An addition after today's Sort and Filter: the Group menu (View stays last, as today's). */}
-        <React.Suspense
-          fallback={
-            // Drawn as the menu draws it: its icon alone while nothing is grouped (`groupIconAlone`).
-            groupIconAlone(view.groupBy) ? (
-              <Button variant="outline" size="icon" disabled aria-label={groupWords.group}>
-                <ListTree className="text-muted-foreground" />
-              </Button>
-            ) : (
-              <StandIn icon={<ListTree className="text-muted-foreground" />} label={groupWords.group} />
-            )
-          }
-        >
-          <LazyScreen screen={groupMenu} props={{ columns: ordered, view: binding.view }} />
-        </React.Suspense>
-      </DataTableToolbar>
-    )
+        <LazyScreen screen={groupMenu} props={{ columns: ordered, view: binding.view }} />
+      </React.Suspense>
+    </DataTableToolbar>
+  )
+  const toolbar = props.held === 0 ? null : drawToolbar()
   // The line under the toolbar: what the last save or undo did. Nothing, and no room, until the first.
   const lineBar = O.match(props.edit, { onNone: () => null, onSome: ({ kit }) => <EditLineBar kit={kit} /> })
   const empty =
@@ -769,7 +798,7 @@ const DerivedTable = <Row,>(props: {
       <NoMatch
         noneMatch={binding.words.noneMatch}
         search={query.search}
-        filtered={O.isSome(query.where) || A.isReadonlyArrayNonEmpty(query.within)}
+        filtered={isNarrowed(query)}
         onClear={() => setQuery(setSearch(query, ""))}
       />
     )
@@ -839,8 +868,10 @@ const DerivedTable = <Row,>(props: {
     </DataTableFootCell>
   ))
   // The coverage line, when it is on: under each column of the row, how many of the rows hold a value in it.
-  const subhead = view.coverage
-    ? A.map(slots, (slot) => (
+  const subhead = Bool.match(view.coverage, {
+    onFalse: () => undefined,
+    onTrue: () =>
+      A.map(slots, (slot) => (
         <DataTableSubhead
           key={slot.id}
           column={place(slot)}
@@ -859,7 +890,7 @@ const DerivedTable = <Row,>(props: {
               )}
         </DataTableSubhead>
       ))
-    : undefined
+  })
   // On a phone the totals read as one block after the cards: the row count, then each calculation chosen, in the
   // column's format, each at the end of its line. The block reads them; the menus that choose them are under the
   // table's columns.
@@ -912,12 +943,7 @@ const DerivedTable = <Row,>(props: {
         return A.prepend(inner, Entry.Group<Row>({ node, path, depth, open }))
       })
   )
-  const grouping = A.isReadonlyArrayNonEmpty(view.groupBy)
-    ? summary.pipe(
-        O.map((found) => found.groups),
-        O.filter(A.isReadonlyArrayNonEmpty)
-      )
-    : O.none()
+  const grouping = groupingOf(view, summary)
   const queried: ReadonlyArray<Entry<Row>> = O.match(grouping, {
     onNone: () => A.map(props.rows, (row): Entry<Row> => Entry.Row({ row })),
     onSome: (nodes) => entriesOf(nodes, [], 0)
@@ -1158,31 +1184,30 @@ const DerivedTable = <Row,>(props: {
       return element
     }
   }
-  if (narrow)
-    return (
-      // As narrow as a phone: the rows as cards, the toolbar above them; the cards span the page's gutters.
-      <div className="-mx-4 flex min-h-0 flex-1 flex-col sm:-mx-9">
-        {props.held > 0 && (
-          <div className="px-3 pb-2">
-            {toolbar}
-            {lineBar}
-          </div>
+  const cardsFrame = () => (
+    // As narrow as a phone: the rows as cards, the toolbar above them; the cards span the page's gutters.
+    <div className="-mx-4 flex min-h-0 flex-1 flex-col sm:-mx-9">
+      {props.held > 0 && (
+        <div className="px-3 pb-2">
+          {toolbar}
+          {lineBar}
+        </div>
+      )}
+      <DataTableCards
+        label={binding.label}
+        empty={empty}
+        after={{ heading: count, lines: phoneTotals }}
+        // Decided (a phone's cards are not windowed, and the cost is recorded): the cards draw every line, never a
+        // window of them, so a long list (15,035 cards on Long) is drawn whole; its cost is in the experiment's note.
+        rows={A.map(entries, (entry): CardRow | CardGroup =>
+          Entry.$is("Row")(entry)
+            ? card(entry.row)
+            : { key: groupLine(entry.path), depth: entry.depth, heading: toggleOf(entry) }
         )}
-        <DataTableCards
-          label={binding.label}
-          empty={empty}
-          after={{ heading: count, lines: phoneTotals }}
-          // Decided (a phone's cards are not windowed, and the cost is recorded): the cards draw every line, never a
-          // window of them, so a long list (15,035 cards on Long) is drawn whole; its cost is in the experiment's note.
-          rows={A.map(entries, (entry): CardRow | CardGroup =>
-            Entry.$is("Row")(entry)
-              ? card(entry.row)
-              : { key: groupLine(entry.path), depth: entry.depth, heading: toggleOf(entry) }
-          )}
-        />
-      </div>
-    )
-  return (
+      />
+    </div>
+  )
+  const tableFrame = () => (
     <DataTable
       label={binding.label}
       toolbar={
@@ -1204,6 +1229,7 @@ const DerivedTable = <Row,>(props: {
       {A.isReadonlyArrayEmpty(props.rows) ? <DataTableEmpty columns={slots.length}>{empty}</DataTableEmpty> : null}
     </DataTable>
   )
+  return Bool.match(narrow, { onFalse: tableFrame, onTrue: cardsFrame })
 }
 
 // What the address held that the table could not read: said, never dropped without a word.

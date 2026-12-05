@@ -83,6 +83,38 @@ export const getIsTableShortcutTarget: {
   return document.querySelector(DATA_TABLE_SELECTOR) === root
 })
 
+// A trigger that is disabled takes no shortcut, as today's `disabled` prop.
+const isDisabled = (trigger: HTMLButtonElement | null): boolean => trigger?.disabled === true
+
+/**
+ * Whether a key press reaches a menu: its trigger enabled, the menu open or the press in its table, and never in a box
+ * being typed in.
+ *
+ * @category predicates
+ */
+export const reachesMenu: {
+  (open: boolean, target: EventTarget | null): (trigger: HTMLButtonElement | null) => boolean
+  (trigger: HTMLButtonElement | null, open: boolean, target: EventTarget | null): boolean
+} = dual(
+  3,
+  (trigger: HTMLButtonElement | null, open: boolean, target: EventTarget | null): boolean =>
+    !isDisabled(trigger) && (open || getIsTableShortcutTarget(trigger, target)) && !getIsEditableTarget(target)
+)
+
+/**
+ * Whether a key press is a menu's shortcut: its letter with Shift and Ctrl (or Cmd).
+ *
+ * @category predicates
+ */
+export const isMenuShortcut: {
+  (letter: string): (event: KeyboardEvent) => boolean
+  (event: KeyboardEvent, letter: string): boolean
+} = dual(
+  2,
+  (event: KeyboardEvent, letter: string): boolean =>
+    shortcutKey(event.key) === letter && (event.ctrlKey || event.metaKey) && event.shiftKey
+)
+
 /**
  * Whether a key removes a row of a menu (Backspace or Delete), as today's.
  *
