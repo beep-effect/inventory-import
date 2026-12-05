@@ -204,10 +204,15 @@ sign-in result. Retain the public site key so the teardown check can confirm the
 
 ## Checking it by hand
 
-`curl -c jar -H 'origin: http://localhost:1337' -H 'content-type: application/json'
--d '{"email":"priya@example-works.test","password":"local-test-password"}' localhost:1337/api/auth/sign-in/email`, then
-`curl -b jar localhost:1337/api/v1/identity/me` (on `bun run dev`; plain Vite answers on 5173). A request without the cookie gets `{"_tag":"NotSignedIn",...}` (401),
-whatever headers it sends.
+Set `inventory_origin` to the HTTPS origin `bun run dev` prints, then sign in and read the session.
+
+```sh
+curl -c jar -H "origin: $inventory_origin" -H 'content-type: application/json' \
+  -d '{"email":"priya@example-works.test","password":"local-test-password"}' "$inventory_origin/api/auth/sign-in/email"
+curl -b jar "$inventory_origin/api/v1/identity/me"
+```
+
+A request without the cookie gets `{"_tag":"NotSignedIn",...}` (401).
 
 ## Not done
 

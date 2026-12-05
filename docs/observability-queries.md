@@ -9,7 +9,10 @@ generated: { by: codex/gpt-6.2-sol, at: 2026-12-05T05:12:23Z }
 
 # Diagnose an import in local Grafana
 
-Run `bun run beep app telemetry up` from the checkout. Open the printed Grafana URL and select the **Inventory observability** dashboard. The running Inventory dev stack reloads its Worker bindings when its collector changes. The browser sends telemetry through the app. Give the browser and collector a few seconds to flush. [Compose](../apps/inventory/telemetry/compose.yaml) provisions the dashboard.
+Run `bun run beep app telemetry up` from the checkout. Open its printed Grafana HTTPS URL and select the
+**Inventory observability** dashboard. The root `bun run dev` stack reloads its Worker bindings when the collector
+changes. The browser sends telemetry through the app. Give the browser and collector a few seconds to flush.
+[Local development in a worktree](local-development.md)
 
 The dashboard uses `inventory` for the site Worker, `inventory-web` for the browser,
 and `inventory-model` when the local model Worker exports telemetry. Use synthetic imports and keep trace
