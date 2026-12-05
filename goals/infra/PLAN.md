@@ -17,6 +17,7 @@ as a step of its own.
 | 3 | `packages/infra`: the stage schema, `planFor` and its test | done |
 | 4 | Alchemy at one exact version; the two stacks; `deploy.yml`, not merged to `main` | done |
 | 5 | Browser pass, the documents the moves made false, and the hand-over list | done |
+| 6 | Record the [current setup and 1Password write route](history/2026-12-04-infra-setup-uses-the-op-shim.md). It replaces the setup and rotation instructions recorded below. | done |
 
 **Not done by this goal, and Benjamin's:** step 5 of the brief (his Cloudflare login and `alchemy state bootstrap`)
 and everything after it.
