@@ -99,6 +99,7 @@ Run on 2026-12-05 from this branch merged with `main`, one at a time, under the 
 | SIGKILL after the `LEASE` line (kill test 1) | The listing showed the lease as DEAD, "no process … is running", with its folder (2.6 GiB) and its ref. The next preflight printed `CLEANED 1 leftovers of pushes whose process is gone: 1 folders, 1 refs`, and both were gone. |
 | SIGHUP while turbo ran (kill test 2) | Within 2 seconds none of the run's 11 processes was left, and the lease folder and ref were gone without a sweep. The run ended with status 130 and recorded itself as interrupted. |
 | SIGINT while turbo ran (kill test 3) | The same, within 2 seconds. |
+| `bun run beep ci preflight HEAD`, run to its end | Stopped after 18 minutes 11 seconds at `CI slow tests (1/2)`. Every step before it passed: the root laws, the CLI and catalog packages, the other workspaces, catalog web. `ScimPostgres.slow.test.ts` starts a PostgreSQL that listens only on a socket in a folder it makes under `TMPDIR`; under the lease's `tmp` (102 characters here) that socket's path was about 138 bytes, past the 107 a Unix socket's path may have, and the test failed with "Unknown error: undefined". Under the host's own `TMPDIR` the same path was about 70. The browser journeys after that step did not run. |
 | SIGKILL while turbo ran | Not in the list below, and the one that showed something: 8 processes of the step that was running (its own group, turbo and turbo's tasks) went on after the owner was killed, for between 120 and 150 seconds, until the step's work ended. No later step started. The lease stayed for the next start's sweep. |
 
 So a killed hook leaves no folder and no ref past the next start, and a hook that is told to stop leaves no process.
@@ -107,6 +108,36 @@ sweep from under them. That is the case the process mark and the reap by mark ar
 
 Not run yet: a preflight to its PASS line with a browser journey under the lease's `tmp` (kill test 6), and the same
 under `nohup` (kill test 5).
+
+## The mend: a short TMPDIR
+
+The full preflight showed the risk kill test 6 names, a step earlier than expected. The steps' `TMPDIR` now leaves
+the lease folder for a short folder of the lease's own, `<cache>/beep/t/<nonce>` (`<cache>` as for the lease home,
+`<nonce>` the one the lease's name ends with), a real folder and not a link, so a tool that resolves `TMPDIR` gets the
+short path too. The clones, the baseline and the base ref stay where they were; the `TOOLS` line names both folders.
+
+- **Made with the lease.** `open` makes `<cache>/beep/t`, then the nonce's folder not recursively, so a folder already
+  there fails the open with a sentence naming it and is never taken over. Failing, not drawing another nonce: the
+  nonce is drawn from 36^6 values, so a folder already there is almost never a chance clash and is worth a look, and
+  nothing of the run is made yet. It writes `.beep-lease` with the lease's name. The tmpfs and ramfs refusal is read
+  for this folder on its own, since a mount may lie between it and the lease home.
+- **Removed with the lease.** The release removes it after the lease folder and its ref, each failure said. The
+  sweep, for a lease it judged dead, removes `<cache>/beep/t/<that lease's decoded nonce>` only when `lstat` says it is
+  a folder and its `.beep-lease` holds exactly that lease's name, with the same `removeFolder`; anything else is kept
+  on a `KEPT` line. A live or doubted lease keeps it.
+- **A TMPDIR with no lease** (a hook killed between the two removals, or between making the two) is listed by
+  `ci leftovers` as `TEMP` with its age, size and the lease its `.beep-lease` names. The sweep removes it only when that
+  file decodes as a lease name whose nonce is the folder's own name and `leaseVerdictOf` proves its owner gone, by a
+  path built from the decoded nonce. Because `<cache>/beep/t` is shared by every repository and by machines sharing a
+  home, that owner is judged as one with no folder in this machine's lease home: another boot is a doubt, not a death.
+  A folder with no readable `.beep-lease`, or one that names no lease of its own name, is listed and never removed;
+  a link there is a stray.
+- **The length, as a test.** `tmpFolderOf` and `fitsUnixSocket` show that for a home of ordinary length the failing
+  test's socket fits under the new folder and did not under the lease's `tmp`.
+
+Nothing was run for the mend: no test, type check, law or hook, while the host measures. CI runs the new cases of
+`PrePushLeases.test.ts` first. Not checked: the full preflight to its PASS line under the new `TMPDIR`, and the case
+of a folder already there, which no test reaches since the nonce is drawn at random.
 
 ## The kill test, to run on the host
 
