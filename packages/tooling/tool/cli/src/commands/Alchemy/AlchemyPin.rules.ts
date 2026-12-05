@@ -140,7 +140,29 @@ export const isPinnedSpec = S.is(PinnedSpec)
  * @category getters
  */
 export const entriesOf: {
+  /**
+   * Data-last. Ignoring a non-object dependency field.
+   *
+   * **Example** (Ignoring a non-object dependency field)
+   *
+   * ```ts
+   * import { entriesOf } from "./AlchemyPin.rules.ts"
+   *
+   * entriesOf("dependencies")({ dependencies: false }) // => []
+   * ```
+   */
   (key: string): (manifest: unknown) => ReadonlyArray<readonly [string, unknown]>
+  /**
+   * Data-first. Reading the pinned dependency entries.
+   *
+   * **Example** (Reading the pinned dependency entries)
+   *
+   * ```ts
+   * import { entriesOf } from "./AlchemyPin.rules.ts"
+   *
+   * entriesOf({ dependencies: { alchemy: "1.0" } }, "dependencies") // => [["alchemy", "1.0"]]
+   * ```
+   */
   (manifest: unknown, key: string): ReadonlyArray<readonly [string, unknown]>
 } = dual(2, (manifest: unknown, key: string): ReadonlyArray<readonly [string, unknown]> => {
   const field = P.isObject(manifest) ? manifest[key] : undefined
@@ -185,7 +207,32 @@ export const needs = (manifest: unknown): ReadonlyArray<readonly [string, string
  *
  * @category getters
  */
-export const pinnedFile: { (commit: string): (name: string) => string; (name: string, commit: string): string } = dual(
+export const pinnedFile: {
+  /**
+   * Data-last. Reusing the revision for another package.
+   *
+   * **Example** (Reusing the revision for another package)
+   *
+   * ```ts
+   * import { pinnedFile } from "./AlchemyPin.rules.ts"
+   *
+   * pinnedFile("abc123")("alchemy") // => "alchemy-abc123.tgz"
+   * ```
+   */
+  (commit: string): (name: string) => string
+  /**
+   * Data-first. Naming a scoped package archive.
+   *
+   * **Example** (Naming a scoped package archive)
+   *
+   * ```ts
+   * import { pinnedFile } from "./AlchemyPin.rules.ts"
+   *
+   * pinnedFile("@alchemy/core", "abc123") // => "alchemy-core-abc123.tgz"
+   * ```
+   */
+  (name: string, commit: string): string
+} = dual(
   2,
   (name: string, commit: string): string => `${Str.replace(/\//g, "-")(Str.replace(/^@+/, "")(name))}-${commit}.tgz`
 )

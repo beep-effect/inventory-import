@@ -101,7 +101,29 @@ const named = (pairs: ReadonlyArray<readonly [string, number]>): string =>
  * @category formatting
  */
 export const censusLines: {
+  /**
+   * Data-last. Naming the revision used for the census.
+   *
+   * **Example** (Naming the revision used for the census)
+   *
+   * ```ts
+   * import { censusLines } from "./Conflicts.rules.ts"
+   *
+   * censusLines("release")([])[0]?.text.startsWith("conflicts census at release:") // => true
+   * ```
+   */
   (at: string): (merges: ReadonlyArray<ReplayedMerge>) => ReadonlyArray<Line>
+  /**
+   * Data-first. Reporting a census with no merges.
+   *
+   * **Example** (Reporting a census with no merges)
+   *
+   * ```ts
+   * import { censusLines } from "./Conflicts.rules.ts"
+   *
+   * censusLines([], "main")[0]?.text.includes("0 of 0 merges conflicted") // => true
+   * ```
+   */
   (merges: ReadonlyArray<ReplayedMerge>, at: string): ReadonlyArray<Line>
 } = dual(2, (merges: ReadonlyArray<ReplayedMerge>, at: string): ReadonlyArray<Line> => {
   const conflicted = A.filter(merges, (merge) => A.isReadonlyArrayNonEmpty(merge.files))

@@ -404,7 +404,29 @@ export const rowCount = (sections: ReadonlyArray<PageSection>): number =>
  * @category getters
  */
 export const firstDifferingLine: {
+  /**
+   * Data-last. Locating a newly appended line.
+   *
+   * **Example** (Locating a newly appended line)
+   *
+   * ```ts
+   * import { firstDifferingLine } from "./CommandsPage.rules.ts"
+   *
+   * firstDifferingLine("run\nnext")("run") // => 2
+   * ```
+   */
   (generated: string): (committed: string) => number
+  /**
+   * Data-first. Locating the first edited line.
+   *
+   * **Example** (Locating the first edited line)
+   *
+   * ```ts
+   * import { firstDifferingLine } from "./CommandsPage.rules.ts"
+   *
+   * firstDifferingLine("run\nold", "run\nnew") // => 2
+   * ```
+   */
   (committed: string, generated: string): number
 } = dual(2, (committed: string, generated: string): number => {
   const left = Str.split(committed, "\n")

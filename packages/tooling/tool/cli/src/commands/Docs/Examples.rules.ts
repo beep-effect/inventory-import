@@ -145,7 +145,37 @@ const fencesOfComment =
  * @category getters
  */
 export const fencesAmong: {
+  /**
+   * Data-last. Numbering the first code line after the opening fence.
+   *
+   * **Example** (Numbering the first code line after the opening fence)
+   *
+   * ```ts
+   * import { fencesAmong } from "./Examples.rules.ts"
+   *
+   * const marker = String.fromCharCode(96).repeat(3)
+   * const value = ["*", " * " + marker + "ts", " * const price = 4", " * " + marker].join("\n")
+   * const block = { type: "Block", value, start: 0 }
+   *
+   * fencesAmong(() => 10)([block])[0]?.fence.line // => 11
+   * ```
+   */
   (lineAt: (offset: number) => number): (comments: ReadonlyArray<unknown>) => ReadonlyArray<FenceAt>
+  /**
+   * Data-first. Extracting the code inside a documentation example.
+   *
+   * **Example** (Extracting the code inside a documentation example)
+   *
+   * ```ts
+   * import { fencesAmong } from "./Examples.rules.ts"
+   *
+   * const marker = String.fromCharCode(96).repeat(3)
+   * const value = ["*", " * " + marker + "ts", " * const price = 4", " * " + marker].join("\n")
+   * const block = { type: "Block", value, start: 0 }
+   *
+   * fencesAmong([block], () => 10)[0]?.fence.code // => "const price = 4"
+   * ```
+   */
   (comments: ReadonlyArray<unknown>, lineAt: (offset: number) => number): ReadonlyArray<FenceAt>
 } = dual(2, (comments: ReadonlyArray<unknown>, lineAt: (offset: number) => number): ReadonlyArray<FenceAt> =>
   A.flatMap(A.filterMap(comments, Filter.fromPredicateOption(docComment)), fencesOfComment(lineAt))
@@ -158,7 +188,37 @@ export const fencesAmong: {
  * @category getters
  */
 export const fenceOffsets: {
+  /**
+   * Data-last. Ignoring a runnable fence during a broken-example sweep.
+   *
+   * **Example** (Ignoring a runnable fence during a broken-example sweep)
+   *
+   * ```ts
+   * import { fenceOffsets } from "./Examples.rules.ts"
+   *
+   * const marker = String.fromCharCode(96).repeat(3)
+   * const value = ["*", " * " + marker + "ts", " * const price = 4", " * " + marker].join("\n")
+   * const block = { type: "Block", value, start: 0 }
+   *
+   * fenceOffsets(["Broken"])([block]) // => []
+   * ```
+   */
   (modes: ReadonlyArray<FenceMode>): (comments: ReadonlyArray<unknown>) => ReadonlyArray<number>
+  /**
+   * Data-first. Finding the source location of a runnable fence.
+   *
+   * **Example** (Finding the source location of a runnable fence)
+   *
+   * ```ts
+   * import { fenceOffsets } from "./Examples.rules.ts"
+   *
+   * const marker = String.fromCharCode(96).repeat(3)
+   * const value = ["*", " * " + marker + "ts", " * const price = 4", " * " + marker].join("\n")
+   * const block = { type: "Block", value, start: 0 }
+   *
+   * fenceOffsets([block], ["Run"]) // => [4]
+   * ```
+   */
   (comments: ReadonlyArray<unknown>, modes: ReadonlyArray<FenceMode>): ReadonlyArray<number>
 } = dual(2, (comments: ReadonlyArray<unknown>, modes: ReadonlyArray<FenceMode>): ReadonlyArray<number> =>
   A.map(

@@ -127,7 +127,35 @@ const pushesIn: {
  * @category getters
  */
 export const pushesOf: {
+  /**
+   * Data-last. Ignoring a command that only mentions a push.
+   *
+   * **Example** (Ignoring a command that only mentions a push)
+   *
+   * ```ts
+   * import { pushesOf } from "./PushHook.rules.ts"
+   * import * as O from "effect/Option"
+   *
+   * const folders = { cwd: O.some("/repo"), home: O.none<string>() }
+   *
+   * pushesOf(folders)("echo git push origin feature") // => []
+   * ```
+   */
   (folders: Folders): (command: string) => ReadonlyArray<GitPush>
+  /**
+   * Data-first. Reading the destination from a git push command.
+   *
+   * **Example** (Reading the destination from a git push command)
+   *
+   * ```ts
+   * import { pushesOf } from "./PushHook.rules.ts"
+   * import * as O from "effect/Option"
+   *
+   * const folders = { cwd: O.some("/repo"), home: O.none<string>() }
+   *
+   * pushesOf("git push origin feature", folders)[0]?.args // => ["origin", "feature"]
+   * ```
+   */
   (command: string, folders: Folders): ReadonlyArray<GitPush>
 } = dual(2, pushesIn)
 
@@ -211,7 +239,31 @@ const instead =
  * @category getters
  */
 export const pushRefusal: {
+  /**
+   * Data-last. Allowing an ordinary update to a topic branch.
+   *
+   * **Example** (Allowing an ordinary update to a topic branch)
+   *
+   * ```ts
+   * import { pushRefusal } from "./PushHook.rules.ts"
+   * import * as O from "effect/Option"
+   *
+   * O.isNone(pushRefusal(O.some("topic"))({ directory: O.none(), args: ["origin", "topic"] })) // => true
+   * ```
+   */
   (branch: O.Option<string>): (push: GitPush) => O.Option<string>
+  /**
+   * Data-first. Recognizing a forced update to a topic branch.
+   *
+   * **Example** (Recognizing a forced update to a topic branch)
+   *
+   * ```ts
+   * import { pushRefusal } from "./PushHook.rules.ts"
+   * import * as O from "effect/Option"
+   *
+   * O.isSome(pushRefusal({ directory: O.none(), args: ["--force", "origin", "topic"] }, O.some("topic"))) // => true
+   * ```
+   */
   (push: GitPush, branch: O.Option<string>): O.Option<string>
 } = dual(2, (push: GitPush, branch: O.Option<string>): O.Option<string> => {
   const { options } = parts(push.args)

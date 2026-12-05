@@ -237,7 +237,41 @@ export const pinEnv = (temp: string): ReadonlyArray<RunnerLine> =>
  * @category getters
  */
 export const pinOutput: {
+  /**
+   * Data-last. Separating cached releases by version.
+   *
+   * **Example** (Separating cached releases by version)
+   *
+   * ```ts
+   * import { pinOutput } from "./Ci.rules.ts"
+   * import { RobotPin } from "./Ci.schema.ts"
+   * import { plainPin } from "./Ci.rules.ts"
+   * import * as Result from "effect/Result"
+   * import * as O from "effect/Option"
+   *
+   * const pin = Result.getOrThrow(plainPin(RobotPin.make({ release: O.some("v1"), sha256: O.some("ab"), javaMajor: O.some(17) })))
+   *
+   * pinOutput("/work")(pin)[2]?.value // => "/work/cache/inventory-import/robot/v1"
+   * ```
+   */
   (temp: string): (pin: PlainPin) => ReadonlyArray<RunnerLine>
+  /**
+   * Data-first. Setting the Java major version requested by the pin.
+   *
+   * **Example** (Setting the Java major version requested by the pin)
+   *
+   * ```ts
+   * import { pinOutput } from "./Ci.rules.ts"
+   * import { RobotPin } from "./Ci.schema.ts"
+   * import { plainPin } from "./Ci.rules.ts"
+   * import * as Result from "effect/Result"
+   * import * as O from "effect/Option"
+   *
+   * const pin = Result.getOrThrow(plainPin(RobotPin.make({ release: O.some("v1"), sha256: O.some("ab"), javaMajor: O.some(17) })))
+   *
+   * pinOutput(pin, "/work")[0]?.value // => "17"
+   * ```
+   */
   (pin: PlainPin, temp: string): ReadonlyArray<RunnerLine>
 } = dual(2, (pin: PlainPin, temp: string): ReadonlyArray<RunnerLine> => [
   plain({ name: "java", value: pin.javaMajor }),

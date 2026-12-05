@@ -301,7 +301,29 @@ const assembled: {
  * @category formatting
  */
 export const spliceFooter: {
+  /**
+   * Data-last. Writing a receipt into an empty body.
+   *
+   * **Example** (Writing a receipt into an empty body)
+   *
+   * ```ts
+   * import { spliceFooter } from "./Provenance.rules.ts"
+   *
+   * spliceFooter("Session receipt")("") // => "Session receipt"
+   * ```
+   */
   (rendered: string): (self: string) => string
+  /**
+   * Data-first. Separating provenance from the pull request body.
+   *
+   * **Example** (Separating provenance from the pull request body)
+   *
+   * ```ts
+   * import { spliceFooter } from "./Provenance.rules.ts"
+   *
+   * spliceFooter("Change summary", "Session receipt") // => "Change summary\n\nSession receipt"
+   * ```
+   */
   (self: string, rendered: string): string
 } = dual(2, (self: string, rendered: string): string =>
   O.match(findFooter(self), {

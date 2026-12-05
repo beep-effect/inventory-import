@@ -540,7 +540,29 @@ export const listedWithVendor = Effect.fn("listed.listedWithVendor")(function* (
  * @category getters
  */
 export const ownListedFiles: {
+  /**
+   * Data-last. Excluding the subtree of a vendored kit.
+   *
+   * **Example** (Excluding the subtree of a vendored kit)
+   *
+   * ```ts
+   * import { ownListedFiles } from "./listed.ts"
+   *
+   * ownListedFiles(["ui/vendor.json"])(["ui/button.ts", "app.ts"]) // => ["app.ts"]
+   * ```
+   */
   (vendored: ReadonlyArray<string>): (listed: ReadonlyArray<string>) => ReadonlyArray<string>
+  /**
+   * Data-first. Skipping duplicate files and declaration outputs.
+   *
+   * **Example** (Skipping duplicate files and declaration outputs)
+   *
+   * ```ts
+   * import { ownListedFiles } from "./listed.ts"
+   *
+   * ownListedFiles(["a.ts", "a.ts", "a.d.ts"], []) // => ["a.ts"]
+   * ```
+   */
   (listed: ReadonlyArray<string>, vendored: ReadonlyArray<string>): ReadonlyArray<string>
 } = dual(2, (listed: ReadonlyArray<string>, vendored: ReadonlyArray<string>): ReadonlyArray<string> => {
   const kit = A.map(A.filter(vendored, Str.isNonEmpty), (file) =>

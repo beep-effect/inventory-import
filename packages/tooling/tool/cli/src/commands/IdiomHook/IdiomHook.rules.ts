@@ -55,7 +55,29 @@ export interface IdiomScanner<H = unknown> {
  * @category converting
  */
 export const parseIdiomSource: {
+  /**
+   * Data-last. Reporting malformed TypeScript to the edit hook.
+   *
+   * **Example** (Reporting malformed TypeScript to the edit hook)
+   *
+   * ```ts
+   * import { parseIdiomSource } from "./IdiomHook.rules.ts"
+   *
+   * parseIdiomSource("const =")("item.ts").errors.length > 0 // => true
+   * ```
+   */
   (text: string): (self: string) => ParseResult
+  /**
+   * Data-first. Parsing JSX with a TSX filename.
+   *
+   * **Example** (Parsing JSX with a TSX filename)
+   *
+   * ```ts
+   * import { parseIdiomSource } from "./IdiomHook.rules.ts"
+   *
+   * parseIdiomSource("view.tsx", "const row = <span />").errors.length // => 0
+   * ```
+   */
   (self: string, text: string): ParseResult
 } = dual(2, (self: string, text: string): ParseResult =>
   parseSync(self, text, { sourceType: "module", lang: Str.endsWith(".tsx")(self) ? "tsx" : "ts" })

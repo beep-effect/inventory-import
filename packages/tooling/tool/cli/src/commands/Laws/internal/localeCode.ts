@@ -15,7 +15,7 @@ import * as Str from "effect/String"
 import { isVariableRef, visit } from "messageformat"
 import { cstKey, messageFromCST, parseCST } from "messageformat/cst"
 
-import type { ListedSource, ListedSpec } from "./listed.ts"
+import type { ListedSource } from "./listed.ts"
 import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, nodesIn, specifierName, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
 
@@ -323,7 +323,44 @@ const catalogPlaces = (program: Node) => (read: ListedSource) => {
  *
  * @category getters
  */
-export const formatOffsets: ListedSpec["offsets"] = dual(2, (program: Node, read: ListedSource) => {
+export const formatOffsets: {
+  /**
+   * Data-last. Allowing numeric arithmetic without formatting.
+   *
+   * **Example** (Allowing numeric arithmetic without formatting)
+   *
+   * ```ts
+   * import { formatOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const total = price * quantity"
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * formatOffsets(read)(O.getOrThrow(program)) // => []
+   * ```
+   */
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Finding a direct number formatter.
+   *
+   * **Example** (Finding a direct number formatter)
+   *
+   * ```ts
+   * import { formatOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "new Intl.NumberFormat()"
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * formatOffsets(O.getOrThrow(program), read).length // => 1
+   * ```
+   */
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource) => {
   const catalog = catalogFile.test(read.file) || /(?:Book|Catalog|Translation)\s*<|\bcases\s*:/.test(read.source)
   const books = catalog ? catalogPlaces(program)(read) : { places: [], languageKeys: MutableHashSet.empty<number>() }
   if (inLocale(read.file)) return books.places
@@ -404,7 +441,44 @@ const returnedWord = (node: Node): boolean =>
  *
  * @category getters
  */
-export const pluralOffsets: ListedSpec["offsets"] = dual(2, (program: Node, _read: ListedSource) =>
+export const pluralOffsets: {
+  /**
+   * Data-last. Allowing a count-based choice between numbers.
+   *
+   * **Example** (Allowing a count-based choice between numbers)
+   *
+   * ```ts
+   * import { pluralOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const delta = n === 1 ? 2 : 3"
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * pluralOffsets(read)(O.getOrThrow(program)) // => []
+   * ```
+   */
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Finding a count-based choice between nouns.
+   *
+   * **Example** (Finding a count-based choice between nouns)
+   *
+   * ```ts
+   * import { pluralOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const label = n === 1 ? \"row\" : \"rows\""
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * pluralOffsets(O.getOrThrow(program), read).length // => 1
+   * ```
+   */
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, _read: ListedSource) =>
   offsetsIn(program)((node) => {
     // A helper can call its string parameters anything. Their annotations distinguish them from numeric alternatives.
     if (
@@ -492,7 +566,44 @@ export const pluralOffsets: ListedSpec["offsets"] = dual(2, (program: Node, _rea
  *
  * @category getters
  */
-export const messageOffsets: ListedSpec["offsets"] = dual(2, (program: Node, read: ListedSource) => {
+export const messageOffsets: {
+  /**
+   * Data-last. Allowing a plain message property outside a schema.
+   *
+   * **Example** (Allowing a plain message property outside a schema)
+   *
+   * ```ts
+   * import { messageOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const event = { message: \"saved\" }"
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * messageOffsets(read)(O.getOrThrow(program)) // => []
+   * ```
+   */
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Locating a message in schema annotations.
+   *
+   * **Example** (Locating a message in schema annotations)
+   *
+   * ```ts
+   * import { messageOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "import * as S from \"effect/Schema\"; S.String.annotate({ message: \"Enter a name\" })"
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * messageOffsets(O.getOrThrow(program), read).length // => 1
+   * ```
+   */
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource) => {
   if (!/message/.test(read.source)) return []
   const schemas = MutableHashSet.empty<string>()
   const identities = MutableHashSet.empty<string>()
@@ -572,7 +683,44 @@ const physicalUtility = (token: string) => {
  *
  * @category getters
  */
-export const directionOffsets: ListedSpec["offsets"] = dual(2, (program: Node, _read: ListedSource) => {
+export const directionOffsets: {
+  /**
+   * Data-last. Accepting logical padding that follows text direction.
+   *
+   * **Example** (Accepting logical padding that follows text direction)
+   *
+   * ```ts
+   * import { directionOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const className = \"ps-4\""
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * directionOffsets(read)(O.getOrThrow(program)) // => []
+   * ```
+   */
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Finding physical padding in a class list.
+   *
+   * **Example** (Finding physical padding in a class list)
+   *
+   * ```ts
+   * import { directionOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const className = \"pl-4\""
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * directionOffsets(O.getOrThrow(program), read).length // => 1
+   * ```
+   */
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, _read: ListedSource) => {
   const resolve = localValues(constants(program))
   const inLiteral = (part: Node) => {
     if (part.type !== syntaxNodeTypes.Literal && part.type !== "TemplateElement") return []

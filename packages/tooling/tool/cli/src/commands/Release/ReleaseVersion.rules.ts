@@ -309,7 +309,35 @@ export const linesOf = (text: string) => A.filter(Str.split("\n")(text), Str.isN
  * @category combinators
  */
 export const withVersion: {
+  /**
+   * Data-last. Preserving spacing in a formatted manifest.
+   *
+   * **Example** (Preserving spacing in a formatted manifest)
+   *
+   * ```ts
+   * import { withVersion } from "./ReleaseVersion.rules.ts"
+   * import { computedVersion } from "./ReleaseVersion.rules.ts"
+   *
+   * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
+   *
+   * withVersion(version)('  "version": "0.1.0"') // => '  "version": "2.1.3"'
+   * ```
+   */
   (version: Version): (text: string) => string
+  /**
+   * Data-first. Updating the manifest version.
+   *
+   * **Example** (Updating the manifest version)
+   *
+   * ```ts
+   * import { withVersion } from "./ReleaseVersion.rules.ts"
+   * import { computedVersion } from "./ReleaseVersion.rules.ts"
+   *
+   * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
+   *
+   * withVersion('{"version":"1.0.0"}', version) // => '{"version":"2.1.3"}'
+   * ```
+   */
   (text: string, version: Version): string
 } = dual(2, (text: string, version: Version) =>
   Str.replace(/("version"\s*:\s*")[^"]*(")/, `$1${written(version)}$2`)(text)
@@ -329,7 +357,35 @@ export const versionInFile = (text: string): O.Option<Version> =>
  * @category combinators
  */
 export const lockWithVersion: {
+  /**
+   * Data-last. Leaving another workspace version intact.
+   *
+   * **Example** (Leaving another workspace version intact)
+   *
+   * ```ts
+   * import { lockWithVersion } from "./ReleaseVersion.rules.ts"
+   * import { computedVersion } from "./ReleaseVersion.rules.ts"
+   *
+   * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
+   *
+   * lockWithVersion(version)('"apps/model": {"version": "1.0.0"}') // => '"apps/model": {"version": "1.0.0"}'
+   * ```
+   */
   (version: Version): (text: string) => string
+  /**
+   * Data-first. Updating the inventory workspace in the lockfile.
+   *
+   * **Example** (Updating the inventory workspace in the lockfile)
+   *
+   * ```ts
+   * import { lockWithVersion } from "./ReleaseVersion.rules.ts"
+   * import { computedVersion } from "./ReleaseVersion.rules.ts"
+   *
+   * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
+   *
+   * lockWithVersion('"apps/inventory": {"version": "1.0.0"}', version) // => '"apps/inventory": {"version": "2.1.3"}'
+   * ```
+   */
   (text: string, version: Version): string
 } = dual(2, (text: string, version: Version) =>
   Str.replace(/("apps\/inventory":\s*\{[^{}]*?"version":\s*")[^"]*(")/, `$1${written(version)}$2`)(text)
