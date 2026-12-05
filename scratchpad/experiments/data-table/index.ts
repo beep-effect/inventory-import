@@ -1,3 +1,9 @@
+/**
+ * The core types and operations used by the data table experiments.
+ *
+ * @packageDocumentation
+ */
+
 export * as Aggregation from "./core/Aggregation/index.ts"
 export * as DataType from "./core/DataType/index.ts"
 export * as Filter from "./core/Filter/index.ts"

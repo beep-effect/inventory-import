@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -83,43 +84,8 @@ const namedOperator = (
   user: { readonly email: string; readonly emailVerified: boolean }
 ) => user.emailVerified === true && isOperator(operators, user.email)
 
-interface FoundAccount {
-  readonly id: string
-  readonly name: string
-}
-
-const accountOf = Effect.fn("Operators.account")(function* (
-  find: (id: string) => Promise<FoundAccount | null>,
-  userId: string
-): Effect.fn.Return<FoundAccount, APIError> {
-  const target = yield* Effect.tryPromise({ try: () => find(userId), catch: kept })
-  if (target === null) return yield* Effect.fail(missing())
-  return target
-})
-
-const setBan = (
-  update: (
-    id: string,
-    data: {
-      readonly banned: boolean
-      readonly banReason: string | null
-      readonly banExpires: null
-      readonly updatedAt: Date
-    }
-  ) => Promise<FoundAccount>,
-  userId: string,
-  data: { readonly banned: boolean; readonly banReason: string | null; readonly createdAt: Date }
-) =>
-  Effect.tryPromise({
-    try: () =>
-      update(userId, {
-        banned: data.banned,
-        banReason: data.banReason,
-        banExpires: null,
-        updatedAt: data.createdAt
-      }),
-    catch: kept
-  })
+const accountOf = <Account extends { readonly id: string; readonly name: string }>(found: O.Option<Account>) =>
+  Effect.fromOption(found).pipe(Effect.mapError(() => missing()))
 
 const clock = Effect.fn("Operators.clock")(function* (): Effect.fn.Return<
   { readonly createdAt: Date; readonly expiresAt: Date },
@@ -128,7 +94,7 @@ const clock = Effect.fn("Operators.clock")(function* (): Effect.fn.Return<
   const now = yield* DateTime.now
   return {
     createdAt: DateTime.toDateUtc(now),
-    expiresAt: DateTime.toDateUtc(DateTime.addDuration(now, Duration.hours(1)))
+    expiresAt: pipe(now, DateTime.addDuration(Duration.hours(1)), DateTime.toDateUtc)
   }
 })
 
@@ -194,11 +160,19 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
           return yield* Effect.fail(
             APIError.from("BAD_REQUEST", { code: "OPERATOR_FORBIDDEN", message: "You cannot ban your own account." })
           )
-        const target = yield* accountOf((id) => ctx.context.internalAdapter.findUserById(id), ctx.body.userId)
-        const user = yield* setBan((id, data) => ctx.context.internalAdapter.updateUser(id, data), ctx.body.userId, {
-          banned: true,
-          banReason: ctx.body.banReason ?? "No reason",
-          createdAt
+        const target = yield* Effect.tryPromise({
+          try: () => ctx.context.internalAdapter.findUserById(ctx.body.userId),
+          catch: kept
+        }).pipe(Effect.map(O.fromNullishOr), Effect.flatMap(accountOf))
+        const user = yield* Effect.tryPromise({
+          try: () =>
+            ctx.context.internalAdapter.updateUser(ctx.body.userId, {
+              banned: true,
+              banReason: ctx.body.banReason ?? "No reason",
+              banExpires: null,
+              updatedAt: createdAt
+            }),
+          catch: kept
         })
         yield* Effect.tryPromise({
           try: () => ctx.context.internalAdapter.deleteUserSessions(ctx.body.userId),
@@ -225,11 +199,19 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
       Effect.gen(function* () {
         const actor = yield* requireOperator({ operators, ctx })
         const { createdAt } = yield* clock()
-        const target = yield* accountOf((id) => ctx.context.internalAdapter.findUserById(id), ctx.body.userId)
-        const user = yield* setBan((id, data) => ctx.context.internalAdapter.updateUser(id, data), ctx.body.userId, {
-          banned: false,
-          banReason: null,
-          createdAt
+        const target = yield* Effect.tryPromise({
+          try: () => ctx.context.internalAdapter.findUserById(ctx.body.userId),
+          catch: kept
+        }).pipe(Effect.map(O.fromNullishOr), Effect.flatMap(accountOf))
+        const user = yield* Effect.tryPromise({
+          try: () =>
+            ctx.context.internalAdapter.updateUser(ctx.body.userId, {
+              banned: false,
+              banReason: null,
+              banExpires: null,
+              updatedAt: createdAt
+            }),
+          catch: kept
         })
         yield* record(
           ctx.context.adapter.create,
@@ -252,7 +234,10 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
       Effect.gen(function* () {
         const actor = yield* requireOperator({ operators, ctx })
         const { createdAt } = yield* clock()
-        const target = yield* accountOf((id) => ctx.context.internalAdapter.findUserById(id), ctx.body.userId)
+        const target = yield* Effect.tryPromise({
+          try: () => ctx.context.internalAdapter.findUserById(ctx.body.userId),
+          catch: kept
+        }).pipe(Effect.map(O.fromNullishOr), Effect.flatMap(accountOf))
         yield* Effect.tryPromise({
           try: () => ctx.context.internalAdapter.deleteUserSessions(ctx.body.userId),
           catch: kept
@@ -310,7 +295,10 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
         const { createdAt, expiresAt } = yield* clock()
         if (ctx.body.userId === actor.user.id)
           return yield* Effect.fail(refused("OPERATOR_FORBIDDEN", "You cannot sign in as your own account."))
-        const target = yield* accountOf((id) => ctx.context.internalAdapter.findUserById(id), ctx.body.userId)
+        const target = yield* Effect.tryPromise({
+          try: () => ctx.context.internalAdapter.findUserById(ctx.body.userId),
+          catch: kept
+        }).pipe(Effect.map(O.fromNullishOr), Effect.flatMap(accountOf))
         const session = yield* Effect.tryPromise({
           try: () =>
             ctx.context.internalAdapter.createSession(

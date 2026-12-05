@@ -10,8 +10,10 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -22,10 +24,24 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import { perKey } from "@beep/browser/PerKey"
+
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { ColumnAccess, CellAt, CellEdit, EditLog, EditProblem, EditValue, LogNote, RecordKey, SentEdit, UndoRefused } from "../table/Edit.ts"
-import type { Revision } from "../table/Edit.ts"
+import { PropertyType } from "../core/Property/Property.model.ts"
 import { EditorKind, editorOf } from "../table/Edit.policy.ts"
+import type { Revision } from "../table/Edit.ts"
+import {
+  CellAt,
+  CellEdit,
+  ColumnAccess,
+  EditLog,
+  EditProblem,
+  EditValue,
+  LogNote,
+  RecordKey,
+  SentEdit,
+  UndoRefused
+} from "../table/Edit.ts"
 import {
   afterSent,
   cannotUndoSentence,
@@ -35,9 +51,9 @@ import {
   refusedSentence,
   savedSentence,
   sending,
-  undoneSentence,
   undoOf,
-  undoRefusedSentence
+  undoRefusedSentence,
+  undoneSentence
 } from "../table/EditLog.rules.ts"
 import type { ColumnReading, EditReading, ReadColumn } from "../table/EditReading.rules.ts"
 import { heldOf, readingOf, rowValueOf } from "../table/EditReading.rules.ts"
@@ -46,15 +62,15 @@ import type { Metadata } from "../table/Metadata.ts"
 import type { ResolvedColumn } from "../table/Resolve.ts"
 import type { TableWrite } from "../table/TableWrite.ts"
 import { SaveRefused } from "../table/TableWrite.ts"
-import type { Leave, State } from "./CellEdit.state.ts"
-import { DraftReading, initial, Intent, Message, SaveAnswer, update } from "./CellEdit.state.ts"
+import type { Leave } from "./CellEdit.state.ts"
+import { DraftReading, Intent, Message, SaveAnswer, State, initial, update } from "./CellEdit.state.ts"
 import { formatWhole } from "./CellFormat.rules.ts"
 import { EditAccess, EditIntent } from "./EditKeys.ts"
+import { cellSentence, lineAfterStep } from "./EditLine.rules.ts"
 import { EditLine } from "./EditLine.ts"
-import { cellWords, lineAfterStep } from "./EditLine.rules.ts"
-import { goneWords, unreadWords } from "./EditWords.data.ts"
-import type { GridCell } from "./GridMove.ts"
+import { refusedWords, unreadWords } from "./EditWords.data.ts"
 import { rowKeyOfLine } from "./GridMove.rules.ts"
+import type { GridCell } from "./GridMove.ts"
 import { queryWords } from "./QueryWords.data.ts"
 
 /**
@@ -72,7 +88,10 @@ export interface CellEditConfig<Row> {
   /** The table's own reading of a column's box, where it names one. */
   readonly own: (column: ReadColumn) => O.Option<ColumnReading>
   /** What a column says before a value saves, where the value changes what other cells of its row mean. */
-  readonly notice: (property: string) => O.Option<(row: Row, after: EditValue) => O.Option<string>>
+  readonly notice: (property: string) => O.Option<{
+    (after: EditValue): (row: Row) => O.Option<string>
+    (row: Row, after: EditValue): O.Option<string>
+  }>
   /** Every row the table holds. */
   readonly rows: Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<Row>, unknown>>
   /** The table's write side, where its screen gives one: none reads only. */
@@ -80,9 +99,15 @@ export interface CellEditConfig<Row> {
   readonly rowKey: (row: Row) => string
   readonly titleOf: (row: Row) => string
   /** What a box shows beside what is typed, by the row: "$" before a cost, a quantity's unit after it. */
-  readonly addons: (property: string, row: Row) => BoxAddons
+  readonly addons: {
+    (row: Row): (property: string) => BoxAddons
+    (property: string, row: Row): BoxAddons
+  }
   /** Told of each answer to a save of this visit, with the row as stored when it wrote. */
-  readonly answered?: (row: RecordKey, stored: O.Option<Row>) => void
+  readonly answered?: {
+    (stored: O.Option<Row>): (row: RecordKey) => void
+    (row: RecordKey, stored: O.Option<Row>): void
+  }
 }
 
 /**
@@ -120,7 +145,10 @@ export interface CellEditKit<Row> {
   readonly columnOf: (property: string) => O.Option<ResolvedColumn<Row>>
   readonly editorOf: (column: ResolvedColumn<Row>) => EditorKind
   readonly choicesOf: (column: ResolvedColumn<Row>) => ReadonlyArray<Choice>
-  readonly noticeOf: (cell: CellAt, value: EditValue) => O.Option<string>
+  readonly noticeOf: {
+    (value: EditValue): (cell: CellAt) => O.Option<string>
+    (cell: CellAt, value: EditValue): O.Option<string>
+  }
   readonly addonsOf: (cell: CellAt) => BoxAddons
   /** A cell's value as the table holds it now: none for a row or a column it does not hold. */
   readonly storedOf: (cell: CellAt) => O.Option<EditValue>
@@ -128,20 +156,35 @@ export interface CellEditKit<Row> {
    * A value of a row as the line and the conflict say it: a number or a day as the row's cell prints it, a list's value
    * in its owner's words, else as its box writes it.
    */
-  readonly spoken: (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey) => string
+  readonly spoken: {
+    (value: EditValue, row: RecordKey): (column: ResolvedColumn<Row>) => string
+    (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey): string
+  }
   /** The grid's Edit, Explain and Undo. */
   readonly act: (intent: EditIntent) => void
-  readonly step: (cell: CellAt, message: Message) => ReadonlyArray<Intent>
+  readonly step: {
+    (message: Message): (cell: CellAt) => ReadonlyArray<Intent>
+    (cell: CellAt, message: Message): ReadonlyArray<Intent>
+  }
   /** Enter, Tab or focus leaving a box: what is typed, read through the column's box. */
-  readonly confirm: (cell: CellAt, draft: string, leave: Leave) => ReadonlyArray<Intent>
+  readonly confirm: {
+    (draft: string, leave: Leave): (cell: CellAt) => ReadonlyArray<Intent>
+    (cell: CellAt, draft: string, leave: Leave): ReadonlyArray<Intent>
+  }
   /** A pick from a list or the calendar, or leaving a list with nothing picked (the value the editor opened on). */
-  readonly pick: (cell: CellAt, value: O.Option<EditValue>, leave: Leave) => ReadonlyArray<Intent>
+  readonly pick: {
+    (value: O.Option<EditValue>, leave: Leave): (cell: CellAt) => ReadonlyArray<Intent>
+    (cell: CellAt, value: O.Option<EditValue>, leave: Leave): ReadonlyArray<Intent>
+  }
   readonly undo: () => void
 }
 
-const keyOf = (table: string, cell: CellAt): string => `${table}\u001f${cell.row}\u001f${cell.property}`
+const keyOf: {
+  (cell: CellAt): (table: string) => string
+  (table: string, cell: CellAt): string
+} = dual(2, (table: string, cell: CellAt): string => `${table}\u001f${cell.row}\u001f${cell.property}`)
 
-const states = Atom.family((_key: string) => Atom.keepAlive(Atom.make<State>(initial)))
+const states = perKey((_key: string) => Atom.keepAlive(Atom.make<State>(initial)))
 
 const sameValue = S.toEquivalence(EditValue)
 
@@ -167,7 +210,7 @@ export const answerOf = <Row>(input: {
       Gone: () =>
         SaveAnswer.cases.Refused.make({
           refusal: "Gone",
-          problem: EditProblem.make({ property: PropertyApiName.make(column.property.name), words: goneWords })
+          problem: EditProblem.make({ property: PropertyApiName.make(column.property.name), words: refusedWords.gone })
         }),
       ChangedMeanwhile: ({ stored, revision }) =>
         SaveAnswer.cases.ChangedMeanwhile.make({ stored: rowValueOf(metadata, column, stored), revision })
@@ -198,71 +241,92 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
   )
   const columnOf = (property: string) => A.findFirst(config.columns, (column) => column.property.name === property)
   // Each column's box, read once.
-  const readings = MutableHashMap.empty<string, EditReading>()
-  const readingFor = (column: ResolvedColumn<Row>): EditReading =>
-    O.getOrElse(MutableHashMap.get(readings, column.property.name), () => {
-      const reading = readingOf(config.kit, column, config.own(column))
-      MutableHashMap.set(readings, column.property.name, reading)
-      return reading
-    })
+  const readingFor = perKey((column: ResolvedColumn<Row>): EditReading =>
+    readingOf(config.kit, column, config.own(column))
+  )
   const editorOfColumn = (column: ResolvedColumn<Row>): EditorKind => editorOf(column.property.definition)
-  const wordsOf = (column: ResolvedColumn<Row>, held: unknown): string =>
-    O.getOrElse(
-      O.flatMap(column.words, (say) => say(held)),
-      () => String(held)
-    )
+  // A value in its owner's words, else as itself.
+  const wordsOf: {
+    (held: unknown): (column: ResolvedColumn<Row>) => string
+    (column: ResolvedColumn<Row>, held: unknown): string
+  } = dual(2, (column: ResolvedColumn<Row>, held: unknown): string => {
+    const said = O.flatMap(column.words, (say) => say(held))
+    return O.isSome(said) ? said.value : String(held)
+  })
+  // A value as its column's box writes it, else `unwritten`: what the box shows for a value it cannot write.
+  const boxText: {
+    (value: EditValue, unwritten: string): (column: ResolvedColumn<Row>) => string
+    (column: ResolvedColumn<Row>, value: EditValue, unwritten: string): string
+  } = dual(3, (column: ResolvedColumn<Row>, value: EditValue, unwritten: string): string =>
+    Result.match(S.encodeResult(readingFor(column))(value), {
+      onFailure: () => unwritten,
+      onSuccess: (text) => text
+    })
+  )
   const choicesOf = (column: ResolvedColumn<Row>): ReadonlyArray<Choice> => {
     const definition = column.property.definition
-    const values: ReadonlyArray<EditValue> =
-      definition.dataType.type === "Boolean"
-        ? [EditValue.cases.Boolean.make({ value: true }), EditValue.cases.Boolean.make({ value: false })]
-        : A.map(O.getOrElse(definition.options, (): ReadonlyArray<string> => []), (value) =>
-            EditValue.cases.String.make({ value })
-          )
-    return A.map(values, (value) => {
-      const held = O.getOrElse(heldOf(value), () => "")
-      return { value, key: String(held), words: wordsOf(column, held) }
-    })
+    const values: ReadonlyArray<EditValue> = PropertyType.guards.Boolean(definition.dataType)
+      ? [EditValue.cases.Boolean.make({ value: true }), EditValue.cases.Boolean.make({ value: false })]
+      : O.match(definition.options, {
+          onNone: (): ReadonlyArray<EditValue> => [],
+          onSome: A.map((value) => EditValue.cases.String.make({ value }))
+        })
+    return A.map(values, (value) =>
+      O.match(heldOf(value), {
+        onNone: (): Choice => ({ value, key: "", words: wordsOf(column, "") }),
+        onSome: (held): Choice => ({ value, key: String(held), words: wordsOf(column, held) })
+      })
+    )
   }
-  const boxWords = (column: ResolvedColumn<Row>, value: EditValue): string =>
+  const boxWords: {
+    (value: EditValue): (column: ResolvedColumn<Row>) => string
+    (column: ResolvedColumn<Row>, value: EditValue): string
+  } = dual(2, (column: ResolvedColumn<Row>, value: EditValue): string =>
     EditValue.match(value, {
       Blank: () => queryWords.notSet,
       NotOwn: ({ shown }) => shown,
       Boolean: ({ value: held }) => wordsOf(column, held),
       Integer: ({ value: held }) => formatWhole(held),
-      Decimal: () => Result.getOrElse(S.encodeResult(readingFor(column))(value), () => ""),
-      Date: () => Result.getOrElse(S.encodeResult(readingFor(column))(value), () => ""),
+      Decimal: () => boxText(column, value, ""),
+      Date: () => boxText(column, value, ""),
       String: ({ value: held }) =>
-        EditorKind.is.Choice(editorOfColumn(column))
-          ? wordsOf(column, held)
-          : Result.getOrElse(S.encodeResult(readingFor(column))(value), () => held)
+        EditorKind.is.Choice(editorOfColumn(column)) ? wordsOf(column, held) : boxText(column, value, held)
     })
+  )
 
   return Atom.keepAlive(
     Atom.readable((get): CellEditKit<Row> => {
       const registry: AtomRegistry.AtomRegistry = get.registry
       const stateOf = (cell: CellAt) => states(keyOf(config.table, cell))
-      const rowsNow = (): ReadonlyArray<Row> => AsyncResult.getOrElse(registry.get(config.rows), () => [])
+      const rowsNow = (): O.Option<ReadonlyArray<Row>> => AsyncResult.value(registry.get(config.rows))
       const writeNow = (): O.Option<TableWrite<Row>> => registry.get(config.write).pipe(AsyncResult.value, O.flatten)
-      const rowOf = (key: string): O.Option<Row> => A.findFirst(rowsNow(), (row) => config.rowKey(row) === key)
+      const rowOf = (key: string): O.Option<Row> =>
+        O.flatMap(rowsNow(), (rows) => A.findFirst(rows, (row) => config.rowKey(row) === key))
       // Each record's name as it was when its editor opened: a record removed since is still named.
       const titles = MutableHashMap.empty<string, string>()
-      const titleOf = (key: RecordKey): string =>
-        O.getOrElse(
-          O.orElse(MutableHashMap.get(titles, key), () => O.map(rowOf(key), config.titleOf)),
-          () => key
+      const titleOf = (key: RecordKey): string => {
+        const name: string = key
+        const title = titles.pipe(
+          MutableHashMap.get(name),
+          O.orElse(() => O.map(rowOf(key), config.titleOf))
         )
-      const spoken = (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey): string =>
-        EditValue.guards.Integer(value) || EditValue.guards.Decimal(value) || EditValue.guards.Date(value)
-          ? O.getOrElse(
-              O.flatMap(rowOf(row), (found) => cellWords(column, found, value)),
-              () => boxWords(column, value)
-            )
-          : boxWords(column, value)
-      const say = (lead: string, undo: boolean, after: ReadonlyArray<string> = [], about = O.none<CellAt>()) =>
-        registry.set(line, O.some(EditLine.make({ lead, undo, after, about })))
+        return O.isSome(title) ? title.value : key
+      }
+      const spoken: CellEditKit<Row>["spoken"] = dual(
+        3,
+        (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey): string => {
+          if (!(EditValue.guards.Integer(value) || EditValue.guards.Decimal(value) || EditValue.guards.Date(value)))
+            return boxWords(column, value)
+          const printed = O.flatMap(rowOf(row), (found) => cellSentence(column, found, value))
+          return O.isSome(printed) ? printed.value : boxWords(column, value)
+        }
+      )
+      const say = (said: EditLine): void => registry.set(line, O.some(said))
 
-      const lineOfSave = (edit: CellEdit, answer: SaveAnswer, notes: ReadonlyArray<LogNote>) =>
+      const lineOfSave: {
+        (answer: SaveAnswer, notes: ReadonlyArray<LogNote>): (edit: CellEdit) => O.Option<void>
+        (edit: CellEdit, answer: SaveAnswer, notes: ReadonlyArray<LogNote>): O.Option<void>
+      } = dual(3, (edit: CellEdit, answer: SaveAnswer, notes: ReadonlyArray<LogNote>): O.Option<void> =>
         O.map(columnOf(edit.property), (column) => {
           const title = titleOf(edit.row)
           const dropped = A.filterMap(notes, (note) =>
@@ -278,61 +342,81 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
           SaveAnswer.match(answer, {
             Saved: ({ saved }) =>
               A.some(notes, LogNote.guards.CannotUndo)
-                ? say(cannotUndoSentence(words), false, dropped)
-                : say(savedSentence(words), saved === edit.revision + 1, dropped),
-            Refused: ({ problem }) => say(refusedSentence({ title, words: problem.words }), false, [], about),
+                ? say(EditLine.make({ lead: cannotUndoSentence(words), undo: false, after: dropped }))
+                : say(EditLine.make({ lead: savedSentence(words), undo: saved === edit.revision + 1, after: dropped })),
+            Refused: ({ problem }) =>
+              say(EditLine.make({ lead: refusedSentence({ title, words: problem.words }), undo: false, about })),
             ChangedMeanwhile: ({ stored }) =>
               say(
-                refusedSentence({
-                  title,
-                  words: conflictSentence({
-                    label: column.label,
-                    stored: spoken(column, stored, edit.row),
-                    unchanged: sameValue(stored, edit.before)
-                  })
-                }),
-                false,
-                [],
-                about
+                EditLine.make({
+                  lead: refusedSentence({
+                    title,
+                    words: conflictSentence({
+                      label: column.label,
+                      stored: spoken(column, stored, edit.row),
+                      unchanged: sameValue(stored, edit.before)
+                    })
+                  }),
+                  undo: false,
+                  about
+                })
               )
           })
         })
+      )
 
-      const lineOfUndo = (edit: CellEdit, answer: SaveAnswer, next: EditLog) =>
+      const lineOfUndo: {
+        (answer: SaveAnswer, next: EditLog): (edit: CellEdit) => O.Option<void>
+        (edit: CellEdit, answer: SaveAnswer, next: EditLog): O.Option<void>
+      } = dual(3, (edit: CellEdit, answer: SaveAnswer, next: EditLog): O.Option<void> =>
         O.map(columnOf(edit.property), (column) =>
           SaveAnswer.guards.Saved(answer) && answer.saved === edit.revision + 1
             ? say(
-                undoneSentence({
-                  title: titleOf(edit.row),
-                  label: column.label,
-                  old: spoken(column, edit.before, edit.row),
-                  now: spoken(column, edit.after, edit.row)
-                }),
-                A.isReadonlyArrayNonEmpty(next.edits)
+                EditLine.make({
+                  lead: undoneSentence({
+                    title: titleOf(edit.row),
+                    label: column.label,
+                    old: spoken(column, edit.before, edit.row),
+                    now: spoken(column, edit.after, edit.row)
+                  }),
+                  undo: A.isReadonlyArrayNonEmpty(next.edits)
+                })
               )
-            : say(undoRefusedSentence(UndoRefused.cases.ChangedSince.make({ row: edit.row }), titleOf), false)
+            : say(
+                EditLine.make({
+                  lead: undoRefusedSentence(UndoRefused.cases.ChangedSince.make({ row: edit.row }), titleOf),
+                  undo: false
+                })
+              )
         )
+      )
 
       // The source answered what this visit sent: the cell's machine, the log, the line, and a cell waiting to open.
-      const answered = (sent: SentEdit, result: Result.Result<Row, SaveRefused<Row>>, write: TableWrite<Row>) =>
-        O.map(columnOf(sent.edit.property), (column) => {
-          const edit = sent.edit
-          const answer = answerOf({ metadata: config.metadata, column, revisionOf: write.revisionOf, result })
-          const cell = CellAt.make({ row: edit.row, property: edit.property })
-          if (SentEdit.guards.Save(sent)) step(cell, Message.cases.Answered.make({ answer }))
-          const next = afterSent(registry.get(log), sent, answer)
-          registry.set(log, next.log)
-          if (SentEdit.guards.Save(sent)) lineOfSave(edit, answer, next.notes)
-          else lineOfUndo(edit, answer, next.log)
-          config.answered?.(edit.row, Result.getSuccess(result))
-          O.map(
-            O.filter(registry.get(waiting), (cellWaiting) => cellWaiting.row === edit.row),
-            (cellWaiting) => {
-              registry.set(waiting, O.none())
-              if (SaveAnswer.guards.Saved(answer)) open(cellWaiting)
-            }
-          )
-        })
+      const answered: {
+        (result: Result.Result<Row, SaveRefused<Row>>, write: TableWrite<Row>): (sent: SentEdit) => O.Option<void>
+        (sent: SentEdit, result: Result.Result<Row, SaveRefused<Row>>, write: TableWrite<Row>): O.Option<void>
+      } = dual(
+        3,
+        (sent: SentEdit, result: Result.Result<Row, SaveRefused<Row>>, write: TableWrite<Row>): O.Option<void> =>
+          O.map(columnOf(sent.edit.property), (column) => {
+            const edit = sent.edit
+            const answer = answerOf({ metadata: config.metadata, column, revisionOf: write.revisionOf, result })
+            const cell = CellAt.make({ row: edit.row, property: edit.property })
+            if (SentEdit.guards.Save(sent)) step(cell, Message.cases.Answered.make({ answer }))
+            const next = afterSent(registry.get(log), sent, answer)
+            registry.set(log, next.log)
+            if (SentEdit.guards.Save(sent)) lineOfSave(edit, answer, next.notes)
+            else lineOfUndo(edit, answer, next.log)
+            config.answered?.(edit.row, Result.getSuccess(result))
+            registry.get(waiting).pipe(
+              O.filter((cellWaiting) => cellWaiting.row === edit.row),
+              O.map((cellWaiting) => {
+                registry.set(waiting, O.none())
+                if (SaveAnswer.guards.Saved(answer)) open(cellWaiting)
+              })
+            )
+          })
+      )
 
       const send = (sent: SentEdit): void =>
         O.match(writeNow(), {
@@ -348,7 +432,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
           }
         })
 
-      const step = (cell: CellAt, message: Message): ReadonlyArray<Intent> => {
+      const step: CellEditKit<Row>["step"] = dual(2, (cell: CellAt, message: Message): ReadonlyArray<Intent> => {
         const atom = stateOf(cell)
         const next = update(registry.get(atom), cell, message)
         registry.set(atom, next.state)
@@ -357,7 +441,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
           if (Intent.guards.Save(intent)) send(SentEdit.cases.Save.make({ edit: intent.edit }))
         })
         return next.intents
-      }
+      })
 
       // Opens a cell's editor on the row as the table holds it, unless its row has a save out: then once it answers.
       const open = (cell: CellAt): void => {
@@ -379,7 +463,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
               cell,
               Message.cases.Opened.make({
                 before,
-                text: Result.getOrElse(S.encodeResult(readingFor(column))(before), () => ""),
+                text: boxText(column, before, ""),
                 revision: write.revisionOf(row)
               })
             )
@@ -389,13 +473,17 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
 
       const undo = (): void => {
         O.map(writeNow(), (write) => {
-          const revisions = HashMap.fromIterable(
-            A.map(rowsNow(), (row) => [RecordKey.make(config.rowKey(row)), write.revisionOf(row)] as const)
-          )
+          const revisions = O.match(rowsNow(), {
+            onNone: () => HashMap.empty<RecordKey, Revision>(),
+            onSome: (rows) =>
+              HashMap.fromIterable(
+                A.map(rows, (row) => [RecordKey.make(config.rowKey(row)), write.revisionOf(row)] as const)
+              )
+          })
           Result.match(undoOf(registry.get(log), revisions), {
             onFailure: (refused) => {
               if (UndoRefused.guards.ChangedSince(refused)) registry.set(log, forgetRow(registry.get(log), refused.row))
-              say(undoRefusedSentence(refused, titleOf), false)
+              say(EditLine.make({ lead: undoRefusedSentence(refused, titleOf), undo: false }))
             },
             onSuccess: (edit) => send(SentEdit.cases.Undo.make({ edit }))
           })
@@ -407,42 +495,15 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
           CellAt.make({ row: RecordKey.make(row), property: PropertyApiName.make(at.column) })
         )
 
-      return {
-        access,
-        stateOf,
-        line,
-        lastCell,
-        columnOf,
-        editorOf: editorOfColumn,
-        choicesOf,
-        spoken,
-        noticeOf: (cell, value) =>
-          O.flatMap(
-            O.all({ notice: config.notice(cell.property), row: rowOf(cell.row) }),
-            ({ notice, row }) => notice(row, value)
-          ),
-        addonsOf: (cell) =>
-          O.getOrElse(
-            O.map(rowOf(cell.row), (row) => config.addons(cell.property, row)),
-            (): BoxAddons => ({ start: O.none(), end: O.none() })
-          ),
-        storedOf: (cell) =>
-          O.map(O.all({ row: rowOf(cell.row), column: columnOf(cell.property) }), ({ row, column }) =>
-            rowValueOf(config.metadata, column, row)
-          ),
-        act: (intent) =>
-          EditIntent.match(intent, {
-            Grid: () => undefined,
-            Undo: undo,
-            Edit: ({ cell }) => {
-              O.map(cellOf(cell), open)
-            },
-            Explain: ({ column }) => {
-              O.map(columnOf(column), (found) => say(`${found.label} ${unreadWords.None}`, false))
-            }
-          }),
-        step,
-        confirm: (cell, draft, leave) =>
+      const noticeOf: CellEditKit<Row>["noticeOf"] = dual(2, (cell: CellAt, value: EditValue): O.Option<string> =>
+        O.flatMap(O.all({ notice: config.notice(cell.property), row: rowOf(cell.row) }), ({ notice, row }) =>
+          notice(row, value)
+        )
+      )
+
+      const confirm: CellEditKit<Row>["confirm"] = dual(
+        3,
+        (cell: CellAt, draft: string, leave: Leave): ReadonlyArray<Intent> =>
           O.match(columnOf(cell.property), {
             onNone: () => [],
             onSome: (column) => {
@@ -455,20 +516,70 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
               })
               const intents = step(cell, Message.cases.Confirmed.make({ leave, reading }))
               // A typed value refused is said on the line too, naming the record, while its words stay by the box.
-              if (DraftReading.guards.Unread(reading) && registry.get(stateOf(cell))._tag === "Editing")
-                say(refusedSentence({ title: titleOf(cell.row), words: reading.problem.words }), false, [], O.some(cell))
+              if (DraftReading.guards.Unread(reading) && State.guards.Editing(registry.get(stateOf(cell))))
+                say(
+                  EditLine.make({
+                    lead: refusedSentence({ title: titleOf(cell.row), words: reading.problem.words }),
+                    undo: false,
+                    about: O.some(cell)
+                  })
+                )
               return intents
             }
-          }),
-        pick: (cell, value, leave) => {
+          })
+      )
+
+      const pick: CellEditKit<Row>["pick"] = dual(
+        3,
+        (cell: CellAt, value: O.Option<EditValue>, leave: Leave): ReadonlyArray<Intent> => {
           const now = registry.get(stateOf(cell))
-          const chosen = O.orElse(value, () => (now._tag === "Editing" ? O.some(now.before) : O.none()))
+          const chosen = O.orElse(value, () => (State.guards.Editing(now) ? O.some(now.before) : O.none()))
           return O.match(chosen, {
             onNone: () => [],
             onSome: (found) =>
-              step(cell, Message.cases.Confirmed.make({ reading: DraftReading.cases.Read.make({ value: found }), leave }))
+              step(
+                cell,
+                Message.cases.Confirmed.make({ reading: DraftReading.cases.Read.make({ value: found }), leave })
+              )
           })
-        },
+        }
+      )
+
+      return {
+        access,
+        stateOf,
+        line,
+        lastCell,
+        columnOf,
+        editorOf: editorOfColumn,
+        choicesOf,
+        spoken,
+        noticeOf,
+        addonsOf: (cell) =>
+          O.match(rowOf(cell.row), {
+            onNone: (): BoxAddons => ({ start: O.none(), end: O.none() }),
+            onSome: (row) => config.addons(cell.property, row)
+          }),
+        storedOf: (cell) =>
+          O.map(O.all({ row: rowOf(cell.row), column: columnOf(cell.property) }), ({ row, column }) =>
+            rowValueOf(config.metadata, column, row)
+          ),
+        act: (intent) =>
+          EditIntent.match(intent, {
+            Grid: () => undefined,
+            Undo: undo,
+            Edit: ({ cell }) => {
+              O.map(cellOf(cell), open)
+            },
+            Explain: ({ column }) => {
+              O.map(columnOf(column), (found) =>
+                say(EditLine.make({ lead: `${found.label} ${unreadWords.None}`, undo: false }))
+              )
+            }
+          }),
+        step,
+        confirm,
+        pick,
         undo
       }
     })

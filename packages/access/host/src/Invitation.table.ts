@@ -32,7 +32,8 @@ export const invitation = sqliteTable(
     createdAt: date("createdAt").notNull(),
     inviterId: text("inviterId")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" })
+      .references(() => user.id, { onDelete: "cascade" }),
+    teamId: text("teamId")
   },
   (t) => [
     ...authChecks({ table: "invitation", columns: t }),

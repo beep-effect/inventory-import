@@ -7,11 +7,11 @@ import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { LintFixInput, lintFixPlan } from "../src/commands/Lint/LintFix.schema.ts"
-import { lintFix } from "../src/commands/Lint/LintFix.task.ts"
+import { lintFix, lintFixStaged } from "../src/commands/Lint/LintFix.task.ts"
 import { inTree, onMain } from "./support/tree.ts"
 
 const plan = (input: { readonly files: ReadonlyArray<string>; readonly full?: boolean }) =>
-  lintFixPlan(LintFixInput.make({ files: input.files, full: input.full ?? false }))
+  lintFixPlan(LintFixInput.make({ files: input.files, scope: input.full === true ? "every" : "changed" }))
 
 /** A stand-in for a tool under node_modules/.bin: it appends its arguments to calls.txt and exits with `code`. */
 const fakeTool = ({ name, code }: { readonly name: string; readonly code: number }) =>
@@ -98,5 +98,46 @@ describe("lint:fix", () => {
         expect(calls[4]).toBe("oxfmt --no-error-on-unmatched-pattern src/edited.ts src/new.ts")
       })
     )
+  )
+
+  /** A stand-in oxfmt that records its call and appends a line to each file it is given, as a fix would. */
+  const editingOxfmt = A.join(
+    [
+      "#!/bin/sh",
+      `printf 'oxfmt %s\\n' "$*" >> calls.txt`,
+      'for f in "$@"; do case "$f" in -*) ;; *) printf \'// formatted\\n\' >> "$f" ;; esac; done',
+      "exit 0"
+    ],
+    "\n"
+  )
+
+  it.effect(
+    "--staged fixes the wholly staged files, adds the fixes, leaves a partially staged one and never fails",
+    () =>
+      inTree(
+        { ...tools, "src/whole.ts": "export const w = 1\n", "src/partial.ts": "export const p = 1\n" },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* repo.write(repo.join(repo.root, "node_modules/.bin/oxfmt"), editingOxfmt)
+          yield* repo.write(repo.join(repo.root, "node_modules/.bin/oxlint"), fakeTool({ name: "oxlint", code: 1 }))
+          yield* executable()
+          yield* onMain()
+          yield* repo.write(repo.join(repo.root, "src/whole.ts"), "export const w = 2\n")
+          yield* repo.write(repo.join(repo.root, "src/partial.ts"), "export const p = 2\n")
+          yield* repo.run("git", ["add", "src/whole.ts", "src/partial.ts"])
+          yield* repo.write(repo.join(repo.root, "src/partial.ts"), "export const p = 3\n")
+          // It never fails, so any failure here fails the test.
+          yield* lintFixStaged()
+          const written = yield* repo.text(repo.join(repo.root, "calls.txt"))
+          const calls = A.filter(Str.split("\n")(written), Str.isNonEmpty)
+          expect(A.every(calls, (call) => Str.endsWith(" src/whole.ts")(call))).toBe(true)
+          const staged = yield* repo.run("git", ["diff", "--cached", "--", "src/whole.ts"])
+          expect(staged.stdout).toContain("// formatted")
+          const unstaged = yield* repo.run("git", ["diff", "--name-only"])
+          expect(Str.trim(unstaged.stdout)).toBe("src/partial.ts")
+          const partial = yield* repo.run("git", ["show", ":src/partial.ts"])
+          expect(partial.stdout).toBe("export const p = 2\n")
+        })
+      )
   )
 })

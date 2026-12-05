@@ -58,7 +58,7 @@ const places = (report: Report) =>
   A.map(printed(report), (line) => O.getOrElse(A.head(Str.split("  ")(line)), () => line))
 
 const notRead =
-  "apps/ and packages/ are read but tests, the vendored ui components and hooks and the kit's hashed files; the files in ledgers/unions.json are listed"
+  "apps/ and packages/ and scratchpad/ are read but tests, the vendored ui components and hooks and the kit's hashed files; the files in ledgers/unions.json are listed"
 
 const clean = `out: unions:check OK  no union is told apart by hand or left open (${notRead})`
 

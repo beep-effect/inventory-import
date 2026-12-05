@@ -71,7 +71,7 @@ describe("laws switch", () => {
           "outside/good.ts":
             'const controls = { switch() {} }\ncontrols.switch()\n// switch (x) {}\nexport const text = "switch (x) {}"\n',
           ".agents/example.ts": "switch (example) {}\n",
-          "scratchpad/example.ts": "switch (example) {}\n"
+          "scratchpad/example.ts": "const example = 1\n"
         },
         run()
       )

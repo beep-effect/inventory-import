@@ -18,8 +18,11 @@ import { invitation } from "./Invitation.table.ts"
 import { member } from "./Member.table.ts"
 import { operatorActivity } from "./OperatorActivity.table.ts"
 import { organization } from "./Organization.table.ts"
+import { organizationRole } from "./OrganizationRole.table.ts"
 import { rateLimit } from "./RateLimit.table.ts"
 import { session } from "./Session.table.ts"
+import { team } from "./Team.table.ts"
+import { teamMember } from "./TeamMember.table.ts"
 import { user } from "./User.table.ts"
 import { verification } from "./Verification.table.ts"
 
@@ -36,6 +39,9 @@ export const authTables = {
   organization,
   member,
   invitation,
+  team,
+  teamMember,
+  organizationRole,
   rateLimit,
   operatorActivity
 }
@@ -61,7 +67,19 @@ export const authRelations = defineRelations(authTables, (r) => ({
   },
   organization: {
     members: r.many.member({ from: r.organization.id, to: r.member.organizationId }),
-    invitations: r.many.invitation({ from: r.organization.id, to: r.invitation.organizationId })
+    invitations: r.many.invitation({ from: r.organization.id, to: r.invitation.organizationId }),
+    teams: r.many.team({ from: r.organization.id, to: r.team.organizationId })
+  },
+  team: {
+    organization: r.one.organization({ from: r.team.organizationId, to: r.organization.id }),
+    teamMember: r.many.teamMember({ from: r.team.id, to: r.teamMember.teamId })
+  },
+  teamMember: {
+    team: r.one.team({ from: r.teamMember.teamId, to: r.team.id }),
+    user: r.one.user({ from: r.teamMember.userId, to: r.user.id })
+  },
+  organizationRole: {
+    organization: r.one.organization({ from: r.organizationRole.organizationId, to: r.organization.id })
   },
   member: {
     organization: r.one.organization({ from: r.member.organizationId, to: r.organization.id }),

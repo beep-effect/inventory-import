@@ -90,7 +90,6 @@ const inRepositoryWith = Effect.fn("inRepositoryWith")(function* ({
 const ignored = [
   ".agents/**",
   ".codex/**",
-  "scratchpad/**",
   "vendor/**",
   "**/node_modules/**",
   "**/dist/**",

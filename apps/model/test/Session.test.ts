@@ -83,7 +83,13 @@ const judging = (member: Member) =>
     const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
       function* (): Effect.fn.Return<SessionVerdict> {
         return yield* Effect.succeed(
-          SessionVerdict.judged({ member, at: DateTime.makeUnsafe(0), sessionEnds: O.none() })
+          SessionVerdict.judged({
+            member,
+            at: DateTime.makeUnsafe(0),
+            sessionEnds: O.none(),
+            operator: false,
+            impersonator: O.none()
+          })
         )
       }
     )
