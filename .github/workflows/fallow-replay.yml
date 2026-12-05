@@ -1,4 +1,4 @@
-name: Compare recorded cell fields with matched catalog contract tests
+name: Compare Cloudflare account selection on matched workstation fixtures
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -7,20 +7,13 @@ permissions:
 env:
   FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  measured:
+  measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 85
+    timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
-        include:
-          - owner: packages/catalog/contract
-            name: recorded-cells-before
-            source: 5b90b85d0ca668c48ac515c433d2cae0c32c47d3
-          - owner: packages/catalog/contract
-            name: recorded-cells-after
-            source: 7be5e421df4f0b6d500984e3aab090aff160f6ad
+        source: [f693e072e43e771f22772b75dc03038d20d1ada0, 016aba99bf0337dc526696344ea250e8166ef23c]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,19 +26,15 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - name: Run package tests and measure its source
-        working-directory: ${{ matrix.owner }}
-        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
-      - name: Save all measured results for the owning package
-        env:
-          OWNER: ${{ matrix.owner }}
-        run: |
-          jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
+      - working-directory: packages/tooling/tool/cli
+        run: bun run test test/InfraSetup.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Infra/InfraSetup.task.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: measured-${{ matrix.name }}
+          name: cloudflare-accounts-${{ matrix.source }}
           path: |
-            ${{ runner.temp }}/package-health.json
-            ${{ runner.temp }}/coverage/coverage-final.json
+            ${{ runner.temp }}/health.json
+            ${{ runner.temp }}/laws/coverage-final.json
