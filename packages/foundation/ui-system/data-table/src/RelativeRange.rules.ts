@@ -62,34 +62,37 @@ export const daysOf: {
 
 // The filters of one column kept within its range today, ANDed with the others: the range's own, or one that keeps no
 // row where the column cannot hold the range.
-const rangeFilters = <Row>(
-  metadata: Metadata<Row>,
-  today: string,
-  { property, range }: WithinRange
-): ReadonlyArray<FilterModel.ObjectFilter> => {
-  const days = daysOf(range, today)
-  const type = O.map(
-    A.findFirst(metadata.ordered, (reader) => reader.name === property),
-    (reader) => reader.definition.dataType
-  )
-  return type.pipe(
-    O.flatMap((found) =>
-      PropertyType.guards.Timestamp(found)
-        ? instantFilterOfDays(property, "Between", [days.from, days.to])
-        : PropertyType.guards.Date(found)
-          ? O.some(
-              FilterBehavior.every([FilterBehavior.gte(property, days.from), FilterBehavior.lte(property, days.to)])
-            )
-          : O.none()
-    ),
-    O.match({
-      // Nothing is both before and after the same day: the range keeps no row.
-      onNone: () =>
-        A.of(FilterBehavior.every([FilterBehavior.lt(property, days.from), FilterBehavior.gt(property, days.from)])),
-      onSome: A.of
-    })
-  )
-}
+const rangeFilters: {
+  (today: string, within: WithinRange): <Row>(metadata: Metadata<Row>) => ReadonlyArray<FilterModel.ObjectFilter>
+  <Row>(metadata: Metadata<Row>, today: string, within: WithinRange): ReadonlyArray<FilterModel.ObjectFilter>
+} = dual(
+  3,
+  <Row>(metadata: Metadata<Row>, today: string, within: WithinRange): ReadonlyArray<FilterModel.ObjectFilter> => {
+    const { property, range } = within
+    const days = daysOf(range, today)
+    const type = O.map(
+      A.findFirst(metadata.ordered, (reader) => reader.name === property),
+      (reader) => reader.definition.dataType
+    )
+    return type.pipe(
+      O.flatMap((found) =>
+        PropertyType.guards.Timestamp(found)
+          ? instantFilterOfDays(property, "Between", [days.from, days.to])
+          : PropertyType.guards.Date(found)
+            ? O.some(
+                FilterBehavior.every([FilterBehavior.gte(property, days.from), FilterBehavior.lte(property, days.to)])
+              )
+            : O.none()
+      ),
+      O.match({
+        // Nothing is both before and after the same day: the range keeps no row.
+        onNone: () =>
+          A.of(FilterBehavior.every([FilterBehavior.lt(property, days.from), FilterBehavior.gt(property, days.from)])),
+        onSome: A.of
+      })
+    )
+  }
+)
 
 /**
  * The filter the query's relative ranges keep a row within today, every range but the one on `except` (a facet leaves

@@ -15,6 +15,7 @@ import * as Str from "effect/String"
 
 import * as React from "react"
 
+import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import type { FormatParameters } from "@beep/table-schema/FormatChoice"
 import { FormatChoice, FormatChoiceId } from "@beep/table-schema/FormatChoice"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
@@ -387,12 +388,17 @@ export const withFormat: {
       onSome: (choice) => ({
         ...column,
         draw: (row: Row) => column.drawAs(row, choice.rule),
-        drawTotal: (value, as, _rule, unit) => column.drawTotal(value, as, O.some(choice.rule), unit),
-        drawValue: (value, _rule, unit) =>
+        drawTotal: dual(
+          4,
+          (value: unknown, as: PropertyTypeKind, _rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn =>
+            column.drawTotal(value, as, O.some(choice.rule), unit)
+        ),
+        drawValue: dual(3, (value: unknown, _rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn =>
           namingUnit(
             column.drawValue(value, O.some(choice.rule), unit),
             A.isReadonlyArrayEmpty(siblingsOf(choice.rule)) ? unit : O.none()
-          ),
+          )
+        ),
         words: O.orElse(wordsOfRule(choice.rule), () => column.words)
       })
     })

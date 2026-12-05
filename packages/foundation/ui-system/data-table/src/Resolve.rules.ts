@@ -151,21 +151,25 @@ export interface ResolvedColumn<Row> {
    * Draws the row's value through a chosen rule instead of the column's own drawing: absence and a value not of the
    * column's type are said as `draw` says them; the rule's refusal is `Refused`.
    */
-  readonly drawAs: (row: Row, rule: ValueFormat) => Drawn
+  readonly drawAs: {
+    (rule: ValueFormat): (row: Row) => Drawn
+    (row: Row, rule: ValueFormat): Drawn
+  }
   /** The row's value printed by a rule, for the Format menu's preview: none when blank, not its own, or refused. */
-  readonly previewAs: (row: Row, rule: ValueFormat) => O.Option<string>
+  readonly previewAs: {
+    (rule: ValueFormat): (row: Row) => O.Option<string>
+    (row: Row, rule: ValueFormat): O.Option<string>
+  }
   /**
    * Draws a total worked out over the column's rows, with no row: through the rule given (the chosen format, else the
    * column's own) with every digit the value holds and its rows' one unit; with none, a value of the column's own data
    * type that its value type admits by its value type's cell, any other (an average of unit costs with six decimals, a
    * sum drawn as a whole number) by the floor of the data type it is drawn as.
    */
-  readonly drawTotal: (
-    value: unknown,
-    as: PropertyTypeKind,
-    rule: O.Option<ValueFormat>,
-    unit: O.Option<string>
-  ) => Drawn
+  readonly drawTotal: {
+    (as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>): (value: unknown) => Drawn
+    (value: unknown, as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn
+  }
   /**
    * Draws one value the column holds, with no row, as its cell would: a group's heading. Through the rule given (the
    * chosen format, else the column's own) with the unit given as the sibling it reads; with none, by the cell `draw`
@@ -173,7 +177,10 @@ export interface ResolvedColumn<Row> {
    * stand in (a code reads in its owner's words), else the value type's cell or the floor's. Blank and a value not of
    * the column's own are said as `draw` says them.
    */
-  readonly drawValue: (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>) => Drawn
+  readonly drawValue: {
+    (rule: O.Option<ValueFormat>, unit: O.Option<string>): (value: unknown) => Drawn
+    (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn
+  }
   /**
    * The column's format choices, its catalogue, which the Format menu lists and an address's choice is read against;
    * set by the table, which knows the column's siblings.
