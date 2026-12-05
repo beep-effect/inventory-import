@@ -142,3 +142,11 @@ The XLSX package passed 209 tests at both revisions. Vitest's V8 provider produc
 The workspace dead-code scan on `b016d6bbd` measured 144 findings after both standalone fixture exports were made private. The comparable inventory started at 155. The remaining rows are 130 unused namespace members, 11 duplicate export names and three duplicate aliases. The two fixture suites passed on the same revision. [Native dead-code report](https://github.com/beep-effect/inventory-import/actions/runs/47506972669/artifacts/15926529356) and [fixture suite](https://github.com/beep-effect/inventory-import/actions/runs/47506972669/job/145633379493).
 
 The hosted documentation check counted one remaining noncanonical example tag and one missing category in the catalog's `internal/described.ts` after removal of the unused `instant` helper. Each corresponding ledger entry was reduced from two to one. [Documentation check](https://github.com/beep-effect/inventory-import/actions/runs/47506888311/job/145635177934).
+
+## Web Locks adapter retained after a new consumer landed
+
+The older trace found no consumer of the catalog web tests' lock manager. By `d9b7fda58`, the draft-model
+test imported `makeWebLocks` and installed its lock manager on the test navigator. The hosted catalog web
+check caught the missing module. The adapter and its existing defaults and Promise law entries were restored
+from that main revision. The historical counts above describe the commits named alongside them.
+[Draft-model consumer](https://github.com/beep-effect/inventory-import/blob/d9b7fda58529258f1a39a46f3397b7f78b75c8a3/packages/catalog/web/test/Draft/DraftModel.test.ts#L784) · [Hosted failure](https://github.com/beep-effect/inventory-import/actions/runs/47510962981/job/145647807494)
