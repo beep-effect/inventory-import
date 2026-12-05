@@ -317,6 +317,21 @@ All 26 hosted checks passed at `0aa916f27e82a459220e5836f03c7a9963a4b908`, inclu
 [root laws](https://github.com/beep-effect/inventory-import/actions/runs/47421795090/job/145351941567). That run
 covers the two changes on the draft. The documentation-twin change is still pending.
 
+The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
+Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
+normalization and flagged a test file for formatting. The agent used an exact match on trimmed text and
+formatted the test. The harness also gave a replacement for a refused shell command. The receipt reports
+actionable guidance for every refusal. The [final hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47433415396)
+passed at `ae6741392becdf5dfe2b68959411968061c4b4e0`. GitHub shows the draft closed unmerged.
+
+The context-package trial at `8138ca42` opened [draft #1125](https://github.com/beep-effect/inventory-import/pull/1125).
+The agent recorded no refusals from `create-package` through the first push and draft creation. Its first
+[hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47435356594) passed at
+`6042fa1dc105ab93b438c0dd4b5e9b472f8552dc`. GitHub shows the draft closed unmerged.
+
+The review-rule and context-package trials meet the inside-trial criterion. The item-field trial still needs
+a fresh run after the remaining diagnostics land.
+
 ### Outside application trial
 
 The fresh `create-beep-app` trial used a detached reading copy at
