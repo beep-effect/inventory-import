@@ -214,6 +214,10 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   let recording = false
   // Sign-in hosts and sign-in redirects pass only on the first launch, until the landing check succeeds.
   let signingIn = false
+  // The sign-in browser closes once its landing check passes. A request it leaves unsettled as it closes, cut off by
+  // the close, stops nothing: that browser records nothing and may not write, and its handler releases nothing more.
+  let signedIn = false
+  let launches = 0
   let observer: Observer | undefined
   let run: string | undefined
   return yield* withVerifiedSession({
@@ -224,6 +228,8 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
       run = directory
     },
     installGuard: ({ context, pace, journal }) => {
+      launches += 1
+      const signInBrowser = launches === 1
       // Once the session stops, its browser goes offline too: the handlers already release nothing after the stop.
       // Once: a browser already closed has nothing to take offline, and the handlers release nothing either way.
       let takenOffline = false
@@ -243,6 +249,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
         ...(journal === undefined ? {} : { journal }),
         ...(schema === undefined ? {} : { schema }),
         stop: (reason) => {
+          if (signInBrowser && signedIn) return
           control.stop(reason)
           offline()
         },
@@ -268,6 +275,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
           const landed = yield* landing({ page, session, timeout: input.headless ? 30000 : 0 })
           signingIn = false
           if (!landed) return yield* Effect.fail("The signed-in page changed during verification.")
+          signedIn = true
         }).pipe(
           Effect.ensuring(
             Effect.sync(() => {
