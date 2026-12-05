@@ -3,7 +3,9 @@ import { URL, fileURLToPath } from "node:url"
 
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 
 import type { D1Database } from "@cloudflare/workers-types"
 import { createTestHarness } from "wrangler"
@@ -43,22 +45,25 @@ it.effect(
         "CREATE TABLE rehearsal_capsule(digest TEXT NOT NULL, part INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(digest,part))"
       )
     )
-    const value = "x".repeat(600_000)
-    const receipt = yield* Effect.promise(() => storeCapsule(db, value))
+    const value = Str.repeat("x", 600_000)
+    const receipt = yield* storeCapsule(db, value).pipe(Effect.orDie)
     expect(receipt.parts).toBe(10)
-    const value_1 = yield* Effect.promise(() => storeCapsule(db, value))
-    expect(value_1).toEqual(receipt)
-    const value_1 = yield* Effect.promise(() => readCapsule(db, receipt.capsuleSha256))
-    expect(value_1).toBe(value)
+    const resumed = yield* storeCapsule(db, value).pipe(Effect.orDie)
+    expect(resumed).toEqual(receipt)
+    const read = yield* readCapsule(db, receipt.capsuleSha256).pipe(Effect.orDie)
+    expect(read).toBe(value)
     yield* Effect.promise(() =>
       db
         .prepare("UPDATE rehearsal_capsule SET payload=? WHERE part=9")
-        .bind("y".repeat(value.length % 65_536))
+        .bind(Str.repeat("y", value.length % 65_536))
         .run()
     )
-    yield* Effect.promise(() => expect(readCapsule(db, receipt.capsuleSha256)).rejects.toThrow("differs"))
-    yield* Effect.promise(() => expect(storeCapsule(db, value)).rejects.toThrow("differs"))
+    const replaced = yield* readCapsule(db, receipt.capsuleSha256).pipe(Effect.flip, Effect.orDie)
+    expect(replaced.message).toContain("differs")
+    const restored = yield* storeCapsule(db, value).pipe(Effect.flip, Effect.orDie)
+    expect(restored.message).toContain("differs")
     yield* Effect.promise(() => db.exec("DELETE FROM rehearsal_capsule WHERE part=3"))
-    yield* Effect.promise(() => expect(readCapsule(db, receipt.capsuleSha256)).rejects.toThrow())
+    const missing = yield* Effect.exit(readCapsule(db, receipt.capsuleSha256))
+    expect(Exit.isFailure(missing)).toBe(true)
   }, Effect.scoped)
 )

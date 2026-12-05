@@ -9,8 +9,12 @@ import type * as Scope from "effect/Scope"
 import type { DurableObjectNamespace } from "@cloudflare/workers-types"
 import { createTestHarness } from "wrangler"
 
+import type { RehearsalStorageSnapshot } from "../src/internal/rehearsalStorage.ts"
 import { schemaSha256 } from "../src/internal/rehearsalStorage.ts"
 import type { RehearsalStorageFixture } from "./fixtures/RehearsalStorageWorker.ts"
+
+// The RPC stub types a snapshot as unserializable because its KV values are `unknown`; the fixture returns one.
+const inspected = (read: () => Promise<RehearsalStorageSnapshot>) => Effect.promise(read)
 
 it.effect(
   "captures exact rows and structured KV, verifies retries, and atomically refuses a mismatch on native storage",
@@ -44,7 +48,7 @@ it.effect(
     const unsupported = StorageFixture.getByName("unsupported")
     yield* Effect.promise(() => source.seed())
     yield* Effect.promise(() => expect(source.inspect(true)).rejects.toThrow(/Source storage changed during capture/))
-    const snapshot = yield* Effect.promise(() => source.inspect())
+    const snapshot = yield* inspected(() => source.inspect())
     expect(snapshot.nativeAlarmMs).toBe(4_102_444_800_000)
     expect(snapshot.kv).toHaveLength(10)
     expect(snapshot.tables).toEqual([
@@ -63,12 +67,12 @@ it.effect(
         ]
       }
     ])
-    const approved = yield* Effect.promise(() => schemaSha256(snapshot.schema))
+    const approved = yield* schemaSha256(snapshot.schema)
     yield* Effect.promise(() => expect(target.rehearse(snapshot, "unapproved")).rejects.toThrow())
     yield* Effect.promise(() => expect(source.rehearse(snapshot, approved)).rejects.toThrow())
     const invalid = { ...snapshot, kv: [...snapshot.kv, ["key-0", "altered"] as const] }
     yield* Effect.promise(() => expect(target.rehearse(invalid, approved)).rejects.toThrow())
-    const empty = yield* Effect.promise(() => target.inspect())
+    const empty = yield* inspected(() => target.inspect())
     expect(empty.kv).toEqual([])
     expect(empty.schema).toEqual([])
     const restored = yield* Effect.promise(() => target.rehearse(snapshot, approved))
@@ -77,12 +81,12 @@ it.effect(
     expect(retry).toEqual({ ...restored, disposition: "already-restored" })
     const other = { ...snapshot, kv: [] }
     yield* Effect.promise(() => expect(target.rehearse(other, approved)).rejects.toThrow())
-    const checked = yield* Effect.promise(() => target.inspect())
+    const checked = yield* inspected(() => target.inspect())
     expect(checked.nativeAlarmMs).toBeNull()
     expect(checked.tables).toEqual(snapshot.tables)
     expect(checked.kv).toEqual(snapshot.kv)
     expect(checked.schema).toEqual(snapshot.schema)
-    const sameSource = yield* Effect.promise(() => source.inspect())
+    const sameSource = yield* inspected(() => source.inspect())
     expect(sameSource).toEqual({ ...snapshot, bookmark: sameSource.bookmark })
     yield* Effect.promise(() => unsupported.seedUnsupported())
     yield* Effect.promise(() => expect(unsupported.inspect()).rejects.toThrow())

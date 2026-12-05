@@ -4,15 +4,20 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Base64Url from "effect/encoding/Base64Url"
 
 import { $I } from "./identity.ts"
 
-/** The native model namespaces supported by the restore rehearsal.
+/** A native model namespace supported by the restore rehearsal.
  * @category models
  */
 export const RehearsalModel = S.Literals(["Catalog", "Usage"]).pipe(
@@ -66,7 +71,7 @@ export type RehearsalAuthorization =
     }
 
 const utf8 = new TextEncoder()
-const text = new TextDecoder("utf-8", { fatal: true })
+const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false })
 const snapshotJson = S.fromJsonString(S.Json)
 const encodeJson = S.encodeResult(snapshotJson)
 const decodeJson = S.decodeResult(snapshotJson)
@@ -82,8 +87,18 @@ const tagBytes = 16
 const maxEnvelopeLength = Math.ceil(((rehearsalSnapshotByteLimit + nonceBytes + tagBytes) * 4) / 3)
 const maxDepth = 100
 
-const refuse = () => new Error("The rehearsal permit, run configuration or envelope was refused.")
-const unsupported = () => new Error("The rehearsal snapshot contains a value the transport cannot preserve.")
+class EnvelopeRefused extends S.TaggedError<EnvelopeRefused, { readonly brand: unique symbol }>(
+  $I.id("RehearsalEnvelopeRefused")
+)(
+  "RehearsalEnvelopeRefused",
+  { message: S.String.annotateKey({ description: "A refusal that names no permit, key or snapshot data." }) },
+  { description: "The rehearsal transport refused a permit, a run configuration, an envelope or a snapshot value." }
+) {}
+
+const refuse = () =>
+  EnvelopeRefused.make({ message: "The rehearsal permit, run configuration or envelope was refused." })
+const unsupported = () =>
+  EnvelopeRefused.make({ message: "The rehearsal snapshot contains a value the transport cannot preserve." })
 
 const matches = (value: unknown, pattern: RegExp): value is string => P.isString(value) && pattern.test(value)
 
@@ -103,59 +118,70 @@ const active = (run: Omit<RehearsalAuthorizationRun, "authorizationSecret">, sco
 const envelopeWithinLimit = (envelope: unknown): envelope is string =>
   P.isString(envelope) && envelope.length <= maxEnvelopeLength
 
-const decodeBytes = (input: unknown): Result.Result<Uint8Array<ArrayBuffer>, Error> => {
+const decodeBytes = (input: unknown): Result.Result<Uint8Array<ArrayBuffer>, EnvelopeRefused> => {
   if (!P.isString(input)) return Result.fail(refuse())
   const decoded = Base64Url.decode(input)
   if (Result.isFailure(decoded) || Base64Url.encode(decoded.success) !== input) return Result.fail(refuse())
   return Result.succeed(new Uint8Array(decoded.success))
 }
 
-const keyBytes = (input: unknown): Promise<Uint8Array<ArrayBuffer>> => {
-  const decoded = P.isString(input) && input.length === 43 ? decodeBytes(input) : Result.fail(refuse())
-  return Result.isSuccess(decoded) ? Promise.resolve(decoded.success) : Promise.reject(refuse())
-}
+const keyBytes = (input: unknown): Effect.Effect<Uint8Array<ArrayBuffer>, EnvelopeRefused> =>
+  Effect.fromResult(P.isString(input) && input.length === 43 ? decodeBytes(input) : Result.fail(refuse()))
 
-const importAuthorizationKey = (input: string, usage: "sign" | "verify") =>
-  keyBytes(input).then((bytes) =>
-    crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-256" }, false, [usage])
+const importAuthorizationKey = (input: string, usage: "sign" | "verify"): Effect.Effect<CryptoKey, EnvelopeRefused> =>
+  keyBytes(input).pipe(
+    Effect.flatMap((bytes) =>
+      Effect.promise(() => crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-256" }, false, [usage]))
+    )
   )
 
-const encryptionKey = (run: RehearsalRun, usage: "encrypt" | "decrypt") => {
+const encryptionKey = (run: RehearsalRun, usage: "encrypt" | "decrypt"): Effect.Effect<CryptoKey, EnvelopeRefused> => {
   if (
     run.secret === run.authorizationSecret ||
     !P.isString(run.authorizationSecret) ||
     run.authorizationSecret.length !== 43
   ) {
-    return Promise.reject(refuse())
+    return Effect.fail(refuse())
   }
-  return keyBytes(run.secret).then((bytes) => crypto.subtle.importKey("raw", bytes, "AES-GCM", false, [usage]))
+  return keyBytes(run.secret).pipe(
+    Effect.flatMap((bytes) => Effect.promise(() => crypto.subtle.importKey("raw", bytes, "AES-GCM", false, [usage])))
+  )
 }
 
 // The tuple order and purpose strings are part of the v1 protocol.
 const scopeFields = (run: Omit<RehearsalAuthorizationRun, "authorizationSecret">, scope: RehearsalScope) =>
   [run.runId, run.expiresAt, scope.model, scope.logicalName] as const
 
+const jsonBytes = (value: S.Json): Effect.Effect<Uint8Array<ArrayBuffer>, EnvelopeRefused> =>
+  encodeJson(value).pipe(
+    Result.mapError(refuse),
+    Effect.fromResult,
+    Effect.map((json) => Uint8Array.from(utf8.encode(json)))
+  )
+
 const aad = (run: RehearsalRun, scope: RehearsalScope) =>
-  utf8.encode(JSON.stringify(["inventory-rehearsal-envelope-v1", ...scopeFields(run, scope)]))
+  jsonBytes(["inventory-rehearsal-envelope-v1", ...scopeFields(run, scope)])
 
 const validBinding = (binding: RehearsalBinding): boolean =>
   matches(binding?.accountId, /^[a-f0-9]{32}$/) &&
   matches(binding.workerName, /^[a-z0-9][a-z0-9_-]{0,127}$/) &&
   matches(binding.objectId, /^[a-f0-9]{64}$/)
 
-const restoreAuthorizationFields = async (authorization: Extract<RehearsalAuthorization, { operation: "restore" }>) => {
+const restoreAuthorizationFields = Effect.fnUntraced(function* (
+  authorization: Extract<RehearsalAuthorization, { operation: "restore" }>
+): Effect.fn.Return<ReadonlyArray<string>, EnvelopeRefused> {
   const { schemaSha256, envelope } = authorization
-  if (!matches(schemaSha256, /^[a-f0-9]{64}$/) || !envelopeWithinLimit(envelope)) return Promise.reject(refuse())
-  const digest = await crypto.subtle.digest("SHA-256", utf8.encode(envelope))
+  if (!matches(schemaSha256, /^[a-f0-9]{64}$/) || !envelopeWithinLimit(envelope)) return yield* refuse()
+  const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", utf8.encode(envelope)))
   return [schemaSha256, Base64Url.encode(new Uint8Array(digest))]
-}
+})
 
-const authorizationMessage = async (
+const authorizationMessage = Effect.fnUntraced(function* (
   run: RehearsalAuthorizationRun,
   scope: RehearsalScope,
   authorization: RehearsalAuthorization
-) => {
-  if (!active(run, scope) || !validBinding(authorization?.binding)) return Promise.reject(refuse())
+): Effect.fn.Return<Uint8Array<ArrayBuffer>, EnvelopeRefused> {
+  if (!active(run, scope) || !validBinding(authorization?.binding)) return yield* refuse()
   const { accountId, workerName, objectId } = authorization.binding
   const fields = [
     "inventory-rehearsal-permit-v1",
@@ -165,42 +191,71 @@ const authorizationMessage = async (
     workerName,
     objectId
   ]
-  if (authorization.operation === "capture") return utf8.encode(JSON.stringify(fields))
-  if (authorization.operation !== "restore") return Promise.reject(refuse())
-  return utf8.encode(JSON.stringify([...fields, ...(await restoreAuthorizationFields(authorization))]))
-}
+  if (authorization.operation === "capture") return yield* jsonBytes(fields)
+  if (authorization.operation !== "restore") return yield* refuse()
+  const restoreFields = yield* restoreAuthorizationFields(authorization)
+  return yield* jsonBytes([...fields, ...restoreFields])
+})
 
 /** Mint an expiring permit for one operation on one physical and logical object.
  * @category converting
  */
-export const signRehearsalRequest = async (
-  run: RehearsalAuthorizationRun,
-  scope: RehearsalScope,
-  authorization: RehearsalAuthorization
-): Promise<string> => {
-  const message = await authorizationMessage(run, scope, authorization)
-  const key = await importAuthorizationKey(run.authorizationSecret, "sign")
-  const token = await crypto.subtle.sign("HMAC", key, message)
-  return active(run, scope) ? Base64Url.encode(new Uint8Array(token)) : Promise.reject(refuse())
-}
+export const signRehearsalRequest: {
+  (
+    scope: RehearsalScope,
+    authorization: RehearsalAuthorization
+  ): (run: RehearsalAuthorizationRun) => Effect.Effect<string, EnvelopeRefused>
+  (
+    run: RehearsalAuthorizationRun,
+    scope: RehearsalScope,
+    authorization: RehearsalAuthorization
+  ): Effect.Effect<string, EnvelopeRefused>
+} = dual(
+  3,
+  Effect.fn("Rehearsal.signRequest")(function* (
+    run: RehearsalAuthorizationRun,
+    scope: RehearsalScope,
+    authorization: RehearsalAuthorization
+  ): Effect.fn.Return<string, EnvelopeRefused> {
+    const message = yield* authorizationMessage(run, scope, authorization)
+    const key = yield* importAuthorizationKey(run.authorizationSecret, "sign")
+    const token = yield* Effect.promise(() => crypto.subtle.sign("HMAC", key, message))
+    if (!active(run, scope)) return yield* refuse()
+    return Base64Url.encode(new Uint8Array(token))
+  })
+)
 
 /** Check a role-local permit using the claimed operation and locally resolved object identity.
  * @category predicates
  */
-export const verifyRehearsalRequest = async (
-  run: RehearsalAuthorizationRun,
-  scope: RehearsalScope,
-  authorization: RehearsalAuthorization,
-  token: string
-): Promise<void> => {
-  if (!P.isString(token) || token.length !== 43) return Promise.reject(refuse())
-  const decoded = decodeBytes(token)
-  if (Result.isFailure(decoded)) return Promise.reject(refuse())
-  const message = await authorizationMessage(run, scope, authorization)
-  const key = await importAuthorizationKey(run.authorizationSecret, "verify")
-  const valid = await crypto.subtle.verify("HMAC", key, decoded.success, message)
-  if (!valid || !active(run, scope)) return Promise.reject(refuse())
-}
+export const verifyRehearsalRequest: {
+  (
+    scope: RehearsalScope,
+    authorization: RehearsalAuthorization,
+    token: string
+  ): (run: RehearsalAuthorizationRun) => Effect.Effect<void, EnvelopeRefused>
+  (
+    run: RehearsalAuthorizationRun,
+    scope: RehearsalScope,
+    authorization: RehearsalAuthorization,
+    token: string
+  ): Effect.Effect<void, EnvelopeRefused>
+} = dual(
+  4,
+  Effect.fn("Rehearsal.verifyRequest")(function* (
+    run: RehearsalAuthorizationRun,
+    scope: RehearsalScope,
+    authorization: RehearsalAuthorization,
+    token: string
+  ): Effect.fn.Return<void, EnvelopeRefused> {
+    if (!P.isString(token) || token.length !== 43) return yield* refuse()
+    const decoded = yield* Effect.fromResult(decodeBytes(token))
+    const message = yield* authorizationMessage(run, scope, authorization)
+    const key = yield* importAuthorizationKey(run.authorizationSecret, "verify")
+    const valid = yield* Effect.promise(() => crypto.subtle.verify("HMAC", key, decoded, message))
+    if (!valid || !active(run, scope)) return yield* refuse()
+  })
+)
 
 const isJsonScalar = (value: unknown): value is null | string | boolean =>
   value === null || P.isString(value) || P.isBoolean(value)
@@ -210,7 +265,7 @@ const encodeNumber = (number: number): S.Json => {
   return Number.isFinite(number) ? number : ["number", number.toString()]
 }
 
-const encodePrimitive = (value: unknown): Result.Result<S.Json, Error> => {
+const encodePrimitive = (value: unknown): Result.Result<S.Json, EnvelopeRefused> => {
   if (isJsonScalar(value)) return Result.succeed(value)
   if (P.isNumber(value)) return Result.succeed(encodeNumber(value))
   if (value === undefined) return Result.succeed(["undefined"])
@@ -218,7 +273,7 @@ const encodePrimitive = (value: unknown): Result.Result<S.Json, Error> => {
   return Result.fail(unsupported())
 }
 
-const encodeDate = (value: Date): Result.Result<S.Json, Error> => {
+const encodeDate = (value: Date): Result.Result<S.Json, EnvelopeRefused> => {
   if (Object.getPrototypeOf(value) !== Date.prototype || Reflect.ownKeys(value).length !== 0) {
     return Result.fail(unsupported())
   }
@@ -226,7 +281,7 @@ const encodeDate = (value: Date): Result.Result<S.Json, Error> => {
   return Number.isFinite(millis) ? Result.succeed(["date", millis]) : Result.fail(unsupported())
 }
 
-const encodeBuffer = (value: ArrayBuffer): Result.Result<S.Json, Error> => {
+const encodeBuffer = (value: ArrayBuffer): Result.Result<S.Json, EnvelopeRefused> => {
   if (Object.getPrototypeOf(value) !== ArrayBuffer.prototype || Reflect.ownKeys(value).length !== 0) {
     return Result.fail(unsupported())
   }
@@ -237,7 +292,7 @@ const encodeBuffer = (value: ArrayBuffer): Result.Result<S.Json, Error> => {
 
 const encodeOwnValue = (container: object, key: PropertyKey, seen: WeakSet<object>, depth: number) => {
   const entry = Object.getOwnPropertyDescriptor(container, key)
-  if (!entry?.enumerable || !("value" in entry)) return Result.fail(unsupported())
+  if (entry?.enumerable !== true || !("value" in entry)) return Result.fail(unsupported())
   return encodeValue(entry.value, seen, depth + 1)
 }
 
@@ -245,7 +300,7 @@ const encodeArray = (
   value: ReadonlyArray<unknown>,
   seen: WeakSet<object>,
   depth: number
-): Result.Result<S.Json, Error> => {
+): Result.Result<S.Json, EnvelopeRefused> => {
   if (Object.getPrototypeOf(value) !== Array.prototype || Reflect.ownKeys(value).length !== value.length + 1) {
     return Result.fail(unsupported())
   }
@@ -258,7 +313,7 @@ const encodeArray = (
   return Result.succeed(["array", elements])
 }
 
-const encodeRecord = (value: object, seen: WeakSet<object>, depth: number): Result.Result<S.Json, Error> => {
+const encodeRecord = (value: object, seen: WeakSet<object>, depth: number): Result.Result<S.Json, EnvelopeRefused> => {
   if (Object.getPrototypeOf(value) !== Object.prototype) return Result.fail(unsupported())
   const entries: Array<S.Json> = []
   for (const key of Reflect.ownKeys(value)) {
@@ -270,14 +325,14 @@ const encodeRecord = (value: object, seen: WeakSet<object>, depth: number): Resu
   return Result.succeed(["object", entries])
 }
 
-const encodeValue = (value: unknown, seen: WeakSet<object>, depth: number): Result.Result<S.Json, Error> => {
+const encodeValue = (value: unknown, seen: WeakSet<object>, depth: number): Result.Result<S.Json, EnvelopeRefused> => {
   if (depth > maxDepth) return Result.fail(unsupported())
   if (!P.isObjectOrArray(value)) return encodePrimitive(value)
   if (seen.has(value)) return Result.fail(unsupported())
   seen.add(value)
   if (value instanceof Date) return encodeDate(value)
   if (value instanceof ArrayBuffer) return encodeBuffer(value)
-  if (Array.isArray(value)) return encodeArray(value, seen, depth)
+  if (A.isArray(value)) return encodeArray(value, seen, depth)
   return encodeRecord(value, seen, depth)
 }
 
@@ -288,27 +343,29 @@ const specialNumbers = new Map([
   ["-Infinity", -Infinity]
 ])
 
-const isJsonArray = (value: unknown): value is S.JsonArray => Array.isArray(value)
+const isJsonArray = (value: unknown): value is S.JsonArray => A.isArray(value)
 
-const decodeNumber = (payload: S.Json): Result.Result<number, Error> => {
+const decodeNumber = (payload: S.Json): Result.Result<number, EnvelopeRefused> => {
   if (!P.isString(payload)) return Result.fail(unsupported())
   const number = specialNumbers.get(payload)
   return number === undefined ? Result.fail(unsupported()) : Result.succeed(number)
 }
 
-const decodeBigInt = (payload: S.Json): Result.Result<bigint, Error> =>
+const decodeBigInt = (payload: S.Json): Result.Result<bigint, EnvelopeRefused> =>
   matches(payload, /^(0|-?[1-9][0-9]*)$/) ? Result.succeed(BigInt(payload)) : Result.fail(unsupported())
 
-const decodeDate = (payload: S.Json): Result.Result<Date, Error> =>
+const decodeDate = (payload: S.Json): Result.Result<Date, EnvelopeRefused> =>
   P.isNumber(payload) && Number.isInteger(payload) && Math.abs(payload) <= 8.64e15
-    ? Result.succeed(new Date(payload))
+    ? DateTime.makeUnsafe(payload).pipe(DateTime.toDateUtc, Result.succeed)
     : Result.fail(unsupported())
 
-const decodeBuffer = (payload: S.Json): Result.Result<ArrayBuffer, Error> =>
+const decodeBuffer = (payload: S.Json): Result.Result<ArrayBuffer, EnvelopeRefused> =>
   P.isString(payload) ? Result.map(decodeBytes(payload), (bytes) => bytes.buffer) : Result.fail(unsupported())
 
-const decodeArray = (payload: S.Json, depth: number): Result.Result<Array<unknown>, Error> =>
-  isJsonArray(payload) ? Result.all(payload.map((entry) => decodeValue(entry, depth + 1))) : Result.fail(unsupported())
+const decodeArray = (payload: S.Json, depth: number): Result.Result<Array<unknown>, EnvelopeRefused> =>
+  isJsonArray(payload)
+    ? Result.all(A.map(payload, (entry) => decodeValue(entry, depth + 1)))
+    : Result.fail(unsupported())
 
 const decodeEntry = (entry: S.Json, depth: number) => {
   if (!isJsonArray(entry) || entry.length !== 2) return Result.fail(unsupported())
@@ -317,7 +374,7 @@ const decodeEntry = (entry: S.Json, depth: number) => {
   return Result.map(decodeValue(value, depth + 1), (decoded) => [key, decoded] as const)
 }
 
-const decodeRecord = (payload: S.Json, depth: number): Result.Result<Record<string, unknown>, Error> => {
+const decodeRecord = (payload: S.Json, depth: number): Result.Result<Record<string, unknown>, EnvelopeRefused> => {
   if (!isJsonArray(payload)) return Result.fail(unsupported())
   const entries = new Map<string, unknown>()
   for (const entry of payload) {
@@ -327,10 +384,10 @@ const decodeRecord = (payload: S.Json, depth: number): Result.Result<Record<stri
     if (entries.has(key)) return Result.fail(unsupported())
     entries.set(key, value)
   }
-  return Result.succeed(Object.fromEntries(entries))
+  return Result.succeed(R.fromEntries(entries))
 }
 
-const snapshotDecoders = new Map<string, (payload: S.Json, depth: number) => Result.Result<unknown, Error>>([
+const snapshotDecoders = new Map<string, (payload: S.Json, depth: number) => Result.Result<unknown, EnvelopeRefused>>([
   ["number", decodeNumber],
   ["bigint", decodeBigInt],
   ["date", decodeDate],
@@ -339,15 +396,17 @@ const snapshotDecoders = new Map<string, (payload: S.Json, depth: number) => Res
   ["object", decodeRecord]
 ])
 
-const decodeTagged = (wire: S.JsonArray, depth: number): Result.Result<unknown, Error> => {
+const decodeTagged = (wire: S.JsonArray, depth: number): Result.Result<unknown, EnvelopeRefused> => {
   const [tag, payload] = wire
   if (tag === "undefined" && wire.length === 1) return Result.succeed(undefined)
   if (!P.isString(tag) || wire.length !== 2 || payload === undefined) return Result.fail(unsupported())
-  const decode = snapshotDecoders.get(tag)
-  return decode ? decode(payload, depth) : Result.fail(unsupported())
+  return O.match(O.fromUndefinedOr(snapshotDecoders.get(tag)), {
+    onNone: () => Result.fail(unsupported()),
+    onSome: (decode) => decode(payload, depth)
+  })
 }
 
-const decodeValue = (wire: S.Json, depth: number): Result.Result<unknown, Error> => {
+const decodeValue = (wire: S.Json, depth: number): Result.Result<unknown, EnvelopeRefused> => {
   if (depth > maxDepth) return Result.fail(unsupported())
   if (isJsonScalar(wire) || P.isNumber(wire)) return Result.succeed(wire)
   return isJsonArray(wire) ? decodeTagged(wire, depth) : Result.fail(unsupported())
@@ -356,7 +415,7 @@ const decodeValue = (wire: S.Json, depth: number): Result.Result<unknown, Error>
 /** Encode only snapshots whose values and property order can be recovered exactly.
  * @category converting
  */
-export const encodeRehearsalSnapshot = (snapshot: unknown): Result.Result<string, Error> =>
+export const encodeRehearsalSnapshot = (snapshot: unknown): Result.Result<string, EnvelopeRefused> =>
   encodeValue(snapshot, new WeakSet(), 0).pipe(
     Result.flatMap((value) => Result.mapError(encodeJson(value), unsupported)),
     Result.flatMap((json) =>
@@ -367,35 +426,40 @@ export const encodeRehearsalSnapshot = (snapshot: unknown): Result.Result<string
 /** Seal the snapshot with the run, model and logical object name as authenticated data.
  * @category converting
  */
-export const sealRehearsalSnapshot = async (
-  run: RehearsalRun,
-  scope: RehearsalScope,
-  snapshot: unknown
-): Promise<string> => {
-  if (!active(run, scope)) return Promise.reject(refuse())
-  const key = await encryptionKey(run, "encrypt")
-  const encoded = encodeRehearsalSnapshot(snapshot)
-  if (Result.isFailure(encoded)) return Promise.reject(encoded.failure)
-  const iv = crypto.getRandomValues(new Uint8Array(nonceBytes))
-  const ciphertext = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: aad(run, scope), tagLength: tagBytes * 8 },
-    key,
-    utf8.encode(encoded.success)
-  )
-  const envelope = new Uint8Array(nonceBytes + ciphertext.byteLength)
-  envelope.set(iv)
-  envelope.set(new Uint8Array(ciphertext), nonceBytes)
-  return active(run, scope) ? Base64Url.encode(envelope) : Promise.reject(refuse())
-}
+export const sealRehearsalSnapshot: {
+  (scope: RehearsalScope, snapshot: unknown): (run: RehearsalRun) => Effect.Effect<string, EnvelopeRefused>
+  (run: RehearsalRun, scope: RehearsalScope, snapshot: unknown): Effect.Effect<string, EnvelopeRefused>
+} = dual(
+  3,
+  Effect.fn("Rehearsal.sealSnapshot")(function* (
+    run: RehearsalRun,
+    scope: RehearsalScope,
+    snapshot: unknown
+  ): Effect.fn.Return<string, EnvelopeRefused> {
+    if (!active(run, scope)) return yield* refuse()
+    const key = yield* encryptionKey(run, "encrypt")
+    const encoded = yield* Effect.fromResult(encodeRehearsalSnapshot(snapshot))
+    const iv = crypto.getRandomValues(new Uint8Array(nonceBytes))
+    const additionalData = yield* aad(run, scope)
+    const ciphertext = yield* Effect.promise(() =>
+      crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData, tagLength: tagBytes * 8 }, key, utf8.encode(encoded))
+    )
+    const envelope = new Uint8Array(nonceBytes + ciphertext.byteLength)
+    envelope.set(iv)
+    envelope.set(new Uint8Array(ciphertext), nonceBytes)
+    if (!active(run, scope)) return yield* refuse()
+    return Base64Url.encode(envelope)
+  })
+)
 
-const decodeEnvelope = (envelope: string): Result.Result<Uint8Array<ArrayBuffer>, Error> => {
+const decodeEnvelope = (envelope: string): Result.Result<Uint8Array<ArrayBuffer>, EnvelopeRefused> => {
   if (!envelopeWithinLimit(envelope)) return Result.fail(refuse())
   const decoded = decodeBytes(envelope)
   if (Result.isFailure(decoded) || decoded.success.byteLength <= nonceBytes + tagBytes) return Result.fail(refuse())
   return decoded
 }
 
-const decodeSnapshot = (plaintext: ArrayBuffer): Result.Result<unknown, Error> =>
+const decodeSnapshot = (plaintext: ArrayBuffer): Result.Result<unknown, EnvelopeRefused> =>
   decodeJson(text.decode(plaintext)).pipe(
     Result.mapError(unsupported),
     Result.flatMap((parsed) => decodeValue(parsed, 0))
@@ -404,22 +468,29 @@ const decodeSnapshot = (plaintext: ArrayBuffer): Result.Result<unknown, Error> =
 /** Authenticate the full message before parsing any snapshot data.
  * @category converting
  */
-export const openRehearsalSnapshot = async (
-  run: RehearsalRun,
-  scope: RehearsalScope,
-  envelope: string
-): Promise<unknown> => {
-  if (!active(run, scope)) return Promise.reject(refuse())
-  const decoded = decodeEnvelope(envelope)
-  if (Result.isFailure(decoded)) return Promise.reject(decoded.failure)
-  const key = await encryptionKey(run, "decrypt")
-  const iv = decoded.success.subarray(0, nonceBytes)
-  const plaintext = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv, additionalData: aad(run, scope), tagLength: tagBytes * 8 },
-    key,
-    decoded.success.subarray(nonceBytes)
-  )
-  if (!active(run, scope)) return Promise.reject(refuse())
-  const snapshot = decodeSnapshot(plaintext)
-  return Result.isSuccess(snapshot) ? snapshot.success : Promise.reject(snapshot.failure)
-}
+export const openRehearsalSnapshot: {
+  (scope: RehearsalScope, envelope: string): (run: RehearsalRun) => Effect.Effect<unknown, EnvelopeRefused>
+  (run: RehearsalRun, scope: RehearsalScope, envelope: string): Effect.Effect<unknown, EnvelopeRefused>
+} = dual(
+  3,
+  Effect.fn("Rehearsal.openSnapshot")(function* (
+    run: RehearsalRun,
+    scope: RehearsalScope,
+    envelope: string
+  ): Effect.fn.Return<unknown, EnvelopeRefused> {
+    if (!active(run, scope)) return yield* refuse()
+    const decoded = yield* Effect.fromResult(decodeEnvelope(envelope))
+    const key = yield* encryptionKey(run, "decrypt")
+    const iv = decoded.subarray(0, nonceBytes)
+    const additionalData = yield* aad(run, scope)
+    const plaintext = yield* Effect.promise(() =>
+      crypto.subtle.decrypt(
+        { name: "AES-GCM", iv, additionalData, tagLength: tagBytes * 8 },
+        key,
+        decoded.subarray(nonceBytes)
+      )
+    )
+    if (!active(run, scope)) return yield* refuse()
+    return yield* Effect.fromResult(decodeSnapshot(plaintext))
+  })
+)

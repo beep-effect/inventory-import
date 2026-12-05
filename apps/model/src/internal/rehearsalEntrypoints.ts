@@ -6,6 +6,8 @@
 
 import type { DurableObject } from "cloudflare:workers"
 
+import * as Effect from "effect/Effect"
+
 import type { RehearsalBinding, RehearsalRun, RehearsalScope } from "./rehearsalEnvelope.ts"
 import { openRehearsalSnapshot, sealRehearsalSnapshot, verifyRehearsalRequest } from "./rehearsalEnvelope.ts"
 import { capture, restore, schemaSha256, storageCounts } from "./rehearsalStorage.ts"
@@ -53,7 +55,7 @@ export type RehearsalCaptureReceipt = {
 /** The result of verifying what was written into the isolated destination.
  * @category models
  */
-export type RehearsalRestoreReceipt = Awaited<ReturnType<typeof restore>> & {
+export type RehearsalRestoreReceipt = Effect.Success<ReturnType<typeof restore>> & {
   readonly readback: "verified"
   readonly targetNativeAlarmMs: null
 }
@@ -126,13 +128,16 @@ export const withRehearsalCapture = <Base extends NativeModelClass>(input: {
       const access = authorization({ role: "source", model, scope, ctx: this.ctx, env: this.env })
       if (access === undefined) return Promise.reject(new Error("Rehearsal capture refused"))
       const { run, binding } = access
-      return verifyRehearsalRequest(run, scope, { operation: "capture", binding }, request.token)
+      return Effect.runPromise(verifyRehearsalRequest(run, scope, { operation: "capture", binding }, request.token))
         .catch(() => Promise.reject(new Error("Rehearsal capture refused")))
-        .then(() => capture(this.ctx.storage).catch(() => undefined))
+        .then(() => Effect.runPromise(capture(this.ctx.storage)).catch(() => undefined))
         .then((snapshot) =>
           snapshot === undefined
             ? Promise.reject(new Error("Rehearsal capture failed"))
-            : Promise.all([sealRehearsalSnapshot(run, scope, snapshot), schemaSha256(snapshot.schema)])
+            : Promise.all([
+                Effect.runPromise(sealRehearsalSnapshot(run, scope, snapshot)),
+                Effect.runPromise(schemaSha256(snapshot.schema))
+              ])
                 .then(([envelope, digest]) => ({
                   envelope,
                   bookmark: snapshot.bookmark,
@@ -161,16 +166,20 @@ export const restoreRehearsalObject = (input: {
   const access = authorization({ role: "destination", model, scope, ctx, env })
   if (access === undefined) return Promise.reject(new Error("Rehearsal restore refused"))
   const { run, binding } = access
-  return verifyRehearsalRequest(
-    run,
-    scope,
-    { operation: "restore", binding, envelope: request.envelope, schemaSha256: request.schemaSha256 },
-    request.token
+  return Effect.runPromise(
+    verifyRehearsalRequest(
+      run,
+      scope,
+      { operation: "restore", binding, envelope: request.envelope, schemaSha256: request.schemaSha256 },
+      request.token
+    )
   )
-    .then(() => openRehearsalSnapshot(run, scope, request.envelope))
+    .then(() => Effect.runPromise(openRehearsalSnapshot(run, scope, request.envelope)))
     .catch(() => Promise.reject(new Error("Rehearsal restore refused")))
     .then((snapshot) =>
-      ctx.blockConcurrencyWhile(() => restore(ctx.storage, snapshot, request.schemaSha256).catch(() => undefined))
+      ctx.blockConcurrencyWhile(() =>
+        Effect.runPromise(restore(ctx.storage, snapshot, request.schemaSha256)).catch(() => undefined)
+      )
     )
     .then((receipt): Promise<RehearsalRestoreReceipt> => {
       if (receipt === undefined) return Promise.reject(new Error("Rehearsal restore failed"))

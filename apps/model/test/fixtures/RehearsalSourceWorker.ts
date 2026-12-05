@@ -5,7 +5,7 @@ import { DurableObject, WorkerEntrypoint } from "cloudflare:workers"
 import type { RehearsalBindings } from "../../src/internal/rehearsalEntrypoints.ts"
 
 class OriginalCatalogDomain extends DurableObject<RehearsalBindings> {
-  constructor(ctx: DurableObjectState, env: RehearsalBindings) {
+  constructor(ctx: DurableObjectState<{}>, env: RehearsalBindings) {
     super(ctx, env)
     // Local workerd lacks PITR bookmarks. Keep identity and storage operations native in this fixture.
     const storage = new Proxy(ctx.storage, {
@@ -35,7 +35,7 @@ class OriginalCatalogDomain extends DurableObject<RehearsalBindings> {
       .then(() => "ready")
   }
 
-  alarm(): void {}
+  override alarm(): void {}
 }
 
 class OriginalUsageDomain extends OriginalCatalogDomain {}

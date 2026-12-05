@@ -2,7 +2,10 @@
 
 import { expect, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Result from "effect/Result"
+import * as Str from "effect/String"
 import * as Base64Url from "effect/encoding/Base64Url"
 
 import type { RehearsalAuthorization, RehearsalRun, RehearsalScope } from "../src/internal/rehearsalEnvelope.ts"
@@ -25,95 +28,122 @@ const fixture = () => {
   const scope: RehearsalScope = { runId: source.runId, model: "Catalog", logicalName: "example-object" }
   const capture = {
     operation: "capture",
-    binding: { accountId: "1".repeat(32), workerName: "example-source-worker", objectId: "2".repeat(64) }
+    binding: {
+      accountId: Str.repeat("1", 32),
+      workerName: "example-source-worker",
+      objectId: Str.repeat("2", 64)
+    }
   } satisfies RehearsalAuthorization
   return { source, target, scope, capture }
 }
 
-it("preserves SQLite blobs and structured KV values across different authorization keys", async () => {
-  const { source, target, scope } = fixture()
-  const snapshot = {
-    rows: [[new Uint8Array([0, 1, 200, 255]).buffer, "circle ⭕", 3.125, null]],
-    kv: [
-      ["data", { label: "a private synthetic label", when: new Date(1_750_000_000_000), count: 9007199254740993n }],
-      ["special", [undefined, -0, NaN, Infinity, -Infinity]],
-      ["literal", { ["__proto__"]: { stored: true }, tag: ["buffer", "an ordinary array"] }]
-    ]
-  }
-  const sealed = await sealRehearsalSnapshot(source, scope, snapshot)
-  const reopened = await openRehearsalSnapshot(target, scope, sealed)
-  expect(sealed).not.toContain("a private synthetic label")
-  expect(reopened).toStrictEqual(snapshot)
-  expect(encodeRehearsalSnapshot(reopened)).toEqual(encodeRehearsalSnapshot(snapshot))
-  expect(await sealRehearsalSnapshot(source, scope, snapshot)).not.toBe(sealed)
-})
+/** Expects the effect to fail or die, as a refused permit or a rejected ciphertext does. */
+const refused = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<void> =>
+  Effect.exit(effect).pipe(Effect.map((exit) => expect(Exit.isFailure(exit)).toBe(true)))
 
-it("refuses unexpected run, model, object, expiry, ciphertext or key before opening", async () => {
-  const { source, target, scope } = fixture()
-  const envelope = await sealRehearsalSnapshot(source, scope, { rows: [1, 2, 3] })
-  await expect(openRehearsalSnapshot(target, { ...scope, runId: "alternate" }, envelope)).rejects.toThrow()
-  await expect(openRehearsalSnapshot(target, { ...scope, model: "Usage" }, envelope)).rejects.toThrow()
-  await expect(openRehearsalSnapshot(target, { ...scope, logicalName: "alternate" }, envelope)).rejects.toThrow()
-  await expect(openRehearsalSnapshot({ ...target, expiresAt: target.expiresAt + 1 }, scope, envelope)).rejects.toThrow()
-  await expect(openRehearsalSnapshot({ ...target, expiresAt: 0 }, scope, envelope)).rejects.toThrow()
-  await expect(openRehearsalSnapshot({ ...target, secret: "" }, scope, envelope)).rejects.toThrow()
-  await expect(
-    openRehearsalSnapshot({ ...target, secret: source.authorizationSecret }, scope, envelope)
-  ).rejects.toThrow()
-  const tampered = (envelope.startsWith("A") ? "B" : "A") + envelope.slice(1)
-  await expect(openRehearsalSnapshot(target, scope, tampered)).rejects.toThrow()
-})
+it.effect(
+  "preserves SQLite blobs and structured KV values across different authorization keys",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+    const { source, target, scope } = fixture()
+    const snapshot = {
+      rows: [[new Uint8Array([0, 1, 200, 255]).buffer, "circle ⭕", 3.125, null]],
+      kv: [
+        [
+          "data",
+          {
+            label: "a private synthetic label",
+            when: DateTime.toDateUtc(DateTime.makeUnsafe(1_750_000_000_000)),
+            count: 9007199254740993n
+          }
+        ],
+        ["special", [undefined, -0, NaN, Infinity, -Infinity]],
+        ["literal", { ["__proto__"]: { stored: true }, tag: ["buffer", "an ordinary array"] }]
+      ]
+    }
+    const sealed = yield* sealRehearsalSnapshot(source, scope, snapshot)
+    const reopened = yield* openRehearsalSnapshot(target, scope, sealed)
+    expect(sealed).not.toContain("a private synthetic label")
+    expect(reopened).toStrictEqual(snapshot)
+    expect(encodeRehearsalSnapshot(reopened)).toEqual(encodeRehearsalSnapshot(snapshot))
+    const resealed = yield* sealRehearsalSnapshot(source, scope, snapshot)
+    expect(resealed).not.toBe(sealed)
+  })
+)
 
-it("authorizes only the signed operation, binding, logical identity and restore inputs", async () => {
-  const { source, target, scope, capture } = fixture()
-  const sourceGrant = await signRehearsalRequest(source, scope, capture)
-  await expect(verifyRehearsalRequest(source, scope, capture, sourceGrant)).resolves.toBeUndefined()
-  await expect(verifyRehearsalRequest(target, scope, capture, sourceGrant)).rejects.toThrow()
-  await expect(verifyRehearsalRequest(source, { ...scope, model: "Usage" }, capture, sourceGrant)).rejects.toThrow()
-  await expect(
-    verifyRehearsalRequest(source, { ...scope, logicalName: "different-object" }, capture, sourceGrant)
-  ).rejects.toThrow()
-  await expect(verifyRehearsalRequest({ ...source, expiresAt: 0 }, scope, capture, sourceGrant)).rejects.toThrow()
+it.effect(
+  "refuses unexpected run, model, object, expiry, ciphertext or key before opening",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+    const { source, target, scope } = fixture()
+    const envelope = yield* sealRehearsalSnapshot(source, scope, { rows: [1, 2, 3] })
+    yield* refused(openRehearsalSnapshot(target, { ...scope, runId: "alternate" }, envelope))
+    yield* refused(openRehearsalSnapshot(target, { ...scope, model: "Usage" }, envelope))
+    yield* refused(openRehearsalSnapshot(target, { ...scope, logicalName: "alternate" }, envelope))
+    yield* refused(openRehearsalSnapshot({ ...target, expiresAt: target.expiresAt + 1 }, scope, envelope))
+    yield* refused(openRehearsalSnapshot({ ...target, expiresAt: 0 }, scope, envelope))
+    yield* refused(openRehearsalSnapshot({ ...target, secret: "" }, scope, envelope))
+    yield* refused(openRehearsalSnapshot({ ...target, secret: source.authorizationSecret }, scope, envelope))
+    const tampered = (Str.startsWith(envelope, "A") ? "B" : "A") + Str.slice(envelope, 1)
+    yield* refused(openRehearsalSnapshot(target, scope, tampered))
+  })
+)
 
-  const envelope = await sealRehearsalSnapshot(source, scope, { rows: [] })
-  const restore = {
-    operation: "restore",
-    binding: { accountId: "3".repeat(32), workerName: "example-target-worker", objectId: "4".repeat(64) },
-    schemaSha256: "5".repeat(64),
-    envelope
-  } satisfies RehearsalAuthorization
-  const signingConfiguration = {
-    runId: target.runId,
-    expiresAt: target.expiresAt,
-    authorizationSecret: target.authorizationSecret
-  }
-  const targetGrant = await signRehearsalRequest(signingConfiguration, scope, restore)
-  await expect(verifyRehearsalRequest(target, scope, restore, targetGrant)).resolves.toBeUndefined()
-  await expect(verifyRehearsalRequest(target, scope, restore, sourceGrant)).rejects.toThrow()
-  const wrongRoleGrant = await signRehearsalRequest(source, scope, restore)
-  await expect(verifyRehearsalRequest(target, scope, restore, wrongRoleGrant)).rejects.toThrow()
-  await expect(
-    verifyRehearsalRequest(target, scope, { operation: "capture", binding: restore.binding }, targetGrant)
-  ).rejects.toThrow()
-  await expect(
-    verifyRehearsalRequest(target, scope, { ...restore, binding: capture.binding }, targetGrant)
-  ).rejects.toThrow()
-  await expect(
-    verifyRehearsalRequest(target, scope, { ...restore, schemaSha256: "6".repeat(64) }, targetGrant)
-  ).rejects.toThrow()
-  const differentEnvelope = await sealRehearsalSnapshot(source, scope, { rows: [] })
-  await expect(
-    verifyRehearsalRequest(target, scope, { ...restore, envelope: differentEnvelope }, targetGrant)
-  ).rejects.toThrow()
-})
+it.effect(
+  "authorizes only the signed operation, binding, logical identity and restore inputs",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+    const { source, target, scope, capture } = fixture()
+    const sourceGrant = yield* signRehearsalRequest(source, scope, capture)
+    const sourceVerified = yield* verifyRehearsalRequest(source, scope, capture, sourceGrant)
+    expect(sourceVerified).toBeUndefined()
+    yield* refused(verifyRehearsalRequest(target, scope, capture, sourceGrant))
+    yield* refused(verifyRehearsalRequest(source, { ...scope, model: "Usage" }, capture, sourceGrant))
+    yield* refused(verifyRehearsalRequest(source, { ...scope, logicalName: "different-object" }, capture, sourceGrant))
+    yield* refused(verifyRehearsalRequest({ ...source, expiresAt: 0 }, scope, capture, sourceGrant))
 
-it("refuses values the transport would otherwise lose or change", async () => {
-  const { source, scope } = fixture()
-  const circular: Array<unknown> = []
-  circular.push(circular)
-  const repeated = { x: 1 }
-  for (const value of [new Map([["x", 1]]), new Uint8Array([1]), new Array(1), circular, [repeated, repeated]]) {
-    expect(Result.isFailure(encodeRehearsalSnapshot(value))).toBe(true)
-    await expect(sealRehearsalSnapshot(source, scope, value)).rejects.toThrow("cannot preserve")
-  }
-})
+    const envelope = yield* sealRehearsalSnapshot(source, scope, { rows: [] })
+    const restore = {
+      operation: "restore",
+      binding: {
+        accountId: Str.repeat("3", 32),
+        workerName: "example-target-worker",
+        objectId: Str.repeat("4", 64)
+      },
+      schemaSha256: Str.repeat("5", 64),
+      envelope
+    } satisfies RehearsalAuthorization
+    const signingConfiguration = {
+      runId: target.runId,
+      expiresAt: target.expiresAt,
+      authorizationSecret: target.authorizationSecret
+    }
+    const targetGrant = yield* signRehearsalRequest(signingConfiguration, scope, restore)
+    const targetVerified = yield* verifyRehearsalRequest(target, scope, restore, targetGrant)
+    expect(targetVerified).toBeUndefined()
+    yield* refused(verifyRehearsalRequest(target, scope, restore, sourceGrant))
+    const wrongRoleGrant = yield* signRehearsalRequest(source, scope, restore)
+    yield* refused(verifyRehearsalRequest(target, scope, restore, wrongRoleGrant))
+    yield* refused(
+      verifyRehearsalRequest(target, scope, { operation: "capture", binding: restore.binding }, targetGrant)
+    )
+    yield* refused(verifyRehearsalRequest(target, scope, { ...restore, binding: capture.binding }, targetGrant))
+    yield* refused(
+      verifyRehearsalRequest(target, scope, { ...restore, schemaSha256: Str.repeat("6", 64) }, targetGrant)
+    )
+    const differentEnvelope = yield* sealRehearsalSnapshot(source, scope, { rows: [] })
+    yield* refused(verifyRehearsalRequest(target, scope, { ...restore, envelope: differentEnvelope }, targetGrant))
+  })
+)
+
+it.effect(
+  "refuses values the transport would otherwise lose or change",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const { source, scope } = fixture()
+    const circular: Array<unknown> = []
+    circular.push(circular)
+    const repeated = { x: 1 }
+    for (const value of [new Map([["x", 1]]), new Uint8Array([1]), new Array(1), circular, [repeated, repeated]]) {
+      expect(Result.isFailure(encodeRehearsalSnapshot(value))).toBe(true)
+      const failure = yield* sealRehearsalSnapshot(source, scope, value).pipe(Effect.flip, Effect.orDie)
+      expect(failure.message).toContain("cannot preserve")
+    }
+  })
+)

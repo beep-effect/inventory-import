@@ -5,6 +5,10 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -32,9 +36,10 @@ const IntegerText = S.String.check(
     { description: "A canonical decimal integer in the signed SQLite int64 range." }
   )
 )
-const RealNumber = S.Number.check(
-  S.makeFilter((value) => !Number.isNaN(value), { description: "A SQLite REAL value." })
-)
+// SQLite REAL holds both infinities, and the snapshot codec preserves them; only NaN is refused.
+const RealNumber = S.declare((value: unknown): value is number => P.isNumber(value) && !Number.isNaN(value), {
+  description: "A SQLite REAL value."
+})
 const TextHex = S.String.check(
   S.isPattern(/^(?:[0-9A-F]{2})*(?![\s\S])/, { description: "The uppercase hexadecimal bytes of a SQLite text value." })
 )
@@ -52,7 +57,7 @@ const SqlRow = S.Struct({
   })
 })
 const SqlIdentifier = S.NonEmptyString.check(
-  S.makeFilter((value) => !value.includes("\0"), { description: "A SQLite identifier without NUL." })
+  S.makeFilter((value) => !Str.includes(value, "\0"), { description: "A SQLite identifier without NUL." })
 )
 const Columns = S.Array(SqlIdentifier.annotateKey({ description: "One stored column name." })).check(
   S.isMinLength(1),
@@ -147,18 +152,25 @@ type SqlTable = typeof SqlTable.Type
 type Cell = typeof Cell.Type
 type SqlObject = typeof SqlObject.Type
 type Content = Pick<RehearsalStorageSnapshot, "kv" | "schema" | "tables">
+// One object type, not a union of two, so a Durable Object RPC stub keeps one result type for it.
+type RestoreReceipt = {
+  readonly disposition: "already-restored" | "restored"
+  readonly counts: ReturnType<typeof storageCounts>
+}
 type ContentStorage = Pick<DurableObjectStorage, "kv" | "sql">
 type CaptureStorage = ContentStorage & Pick<DurableObjectStorage, "getAlarm" | "getCurrentBookmark">
 
 const quote = (name: string) => `"${Str.replaceAll(name, '"', '""')}"`
 const rowidNames = ["rowid", "_rowid_", "oid"]
 const rowidAlias = (columns: ReadonlyArray<string>): string =>
-  rowidNames.find((alias) => columns.every((column) => Str.toLowerCase(column) !== alias)) ??
-  refused("The table shadows all SQLite rowid aliases.")
+  O.getOrThrowWith(
+    A.findFirst(rowidNames, (alias) => A.every(columns, (column) => Str.toLowerCase(column) !== alias)),
+    () => Refused.make({ message: "The table shadows all SQLite rowid aliases." })
+  )
 
 const validateSchema = (schema: ReadonlyArray<SqlObject>) => {
   if (schema.length > maxSchemaEntries) refused("Object has too many SQL catalog entries.")
-  if (!schema.every(isSqlObject)) refused("The object contains unsupported SQL schema.")
+  if (!A.every(schema, (entry) => isSqlObject(entry))) refused("The object contains unsupported SQL schema.")
 }
 
 const schemaFrom = (sql: SqlStorage): ReadonlyArray<SqlObject> => {
@@ -185,10 +197,16 @@ const schemaFrom = (sql: SqlStorage): ReadonlyArray<SqlObject> => {
 }
 
 const columnsFrom = (sql: SqlStorage, name: string): ReadonlyArray<string> => {
-  const declared = sql
-    .exec<{ readonly name: string }>("SELECT name FROM pragma_table_info(?) ORDER BY cid LIMIT ?", name, maxColumns + 1)
-    .toArray()
-    .map((column) => column.name)
+  const declared = A.map(
+    sql
+      .exec<{ readonly name: string }>(
+        "SELECT name FROM pragma_table_info(?) ORDER BY cid LIMIT ?",
+        name,
+        maxColumns + 1
+      )
+      .toArray(),
+    (column) => column.name
+  )
   const visible = sql.exec(`SELECT * FROM ${quote(name)} LIMIT 0`).columnNames
   if (!S.is(Columns)(declared) || !sameColumns(declared, visible)) {
     refused("The object contains unsupported SQL columns.")
@@ -198,7 +216,7 @@ const columnsFrom = (sql: SqlStorage, name: string): ReadonlyArray<string> => {
 
 const rowFrom = ([rowid, ...data]: ReadonlyArray<SqlStorageValue>): typeof SqlRow.Type => {
   if (!isIntegerText(rowid)) refused("A stored SQLite rowid could not be preserved.")
-  const cells = A.chunksOf(data, 2).map((cell) =>
+  const cells = A.map(A.chunksOf(data, 2), (cell) =>
     isCell(cell) ? cell : refused("A stored SQLite value could not be preserved.")
   )
   return { rowid, cells }
@@ -209,12 +227,12 @@ const tableFrom = (sql: SqlStorage, name: string, countRow: () => void, spend: (
   spend(columns)
   const rowid = `captured.${quote(rowidAlias(columns))}`
   // A projection preserves SQLite int64 and text bytes without crossing a lossy JavaScript number or string.
-  const projections = columns.map((column) => {
+  const projections = A.map(columns, (column) => {
     const id = quote(column)
     return `typeof(${id}), CASE typeof(${id}) WHEN 'integer' THEN CAST(${id} AS TEXT) WHEN 'text' THEN hex(${id}) ELSE ${id} END`
   })
   const cursor = sql.exec(
-    `SELECT CAST(${rowid} AS TEXT), ${projections.join(", ")} FROM ${quote(name)} AS captured ORDER BY ${rowid} LIMIT ?`,
+    `SELECT CAST(${rowid} AS TEXT), ${A.join(projections, ", ")} FROM ${quote(name)} AS captured ORDER BY ${rowid} LIMIT ?`,
     maxRows + 1
   )
   const rows = []
@@ -260,9 +278,10 @@ const contents = (storage: ContentStorage): Content => {
     rowCount += 1
     if (rowCount > maxRows) refused("Object has too many SQL rows.")
   }
-  const tables = schema
-    .filter((entry) => entry.type === "table")
-    .map(({ name }) => tableFrom(storage.sql, name, countRow, spend))
+  const tables = A.map(
+    A.filter(schema, (entry) => entry.type === "table"),
+    ({ name }) => tableFrom(storage.sql, name, countRow, spend)
+  )
   return { kv: kvFrom(storage.kv, spend), schema, tables }
 }
 
@@ -271,29 +290,36 @@ const contents = (storage: ContentStorage): Content => {
  *
  * @category helpers
  */
-export const capture = async (storage: CaptureStorage): Promise<RehearsalStorageSnapshot> => {
-  const bookmark = await storage.getCurrentBookmark()
-  const nativeAlarmMs = await storage.getAlarm()
+export const capture = Effect.fn("Rehearsal.capture")(function* (
+  storage: CaptureStorage
+): Effect.fn.Return<RehearsalStorageSnapshot> {
+  const bookmark = yield* Effect.promise(() => storage.getCurrentBookmark())
+  const nativeAlarmMs = yield* Effect.promise(() => storage.getAlarm())
   const snapshot = { ...contents(storage), bookmark, nativeAlarmMs }
-  const finalAlarm = await storage.getAlarm()
-  const finalBookmark = await storage.getCurrentBookmark()
+  const finalAlarm = yield* Effect.promise(() => storage.getAlarm())
+  const finalBookmark = yield* Effect.promise(() => storage.getCurrentBookmark())
   if (bookmark !== finalBookmark || nativeAlarmMs !== finalAlarm) refused("Source storage changed during capture.")
   if (!S.is(Snapshot)(snapshot)) refused("Source storage could not be represented faithfully.")
   encoded(snapshot)
   return snapshot
-}
+})
 
 /**
  * Hash the exact serialized SQL catalog for an independently provisioned operator approval.
  *
  * @category helpers
  */
-export const schemaSha256 = async (schema: RehearsalStorageSnapshot["schema"]): Promise<string> => {
+export const schemaSha256 = Effect.fn("Rehearsal.schemaSha256")(function* (
+  schema: RehearsalStorageSnapshot["schema"]
+): Effect.fn.Return<string> {
   validateSchema(schema)
-  const entries = schema.map(({ type, name, table, ddl }) => [type, name, table, ddl])
-  const digest = await crypto.subtle.digest("SHA-256", utf8.encode(encoded(entries)))
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
-}
+  const entries = A.map(schema, ({ type, name, table, ddl }) => [type, name, table, ddl])
+  const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", utf8.encode(encoded(entries))))
+  return A.join(
+    A.map(A.fromIterable(new Uint8Array(digest)), (byte) => Str.padStart(byte.toString(16), 2, "0")),
+    ""
+  )
+})
 
 /**
  * Count entries, user tables and SQL rows without exposing their contents.
@@ -303,18 +329,21 @@ export const schemaSha256 = async (schema: RehearsalStorageSnapshot["schema"]): 
 export const storageCounts = (snapshot: Content) => ({
   kvEntries: snapshot.kv.length,
   sqlTables: snapshot.tables.length,
-  sqlRows: snapshot.tables.reduce((total, table) => total + table.rows.length, 0)
+  sqlRows: A.reduce(snapshot.tables, 0, (total, table) => total + table.rows.length)
 })
 
 const validateStorageMembership = ({ kv, schema, tables }: Content): void => {
-  const catalogNames = schema.filter(({ type }) => type === "table").map(({ name }) => name)
-  const tableNames = tables.map(({ name }) => name)
-  if (!sameTableNames(catalogNames, tableNames) || kv.some(([, value]) => value === undefined)) {
+  const catalogNames = A.map(
+    A.filter(schema, ({ type }) => type === "table"),
+    ({ name }) => name
+  )
+  const tableNames = A.map(tables, ({ name }) => name)
+  if (!sameTableNames(catalogNames, tableNames) || A.some(kv, ([, value]) => value === undefined)) {
     refused("The snapshot's storage does not match its schema.")
   }
   for (const { columns, rows } of tables) {
     rowidAlias(columns)
-    if (rows.some(({ cells }) => cells.length !== columns.length)) refused("Snapshot contains an invalid SQL row.")
+    if (A.some(rows, ({ cells }) => cells.length !== columns.length)) refused("Snapshot contains an invalid SQL row.")
   }
 }
 
@@ -349,17 +378,20 @@ const cellExpression: Record<Cell[0], string> = {
 
 const insertRows = (sql: SqlStorage, { name, columns, rows }: SqlTable) => {
   if (!sameColumns(columns, columnsFrom(sql, name))) refused("Approved DDL produced different columns.")
-  const targets = [rowidAlias(columns), ...columns].map(quote).join(", ")
+  const targets = A.join(A.map([rowidAlias(columns), ...columns], quote), ", ")
   for (const { rowid, cells } of rows) {
-    const bindings = cells.map(([kind, value]) => (kind === "text" ? textBytes(value) : value))
-    const expressions = cells.map(([kind]) => cellExpression[kind]).join(", ")
+    const bindings = A.map(cells, ([kind, value]) => (kind === "text" ? textBytes(value) : value))
+    const expressions = A.join(
+      A.map(cells, ([kind]) => cellExpression[kind]),
+      ", "
+    )
     sql.exec(`INSERT INTO ${quote(name)} (${targets}) VALUES (CAST(? AS INTEGER), ${expressions})`, rowid, ...bindings)
   }
 }
 
 const applyContent = (storage: DurableObjectStorage, content: Content): void => {
-  const tables = content.schema.filter(({ type }) => type === "table")
-  const indexes = content.schema.filter(({ type }) => type === "index")
+  const tables = A.filter(content.schema, ({ type }) => type === "table")
+  const indexes = A.filter(content.schema, ({ type }) => type === "index")
   for (const { ddl } of tables) storage.sql.exec(ddl)
   for (const table of content.tables) insertRows(storage.sql, table)
   for (const { ddl } of indexes) storage.sql.exec(ddl)
@@ -372,22 +404,35 @@ const applyContent = (storage: DurableObjectStorage, content: Content): void => 
  *
  * @category helpers
  */
-export const restore = async (storage: DurableObjectStorage, input: unknown, approvedSchemaSha256: string) => {
-  const expected = validatedContent(input)
-  if ((await schemaSha256(expected.schema)) !== approvedSchemaSha256) refused("SQL catalog approval did not match.")
-  if ((await storage.getAlarm()) !== null) refused("The rehearsal target already has a native alarm.")
-  const expectedEncoding = encoded(expected)
-  const receipt = storage.transactionSync(() => {
-    const existing = contents(storage)
-    if (encoded(existing) === expectedEncoding) {
-      return { disposition: "already-restored" as const, counts: storageCounts(existing) }
-    }
-    if (existing.kv.length !== 0 || existing.schema.length !== 0) refused("The rehearsal target has different storage.")
-    applyContent(storage, expected)
-    const restored = contents(storage)
-    if (encoded(restored) !== expectedEncoding) refused("The rehearsal target differs from the source snapshot.")
-    return { disposition: "restored" as const, counts: storageCounts(restored) }
+export const restore: {
+  (input: unknown, approvedSchemaSha256: string): (storage: DurableObjectStorage) => Effect.Effect<RestoreReceipt>
+  (storage: DurableObjectStorage, input: unknown, approvedSchemaSha256: string): Effect.Effect<RestoreReceipt>
+} = dual(
+  3,
+  Effect.fn("Rehearsal.restore")(function* (
+    storage: DurableObjectStorage,
+    input: unknown,
+    approvedSchemaSha256: string
+  ): Effect.fn.Return<RestoreReceipt> {
+    const expected = validatedContent(input)
+    const expectedSchemaSha256 = yield* schemaSha256(expected.schema)
+    if (expectedSchemaSha256 !== approvedSchemaSha256) refused("SQL catalog approval did not match.")
+    const targetAlarm = yield* Effect.promise(() => storage.getAlarm())
+    if (O.isSome(O.fromNullOr(targetAlarm))) refused("The rehearsal target already has a native alarm.")
+    const expectedEncoding = encoded(expected)
+    const receipt = storage.transactionSync((): RestoreReceipt => {
+      const existing = contents(storage)
+      if (encoded(existing) === expectedEncoding) {
+        return { disposition: "already-restored" as const, counts: storageCounts(existing) }
+      }
+      if (existing.kv.length !== 0 || existing.schema.length !== 0)
+        refused("The rehearsal target has different storage.")
+      applyContent(storage, expected)
+      const restored = contents(storage)
+      if (encoded(restored) !== expectedEncoding) refused("The rehearsal target differs from the source snapshot.")
+      return { disposition: "restored" as const, counts: storageCounts(restored) }
+    })
+    yield* Effect.promise(() => storage.sync())
+    return receipt
   })
-  await storage.sync()
-  return receipt
-}
+)
