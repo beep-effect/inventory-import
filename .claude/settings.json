@@ -2,6 +2,8 @@
   "permissions": {
     "allow": [
       "Bash(bun run:*)",
+      "Bash(bun run beep push)",
+      "Bash(bun run beep push --no-verify)",
       "Bash(bun install:*)",
       "Bash(bunx oxlint:*)",
       "Bash(bunx tsc:*)",

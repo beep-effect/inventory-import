@@ -141,6 +141,11 @@ jobs:
         run: bun run beep check packages -- ${{ matrix.filter }} --summarize --continue --concurrency=2 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
+      - name: Record Website startup CPU
+        if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: bun run beep app build startup
       # Turbo's own time for each task of this job (`--summarize` writes it), kept with the run: what a change to
       # the jobs is measured against (goals/ci-speed). The folder's name starts with a dot, which the action leaves
       # out unless told.

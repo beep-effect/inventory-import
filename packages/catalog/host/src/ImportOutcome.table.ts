@@ -10,6 +10,7 @@ import { check, foreignKey, integer, primaryKey, sqliteTable, text } from "drizz
 import { organization } from "@inventory/access-host/Organization.table"
 
 import { importDraft } from "./ImportDraft.table.ts"
+import { catalogChecks } from "./internal/catalogChecks.ts"
 
 /**
  * The outcome of one source row or split part, with the reason and attribution.
@@ -32,6 +33,7 @@ export const importOutcome = sqliteTable(
     reasonFormat: text("reasonFormat")
   },
   (t) => [
+    ...catalogChecks({ table: "importOutcome", columns: t }),
     primaryKey({ columns: [t.organizationId, t.importId, t.rowNumber, t.part] }),
     foreignKey({
       columns: [t.organizationId, t.importId],

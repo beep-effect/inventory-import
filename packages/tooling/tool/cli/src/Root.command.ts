@@ -31,6 +31,7 @@ import { lintCommand } from "./commands/Lint/Lint.command.ts"
 import { mutantsCommand } from "./commands/Mutants/Mutants.command.ts"
 import { patchesCommand } from "./commands/Patches/Patches.command.ts"
 import { prCommand } from "./commands/Pr/Pr.command.ts"
+import { pushCommand } from "./commands/Pr/Push.command.ts"
 import { purgeCommand } from "./commands/Purge/Purge.command.ts"
 import { qualityCommand } from "./commands/Quality/Quality.command.ts"
 import { releaseCommand } from "./commands/Release/Release.command.ts"
@@ -76,6 +77,7 @@ export const rootCommand = Command.make("beep").pipe(
     patchesCommand,
     prCommand,
     purgeCommand,
+    pushCommand,
     qualityCommand,
     releaseCommand,
     schemaIdiomsCommand,

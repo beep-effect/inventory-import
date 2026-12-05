@@ -9,6 +9,7 @@ import { foreignKey, integer, primaryKey, sqliteTable, text } from "drizzle-orm/
 import { organization } from "@inventory/access-host/Organization.table"
 
 import { importUpload } from "./ImportUpload.table.ts"
+import { catalogChecks } from "./internal/catalogChecks.ts"
 
 /**
  * An ordered chunk of file rows awaiting completion of its upload.
@@ -25,6 +26,7 @@ export const importUploadChunk = sqliteTable(
     rowsJson: text("rowsJson").notNull()
   },
   (t) => [
+    ...catalogChecks({ table: "importUploadChunk", columns: t }),
     primaryKey({ columns: [t.organizationId, t.uploadId, t.seq] }),
     foreignKey({
       columns: [t.organizationId, t.uploadId],
