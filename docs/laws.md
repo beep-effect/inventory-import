@@ -385,8 +385,10 @@ copied tests included, with no override.
   module opens with a JSDoc header closed by `@packageDocumentation`, never a `//` comment, every source module with
   one (`module-headers:check`). Its safe fix (`moduleHeaderRewrites`, listed in `safeFixSpecs`) writes an opening `//`
   run or `/* */` block that a blank line follows as that header, word for word, and adds the blank line a header
-  lacks; a comment that touches the first statement, a JSDoc block with no `@packageDocumentation` and a header after
-  `"use client"` are left refused, for a person to read. Both read the vendored ui components too. And every list method the type-check's
+  lacks; the run's first line must start its line, and an indented `//` line right under it is joined to the run; a
+  comment that touches the first statement, a JSDoc block with no `@packageDocumentation`, a header after
+  `"use client"`, an indented first line, and a run holding a pragma, a tool's marker or a licence are left refused,
+  for a person to read. Both read the vendored ui components too. And every list method the type-check's
   `preferEffectArray` leaves alone (`.includes`, `.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`,
   `.concat`, and `Array.from`/`Array.of`) is an `effect/Array` call (`native-arrays:check`, ID-3), outside the vendored
   ui components and the `.mjs` scripts. No law has a ledger (goals/idiom-rules emptied and deleted the first two, the

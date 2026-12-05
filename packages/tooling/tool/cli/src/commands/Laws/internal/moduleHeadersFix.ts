@@ -51,6 +51,17 @@ interface Run {
  */
 const unplainText = /^\/|^!|@license\b|@preserve\b|@packageDocumentation\b|\*\//
 
+/**
+ * A pragma or a tool's marker, which its tool reads from the comment as it is written: a JSX pragma (TypeScript reads
+ * `@jsxImportSource` and its kin only from a block), a fast-refresh mark, a coverage or formatter ignore, a test
+ * environment, and a lint directive anywhere in the text.
+ */
+const toolMarker =
+  /@jsx(?:ImportSource|Frag|Runtime)?\b|@refresh\b|\b(?:istanbul|c8|v8)\s+ignore\b|\b(?:prettier|oxfmt|biome)-ignore\b|@(?:vitest|jest)-environment\b|\b(?:eslint|oxlint)-[a-z]/
+
+/** A licence written plainly: an SPDX identifier, a line that opens with `Copyright`, a `(c)` or the copyright sign. */
+const licenceText = /\bSPDX-License-Identifier\b|^[ \t*]*Copyright\b|\([cC]\)|\u{00A9}/mu
+
 /** The line end that closes the line a text starts on: `\r\n` where the file is written so, else `\n`. */
 const lineEndOf = (rest: string): string => (/^[ \t]*\r\n/.test(rest) ? "\r\n" : "\n")
 
@@ -86,8 +97,12 @@ const markedAs =
   (comment: SourceComment): boolean =>
     Str.slice(comment.start, comment.start + 2)(source) === (comment.type === "Line" ? "//" : "/*")
 
-/** Whether a comment of a run is plain text: no tool's directive, and none of `unplainText`. */
-const plainComment = (comment: SourceComment): boolean => !isToolDirective(comment) && !unplainText.test(comment.value)
+/** Whether a comment of a run is plain text: no tool's directive or marker, no licence, and none of `unplainText`. */
+const plainComment = (comment: SourceComment): boolean =>
+  !isToolDirective(comment) &&
+  !unplainText.test(comment.value) &&
+  !toolMarker.test(comment.value) &&
+  !licenceText.test(comment.value)
 
 /**
  * Whether a run is one header the fix may write: it starts its line where the parser said, is plain, a blank line
@@ -202,16 +217,20 @@ const draftAt =
  * **Details**
  *
  * It rewrites only the place `headersBroken` names, and only when that place is the comment `openingComment` reads
- * as the header. A run is the opening `//` comment and each `//` comment right under it, with nothing but a line
- * break between; each line keeps its text, `//` and the one space or tab after it removed, and an empty `//` is
+ * as the header. A run is the opening `//` comment, which must start its line with no indentation, and each `//`
+ * comment right under it, with nothing but a line break and indentation between (an indented line under the first is
+ * joined); each line keeps its text, `//` and the one space or tab after it removed, and an empty `//` is
  * written ` *`. A `/* *\/` block is read the same way, its markers and each line's leading ` * ` removed; a block of
  * several lines where a line does not open with `*` is left. The header is written in the form every module's header
  * has, its lines ended as the file's are (`\r\n` or `\n`).
  *
  * Everything else is left, and the law still refuses it: a comment with no blank line before the first statement (it
  * may be that declaration's comment), a JSDoc block with no `@packageDocumentation`, a source module with no comment,
- * a header after `"use client"`, a comment not at the start of its line, a run with a tool's directive, a `///` line,
- * a licence block or a `*\/` in it, a run that mixes `//` and `/* *\/`, a file that already has a header further on,
+ * a header after `"use client"`, an opening comment not at the start of its line (an indented first line included), a
+ * run with a tool's directive or marker in it (a TypeScript, oxlint or eslint directive, a JSX pragma, `@refresh`, an
+ * istanbul, c8 or v8 ignore, a prettier, oxfmt or biome ignore, a vitest or jest environment), a `///` line, a licence
+ * (a `/*!` block, `@license`, `@preserve`, an SPDX identifier, a line opening with `Copyright`, `(c)` or the copyright
+ * sign) or a `*\/` in it, a run that mixes `//` and `/* *\/`, a file that already has a header further on,
  * and a header whose line goes on after `*\/`.
  *
  * **Example** (Writing a line comment as a header)

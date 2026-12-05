@@ -1,7 +1,7 @@
 /**
  * The safe fix of `module-headers:check`: each shape it rewrites, to its exact text, at its fixed point and with the
  * law silent after; each shape it leaves, unchanged and still refused; the hazards of a file's first lines (a hashbang,
- * a directive, a licence, CRLF, a byte-order mark, indentation, a blank line inside the comments); a file the law does
+ * a directive, a pragma or tool's marker, a licence, CRLF, a byte-order mark, indentation, a blank line inside the comments); a file the law does
  * not read; and the fix run through `SafeFixes` with the laws the registry lists.
  *
  * @packageDocumentation
@@ -147,6 +147,48 @@ describe("the module-headers fix, the hazards of a file's first lines", () => {
     expectLeft({ file: fixedFile, source: `/*! (c) A licence. */\n${tight}\n\nexport {}\n` })
     expectLeft({ file: fixedFile, source: `/* @license MIT */\n\n${tight}\n\nexport {}\n` })
     expectLeft({ file: fixedFile, source: `// Copyright the authors.\n\n${tight}\n\nexport {}\n` })
+  })
+
+  it("leaves a JSX pragma, still refused", () => {
+    expectLeft({ file: fixedFile, source: "// @jsxImportSource preact\n\nexport {}\n" })
+    expectLeft({ file: fixedFile, source: "// The module.\n// @jsx h\n\nexport {}\n" })
+  })
+
+  it("leaves a fast-refresh mark, still refused", () => {
+    expectLeft({ file: fixedFile, source: "// @refresh reset\n\nexport {}\n" })
+  })
+
+  it("leaves a coverage ignore, still refused", () => {
+    expectLeft({ file: fixedFile, source: "// istanbul ignore file\n\nexport {}\n" })
+    expectLeft({ file: fixedFile, source: "// c8 ignore start\n\nexport {}\n" })
+  })
+
+  it("leaves a formatter ignore, still refused", () => {
+    expectLeft({ file: fixedFile, source: "// prettier-ignore the table below\n\nexport {}\n" })
+    expectLeft({ file: fixedFile, source: "// The module.\n// biome-ignore lint: kept\n\nexport {}\n" })
+  })
+
+  it("leaves a test environment, still refused", () => {
+    expectLeft({ file: fixedFile, source: "// @vitest-environment jsdom\n\nexport {}\n" })
+    expectLeft({ file: fixedFile, source: "// @jest-environment node\n\nexport {}\n" })
+  })
+
+  it("leaves a lint directive inside a line's text, still refused", () => {
+    expectLeft({ file: fixedFile, source: "// The module. oxlint-disable-line no-console\n\nexport {}\n" })
+    expectLeft({ file: fixedFile, source: "// The module.\n// eslint-disable no-console\n\nexport {}\n" })
+  })
+
+  it("leaves an SPDX identifier, still refused", () => {
+    expectLeft({ file: fixedFile, source: "// SPDX-License-Identifier: MIT\n\nexport {}\n" })
+  })
+
+  it("leaves a line that opens with Copyright, still refused", () => {
+    expectLeft({ file: fixedFile, source: "// The module.\n// Copyright 2026 the authors.\n\nexport {}\n" })
+  })
+
+  it("leaves a (c) and the copyright sign, still refused", () => {
+    expectLeft({ file: fixedFile, source: "// (c) The authors.\n\nexport {}\n" })
+    expectLeft({ file: fixedFile, source: `// ${String.fromCodePoint(0xa9)} The authors.\n\nexport {}\n` })
   })
 
   it("writes CRLF line ends where the file has them", () => {
