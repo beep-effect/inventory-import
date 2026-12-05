@@ -15,6 +15,12 @@ import { QueuedCommand } from "./QueuedCommand.value.ts"
 export class QueuedReviewAct extends S.Opaque<QueuedReviewAct, { readonly brand: unique symbol }>()(
   S.Struct({
     commandId: RequestId,
+    originTab: S.optionalKey(S.String.check(S.isUUID())).annotateKey({
+      description: "The originating tab when a closed tab’s queue is adopted"
+    }),
+    settles: S.optionalKey(S.Array(RequestId)).annotateKey({
+      description: "The held command ids this choice settles once the model accepts it"
+    }),
     command: QueuedCommand.annotateKey({
       description: "The model command as it was made at the press, including its step and view"
     })
@@ -24,6 +30,8 @@ export class QueuedReviewAct extends S.Opaque<QueuedReviewAct, { readonly brand:
 export declare namespace QueuedReviewAct {
   export interface Encoded {
     readonly commandId: RequestId.Encoded
+    readonly originTab?: string
+    readonly settles?: ReadonlyArray<RequestId.Encoded>
     readonly command: QueuedCommand.Encoded
   }
 }
