@@ -1,4 +1,4 @@
-name: Measure parser budgets and check the identity law consumers
+name: Measure the catalog review and table assistant on both revisions
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [5a3658dcf0f0819a1b199e230c023f47a1fa2f29, 11bcfc295d4857fd7600986301c8ae20c409d06a]
+        source: [5a3658dcf0f0819a1b199e230c023f47a1fa2f29, 2e75c51d07f10d71f852d5b214ce8e9ffa2c381b]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,36 +28,13 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/tooling/tool/cli
-        run: bun x vitest run test/Steps.test.ts test/Steps.slow.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Laws/internal/budget.ts --coverage.reportsDirectory="$RUNNER_TEMP/budget"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/budget" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - working-directory: packages/catalog/domain
+        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Review/Review.rules.ts --coverage.include=src/Assistant/TableView.rules.ts --coverage.reportsDirectory="$RUNNER_TEMP/catalog"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/catalog" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: budget-${{ matrix.source }}
+          name: catalog-${{ matrix.source }}
           path: |
             ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/budget/coverage-final.json
-
-  identity:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: e90590bcf49e5c028a6044be64ba7cfbcd99b23d
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile
-      - working-directory: packages/tooling/tool/cli
-        run: bun run test test/Identity.test.ts test/IdentityBypass.test.ts test/IdentityFix.test.ts
-      - run: bunx fallow dead-code --no-cache --format json --quiet > "$RUNNER_TEMP/identity-dead.json" || test "$?" -eq 1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: identity-dead-code
-          path: ${{ runner.temp }}/identity-dead.json
+            ${{ runner.temp }}/catalog/coverage-final.json
