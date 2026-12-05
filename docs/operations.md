@@ -142,8 +142,9 @@ other stage has a gate. The emails are in no file of the repository, which is pu
 The list is a field of a 1Password item: the emails on one line, separated by commas. Its reference is the line
 `PREVIEW_ACCESS="op://<vault>/<item>/<field>"` in `packages/infra/env/op.env.local`, and the repository's stack
 writes it to the `preview` environment as a secret. Production's sign-up list is handled the same way, through the
-line `SIGN_UP` there, written to the `production` environment. To change either list, edit the item's field, then
-deploy the repository's stack again:
+line `SIGN_UP` there, written to the `production` environment. To change either list, pass the updated value
+to the item's field through the PATH `op` shim on stdin. If the write fails, run `op-doctor` and address the
+failing line. Then deploy the repository's stack again:
 
 ```bash
 bun run beep infra setup --staging
