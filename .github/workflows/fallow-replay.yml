@@ -1,4 +1,4 @@
-name: Measure the packet migration write checks
+name: Compare the nine CLI ledger laws
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,12 +13,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [95f7757ac1e75698918e94c96935dfda9ba23c91]
+        source: [742e49eccf931d6bf948d2632752836004735ce0, fbea27a9457bb2bef3be0862b984ace3ab015284]
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.source }}
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
@@ -26,14 +27,13 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - name: Test packet migration and collect its coverage
-        working-directory: packages/tooling/tool/cli
-        run: bun run test test/PacketGoals.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Docs/PacketGoals.task.ts --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - run: bunx fallow --version
+      - working-directory: packages/tooling/tool/cli
+        run: bun run test test/AtomBuilds.test.ts test/AtomNames.test.ts test/ComponentNames.test.ts test/EventProps.test.ts test/OrDie.test.ts test/PropsTypes.test.ts test/Unchecked.test.ts test/Waits.test.ts test/Words.test.ts
+      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: opening-records-${{ matrix.source }}
+          name: cli-ledger-findings-${{ matrix.source }}
           path: |
-            ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/coverage/coverage-final.json
+            ${{ runner.temp }}/dupes.json
