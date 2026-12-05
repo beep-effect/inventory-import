@@ -6,7 +6,6 @@
  *
  * The supervisor inherits the work's streams. It returns the actual exit code or signal over a private descriptor,
  * and the owner's scope can request cleanup over another descriptor. Neither operation targets a numeric PID.
- * The legacy observer uses its own group and no terminal streams.
  *
  * When this process was started by a `bun run` (`bun run check`, `bun run beep ci preflight HEAD`, a hook step's
  * `bun run --silent beep check …`), that launcher is the process a person usually kills. Its identity is stamped once,
@@ -21,12 +20,10 @@
 
 import * as Process from "node:process"
 
-import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -36,7 +33,6 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
-import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -45,7 +41,6 @@ import type { StopSignal } from "../Check/ProcessTable.schema.ts"
 import { ProcessIdentity, argvOf, isBunRun } from "../Check/ProcessTable.schema.ts"
 import type { ProcessTableShape } from "../Check/ProcessTable.service.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
-import { GuardOrder, guardWordsOf } from "./RunGuard.schema.ts"
 import { SupervisorOrder, WorkStatus, workExitStatus } from "./Supervisor.schema.ts"
 
 /**
@@ -65,39 +60,28 @@ export interface RunGuardShape {
     PlatformError.PlatformError | PlatformError.BadArgument,
     Scope.Scope
   >
-  /**
-   * Starts a guard over the child `target` (which leads its own group) in the scope given: one process of this CLI
-   * that ends the child's run if this process is killed outright. Never fails: when the guard cannot start, or ends
-   * early with a failure, it says so on standard error in one line and the run goes on unguarded; a `/proc` that cannot
-   * read this process's own stat is said once per process, and a host with no `/proc` (not Linux) is said nothing. A
-   * `target` that is not this process's own running child gets no guard. The guard also watches the `bun run` that
-   * launched this process, when the layer found one: if it is killed, the guard sends this process SIGTERM.
-   */
-  readonly watch: (input: {
-    readonly target: number
-    readonly command: string
-    readonly signal: StopSignal
-    readonly grace: Duration.Duration
-  }) => Effect.Effect<void, never, Scope.Scope>
 }
-
-/** The variables a guard is given: only where its tools are and its home, never the hook's. */
-const guardEnvironment = Config.all({
-  HOME: Config.option(Config.String("HOME")),
-  PATH: Config.option(Config.String("PATH"))
-})
 
 /** The line said when a guard cannot watch its run. */
 const unguardedLine = (input: { readonly command: string; readonly why: string }): string =>
   `the guard of ${input.command} ${input.why}: a kill -9 of this run now leaves it running`
 
-/** Why a guard that ended on its own stopped early, or none when it ended well (status 0). */
-const endedEarlyOf = (status: ChildProcessSpawner.ExitStatus): O.Option<string> =>
-  Match.value(status).pipe(
-    Match.tag("Signaled", ({ signal }) => O.some(`ended early (signal ${signal})`)),
-    Match.tag("Exited", ({ code }) => (code === 0 ? O.none<string>() : O.some(`ended early (status ${code})`))),
-    Match.exhaustive
+/** Requests an orderly stop on the private pipe and waits for the supervisor to leave its group. */
+const endSupervisor = Effect.fnUntraced(function* (input: {
+  readonly handle: ChildProcessSpawner.ChildProcessHandle
+  readonly grace: Duration.Duration
+}): Effect.fn.Return<void> {
+  const running = yield* Effect.orElseSucceed(input.handle.isRunning, () => false)
+  if (!running) return
+  yield* Stream.make("stop\n").pipe(
+    Stream.encodeText,
+    Stream.run(input.handle.getInputFd(4)),
+    Effect.ignore,
+    Effect.andThen(Effect.ignore(input.handle.exitStatus)),
+    Effect.timeoutOption(Duration.sum(input.grace, Duration.seconds(5))),
+    Effect.interruptible
   )
+})
 
 /**
  * The `bun run` that launched this process, as its identity, when one did: stamped only when a read proves it this
@@ -131,15 +115,6 @@ const launcherOf = Effect.fnUntraced(function* (table: ProcessTableShape): Effec
   return launched && same && stillParent ? O.map(after, ProcessIdentity.of) : O.none()
 })
 
-/** Ends a guard that still runs; one that has exited is never signalled, since its pid may already be another's. */
-const endGuard = (handle: ChildProcessSpawner.ChildProcessHandle): Effect.Effect<void> =>
-  handle.isRunning.pipe(
-    Effect.flatMap((running) =>
-      running ? handle.kill({ killSignal: "SIGTERM", forceKillAfter: Duration.seconds(2) }) : Effect.void
-    ),
-    Effect.ignore({ log: "Debug", message: "a guard could not be sent SIGTERM; it stops once the run it guards ends" })
-  )
-
 /**
  * The guard of a run, from the side of the run's own process.
  *
@@ -167,108 +142,6 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
       // Stamped once, at the start: a launcher killed before the first guarded child (during a preflight's clone or
       // install) is still found dead by that child's guard, though this process has by then a new parent.
       const launcher = yield* launcherOf(table)
-
-      /** Spawns the guard of `order` in the scope given and waits for it; says so when it ends early with a failure. */
-      const spawnAndWait = Effect.fnUntraced(function* (input: {
-        readonly order: GuardOrder
-        readonly command: string
-        readonly env: Record<string, string | undefined>
-      }): Effect.fn.Return<void, PlatformError.PlatformError | PlatformError.BadArgument, Scope.Scope> {
-        const entry = yield* path.fromFileUrl(new URL("./bin.main.ts", import.meta.url))
-        const handle = yield* spawner.spawn(
-          ChildProcess.make(Process.execPath, ["--smol", entry, ...guardWordsOf(input.order)], {
-            // Never a folder of the run's: the leftovers' check asks which processes work inside an old folder.
-            cwd: "/",
-            stdin: "ignore",
-            stdout: "ignore",
-            stderr: "pipe",
-            // Its own process group, so a signal to this process's group never reaches it.
-            detached: true,
-            env: input.env,
-            extendEnv: false
-          })
-        )
-        // The handle it gives back would re-ref the guard; it is never used.
-        const [status, stderr] = yield* handle.unref.pipe(
-          Effect.andThen(
-            Effect.all([handle.exitStatus, handle.stderr.pipe(Stream.decodeText(), Stream.mkString)], {
-              concurrency: "unbounded"
-            })
-          ),
-          Effect.onInterrupt(() => endGuard(handle))
-        )
-        const early = endedEarlyOf(status)
-        if (O.isSome(early)) {
-          const diagnostic = Str.trim(stderr)
-          yield* Console.error(
-            Str.isNonEmpty(diagnostic)
-              ? `the guard of ${input.command}: ${diagnostic}`
-              : unguardedLine({ command: input.command, why: early.value })
-          )
-        }
-      })
-
-      /** The guard of `order`, from its start to its end; says so when it cannot start or ends early. */
-      const keepWatching = (input: {
-        readonly order: GuardOrder
-        readonly command: string
-        readonly env: Record<string, string | undefined>
-      }): Effect.Effect<void> =>
-        Effect.scoped(spawnAndWait(input)).pipe(
-          Effect.catch((cause) =>
-            Console.error(unguardedLine({ command: input.command, why: `could not run (${Formatter.format(cause)})` }))
-          )
-        )
-
-      const watch: RunGuardShape["watch"] = Effect.fn("RunGuard.watch")(function* (input: {
-        readonly target: number
-        readonly command: string
-        readonly signal: StopSignal
-        readonly grace: Duration.Duration
-      }): Effect.fn.Return<void, never, Scope.Scope> {
-        // A host with no `/proc` has no guard: nothing is said, as every other reader of `/proc` says nothing there.
-        if (Process.platform !== "linux") return
-        const self = yield* Effect.option(table.self)
-        if (O.isNone(self)) {
-          const said = yield* Ref.getAndSet(unreadSaid, true)
-          if (!said)
-            yield* Console.error(
-              unguardedLine({ command: input.command, why: "could not start: this process's own stat is unreadable" })
-            )
-          return
-        }
-        // Only this process's own running child is stamped: one that already ended (a fast step) needs no guard.
-        const found = yield* table.stat(input.target)
-        const child = O.filter(
-          found,
-          (stat) =>
-            stat.pid === input.target &&
-            stat.ppid === self.value.pid &&
-            stat.startTicks >= self.value.startTicks &&
-            !stat.zombie
-        )
-        if (O.isNone(child)) return
-        if (child.value.group !== child.value.pid) {
-          yield* Console.error(
-            unguardedLine({ command: input.command, why: "could not start: the child does not lead its group" })
-          )
-          return
-        }
-        const order = GuardOrder.make({
-          owner: ProcessIdentity.of(self.value),
-          launcher,
-          target: ProcessIdentity.of(child.value),
-          signal: input.signal,
-          grace: input.grace
-        })
-        const variables = yield* Effect.orElseSucceed(guardEnvironment, () => ({
-          HOME: O.none<string>(),
-          PATH: O.none<string>()
-        }))
-        const env = { HOME: O.getOrUndefined(variables.HOME), PATH: O.getOrUndefined(variables.PATH) }
-        const scope = yield* Effect.scope
-        yield* keepWatching({ order, command: input.command, env }).pipe(Effect.forkIn(scope))
-      })
 
       const spawn: RunGuardShape["spawn"] = Effect.fn("RunGuard.spawn")(function* (
         input: Parameters<RunGuardShape["spawn"]>[0]
@@ -311,14 +184,7 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
               )
             )
             .pipe(Effect.tap((handle) => handle.unref)),
-          (handle) =>
-            Stream.make("stop\n").pipe(
-              Stream.encodeText,
-              Stream.run(handle.getInputFd(4)),
-              Effect.ignore,
-              Effect.andThen(Effect.ignore(handle.exitStatus)),
-              Effect.timeoutOption(Duration.sum(input.grace, Duration.seconds(5)))
-            )
+          (handle) => endSupervisor({ handle, grace: input.grace })
         )
         const exitStatus = yield* Effect.cached(
           Effect.all(
@@ -362,7 +228,7 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
         )
         return ChildProcessSpawner.makeHandle({ ...handle, exitStatus, exitCode })
       })
-      return RunGuard.of({ spawn, watch })
+      return RunGuard.of({ spawn })
     })
   )
 }

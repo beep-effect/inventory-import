@@ -22,7 +22,6 @@ import { describe, it } from "@effect/vitest"
 import { assertInclude, assertNone, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Config from "effect/Config"
-import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
@@ -33,14 +32,14 @@ import * as Fiber from "effect/Fiber"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Command from "effect/cli/Command"
-import type * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
@@ -71,6 +70,7 @@ import {
   provedNow
 } from "../src/commands/Guard/RunGuard.schema.ts"
 import { RunGuard } from "../src/commands/Guard/RunGuard.service.ts"
+import { SupervisorOrder } from "../src/commands/Guard/Supervisor.schema.ts"
 import type { FixtureProcess } from "./support/proc.ts"
 import { guardRecorded, guardSpawner, signalsRecorded, statLine, tableOver } from "./support/proc.ts"
 
@@ -874,33 +874,26 @@ const settled = Effect.fnUntraced(function* (ready: Effect.Effect<boolean>): Eff
   }
 })
 
-/**
- * The owner's side over a table where pid 100 is the owner and `target` is the process to guard, having asked once for
- * a guard of it; `again` asks once more. This process is pid 100, or `self` when given. Its parent is the shell, or
- * `parent` when given.
- */
+/** The owner's side over a table where PID 100 is the CLI and its parent is the named launcher. */
 const ownerSide = Effect.fnUntraced(function* (input: {
-  readonly target: O.Option<FixtureProcess>
   readonly self?: number
   readonly parent?: FixtureProcess
-  readonly guardError?: string
+  readonly statusLine?: string
+  readonly supervisorExit?: ChildProcess.Signal
 }): Effect.fn.Return<
   {
     readonly commands: Ref.Ref<ReadonlyArray<ChildProcess.StandardCommand>>
     readonly events: Ref.Ref<ReadonlyArray<string>>
     readonly exit: Deferred.Deferred<number>
     readonly watched: Scope.Closeable
-    readonly again: Effect.Effect<void>
+    readonly child: ChildProcessSpawner.ChildProcessHandle
   },
-  never,
+  PlatformError.PlatformError | PlatformError.BadArgument,
   Scope.Scope
 > {
   const parent = input.parent ?? shell
   const processes = yield* Ref.make<ReadonlyArray<FixtureProcess>>(
-    A.appendAll(
-      A.dedupeWith([init, shell, parent, { ...owner, ppid: parent.pid }], (one, other) => one.pid === other.pid),
-      O.toArray(input.target)
-    )
+    A.dedupeWith([init, shell, parent, { ...owner, ppid: parent.pid }], (one, other) => one.pid === other.pid)
   )
   const commands = yield* Ref.make<ReadonlyArray<ChildProcess.StandardCommand>>([])
   const events = yield* Ref.make<ReadonlyArray<string>>([])
@@ -910,189 +903,103 @@ const ownerSide = Effect.fnUntraced(function* (input: {
       Layer.provide(
         Layer.mergeAll(
           tableOver({ processes, self: input.self ?? 100 }),
-          guardSpawner({ commands, events, exit, stderr: input.guardError ?? "" }),
+          guardSpawner({
+            commands,
+            events,
+            exit,
+            ...(input.statusLine === undefined ? {} : { statusLine: input.statusLine }),
+            ...(input.supervisorExit === undefined ? {} : { supervisorExit: input.supervisorExit }),
+            onControl: Effect.asVoid(Deferred.succeed(exit, 0))
+          }),
           Path.layer
         )
       )
     )
   )
   const watched = yield* Scope.make()
-  const variables = ConfigProvider.fromUnknown({ HOME: "/work/home", PATH: "/usr/bin", BEEP_GIT_PRE_PUSH: "1" })
   const runGuard = Context.get(services, RunGuard)
-  const again = runGuard
-    .watch({ target: 200, command: "turbo", signal: "SIGINT", grace: Duration.seconds(20) })
-    .pipe(Scope.provide(watched), Effect.provideService(ConfigProvider.ConfigProvider, variables))
-  yield* again
-  return { commands, events, exit, watched, again }
+  const child = yield* runGuard
+    .spawn({
+      child: ChildProcess.make("turbo", ["run", "test"], {
+        cwd: "/work",
+        stdin: "inherit",
+        stdout: "pipe",
+        stderr: "inherit",
+        env: { BEEP_GIT_PRE_PUSH: "1" },
+        extendEnv: false
+      }),
+      command: "turbo",
+      signal: "SIGINT",
+      grace: Duration.seconds(20)
+    })
+    .pipe(Scope.provide(watched))
+  return { commands, events, exit, watched, child }
 })
 
-describe("the owner's side of a guard", () => {
-  it.effect(
-    "starts the guard in its own group with no terminal streams or hook variables, then unrefs it",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const { commands, events, watched } = yield* ownerSide({ target: O.some(turbo) })
-      yield* settled(
-        events.pipe(
-          Ref.get,
-          Effect.map((now) => A.length(now) >= 2)
-        )
-      )
-      const started = yield* Ref.get(events)
-      deepStrictEqual(started, ["spawn", "unref"])
-      const spawned = yield* Ref.get(commands)
-      strictEqual(A.length(spawned), 1)
-      const command = O.getOrThrow(A.head(spawned))
+describe("the owner's side of the supervisor", () => {
+  it.effect("starts a detached supervisor with the workload's streams, environment, command and launcher", () =>
+    Effect.gen(function* () {
+      const { commands, events, watched } = yield* ownerSide({ parent: launcher })
+      deepStrictEqual(yield* Ref.get(events), ["spawn", "unref"])
+      const command = O.getOrThrow(A.head(yield* Ref.get(commands)))
       strictEqual(command.command, Process.execPath)
       const words = A.filter(command.args, P.isString)
       strictEqual(words[0], "--smol")
-      assertInclude(words[1], "bin.main.ts")
-      deepStrictEqual(A.drop(words, 2), guardWordsOf(order))
+      assertInclude(words[1], "Guard/bin.main.ts")
+      const request = S.decodeSync(SupervisorOrder)(O.getOrThrow(A.get(words, 2)))
+      assertSome(request.launcher, launcherId)
+      deepStrictEqual(A.drop(words, 3), ["turbo", "run", "test"])
       deepStrictEqual(
-        [command.options.stdin, command.options.stdout, command.options.stderr, command.options.extendEnv],
-        ["ignore", "ignore", "pipe", false]
+        [command.options.cwd, command.options.stdin, command.options.stdout, command.options.stderr],
+        ["/work", "inherit", "pipe", "inherit"]
       )
-      deepStrictEqual(A.sort(R.keys(command.options.env ?? {}), Order.String), ["HOME", "PATH"])
+      deepStrictEqual(command.options.env, { BEEP_GIT_PRE_PUSH: "1" })
+      strictEqual(command.options.extendEnv, false)
       strictEqual(command.options.detached, true)
+      deepStrictEqual(command.options.additionalFds, { fd3: { type: "output" }, fd4: { type: "input" } })
+      yield* Scope.close(watched, Exit.void)
+      deepStrictEqual(yield* Ref.get(events), ["spawn", "unref", "stop fd 4"])
+    })
+  )
+
+  it.effect("does not stamp a launcher newer than the CLI", () =>
+    Effect.gen(function* () {
+      const { commands, watched } = yield* ownerSide({ parent: { ...launcher, start: 5100 } })
+      const command = O.getOrThrow(A.head(yield* Ref.get(commands)))
+      const words = A.filter(command.args, P.isString)
+      const request = S.decodeSync(SupervisorOrder)(O.getOrThrow(A.get(words, 2)))
+      assertNone(request.launcher)
       yield* Scope.close(watched, Exit.void)
     })
   )
 
-  it.effect(
-    "names the bun run that launched it in the guard's order, and no other parent",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const wordsOf = Effect.fnUntraced(function* (
-        parent: FixtureProcess
-      ): Effect.fn.Return<ReadonlyArray<string>, never, Scope.Scope> {
-        const side = yield* ownerSide({ target: O.some(turbo), parent })
-        yield* settled(side.commands.pipe(Ref.get, Effect.map(A.isReadonlyArrayNonEmpty)))
-        const spawned = yield* Ref.get(side.commands)
-        yield* Scope.close(side.watched, Exit.void)
-        return A.drop(A.filter(O.getOrThrow(A.head(spawned)).args, P.isString), 2)
-      })
-      const launched = yield* wordsOf(launcher)
-      deepStrictEqual(launched, guardWordsOf(launchedOrder))
-      const parents: ReadonlyArray<FixtureProcess> = [
-        { pid: 60, name: "lefthook", ppid: 50, start: 4900, cmdline: ["lefthook", "run", "pre-push"] },
-        { pid: 60, name: "bun", ppid: 50, start: 4900, cmdline: ["bun", "x", "fallow"] },
-        { ...launcher, start: 5100 },
-        { ...launcher, state: "Z" }
-      ]
-      const others = yield* Effect.forEach(parents, wordsOf, { concurrency: 1 })
-      deepStrictEqual(
-        others,
-        A.map(parents, () => guardWordsOf(order))
-      )
-    })
-  )
-
-  it.effect(
-    "sends SIGTERM once to a guard still running when the run ends",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const { events, watched } = yield* ownerSide({ target: O.some(turbo) })
-      yield* settled(
-        events.pipe(
-          Ref.get,
-          Effect.map((now) => A.length(now) >= 2)
-        )
-      )
-      yield* Scope.close(watched, Exit.void)
-      const ended = yield* Ref.get(events)
-      deepStrictEqual(ended, ["spawn", "unref", "kill SIGTERM"])
-    })
-  )
-
-  it.effect(
-    "never signals a guard that has ended on its own",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const { events, exit, watched } = yield* ownerSide({ target: O.some(turbo) })
-      yield* settled(
-        events.pipe(
-          Ref.get,
-          Effect.map((now) => A.length(now) >= 2)
-        )
-      )
+  it.effect("reports the workload's actual status after the supervisor finishes its own group", () =>
+    Effect.gen(function* () {
+      const { child, events, exit, watched } = yield* ownerSide({ statusLine: "23\n", supervisorExit: "SIGKILL" })
       yield* Deferred.succeed(exit, 0)
+      strictEqual(yield* child.exitCode, 23)
       yield* Scope.close(watched, Exit.void)
-      const afterExit = yield* Ref.get(events)
-      deepStrictEqual(afterExit, ["spawn", "unref"])
-      const errors = yield* TestConsole.errorLines
-      deepStrictEqual(errors, [])
+      deepStrictEqual(yield* Ref.get(events), ["spawn", "unref"])
     })
   )
 
-  it.effect(
-    "says so in one line when the guard ends early with a failure",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const { events, exit, watched } = yield* ownerSide({ target: O.some(turbo) })
-      yield* settled(
-        events.pipe(
-          Ref.get,
-          Effect.map((now) => A.length(now) >= 2)
-        )
-      )
-      yield* Deferred.succeed(exit, 1)
-      yield* settled(Effect.map(TestConsole.errorLines, A.isReadonlyArrayNonEmpty))
-      const said = yield* TestConsole.errorLines
-      deepStrictEqual(said, ["the guard of turbo ended early (status 1): a kill -9 of this run now leaves it running"])
+  it.effect("fails if the supervisor exits without running the workload", () =>
+    Effect.gen(function* () {
+      const { child, exit, watched } = yield* ownerSide({})
+      yield* Deferred.succeed(exit, 0)
+      yield* Effect.flip(child.exitCode)
       yield* Scope.close(watched, Exit.void)
     })
   )
 
-  it.effect(
-    "relays the guard's uncertain group ownership to the live CLI",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const guardError =
-        "Process group 200 has live members of uncertain ownership. Check the processes before cleanup."
-      const { events, exit, watched } = yield* ownerSide({ target: O.some(turbo), guardError })
-      yield* settled(
-        events.pipe(
-          Ref.get,
-          Effect.map((now) => A.length(now) >= 2)
-        )
-      )
-      yield* Deferred.succeed(exit, 1)
-      yield* settled(Effect.map(TestConsole.errorLines, A.isReadonlyArrayNonEmpty))
-      deepStrictEqual(yield* TestConsole.errorLines, [`the guard of turbo: ${guardError}`])
-      yield* Scope.close(watched, Exit.void)
-    })
-  )
-
-  it.effect(
-    "starts no guard over a process that is not this process's own running child",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const stranger = yield* ownerSide({ target: O.some({ ...turbo, ppid: 50 }) })
-      const gone = yield* ownerSide({ target: O.none() })
-      const strangerSpawned = yield* Ref.get(stranger.commands)
-      const goneSpawned = yield* Ref.get(gone.commands)
-      deepStrictEqual([A.length(strangerSpawned), A.length(goneSpawned)], [0, 0])
-      yield* Scope.close(stranger.watched, Exit.void)
-      yield* Scope.close(gone.watched, Exit.void)
-    })
-  )
-
-  it.effect(
-    "refuses to guard a child that does not lead its group",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const { commands, watched } = yield* ownerSide({ target: O.some({ ...turbo, group: 100 }) })
-      deepStrictEqual(yield* Ref.get(commands), [])
+  it.effect("warns and falls back to direct spawn if it cannot read the CLI's identity", () =>
+    Effect.gen(function* () {
+      const { commands, exit, watched } = yield* ownerSide({ self: 777 })
+      strictEqual(O.getOrThrow(A.head(yield* Ref.get(commands))).command, "turbo")
       deepStrictEqual(yield* TestConsole.errorLines, [
-        "the guard of turbo could not start: the child does not lead its group: a kill -9 of this run now leaves it running"
-      ])
-      yield* Scope.close(watched, Exit.void)
-    })
-  )
-
-  it.effect(
-    "starts no guard, and says so once for the process, when this process's own stat is unreadable",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const { again, commands, watched } = yield* ownerSide({ target: O.some(turbo), self: 777 })
-      yield* again
-      const spawned = yield* Ref.get(commands)
-      strictEqual(A.length(spawned), 0)
-      const said = yield* TestConsole.errorLines
-      deepStrictEqual(said, [
         "the guard of turbo could not start: this process's own stat is unreadable: a kill -9 of this run now leaves it running"
       ])
+      yield* Deferred.succeed(exit, 0)
       yield* Scope.close(watched, Exit.void)
     })
   )

@@ -344,7 +344,9 @@ export const guardSpawner = (input: {
   readonly events: Ref.Ref<ReadonlyArray<string>>
   readonly exit: Deferred.Deferred<number>
   readonly released?: string
-  readonly stderr?: string
+  readonly statusLine?: string
+  readonly supervisorExit?: ChildProcess.Signal
+  readonly onControl?: Effect.Effect<void>
 }): Layer.Layer<ChildProcessSpawner.ChildProcessSpawner> =>
   Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(
     ChildProcessSpawner.make(
@@ -357,20 +359,28 @@ export const guardSpawner = (input: {
         yield* Ref.update(input.events, A.append("spawn"))
         const released = input.released
         if (P.isNotUndefined(released)) yield* Effect.addFinalizer(() => Ref.update(input.events, A.append(released)))
-        const { Exited } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
+        const { Exited, Signaled } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
         const exitCode = Effect.map(Deferred.await(input.exit), ChildProcessSpawner.ExitCode)
+        const supervisorExit = O.fromUndefinedOr(input.supervisorExit)
         return ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(900),
           exitCode,
-          exitStatus: Effect.map(exitCode, (code) => Exited({ code })),
+          exitStatus: Effect.map(exitCode, (code) =>
+            O.match(supervisorExit, { onNone: () => Exited({ code }), onSome: (signal) => Signaled({ signal }) })
+          ),
           isRunning: Effect.map(Deferred.isDone(input.exit), (done) => !done),
           kill: (options) => Ref.update(input.events, A.append(`kill ${options?.killSignal ?? "SIGTERM"}`)),
           stdin: Sink.drain,
           stdout: Stream.empty,
-          stderr: Stream.make(input.stderr ?? "").pipe(Stream.encodeText),
+          stderr: Stream.empty,
           all: Stream.empty,
-          getInputFd: () => Sink.drain,
-          getOutputFd: () => Stream.empty,
+          getInputFd: (fd) =>
+            fd === 4
+              ? Sink.forEach(() =>
+                  Ref.update(input.events, A.append("stop fd 4")).pipe(Effect.andThen(input.onControl ?? Effect.void))
+                )
+              : Sink.drain,
+          getOutputFd: (fd) => (fd === 3 ? Stream.make(input.statusLine ?? "").pipe(Stream.encodeText) : Stream.empty),
           unref: Effect.as(Ref.update(input.events, A.append("unref")), Effect.void)
         })
       })
@@ -386,21 +396,16 @@ export const guardRecorded = (input: {
   readonly events: Ref.Ref<ReadonlyArray<string>>
   readonly spawnChild: (child: ChildProcess.StandardCommand) => ReturnType<RunGuardShape["spawn"]>
 }): RunGuardShape => {
-  const watch: RunGuardShape["watch"] = Effect.fn("RunGuard.watch")((call) =>
-    Ref.update(
-      input.watched,
-      A.append(`${call.signal} ${Duration.toMillis(call.grace)}ms ${call.command} for ${call.target}`)
-    )
-  )
-  const spawn: RunGuardShape["spawn"] = Effect.fn("RunGuard.spawn")(function* (call): Effect.fn.Return<
-    ChildProcessSpawner.ChildProcessHandle,
-    PlatformError | BadArgument,
-    Scope.Scope
-  > {
+  const spawn: RunGuardShape["spawn"] = Effect.fn("RunGuard.spawn")(function* (
+    call: Parameters<RunGuardShape["spawn"]>[0]
+  ): Effect.fn.Return<ChildProcessSpawner.ChildProcessHandle, PlatformError | BadArgument, Scope.Scope> {
     yield* Effect.addFinalizer(() => Ref.update(input.events, A.append("guard end")))
     const handle = yield* input.spawnChild(call.child)
-    yield* watch({ target: handle.pid, command: call.command, signal: call.signal, grace: call.grace })
+    yield* Ref.update(
+      input.watched,
+      A.append(`${call.signal} ${Duration.toMillis(call.grace)}ms ${call.command} for ${handle.pid}`)
+    )
     return handle
   })
-  return RunGuard.of({ spawn, watch })
+  return RunGuard.of({ spawn })
 }

@@ -168,8 +168,18 @@ export const supervise = Effect.fn("Guard.supervise")(function* (input: {
       O.map(reading, ({ stats }) => stats),
       () => []
     )
-    if (O.isSome(reading))
-      recorded = runOf({ stats: rows, recorded, provedGone: reading.value.provedGone, self: self.pid })
+    if (O.isSome(reading)) {
+      const members = A.map(
+        A.filter(rows, (row) => row.group === self.pid && !row.zombie),
+        ProcessIdentity.of
+      )
+      recorded = runOf({
+        stats: rows,
+        recorded: A.appendAll(recorded, members),
+        provedGone: reading.value.provedGone,
+        self: self.pid
+      })
+    }
     const other = A.filter(recorded, (identity) => identity.pid !== self.pid)
     const now = yield* DateTime.now
     const finished = yield* Deferred.isDone(completed)
