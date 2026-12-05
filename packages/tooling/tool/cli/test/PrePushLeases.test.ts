@@ -379,7 +379,7 @@ const withLeases = <A, E>(input: {
             .makeDirectory(path.join(task, "fd"), { recursive: true })
             .pipe(Effect.andThen(fs.symlink(root, path.join(task, "cwd"))))
         },
-        { discard: true }
+        { concurrency: 1, discard: true }
       )
       const git = (args: ReadonlyArray<string>) =>
         repo.run("git", args).pipe(Effect.map((answer) => Str.trim(answer.stdout)))
@@ -681,8 +681,10 @@ describe("the removal of the hook's old folders", () => {
         yield* fs.symlink(second, cwd)
         yield* git(["update-ref", ref, "HEAD"])
         const midnight = DateTime.makeUnsafe("2020-01-01T00:00:00Z").pipe(DateTime.toEpochMillis) / 1000
-        yield* Effect.forEach([first, second, path.join(root, ".git", ref)], (entry) =>
-          fs.utimes(entry, midnight, midnight)
+        yield* Effect.forEach(
+          [first, second, path.join(root, ".git", ref)],
+          (entry) => fs.utimes(entry, midnight, midnight),
+          { concurrency: 1 }
         )
         yield* DateTime.makeUnsafe("2020-01-01T03:00:00Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
 
