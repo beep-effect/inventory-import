@@ -44,7 +44,7 @@ export declare namespace SetupSize {
  */
 export const Role = LiteralKit(["Preview", "Production"]).pipe(
   $I.annotate("Role", {
-    description: "The account that holds previews, test stages and staging, or the one that holds production"
+    description: "The account that holds previews and test stages, or the one that holds production"
   })
 )
 export type Role = typeof Role.Type

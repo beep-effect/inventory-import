@@ -19,7 +19,9 @@ import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Regex from "effect/RegExp"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -161,30 +163,197 @@ const named = (line: string) =>
     O.flatMap((found) => O.all({ resource: O.fromUndefinedOr(found[1]), action: decodeAction(found[2]) }))
   )
 
-/**
- * Reads a printed plan. No `Plan:` line is not a plan (the command failed, or its output changed); a plan that says
- * it changes something and names no resource is not one this can judge.
- *
- * @example
- * planFinding("[18:00:00.000] INFO: Plan: 1 to replace\n[18:00:00.000] INFO: [Database] replace")
- * // LosesDatabase { action: "replace" }
- * planFinding("[18:00:00.000] INFO: Plan: 1 to delete\n[18:00:00.000] INFO: [ModelWorker] delete")
- * // LosesModels { action: "delete" }
- *
- * @category rules
- */
-export const planFinding = (printed: string): PlanFinding => {
-  const lines = Str.split("\n")(Str.replace(colourCodes, "")(printed))
+const planPrefix = /^\[\d{2}:\d{2}:\d{2}\.\d{3}\] INFO: /
+const changes = A.filter(PlanAction.literals, (action) => !PlanAction.is.noop(action))
+const countLabel = new RegExp(String.raw`^([1-9]\d*) (to (?:${A.join(changes, "|")})|binding changes|tasks)$`)
+const readCount = S.decodeUnknownOption(S.NumberFromString.check(S.isInt(), S.isGreaterThan(0)))
+
+const bareLine = (line: string): string => pipe(line, Str.replace(/\r$/, ""), Str.replace(planPrefix, ""))
+
+const readSummary = (summary: string) => {
+  if (!Str.startsWith("Plan: ")(summary)) return O.none()
+  if (summary === "Plan: no changes" || summary === "Plan: no resources") return O.some(R.empty<string, number>())
+  const parsed = A.map(Str.split(", ")(Str.slice(6)(summary)), (part) =>
+    pipe(
+      Str.match(countLabel)(part),
+      O.flatMap((match) => O.all([O.fromUndefinedOr(match[2]), readCount(match[1])]))
+    )
+  )
+  const counts = A.getSomes(parsed)
+  const byLabel = R.fromEntries(counts)
+  return counts.length === parsed.length && counts.length === R.size(byLabel) ? O.some(byLabel) : O.none()
+}
+
+// Slashes separate namespace segments and follow a binding's parent FQN. A mode or former-name note is
+// rendered only on a resource, while a task has its own marker. Binding IDs can contain spaces (for example cron).
+const fqn = String.raw`[^/\[\]\r\n]+(?:/[^/\[\]\r\n]+)*`
+const resourceNotes = String.raw`( \((?:local|remote|local → live|live → local)\))?( \(renamed from ${fqn}\))?`
+const strictResourceLine = new RegExp(
+  String.raw`^\[(${fqn})\] (${A.join(PlanAction.literals, "|")}|unbind)${resourceNotes}$`
+)
+const strictTaskLine = new RegExp(String.raw`^\[(${fqn})\] (?:run|drop) \[action\]$`)
+
+const strictRow = (line: string) =>
+  O.orElse(
+    pipe(
+      Str.match(strictResourceLine)(line),
+      O.flatMap((m) =>
+        O.all({ resource: O.fromUndefinedOr(m[1]), action: O.fromUndefinedOr(m[2]) }).pipe(
+          O.map((row) => ({ ...row, noted: m[3] !== undefined || m[4] !== undefined }))
+        )
+      )
+    ),
+    () =>
+      Str.match(strictTaskLine)(line).pipe(
+        O.flatMap((m) => O.fromUndefinedOr(m[1])),
+        O.map((resource) => ({ resource, action: "task", noted: false }))
+      )
+  )
+
+const unreadable = (why: string): PlanFinding => PlanFinding.cases.Unreadable.make({ why })
+
+const parseStrictBody = (body: ReadonlyArray<string>) => {
+  const planLines = A.filter(body, Str.isNonEmpty)
+  const rows = A.filterMap(planLines, Filter.fromPredicateOption(strictRow))
+  if (rows.length !== planLines.length) return Result.fail(unreadable("unfamiliar or incomplete plan row"))
+  if (A.dedupe(A.map(rows, (row) => row.resource)).length !== rows.length) {
+    return Result.fail(unreadable("duplicate name in the plan"))
+  }
+
+  const firstTask = A.findFirstIndex(rows, (row) => row.action === "task")
+  if (O.exists(firstTask, (index) => A.some(A.drop(rows, index), (row) => row.action !== "task"))) {
+    return Result.fail(unreadable("a resource row follows the plan's tasks"))
+  }
+
+  return Result.succeed(rows)
+}
+
+type StrictRow = O.Option.Value<ReturnType<typeof strictRow>>
+
+// A row beneath a resource can be a binding or a namespaced resource. Bindings are printed immediately
+// after their parent, beside other bindings of that parent. The summary reconciles the ambiguous counts.
+const possibleBindings = (rows: ReadonlyArray<StrictRow>) =>
+  A.map(
+    rows,
+    (row, index) =>
+      !row.noted &&
+      A.some(A.take(rows, index), (parent, parentIndex) => {
+        const childOfParent = Str.startsWith(parent.resource + "/")
+        return (
+          parent.action !== "task" &&
+          parent.action !== "unbind" &&
+          childOfParent(row.resource) &&
+          A.every(A.take(A.drop(rows, parentIndex + 1), index - parentIndex - 1), (sibling) =>
+            childOfParent(sibling.resource)
+          )
+        )
+      })
+  )
+
+const matchesSummaryCounts = ({
+  rows,
+  counts
+}: {
+  readonly rows: ReadonlyArray<StrictRow>
+  readonly counts: R.ReadonlyRecord<string, number>
+}) => {
+  const canBeBinding = possibleBindings(rows)
+  const terms = (label: string) => O.getOrElse(R.get(counts, label), () => 0)
+  const unbound = A.countBy(rows, (row) => row.action === "unbind")
+  const tasks = A.countBy(rows, (row) => row.action === "task")
+  const countsByAction = A.map(changes, (action) => {
+    const observed = A.countBy(rows, (row) => row.action === action)
+    const bindings = observed - terms("to " + action)
+    const possible =
+      PlanAction.is.create(action) || PlanAction.is.update(action)
+        ? A.filter(rows, (row, index) => row.action === action && canBeBinding[index] === true).length
+        : 0
+    return { bindings, possible }
+  })
+  const bindingChanges = unbound + A.reduce(countsByAction, 0, (total, item) => total + item.bindings)
+  return (
+    tasks === terms("tasks") &&
+    bindingChanges === terms("binding changes") &&
+    A.every(countsByAction, ({ bindings, possible }) => bindings >= 0 && bindings <= possible) &&
+    !A.some(rows, (row, index) => row.action === "unbind" && canBeBinding[index] !== true)
+  )
+}
+
+const matchesSummary = ({
+  summary,
+  rows,
+  counts
+}: {
+  readonly summary: string | undefined
+  readonly rows: ReadonlyArray<StrictRow>
+  readonly counts: R.ReadonlyRecord<string, number>
+}): boolean => {
+  if (summary === "Plan: no resources") return A.isReadonlyArrayEmpty(rows)
+  if (summary === "Plan: no changes" && A.isReadonlyArrayEmpty(rows)) return false
+  return matchesSummaryCounts({ rows, counts })
+}
+
+const strictRows = (lines: ReadonlyArray<string>) => {
+  const messages = A.map(lines, bareLine)
+  const summaryAt = A.findFirstIndex(messages, Str.startsWith("Plan:"))
+  if (O.isNone(summaryAt)) return Result.fail(unreadable('no line says "Plan:"'))
+  const [summary, ...body] = A.drop(messages, summaryAt.value)
+  const counts = O.flatMap(O.fromUndefinedOr(summary), readSummary)
+  if (O.isNone(counts)) return Result.fail(unreadable("invalid plan summary"))
+
+  const parsed = parseStrictBody(body)
+  if (Result.isFailure(parsed)) return Result.fail(parsed.failure)
+  const rows = parsed.success
+  if (!matchesSummary({ summary, rows, counts: counts.value })) {
+    return Result.fail(unreadable("plan rows disagree with the summary"))
+  }
+
+  return Result.succeed(
+    A.filterMap(
+      rows,
+      Filter.fromPredicateOption(({ resource, action }) =>
+        O.map(decodeAction(action), (decoded) => ({ resource, action: decoded }))
+      )
+    )
+  )
+}
+
+const planResources = (input: { readonly printed: string; readonly requireExistingData: boolean }) => {
+  const lines = Str.split("\n")(Str.replace(colourCodes, "")(input.printed))
   const summary = A.findFirst(lines, Str.includes("Plan: "))
   if (O.isNone(summary)) {
-    return PlanFinding.cases.Unreadable.make({ why: 'no line says "Plan:"' })
+    return Result.fail(unreadable('no line says "Plan:"'))
   }
-  const resources = A.filterMap(lines, Filter.fromPredicateOption(named))
+  const parsed = input.requireExistingData
+    ? strictRows(lines)
+    : Result.succeed(A.filterMap(lines, Filter.fromPredicateOption(named)))
   const empty = Str.includes("Plan: no resources")(summary.value)
-  if (A.isReadonlyArrayEmpty(resources) && !empty) {
-    return PlanFinding.cases.Unreadable.make({ why: "the plan names no resource" })
+  return Result.flatMap(parsed, (resources) =>
+    A.isReadonlyArrayEmpty(resources) && !empty
+      ? Result.fail(unreadable("the plan names no resource"))
+      : Result.succeed(resources)
+  )
+}
+
+const inspectPlan = (input: { readonly printed: string; readonly requireExistingData: boolean }): PlanFinding => {
+  const parsed = planResources(input)
+  if (Result.isFailure(parsed)) return parsed.failure
+  const resources = parsed.success
+  if (input.requireExistingData) {
+    for (const name of [databaseResource, modelWorkerResource]) {
+      if (!A.some(resources, (one) => one.resource === name)) {
+        return PlanFinding.cases.Unreadable.make({ why: `the plan does not show an existing ${name} resource` })
+      }
+    }
   }
-  const loses = (name: string) => A.findFirst(resources, (one) => one.resource === name && losesRows(one.action))
+  const loses = (name: string) =>
+    A.findFirst(
+      resources,
+      (one) =>
+        one.resource === name &&
+        (losesRows(one.action) ||
+          (input.requireExistingData && (PlanAction.is.create(one.action) || PlanAction.is.adopted(one.action))))
+    )
   return pipe(
     loses(databaseResource),
     O.map(({ action }): PlanFinding => PlanFinding.cases.LosesDatabase.make({ action })),
@@ -197,6 +366,20 @@ export const planFinding = (printed: string): PlanFinding => {
 }
 
 /**
+ * Reads a printed plan. No `Plan:` line is not a plan (the command failed, or its output changed); a plan that says
+ * it changes something and names no resource is not one this can judge.
+ *
+ * @example
+ * planFinding("[18:00:00.000] INFO: Plan: 1 to replace\n[18:00:00.000] INFO: [Database] replace")
+ * // LosesDatabase { action: "replace" }
+ * planFinding("[18:00:00.000] INFO: Plan: 1 to delete\n[18:00:00.000] INFO: [ModelWorker] delete")
+ * // LosesModels { action: "delete" }
+ *
+ * @category rules
+ */
+export const planFinding = (printed: string): PlanFinding => inspectPlan({ printed, requireExistingData: false })
+
+/**
  * What each finding prints.
  *
  * @category rendering
@@ -206,11 +389,15 @@ export const planSentence: (finding: PlanFinding) => Line = PlanFinding.match({
     out(`infra plan-check OK  the plan names ${resources} resources and keeps the database's rows`),
   LosesDatabase: ({ action }) =>
     err(
-      `infra plan-check REFUSED  the plan would ${action} the database, and the app would then hold none of its rows. Nothing was deployed. If this is meant, take a dump first (docs/operations.md, "A dump of a stage's database") and deploy from a workstation.`
+      PlanAction.is.create(action) || PlanAction.is.adopted(action)
+        ? "infra plan-check REFUSED  the plan must keep the existing database in staging's Alchemy state. Verify the staged data and state before retrying. Nothing was deployed."
+        : `infra plan-check REFUSED  the plan would ${action} the database, and the app would then hold none of its rows. Nothing was deployed. If this is meant, take a dump first (docs/operations.md, "A dump of a stage's database") and deploy from a workstation.`
     ),
   LosesModels: ({ action }) =>
     err(
-      `infra plan-check REFUSED  the plan would ${action} the model's Worker, and every record its models keep in its Durable Objects would go with it. Nothing was deployed. If this is meant, deploy from a workstation.`
+      PlanAction.is.create(action) || PlanAction.is.adopted(action)
+        ? "infra plan-check REFUSED  the plan must keep the existing model Worker in staging's Alchemy state. Verify its Durable Objects and state before retrying. Nothing was deployed."
+        : `infra plan-check REFUSED  the plan would ${action} the model's Worker, and every record its models keep in its Durable Objects would go with it. Nothing was deployed. If this is meant, deploy from a workstation.`
     ),
   Unreadable: ({ why }) =>
     err(
@@ -223,10 +410,11 @@ export const planSentence: (finding: PlanFinding) => Line = PlanFinding.match({
  *
  * @category rules
  */
-export const planCheck = Effect.fn("Infra.planCheck")(function* (
-  file: string
-): Effect.fn.Return<A.NonEmptyReadonlyArray<PlanFinding>, RepoError, Repo> {
+export const planCheck = Effect.fn("Infra.planCheck")(function* (input: {
+  readonly file: string
+  readonly requireExistingData: boolean
+}): Effect.fn.Return<A.NonEmptyReadonlyArray<PlanFinding>, RepoError, Repo> {
   const repo = yield* Repo
-  const printed = yield* repo.text(repo.resolve(file))
-  return A.of(planFinding(printed))
+  const printed = yield* repo.text(repo.resolve(input.file))
+  return A.of(inspectPlan({ printed, requireExistingData: input.requireExistingData }))
 })

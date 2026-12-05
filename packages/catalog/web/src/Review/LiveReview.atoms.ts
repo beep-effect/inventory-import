@@ -62,7 +62,7 @@ import { rememberReviewWaiting } from "../Draft/Draft.runtime.ts"
 import type { LineShown } from "../Draft/DraftHolds.rules.ts"
 import { retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
 import { readerActFailure } from "../Draft/ReviewActFailure.rules.ts"
-import { acknowledgeAct, resumeActs } from "../Draft/ReviewActQueue.rules.ts"
+import { acknowledgeAct, applyReviewReceipt, resumeActs, waitingReviewPress } from "../Draft/ReviewActQueue.rules.ts"
 import {
   ReviewQueueNotKept,
   claimReviewAct,
@@ -541,7 +541,8 @@ const runQueue = apiRuntime.fn<Input>()(
         if (O.isSome(act)) {
           yield* lock.withPermit(
             Effect.suspend(() => {
-              const queue = A.append(queueIn({ registry, key }), ActWaiting.make({ act: act.value }))
+              const current = queueIn({ registry, key })
+              const queue = A.append(current, waitingReviewPress(current, act.value))
               return keep({ key, registry, queue }).pipe(
                 Effect.tapError(() => Effect.sync(() => remember({ registry, key, queue })))
               )
@@ -672,19 +673,23 @@ const runQueue = apiRuntime.fn<Input>()(
         const sent = yield* catalogModel
           .ask((client) =>
             attemptQueuedReviewAct({ client, act }).pipe(
-              Effect.flatMap((receipt) => client.ImportReview({ importId: id }, { atLeast: receipt.commits }))
+              Effect.flatMap((receipt) =>
+                client
+                  .ImportReview({ importId: id }, { atLeast: receipt.commits })
+                  .pipe(Effect.map((read) => ({ read, change: receipt.reply.change })))
+              )
             )
           )
           .pipe(Effect.result)
         if (stillHere() && Result.isSuccess(sent)) {
-          registry.set(importReviewOf(id), sent.success)
-          sayWhatStays({ registry, act, before, after: sent.success })
+          registry.set(importReviewOf(id), sent.success.read)
+          sayWhatStays({ registry, act, before, after: sent.success.read })
         }
         yield* lock.withPermit(
           Effect.suspend(() => {
             const queue = queueIn({ registry, key })
             if (Result.isSuccess(sent)) {
-              const acknowledged = acknowledgeAct(queue, act.commandId)
+              const acknowledged = applyReviewReceipt(queue, act, sent.success.change)
               if (O.isNone(act.settles)) return keep({ key, registry, queue: acknowledged })
               const settled = HashSet.fromIterable(act.settles.value)
               return keep({
