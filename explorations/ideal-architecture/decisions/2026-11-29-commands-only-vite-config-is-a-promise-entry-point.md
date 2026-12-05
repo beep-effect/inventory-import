@@ -3,6 +3,8 @@ type: Decision
 title: "commands only: `vite.config.ts` is a Promise entry point, so the stylesheet's import walk is an Effect"
 date: 2026-11-29
 state: answered
+governs:
+  - apps/inventory/vite.config.ts
 ---
 
 Step 2 of `goals/commands-only` turns `apps/inventory/scripts/reachable-sources.mjs`, the walk that tells Tailwind

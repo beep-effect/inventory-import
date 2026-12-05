@@ -3,6 +3,8 @@ type: Decision
 title: "the app's browser code takes only a driver's browser half"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts#webDriverEntries
 ---
 
 Raised by [goals/drizzle](../../../goals/drizzle/SPEC.md), step 3's second review

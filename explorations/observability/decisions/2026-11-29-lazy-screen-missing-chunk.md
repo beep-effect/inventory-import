@@ -3,6 +3,9 @@ type: Decision
 title: "A screen whose code did not load draws the newer-version alert in its place, through lazyScreen"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/catalog/web/src/Catalog/LazyScreen.atoms.ts
+  - packages/catalog/web/src/Catalog/LazyScreen.component.tsx
 reversal: "Let a lazy screen's rejected chunk reach React again, as it did before."
 ---
 

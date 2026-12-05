@@ -19,4 +19,13 @@ and dark at 1,320 px and in light at 390 px. The test compared the document widt
 
 The staging stack declares the public static Worker once `DOCS_PUBLIC_HOSTNAME` names a host in the
 `beep-effect.com` zone. The staging workflow reads this value from its environment’s GitHub variable.
-Benjamin authorized staging deployment after the integration pull request meets its remaining acceptance criteria, passes CI and lands. Benjamin selected `docs-staging.beep-effect.com` for staging. The environment variable and custom domain are to be configured after the pull request lands. Live verification is pending.
+
+After #1087 landed, Benjamin authorized the staging hostname. The staging environment’s
+`DOCS_PUBLIC_HOSTNAME` was set to `docs-staging.beep-effect.com` and read back from GitHub.
+The hostname did not resolve at that point.
+
+The security audit owns the isolated staging cutover. Its outstanding evidence covers D1 and Durable Object
+continuity and adoption of Alchemy state. The staging deployment flag remains unset. After the cutover,
+verify a successful staging deployment and fetch the public index and a module page.
+
+[Staging cutover plan](https://github.com/beep-effect/inventory-import/blob/96a00c8d07f6e34cf888e242d1fe7c52ee5bd376/goals/security-audit/PLAN.md#staging-cutover) · [Skipped staging job](https://github.com/beep-effect/inventory-import/actions/runs/47514179171/job/145655903633)

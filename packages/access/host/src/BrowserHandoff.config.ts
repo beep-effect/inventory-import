@@ -97,7 +97,7 @@ export const browserHandoff: AuthPluginDeclaration = {
             body: oneTimeToken().endpoints.verifyOneTimeToken.options.body
           },
           (ctx) =>
-            Effect.fnUntraced(function* (): Effect.fn.Return<{ status: boolean }, APIError> {
+            Effect.gen(function* () {
               yield* issuingRequest(ctx.request, ctx.context.baseURL)
               const native = tokensAt(new URL(ctx.context.baseURL).origin)
               const session = yield* Effect.tryPromise({
@@ -126,7 +126,7 @@ export const browserHandoff: AuthPluginDeclaration = {
               })
               yield* Effect.promise(() => setSessionCookie(ctx, { session: independent, user: session.user }, true))
               return { status: true }
-            })().pipe(hook)
+            }).pipe(hook)
         )
       }
     }

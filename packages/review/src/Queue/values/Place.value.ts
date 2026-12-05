@@ -1,6 +1,5 @@
 /**
- * Where one phone queue is. Its identity is the one it had in `internal/ReviewQueue.tsx`,
- * `@beep/inventory/review/ReviewQueue/Place`.
+ * Tracks the current decision and the number of visible rows in a phone review queue.
  *
  * @packageDocumentation
  */

@@ -1,5 +1,5 @@
 /**
- * `RuleFixMode`, as `internal/schema/vocabulary.ts` first wrote it.
+ * Controls whether a rule fix arrives as a proposal or already in force.
  *
  * @packageDocumentation
  */

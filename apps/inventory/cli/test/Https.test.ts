@@ -1,10 +1,7 @@
 /**
- * `dev https` run through the app's command line (`Command.runWith`, read through `TestConsole`), with mkcert and
- * Vite stood in for, for the cases step 2's proof compared: no mkcert and no certificate, a certificate mkcert makes
- * (Vite then stopped with Ctrl-C, exit 130), and your own pair naming files that are not there. And its two decisions
- * that need no server: which words reach Vite (`bun run dev:https -- --port 5174` hands
- * `--port 5174` on, and the CLI's own help stays the CLI's), and which certificate it uses (your own pair only when
- * both files are named).
+ * Checks certificate selection and argument forwarding with stand-ins for mkcert and Vite. Supplying a certificate
+ * and key selects the custom pair. The command reports missing files or an unavailable mkcert and propagates
+ * Vite's interrupt status. Arguments after the separator reach Vite while the CLI handles its own help.
  *
  * @packageDocumentation
  */

@@ -1,65 +1,26 @@
 /**
- * Which package may import which (BRIEF-contexts.md, "The dependency direction"), held to account. bun hoists one
- * `node_modules`, so an import of a workspace package the importer never declared still resolves; this rule reads
- * every workspace's `package.json` (`beep.family`, and for a context package `beep.context` and `beep.layer`) and
- * every import specifier under its `src` and `test`, and fails on:
+ * Checks workspace imports against package manifests, dependency direction and the permitted public entry points.
+ * Hoisted dependencies can resolve even when a package has no right to use them. This check uses the importing
+ * package’s declarations and its assigned family, context and layer.
  *
  * **Details**
  *
- * - a workspace package imported but not declared: from `src`, in dependencies or peerDependencies; from `test`,
- *   in devDependencies too;
- * - a declared or imported workspace package the importer's row does not allow;
- * - a path into `apps/` from a package;
- * - a relative path into another workspace (`docs/standards/imports.md`, IM-6): what another package offers comes
- *   through its exports, by its name. A file no workspace owns (the root's configuration, `docs/`, `explorations/`)
- *   has no name to be imported by and keeps its path;
- * - a third-party package imported but not declared by the importer (or, for what every workspace is run with, by
- *   the root: its dependencies for `src`, its devDependencies for `test` only): hoisting would let a package reach any
- *   hook or store another one installed, under its hoisted name, past the lint that refuses them by the names it
- *   knows. The root's devDependencies are its tools (the type-checker, the linter, turbo): `src` that imports one is
- *   refused like any other undeclared package;
- * - a package imported from `src` that the importer declares only in devDependencies: what it declares for its tests
- *   is not there for its code (`@tanstack/store`, kept for one test of the review package, once came back into its
- *   `src` this way and passed).
+ * Production source may use dependencies and peer dependencies. Tests may also use development dependencies.
+ * A cross-workspace import must use the package’s exports. Files outside every workspace retain relative paths.
+ * Root tool dependencies do not give production packages permission to import those tools.
  *
- * And nothing reaches the scratchpad (`scratchpad/`): neither the root's
- * package.json nor a workspace's declares its package or maps a `#` import into it, and no file imports it, by its
- * name, by a path into its folder or by an alias that climbs into it (`@/../../scratchpad/...`), nor pulls it in
- * through `import.meta.glob` or a stylesheet's `@import` or `@source`. For this one rule a workspace's `scripts`
- * folder, the files at its root (a build's configuration), its stylesheets and the files at the repository's root
- * (`alchemy.run.ts`, what a deploy runs) are read too. A path written some other way, built at run time, is not seen.
- * The scratchpad imports every package; if a package could import it back, an experiment would be part of the app.
+ * The checker reads static imports, re-exports, require expressions and dynamic imports with literal targets.
+ * It also checks manifests, build configuration, globs and stylesheet directives for references into the scratchpad.
+ * It cannot resolve paths assembled at runtime.
  *
- * And a file of a context's package is loaded only by who its kind is for. The row above says a screen may import its
- * context's domain; the registry of kinds (`Kinds.schema.ts`) says which files of it. Each import of a context's
- * package from the `src` of another context package or of an app is resolved through that package's `exports` to a
- * file, by the key as written or by a pattern key as node reads one (`resolveExport`), and the file's ending names its
- * kind: a port, a handler, an in-memory twin, a policy or a saga is never loaded by a screen. `import type` loads
- * nothing and is not asked, nor is a test, nor an entry whose file has no ending the registry knows (`laws block-files`
- * refuses that file where it sits).
+ * A package’s allowed dependencies and the kinds of files it may load are separate checks. For example, a screen
+ * can use its context’s domain but cannot load a port or handler. The file-kind check exempts type-only imports
+ * and tests. Cross-host imports, including types and tests, are limited to tables for typed foreign keys.
+ * Table files can re-export other tables only.
  *
- * A host may declare another context's host and import from it the entries whose file is a `.table.ts`, and nothing
- * else of it, a type and a test's import included, so a foreign key across contexts is typed (`tablesOnly`: tables live
- * in each context's host). A `.table.ts`
- * re-exports nothing but another `.table.ts`, so the exception hands on nothing else of its host.
- *
- * And Drizzle stays where the tables and their driver are (`drizzlePackages`, `drizzleEntries`; out of contract,
- * domain, kernel and web): `drizzle-orm`, `drizzle-kit` and Better
- * Auth's Drizzle adapter are declared, or mapped by a package.json's `imports`, only by `@beep/d1`,
- * `@beep/better-auth`, a host and an app, never by the root; they and the entries that load them
- * (`better-auth/adapters/drizzle`, `@alchemy.run/better-auth/Drizzle`) are imported, a type and a `#` alias included,
- * only in those two drivers, a host, an app's `src/server/` and `cli/`, its `drizzle.config.ts`, and two places named
- * on their own, Drizzle is allowed in the app's server tests and the model Worker (`drizzleAppPlaces`:
- * `apps/inventory/test/server/` and `apps/model/src/`). Every other code file of a workspace (any folder but
- * `node_modules`, a hidden one, `dist` and `coverage`) and of the repository's root is refused with what to write
- * instead. The app loads a host's `.table.ts` or `.relations.ts` only where it may import Drizzle, and a web package
- * imports only a driver's browser half of those two drivers (`webDriverEntries`). What a file loads through another
- * file of its own package is not followed: the law reads what each file writes. So the app imports a host, any entry
- * and a type included, only on its server side (`hostAppPlaces`: its `src/server/`, `cli/` and `drizzle.config.ts`,
- * `apps/inventory/test/server/` and all of `apps/model/`), and its browser code, the rest of it, imports only a
- * driver's browser half too.
- *
- * Every form of import is read: `import`, `export … from`, `import x = require(…)`, `require(…)` and `import(…)`.
+ * Drizzle and its adapters are restricted to drivers, hosts and designated server-side application code.
+ * An app can import a host only on its server side. Browser code can use the documented browser entries of a driver.
+ * These checks inspect the imports each file declares.
  *
  * @packageDocumentation
  */
@@ -1124,7 +1085,7 @@ const Unknown = Data.taggedEnum<Unknown>()
 /**
  * What a workspace is, for the table: an app by its folder, or what its `beep` block says. A family the table does not
  * know, a layer its family does not take, or a context's package with no layer is refused, each with the words that
- * would do (part 12 of step 7, the orchestrator's choice of 2026-12-01).
+ * are accepted.
  */
 const kindOf = (workspace: Workspace): Result.Result<WorkspaceKind, Unknown> => {
   if (Str.includes("/apps/")(workspace.dir)) return Result.succeed(WorkspaceKind.cases.App.make({}))
@@ -1178,8 +1139,7 @@ const unknownFinding: {
 
 /**
  * A context package's row. Neither a domain nor a host reads another context's domain, where that domain's aggregates and
- * Api live: one model asks another only through its Api (the library's "Several models",
- * `@alchemy.run/domain/skills/alchemy-domain/references/layout.md`), and the Layer that joins two models lives in the
+ * Api live: one model asks another only through its Api (the public model boundary), and the Layer that joins two models lives in the
  * model's Worker, an app, which may import both (host-09).
  */
 const contextMay: {
@@ -1206,7 +1166,7 @@ const contextMay: {
       ownLayerIs(["contract", "domain"]) ||
       FamilyName.is["ui-system"](to) ||
       FamilyName.is["web-kit"](to) ||
-      // A driver's browser half (Better Auth's client as Effects, `@beep/better-auth/Client`): Benjamin, 2026-11-26.
+      // The entry-point check below restricts browser imports from drivers.
       FamilyName.is.drivers(to)
   })
 })
@@ -1256,50 +1216,48 @@ export const allowed =
   }
 
 /**
- * The one exception to "nothing depends on infra" (Benjamin, 2026-11-26; goals/alchemy-uptake, step 4): the app's
- * stack test deploys the stack of `bun run beep infra dev` on Alchemy's local providers, and drives it with the app's
- * own API client and upload helpers. So an app may declare an infra package in its devDependencies, never in its
- * dependencies, and a file under the app's `test` folder may import that package's `InventoryDev` entry and no other.
- * Its `src` still may not: nothing that is deployed imports what deploys it.
+ * Names the local infrastructure entry that an app may declare as a development dependency and import in its
+ * stack tests. The app’s deployed source cannot depend on its deployment stack.
  *
  * @category constants
  */
 export const localStackEntry = "InventoryDev"
 
 /**
- * The one exception to "an infra package uses the foundation and nothing else", and to "nothing depends on an app"
- * (Benjamin, 2026-11-26: "A second app, apps/model, with one new row in the boundaries law so packages/infra may
- * declare it"): the model's Worker is an Effect-native Alchemy Worker, a class the stack yields to deploy it and to
- * bind it to the site's Worker, so the stack must import it. An infra package may declare that one app (`modelApp`),
- * and a file under its `src` may import that app's `Worker` entry and no other: the rest of the app is still not
- * infra's to read, and no other app is infra's at all, the site's included, whose stack test depends on infra.
+ * Names the one app export that infrastructure source may import. The stack needs the model Worker class
+ * to deploy it and bind it to the site Worker.
  *
  * @category constants
  */
 export const workerEntry = "Worker"
 
 /**
- * The one app an infra package may declare: the model's Worker (`workerEntry`).
+ * Names the model app whose Worker entry the infrastructure stack may import to deploy it and bind the site.
+ * Other entry points of the model app remain private to it.
  *
  * @category constants
  */
 export const modelApp = "@inventory/model-app"
 
 /**
- * The one exception to "a host imports no other host" (explorations/ideal-architecture/decisions/
- * 2026-12-03-tables-live-in-each-contexts-host.md): a host may declare another context's host, and import from it the
- * entries whose file is a `.table.ts`, so a foreign key across contexts is typed. Any other entry of that host, a
- * type-only import and a test's included, is refused (`ForeignHostFile`); a `.relations.ts` is not a table.
+ * Allows one host to import another context’s table definitions for typed foreign keys. The exception covers
+ * table files only, including when the import is type-only or appears in a test.
+ *
+ * **Details**
+ *
+ * decision: tables-live-in-each-contexts-host
  *
  * @category constants
  */
 export const tablesOnly = "table"
 
 /**
- * The packages of Drizzle, which only `drizzleDrivers`, a host, an app's server, CLI and `drizzle.config.ts`, and
- * `drizzleAppPlaces` import (explorations/ideal-architecture/decisions/2026-12-03-a-law-keeps-drizzle-out-of-contract-domain-kernel-and-web.md):
- * one table imported by a contract would ship sqlite-core to the browser. Better Auth's Drizzle adapter is held with
- * them, since it brings drizzle-orm wherever it is imported.
+ * Lists the packages that load Drizzle, including the Better Auth adapter. Importing an adapter from a shared
+ * contract could otherwise pull the database implementation into a browser bundle.
+ *
+ * **Details**
+ *
+ * decision: a-law-keeps-drizzle-out-of-contract-domain-kernel-and-web
  *
  * @category constants
  */
@@ -1346,8 +1304,11 @@ export const drizzleNamed = (specifier: string): O.Option<string> =>
   )
 
 /**
- * The entries of the two Drizzle drivers a web package may import: the browser half of Better Auth's driver
- * (Benjamin, 2026-11-26). The rest of those drivers is the server's, which runs on Drizzle.
+ * Lists the Better Auth driver entries that web code may import without loading the server-side adapter.
+ *
+ * **Details**
+ *
+ * decision: the-apps-browser-code-takes-only-a-drivers-browser-half
  *
  * @category constants
  */
@@ -1382,25 +1343,24 @@ const drizzleInApp = (path: string): boolean =>
   Str.startsWith("src/server/")(path) || Str.startsWith("cli/")(path) || path === "drizzle.config.ts"
 
 /**
- * The two places of one app each, from the repository's root, where Drizzle and a host's tables may be imported beside
- * an app's server, CLI and `drizzle.config.ts` (Benjamin, by dialog, 2026-12-03:
- * explorations/ideal-architecture/decisions/2026-12-03-drizzle-is-allowed-in-the-apps-server-tests-and-the-model-worker.md):
- * the app's server tests, for step 8's parity test, and the model Worker's source, which has no browser code. No other
- * folder of those apps' tests is one.
+ * Adds the inventory app’s server tests and the model Worker’s source to the usual application server, CLI
+ * and database configuration locations that can import Drizzle and host tables.
+ *
+ * **Details**
+ *
+ * decision: drizzle-is-allowed-in-the-apps-server-tests-and-the-model-worker
  *
  * @category getters
  */
 export const drizzleAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/server/", "apps/model/src/"]
 
 /**
- * The app's server side beside its `src/server/`, `cli/` and `drizzle.config.ts`, each place from the repository's
- * root: where the app may import a host, a type included, and any entry of `@beep/d1` and `@beep/better-auth`
- * (Benjamin, by dialog, 2026-12-03:
- * explorations/ideal-architecture/decisions/2026-12-03-the-app-imports-a-host-only-on-its-server-side.md). The app's
- * server tests, and all of the model Worker, which has no browser code. The rest of an app is its browser code: it
- * imports no host (`HostOutside`), and of those two drivers only their browser half (`webDriverEntries`, decision
- * 2026-12-03-the-apps-browser-code-takes-only-a-drivers-browser-half.md; `BrowserServerHalf`). Drizzle itself stays in
- * the narrower `drizzleAppPlaces`.
+ * Adds the inventory app’s server tests and the entire model Worker app to the locations that may import a
+ * host or a server-side driver entry. The narrower Drizzle rule still applies to database imports.
+ *
+ * **Details**
+ *
+ * decision: the-app-imports-a-host-only-on-its-server-side
  *
  * @category getters
  */
@@ -1470,8 +1430,7 @@ const patternOf = (key: string): O.Option<KeyPattern> => S.decodeOption(PatternK
 /**
  * The target an entry of `exports` gives a subpath, as node resolves it: the key as written, else the pattern whose
  * prefix and suffix the subpath has, the longest prefix first, with its `*` written as what the subpath holds there.
- * Under a pattern key the kind is the specifier's own ending (decision 25b): `./Item/ItemStore.port` resolves through
- * `"./*.port": "./src/*.port.ts"` to `./src/Item/ItemStore.port.ts`.
+ * The ending of a specifier matched by a pattern identifies its module kind.
  *
  * @category getters
  */
@@ -1517,11 +1476,8 @@ export const resolveExport = ({
 const patterned: ReadonlyArray<Layer> = ["domain", "contract"]
 
 /**
- * Whether a key shuts an `internal/` folder, as Effect writes it: `"./internal/*": null`, or one for a folder nested
- * in a module (`"./Review/internal/*": null`). Its prefix is longer than any `./*.<kind>` key's, so Node takes it
- * first and opens nothing (Benjamin, 2026-12-03, answer A1; `laws internals`, rule `undenied-internal`).
- *
- * @example shutsInternal({ key: "./Review/internal/*", target: null }) // true
+ * Recognizes a null export that closes an internal folder. Node uses its more specific prefix in preference
+ * to the general kind pattern, keeping both top-level and nested internal modules private.
  */
 const shutsInternal = ({ key, target }: { readonly key: string; readonly target: unknown }): boolean =>
   P.isNull(target) &&
@@ -1531,7 +1487,7 @@ const shutsInternal = ({ key, target }: { readonly key: string; readonly target:
 /**
  * What a domain's or a contract's `exports` holds that decision 25b does not: a key that names one file, or a pattern
  * that is not the registry's for a kind the layer opens (`patternKey`, `exportedBy`; read by `readPatternKey`, which
- * `laws pattern-keys` reads a UI package's keys by too). `./package.json` is the one key a pattern cannot say, and a
+ * `laws pattern-keys` reads a UI package's keys by too). The package manifest is the one explicit file export allowed, and a
  * key that shuts an `internal/` folder (`shutsInternal`) opens no kind. A UI
  * package's keys are `laws pattern-keys`', and the kit's vendored keys `laws exports`'.
  *

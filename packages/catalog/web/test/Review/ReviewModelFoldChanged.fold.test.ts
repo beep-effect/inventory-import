@@ -1,7 +1,5 @@
 /**
- * Two people on live screens, a step naming a row only when it changed it: the last of part 4 of
- * ReviewModelFold.fold.test.ts, in a file of its own so that Vitest runs it beside the other two long properties
- * (goals/ci-speed, step 16).
+ * Checks the two-person review fold when a step names only the rows it actually changed.
  *
  * @packageDocumentation
  */
@@ -21,8 +19,7 @@ import { Picks, Presses, RUNS, SEED, addUp, nothingYet, twoPeopleTally, walk } f
  * a row names it, and the undo keeps its answer. Both properties send every row `act` wrote for three presses in ten
  * and only the rows a press changed for the rest, and compare every press that has an answer.
  *
- * Before the model answered a covered row's no-change press "no change" (`asItReads`, Benjamin, 2026-11-22: "No
- * change, Ana's undo applies"), the two translations differed: at 200 runs with this seed, "every row `act` wrote"
+ * Before the model answered a covered row's no-change press "no change" through `asItReads`, the two translations differed: at 200 runs with this seed, "every row `act` wrote"
  * failed at run 169, a group's typed value kept past its undo by a covered row's no-change act, as in C2. Now the
  * model records nothing for such a press, and the hand-written C2 test shows both translations agreeing on it. These
  * runs reach it too: two covered rows' no-change presses sent with every row `act` wrote (`noChangeCovered`), each
@@ -46,7 +43,7 @@ it.effect.prop(
 
 it("two people, a step naming a row only when it changed it: compared presses, no-answer presses and refusals", () => {
   expect(changedRuns).toBe(RUNS)
-  // The same sequences as the property of two people (ReviewModelFoldTwoPeople.fold.test.ts), so the same presses; at
+  // The same sequences as the other two-person property, so the same presses; at
   // this seed the two references also meet the same presses with an answer (1,578) and without one (21), and every
   // other tally is the same: the one that file holds its own runs to.
   const { compared, noAnswer, ...rest } = changedTally

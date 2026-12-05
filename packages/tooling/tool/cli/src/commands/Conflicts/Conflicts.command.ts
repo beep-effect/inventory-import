@@ -1,6 +1,6 @@
 /**
- * `conflicts census [--at <rev>] [--after <rev>] [--limit <n>]`: every merge replayed, its conflicted files counted by
- * kind (goals/merge-conflicts, step 7), and with `--after`, the goal's count of the merges after a commit.
+ * Replays merge commits and counts conflicting files by kind. Use `--at` to select a revision, `--after` to
+ * measure merges after a baseline, and `--limit` to bound the sample.
  *
  * @packageDocumentation
  */

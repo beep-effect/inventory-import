@@ -7,9 +7,7 @@
  * row through its groups equals today's `act` only when a group's rows are split by exactly what each got. The
  * screen's presses are sent as the model's commands (a group act is one DecideGroup.Command, an undo of it one
  * UndoGroup.Command, a redo a new act naming the undone unit's own rows and patches) to the real model in memory,
- * under `Story`, whose instances are read back and folded. The three long seeded properties are in files of their own
- * beside this one in test/Review/, so that Vitest runs them side by side: ReviewModelFoldOnePerson (part 3), ReviewModelFoldTwoPeople
- * and ReviewModelFoldChanged (part 4). All four share support/reviewModelFold.ts (goals/ci-speed, step 16).
+ * under `Story`, whose instances are read back and folded.
  *
  * @packageDocumentation
  */
@@ -337,7 +335,7 @@ it.effect(
   })
 )
 
-// By the rule on a press from a screen that is behind (2026-11-22). Dana types in row-1, Ana types over it and takes
+// Dana types in row-1, Ana types over it and takes
 // that back: row-1 holds Dana's value again, as Dana's screen shows it, though her screen has neither of Ana's acts.
 // Her undo is sent first from that screen and refused `UndoneSince`, naming Ana's undo, with nothing recorded; then
 // from a screen that has it, and taken.

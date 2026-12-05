@@ -126,8 +126,7 @@ type Rivals = {
    */
   readonly keeperOf: (rowId: string) => O.Option<string>
   /**
-   * Whether a row is left out for this kept row now. A kept row reads "Kept" only while one is (Benjamin,
-   * 2026-11-29: "Reads Ready instead"): once every rival has its own value or was left out by the person, the keep
+   * Whether a row is left out for this kept row now. A kept row reads "Kept" only while one is: once every rival has its own value or was left out by the person, the keep
    * leaves nothing out and the row is ready like any other.
    */
   readonly keeps: (rowId: string) => boolean
@@ -142,7 +141,7 @@ const undecidedRivals: Rivals = {
 }
 
 /**
- * Why a row is left out when another row with its key was kept (Benjamin, 2026-11-29: "Reason names the kept row").
+ * Why a row is left out when another row with its key was kept.
  * The caller's own sentence (`ReviewRow.leftOut`) is said in its place where the caller gives one.
  *
  * **Example** (Explaining which kept row displaced this one)

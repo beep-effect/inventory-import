@@ -1,5 +1,5 @@
 /**
- * A routine refusal is one log line with no stack (Benjamin, 2026-11-29): a 403 and a 409 sent to the app over HTTP,
+ * A routine refusal is one log line with no stack: a 403 and a 409 sent to the app over HTTP,
  * each read back from the console the app's logger writes to. The claim that would hurt if wrong: a refusal writes a
  * stack, or two lines, or no line that says who was refused what.
  *
@@ -85,7 +85,7 @@ layer(appAs(priya))("a viewer's write", (it) => {
       // The refusal is counted once, by its short name.
       const after = yield* counted
       expect(after.count - before.count).toBe(1)
-      // Nothing secret the request carried, and none of its content beyond ids (docs/standards/config-and-logs.md), in
+      // Nothing secret the request carried, and none of its content beyond ids, in
       // any line the request wrote: the refusal, and the HTTP layer's own line for the response sent.
       const logged = yield* loggedSince(mark)
       expect(logged).toContain("Sent HTTP response")

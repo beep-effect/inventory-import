@@ -1,7 +1,6 @@
 /**
- * `bun run beep check laws`: every root law of `bun run check` and no package task, through the same runner. It is
- * what a change to documents only runs (goals/change-classification: "every root law, no package task"). And
- * `bun run beep check run --tier <tier>`, the three tiers of the check, each a tier's package tasks and every root law.
+ * Runs repository laws through the shared check runner. A documentation-only change uses `beep check laws`.
+ * A tier run adds that tier's package tasks to the repository laws.
  *
  * @packageDocumentation
  */
@@ -29,8 +28,7 @@ import { LedgerLaw, ledgerLawTask } from "./LedgerLaws.schema.ts"
 /**
  * Every law of the check, each as turbo runs it: a root task of `turbo.json` (`//#name`), and a task the tooling
  * package's own `turbo.json` declares that no package shares (`@beep/repo-cli#name`; its `test` and `test:slow` extend
- * the root's and are not laws). The one list of laws, read where it is written, which every tier of the check runs
- * (goals/merge-conflicts, step 5; goals/root-scripts, step 1).
+ * the root's and are not laws). Each check tier uses this same list.
  *
  * @category programs
  */

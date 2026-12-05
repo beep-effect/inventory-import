@@ -1,5 +1,5 @@
 /**
- * `ColumnMatch`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
+ * Records whether a file heading matched a review column and how the match was made.
  *
  * @packageDocumentation
  */

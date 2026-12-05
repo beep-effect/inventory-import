@@ -7,7 +7,7 @@
  *
  * The one thing not to break: rows are kept, cleared and sent only under the member who decided them, whoever is signed
  * in when the server answers (a switch of organization, or someone else signing in on this page, can fall between the
- * two; Benjamin, 2026-11-20, G3); and under the tab that decided them ("Each tab keeps its own", G4): a tab keeps and
+ * two); and under the tab that decided them: a tab keeps and
  * sends only its own, takes up rows only from a tab that is gone, and never writes over or erases another tab's entry.
  * Nothing here is a module-level variable a screen depends on: the tab, the owner and the counts are atoms.
  *
@@ -271,7 +271,7 @@ export const forgetDraft = (input: DraftIn): void =>
 /**
  * An import found removed in `organizationId` (the server looked there, and a colleague or another tab had removed it):
  * the rows that members of that organization kept for it are let go, this tab's and those of their tabs that are gone,
- * and named in this tab until dismissed (Benjamin, 2026-11-21: nothing is dropped unnamed). Rows of a member of another
+ * and named in this tab until dismissed. Rows of a member of another
  * organization are not that import's: they stay. Waits for this tab's id, under which they are named.
  */
 const letRemovedGo = (

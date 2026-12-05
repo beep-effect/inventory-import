@@ -1,8 +1,6 @@
 /**
- * A tool a command runs as a `package.json` line did, its output the terminal's own: the program, its words, the folder
- * it runs from and the variables it is given (goals/root-scripts, step 4). The lines that ran a tool and no command
- * (`oxfmt --check`, `syncpack lint`, `alchemy dev …`) became commands, so each runs the same tool the same way from
- * any folder, and a law can be a task of the tooling package (step 2) while its tool still runs from the root.
+ * Describes how a CLI command invokes an external tool. Its executable, arguments, working directory and
+ * environment are explicit so the same command works from any folder and can pass output to the caller's terminal.
  *
  * @packageDocumentation
  */
@@ -17,7 +15,7 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * One run of a tool: a program installed at the root (`node_modules/.bin/<tool>`), else one on the path (`bun`), with
+ * One run of a tool: a program installed at the workspace root, falling back to the executable search path, with
  * its words, from a folder named from the root, given the variables beside the inherited ones.
  *
  * @category models

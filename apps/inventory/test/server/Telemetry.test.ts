@@ -52,7 +52,7 @@ import {
 } from "./support/app.ts"
 import { tom } from "./support/members.ts"
 
-// Telemetry to a collector (src/server/Telemetry.layer.ts). On: every request's traces, logs and metrics are sent once it
+// Telemetry delivery to the collector. On: every request's traces, logs and metrics are sent once it
 // has answered, and the browser's batches are forwarded from the app's own pages only. A stopped collector costs the
 // page nothing. Off: nothing is sent and there is no forwarding route. The collector is a stand-in at
 // http://collector.test: the app's HTTP client, answered in Effect. The timed relay test runs the proxy route on

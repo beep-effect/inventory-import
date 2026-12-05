@@ -79,7 +79,7 @@ export const treemapLine = "Treemap: .scratch/bundle/client.html"
 export const kb = (bytes: number): string => `${(bytes / 1024).toFixed(1)} kB`
 
 /**
- * Which package or app folder a module belongs to: "effect", "@tanstack/react-table", "src/web/Activity".
+ * Groups a module by its package name or by the first two folders beneath the app source root.
  *
  * @example
  * ownerOf("/repo/node_modules/@tanstack/react-table/build/index.js") // "@tanstack/react-table"

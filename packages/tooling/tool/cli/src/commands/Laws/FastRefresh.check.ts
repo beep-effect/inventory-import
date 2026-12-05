@@ -1,23 +1,12 @@
 /**
- * A file of screens exports components and nothing else, as the editor's `react(only-export-components)` warning
- * asks. Vite's fast refresh keeps a component's state across an edit only when
- * its file exports nothing but components; a file that also exports an atom, a constant or a helper reloads the page
- * and loses what the person typed. The rule is oxlint's `react/only-export-components`, an error, run over our own
- * screen code from the root (`.oxlintrc.fast-refresh.jsonc`): the app's `src/web`, and four of the five packages the
- * build names as having screens (`screenPackages` in `apps/inventory/vite.config.ts`:
- * `packages/foundation/ui-system/ui`, `packages/review`, `packages/access/web`, `packages/catalog/web`; not
- * `packages/foundation/ui-system/form`), each under `src/` (`screenFolders` in `internal/uiPackages.ts`).
+ * Runs the fast-refresh lint rule on owned screen code. Exporting a helper, constant or atom alongside a
+ * component can cause Vite to reload the page and discard the state someone was editing.
  *
  * **Details**
  *
- * Not read: the registry's components and hooks under `packages/foundation/ui-system/ui/src/components/` and
- * `packages/foundation/ui-system/ui/src/hooks/`, whose exports their registry sets (a component beside its `cva`
- * variants, a hook beside its provider), which a later `shadcn add` would put back. They are skipped for this rule
- * alone: the readonly and dual laws still read those folders.
- *
- * `ledgers/fast-refresh.json` names the files that break the rule today, each with how many places, which only falls,
- * held against the files there are and against main (`internal/ledger.ts`). The profile is held as written, and a
- * comment that turns the rule off is refused.
+ * The lint profile excludes registry-managed components and hooks whose upstream exports may include helpers.
+ * Other laws retain their own scope. The check also rejects comments that disable this rule and compares the
+ * remaining findings with the package ledger.
  *
  * @packageDocumentation
  */

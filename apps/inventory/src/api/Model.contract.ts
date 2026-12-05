@@ -1,7 +1,6 @@
 /**
- * Where a page reaches the models on the site's own origin, written once for the server that forwards
- * (src/server/Models.service.ts, src/server/Model.route.ts) and the page that sends (src/web/Runtime/Models.runtime.ts).
- * Like the browser's telemetry, it lives beside `v1`, not in it: the models are not this API's to version.
+ * Defines the same-origin prefix the browser uses for model calls and live reads. The forwarding route and the
+ * browser share it so their addresses agree. Each model owns the path beneath that prefix and its versioning.
  *
  * @packageDocumentation
  */
