@@ -40,11 +40,14 @@ const regionOf = (body: Element): O.Option<HTMLElement> =>
 const pitches = (body: Element): ReadonlyArray<{ readonly kind: BodyLineKind; readonly pitch: number }> => {
   const lines = A.fromIterable(body.children)
   return A.flatMap(lines, (row, index) => {
-    const next = lines[index + 1]
     const kind = row.getAttribute(gridMarks.kind)
-    return next !== undefined && next.hasAttribute(gridMarks.kind) && (kind === "Item" || kind === "Group")
-      ? [{ kind, pitch: next.getBoundingClientRect().top - row.getBoundingClientRect().top }]
-      : []
+    return O.match(A.get(lines, index + 1), {
+      onNone: () => [],
+      onSome: (next) =>
+        next.hasAttribute(gridMarks.kind) && (kind === "Item" || kind === "Group")
+          ? [{ kind, pitch: next.getBoundingClientRect().top - row.getBoundingClientRect().top }]
+          : []
+    })
   })
 }
 
@@ -70,47 +73,48 @@ export const rowWindowKit: {
   ): RowWindowKit => ({
     band: atoms.band,
     pitch: atoms.pitch,
-    ref: (body) => {
-      if (body === null) return undefined
-      return O.match(regionOf(body), {
-        onNone: () => undefined,
-        onSome: (region) => {
-          const measure = () => {
-            const now = registry.get(atoms.pitch)
-            const next = measuredPitch(now, pitches(body))
-            if (Math.abs(next.item - now.item) > 0.01 || Math.abs(next.group - now.group) > 0.01)
-              registry.set(atoms.pitch, next)
+    ref: (element) =>
+      O.fromNullOr(element).pipe(
+        O.flatMap((body) => O.map(regionOf(body), (region) => ({ body, region }))),
+        O.match({
+          onNone: () => undefined,
+          onSome: ({ body, region }) => {
+            const measure = () => {
+              const now = registry.get(atoms.pitch)
+              const next = measuredPitch(now, pitches(body))
+              if (Math.abs(next.item - now.item) > 0.01 || Math.abs(next.group - now.group) > 0.01)
+                registry.set(atoms.pitch, next)
+            }
+            const read = () => {
+              const step = scrollStepLines * registry.get(atoms.pitch).item
+              const now = registry.get(atoms.band)
+              const next = scrollBand({ top: region.scrollTop, height: region.clientHeight }, step)
+              if (next.offset !== now.offset || next.viewport !== now.viewport) registry.set(atoms.band, next)
+            }
+            // One read a frame, however many scroll events the frame had.
+            let queued = false
+            const onScroll = () => {
+              if (queued) return
+              queued = true
+              requestAnimationFrame(() => {
+                queued = false
+                read()
+              })
+            }
+            read()
+            measure()
+            region.addEventListener("scroll", onScroll, { passive: true })
+            const sized = new ResizeObserver(onScroll)
+            sized.observe(region)
+            const drawn = new MutationObserver(measure)
+            drawn.observe(body, { childList: true })
+            return () => {
+              region.removeEventListener("scroll", onScroll)
+              sized.disconnect()
+              drawn.disconnect()
+            }
           }
-          const read = () => {
-            const step = scrollStepLines * registry.get(atoms.pitch).item
-            const now = registry.get(atoms.band)
-            const next = scrollBand({ top: region.scrollTop, height: region.clientHeight }, step)
-            if (next.offset !== now.offset || next.viewport !== now.viewport) registry.set(atoms.band, next)
-          }
-          // One read a frame, however many scroll events the frame had.
-          let queued = false
-          const onScroll = () => {
-            if (queued) return
-            queued = true
-            requestAnimationFrame(() => {
-              queued = false
-              read()
-            })
-          }
-          read()
-          measure()
-          region.addEventListener("scroll", onScroll, { passive: true })
-          const sized = new ResizeObserver(onScroll)
-          sized.observe(region)
-          const drawn = new MutationObserver(measure)
-          drawn.observe(body, { childList: true })
-          return () => {
-            region.removeEventListener("scroll", onScroll)
-            sized.disconnect()
-            drawn.disconnect()
-          }
-        }
-      })
-    }
+        })
+      )
   })
 )

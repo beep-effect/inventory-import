@@ -51,6 +51,7 @@ import { movingSentence, reorderSentence } from "./ColumnWords.rules.ts"
 import { stepInList } from "./TableView.rules.ts"
 import { viewListSaid, viewListSearch } from "./ViewList.atoms.ts"
 import { rankedBySearch } from "./ViewList.rules.ts"
+import { attributeOf } from "./internal/dom.ts"
 
 /**
  * One column the View list offers.
@@ -157,11 +158,7 @@ const sayOf = (
   columns: ReadonlyArray<ViewColumn>,
   id: string,
   step: "lifted" | "over" | "dropped" | "putBack"
-): string =>
-  placeOf(columns, id).pipe(
-    O.map((at) => movingSentence({ ...at, step })),
-    O.getOrElse(() => "")
-  )
+): string => O.match(placeOf(columns, id), { onNone: () => "", onSome: (at) => movingSentence({ ...at, step }) })
 
 // The drag's words by the columns' labels and places in the whole list: dnd-kit's own say a column's id and count
 // only the columns of the drag's own run.
@@ -176,12 +173,14 @@ const announcementsOf = (columns: ReadonlyArray<ViewColumn>) => ({
     readonly active: { readonly id: string | number }
     readonly over: { readonly id: string | number } | null
   }) =>
-    over === null || over.id === active.id
-      ? undefined
-      : O.all([placeOf(columns, String(active.id)), placeOf(columns, String(over.id))]).pipe(
-          O.map(([moving, at]) => movingSentence({ label: moving.label, step: "over", place: at.place, of: at.of })),
-          O.getOrElse(() => undefined)
-        ),
+    O.fromNullOr(over).pipe(
+      O.filter((target) => target.id !== active.id),
+      O.flatMap((target) => O.all([placeOf(columns, String(active.id)), placeOf(columns, String(target.id))])),
+      O.match({
+        onNone: () => undefined,
+        onSome: ([moving, at]) => movingSentence({ label: moving.label, step: "over", place: at.place, of: at.of })
+      })
+    ),
   onDragEnd: ({
     active,
     over
@@ -189,12 +188,14 @@ const announcementsOf = (columns: ReadonlyArray<ViewColumn>) => ({
     readonly active: { readonly id: string | number }
     readonly over: { readonly id: string | number } | null
   }) =>
-    over === null
-      ? sayOf(columns, String(active.id), "putBack")
-      : O.all([placeOf(columns, String(active.id)), placeOf(columns, String(over.id))]).pipe(
-          O.map(([moving, at]) => movingSentence({ label: moving.label, step: "dropped", place: at.place, of: at.of })),
-          O.getOrElse(() => undefined)
-        ),
+    O.match(O.fromNullOr(over), {
+      onNone: () => sayOf(columns, String(active.id), "putBack"),
+      onSome: (target) =>
+        O.match(O.all([placeOf(columns, String(active.id)), placeOf(columns, String(target.id))]), {
+          onNone: () => undefined,
+          onSome: ([moving, at]) => movingSentence({ label: moving.label, step: "dropped", place: at.place, of: at.of })
+        })
+    }),
   onDragCancel: ({ active }: { readonly active: { readonly id: string | number } }) =>
     sayOf(columns, String(active.id), "putBack")
 })
@@ -220,7 +221,7 @@ const ReorderedRun = (props: {
     onDragEnd={(event) => {
       const ids = A.map(props.columns, (column) => column.id)
       const from = A.findFirstIndex(ids, (id) => id === String(event.active.id))
-      const to = A.findFirstIndex(ids, (id) => event.over !== null && id === String(event.over.id))
+      const to = O.flatMap(O.fromNullOr(event.over), (over) => A.findFirstIndex(ids, (id) => id === String(over.id)))
       const moved = O.flatMap(O.all([from, to]), ([start, end]) =>
         start === end ? O.none() : O.flatMap(A.get(ids, start), (id) => A.insertAt(A.remove(ids, start), end, id))
       )
@@ -286,11 +287,13 @@ const stepKey = (
   if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
   if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
   event.preventDefault()
-  const highlighted = event.currentTarget.closest("[cmdk-root]")?.querySelector('[cmdk-item][aria-selected="true"]')
   // The list highlights by an option's words; the option carries its column's id.
-  const id = highlighted?.getAttribute("data-column") ?? ""
+  const id = O.fromNullOr(event.currentTarget.closest("[cmdk-root]")).pipe(
+    O.flatMap((root) => O.fromNullOr(root.querySelector('[cmdk-item][aria-selected="true"]'))),
+    O.flatMap((highlighted) => attributeOf(highlighted, "data-column"))
+  )
   const by = event.key === "ArrowUp" ? -1 : 1
-  A.findFirst(columns, (column) => column.id === id).pipe(
+  O.flatMap(id, (highlighted) => A.findFirst(columns, (column) => column.id === highlighted)).pipe(
     O.flatMap((column) => O.map(placeOf(columns, column.id), (at) => [column, at] as const)),
     O.map(([column, at]) =>
       O.match(stepInList(columns, column.id, by), {
@@ -324,9 +327,7 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
   const say = useAtomSet(viewListSaid)
   const search = useAtomValue(viewListSearch)
   const setSearch = useAtomSet(viewListSearch)
-  const words = props.labels ?? english
-  const coverage = props.coverage
-  const typeIcons = props.typeIcons
+  const { labels: words = english } = props
   const shown = A.map(
     A.filter(props.columns, (column) => column.shown),
     (column) => column.id
@@ -336,7 +337,10 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
       multiple
       value={A.appendAll(
         shown,
-        A.appendAll(coverage?.on === true ? [coverageValue] : [], typeIcons?.on === true ? [typeIconsValue] : [])
+        A.appendAll(
+          props.coverage?.on === true ? [coverageValue] : [],
+          props.typeIcons?.on === true ? [typeIconsValue] : []
+        )
       )}
       // Each opening starts with an empty search box, as the list did when it held its own.
       onOpenChange={() => setSearch("")}
@@ -372,19 +376,27 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
           ) : (
             <ReorderedColumns columns={props.columns} onToggle={props.onToggle} onReorder={props.onReorder} />
           )}
-          {coverage === undefined && typeIcons === undefined ? null : (
+          {props.coverage === undefined && props.typeIcons === undefined ? null : (
             <>
               <FacetedSeparator />
               <FacetedGroup>
-                {coverage === undefined ? null : (
-                  <FacetedItem value={coverageValue} keywords={[coverage.label]} onSelect={coverage.onSwitch}>
-                    {coverage.label}
+                {props.coverage === undefined ? null : (
+                  <FacetedItem
+                    value={coverageValue}
+                    keywords={[props.coverage.label]}
+                    onSelect={props.coverage.onSwitch}
+                  >
+                    {props.coverage.label}
                     <FacetedItemIndicator />
                   </FacetedItem>
                 )}
-                {typeIcons === undefined ? null : (
-                  <FacetedItem value={typeIconsValue} keywords={[typeIcons.label]} onSelect={typeIcons.onSwitch}>
-                    {typeIcons.label}
+                {props.typeIcons === undefined ? null : (
+                  <FacetedItem
+                    value={typeIconsValue}
+                    keywords={[props.typeIcons.label]}
+                    onSelect={props.typeIcons.onSwitch}
+                  >
+                    {props.typeIcons.label}
                     <FacetedItemIndicator />
                   </FacetedItem>
                 )}

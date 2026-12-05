@@ -6,6 +6,7 @@
  */
 
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 
 import { isKeyAmong, isTagAmong } from "./Text.rules.ts"
@@ -66,10 +67,11 @@ export const getIsTableShortcutTarget: {
   const root = element?.closest(DATA_TABLE_SELECTOR)
   if (P.isNullish(root)) return true
 
-  const targetRoot = target instanceof Element ? target.closest(DATA_TABLE_SELECTOR) : null
-  if (targetRoot !== null) return targetRoot === root
-
-  return document.querySelector(DATA_TABLE_SELECTOR) === root
+  const targetRoot = target instanceof Element ? O.fromNullOr(target.closest(DATA_TABLE_SELECTOR)) : O.none()
+  return O.match(targetRoot, {
+    onNone: () => document.querySelector(DATA_TABLE_SELECTOR) === root,
+    onSome: (inTable) => inTable === root
+  })
 })
 
 /**

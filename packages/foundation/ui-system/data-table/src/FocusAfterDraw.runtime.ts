@@ -10,6 +10,8 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+import { focusIsLost } from "./internal/dom.ts"
+
 /**
  * After the next draw, focuses the first element the selectors find inside `scope`, in their order; nothing when none
  * is there.
@@ -39,7 +41,7 @@ export const focusAfterDraw: {
  */
 export const returnFocusInPlace = (event: Event): void => {
   event.preventDefault()
-  const lost = document.activeElement === null || document.activeElement === document.body
+  const lost = focusIsLost()
   O.liftPredicate(event.currentTarget, (content): content is Element => content instanceof Element).pipe(
     O.flatMap((content) => O.fromNullishOr(content.getAttribute("aria-labelledby"))),
     O.flatMap((id) => O.fromNullishOr(document.getElementById(id))),

@@ -43,6 +43,7 @@ import { itemLine } from "./GridMove.rules.ts"
 import { gridMarks } from "./GridRegion.data.ts"
 import { dateOfDay, dayOfDate } from "./RangeFilter.rules.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
+import { focusIsLost, isWithin } from "./internal/dom.ts"
 import { EditAccess, EditorKey } from "./values/EditorKey.value.ts"
 import { EditorKind } from "./values/EditorKind.value.ts"
 import type { Intent } from "./values/Intent.value.ts"
@@ -55,7 +56,7 @@ const editorMark = { "data-cell-editor": "" } as const
 
 // Whether focus went to a part of an open editor (its box, its list, its calendar, its popovers).
 const inEditor = (element: EventTarget | null): boolean =>
-  element instanceof Element && element.closest("[data-cell-editor]") !== null
+  element instanceof Element && isWithin(element, "[data-cell-editor]")
 
 // The drawn cell of `cell`: its row's line, its column.
 const cellElement = (cell: CellAt): O.Option<HTMLElement> =>
@@ -84,8 +85,11 @@ const moveAfter = (cell: CellAt, intents: ReadonlyArray<Intent>, edits: Readonly
           )
       })
     )
-    const to = O.getOrElse(tabTarget(columns, cell.property, leave, edits), () => cell.property)
-    focusCell(CellAt.make({ row: cell.row, property: PropertyApiName.make(to) }))
+    // The cell Tab leaves for, or this one where none takes it.
+    O.match(tabTarget(columns, cell.property, leave, edits), {
+      onNone: () => focusCell(CellAt.make({ row: cell.row, property: cell.property })),
+      onSome: (to) => focusCell(CellAt.make({ row: cell.row, property: PropertyApiName.make(to) }))
+    })
   })
 
 const sameValue = S.toEquivalence(EditValue)
@@ -111,17 +115,18 @@ const useFocusedHere = (cell: CellAt): boolean => {
 }
 
 // A box takes focus as it opens only from its own cell (Enter, F2, a double-click, a refusal answered there).
-const takeFocus = (input: HTMLInputElement | null): void => {
-  if (input === null) return
-  const own = input.closest(`[${gridMarks.column}]`)
-  if (document.activeElement === own || document.activeElement === document.body || document.activeElement === null) {
-    input.focus({ preventScroll: true })
-    input.select()
-  }
+const takeFocus = (element: HTMLInputElement | null): void => {
+  O.map(O.fromNullOr(element), (input) => {
+    const own = input.closest(`[${gridMarks.column}]`)
+    if (document.activeElement === own || focusIsLost()) {
+      input.focus({ preventScroll: true })
+      input.select()
+    }
+  })
 }
 
 // The words a refusal's or a box's popover says, tied to what it is about.
-const ProblemPopover = (props: { readonly id: string; readonly children: React.ReactNode }) => (
+const ProblemPopover = (props: { readonly id: string; readonly problem: O.Option<string> }) => (
   <PopoverContent
     {...editorMark}
     id={props.id}
@@ -133,7 +138,7 @@ const ProblemPopover = (props: { readonly id: string; readonly children: React.R
     onOpenAutoFocus={(event) => event.preventDefault()}
     onCloseAutoFocus={(event) => event.preventDefault()}
   >
-    {props.children}
+    {O.match(props.problem, { onNone: () => null, onSome: (words) => <>{words}</> })}
   </PopoverContent>
 )
 
@@ -236,10 +241,11 @@ const BoxEditor = <Row,>(
                         onNone: () => ({}),
                         onSome: (date) => ({ selected: date, defaultMonth: date })
                       })}
-                      onSelect={(date: Date | undefined) => {
-                        if (date === undefined) return
-                        setCalendar(false)
-                        after(kit.confirm(cell, dayOfDate(date), "Stay"))
+                      onSelect={(picked: Date | undefined) => {
+                        O.map(O.fromUndefinedOr(picked), (date) => {
+                          setCalendar(false)
+                          after(kit.confirm(cell, dayOfDate(date), "Stay"))
+                        })
                       }}
                     />
                   </PopoverContent>
@@ -249,7 +255,7 @@ const BoxEditor = <Row,>(
           </InputGroup>
         </div>
       </PopoverAnchor>
-      <ProblemPopover id={wordsId}>{O.getOrNull(props.problem)}</ProblemPopover>
+      <ProblemPopover id={wordsId} problem={props.problem} />
     </Popover>
   )
 }
