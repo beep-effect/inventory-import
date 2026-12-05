@@ -319,22 +319,6 @@ class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: unique sym
   )
 ) {}
 
-class MatchRequest extends S.Opaque<MatchRequest, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...Acting.fields,
-    id: S.String,
-    revision: S.Int,
-    before: S.String,
-    activity: S.String,
-    fact: S.fromJsonString(ActivityFact),
-    at: D1Instant
-  }).pipe(
-    $I.annotate("MatchRequest", {
-      description: "The import and revision to rematch, with the choices and activity recorded with it."
-    })
-  )
-) {}
-
 class CommitScope extends S.Opaque<CommitScope, { readonly brand: unique symbol }>()(
   S.Struct({ ...Acting.fields, id: S.String, batch: S.String, at: D1Instant }).pipe(
     $I.annotate("CommitScope", { description: "The import and confirm batch to commit, with the actor and time." })
@@ -383,7 +367,6 @@ const shared = {
   SaveWrite,
   ReopenRequest,
   RemoveRequest,
-  MatchRequest,
   CommitScope,
   TakeBackScope
 }
