@@ -318,13 +318,14 @@ export const uptimeOf = (text: string): O.Option<number> => O.flatMap(A.head(Str
 /**
  * Every root and every process descended from one by parent, the roots first and each generation after the one
  * before, each process once; nothing else, so a sibling, a parent and an orphan taken in by pid 1 are left out. A root
- * that is none of `stats` adds nothing.
+ * that is none of `stats` adds nothing. When `acceptChild` is given, only edges passing that predicate are walked.
  *
  * @category getters
  */
 export const treesOf = (input: {
   readonly stats: ReadonlyArray<ProcStat>
   readonly roots: ReadonlyArray<number>
+  readonly acceptChild?: (edge: { readonly parent: ProcStat; readonly child: ProcStat }) => boolean
 }): ReadonlyArray<ProcStat> => {
   const children = MutableHashMap.empty<number, Array<ProcStat>>()
   A.forEach(input.stats, (stat) => {
@@ -344,9 +345,11 @@ export const treesOf = (input: {
       fresh.push(stat)
     })
     tree.push(...fresh)
-    generation = A.flatMap(fresh, (stat) =>
-      O.getOrElse(MutableHashMap.get(children, stat.pid), (): ReadonlyArray<ProcStat> => [])
-    )
+    generation = A.flatMap(fresh, (parent) => {
+      const rows = O.getOrElse(MutableHashMap.get(children, parent.pid), (): ReadonlyArray<ProcStat> => [])
+      const acceptChild = input.acceptChild
+      return acceptChild === undefined ? rows : A.filter(rows, (child) => acceptChild({ parent, child }))
+    })
   }
   return tree
 }
@@ -510,7 +513,8 @@ export const rowOf = (input: { readonly stats: ReadonlyArray<ProcStat>; readonly
  *
  * A row missing from one scan proves nothing: only `provedGone` (a listing of `/proc` that holds no folder for the
  * pid) drops a recorded process whose row is missing. A process found once stays recorded until it is proved ended,
- * so an orphan taken in by pid 1 is still the run's.
+ * so an orphan taken in by pid 1 is still the run's. Rows are read separately. A child older than its proposed
+ * parent cannot prove a discovery edge because that parent PID may have been reused between reads.
  *
  * @category getters
  */
@@ -534,7 +538,12 @@ export const runOf = (input: {
   )
   const below = A.map(
     A.filter(
-      treesOf({ stats: input.stats, roots: A.map(live, (identity) => identity.pid) }),
+      treesOf({
+        stats: input.stats,
+        roots: A.map(live, (identity) => identity.pid),
+        acceptChild: ({ parent, child }) =>
+          child.startTicks >= parent.startTicks && child.pid !== input.self && child.pid !== 1
+      }),
       (stat) => !stat.zombie && stat.pid !== input.self && stat.pid !== 1
     ),
     ProcessIdentity.of

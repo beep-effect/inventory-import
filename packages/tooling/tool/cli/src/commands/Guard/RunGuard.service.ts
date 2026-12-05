@@ -4,8 +4,8 @@
  *
  * **Details**
  *
- * The guard is its own process group, with no standard input or output and only `HOME` and `PATH` of this process's
- * variables, so a signal to this process's group, its terminal closing, or the hook's variables never reach it. Its
+ * The guard is its own process group, with no terminal streams and only `HOME` and `PATH` of this process's
+ * variables. The owner reads the guard's standard error through a pipe for any early failure. Its
  * handle is unref'd at once: the spawner then never signals it on release or after its exit, so no signal reaches a
  * pid it has given up. When the scope it was started in closes, the guard is sent SIGTERM while it still runs, so a
  * run that ends normally leaves no guard.
@@ -36,6 +36,8 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -103,7 +105,16 @@ const launcherOf = Effect.fnUntraced(function* (table: ProcessTableShape): Effec
   const again = yield* Effect.option(table.self)
   const launched = O.exists(line, (text) => isBunRun(argvOf(text)))
   const same = O.exists(before, (first) =>
-    O.exists(after, (second) => !first.zombie && !second.zombie && first.startTicks === second.startTicks)
+    O.exists(
+      after,
+      (second) =>
+        first.pid === parent &&
+        second.pid === parent &&
+        !first.zombie &&
+        !second.zombie &&
+        first.startTicks === second.startTicks &&
+        second.startTicks <= self.value.startTicks
+    )
   )
   const stillParent = O.exists(again, (stat) => stat.ppid === parent)
   return launched && same && stillParent ? O.map(after, ProcessIdentity.of) : O.none()
@@ -159,7 +170,7 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
             cwd: "/",
             stdin: "ignore",
             stdout: "ignore",
-            stderr: "ignore",
+            stderr: "pipe",
             // Its own process group, so a signal to this process's group never reaches it.
             detached: true,
             env: input.env,
@@ -167,10 +178,23 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
           })
         )
         // The handle it gives back would re-ref the guard; it is never used.
-        yield* Effect.asVoid(handle.unref)
-        const status = yield* handle.exitStatus.pipe(Effect.onInterrupt(() => endGuard(handle)))
+        const [status, stderr] = yield* handle.unref.pipe(
+          Effect.andThen(
+            Effect.all([handle.exitStatus, handle.stderr.pipe(Stream.decodeText(), Stream.mkString)], {
+              concurrency: "unbounded"
+            })
+          ),
+          Effect.onInterrupt(() => endGuard(handle))
+        )
         const early = endedEarlyOf(status)
-        if (O.isSome(early)) yield* Console.error(unguardedLine({ command: input.command, why: early.value }))
+        if (O.isSome(early)) {
+          const diagnostic = Str.trim(stderr)
+          yield* Console.error(
+            Str.isNonEmpty(diagnostic)
+              ? `the guard of ${input.command}: ${diagnostic}`
+              : unguardedLine({ command: input.command, why: early.value })
+          )
+        }
       })
 
       /** The guard of `order`, from its start to its end; says so when it cannot start or ends early. */
@@ -204,8 +228,21 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
         }
         // Only this process's own running child is stamped: one that already ended (a fast step) needs no guard.
         const found = yield* table.stat(input.target)
-        const child = O.filter(found, (stat) => stat.ppid === self.value.pid && !stat.zombie)
+        const child = O.filter(
+          found,
+          (stat) =>
+            stat.pid === input.target &&
+            stat.ppid === self.value.pid &&
+            stat.startTicks >= self.value.startTicks &&
+            !stat.zombie
+        )
         if (O.isNone(child)) return
+        if (child.value.group !== child.value.pid) {
+          yield* Console.error(
+            unguardedLine({ command: input.command, why: "could not start: the child does not lead its group" })
+          )
+          return
+        }
         const order = GuardOrder.make({
           owner: ProcessIdentity.of(self.value),
           launcher,

@@ -77,11 +77,11 @@ const readingOf = Effect.fnUntraced(function* (
   return O.some({ stats: A.appendAll(listed.value, found), provedGone: HashSet.fromIterable(A.getSomes(proofs)) })
 })
 
-/** Sends `signal` to `target` only when a read of its process at this moment proves it still the run's. */
+/** Whether the kernel accepted the signal, sent only while a fresh read proves the target still the run's. */
 const sendProved = Effect.fnUntraced(function* (input: {
   readonly target: SignalTarget
   readonly signal: ProcessSignal
-}): Effect.fn.Return<void, never, ProcessTable | ProcessSignals> {
+}): Effect.fn.Return<boolean, never, ProcessTable | ProcessSignals> {
   const table = yield* ProcessTable
   const signals = yield* ProcessSignals
   const pid = SignalTarget.$match(input.target, {
@@ -89,8 +89,8 @@ const sendProved = Effect.fnUntraced(function* (input: {
     Group: ({ witness }) => witness.pid
   })
   const stat = yield* table.stat(pid)
-  if (!provedNow({ target: input.target, stat })) return
-  yield* SignalTarget.$match(input.target, {
+  if (!provedNow({ target: input.target, stat })) return false
+  return yield* SignalTarget.$match(input.target, {
     Process: ({ identity }) => signals.toProcess({ pid: identity.pid, signal: input.signal }),
     Group: ({ group }) => signals.toGroup({ group, signal: input.signal })
   })
@@ -109,8 +109,8 @@ const pollOnce = Effect.fnUntraced(function* (input: {
 })
 
 /**
- * Guards the run `order` names until it ends: polls the table, sends each signal a poll decides only to what a fresh
- * read proves still the process it recorded, and returns why it stopped.
+ * Guards the run `order` names: polls the table, sends each signal a poll decides only to what a fresh read proves
+ * still the process it recorded, and returns why it stopped.
  *
  * **Details**
  *
@@ -129,14 +129,20 @@ export const keepGuard = Effect.fn("Guard.keep")(function* (
   for (;;) {
     const step = yield* pollOnce({ order, phase, self: own.pid })
     if (GuardStep.$is("Exit")(step)) return step.end
+    let next = step.next
     if (GuardStep.$is("Send")(step)) {
       const signal = step.signal
-      yield* Effect.forEach(step.targets, (target) => sendProved({ target, signal }), {
-        concurrency: 1,
-        discard: true
+      const sent = yield* Effect.forEach(step.targets, (target) => sendProved({ target, signal }), {
+        concurrency: 1
       })
+      if (GuardPhase.$is("Watching")(phase) && !A.some(sent, (accepted) => accepted)) {
+        const fallback = yield* Effect.forEach(step.fallback ?? [], (target) => sendProved({ target, signal }), {
+          concurrency: 1
+        })
+        if (!A.some(fallback, (accepted) => accepted)) next = GuardPhase.Watching({ run: next.run })
+      }
     }
-    phase = step.next
+    phase = next
     yield* Effect.sleep(pollEvery(phase))
   }
 })

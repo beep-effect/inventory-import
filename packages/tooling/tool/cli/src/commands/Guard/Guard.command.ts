@@ -1,7 +1,7 @@
 /**
  * `bun run beep guard`: the guard of one child of a check or a push, started by the CLI beside that child and never
  * typed. It ends the child's run if the CLI process that spawned it is killed outright, has that CLI end it if the
- * `bun run` that launched the CLI is, and stops on its own once the run has ended.
+ * `bun run` that launched the CLI is, and reports when a surviving group cannot be proved to belong to the run.
  *
  * **Details**
  *
@@ -18,6 +18,7 @@ import * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { RepoError } from "../../Cli.errors.ts"
 import { examples } from "../../Door.data.ts"
 import type { ProcessSignals } from "../Check/ProcessSignals.service.ts"
 import type { ProcessIdentity } from "../Check/ProcessTable.schema.ts"
@@ -73,7 +74,7 @@ export const guardCommand = Command.make(
   },
   Effect.fnUntraced(function* (flags): Effect.fn.Return<
     void,
-    S.SchemaError | CliError.MissingOption | ProcUnreadable,
+    S.SchemaError | CliError.MissingOption | ProcUnreadable | RepoError,
     ProcessTable | ProcessSignals
   > {
     const launcher = yield* launcherOf({ pid: flags.launcherPid, start: flags.launcherStart })
@@ -84,7 +85,12 @@ export const guardCommand = Command.make(
       signal: flags.signal,
       grace: flags.graceMs
     })
-    yield* keepGuard(order)
+    const end = yield* keepGuard(order)
+    if (end === "UnverifiedGroup")
+      return yield* RepoError.make({
+        path: `process group ${order.target.pid}`,
+        message: `Process group ${order.target.pid} has live members of uncertain ownership. Check the processes before cleanup.`
+      })
   })
 ).pipe(
   Command.withShortDescription(

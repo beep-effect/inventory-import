@@ -122,13 +122,14 @@ export const guardWordsOf = (order: GuardOrder): ReadonlyArray<string> => [
 ]
 
 /**
- * Why a guard stopped on its own: no process of the run is left, or its kill rounds are spent
+ * Why a guard stopped on its own: no tracked processes left, kill rounds spent, or surviving group members of
+ * uncertain ownership
  *
  * @category models
  */
-export const GuardEnd = LiteralKit(["RunEnded", "KillsSent"]).pipe(
+export const GuardEnd = LiteralKit(["RunEnded", "KillsSent", "UnverifiedGroup"]).pipe(
   $I.annotate("GuardEnd", {
-    description: "Why a guard stopped on its own: no process of the run is left, or its kill rounds are spent"
+    description: "Why a guard stopped on its own: no tracked processes left, kill rounds spent, or an unverified group"
   })
 )
 
@@ -140,7 +141,7 @@ export declare namespace GuardEnd {
    *
    * @category models
    */
-  export type Encoded = "RunEnded" | "KillsSent"
+  export type Encoded = "RunEnded" | "KillsSent" | "UnverifiedGroup"
 }
 
 export type SignalTarget = Data.TaggedEnum<{
@@ -176,13 +177,15 @@ export type GuardStep = Data.TaggedEnum<{
     readonly next: GuardPhase
     readonly signal: ProcessSignal
     readonly targets: ReadonlyArray<SignalTarget>
+    readonly fallback?: ReadonlyArray<SignalTarget>
   }
   readonly Exit: { readonly end: GuardEnd }
 }>
 
 /**
  * What one poll decided: wait and go on in `next`, send `signal` to each of `targets` (each proved again right before
- * its send) and go on in `next`, or stop for `end`.
+ * its send) and go on in `next`, or stop for `end`. If the initial group signal is refused, `fallback` holds the
+ * recorded individual targets to try. When no initial stop is accepted the guard watches again before entering grace.
  *
  * @category models
  */
@@ -241,8 +244,10 @@ const blindStep = (input: { readonly phase: GuardPhase; readonly now: DateTime.U
  * **Details**
  *
  * The run is the target and every process recorded so far that is not proved ended, with every process now below a
- * live one by parent (`runOf`). With no process of it left the guard stops (`RunEnded`), whatever its phase. While it
- * watches, a live or unknown owner only grows the run: the target alone ending does not stop it, since processes of
+ * live one by parent (`runOf`). If the run is empty but the table still shows a live process in the target's group,
+ * its ownership is unverified (`UnverifiedGroup`): the number may already belong to a different group. An empty
+ * run without such a process ends as `RunEnded`. While the guard watches, a live or unknown owner only grows the
+ * run: the target alone ending does not stop it, since processes of
  * the run in other groups may outlive it. An owner proved dead sends the stop signal to the target's group when a live
  * process of the run still sits in it, or else to each live process of the run, and starts the grace. A live owner
  * whose launcher is proved dead is sent SIGTERM, and the grace starts with the margin added: the owner stops its child
@@ -275,7 +280,19 @@ export const guardStepOf = (input: {
   if (O.isNone(input.reading)) return blindStep({ phase, now: input.now })
   const { stats, provedGone } = input.reading.value
   const run = runOf({ stats, recorded: A.prepend(phase.run, order.target), provedGone, self: input.self })
-  if (A.isReadonlyArrayEmpty(run)) return GuardStep.Exit({ end: "RunEnded" })
+  if (GuardPhase.$is("Watching")(phase) && input.owner === "Live" && O.contains(input.launcher, "Dead"))
+    return GuardStep.Send({
+      signal: "SIGTERM",
+      targets: [SignalTarget.Process({ identity: order.owner })],
+      next: GuardPhase.Ending({
+        run,
+        until: DateTime.addDuration(input.now, Duration.sum(order.grace, ownStopMargin))
+      })
+    })
+  if (A.isReadonlyArrayEmpty(run)) {
+    const visibleGroup = A.some(stats, (stat) => !stat.zombie && stat.group === order.target.pid)
+    return GuardStep.Exit({ end: visibleGroup ? "UnverifiedGroup" : "RunEnded" })
+  }
   const each = A.map(
     A.filter(run, (identity) => isLiveIdentity({ identity, stat: rowOf({ stats, pid: identity.pid }) })),
     (identity) => SignalTarget.Process({ identity })
@@ -289,23 +306,14 @@ export const guardStepOf = (input: {
       targets: A.appendAll(O.toArray(group), each),
       next: GuardPhase.Killing({ run, round })
     })
-  const launcherDead = O.contains(input.launcher, "Dead")
   return GuardPhase.$match(phase, {
     Watching: () => {
       if (input.owner === "Dead")
         return GuardStep.Send({
           signal: order.signal,
           targets: O.match(group, { onNone: () => each, onSome: (target) => [target] }),
+          ...(O.isSome(group) ? { fallback: each } : {}),
           next: GuardPhase.Ending({ run, until: DateTime.addDuration(input.now, order.grace) })
-        })
-      if (input.owner === "Live" && launcherDead)
-        return GuardStep.Send({
-          signal: "SIGTERM",
-          targets: [SignalTarget.Process({ identity: order.owner })],
-          next: GuardPhase.Ending({
-            run,
-            until: DateTime.addDuration(input.now, Duration.sum(order.grace, ownStopMargin))
-          })
         })
       return GuardStep.Wait({ next: GuardPhase.Watching({ run }) })
     },

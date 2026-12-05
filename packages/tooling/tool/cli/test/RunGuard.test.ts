@@ -251,6 +251,20 @@ describe("the run", () => {
       "Wait, Watching 200"
     )
   })
+
+  it("rejects a mixed-age parent edge while preserving younger children and previously recorded orphans", () => {
+    const stats = A.map(
+      [turbo, { ...task, start: 5500 }, worker, { ...worker, pid: 302, start: 5600 }, { ...worker, pid: 303, ppid: 1 }],
+      statOf
+    )
+    const run = runOf({
+      stats,
+      recorded: [turboId, id({ pid: 303, start: 5300 })],
+      provedGone: HashSet.empty(),
+      self: 900
+    })
+    deepStrictEqual(pidsOf(run), "200,303,300,302")
+  })
 })
 
 describe("a group", () => {
@@ -387,6 +401,22 @@ describe("a poll", () => {
       ["Exit RunEnded", "Exit RunEnded", "Exit RunEnded"]
     )
   })
+
+  it("reports uncertainty when an unrecorded orphan is visible in the old group", () => {
+    const orphan = { ...worker, ppid: 1, group: 200 }
+    const phases = [
+      GuardPhase.Watching({ run: [turboId] }),
+      GuardPhase.Ending({ run: [turboId], until: DateTime.makeUnsafe(24000) }),
+      GuardPhase.Killing({ run: [turboId], round: 1 })
+    ]
+    const observed = hostWith({ gone: [100, 200, 300], changed: [orphan] })
+    for (const phase of phases) {
+      strictEqual(
+        stepOf({ phase, owner: "Dead", processes: O.some(observed), provedGone: [200] }),
+        "Exit UnverifiedGroup"
+      )
+    }
+  })
 })
 
 describe("a launcher", () => {
@@ -438,6 +468,19 @@ describe("a poll with a launcher", () => {
     strictEqual(
       stepOf({ phase: watching, owner: "Live", launcher: "Dead", processes: launched }),
       "Send SIGTERM to 100, Ending 200,300,301 until 29000"
+    )
+  })
+
+  it("stops the owner from starting another step when the launcher and last recorded child have just exited", () => {
+    strictEqual(
+      stepOf({
+        phase: watching,
+        owner: "Live",
+        launcher: "Dead",
+        processes: O.some(hostWith({ gone: [200, 300, 301] })),
+        provedGone: [200, 300, 301]
+      }),
+      "Send SIGTERM to 100, Ending  until 29000"
     )
   })
 
@@ -633,7 +676,7 @@ describe("a guard whose owner is killed outright", () => {
   )
 
   it.effect(
-    "reads each process again right before its signal, and spares one that changed since the poll's listing",
+    "stops recorded descendants when the group witness changes after the listing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ProcUnreadable, Scope.Scope> {
       // The poll's listing still shows turbo; a read of pid 200 a moment later finds another process there.
       const processes = yield* Ref.make(hostWith({ gone: [100], changed: [{ ...turbo, ppid: 1 }] }))
@@ -646,12 +689,14 @@ describe("a guard whose owner is killed outright", () => {
       )
       yield* TestClock.adjust("2 seconds")
       const stopped = yield* Ref.get(sent)
-      deepStrictEqual(stopped, [])
+      deepStrictEqual(stopped, ["SIGINT 300", "SIGINT 301"])
       yield* TestClock.adjust("20 seconds")
       const end = yield* Fiber.join(running)
       strictEqual(end, "KillsSent")
       const killed = yield* Ref.get(sent)
       deepStrictEqual(killed, [
+        "SIGINT 300",
+        "SIGINT 301",
         "SIGKILL 300",
         "SIGKILL 301",
         "SIGKILL 300",
@@ -659,6 +704,29 @@ describe("a guard whose owner is killed outright", () => {
         "SIGKILL 300",
         "SIGKILL 301"
       ])
+    })
+  )
+
+  it.effect(
+    "polls again before starting grace when nobody accepted the initial signal",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const present = hostWith({ gone: [100, 300, 301], changed: [{ ...turbo, ppid: 1 }] })
+      const processes = yield* Ref.make(present)
+      const direct = yield* Ref.make(hostWith({ gone: [100, 200, 300, 301] }))
+      const sent = yield* Ref.make<ReadonlyArray<string>>([])
+      const guarded = yield* guardContext({ processes, sent, direct })
+      const running = yield* keepGuard(order).pipe(
+        Effect.provideContext(guarded),
+        Effect.forkChild({ startImmediately: true })
+      )
+      yield* TestClock.adjust("2 seconds")
+      deepStrictEqual(yield* Ref.get(sent), [])
+      yield* Ref.set(direct, present)
+      yield* TestClock.adjust("2 seconds")
+      deepStrictEqual(yield* Ref.get(sent), ["SIGINT group 200"])
+      yield* TestClock.adjust("18 seconds")
+      deepStrictEqual(yield* Ref.get(sent), ["SIGINT group 200"])
+      yield* Fiber.interrupt(running)
     })
   )
 
@@ -814,6 +882,7 @@ const ownerSide = Effect.fnUntraced(function* (input: {
   readonly target: O.Option<FixtureProcess>
   readonly self?: number
   readonly parent?: FixtureProcess
+  readonly guardError?: string
 }): Effect.fn.Return<
   {
     readonly commands: Ref.Ref<ReadonlyArray<ChildProcess.StandardCommand>>
@@ -840,7 +909,7 @@ const ownerSide = Effect.fnUntraced(function* (input: {
       Layer.provide(
         Layer.mergeAll(
           tableOver({ processes, self: input.self ?? 100 }),
-          guardSpawner({ commands, events, exit }),
+          guardSpawner({ commands, events, exit, stderr: input.guardError ?? "" }),
           Path.layer
         )
       )
@@ -858,7 +927,7 @@ const ownerSide = Effect.fnUntraced(function* (input: {
 
 describe("the owner's side of a guard", () => {
   it.effect(
-    "starts the guard as its own process, with no stdio and none of the hook's variables, and unrefs it at once",
+    "starts the guard in its own group with no terminal streams or hook variables, then unrefs it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { commands, events, watched } = yield* ownerSide({ target: O.some(turbo) })
       yield* settled(Effect.map(Ref.get(events), (now) => A.length(now) >= 2))
@@ -874,7 +943,7 @@ describe("the owner's side of a guard", () => {
       deepStrictEqual(A.drop(words, 2), guardWordsOf(order))
       deepStrictEqual(
         [command.options.stdin, command.options.stdout, command.options.stderr, command.options.extendEnv],
-        ["ignore", "ignore", "ignore", false]
+        ["ignore", "ignore", "pipe", false]
       )
       deepStrictEqual(A.sort(R.keys(command.options.env ?? {}), Order.String), ["HOME", "PATH"])
       strictEqual(command.options.detached, true)
@@ -899,10 +968,14 @@ describe("the owner's side of a guard", () => {
       const parents: ReadonlyArray<FixtureProcess> = [
         { pid: 60, name: "lefthook", ppid: 50, start: 4900, cmdline: ["lefthook", "run", "pre-push"] },
         { pid: 60, name: "bun", ppid: 50, start: 4900, cmdline: ["bun", "x", "fallow"] },
+        { ...launcher, start: 5100 },
         { ...launcher, state: "Z" }
       ]
       const others = yield* Effect.forEach(parents, wordsOf, { concurrency: 1 })
-      deepStrictEqual(others, [guardWordsOf(order), guardWordsOf(order), guardWordsOf(order)])
+      deepStrictEqual(
+        others,
+        A.map(parents, () => guardWordsOf(order))
+      )
     })
   )
 
@@ -945,6 +1018,20 @@ describe("the owner's side of a guard", () => {
   )
 
   it.effect(
+    "relays the guard's uncertain group ownership to the live CLI",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const guardError =
+        "Process group 200 has live members of uncertain ownership. Check the processes before cleanup."
+      const { events, exit, watched } = yield* ownerSide({ target: O.some(turbo), guardError })
+      yield* settled(Effect.map(Ref.get(events), (now) => A.length(now) >= 2))
+      yield* Deferred.succeed(exit, 1)
+      yield* settled(Effect.map(TestConsole.errorLines, A.isReadonlyArrayNonEmpty))
+      deepStrictEqual(yield* TestConsole.errorLines, [`the guard of turbo: ${guardError}`])
+      yield* Scope.close(watched, Exit.void)
+    })
+  )
+
+  it.effect(
     "starts no guard over a process that is not this process's own running child",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const stranger = yield* ownerSide({ target: O.some({ ...turbo, ppid: 50 }) })
@@ -954,6 +1041,18 @@ describe("the owner's side of a guard", () => {
       deepStrictEqual([A.length(strangerSpawned), A.length(goneSpawned)], [0, 0])
       yield* Scope.close(stranger.watched, Exit.void)
       yield* Scope.close(gone.watched, Exit.void)
+    })
+  )
+
+  it.effect(
+    "refuses to guard a child that does not lead its group",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { commands, watched } = yield* ownerSide({ target: O.some({ ...turbo, group: 100 }) })
+      deepStrictEqual(yield* Ref.get(commands), [])
+      deepStrictEqual(yield* TestConsole.errorLines, [
+        "the guard of turbo could not start: the child does not lead its group: a kill -9 of this run now leaves it running"
+      ])
+      yield* Scope.close(watched, Exit.void)
     })
   )
 

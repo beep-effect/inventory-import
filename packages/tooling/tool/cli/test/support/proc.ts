@@ -342,6 +342,7 @@ export const guardSpawner = (input: {
   readonly events: Ref.Ref<ReadonlyArray<string>>
   readonly exit: Deferred.Deferred<number>
   readonly released?: string
+  readonly stderr?: string
 }): Layer.Layer<ChildProcessSpawner.ChildProcessSpawner> =>
   Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(
     ChildProcessSpawner.make(
@@ -363,7 +364,7 @@ export const guardSpawner = (input: {
           kill: (options) => Ref.update(input.events, A.append(`kill ${options?.killSignal ?? "SIGTERM"}`)),
           stdin: Sink.drain,
           stdout: Stream.empty,
-          stderr: Stream.empty,
+          stderr: Stream.make(input.stderr ?? "").pipe(Stream.encodeText),
           all: Stream.empty,
           getInputFd: () => Sink.drain,
           getOutputFd: () => Stream.empty,
