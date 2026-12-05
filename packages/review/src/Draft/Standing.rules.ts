@@ -90,11 +90,6 @@ const viewUntouched: {
   )
 )
 
-/** What a row with no decision has accepted, undone and typed: nothing, the same two objects for every such row. */
-const noColumns: ReadonlyArray<string> = []
-const noEdits: Readonly<Record<string, string>> = {}
-const noChanges = { accepted: noColumns, reverted: noColumns, edits: noEdits }
-
 const Standing = LiteralKit(["Gone", "Kept", "Decided", "Undecided"]).pipe(
   $I.annotate("Standing", { description: "Whether a rival still contends for the same key" })
 )
@@ -143,8 +138,10 @@ const rowChanges = (input: {
   readonly decision: O.Option<ReviewDecision>
   readonly rejects: boolean
 }) => {
-  const { row, original, rejects } = input
-  const { accepted, reverted, edits } = O.getOrElse(input.decision, () => noChanges)
+  const { row, original, decision, rejects } = input
+  const accepted = (fix: Fix) => O.exists(decision, (choice) => A.contains(choice.accepted, fix.column))
+  const reverted = (fix: Fix) => O.exists(decision, (choice) => A.contains(choice.reverted, fix.column))
+  const edited = (column: string) => O.exists(decision, (choice) => R.has(choice.edits, column))
   // A file column named `__proto__` is an ordinary key in these maps.
   const marked = MutableHashMap.empty<string, CellMark>()
   const writes = MutableHashMap.empty<string, string>()
@@ -158,12 +155,10 @@ const rowChanges = (input: {
     MutableHashMap.set(writes, fix.column, fix.to)
   }
   const settled = (problem: Problem): Problem =>
-    rejects && O.exists(Problem.fixOf(problem), (fix) => A.contains(reverted, fix.column))
-      ? Problem.withoutFix(problem)
-      : problem
+    rejects && O.exists(Problem.fixOf(problem), reverted) ? Problem.withoutFix(problem) : problem
   const open = A.map(O.toArray(ReviewRow.problemOf(row)), settled)
   for (const fix of row.applied) {
-    if (A.contains(reverted, fix.column)) {
+    if (reverted(fix)) {
       open.push(
         Problem.make({
           kind: fix.kind,
@@ -173,12 +168,12 @@ const rowChanges = (input: {
           reason: fix.reason
         })
       )
-    } else apply({ fix, accepted: A.contains(accepted, fix.column) })
+    } else apply({ fix, accepted: accepted(fix) })
   }
   const pending: Array<Problem> = []
   A.forEach(open, (candidate) => {
-    if (O.exists(Problem.columnOf(candidate), (column) => R.has(edits, column))) return
-    const fix = O.filter(Problem.fixOf(candidate), (fix) => A.contains(accepted, fix.column))
+    if (O.exists(Problem.columnOf(candidate), edited)) return
+    const fix = O.filter(Problem.fixOf(candidate), accepted)
     O.match(fix, {
       onNone: () => {
         pending.push(candidate)
@@ -186,7 +181,7 @@ const rowChanges = (input: {
       onSome: (acceptedFix) => apply({ fix: acceptedFix, accepted: true })
     })
   })
-  const typedEdits = R.toEntries(edits)
+  const typedEdits = A.flatMap(O.toArray(decision), (choice) => R.toEntries(choice.edits))
   for (const [column, value] of typedEdits) {
     MutableHashMap.set(marked, column, typedMark(originText(original, column), value))
     MutableHashMap.set(writes, column, value)
