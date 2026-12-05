@@ -4,6 +4,7 @@ import { optionalDefect } from "@beep/schema/SchemaUtils/optionalDefect";
 import { describe, expect, it } from "@effect/vitest";
 import { assertNone, assertSome } from "@effect/vitest/utils";
 import * as S from "effect/Schema";
+import * as Struct from "effect/Struct"
 
 const Failure = S.Struct({
   operation: S.String,
@@ -39,7 +40,7 @@ describe("defectDiagnostics", () => {
   });
 
   it("fills an error struct built from the paired fields", () => {
-    const failure = Failure.make({ operation: "write", ...defectDiagnostics(new Error("boom")) });
+    const failure = Failure.make(Struct.assign({ operation: "write" }, defectDiagnostics(new Error("boom"))));
     assertSome(failure.message, "boom");
 
     const bare = Failure.make({ operation: "write" });

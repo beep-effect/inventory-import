@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -63,10 +64,10 @@ const idBoundary = Effect.fnUntraced(function* <T, Encoded extends object>({
 
 describe("the usage model's ids", () => {
   it("rejects malformed organization and member IDs while decoding the actor", () => {
-    assertFalse(S.is(Actor)({ ...ana, organizationId: "" }))
-    assertFalse(S.is(Actor)({ ...ana, organizationId: "org north/1" }))
-    assertFalse(S.is(Actor)({ ...ana, memberId: "" }))
-    assertFalse(S.is(Actor)({ ...ana, memberId: "invalid member id" }))
+    assertFalse(S.is(Actor)(Struct.assign(ana, { organizationId: "" })))
+    assertFalse(S.is(Actor)(Struct.assign(ana, { organizationId: "org north/1" })))
+    assertFalse(S.is(Actor)(Struct.assign(ana, { memberId: "" })))
+    assertFalse(S.is(Actor)(Struct.assign(ana, { memberId: "invalid member id" })))
   })
 
   const boundaries = [
@@ -115,7 +116,7 @@ describe("the usage model's ids", () => {
       check: idBoundary({
         schema: Actor,
         field: "organizationId",
-        make: (id) => Actor.make({ ...ana, organizationId: OrganizationId.make(id) })
+        make: (id) => Actor.make(Struct.assign(ana, { organizationId: OrganizationId.make(id) }))
       })
     },
     {
@@ -123,7 +124,7 @@ describe("the usage model's ids", () => {
       check: idBoundary({
         schema: Actor,
         field: "memberId",
-        make: (id) => Actor.make({ ...ana, memberId: MemberId.make(id) })
+        make: (id) => Actor.make(Struct.assign(ana, { memberId: MemberId.make(id) }))
       })
     },
     {
@@ -211,7 +212,7 @@ describe("the usage data schemas", () => {
         taken: 1
       })
       yield* decoding.succeedEffect(fresh)
-      yield* decoding.succeedEffect({ ...counting, day: 0 }, counting)
+      yield* decoding.succeedEffect(Struct.assign(counting, { day: 0 }), counting)
       expect(AllowanceState.guards.Fresh(fresh)).toBe(true)
       expect(AllowanceState.guards.Fresh(counting)).toBe(false)
       expect(AllowanceState.guards.Counting(counting)).toBe(true)

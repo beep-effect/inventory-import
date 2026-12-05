@@ -17,6 +17,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -415,7 +416,9 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
   })
 
   it("renders the reload toast and located request errors in the reader's Spanish", () => {
-    const reader = wordsFor(Formatters.make(Reader.make({ ...English.formatters.reader, tag: readerTags.spanish })))
+    const reader = wordsFor(
+      Formatters.make(Reader.make(Struct.assign(English.formatters.reader, { tag: readerTags.spanish })))
+    )
     toasted.length = 0
     unloaded.pipe(Cause.fail, toastCause({ reader, lead: O.none() }))
     expect(toasted).toMatchObject([

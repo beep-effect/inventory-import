@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as Model from "effect/schema/Model"
 
 import { ActingOperator } from "./Actor.context.ts"
@@ -186,7 +187,7 @@ export const withActingOperator = Effect.fn("Activity.withActingOperator")(funct
   if (O.isSome(line.operator)) return line
   const acting = yield* Effect.serviceOption(ActingOperator)
   if (O.isNone(acting)) return line
-  return Activity.make({ ...line, operator: O.some(acting.value.name) })
+  return Activity.make(Struct.assign(line, { operator: O.some(acting.value.name) }))
 })
 
 export declare namespace Activity {

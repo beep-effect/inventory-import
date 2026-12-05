@@ -15,6 +15,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import {
@@ -487,7 +488,7 @@ describe("workbook shape", () => {
         rows: [
           XlsxRow.make({
             number: 1,
-            cells: A.map(codes, (code, column) => XlsxCell.make({ ...number(1, code), column }))
+            cells: A.map(codes, (code, column) => XlsxCell.make(Struct.assign(number(1, code), { column })))
           })
         ]
       })

@@ -133,7 +133,7 @@ describe("the session answer", () => {
       const decoded = yield* decode({ ...baseline, user: { email: emailAtLimit } })
       assertSome(
         decoded,
-        AuthSession.make({ ...session, email: Result.getOrThrow(S.decodeResult(AuthEmail)(emailAtLimit)) })
+        AuthSession.make(Struct.assign(session, { email: Result.getOrThrow(S.decodeResult(AuthEmail)(emailAtLimit)) }))
       )
     })
   )
@@ -155,7 +155,7 @@ describe("the session answer", () => {
       const userId = Str.repeat(64)("x")
       const baseline = yield* wire
       const decoded = yield* decode({ ...baseline, session: { ...baseline.session, userId } })
-      assertSome(decoded, AuthSession.make({ ...session, userId: AuthUserId.make(userId) }))
+      assertSome(decoded, AuthSession.make(Struct.assign(session, { userId: AuthUserId.make(userId) })))
     })
   )
   it.effect(
@@ -174,7 +174,9 @@ describe("the session answer", () => {
       const chosen = yield* decode({ ...baseline, session: { ...baseline.session, activeOrganizationId } })
       assertSome(
         chosen,
-        AuthSession.make({ ...session, activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId) })
+        AuthSession.make(
+          Struct.assign(session, { activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId) })
+        )
       )
     })
   )
@@ -187,10 +189,11 @@ describe("the session answer", () => {
       const signedIn = yield* authSessionOf({ ...baseline, session: { ...baseline.session, activeOrganizationId } })
       assertSome(
         signedIn,
-        AuthSession.make({
-          ...session,
-          activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId)
-        })
+        AuthSession.make(
+          Struct.assign(session, {
+            activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId)
+          })
+        )
       )
       const nobody = yield* authSessionOf(null)
       assertNone(nobody)
