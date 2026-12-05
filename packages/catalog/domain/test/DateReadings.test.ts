@@ -1,7 +1,13 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { DateReadings, dateReadings } from "@inventory/catalog-domain/Review/CellReading.rules"
+import { isDateField } from "@inventory/catalog-domain/Review/CellRules.rules"
+import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+
+import { stagedTableOf } from "./support.ts"
 
 describe("the readings of a date written another way than year-month-day", () => {
   it("reads a date with one reading by which comes first", () => {
@@ -24,5 +30,80 @@ describe("the readings of a date written another way than year-month-day", () =>
     expect(dateReadings("13/13/2026")).toEqual(DateReadings.None())
     expect(dateReadings("Feb. 30, 2026")).toEqual(DateReadings.None())
     expect(dateReadings("4 Nonesuch 2026")).toEqual(DateReadings.None())
+  })
+})
+
+const dateProposals = (lines: ReadonlyArray<{ readonly received: string; readonly discontinued?: string }>) => {
+  const reviewed = review({
+    formatters: englishReviewFormatters,
+    table: stagedTableOf({
+      fileName: "dates.csv",
+      headings: ["sku", "first_received_on", "discontinued_on"],
+      lines: A.map(lines, (line, index) => ({
+        sku: `AAA-000${index + 1}`,
+        first_received_on: line.received,
+        discontinued_on: line.discontinued ?? ""
+      }))
+    }),
+    choices: [],
+    decisions: {},
+    storedItems: [],
+    createdIds: [],
+    itemsOf: itemsOfRow,
+    suggestions: []
+  })
+  return A.map(reviewed.rows, (row) => A.filter(row.proposals, (proposal) => isDateField(proposal.field)))
+}
+
+describe("the review's proposals for date cells", () => {
+  it("uses each date column's own evidence when its rows agree on an order", () => {
+    const [first] = dateProposals([
+      { received: "03/04/2026", discontinued: "03/04/2026" },
+      { received: "13/04/2026", discontinued: "04/13/2026" },
+      { received: "14/04/2026" }
+    ])
+    expect(first).toMatchObject([
+      {
+        field: "firstReceivedOn",
+        to: "2026-04-03",
+        basis: { _tag: "DayFirst", dates: 2 },
+        reading: { _tag: "Likely" }
+      },
+      {
+        field: "discontinuedOn",
+        to: "2026-03-04",
+        basis: { _tag: "MonthFirst", dates: 1 },
+        reading: { _tag: "Likely" }
+      }
+    ])
+  })
+
+  it.each([
+    { order: "unsettled", others: [] },
+    { order: "conflicting", others: ["13/04/2026", "04/13/2026"] }
+  ])("offers both labelled choices when the column order is $order", ({ others }) => {
+    const [first] = dateProposals(A.map(["03/04/2026", ...others], (received) => ({ received })))
+    expect(first).toMatchObject([
+      {
+        field: "firstReceivedOn",
+        to: "2026-03-04",
+        basis: { _tag: "AmbiguousDate", cell: "03/04/2026", monthFirst: "2026-03-04", dayFirst: "2026-04-03" },
+        reading: {
+          _tag: "Question",
+          alternatives: ["2026-04-03"],
+          labels: [
+            { _tag: "MonthFirstLabel", date: "2026-03-04" },
+            { _tag: "DayFirstLabel", date: "2026-04-03" }
+          ]
+        }
+      }
+    ])
+  })
+
+  it("leaves a two-digit year for the person even in a day-first column, and skips empty, ISO and invalid cells", () => {
+    const dates = ["03/04/26", "", "2026-03-04", "31/02/2026", "13/04/2026"]
+    const [shortYear, empty, iso, invalid, unambiguous] = dateProposals(A.map(dates, (received) => ({ received })))
+    expect([shortYear, empty, iso, invalid]).toEqual([[], [], [], []])
+    expect(unambiguous).toMatchObject([{ to: "2026-04-13", reading: { _tag: "Form" } }])
   })
 })
