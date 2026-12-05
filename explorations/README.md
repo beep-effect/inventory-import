@@ -125,6 +125,10 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   `standing-authority`, `agent-sign-in`, `blind-secret-capture` and `consoles-as-code` on 2026-12-04.
   The first two started and three were seeded.
 
+- [change-taxonomy](change-taxonomy/README.md): names and a closed vocabulary for CI jobs, pull requests and commits,
+  so the history can be queried, fed to a knowledge base and read by a later change ontology. Opened on 2026-12-04;
+  a census of `main`, two divergent runs and four open decisions.
+
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
 
