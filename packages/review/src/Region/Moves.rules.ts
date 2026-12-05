@@ -14,9 +14,18 @@ export type Stop = Data.TaggedEnum<{
   /** The kind to unfold, its first row, and its rows to choose among once they are drawn. */
   readonly Folded: { readonly rowId: string; readonly kindId: string; readonly among: ReadonlyArray<string> }
 }>
-/** A place "Next problem" stops at: a row that needs the person, or a folded kind standing for its rows. */
+/**
+ * A place "Next problem" stops at: a row that needs the person, or a folded kind standing for its rows.
+ *
+ * @category constructors
+ */
 export const Stop = Data.taggedEnum<Stop>()
 
+/**
+ * Whether a navigation stop points to a row.
+ *
+ * @category predicates
+ */
 export const isStopRow = Stop.$is("Row")
 
 export type Wanted = Data.TaggedEnum<{
@@ -32,5 +41,9 @@ export type Wanted = Data.TaggedEnum<{
   /** A new kind was just put on screen: its first row that needs the person. */
   readonly First: {}
 }>
-/** Where focus goes once the next draw is on screen. */
+/**
+ * Where focus goes once the next draw is on screen.
+ *
+ * @category constructors
+ */
 export const Wanted = Data.taggedEnum<Wanted>()

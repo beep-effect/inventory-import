@@ -22,6 +22,8 @@ import { failureOf, readerReferenceLine, renderForReader, sayError } from "./Say
 /**
  * The button that goes with `newerVersion`: it reloads the page when pressed, and only then. Saved progress brings the
  * person back to their step.
+ *
+ * @category constants
  */
 export const reloadAction: { readonly label: string; readonly onClick: () => void } = {
   label: "Reload",
@@ -37,6 +39,8 @@ type ToastOptions = Pick<FailureOptions, "reader" | "refusal"> & {
  * Shows a failure as a toast: its title, the sentence under it, and `lead` before the sentence when the screen has
  * more to say ("Your line was not recorded."). `action` adds one button, such as "Edit again"; a chunk that did not
  * load (`ChunkNotLoaded`) gets the Reload button (`reloadAction`) when the screen gives none.
+ *
+ * @category programs
  */
 export const toastError: {
   (options: ToastOptions): (error: unknown) => void
@@ -68,6 +72,8 @@ export const toastError: {
 
 /**
  * Shows a cause as a toast, as `toastError` shows a failure, and shows nothing for an interrupt.
+ *
+ * @category programs
  */
 export const toastCause: {
   (options: ToastOptions): <E>(cause: Cause.Cause<E>) => void

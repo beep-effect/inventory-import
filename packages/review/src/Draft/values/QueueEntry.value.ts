@@ -24,9 +24,17 @@ export const QueueEntry = EntryType.pick(["Group", "Row"])
 
 export type QueueEntry = typeof QueueEntry.Type
 export declare namespace QueueEntry {
-  /** A group of identical fixes. */
+  /**
+   * A group of identical fixes.
+   *
+   * @category models
+   */
   export type Group = Extract<QueueEntry, { readonly type: "Group" }>
-  /** One row. */
+  /**
+   * One row.
+   *
+   * @category models
+   */
   export type Row = Extract<QueueEntry, { readonly type: "Row" }>
   /**
    * The encoded form accepted by the `QueueEntry` schema.

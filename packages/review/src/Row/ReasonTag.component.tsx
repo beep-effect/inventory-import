@@ -24,7 +24,11 @@ export type ReasonTagProps = {
   readonly fallback: string
 }
 
-/** The reason a row needs the person: an icon and three words at most. Never colour alone. */
+/**
+ * The reason a row needs the person: an icon and three words at most. Never colour alone.
+ *
+ * @category constructors
+ */
 export function ReasonTag(props: ReasonTagProps) {
   const blocker = O.contains(
     O.orElse(props.tone, () => O.map(props.kind, (kind) => kind.tone)),

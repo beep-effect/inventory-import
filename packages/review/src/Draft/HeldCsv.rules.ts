@@ -55,6 +55,8 @@ const heldCsvOptions: CsvWriteOptions = CsvWriteOptions.make({ bom: true, formul
  * Str.split("\r\n")(file)[1]
  * // => "12,Cost is missing,Hex bolt M6,BOLT-6"
  * ```
+ *
+ * @category converting
  */
 export const heldCsv = (input: {
   readonly views: ReadonlyArray<RowView>

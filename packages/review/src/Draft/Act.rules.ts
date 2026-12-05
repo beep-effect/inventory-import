@@ -90,6 +90,8 @@ export type Outcome = Data.TaggedEnum<{
  * What one press came to. `Unchanged`: nothing changed, nothing to announce. `Travelled`: an undo or a redo, with the
  * row to return focus to. `Acted`: a decision, with what it wrote. Made and read in memory only, so a
  * `Data.TaggedEnum` (SF-6); branch with `Outcome.$match`.
+ *
+ * @category constructors
  */
 export const Outcome = Data.taggedEnum<Outcome>()
 
@@ -100,28 +102,44 @@ export const Outcome = Data.taggedEnum<Outcome>()
  */
 export type Written = { readonly row: string; readonly patch: Patch; readonly decision: ReviewDecision }
 
-/** What a press wrote: nothing after an undo, a redo or a press that changed nothing. */
+/**
+ * What a press wrote: nothing after an undo, a redo or a press that changed nothing.
+ *
+ * @category getters
+ */
 export const writtenOf: (outcome: Outcome) => ReadonlyArray<Written> = Outcome.$match({
   Unchanged: () => A.empty(),
   Travelled: () => A.empty(),
   Acted: ({ written }) => written
 })
 
-/** What a press announces: empty when nothing changed. */
+/**
+ * What a press announces: empty when nothing changed.
+ *
+ * @category getters
+ */
 export const labelOf: (outcome: Outcome) => string = Outcome.$match({
   Unchanged: () => "",
   Travelled: ({ label }) => label,
   Acted: ({ label }) => label
 })
 
-/** The rows whose decision a press changed: none when nothing changed. */
+/**
+ * The rows whose decision a press changed: none when nothing changed.
+ *
+ * @category getters
+ */
 export const changedOf: (outcome: Outcome) => ReadonlyArray<string> = Outcome.$match({
   Unchanged: () => A.empty(),
   Travelled: ({ changed }) => changed,
   Acted: ({ changed }) => changed
 })
 
-/** The row to return focus to after an undo or a redo; none after any other press. */
+/**
+ * The row to return focus to after an undo or a redo; none after any other press.
+ *
+ * @category getters
+ */
 export const focusOf: (outcome: Outcome) => O.Option<string> = Outcome.$match({
   Unchanged: () => O.none(),
   Travelled: ({ focus }) => focus,
@@ -347,7 +365,11 @@ const keeping = (): Patch => Patch.cases.Keep.make({ kind: "Keep" })
 
 const groupById = (id: string) => (groups: ReadonlyArray<FixGroup>) => A.findFirst(groups, (group) => group.id === id)
 
-/** Applies one action. Unknown rows and rows the action does not fit are skipped, never guessed at. */
+/**
+ * Applies one action. Unknown rows and rows the action does not fit are skipped, never guessed at.
+ *
+ * @category getters
+ */
 export function act(input: ActInput): Outcome {
   const { state } = input
   return Action.match(input.action, {
@@ -547,6 +569,8 @@ export const isGroupAct: {
  * The rows a press wrote, split by the exact patch each got, in the order the press first wrote each patch. A group
  * read back through its parts equals what `act` wrote only when the split is exact: two rows share a part only when
  * the press did the very same thing to both.
+ *
+ * @category getters
  */
 export const partsOf = (written: ReadonlyArray<Pick<Written, "row" | "patch">>): ReadonlyArray<ActPart> => {
   const samePatch = S.toEquivalence(Patch)
@@ -575,6 +599,8 @@ export const partsOf = (written: ReadonlyArray<Pick<Written, "row" | "patch">>):
  * **Details**
  *
  * A row act carries the step, row, decision and label. A press that leaves the review unchanged has no act to save.
+ *
+ * @category getters
  */
 export const actsOf = (input: {
   readonly action: Action

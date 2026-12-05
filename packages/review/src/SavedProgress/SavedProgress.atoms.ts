@@ -41,6 +41,8 @@ const noProgress: Atom.Writable<O.Option<SavedProgress>, O.Option<SavedProgress>
 /**
  * The progress kept for one scope, as the atom a screen's own atoms read and write (the Review step keeps the undo
  * history there with every decision). With no scope yet nothing is read or written.
+ *
+ * @category getters
  */
 export const progressOf = (
   scope: O.Option<ProgressScope>
@@ -53,6 +55,8 @@ const registryOf = Atom.readable((get) => get.registry)
 /**
  * Reads and writes fix-group ticks in the same scoped progress as the rest of the review, each write saved at the
  * time `now` reads in the registry it is made in.
+ *
+ * @category getters
  */
 export const progressUnticked: {
   (now: NowIn): (scope: Atom.Atom<O.Option<ProgressScope>>) => Atom.Writable<UntickedRows>
@@ -74,11 +78,15 @@ export const progressUnticked: {
  * The keeping of the file chosen under one key: the save that is current (a token each `keepFile` makes, none once the
  * file is let go) and whether the browser would not keep it. Only the current save's failure sets `notKept`: a save
  * replaced by another, or by Start again, fails without a word beside the file chosen since.
+ *
+ * @category getters
  */
 export const fileKeepingOf = perKey((_key: string) => Atom.make<FileKeeping>(notKeeping))
 
 /**
  * Whether the browser would not keep the file chosen under one key (`FileNotKept`): true from the current save's
  * failure until the file is let go or another is kept. Under the empty key for no scope, where nothing is kept or said.
+ *
+ * @category getters
  */
 export const fileNotKeptOf = perKey((key: string) => Atom.map(fileKeepingOf(key), (keeping) => keeping.notKept))

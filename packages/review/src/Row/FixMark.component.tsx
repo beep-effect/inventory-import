@@ -17,7 +17,11 @@ import { useControls } from "../Region/RegionReader.hook.ts"
  */
 export type FixMarkProps = { readonly by: MarkSource }
 
-/** The mark beside a value someone other than the person proposed: who it was, as the caller said. */
+/**
+ * The mark beside a value someone other than the person proposed: who it was, as the caller said.
+ *
+ * @category constructors
+ */
 export function FixMark(props: FixMarkProps) {
   const say = useControls()
   const c = RegionControl.cases

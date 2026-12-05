@@ -153,9 +153,17 @@ export const Act = S.Union([ActShape.cases.Row, GroupAct]).pipe(
 
 export type Act = typeof Act.Type
 export declare namespace Act {
-  /** One row's whole decision after the press. */
+  /**
+   * One row's whole decision after the press.
+   *
+   * @category models
+   */
   export type Row = Extract<Act, { readonly type: "Row" }>
-  /** One act on several rows, split by the exact patch each got. */
+  /**
+   * One act on several rows, split by the exact patch each got.
+   *
+   * @category models
+   */
   export type Group = Extract<Act, { readonly type: "Group" }>
   /**
    * The encoded form accepted by the `Act` schema.
@@ -163,6 +171,11 @@ export declare namespace Act {
    * @category models
    */
   export type Encoded = Row.Encoded | Group.Encoded
+  /**
+   * The serialized Row case of Act, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Row {
     /**
      * The `Row` case of `Act` in its serialized form.
@@ -178,6 +191,11 @@ export declare namespace Act {
       readonly notice?: ReviewActionNotice.Encoded
     }
   }
+  /**
+   * The serialized Group case of Act, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Group {
     /**
      * The `Group` case of `Act` in its serialized form.

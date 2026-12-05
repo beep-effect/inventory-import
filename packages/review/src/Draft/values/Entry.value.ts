@@ -88,13 +88,29 @@ export const Entry = EntryType.mapMembers(() => Tuple.make(KindEntry, GroupEntry
 
 export type Entry = typeof Entry.Type
 export declare namespace Entry {
-  /** A heading for a problem kind. */
+  /**
+   * A heading for a problem kind.
+   *
+   * @category models
+   */
   export type Kind = Extract<Entry, { readonly type: "Kind" }>
-  /** A group of identical fixes. */
+  /**
+   * A group of identical fixes.
+   *
+   * @category models
+   */
   export type Group = Extract<Entry, { readonly type: "Group" }>
-  /** Where a kind's groups end. */
+  /**
+   * Where a kind's groups end.
+   *
+   * @category models
+   */
   export type Rest = Extract<Entry, { readonly type: "Rest" }>
-  /** One row. */
+  /**
+   * One row.
+   *
+   * @category models
+   */
   export type Row = Extract<Entry, { readonly type: "Row" }>
   /**
    * The encoded form accepted by the `Entry` schema.
@@ -102,6 +118,11 @@ export declare namespace Entry {
    * @category models
    */
   export type Encoded = Kind.Encoded | Group.Encoded | Rest.Encoded | Row.Encoded
+  /**
+   * The serialized Kind case of Entry, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Kind {
     /**
      * The `Kind` case of `Entry` in its serialized form.
@@ -116,6 +137,11 @@ export declare namespace Entry {
       readonly collapsed: boolean
     }
   }
+  /**
+   * The serialized Group case of Entry, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Group {
     /**
      * The `Group` case of `Entry` in its serialized form, with `type`, `group`, `applied`.
@@ -128,6 +154,11 @@ export declare namespace Entry {
       readonly applied: boolean
     }
   }
+  /**
+   * The serialized Rest case of Entry, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Rest {
     /**
      * The `Rest` case of `Entry` in its serialized form, with `type`, `count`.
@@ -139,6 +170,11 @@ export declare namespace Entry {
       readonly count: number
     }
   }
+  /**
+   * The serialized Row case of Entry, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Row {
     /**
      * The `Row` case of `Entry` in its serialized form, with `type`, `view`.

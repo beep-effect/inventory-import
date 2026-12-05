@@ -18,6 +18,8 @@ import type { ChangeHow } from "./values/ImportChange.value.ts"
  *
  * changeHowWords.AppliedByRule // => "applied by a rule"
  * ```
+ *
+ * @category constants
  */
 export const changeHowWords: Readonly<Record<ChangeHow, string>> = {
   AcceptedProposal: "accepted a proposal",

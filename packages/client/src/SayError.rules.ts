@@ -105,7 +105,11 @@ export const readerReferenceLine =
   (said: Said): O.Option<string> =>
     O.map(said.reference, (id) => reader.say(FailureText.cases.Reference.make({ id }), failures))
 
-/** The English reference line for callers without reader settings. */
+/**
+ * The English reference line for callers without reader settings.
+ *
+ * @category formatting
+ */
 export const referenceLine = readerReferenceLine(English.words)
 
 const troubleSentence =
@@ -217,6 +221,8 @@ const ProblemLabel = S.String.pipe(S.decode(SchemaTransformation.capitalize()))
  *
  * sayRequestIssue(["payload", "email"], { fields: {} }) // => "Email was not accepted. Check it and try again."
  * ```
+ *
+ * @category formatting
  */
 export const sayRequestIssue: {
   (options: FailureOptions): (path: ReadonlyArray<unknown>) => string
@@ -269,7 +275,11 @@ const requestProblems =
   (error: unknown): ReadonlyArray<string> =>
     A.dedupe(A.map(legacyRequestPaths(error), sayRequestIssue(options)))
 
-/** Place typed request issues on their payload fields, with request-wide problems on the form. */
+/**
+ * Place typed request issues on their payload fields, with request-wide problems on the form.
+ *
+ * @category getters
+ */
 export const formIssuesOfRequest = (
   error: unknown
 ): O.Option<ReadonlyArray<{ readonly path: ReadonlyArray<string | number>; readonly message: string }>> => {
@@ -590,6 +600,8 @@ const worded =
  * const interrupted = Cause.interrupt()
  * failureOf(interrupted) // => O.none()
  * ```
+ *
+ * @category getters
  */
 export const failureOf = <E>(cause: Cause.Cause<E>): O.Option<unknown> => {
   if (Cause.hasInterruptsOnly(cause)) return O.none()
@@ -710,10 +722,18 @@ const unreadable = (reader: WordsShape): Said =>
     reader.say(FailureText.cases.ReloadRetry.make({}), failures)
   )
 
-/** English wording for an unavailable file on the Upload screen. */
+/**
+ * English wording for an unavailable file on the Upload screen.
+ *
+ * @category formatting
+ */
 export const fileNotKept = fileNotKeptFor(English.words)
 
-/** English wording shown when the application chunk has changed. */
+/**
+ * English wording shown when the application chunk has changed.
+ *
+ * @category formatting
+ */
 export const newerVersion = newerVersionFor(English.words)
 
 /**
@@ -730,7 +750,11 @@ const Met = S.TaggedUnion({
 }).annotate({ description: "What a request met before any handler answered it." })
 type Met = typeof Met.Type
 
-/** What an HTTP status says: too many requests (429), a server's failure of its own (from 500), or any other. */
+/**
+ * What an HTTP status says: too many requests (429), a server's failure of its own (from 500), or any other.
+ *
+ * @category getters
+ */
 export const httpStatusKind = (status: number): HttpStatusKind =>
   S.is(TooManyStatus)(status)
     ? HttpStatusKind.Enum.TooMany

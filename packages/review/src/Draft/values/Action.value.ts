@@ -113,27 +113,71 @@ export const Action = ActionType.toTaggedUnion("type")({
 
 export type Action = typeof Action.Type
 export declare namespace Action {
-  /** Accept the proposed fix on these rows. */
+  /**
+   * Accept the proposed fix on these rows.
+   *
+   * @category models
+   */
   export type Accept = Extract<Action, { readonly type: "Accept" }>
-  /** Accept a group's fix on every row of it but the unticked. */
+  /**
+   * Accept a group's fix on every row of it but the unticked.
+   *
+   * @category models
+   */
   export type AcceptGroup = Extract<Action, { readonly type: "AcceptGroup" }>
-  /** The person's own value for every row of a group but the unticked. */
+  /**
+   * The person's own value for every row of a group but the unticked.
+   *
+   * @category models
+   */
   export type ChooseGroup = Extract<Action, { readonly type: "ChooseGroup" }>
-  /** Keep a row over the rows that share its key. */
+  /**
+   * Keep a row over the rows that share its key.
+   *
+   * @category models
+   */
   export type Keep = Extract<Action, { readonly type: "Keep" }>
-  /** Leave these rows out. */
+  /**
+   * Leave these rows out.
+   *
+   * @category models
+   */
   export type LeaveOut = Extract<Action, { readonly type: "LeaveOut" }>
-  /** Put a left-out row back. */
+  /**
+   * Put a left-out row back.
+   *
+   * @category models
+   */
   export type PutBack = Extract<Action, { readonly type: "PutBack" }>
-  /** A value the person typed into one cell. */
+  /**
+   * A value the person typed into one cell.
+   *
+   * @category models
+   */
   export type Edit = Extract<Action, { readonly type: "Edit" }>
-  /** Take a group's fixes out of force. */
+  /**
+   * Take a group's fixes out of force.
+   *
+   * @category models
+   */
   export type RevertGroup = Extract<Action, { readonly type: "RevertGroup" }>
-  /** Take one fix on one row out of force. */
+  /**
+   * Take one fix on one row out of force.
+   *
+   * @category models
+   */
   export type Revert = Extract<Action, { readonly type: "Revert" }>
-  /** Take the last step back. */
+  /**
+   * Take the last step back.
+   *
+   * @category models
+   */
   export type Undo = Extract<Action, { readonly type: "Undo" }>
-  /** Put the last step taken back in force again. */
+  /**
+   * Put the last step taken back in force again.
+   *
+   * @category models
+   */
   export type Redo = Extract<Action, { readonly type: "Redo" }>
   /**
    * The encoded form accepted by the `Action` schema.
@@ -152,6 +196,11 @@ export declare namespace Action {
     | Revert.Encoded
     | Undo.Encoded
     | Redo.Encoded
+  /**
+   * The serialized Accept case of Action, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Accept {
     /**
      * The `Accept` case of `Action` in its serialized form, with `type`, `rowIds`.
@@ -163,6 +212,11 @@ export declare namespace Action {
       readonly rowIds: ReadonlyArray<string>
     }
   }
+  /**
+   * The serialized AcceptGroup case of Action, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace AcceptGroup {
     /**
      * The `AcceptGroup` case of `Action` in its serialized form, with `type`, `groupId`, `except`.
@@ -175,6 +229,11 @@ export declare namespace Action {
       readonly except: ReadonlyArray<string>
     }
   }
+  /**
+   * The serialized ChooseGroup case of Action, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ChooseGroup {
     /**
      * The `ChooseGroup` case of `Action` in its serialized form.
@@ -188,6 +247,11 @@ export declare namespace Action {
       readonly except: ReadonlyArray<string>
     }
   }
+  /**
+   * The serialized Keep case of Action, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Keep {
     /**
      * The `Keep` case of `Action` in its serialized form, with `type`, `rowId`.
@@ -199,6 +263,11 @@ export declare namespace Action {
       readonly rowId: string
     }
   }
+  /**
+   * The serialized LeaveOut case of Action, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LeaveOut {
     /**
      * The `LeaveOut` case of `Action` in its serialized form, with `type`, `rowIds`.
@@ -210,6 +279,11 @@ export declare namespace Action {
       readonly rowIds: ReadonlyArray<string>
     }
   }
+  /**
+   * The serialized PutBack case of Action, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PutBack {
     /**
      * The `PutBack` case of `Action` in its serialized form, with `type`, `rowId`.
@@ -221,6 +295,11 @@ export declare namespace Action {
       readonly rowId: string
     }
   }
+  /**
+   * The serialized Edit case of Action, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Edit {
     /**
      * The `Edit` case of `Action` in its serialized form.
@@ -234,6 +313,11 @@ export declare namespace Action {
       readonly value: string
     }
   }
+  /**
+   * The serialized RevertGroup case of Action, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace RevertGroup {
     /**
      * The `RevertGroup` case of `Action` in its serialized form, with `type`, `groupId`.
@@ -245,6 +329,11 @@ export declare namespace Action {
       readonly groupId: string
     }
   }
+  /**
+   * The serialized Revert case of Action, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Revert {
     /**
      * The `Revert` case of `Action` in its serialized form.
@@ -258,6 +347,11 @@ export declare namespace Action {
       readonly how: RevertHow.Encoded
     }
   }
+  /**
+   * The serialized Undo case of Action, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Undo {
     /**
      * The `Undo` case of `Action` in its serialized form, with `type`.
@@ -268,6 +362,11 @@ export declare namespace Action {
       readonly type: "Undo"
     }
   }
+  /**
+   * The serialized Redo case of Action, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Redo {
     /**
      * The `Redo` case of `Action` in its serialized form, with `type`.

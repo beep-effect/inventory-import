@@ -43,6 +43,8 @@ const sameFix: {
 /**
  * The table's lines while one kind of problem (or the rules' own fixes) is on screen: each group of identical fixes
  * as a heading with its rows under it, then the rows that belong to no group.
+ *
+ * @category getters
  */
 export function entries(input: {
   readonly list: ReadonlyArray<RowView>
@@ -79,6 +81,8 @@ export function entries(input: {
  * "Needs you" as the table shows it: one heading per problem kind in the caller's order, then that kind's groups of
  * identical fixes (each a decision of its own, above its rows), then its other rows. A collapsed kind keeps its
  * heading and count and hides its rows.
+ *
+ * @category getters
  */
 export function sections(input: {
   readonly list: ReadonlyArray<RowView>
@@ -115,6 +119,8 @@ export function sections(input: {
 /**
  * The phone's decisions, one at a time: a group counts as one decision and its rows are not asked again, unless the
  * person chose to go through that group row by row (`split`). Then every other row that needs them, in file order.
+ *
+ * @category getters
  */
 export function queue(input: {
   readonly views: ReadonlyArray<RowView>
@@ -146,7 +152,11 @@ export function queue(input: {
   ]
 }
 
-/** The next undecided row after `afterId` in `list`, wrapping round; undefined when none is left. */
+/**
+ * The next undecided row after `afterId` in `list`, wrapping round; undefined when none is left.
+ *
+ * @category getters
+ */
 export function nextProblem(input: {
   readonly list: ReadonlyArray<RowView>
   readonly afterId: O.Option<string>
@@ -172,6 +182,8 @@ export function nextProblem(input: {
  * The work list beside the table: every problem kind that has rows waiting, or had some since the review opened
  * (`seen`), in the caller's order, each with how many are left. A kind that is finished stays, ticked, so the person
  * sees the list go down instead of lines disappearing. The `left` counts add up to `counts.needs`.
+ *
+ * @category getters
  */
 export function workList(input: {
   readonly counts: Counts
@@ -187,6 +199,8 @@ export function workList(input: {
 /**
  * The kind "Next problem" goes to once `from` has no row left: the next kind down the list with rows waiting, then
  * from the top. Undefined when nothing is left anywhere.
+ *
+ * @category getters
  */
 export function nextKind(input: {
   readonly list: ReadonlyArray<WorkItem>
@@ -208,6 +222,8 @@ export function nextKind(input: {
 /**
  * How many decisions are left: one per group of identical fixes, one per other row that needs the person. The same
  * number the phone counts its cards by, so "Decision 2 of 60" and "59 decisions left" agree.
+ *
+ * @category getters
  */
 export const decisionsLeft = dual<
   (split: Iterable<string>) => (views: ReadonlyArray<RowView>) => number,
@@ -219,6 +235,8 @@ export const decisionsLeft = dual<
  * person than when the queue opened (rows put back from "Left out", a value typed that brings up another problem):
  * the total grows with them, so nothing runs below empty. `done + left = all`, so the card's "Decision 2 of 60" and
  * the footer's "59 decisions left" agree.
+ *
+ * @category getters
  */
 export const decided = (progress: {
   readonly total: number

@@ -19,7 +19,11 @@ import { RequestId } from "@inventory/kernel/Ids"
 
 import { isTransient } from "./SayError.rules.ts"
 
-/** A write is sent again twice at most, waiting longer each time, only for a failure that may pass. */
+/**
+ * A write is sent again twice at most, waiting longer each time, only for a failure that may pass.
+ *
+ * @category constants
+ */
 export const writeRetry = {
   schedule: Schedule.exponential("400 millis").pipe(Schedule.jittered),
   times: 2,
@@ -56,6 +60,8 @@ export interface Api<Client> {
 /**
  * The helpers for one client, run on `runtime`, which must provide `tag`. The app calls it once for the whole
  * contract; a web package calls it with its own tag over the same runtime.
+ *
+ * @category constructors
  */
 export const makeApi: {
   <Client, R>(tag: Context.Key<R, Client>): (runtime: ManagedRuntime.ManagedRuntime<R, never>) => Api<Client>
@@ -76,5 +82,7 @@ export const makeApi: {
 /**
  * A key for one thing the person does: make it once per click of a write button (or per Confirm), and send the same
  * key if that request is retried. The server writes once per key, so a retry or a double submit adds nothing.
+ *
+ * @category constructors
  */
 export const newRequestId = (): RequestId => RequestId.make(SecureRandom.uuidV4Unsafe())

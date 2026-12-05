@@ -35,7 +35,11 @@ export type GroupChangeProps = {
   readonly display?: ((value: string) => string) | undefined
 }
 
-/** A group of identical fixes in one line: the file's spellings with their counts, and what they become. */
+/**
+ * A group of identical fixes in one line: the file's spellings with their counts, and what they become.
+ *
+ * @category constructors
+ */
 export function GroupChange(props: GroupChangeProps) {
   const { group, display = identity } = props
   const say = useControls()

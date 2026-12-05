@@ -140,11 +140,23 @@ export const ImportChange = ChangeHow.toTaggedUnion("how")({
 
 export type ImportChange = typeof ImportChange.Type
 export declare namespace ImportChange {
-  /** A value the person typed or chose. */
+  /**
+   * A value the person typed or chose.
+   *
+   * @category models
+   */
   export type Typed = Extract<ImportChange, { readonly how: "Typed" }>
-  /** A proposal the person accepted. */
+  /**
+   * A proposal the person accepted.
+   *
+   * @category models
+   */
   export type Accepted = Extract<ImportChange, { readonly how: "AcceptedProposal" }>
-  /** A value a rule applied by itself. */
+  /**
+   * A value a rule applied by itself.
+   *
+   * @category models
+   */
   export type Ruled = Extract<ImportChange, { readonly how: "AppliedByRule" }>
   /**
    * The encoded form accepted by the `ImportChange` schema.
@@ -164,6 +176,11 @@ export declare namespace ImportChange {
     readonly basis?: string
     readonly confidence: O.Option<Confidence.Encoded>
   }
+  /**
+   * The serialized Typed case of ImportChange, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Typed {
     /**
      * The `Typed` case of `ImportChange` in its serialized form, with `how`, `source`, `decidedBy`.
@@ -176,6 +193,11 @@ export declare namespace ImportChange {
       readonly decidedBy: "Person"
     }
   }
+  /**
+   * The serialized Accepted case of ImportChange, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Accepted {
     /**
      * The `Accepted` case of `ImportChange` in its serialized form, with `how`, `source`, `decidedBy`.
@@ -188,6 +210,11 @@ export declare namespace ImportChange {
       readonly decidedBy: "Person"
     }
   }
+  /**
+   * The serialized Ruled case of ImportChange, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ruled {
     /**
      * The `Ruled` case of `ImportChange` in its serialized form, with `how`, `source`, `decidedBy`.
@@ -202,7 +229,11 @@ export declare namespace ImportChange {
   }
 }
 
-/** The provenance of an applied mark that actually changed its column; none for any other mark. */
+/**
+ * The provenance of an applied mark that actually changed its column; none for any other mark.
+ *
+ * @category converting
+ */
 export const changeFromMark: {
   (column: string, mark: CellMark): O.Option<ImportChange>
   (mark: CellMark): (column: string) => O.Option<ImportChange>

@@ -12,7 +12,11 @@ import type * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
-/** The answer held when the new one says the same thing, Effect values included; otherwise the new one. */
+/**
+ * The answer held when the new one says the same thing, Effect values included; otherwise the new one.
+ *
+ * @category combinators
+ */
 export const keepWhenEqual: {
   <A>(answered: A): (held: O.Option<A>) => A
   <A>(held: O.Option<A>, answered: A): A
@@ -23,6 +27,8 @@ export const keepWhenEqual: {
 /**
  * The next microtask, the turn a Promise's callback waited for: after everything that is running now, before the
  * browser handles another event or paints. What waits on it never runs inside the call that started it.
+ *
+ * @category programs
  */
 export const nextMicrotask: Effect.Effect<void> = Effect.callback<void>((resume) => {
   queueMicrotask(() => resume(Effect.void))

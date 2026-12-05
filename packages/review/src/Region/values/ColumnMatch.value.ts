@@ -93,9 +93,17 @@ export const ColumnMatch = ColumnMatchState.mapMembers(() => Tuple.make(MatchedC
 
 export type ColumnMatch = typeof ColumnMatch.Type
 export declare namespace ColumnMatch {
-  /** The column was found in the file. */
+  /**
+   * The column was found in the file.
+   *
+   * @category models
+   */
   export type Matched = Extract<ColumnMatch, { readonly state: "Matched" }>
-  /** No file column was found for it. */
+  /**
+   * No file column was found for it.
+   *
+   * @category models
+   */
   export type Unmatched = Extract<ColumnMatch, { readonly state: "Unmatched" }>
   /**
    * The encoded form accepted by the `ColumnMatch` schema.
@@ -103,6 +111,11 @@ export declare namespace ColumnMatch {
    * @category models
    */
   export type Encoded = Matched.Encoded | Unmatched.Encoded
+  /**
+   * The serialized Matched case of ColumnMatch, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Matched {
     /**
      * The `Matched` case of `ColumnMatch` in its serialized form.
@@ -116,6 +129,11 @@ export declare namespace ColumnMatch {
       readonly samples: ReadonlyArray<string>
     }
   }
+  /**
+   * The serialized Unmatched case of ColumnMatch, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unmatched {
     /**
      * The `Unmatched` case of `ColumnMatch` in its serialized form, with `state`, `candidates`.

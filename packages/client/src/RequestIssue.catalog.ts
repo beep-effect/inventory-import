@@ -271,7 +271,11 @@ const text = RequestIssueText.cases
  */
 export const additionalIssues = (reader: WordsShape): string => reader.say(text.More.make({}), requestIssueText)
 
-/** English notice for callers without a reader. */
+/**
+ * English notice for callers without a reader.
+ *
+ * @category constants
+ */
 export const moreRequestIssues = additionalIssues(English.words)
 
 const labelOf = ({
@@ -381,7 +385,11 @@ export const locatedIssueFor =
     })
   }
 
-/** Render a located request issue in English for callers without a reader. */
+/**
+ * Render a located request issue in English for callers without a reader.
+ *
+ * @category formatting
+ */
 export const sayLocatedIssue: {
   (fields: Readonly<Record<string, string>>): (issue: LocatedIssue) => string
   (issue: LocatedIssue, fields: Readonly<Record<string, string>>): string

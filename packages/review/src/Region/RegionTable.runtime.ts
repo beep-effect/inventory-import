@@ -162,6 +162,8 @@ export type RegionTableInput = {
 /**
  * Makes what a region has once its table exists, in the atom that holds it (`ctx`): the table is given the region's
  * rows by a subscription that lives as long as that atom.
+ *
+ * @category constructors
  */
 export const makeRegionTable: {
   (ctx: Atom.AtomContext): (input: RegionTableInput) => RegionTable

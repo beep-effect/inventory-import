@@ -44,7 +44,11 @@ export type CellValueProps = {
   readonly stated?: boolean
 }
 
-/** A value with its change, or the plain value. A `low` reading is shown as a question, not as a change. */
+/**
+ * A value with its change, or the plain value. A `low` reading is shown as a question, not as a change.
+ *
+ * @category constructors
+ */
 export function CellValue(props: CellValueProps) {
   const say = useControls()
   const c = RegionControl.cases

@@ -66,6 +66,8 @@ const ownId = Effect.fn("Tab.ownId")(function* (input: {
  * gone: the browser had discarded it) waits for that to be over first (`takingOf`). Where the browser has no locks, or
  * refuses a lock, the tab uses the kept id (or a new one). With no locks, the id is available immediately. If a lock is refused, the id is absent until the request fails: as a browser without locks, a reload of the tab is
  * then the only other tab told apart.
+ *
+ * @category constants
  */
 export const thisTab: Atom.Atom<O.Option<string>> = Atom.readable((get): O.Option<string> => {
   const first = O.match(keptId(), { onSome: identity, onNone: newId })

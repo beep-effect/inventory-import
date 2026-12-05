@@ -37,6 +37,8 @@ export type LoadState = Data.TaggedEnum<{
  * Where the caller's rows stand. `Ready`: the rows are here. `Loading`: they are on their way. `Failed`: they could
  * not be prepared, with one sentence that says so and what to try, and the press that tries again when there is one.
  * Holds a function, so a `Data.TaggedEnum` (SF-6); branch with `LoadState.$match`.
+ *
+ * @category constructors
  */
 export const LoadState = Data.taggedEnum<LoadState>()
 
@@ -72,6 +74,8 @@ export type RegionMode = Data.TaggedEnum<{
  * parent: the page's table of orders, the region for the questions on their lines); the title is an `h2`, and the
  * footer keeps Undo but shows neither the region's tally nor an import button: the page's counts decide. Holds
  * functions, so a `Data.TaggedEnum` (SF-6); branch with `RegionMode.$match`.
+ *
+ * @category constructors
  */
 export const RegionMode = Data.taggedEnum<RegionMode>()
 
@@ -95,6 +99,8 @@ export type WhyActions = Data.TaggedEnum<{
  * `Proposed`: the fix waits, and is taken on this row, on all the rows that wait on it, or by picking one of its
  * values; `onReject` turns it down, when the caller allows that. Holds functions, so a `Data.TaggedEnum` (SF-6);
  * branch with `WhyActions.$match`.
+ *
+ * @category constructors
  */
 export const WhyActions = Data.taggedEnum<WhyActions>()
 
@@ -125,7 +131,11 @@ export type RowAction = { readonly label: string; readonly onSelect: () => void 
  */
 export type SpellingTally = MutableHashMap.MutableHashMap<string, number>
 
-/** Counts one more row of `spelling` in a facet choice's tally. */
+/**
+ * Counts one more row of `spelling` in a facet choice's tally.
+ *
+ * @category programs
+ */
 export const tallySpelling =
   (tally: SpellingTally) =>
   (spelling: string): void => {
@@ -136,7 +146,11 @@ export const tallySpelling =
     )
   }
 
-/** The spelling most rows of a facet choice have, the first met winning a tie; `fallback` where none was counted. */
+/**
+ * The spelling most rows of a facet choice have, the first met winning a tie; `fallback` where none was counted.
+ *
+ * @category getters
+ */
 export const mostSpelled =
   (tally: SpellingTally) =>
   (fallback: string): string =>

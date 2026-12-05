@@ -77,6 +77,8 @@ function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRunt
  * scope yet (the actor still loading) nothing is read or written; another person or organization reads their own,
  * never the last one's. `browserRuntime` is the page's one runtime: the file is read and written on it, so a Cancel
  * anywhere interrupts it.
+ *
+ * @category programs
  */
 export const useSavedProgress = dual<
   (

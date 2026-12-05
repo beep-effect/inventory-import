@@ -46,7 +46,11 @@ const cardKey = Entry.match({
   Rest: () => ""
 })
 
-/** One queue's atoms, worked out from the region it is in. */
+/**
+ * One queue's atoms, worked out from the region it is in.
+ *
+ * @category constructors
+ */
 export const makeQueue = (region: Region): Queue => {
   const place = Atom.make(Place.make({}))
   const split = Atom.map(region.ui, (now) => now.split)

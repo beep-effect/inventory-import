@@ -32,6 +32,8 @@ const nobody: Atom.Atom<O.Option<Member>> = Atom.make(O.none<Member>())
 /**
  * Where the member is read from. The app gives it the atom of its session at the root (`provideMember`); until then,
  * and in a test that gives none, nobody is known.
+ *
+ * @category constants
  */
 export const memberSource: Atom.Atom<Atom.Atom<O.Option<Member>>> = Atom.make<Atom.Atom<O.Option<Member>>>(nobody).pipe(
   Atom.keepAlive
@@ -40,6 +42,8 @@ export const memberSource: Atom.Atom<Atom.Atom<O.Option<Member>>> = Atom.make<At
 /**
  * The signed-in member of the active organization; none while that is not known yet. While it is asked again, the
  * member the page has.
+ *
+ * @category constants
  */
 export const member: Atom.Atom<O.Option<Member>> = Atom.readable((get) => get(get(memberSource)))
 
@@ -48,6 +52,8 @@ const neverAsked: Atom.Atom<boolean> = Atom.make(false)
 /**
  * Where the page reads whether who is signed in is being asked (again). The app gives it its session's own word at the
  * root (`provideWhoIsSignedInAsked`); until then, and in a test that gives none, it is never being asked.
+ *
+ * @category constants
  */
 export const whoIsSignedInAskedSource: Atom.Atom<Atom.Atom<boolean>> = Atom.make<Atom.Atom<boolean>>(neverAsked).pipe(
   Atom.keepAlive
@@ -57,6 +63,8 @@ export const whoIsSignedInAskedSource: Atom.Atom<Atom.Atom<boolean>> = Atom.make
  * True while who is signed in is being asked (again) and is not known: until the answer comes, and after one that
  * could not be read. `member` then says who the page has, which may not be who the session's cookie is now. A write
  * made for one member waits for the answer, and goes only if that member is the one it names.
+ *
+ * @category constants
  */
 export const whoIsSignedInAsked: Atom.Atom<boolean> = Atom.readable((get) => get(get(whoIsSignedInAskedSource)))
 
@@ -64,6 +72,8 @@ export const whoIsSignedInAsked: Atom.Atom<boolean> = Atom.readable((get) => get
  * Who the API is being asked for, as the member's key (`MemberKey`: member and organization), none when nobody is
  * known: a read is kept per key (`@inventory/client/Api.runtime`), so signing in as someone else or switching
  * organization starts every read afresh. It changes only when the key does (`sameMemberKey`), as the text it was did.
+ *
+ * @category constants
  */
 export const memberKey: Atom.Atom<O.Option<MemberKey>> = Atom.map(member, keyOfMember).pipe(
   Atom.withEquality(sameMemberKey)
@@ -113,12 +123,16 @@ const followingMember: {
  * **When to use**
  *
  * Keep an “Add item” panel open for the current member and initialize it closed for the next member.
+ *
+ * @category constructors
  */
 export const ofMember = <A>(initial: () => A): Atom.Writable<A> => followingMember(initial, (held) => held)
 
 /**
  * The same, held for the page's life and not only while a screen reads it. It is let go the moment the member or the
  * organization changes, read or not (not lazy): nothing of it waits in memory for a screen to look.
+ *
+ * @category constructors
  */
 export const keptOfMember = <A>(initial: () => A): Atom.Writable<A> =>
   followingMember(initial, (held) => held.pipe(Atom.keepAlive, Atom.setLazy(false)))
@@ -127,6 +141,8 @@ export const keptOfMember = <A>(initial: () => A): Atom.Writable<A> =>
  * What must end before the person's own switch of organization is sent, while the session is still the one they are
  * leaving: each is work of that organization that can only be finished or cleaned up as its member (an upload's last
  * request, or the rows it already sent). A screen adds its work while it runs and takes it out when it ends.
+ *
+ * @category constants
  */
 export const beforeOwnSwitch: Atom.Writable<ReadonlyArray<Effect.Effect<void>>> = Atom.make<
   ReadonlyArray<Effect.Effect<void>>

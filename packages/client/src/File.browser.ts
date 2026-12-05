@@ -54,6 +54,8 @@ export declare namespace FileMoved {
  * Array.from(new Uint8Array(bytes))
  * // => [195, 169]
  * ```
+ *
+ * @category programs
  */
 export const fileBytes = (file: Blob): Effect.Effect<ArrayBuffer, FileMoved> =>
   Effect.tryPromise({ try: () => file.arrayBuffer(), catch: (cause) => FileMoved.make({ cause }) })

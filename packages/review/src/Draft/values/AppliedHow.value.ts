@@ -63,11 +63,23 @@ export const AppliedHow = AppliedHowKind.toTaggedUnion("kind")({
 
 export type AppliedHow = typeof AppliedHow.Type
 export declare namespace AppliedHow {
-  /** Typed or picked by the person. */
+  /**
+   * Typed or picked by the person.
+   *
+   * @category models
+   */
   export type Typed = Extract<AppliedHow, { readonly kind: "Typed" }>
-  /** A fix the person accepted. */
+  /**
+   * A fix the person accepted.
+   *
+   * @category models
+   */
   export type Accepted = Extract<AppliedHow, { readonly kind: "Accepted" }>
-  /** A fix a rule put in force. */
+  /**
+   * A fix a rule put in force.
+   *
+   * @category models
+   */
   export type Ruled = Extract<AppliedHow, { readonly kind: "Ruled" }>
   /**
    * The encoded form accepted by the `AppliedHow` schema.
@@ -75,6 +87,11 @@ export declare namespace AppliedHow {
    * @category models
    */
   export type Encoded = Typed.Encoded | Accepted.Encoded | Ruled.Encoded
+  /**
+   * The serialized Typed case of AppliedHow, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Typed {
     /**
      * The `Typed` case of `AppliedHow` in its serialized form.
@@ -85,6 +102,11 @@ export declare namespace AppliedHow {
       readonly kind: "Typed"
     }
   }
+  /**
+   * The serialized Accepted case of AppliedHow, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Accepted {
     /**
      * The `Accepted` case of `AppliedHow` in its serialized form, with `by`, `fix`.
@@ -97,6 +119,11 @@ export declare namespace AppliedHow {
       readonly fix: Fix.Encoded
     }
   }
+  /**
+   * The serialized Ruled case of AppliedHow, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ruled {
     /**
      * The `Ruled` case of `AppliedHow` in its serialized form, with `by`, `fix`.
@@ -111,7 +138,11 @@ export declare namespace AppliedHow {
   }
 }
 
-/** The fix a value in force came from: none for a value the person typed. */
+/**
+ * The fix a value in force came from: none for a value the person typed.
+ *
+ * @category constructors
+ */
 export const appliedFix: (how: AppliedHow) => O.Option<Fix> = AppliedHow.match({
   Typed: () => O.none(),
   Accepted: (how) => O.some(how.fix),

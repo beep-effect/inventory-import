@@ -32,7 +32,11 @@ export type ActivityPanelProps = {
   readonly returnFocus: React.RefObject<HTMLButtonElement | null>
 }
 
-/** What the run did, behind one button: steps tagged Read, Rule or Model, what it was allowed to do, and what it cost. */
+/**
+ * What the run did, behind one button: steps tagged Read, Rule or Model, what it was allowed to do, and what it cost.
+ *
+ * @category constructors
+ */
 export function ActivityPanel(props: ActivityPanelProps) {
   const say = useControls()
   const c = RegionControl.cases

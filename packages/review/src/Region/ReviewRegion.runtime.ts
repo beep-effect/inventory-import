@@ -362,7 +362,11 @@ const facetsOf: {
     })
 )
 
-/** Makes one region's atoms from what its caller gives it. */
+/**
+ * Makes one region's atoms from what its caller gives it.
+ *
+ * @category constructors
+ */
 export const makeRegion: {
   (registry: AtomRegistry.AtomRegistry): (input: RegionInput) => Region
   (input: RegionInput, registry: AtomRegistry.AtomRegistry): Region

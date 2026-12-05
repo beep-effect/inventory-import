@@ -11,7 +11,11 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-/** The registry an atom is read in: a component reads it with `useAtomValue(registryOf)` to press a write (`press`). */
+/**
+ * The registry an atom is read in: a component reads it with `useAtomValue(registryOf)` to press a write (`press`).
+ *
+ * @category constants
+ */
 export const registryOf: Atom.Atom<AtomRegistry.AtomRegistry> = Atom.readable((get) => get.registry)
 
 /**
@@ -45,6 +49,8 @@ export const registryOf: Atom.Atom<AtomRegistry.AtomRegistry> = Atom.readable((g
  * release()
  * registry.dispose()
  * ```
+ *
+ * @category combinators
  */
 export const answerOf = <A, E>(read: Atom.Atom<AsyncResult.AsyncResult<A, E>>): Atom.Atom<O.Option<A>> =>
   Atom.withEquality(

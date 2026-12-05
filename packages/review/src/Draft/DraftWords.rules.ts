@@ -164,10 +164,18 @@ export const importSummaryFor =
     )
   }
 
-/** The import summary when no reader was supplied. */
+/**
+ * The import summary when no reader was supplied.
+ *
+ * @category formatting
+ */
 export const importSummary = importSummaryFor(English.words)
 
-/** The caller's kinds by id. */
+/**
+ * The caller's kinds by id.
+ *
+ * @category getters
+ */
 export const kindsOf = (kinds: ReadonlyArray<ProblemKind>): HashMap.HashMap<string, ProblemKind> =>
   HashMap.fromIterable(A.map(kinds, (kind) => [kind.id, kind] as const))
 
@@ -175,6 +183,8 @@ export const kindsOf = (kinds: ReadonlyArray<ProblemKind>): HashMap.HashMap<stri
  * Why a row is where it is, in one sentence for the person: the caller's reason for a row with a problem (whatever
  * its kind, with a fix or none), else its fix's evidence, else the kind's `help`, else its label; the status word for
  * a row left out or already there; nothing for a ready row.
+ *
+ * @category getters
  */
 export const reasonOf = (input: {
   readonly view: RowView
@@ -235,6 +245,8 @@ export const readerReasonOf =
 /**
  * The lines of the file of rows that will not be imported: a header, then each such row with its reason and the
  * file's values. `heldCsv` (`./heldCsv.ts`) writes them out.
+ *
+ * @category formatting
  */
 export function heldLines(input: {
   readonly views: ReadonlyArray<RowView>
@@ -270,6 +282,8 @@ export function heldLines(input: {
 /**
  * A model's guess its guard rated low: never a row's one-press answer (`Fix.weakGuess`). The row asks the person to
  * type the value, and the guess is offered beside the box with its evidence.
+ *
+ * @category formatting
  */
 export const weakGuess = Fix.weakGuess
 
@@ -278,6 +292,8 @@ export const weakGuess = Fix.weakGuess
  * never applied in one press or for a group (Benjamin, 2026-11-26, as for a stored proposal with none). Its choices
  * are `to` and the alternatives. An alternative longer than a spreadsheet cell holds is never offered: picking it
  * would write a value no decision can hold (Benjamin, 2026-12-01).
+ *
+ * @category getters
  */
 export const choicesOf = (fix: {
   readonly to: string
@@ -289,7 +305,11 @@ export const choicesOf = (fix: {
     (fix) => [fix.to, ...A.filter(fix.why.alternatives, S.is(CellText))] as const
   )
 
-/** What a button that takes `value` says for it: the fix's own words for the value (`why.labels`), else the value. */
+/**
+ * What a button that takes `value` says for it: the fix's own words for the value (`why.labels`), else the value.
+ *
+ * @category formatting
+ */
 export const valueText = dual<
   (
     value: string
@@ -322,6 +342,8 @@ export const valueText = dual<
  *
  * columnFor({ column: "isActive", to: "false", why: { alternatives: [""], targets: ["isActive", "discontinuedOn"] } }, "") // => "discontinuedOn"
  * ```
+ *
+ * @category getters
  */
 export const columnFor = dual<
   (
@@ -366,6 +388,8 @@ const isPlainNumber = S.is(PlainNumber)
  *
  * shownWith({ display: (text) => text, unitFrom: O.some("uom") }, "120", totalCells([], { uom: "EA" })) // => "120 EA"
  * ```
+ *
+ * @category getters
  */
 export const shownWith = dual<
   (
@@ -393,7 +417,11 @@ export const shownWith = dual<
   })
 })
 
-/** Words in a "Why?" answer, heading excluded. The region's budget is 25. */
+/**
+ * Words in a "Why?" answer, heading excluded. The region's budget is 25.
+ *
+ * @category getters
+ */
 export const whyWordCount = (why: { readonly basis: Why["basis"]; readonly detail: Why["detail"] }): number => {
   const count = (text: string) => A.length(A.filter(Str.split(text, /\s+/), Str.isNonEmpty))
   return count(why.basis) + O.match(why.detail, { onNone: () => 0, onSome: count })
@@ -420,6 +448,8 @@ const wordsOf = (text: string): ReadonlyArray<string> => A.filter(Str.split(text
  * O.isNone(shown.detail)
  * // => true
  * ```
+ *
+ * @category formatting
  */
 export const whyShown = (why: {
   readonly basis: Why["basis"]
@@ -440,13 +470,25 @@ export const whyShown = (why: {
   })
 }
 
-/** "1 row", "5 rows". */
+/**
+ * "1 row", "5 rows".
+ *
+ * @category formatting
+ */
 export const rowsWord = (n: number): string => `${n} ${n === 1 ? "row" : "rows"}`
 
-/** A choice's words on its button: the label, its note after a comma, and "(suggested)" when the caller suggests it. */
+/**
+ * A choice's words on its button: the label, its note after a comma, and "(suggested)" when the caller suggests it.
+ *
+ * @category formatting
+ */
 export const choiceText = Choice.buttonText
 
-/** The choice the person picked on a row with `problem.choices`, while the row's value is one of them. */
+/**
+ * The choice the person picked on a row with `problem.choices`, while the row's value is one of them.
+ *
+ * @category getters
+ */
 export const pickedChoice = (view: RowView): O.Option<Choice> =>
   O.flatMap(
     O.filter(
@@ -465,6 +507,8 @@ export const pickedChoice = (view: RowView): O.Option<Choice> =>
 /**
  * A group heading's button: the change by its `label` (rows that end in different values) or by its value, for the
  * rows ticked under it or, where each row keeps its own answers (`rowAction`) and has no tick, for all of them.
+ *
+ * @category formatting
  */
 export const groupUse = (input: { readonly group: FixGroup; readonly n: number; readonly ticks: boolean }): string => {
   const { group } = input
@@ -476,7 +520,11 @@ export const groupUse = (input: { readonly group: FixGroup; readonly n: number; 
   return `${change} ${input.ticks ? `for the ${input.n} ticked` : `for all ${input.n}`}`
 }
 
-/** A column's name inside a sentence: lower case, except a name in capitals ("SKU") or one with a capital inside it. */
+/**
+ * A column's name inside a sentence: lower case, except a name in capitals ("SKU") or one with a capital inside it.
+ *
+ * @category formatting
+ */
 export const inSentence = (label: string): string =>
   label === ReviewText.capital(label) || /.[A-Z]/.test(label) ? label : ReviewText.word(label)
 
@@ -493,10 +541,16 @@ export const inSentence = (label: string): string =>
  * askFor("Item #") // => "Set item #"
  * askFor("SKU") // => "Set SKU"
  * ```
+ *
+ * @category formatting
  */
 export const askFor = (label: string): string => `Set ${inSentence(ReviewText.comparison(label))}`
 
-/** How a sentence names a row after "row". */
+/**
+ * How a sentence names a row after "row".
+ *
+ * @category getters
+ */
 export const rowName = ReviewRow.nameOf
 
 /** The most of a value a step's label shows, so the label stays within `undoLabelMax` (200) with its words. */
@@ -513,6 +567,8 @@ const labelValueMax = 120
  *
  * labelValue("40 L") // => "40 L"
  * ```
+ *
+ * @category formatting
  */
 export const labelValue = (value: string): string =>
   Str.length(value) > labelValueMax ? `${Str.takeLeft(value, labelValueMax - 1)}…` : value

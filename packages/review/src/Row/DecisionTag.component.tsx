@@ -26,6 +26,8 @@ export type DecisionTagProps = { readonly view: RowView; readonly words?: Review
 /**
  * What happened to a row that no longer needs the person. The person's own decisions carry a person and an outline;
  * what a rule did carries a wand and a grey fill; an untouched row says Ready.
+ *
+ * @category constructors
  */
 export function DecisionTag(props: DecisionTagProps) {
   const { words = defaultReviewWords } = props

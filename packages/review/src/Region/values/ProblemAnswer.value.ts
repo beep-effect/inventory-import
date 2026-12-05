@@ -77,13 +77,29 @@ export const ProblemAnswer = AnswerKind.toTaggedUnion("kind")({
 
 export type ProblemAnswer = typeof ProblemAnswer.Type
 export declare namespace ProblemAnswer {
-  /** A change to accept. */
+  /**
+   * A change to accept.
+   *
+   * @category models
+   */
   export type Proposal = Extract<ProblemAnswer, { readonly kind: "Fix" }>
-  /** A pick between equal choices. */
+  /**
+   * A pick between equal choices.
+   *
+   * @category models
+   */
   export type Pick = Extract<ProblemAnswer, { readonly kind: "Pick" }>
-  /** A value to type. */
+  /**
+   * A value to type.
+   *
+   * @category models
+   */
   export type Type = Extract<ProblemAnswer, { readonly kind: "Type" }>
-  /** Nothing on this screen. */
+  /**
+   * Nothing on this screen.
+   *
+   * @category models
+   */
   export type None = Extract<ProblemAnswer, { readonly kind: "None" }>
   /**
    * The encoded form accepted by the `ProblemAnswer` schema.
@@ -91,6 +107,11 @@ export declare namespace ProblemAnswer {
    * @category models
    */
   export type Encoded = Proposal.Encoded | Pick.Encoded | Type.Encoded | None.Encoded
+  /**
+   * The serialized Proposal case of ProblemAnswer, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Proposal {
     /**
      * The `Proposal` case of `ProblemAnswer` in its serialized form, with `fix`, `column`.
@@ -103,6 +124,11 @@ export declare namespace ProblemAnswer {
       readonly column: O.Option<ColumnKey.Encoded>
     }
   }
+  /**
+   * The serialized Pick case of ProblemAnswer, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Pick {
     /**
      * The `Pick` case of `ProblemAnswer` in its serialized form, with `column`, `choices`.
@@ -115,6 +141,11 @@ export declare namespace ProblemAnswer {
       readonly choices: ReadonlyArray<Choice.Encoded>
     }
   }
+  /**
+   * The serialized Type case of ProblemAnswer, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Type {
     /**
      * The `Type` case of `ProblemAnswer` in its serialized form, with `column`.
@@ -126,6 +157,11 @@ export declare namespace ProblemAnswer {
       readonly column: ColumnKey.Encoded
     }
   }
+  /**
+   * The serialized None case of ProblemAnswer, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace None {
     /**
      * The `None` case of `ProblemAnswer` in its serialized form.

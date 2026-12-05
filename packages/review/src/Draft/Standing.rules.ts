@@ -36,13 +36,22 @@ import { originText, totalCells } from "./values/TotalCells.value.ts"
 const leftOutRow = (decision: O.Option<ReviewDecision>): boolean =>
   O.isSome(decision) && isLeftOut(decision.value.place)
 
-/** The decision with the row left out, remembering whether it had been kept. */
+/**
+ * The decision with the row left out, remembering whether it had been kept.
+ *
+ * @category combinators
+ */
 export const leaveOut = (decision: O.Option<ReviewDecision>): ReviewDecision =>
   O.match(decision, {
     onNone: () => ReviewDecision.make({ place: leftOut(false) }),
     onSome: (decision) => ReviewDecision.make({ ...decision, place: leftOut(remembersKeep(decision.place)) })
   })
 
+/**
+ * Re-evaluates a row against its edited cells and returns any remaining problem.
+ *
+ * @category models
+ */
 export type Recheck = (input: {
   readonly row: ReviewRow
   readonly cells: Readonly<Record<string, string>>
@@ -57,7 +66,11 @@ export type Fixable = (kind: string) => boolean
 
 const allFixable: Fixable = () => true
 
-/** The kinds nothing on this screen can settle, as a test on a kind's id. */
+/**
+ * The kinds nothing on this screen can settle, as a test on a kind's id.
+ *
+ * @category predicates
+ */
 export const fixableBy = (kinds: ReadonlyArray<ProblemKind>): Fixable => {
   const not = A.map(
     A.filter(kinds, (kind) => kind.fixable === false),
@@ -141,6 +154,8 @@ const undecidedRivals: Rivals = {
  *
  * leftOutForKept("4") // => "Row 4 was kept, so this row is left out."
  * ```
+ *
+ * @category formatting
  */
 export const leftOutForKept = (kept: string): string => `Row ${kept} was kept, so this row is left out.`
 
@@ -322,7 +337,11 @@ const build: {
   }
 )
 
-/** Every row as it stands now, in file order. Rows without a decision reuse one cached answer. */
+/**
+ * Every row as it stands now, in file order. Rows without a decision reuse one cached answer.
+ *
+ * @category getters
+ */
 export function viewRows(input: {
   readonly columns: ReadonlyArray<ReviewColumn>
   readonly rows: ReadonlyArray<ReviewRow>

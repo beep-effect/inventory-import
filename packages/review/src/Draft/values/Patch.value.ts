@@ -62,17 +62,41 @@ export const Patch = PatchKind.toTaggedUnion("kind")({
 
 export type Patch = typeof Patch.Type
 export declare namespace Patch {
-  /** The proposed fix taken, and whether an undone rule fix was put back in force with it. */
+  /**
+   * The proposed fix taken, and whether an undone rule fix was put back in force with it.
+   *
+   * @category models
+   */
   export type Accept = Extract<Patch, { readonly kind: "Accept" }>
-  /** A value the person gave. */
+  /**
+   * A value the person gave.
+   *
+   * @category models
+   */
   export type Edit = Extract<Patch, { readonly kind: "Edit" }>
-  /** The row left out. */
+  /**
+   * The row left out.
+   *
+   * @category models
+   */
   export type LeaveOut = Extract<Patch, { readonly kind: "LeaveOut" }>
-  /** The row kept over its copies. */
+  /**
+   * The row kept over its copies.
+   *
+   * @category models
+   */
   export type Keep = Extract<Patch, { readonly kind: "Keep" }>
-  /** The row put back. */
+  /**
+   * The row put back.
+   *
+   * @category models
+   */
   export type PutBack = Extract<Patch, { readonly kind: "PutBack" }>
-  /** One fix taken out of force. */
+  /**
+   * One fix taken out of force.
+   *
+   * @category models
+   */
   export type Revert = Extract<Patch, { readonly kind: "Revert" }>
   /**
    * The encoded form accepted by the `Patch` schema.
@@ -86,6 +110,11 @@ export declare namespace Patch {
     | Keep.Encoded
     | PutBack.Encoded
     | Revert.Encoded
+  /**
+   * The serialized Accept case of Patch, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Accept {
     /**
      * The `Accept` case of `Patch` in its serialized form, with `column`, `lift`.
@@ -98,6 +127,11 @@ export declare namespace Patch {
       readonly lift: boolean
     }
   }
+  /**
+   * The serialized Edit case of Patch, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Edit {
     /**
      * The `Edit` case of `Patch` in its serialized form, with `column`, `value`.
@@ -110,6 +144,11 @@ export declare namespace Patch {
       readonly value: CellText.Encoded
     }
   }
+  /**
+   * The serialized LeaveOut case of Patch, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LeaveOut {
     /**
      * The `LeaveOut` case of `Patch` in its serialized form.
@@ -120,6 +159,11 @@ export declare namespace Patch {
       readonly kind: "LeaveOut"
     }
   }
+  /**
+   * The serialized Keep case of Patch, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Keep {
     /**
      * The `Keep` case of `Patch` in its serialized form.
@@ -130,6 +174,11 @@ export declare namespace Patch {
       readonly kind: "Keep"
     }
   }
+  /**
+   * The serialized PutBack case of Patch, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PutBack {
     /**
      * The `PutBack` case of `Patch` in its serialized form.
@@ -140,6 +189,11 @@ export declare namespace Patch {
       readonly kind: "PutBack"
     }
   }
+  /**
+   * The serialized Revert case of Patch, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Revert {
     /**
      * The `Revert` case of `Patch` in its serialized form, with `column`.

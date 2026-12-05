@@ -27,6 +27,8 @@ export type ReasonProps = {
 /**
  * The reason for a proposal in plain words with its one line of evidence, and who is behind it as the caller said.
  * `brief` keeps it to one line: who is behind it and the reason, without the evidence.
+ *
+ * @category constructors
  */
 export function Reason(props: ReasonProps) {
   const why = whyShown(props.fix.why)

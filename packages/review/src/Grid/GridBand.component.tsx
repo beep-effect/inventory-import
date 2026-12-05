@@ -53,7 +53,11 @@ export type GridBandDefaultProps = {
   readonly cells: TotalCells
 }
 
-/** An empty cell that takes a default when imported: the default, quieter, and said to be one ("0 EA, default"). */
+/**
+ * An empty cell that takes a default when imported: the default, quieter, and said to be one ("0 EA, default").
+ *
+ * @category constructors
+ */
 export function GridBandDefault(props: GridBandDefaultProps) {
   return (
     <span className="text-muted-foreground">
@@ -70,7 +74,11 @@ export function GridBandDefault(props: GridBandDefaultProps) {
  */
 export type GridBandDetailProps = { readonly view: RowView; readonly columns: ReadonlyArray<ReviewColumn> }
 
-/** The columns with no room in the table at this width, under their row: each label and its value, change and all. */
+/**
+ * The columns with no room in the table at this width, under their row: each label and its value, change and all.
+ *
+ * @category constructors
+ */
 export function GridBandDetail(props: GridBandDetailProps) {
   const say = useControls()
   const { view } = props
@@ -117,6 +125,8 @@ export type GridBandKindProps = {
 /**
  * The heading of the problem kind on screen: its name, how many rows, what they need, and its answers for all of them.
  * The work list beside the table picks the kind, so the heading no longer folds.
+ *
+ * @category constructors
  */
 export function GridBandKind(props: GridBandKindProps) {
   const say = useControls()
@@ -178,6 +188,8 @@ export type GridBandGroupProps = {
  * offered. Two lines lined up with the columns below: the change (the file's spellings, an arrow, the proposed value,
  * how many rows) and under it the reason in full with who proposed it. Its answers sit under the actions column: the
  * accept, then the quieter ones, behind one "More" when the column has no room for them side by side.
+ *
+ * @category constructors
  */
 export function GridBandGroup(props: GridBandGroupProps) {
   const say = useControls()

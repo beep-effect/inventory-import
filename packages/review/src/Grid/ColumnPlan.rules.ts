@@ -49,7 +49,11 @@ class ColumnPlan extends S.Opaque<ColumnPlan, { readonly brand: unique symbol }>
   }).pipe($I.annotate("ColumnPlan", { description: "Columns left in the table or moved to row detail" }))
 ) {}
 
-/** Structural equality for published table plans. */
+/**
+ * Structural equality for published table plans.
+ *
+ * @category predicates
+ */
 export const sameColumnPlan: {
   (that: ColumnPlan): (self: ColumnPlan) => boolean
   (self: ColumnPlan, that: ColumnPlan): boolean
@@ -75,6 +79,8 @@ export const sameColumnPlan: {
  * }).folded
  * // => ["note"]
  * ```
+ *
+ * @category getters
  */
 export function planColumns(input: {
   readonly columns: ReadonlyArray<SizedColumnInput>
@@ -135,6 +141,10 @@ export function planColumns(input: {
   })
 }
 
-/** A column's priority as the rule reads it: its own number, else 1 for a `core` column and 0 for the rest. */
+/**
+ * A column's priority as the rule reads it: its own number, else 1 for a `core` column and 0 for the rest.
+ *
+ * @category getters
+ */
 export const priorityOf = (column: { readonly priority: O.Option<number>; readonly core: boolean }): number =>
   O.match(column.priority, { onNone: () => (column.core ? 1 : 0), onSome: (priority) => priority })

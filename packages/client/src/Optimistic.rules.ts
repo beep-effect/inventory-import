@@ -70,7 +70,11 @@ export interface OptimisticChange<Input> {
   readonly source: Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>
 }
 
-/** One shown read and how a write changes it at once. */
+/**
+ * One shown read and how a write changes it at once.
+ *
+ * @category constructors
+ */
 export const optimisticChange: {
   <S, Input>(apply: (value: S, input: Input) => S): <E>(target: Shown<S, E>) => OptimisticChange<Input>
   <S, E, Input>(target: Shown<S, E>, apply: (value: S, input: Input) => S): OptimisticChange<Input>

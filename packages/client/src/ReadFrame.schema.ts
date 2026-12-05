@@ -89,6 +89,10 @@ export type Frame =
   | { readonly envelope: { readonly commandId: string; readonly seq: number } }
   | { readonly _tag: "CaughtUp" }
 
-/** Projects the library's event into the fields used by the prediction fold. */
+/**
+ * Projects the library's event into the fields used by the prediction fold.
+ *
+ * @category getters
+ */
 export const readFrameOf = (frame: Frame): ReadFrame =>
   "envelope" in frame ? ReadFrame.cases.Entry.make(frame.envelope) : ReadFrame.cases.CaughtUp.make({})

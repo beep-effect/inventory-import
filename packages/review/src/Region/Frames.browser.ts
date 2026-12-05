@@ -17,7 +17,11 @@ import type * as Atom from "effect/reactivity/Atom"
  */
 export type Frame = (run: () => void) => void
 
-/** The frame of one owner (the atom whose context is given): its pending frames are cancelled when it is disposed. */
+/**
+ * The frame of one owner (the atom whose context is given): its pending frames are cancelled when it is disposed.
+ *
+ * @category constructors
+ */
 export const ownedFrames = (ctx: Atom.AtomContext): Frame => {
   const pending = MutableHashSet.empty<number>()
   let live = true

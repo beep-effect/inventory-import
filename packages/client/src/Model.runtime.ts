@@ -64,10 +64,16 @@ import { Commit, Committed } from "./Receipt.schema.ts"
 /**
  * A frame of a view key's `events`, as far as the kit reads it: an entry, with the id of the command that made it and
  * its `seq` (the library's `View.Entry`), or the marker that the history has been sent (`Read.CaughtUp`).
+ *
+ * @category models
  */
 export type { Frame } from "./ReadFrame.schema.ts"
 
-/** A watched key's state as the screen reads it (`Model.atoms.ts`). */
+/**
+ * A watched key's state as the screen reads it (`Model.atoms.ts`).
+ *
+ * @category models
+ */
 export type { Watched } from "./Model.atoms.ts"
 
 /**
@@ -118,6 +124,8 @@ interface PredictionOfAny extends Data.TaggedEnum.WithGenerics<2> {
  * `<Aggregate>.predict` gives it): the events it would record, each with the envelope the server would stamp; or a
  * rejection; or that only the server can tell. Only `Accepted` changes what the screen shows; the command is sent
  * whatever it says, and the server decides.
+ *
+ * @category constructors
  */
 export const Prediction = Data.taggedEnum<PredictionOfAny>()
 
@@ -370,6 +378,8 @@ const commandRegistry = Atom.make(true).pipe(Atom.keepAlive)
  * (`SomeApi.Client`) and how a member's live reads reach the model (`LiveReads`). That layer gives the model's
  * protocol the kit's `modelHttpClient` (`@inventory/client/Http.browser`), so a 503, a 502 or a 429 from the edge fails as its
  * status, which a command sends again, and not as an unreadable answer.
+ *
+ * @category constructors
  */
 export const makeModelAtoms: {
   <Id, R>(live: LiveReads<Id, R>): <Client>(tag: Context.Key<Id, Client>) => ModelAtoms<Id, Client>

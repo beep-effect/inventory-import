@@ -59,11 +59,23 @@ export const GroupHeading = GroupHeadingKind.toTaggedUnion("kind")({
 
 export type GroupHeading = typeof GroupHeading.Type
 export declare namespace GroupHeading {
-  /** Named by its one value. */
+  /**
+   * Named by its one value.
+   *
+   * @category models
+   */
   export type Value = Extract<GroupHeading, { readonly kind: "Value" }>
-  /** Named by the caller's label. */
+  /**
+   * Named by the caller's label.
+   *
+   * @category models
+   */
   export type Labelled = Extract<GroupHeading, { readonly kind: "Labelled" }>
-  /** Named by no value. */
+  /**
+   * Named by no value.
+   *
+   * @category models
+   */
   export type Mixed = Extract<GroupHeading, { readonly kind: "Mixed" }>
   /**
    * The encoded form accepted by the `GroupHeading` schema.
@@ -71,6 +83,11 @@ export declare namespace GroupHeading {
    * @category models
    */
   export type Encoded = Value.Encoded | Labelled.Encoded | Mixed.Encoded
+  /**
+   * The serialized Value case of GroupHeading, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Value {
     /**
      * The `Value` case of `GroupHeading` in its serialized form.
@@ -81,6 +98,11 @@ export declare namespace GroupHeading {
       readonly kind: "Value"
     }
   }
+  /**
+   * The serialized Labelled case of GroupHeading, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Labelled {
     /**
      * The `Labelled` case of `GroupHeading` in its serialized form, with `label`.
@@ -92,6 +114,11 @@ export declare namespace GroupHeading {
       readonly label: string
     }
   }
+  /**
+   * The serialized Mixed case of GroupHeading, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Mixed {
     /**
      * The `Mixed` case of `GroupHeading` in its serialized form.

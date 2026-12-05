@@ -101,6 +101,11 @@ export declare namespace FailureText {
     | { readonly _tag: "SeveralProblems"; readonly count: number }
     | { readonly _tag: "Reference"; readonly id: string }
 }
+/**
+ * Messages shown for request failures and their support references, grouped by locale.
+ *
+ * @category constants
+ */
 export const failures = {
   cases: FailureText,
   en: {

@@ -266,6 +266,8 @@ const heldFileName = "not-imported.csv"
  * problem words, proposals and the re-check all come from the caller, as atoms, and the decisions are the caller's
  * atom too: the region reads it and writes nothing there. Every press is handed on, as the decisions after it
  * (`keepState`) and as one act with its step and its rows (`keepAct`), and whoever keeps the decisions takes it from there.
+ *
+ * @category constructors
  */
 export function ReviewRegion(props: ReviewRegionProps) {
   const {

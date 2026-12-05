@@ -73,7 +73,11 @@ export const FixGroup = FixGroupData.pipe(
 
 export type FixGroup = typeof FixGroup.Type
 
-/** The value a group's heading names: its label, or the value its rows become; none when each row ends in its own. */
+/**
+ * The value a group's heading names: its label, or the value its rows become; none when each row ends in its own.
+ *
+ * @category getters
+ */
 export const headingValue = (group: Pick<FixGroup, "heading" | "to">): O.Option<string> =>
   GroupHeading.match(group.heading, {
     Value: () => O.some(group.to),

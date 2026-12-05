@@ -49,12 +49,16 @@ import { isTransient } from "./SayError.rules.ts"
  * How long an answer nobody is looking at is kept. A screen opened again within it shows that answer at once, marked
  * waiting, and asks again behind it (Benjamin: "Old rows at once, refreshed behind"); after it, the screen starts from
  * its skeleton. Five minutes. A sign-out lets every one go at once (`forgetReads`).
+ *
+ * @category constants
  */
 export const keepUnwatched = Duration.minutes(5)
 
 /**
  * The app's one runtime, for the screens of every web package. Its layer is the app's to give (`provideApi`); until it
  * does, every API atom fails with a defect naming the omission, which no screen should ever show.
+ *
+ * @category constants
  */
 export const apiRuntime: Atom.AtomRuntime<unknown> = Effect.die(
   Invariant.make({ message: "The app did not provide the API's layer to the atom registry (provideApi)." })
@@ -64,6 +68,8 @@ export const apiRuntime: Atom.AtomRuntime<unknown> = Effect.die(
  * The initial value that gives the runtime its layer, for `RegistryProvider`'s `initialValues` (or a test's registry).
  * The app passes the layer that provides the client tag of every web package it mounts; that is its promise, as with
  * the tag each package declares, and it is not checked here.
+ *
+ * @category getters
  */
 export const provideApi = <R>(layer: Layer.Layer<R>): readonly [Atom.Atom<unknown>, unknown] =>
   // The runtime holds the layer as one that provides anything: what it provides is the app's promise (above).
@@ -76,7 +82,11 @@ export const provideApi = <R>(layer: Layer.Layer<R>): readonly [Atom.Atom<unknow
  */
 const reactivity: Reactivity.Reactivity = pageRuntime().runSync(Reactivity.make)
 
-/** Says that what `keys` name has changed: every read registered under one of them asks again. */
+/**
+ * Says that what `keys` name has changed: every read registered under one of them asks again.
+ *
+ * @category programs
+ */
 export const invalidate = (keys: Reactivity.KeysInput): void => reactivity.invalidateUnsafe(keys)
 
 /** A read that asks again whenever one of `keys` is invalidated (Effect's `withReactivity`, on the tab's instance). */
@@ -136,6 +146,8 @@ const servicesIn = (registry: AtomRegistry.AtomRegistry): Context.Context<never>
  * The time now on the clock of the API's runtime in `registry`: the clock a read stamps its request with. A time taken
  * outside an atom that is compared with a request's (when the server answered a write, `askAgain`'s `since`) is taken
  * here, so the two are read from the same clock.
+ *
+ * @category getters
  */
 export const apiNow = (registry: AtomRegistry.AtomRegistry): DateTime.Utc =>
   pageRuntime().runSync(DateTime.now.pipe(Effect.provideContext(servicesIn(registry))))
@@ -144,6 +156,8 @@ export const apiNow = (registry: AtomRegistry.AtomRegistry): DateTime.Utc =>
  * After everything that is running now: a write to an atom is never made from inside another atom's read. One turn of
  * the scheduler, on the API's runtime; it reads no clock (a sleep of zero on the wall clock is that same turn, and on a
  * test's clock no turn at all).
+ *
+ * @category programs
  */
 export const later: {
   (act: () => void): (registry: AtomRegistry.AtomRegistry) => void
@@ -160,6 +174,8 @@ export const later: {
  * is atom-react's `useAtomSet(write, { mode: "promiseExit" })` with the Promise left out: the same set, then the same
  * wait (`AtomRegistry.getResult`, waiting suspended), whose subscription keeps the write alive until it has answered,
  * so the request outlives the screen. Two quick presses of one write may both read the same run's answer, as they did.
+ *
+ * @category programs
  */
 export const press = <Arg, A, E>(pressed: {
   readonly registry: AtomRegistry.AtomRegistry
@@ -182,6 +198,8 @@ const keptPastThePage = { keepalive: true } as const
  * aborted by the browser, and a server that loses the request writes nothing: the person pressed and nothing happened,
  * with no word. Sent with `keepalive`, the browser finishes the request after the page has gone. Such a request may
  * carry 64 KiB at most, so this is for a press, never an upload.
+ *
+ * @category combinators
  */
 export const outlivesThePage = <A, E, R>(
   write: Effect.Effect<A, E, R>
@@ -300,13 +318,19 @@ const heldByQueries: Array<{
  * "Keyed reads, and drop them on sign-out"), and whoever signs in next starts from the skeleton. A switch of
  * organization does not call this: the person's queries for the organization they left are kept for `keepUnwatched`
  * (a live read is not: it is closed the moment the page's member changes, `makeHolds`).
+ *
+ * @category programs
  */
 export const forgetReads = (): void => {
   invalidate(everyRead)
   for (const query of heldByQueries) query.forget()
 }
 
-/** The members some read is held for, across every query: for the tests that hold `forgetReads` to its word. */
+/**
+ * The members some read is held for, across every query: for the tests that hold `forgetReads` to its word.
+ *
+ * @category getters
+ */
 export const heldReadMembers = (): ReadonlyArray<O.Option<MemberKey>> =>
   A.flatMap(heldByQueries, (query) => query.members())
 
@@ -341,6 +365,8 @@ export interface Holds {
  * address", "One minute at most"). `leave` is called too when the time runs out. `forgetReads` lets every one go at
  * once and calls `forget`, which lets go of what the read made for each member. `members` names the members it holds
  * a read for, for `heldReadMembers`.
+ *
+ * @category constructors
  */
 export const makeHolds = (read: {
   readonly forget: () => void
@@ -480,6 +506,8 @@ export interface ApiAtoms<Id, Client> {
 /**
  * The query and write atoms for one client tag, run on `apiRuntime`. A web package calls it once, at module level,
  * with the tag the app's layer provides.
+ *
+ * @category constructors
  */
 export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms<Id, Client> => {
   const client = Effect.service(tag)

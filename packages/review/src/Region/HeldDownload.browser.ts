@@ -87,7 +87,11 @@ export type HeldWriterLoad = Extract<
   { readonly try: unknown }
 >["try"]
 
-/** Fetches the writer's chunk: the writer, or `HeldWriterNotLoaded` where the browser could not fetch or run it. */
+/**
+ * Fetches the writer's chunk: the writer, or `HeldWriterNotLoaded` where the browser could not fetch or run it.
+ *
+ * @category programs
+ */
 export const loadHeldWriter = (load: HeldWriterLoad): Effect.Effect<HeldWriter, HeldWriterNotLoaded> =>
   Effect.tryPromise({ try: load, catch: (cause) => HeldWriterNotLoaded.make({ cause }) })
 

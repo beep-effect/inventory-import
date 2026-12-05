@@ -213,6 +213,8 @@ const canLeadLine = (line: Line): line is Extract<Line, { readonly type: "Group"
 /**
  * Makes one grid's atoms and its virtual list, in the atom that holds the grid (`ctx`): the list is given the number
  * of lines by a subscription that lives as long as that atom.
+ *
+ * @category constructors
  */
 export const makeGrid: {
   (ctx: Atom.AtomContext): (input: { readonly region: Region; readonly table: RegionTable }) => Grid

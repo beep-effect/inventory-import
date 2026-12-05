@@ -130,7 +130,11 @@ export const RowView = RowStatus.toTaggedUnion("status")({
 }).pipe($I.annotate("RowView", { description: "A row as it stands after the person's decisions" }))
 
 export type RowView = typeof RowView.Type
-/** The proposed mark for the column the caller is showing, if it has one. */
+/**
+ * The proposed mark for the column the caller is showing, if it has one.
+ *
+ * @category getters
+ */
 export const proposedMark: {
   (column: O.Option<ColumnKey>): (view: RowView) => O.Option<CellMark.Proposed>
   (view: RowView, column: O.Option<ColumnKey>): O.Option<CellMark.Proposed>
@@ -141,7 +145,11 @@ export const proposedMark: {
   )
 )
 
-/** The current first-column value when it can name the row. */
+/**
+ * The current first-column value when it can name the row.
+ *
+ * @category getters
+ */
 export const firstCellName: {
   (first: O.Option<ReviewColumn>): (view: RowView) => O.Option<string>
   (view: RowView, first: O.Option<ReviewColumn>): O.Option<string>
@@ -153,15 +161,35 @@ export const firstCellName: {
 )
 
 export declare namespace RowView {
-  /** The person can settle its problem here. */
+  /**
+   * The person can settle its problem here.
+   *
+   * @category models
+   */
   export type Needs = Extract<RowView, { readonly status: "Needs" }>
-  /** Nothing here can settle its problem. */
+  /**
+   * Nothing here can settle its problem.
+   *
+   * @category models
+   */
   export type Cannot = Extract<RowView, { readonly status: "Cannot" }>
-  /** It will be imported. */
+  /**
+   * It will be imported.
+   *
+   * @category models
+   */
   export type Ready = Extract<RowView, { readonly status: "Ready" }>
-  /** Left out. */
+  /**
+   * Left out.
+   *
+   * @category models
+   */
   export type Out = Extract<RowView, { readonly status: "Out" }>
-  /** Already stored. */
+  /**
+   * Already stored.
+   *
+   * @category models
+   */
   export type Stored = Extract<RowView, { readonly status: "Stored" }>
   /**
    * The encoded form accepted by the `RowView` schema.
@@ -176,6 +204,11 @@ export declare namespace RowView {
     readonly written: { readonly [column: string]: string }
     readonly marks: { readonly [column: string]: CellMark.Encoded }
   }
+  /**
+   * The serialized Needs case of RowView, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Needs {
     /**
      * The `Needs` case of `RowView` in its serialized form, with `status`, `problem`, `blocked`.
@@ -188,6 +221,11 @@ export declare namespace RowView {
       readonly blocked: boolean
     }
   }
+  /**
+   * The serialized Cannot case of RowView, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Cannot {
     /**
      * The `Cannot` case of `RowView` in its serialized form, with `status`, `problem`.
@@ -199,6 +237,11 @@ export declare namespace RowView {
       readonly problem: Problem.Encoded
     }
   }
+  /**
+   * The serialized Ready case of RowView, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ready {
     /**
      * The `Ready` case of `RowView` in its serialized form, with `status`, `decided`.
@@ -210,6 +253,11 @@ export declare namespace RowView {
       readonly decided: O.Option<Decided.Encoded>
     }
   }
+  /**
+   * The serialized Out case of RowView, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Out {
     /**
      * The `Out` case of `RowView` in its serialized form.
@@ -224,6 +272,11 @@ export declare namespace RowView {
       readonly rival: O.Option<Problem.Encoded>
     }
   }
+  /**
+   * The serialized Stored case of RowView, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stored {
     /**
      * The `Stored` case of `RowView` in its serialized form, with `status`.
@@ -236,7 +289,11 @@ export declare namespace RowView {
   }
 }
 
-/** The problem still open on a row, or, on a row left out, the one it had. None on a ready or stored row. */
+/**
+ * The problem still open on a row, or, on a row left out, the one it had. None on a ready or stored row.
+ *
+ * @category getters
+ */
 export const openProblem: (view: RowView) => O.Option<Problem> = RowView.match({
   Needs: (view) => O.some(view.problem),
   Cannot: (view) => O.some(view.problem),
@@ -245,19 +302,35 @@ export const openProblem: (view: RowView) => O.Option<Problem> = RowView.match({
   Stored: () => O.none()
 })
 
-/** Why a ready row is ready, when something happened to it; none on any other row. */
+/**
+ * Why a ready row is ready, when something happened to it; none on any other row.
+ *
+ * @category getters
+ */
 export const decidedOf = (view: RowView): O.Option<Decided> =>
   RowView.matchOrElse(view, { Ready: (view) => view.decided }, () => O.none())
 
-/** Why a row is left out when nobody left it out themselves (a kept row); none on any other row. */
+/**
+ * Why a row is left out when nobody left it out themselves (a kept row); none on any other row.
+ *
+ * @category getters
+ */
 export const leftOutReasonOf = (view: RowView): O.Option<string> =>
   RowView.matchOrElse(view, { Out: (view) => view.leftOut }, () => O.none())
 
-/** What a row left out for a kept row still offers; none on any other row. */
+/**
+ * What a row left out for a kept row still offers; none on any other row.
+ *
+ * @category getters
+ */
 export const rivalOf = (view: RowView): O.Option<Problem> =>
   RowView.matchOrElse(view, { Out: (view) => view.rival }, () => O.none())
 
-/** True when the row is counted under `words.cannot`: nothing here can settle it, or it is blocked. */
+/**
+ * True when the row is counted under `words.cannot`: nothing here can settle it, or it is blocked.
+ *
+ * @category predicates
+ */
 export const countedCannot: (view: RowView) => boolean = RowView.match({
   Needs: (view) => view.blocked,
   Cannot: () => true,

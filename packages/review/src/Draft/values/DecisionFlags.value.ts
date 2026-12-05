@@ -116,7 +116,11 @@ export declare namespace DecisionFlags {
 const placeFromFlags = (flags: Pick<DecisionFlags, "out" | "kept">): RowPlace =>
   flags.out === true ? leftOut(flags.kept === true) : flags.kept === true ? kept : open
 
-/** The flags of a decision, every part of it, before the empty ones are left out. */
+/**
+ * The flags of a decision, every part of it, before the empty ones are left out.
+ *
+ * @category converting
+ */
 export const flagsFromDecision = ({ place, accepted, reverted, edits }: ReviewDecision.Encoded): FlagsParts => ({
   out: RowPlace.guards.LeftOut(place),
   // Kept now, or left out after a keep: putting it back keeps it.
@@ -126,7 +130,11 @@ export const flagsFromDecision = ({ place, accepted, reverted, edits }: ReviewDe
   edits
 })
 
-/** The decision stored flags say, as it is encoded. */
+/**
+ * The decision stored flags say, as it is encoded.
+ *
+ * @category converting
+ */
 export const decisionFromFlags = ({ out, kept, accepted, reverted, edits }: DecisionFlags): ReviewDecision.Encoded => ({
   place: placeFromFlags({ out, kept }),
   accepted,
@@ -134,9 +142,17 @@ export const decisionFromFlags = ({ out, kept, accepted, reverted, edits }: Deci
   edits
 })
 
-/** The flags of a decision: the stored form, every empty part left out. */
+/**
+ * The flags of a decision: the stored form, every empty part left out.
+ *
+ * @category converting
+ */
 export const toFlags = (decision: ReviewDecision.Encoded): DecisionFlags.Encoded =>
   DecisionFlags.omitEmpty(flagsFromDecision(decision))
 
-/** The decision stored flags say. */
+/**
+ * The decision stored flags say.
+ *
+ * @category converting
+ */
 export const fromFlags = (flags: DecisionFlags): ReviewDecision => ReviewDecision.make(decisionFromFlags(flags))

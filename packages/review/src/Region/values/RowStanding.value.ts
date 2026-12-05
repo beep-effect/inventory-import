@@ -84,13 +84,29 @@ export const RowStanding = RowStandingKind.toTaggedUnion("kind")({
 
 export type RowStanding = typeof RowStanding.Type
 export declare namespace RowStanding {
-  /** Nothing is wrong. */
+  /**
+   * Nothing is wrong.
+   *
+   * @category models
+   */
   export type Open = Extract<RowStanding, { readonly kind: "Open" }>
-  /** Why the row needs the person. */
+  /**
+   * Why the row needs the person.
+   *
+   * @category models
+   */
   export type Problem = Extract<RowStanding, { readonly kind: "Problem" }>
-  /** Left out by the caller's rule. */
+  /**
+   * Left out by the caller's rule.
+   *
+   * @category models
+   */
   export type LeftOut = Extract<RowStanding, { readonly kind: "LeftOut" }>
-  /** Already stored. */
+  /**
+   * Already stored.
+   *
+   * @category models
+   */
   export type Stored = Extract<RowStanding, { readonly kind: "Stored" }>
   /**
    * The encoded form accepted by the `RowStanding` schema.
@@ -98,6 +114,11 @@ export declare namespace RowStanding {
    * @category models
    */
   export type Encoded = Open.Encoded | Problem.Encoded | LeftOut.Encoded | Stored.Encoded
+  /**
+   * The serialized Open case of RowStanding, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Open {
     /**
      * The `Open` case of `RowStanding` in its serialized form.
@@ -108,6 +129,11 @@ export declare namespace RowStanding {
       readonly kind: "Open"
     }
   }
+  /**
+   * The serialized Problem case of RowStanding, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Problem {
     /**
      * The `Problem` case of `RowStanding` in its serialized form, with `problem`, `blocked`.
@@ -120,6 +146,11 @@ export declare namespace RowStanding {
       readonly blocked: O.Option<boolean>
     }
   }
+  /**
+   * The serialized LeftOut case of RowStanding, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LeftOut {
     /**
      * The `LeftOut` case of `RowStanding` in its serialized form, with `reason`, `problem`.
@@ -132,6 +163,11 @@ export declare namespace RowStanding {
       readonly problem: O.Option<ProblemEncoded>
     }
   }
+  /**
+   * The serialized Stored case of RowStanding, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stored {
     /**
      * The `Stored` case of `RowStanding` in its serialized form.

@@ -132,7 +132,11 @@ const inFiles: {
     )
 )
 
-/** Keeps the chosen file for one scope, replacing the one kept before. */
+/**
+ * Keeps the chosen file for one scope, replacing the one kept before.
+ *
+ * @category programs
+ */
 export const saveFile: {
   (file: File): (scope: ProgressScope) => Effect.Effect<void, FileNotKept>
   (scope: ProgressScope, file: File): Effect.Effect<void, FileNotKept>

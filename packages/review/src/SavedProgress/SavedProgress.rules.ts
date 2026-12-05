@@ -45,6 +45,8 @@ export type ProgressScope = {
  * progressKey({ organizationId: "org:prairie", memberId: "dana", screen: "import" })
  * // => "progress:v1:org%3Aprairie:dana:import"
  * ```
+ *
+ * @category converting
  */
 export const progressKey = (scope: ProgressScope): string =>
   A.join(A.map(["progress", "v1", scope.organizationId, scope.memberId, scope.screen], escapePart), ":")
@@ -56,6 +58,8 @@ const escapePart = (part: string): string => Str.replaceAll(":", "%3A")(Str.repl
 /**
  * The progress to keep after a change: what was kept (or a first record), the change over it, and `now`, the time it
  * is saved at, read by the caller from its runtime's clock (the wall clock on the page).
+ *
+ * @category combinators
  */
 export const progressWith = (input: {
   readonly before: O.Option<SavedProgress>
@@ -93,7 +97,11 @@ const fromStoredStep = (step: StoredStep): DraftStep =>
     focus: step.focus
   })
 
-/** The review region's decisions with their undo and redo history, as stored. */
+/**
+ * The review region's decisions with their undo and redo history, as stored.
+ *
+ * @category converting
+ */
 export const storedReview = (state: ReviewState): StoredReview => {
   const draft = toDraft(state)
   return StoredReview.make({
@@ -103,7 +111,11 @@ export const storedReview = (state: ReviewState): StoredReview => {
   })
 }
 
-/** A stored review as the region's decisions hold it: where the region starts again, its history with it. */
+/**
+ * A stored review as the region's decisions hold it: where the region starts again, its history with it.
+ *
+ * @category converting
+ */
 export const restoredReview = (review: StoredReview): ReviewState =>
   fromDraft(
     ReviewDraft.make({
@@ -113,13 +125,25 @@ export const restoredReview = (review: StoredReview): ReviewState =>
     })
   )
 
-/** No save of a chosen file current, and nothing to say: at first, and once the file is let go. */
+/**
+ * No save of a chosen file current, and nothing to say: at first, and once the file is let go.
+ *
+ * @category constructors
+ */
 export const notKeeping: FileKeeping = FileKeeping.make({ save: O.none(), notKept: false })
 
-/** A save of a chosen file begun under `ticket`: it is the current one, and nothing is said until it fails. */
+/**
+ * A save of a chosen file begun under `ticket`: it is the current one, and nothing is said until it fails.
+ *
+ * @category constructors
+ */
 export const keeping = (ticket: symbol): FileKeeping => FileKeeping.make({ save: O.some(ticket), notKept: false })
 
-/** The save begun under `ticket` failed: said only while it is still the current save. */
+/**
+ * The save begun under `ticket` failed: said only while it is still the current save.
+ *
+ * @category combinators
+ */
 export const keepFailed =
   (ticket: symbol) =>
   (now: FileKeeping): FileKeeping =>

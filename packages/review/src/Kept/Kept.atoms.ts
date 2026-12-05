@@ -16,6 +16,8 @@ import { keptRuntime } from "./Kept.runtime.ts"
  * **When to use**
  *
  * For saved progress that starts empty, use the scope’s progress key, an option codec and a default of None.
+ *
+ * @category constructors
  */
 export const kept = <Kept extends S.ConstraintCodec<unknown, unknown>>(options: {
   readonly key: string

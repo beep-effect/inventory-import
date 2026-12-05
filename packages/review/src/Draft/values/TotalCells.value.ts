@@ -58,6 +58,11 @@ export const TotalCells = Object.assign(
 )
 
 // A fix or edit may name a file-only column absent from the source. Keep its recorded before-value unchanged.
+/**
+ * Read the original text in a column, returning an empty string for a missing cell.
+ *
+ * @category getters
+ */
 export const originText: {
   (column: string): (cells: TotalCells) => string
   (cells: TotalCells, column: string): string
@@ -68,6 +73,8 @@ export type TotalCells = Completed
 /**
  * Completes one row at entry and retains extra file keys. Only this constructor grants membership in TotalCells.
  * A null prototype makes unknown reserved names empty while explicitly supplied reserved keys retain their text.
+ *
+ * @category getters
  */
 export const totalCells = dual<
   (source: Readonly<Record<string, string>>) => (columns: ReadonlyArray<{ readonly id: string }>) => TotalCells,

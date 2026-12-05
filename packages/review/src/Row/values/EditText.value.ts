@@ -70,7 +70,11 @@ const EditTextFromRaw = S.String.pipe(
     description: "An edit form keeps the raw text and derives its trimmed submission"
   })
 )
-/** The form's checked input and its raw-text codec. */
+/**
+ * The form's checked input and its raw-text codec.
+ *
+ * @category constants
+ */
 export const EditText = {
   shape: EditTextShape,
   decoded: CheckedEditText,
@@ -79,7 +83,11 @@ export const EditText = {
 
 const decodeEdit = S.decodeResult(EditText.codec)
 
-/** The box's text as the form holds it: what was typed, and the value it can submit. */
+/**
+ * The box's text as the form holds it: what was typed, and the value it can submit.
+ *
+ * @category getters
+ */
 export const readEdit = (text: string) => Result.getOrThrowWith(decodeEdit(text), identity)
 
 /**

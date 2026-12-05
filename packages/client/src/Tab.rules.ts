@@ -16,6 +16,8 @@
  *
  * lockOf("6f1c…") // => "inventory-tab:6f1c…"
  * ```
+ *
+ * @category converting
  */
 export const lockOf = (tab: string): string => `inventory-tab:${tab}`
 
@@ -31,5 +33,7 @@ export const lockOf = (tab: string): string => `inventory-tab:${tab}`
  *
  * takingOf("6f1c…") // => "inventory-taking:6f1c…"
  * ```
+ *
+ * @category converting
  */
 export const takingOf = (tab: string): string => `inventory-taking:${tab}`

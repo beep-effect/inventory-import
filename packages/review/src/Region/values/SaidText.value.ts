@@ -44,5 +44,7 @@ export declare namespace SaidText {
  *
  * isSaid("  ") // => false
  * ```
+ *
+ * @category predicates
  */
 export const isSaid = S.is(SaidText)

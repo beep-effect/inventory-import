@@ -24,7 +24,11 @@ import { Reason } from "./Reason.component.tsx"
 // literal-case: the installed button's own size words
 export type WhyBodyProps = { readonly fix: Fix; readonly size: "sm" | "touch"; readonly actions: WhyActions }
 
-/** The answer to "Why?": the reason, then what accepting applies to: this row, or every row with the same fix. */
+/**
+ * The answer to "Why?": the reason, then what accepting applies to: this row, or every row with the same fix.
+ *
+ * @category constructors
+ */
 export function WhyBody(props: WhyBodyProps) {
   const say = useControls()
   const { fix } = props

@@ -25,6 +25,8 @@ export type ToolButtonProps = Omit<React.ComponentProps<typeof Button>, "variant
 /**
  * An icon button in the table's toolbar: the icon alone, its words in a tooltip and for a screen reader. `disabled`
  * keeps it in the tab order (`aria-disabled`) so its tooltip can still say why nothing happens.
+ *
+ * @category constructors
  */
 export function ToolButton({
   label,

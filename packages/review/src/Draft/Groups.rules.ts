@@ -24,14 +24,22 @@ import type { GroupHeading } from "./values/GroupHeading.value.ts"
 import { RowView, countedCannot } from "./values/RowView.value.ts"
 import { originText } from "./values/TotalCells.value.ts"
 
-/** Undecided rows of one problem kind: none when the kind has no row waiting. */
+/**
+ * Undecided rows of one problem kind: none when the kind has no row waiting.
+ *
+ * @category getters
+ */
 export const kindCount = dual<(kind: string) => (counts: Counts) => number, (counts: Counts, kind: string) => number>(
   2,
   (counts, kind) =>
     O.match(HashMap.get(counts.kinds, kind), { onNone: () => CountStart.make({}).value, onSome: identity })
 )
 
-/** The rows a filter shows, in file order. A problem kind narrows the needs view only. */
+/**
+ * The rows a filter shows, in file order. A problem kind narrows the needs view only.
+ *
+ * @category getters
+ */
 export function visible(input: {
   readonly views: ReadonlyArray<RowView>
   readonly filter: FilterId
@@ -73,7 +81,11 @@ export type Gathered = {
   }
 }
 
-/** Collects a group's rows locally, without copying the accumulated rows for each fix. */
+/**
+ * Collects a group's rows locally, without copying the accumulated rows for each fix.
+ *
+ * @category constructors
+ */
 export const gathered = (input: { readonly fix: Fix; readonly rowId: string; readonly from: string }): Gathered => {
   const { fix } = input
   const rowIds: A.NonEmptyArray<string> = [input.rowId]
@@ -97,6 +109,8 @@ export const gathered = (input: { readonly fix: Fix; readonly rowId: string; rea
 /**
  * How a group's heading names its change: by the caller's label when it gave one; with none, by no value when its
  * rows end in different values (one value named for rows that get different ones would be false), or by its value.
+ *
+ * @category getters
  */
 export const headingOf = (group: Gathered): GroupHeading =>
   O.match(group.fix.label, {
@@ -104,6 +118,11 @@ export const headingOf = (group: Gathered): GroupHeading =>
     onNone: (): GroupHeading => (group.mixed ? { kind: "Mixed" } : { kind: "Value" })
   })
 
+/**
+ * Count the occurrences of each original cell spelling in a group.
+ *
+ * @category getters
+ */
 export const variantsOf = (
   froms: ReadonlyArray<string>
 ): ReadonlyArray<{ readonly from: string; readonly count: number }> => {
@@ -120,7 +139,11 @@ export const variantsOf = (
   )
 }
 
-/** The display fields shared by a waiting or already applied group. */
+/**
+ * The display fields shared by a waiting or already applied group.
+ *
+ * @category getters
+ */
 export const fixGroupOf = ([id, group]: readonly [string, Gathered]): FixGroup =>
   FixGroup.fromFix(group.fix, {
     id,
@@ -132,6 +155,8 @@ export const fixGroupOf = ([id, group]: readonly [string, Gathered]): FixGroup =
 /**
  * The grouped fixes still waiting, largest first. Only undecided rows whose open problem carries a grouped fix are
  * in a group, so accepting one can never touch a row the person already decided.
+ *
+ * @category getters
  */
 export function waitingGroups(input: {
   readonly views: ReadonlyArray<RowView>
@@ -158,7 +183,11 @@ export function waitingGroups(input: {
   )
 }
 
-/** "ea (6) · each (3)": the spellings in a group with their row counts. */
+/**
+ * "ea (6) · each (3)": the spellings in a group with their row counts.
+ *
+ * @category formatting
+ */
 export const variantsText = dual<
   (display: (value: string) => string) => (group: FixGroup) => string,
   (group: FixGroup, display: (value: string) => string) => string
@@ -175,6 +204,8 @@ export const variantsText = dual<
 /**
  * A value from the file as the person can tell it apart: "empty" for nothing, and quotation marks around a value
  * with spaces at its ends, because `Foot ` beside `Foot` otherwise reads as no change at all.
+ *
+ * @category getters
  */
 export const spellingOf = (from: string): string =>
   Str.isEmpty(from) ? "empty" : from !== ReviewText.comparison(from) ? `“${from}”` : from

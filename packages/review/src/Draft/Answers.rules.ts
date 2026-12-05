@@ -45,12 +45,16 @@ export type RowAnswer = Data.TaggedEnum<{
  * proposal with alternatives, one button per value. `Accept`: a proposal taken in one press. `Type`: a value to type.
  * `None`: nothing on this screen. Made and read in memory only, so a `Data.TaggedEnum` (SF-6); branch with
  * `RowAnswer.$match`.
+ *
+ * @category constructors
  */
 export const RowAnswer = Data.taggedEnum<RowAnswer>()
 
 /**
  * The answer a row offers for `problem`: the caller's pick first, then a weak guess (typed, with the guess beside the
  * box), a proposal with alternatives, a proposal alone, and a value to type into the problem's cell.
+ *
+ * @category getters
  */
 export const answerOf: {
   (view: RowView): (problem: Problem) => RowAnswer
@@ -91,6 +95,8 @@ export type OtherAnswer = Data.TaggedEnum<{
  * **Details**
  *
  * One entry of "Other answers": typing a value, leaving the row out, or the caller's own answer.
+ *
+ * @category constructors
  */
 export const OtherAnswer = Data.taggedEnum<OtherAnswer>()
 
@@ -99,6 +105,8 @@ export const OtherAnswer = Data.taggedEnum<OtherAnswer>()
  * (`rowAction`): typing a value when the row's own answer is a proposal (typing is the row's own answer when there is
  * none, and a pick has none), leaving the row out, then the caller's answer, each in full. Undefined when the caller
  * has none for this row: the row then shows "Leave out" as any row does.
+ *
+ * @category getters
  */
 export function otherAnswers(input: {
   readonly view: RowView

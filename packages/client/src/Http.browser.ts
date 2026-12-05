@@ -98,6 +98,8 @@ const abortedByCaller = (native: Request): Effect.Effect<never, HttpClientError.
  * passed on, and its status tells the connection's atoms the server answered. Nothing is sent until it runs;
  * interrupting it, or aborting the caller's own signal, aborts the request. A failure is the transport's error itself,
  * as fetch's rejection was, or a request the browser could not make from what it was given.
+ *
+ * @category programs
  */
 export const request: {
   (input: RequestInfo | URL, init?: RequestInit): Effect.Effect<Response, HttpClientError.HttpClientError>

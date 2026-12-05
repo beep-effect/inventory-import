@@ -34,12 +34,20 @@ export type FailureReporting = {
 
 let reporting: FailureReporting = { failure: constVoid, defect: () => O.none() }
 
-/** Gives `sayError` the app's way to log a failure and report a defect, as `installTroubleSentences` gives words. */
+/**
+ * Gives `sayError` the app's way to log a failure and report a defect, as `installTroubleSentences` gives words.
+ *
+ * @category programs
+ */
 export const installFailureReporting = (next: FailureReporting): void => {
   reporting = next
 }
 
-/** The way to log a failure and report a defect the app gave last, and one that does neither until it gives one. */
+/**
+ * The way to log a failure and report a defect the app gave last, and one that does neither until it gives one.
+ *
+ * @category getters
+ */
 export const installedReporting = (): FailureReporting => reporting
 
 type TroubleSentences = Readonly<Record<string, string>>
@@ -48,6 +56,8 @@ let troubles: (reader: WordsShape) => TroubleSentences = () => ({})
 /**
  * The sentences a model failure is said in, by kind (the app passes the contract's `modelSentences` at start). An
  * unknown kind reads as the `down` sentence.
+ *
+ * @category programs
  */
 export const installTroubleSentences = (
   sentences: TroubleSentences | ((reader: WordsShape) => TroubleSentences)
@@ -55,7 +65,11 @@ export const installTroubleSentences = (
   troubles = typeof sentences === "function" ? sentences : () => sentences
 }
 
-/** The sentences of a model's trouble the app gave last, by kind, and none until it gives them. */
+/**
+ * The sentences of a model's trouble the app gave last, by kind, and none until it gives them.
+ *
+ * @category getters
+ */
 export const installedTroubles = (reader: WordsShape): TroubleSentences => troubles(reader)
 
 /**
@@ -139,5 +153,9 @@ export const installRejectionSentences: {
   }
 )
 
-/** The words of every model's refusals the app gave, in the order given, and none until it gives them. */
+/**
+ * The words of every model's refusals the app gave, in the order given, and none until it gives them.
+ *
+ * @category getters
+ */
 export const installedRefusals = (): ReadonlyArray<(error: unknown) => O.Option<RefusalWords>> => refusals

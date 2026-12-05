@@ -70,7 +70,11 @@ export const CellMark = CellMarkState.mapMembers(() => Tuple.make(ProposedMark, 
 )
 
 export type CellMark = typeof CellMark.Type
-/** The mark a fix leaves when it is in force, retaining the original fix as evidence. */
+/**
+ * The mark a fix leaves when it is in force, retaining the original fix as evidence.
+ *
+ * @category constructors
+ */
 export const appliedMark: {
   (from: string, accepted: boolean): (fix: Fix) => CellMark.Applied
   (fix: Fix, from: string, accepted: boolean): CellMark.Applied
@@ -85,7 +89,11 @@ export const appliedMark: {
 
 const typedHow: AppliedHow = { kind: "Typed" }
 
-/** The mark a value the person typed or picked leaves. */
+/**
+ * The mark a value the person typed or picked leaves.
+ *
+ * @category constructors
+ */
 export const typedMark: {
   (to: string): (from: string) => CellMark.Applied
   (from: string, to: string): CellMark.Applied
@@ -99,7 +107,11 @@ export const typedMark: {
 export const isTypedMark = (mark: CellMark): boolean =>
   CellMark.guards.Applied(mark) && AppliedHow.guards.Typed(mark.how)
 
-/** Who a mark's change came from: a fix's source; none on a value the person typed or picked. */
+/**
+ * Who a mark's change came from: a fix's source; none on a value the person typed or picked.
+ *
+ * @category getters
+ */
 export const markSourceOf = (mark: CellMark): O.Option<MarkSource> =>
   CellMark.match(mark, {
     Proposed: (mark) => O.some(mark.by),
@@ -111,7 +123,11 @@ export const markSourceOf = (mark: CellMark): O.Option<MarkSource> =>
       })
   })
 
-/** The mark a fix that waits for the person leaves on its cell. */
+/**
+ * The mark a fix that waits for the person leaves on its cell.
+ *
+ * @category constructors
+ */
 export const proposalMark: {
   (from: string): (fix: Fix) => CellMark.Proposed
   (fix: Fix, from: string): CellMark.Proposed
@@ -123,14 +139,26 @@ export const proposalMark: {
   fix
 }))
 
-/** The source a mark shows when a fix has no named author. */
+/**
+ * The source a mark shows when a fix has no named author.
+ *
+ * @category getters
+ */
 export const fixSourceOrUnknown = (fix: Fix): MarkSource =>
   O.match(fix.by, { onNone: (): MarkSource => "Unknown", onSome: (by) => by })
 
 export declare namespace CellMark {
-  /** A change that waits for the person. */
+  /**
+   * A change that waits for the person.
+   *
+   * @category models
+   */
   export type Proposed = Extract<CellMark, { readonly state: "Proposed" }>
-  /** A change in force. */
+  /**
+   * A change in force.
+   *
+   * @category models
+   */
   export type Applied = Extract<CellMark, { readonly state: "Applied" }>
   /**
    * The encoded form accepted by the `CellMark` schema.
@@ -138,6 +166,11 @@ export declare namespace CellMark {
    * @category models
    */
   export type Encoded = Proposed.Encoded | Applied.Encoded
+  /**
+   * The serialized Proposed case of CellMark, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Proposed {
     /**
      * The `Proposed` case of `CellMark` in its serialized form.
@@ -152,6 +185,11 @@ export declare namespace CellMark {
       readonly fix: Fix.Encoded
     }
   }
+  /**
+   * The serialized Applied case of CellMark, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Applied {
     /**
      * The `Applied` case of `CellMark` in its serialized form.

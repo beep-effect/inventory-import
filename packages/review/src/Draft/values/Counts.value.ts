@@ -56,7 +56,11 @@ const CountsData = S.Struct({
   })
 )
 
-/** Completes the outcome counts from the tallies collected independently. */
+/**
+ * Completes the outcome counts from the tallies collected independently.
+ *
+ * @category constructors
+ */
 export const completeCounts = ({
   unfixable,
   ...parts
@@ -99,7 +103,11 @@ export const Counts = CountsData.pipe(
   $I.annotate("Counts", { description: "How many rows stand where; the statuses add up to the total" })
 )
 
-/** Rows from the file that this import will skip, including rows already stored. */
+/**
+ * Rows from the file that this import will skip, including rows already stored.
+ *
+ * @category getters
+ */
 export const notImported = (counts: Pick<Counts, "needs" | "cannot" | "out" | "stored">): number =>
   counts.needs + counts.cannot + counts.out + counts.stored
 

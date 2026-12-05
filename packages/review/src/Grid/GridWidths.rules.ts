@@ -49,6 +49,11 @@ const actionsQuiet = 120
 const actionsMost = 360
 
 // Decide how an absent cell is drawn only where the screen needs text.
+/**
+ * Get the text used to size a grid cell, including an empty string for an absent value.
+ *
+ * @category getters
+ */
 export const cellText: {
   (column: string): (cells: TotalCells) => string
   (cells: TotalCells, column: string): string
@@ -72,6 +77,8 @@ const headerChrome = 16 + 6 + 16 + 2
 /**
  * The Status column's width for the rows in view: its widest tag (a kind's label with its icon, or what happened to
  * the row) and, beside a tag, the link to a row it clashes with.
+ *
+ * @category getters
  */
 export const statusFit = (input: {
   readonly views: ReadonlyArray<RowView>
@@ -148,6 +155,8 @@ const longest: {
  * What each column needs: a `Fit` column as wide as its header and the widest value it shows in any loaded row,
  * a proposed change included ("empty", an arrow and the new value in a chip, and its "Why?"); a `Fill` column its
  * least width. Measured on a canvas (`@/lib/text-width`), never on an element.
+ *
+ * @category getters
  */
 export const measureNeeds = (input: {
   readonly columns: ReadonlyArray<ReviewColumn>
@@ -213,7 +222,11 @@ export const measureNeeds = (input: {
   })
 }
 
-/** An `xs` button's width for its words: 12 px text in the medium weight, its padding, and an outline's border. */
+/**
+ * An `xs` button's width for its words: 12 px text in the medium weight, its padding, and an outline's border.
+ *
+ * @category getters
+ */
 export const xsButton: {
   (outline: boolean): (words: string) => number
   (words: string, outline: boolean): number
@@ -227,6 +240,8 @@ export const xsButton: {
  * The actions column's width for the rows showing: what the widest row's answers take side by side (its own answer,
  * then "Leave out" or "Other answers"), at least 240 px and at most 360. A row whose answers still do not fit cuts
  * its own answer's words with an ellipsis; the button after it never moves under it.
+ *
+ * @category getters
  */
 export const actionsFit = (input: {
   readonly entries: ReadonlyArray<Entry>

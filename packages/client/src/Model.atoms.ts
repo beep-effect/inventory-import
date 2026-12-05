@@ -42,6 +42,8 @@ export type Watched<A, E> = Atom.Atom<AsyncResult.AsyncResult<A, E | Cause.NoSuc
  * the page knows them then. `forgetReads` forgets every member's, and a screen that still shows this key lets go of
  * the watch it followed, which closes it, and opens none: it shows nothing (waiting) until the page's member changes
  * or the key is refreshed, so no watch is opened again for the person the page is leaving.
+ *
+ * @category constructors
  */
 export const watchOne = <A, E, R>(
   open: (who: O.Option<Member>) => Stream.Stream<A, E, R | AtomRegistry.AtomRegistry>

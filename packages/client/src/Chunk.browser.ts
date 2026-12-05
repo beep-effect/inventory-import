@@ -67,6 +67,8 @@ export type ChunkLoad<A> = Parameters<typeof Effect.tryPromise<A>>[0]
  * failure._tag
  * // => "ChunkNotLoaded"
  * ```
+ *
+ * @category programs
  */
 export const loadChunk = <A>(load: ChunkLoad<A>): Effect.Effect<A, ChunkNotLoaded> =>
   Effect.tryPromise({ try: load, catch: (cause) => ChunkNotLoaded.make({ cause }) })
@@ -79,6 +81,8 @@ export const loadChunk = <A>(load: ChunkLoad<A>): Effect.Effect<A, ChunkNotLoade
  * **When to use**
  *
  * When a person points at a link to Review, start fetching its code. Opening Review can then use the cached module.
+ *
+ * @category programs
  */
 export const prefetchChunk = <A>(load: ChunkLoad<A>): void => {
   pageRuntime().runFork(

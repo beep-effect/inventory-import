@@ -43,7 +43,11 @@ import type { OptimisticChange, Pending, Shown } from "./Optimistic.rules.ts"
 import { SavedPress } from "./SavedPress.schema.ts"
 import { toastCause } from "./Toast.browser.ts"
 
-/** Wraps a read so optimistic writes can show their changes on it. */
+/**
+ * Wraps a read so optimistic writes can show their changes on it.
+ *
+ * @category constructors
+ */
 export const shown = <S, E>(read: Atom.Atom<AsyncResult.AsyncResult<S, E>>): Shown<S, E> => {
   const pending = Atom.make<ReadonlyArray<Pending<S>>>([]).pipe(Atom.keepAlive)
   const atom = Atom.readable(
@@ -154,6 +158,8 @@ const readAgain: {
 /**
  * One optimistic write as an atom: set it to the input. Its value is the latest press's result; each press belongs to the
  * registry so it can finish and reconcile after its row leaves. Closing the registry interrupts those presses.
+ *
+ * @category constructors
  */
 export const optimisticWrite = <Input, A, E, R>(
   spec: OptimisticWrite<Input, A, E, R>

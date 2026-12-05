@@ -33,5 +33,9 @@ export declare namespace RuleFixMode {
   export type Encoded = "Propose" | "Apply"
 }
 
-/** The review's two ways of presenting rule fixes. */
+/**
+ * The review's two ways of presenting rule fixes.
+ *
+ * @category constants
+ */
 export const ruleFixModes = RuleFixMode.Enum
