@@ -20,7 +20,13 @@ import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js"
 import * as Retire from "retire"
 import { getEntity, getRootDomain } from "third-party-web"
 
-import type { CaptureEntry, SavedCapture, SignatureSet, TechnologyRules } from "./Stack.schema.ts"
+import type {
+  CaptureEntry,
+  SavedCapture,
+  SignatureSet,
+  SignatureVulnerability,
+  TechnologyRules
+} from "./Stack.schema.ts"
 import { CapturePart, Evidence, FindingKind, StackFinding } from "./Stack.schema.ts"
 
 /** Where a string the rules read came from: a part of the capture, or a DNS answer. */
@@ -86,8 +92,8 @@ const metas = (html: string): ReadonlyArray<{ readonly name: string; readonly co
   A.getSomes(
     A.map(A.fromIterable(Str.matchAll(html, metaTag)), ([tag]) =>
       O.zipWith(
-        group(O.fromNullishOr(metaName.exec(tag))),
-        group(O.fromNullishOr(metaContent.exec(tag))),
+        O.fromNullishOr(metaName.exec(tag)).pipe(group),
+        O.fromNullishOr(metaContent.exec(tag)).pipe(group),
         (name, content) => ({
           name,
           content
@@ -232,9 +238,9 @@ const hits = ({ patterns, rule, candidates }: Search): ReadonlyArray<Hit> =>
                   rule: rule(index),
                   matched: Str.isEmpty(match[0]) ? O.getOrElse(seen.name, () => "") : match[0]
                 }),
-                version: O.filter(
-                  O.map(version, (template) => resolveVersion({ template, match })),
-                  Str.isNonEmpty
+                version: version.pipe(
+                  O.map((template) => resolveVersion({ template, match })),
+                  O.filter(Str.isNonEmpty)
                 )
               }))
             )
@@ -421,21 +427,19 @@ export const scanLibraries = (input: {
     vulnerabilities: []
   }))
   const known = (found: { readonly component: string; readonly version: string }) =>
-    A.getSomes(
-      A.map(
-        O.getOrElse(
-          O.map(R.get(input.signatures, found.component), (signature) => signature.vulnerabilities),
-          () => []
-        ),
-        (vulnerability) =>
-          !Retire.isAtOrAbove(found.version, vulnerability.below) &&
-          O.match(vulnerability.atOrAbove, {
-            onNone: () => true,
-            onSome: (from) => Retire.isAtOrAbove(found.version, from)
-          })
-            ? O.orElse(A.head(vulnerability.identifiers.CVE), () => vulnerability.identifiers.summary)
-            : O.none()
-      )
+    R.get(input.signatures, found.component).pipe(
+      O.map((signature) => signature.vulnerabilities),
+      O.getOrElse((): ReadonlyArray<SignatureVulnerability> => []),
+      A.map((vulnerability) =>
+        !Retire.isAtOrAbove(found.version, vulnerability.below) &&
+        O.match(vulnerability.atOrAbove, {
+          onNone: () => true,
+          onSome: (from) => Retire.isAtOrAbove(found.version, from)
+        })
+          ? O.orElse(A.head(vulnerability.identifiers.CVE), () => vulnerability.identifiers.summary)
+          : O.none()
+      ),
+      A.getSomes
     )
   return A.flatMap(
     A.filter(input.texts, (text) => text.script),
@@ -492,17 +496,23 @@ const keyRules: ReadonlyArray<KeyRule> = [
     id: "PublishableKeyHost",
     pattern: /\bpk_(?:live|test)_([A-Za-z0-9+/=_-]{8,})/g,
     host: (match) =>
-      O.flatMap(group(O.some(match)), (body) => O.flatMap(Result.getSuccess(Base64.decodeString(body)), asHost))
+      O.some(match).pipe(
+        group,
+        O.flatMap((body) => Base64.decodeString(body).pipe(Result.getSuccess, O.flatMap(asHost)))
+      )
   },
   {
     // A public token with no subject whose issuer is the service's address.
     id: "PublicTokenIssuer",
     pattern: /\beyJ[A-Za-z0-9_-]{4,}\.(eyJ[A-Za-z0-9_-]{4,})\.[A-Za-z0-9_-]+/g,
     host: (match) =>
-      O.flatMap(group(O.some(match)), (claims) =>
-        O.flatMap(
-          O.filter(S.decodeOption(TokenClaims)(claims), (decoded) => O.isNone(decoded.sub)),
-          (decoded) => hostOf(decoded.iss)
+      O.some(match).pipe(
+        group,
+        O.flatMap((claims) =>
+          S.decodeOption(TokenClaims)(claims).pipe(
+            O.filter((decoded) => O.isNone(decoded.sub)),
+            O.flatMap((decoded) => hostOf(decoded.iss))
+          )
         )
       )
   },
@@ -510,7 +520,7 @@ const keyRules: ReadonlyArray<KeyRule> = [
     // An error-reporting address that carries a public key before the host.
     id: "KeyedAddressHost",
     pattern: /https:\/\/[0-9a-f]{32}@([a-z0-9.-]+)\/\d+/g,
-    host: (match) => O.flatMap(group(O.some(match)), asHost)
+    host: (match) => O.some(match).pipe(group, O.flatMap(asHost))
   }
 ]
 
@@ -527,9 +537,9 @@ export const decodeKeys = (texts: ReadonlyArray<SavedText>): ReadonlyArray<Stack
     A.forEach(keyRules, (rule) =>
       A.forEach(A.fromIterable(Str.matchAll(text.value, rule.pattern)), (match) =>
         O.map(rule.host(match), (host) => {
-          const name = O.getOrElse(
-            O.map(O.fromNullishOr(getEntity(`https://${host}/`)), (entity) => entity.name),
-            () => host
+          const name = O.fromNullishOr(getEntity(`https://${host}/`)).pipe(
+            O.map((entity) => entity.name),
+            O.getOrElse(() => host)
           )
           if (A.some(found, (finding) => finding.name === name)) return
           found.push(
@@ -591,10 +601,11 @@ export const apexes = (hosts: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.dedupe(
     A.getSomes(
       A.map(hosts, (host) =>
-        O.flatMap(
-          O.map(O.liftThrowable(() => new URL(`https://${host}/`))(), (parsed) => parsed.hostname),
-          (name) =>
+        O.liftThrowable(() => new URL(`https://${host}/`))().pipe(
+          O.map((parsed) => parsed.hostname),
+          O.flatMap((name) =>
             address.test(name) || !Str.includes(".")(name) ? O.none() : O.some(getRootDomain(`https://${name}/`))
+          )
         )
       )
     )
