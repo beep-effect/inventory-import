@@ -9,6 +9,8 @@ import { check, foreignKey, integer, primaryKey, sqliteTable, text } from "drizz
 
 import { organization } from "@inventory/access-host/Organization.table"
 
+import { itemChecks } from "./internal/itemChecks.ts"
+
 /**
  * An item projection's current record and version, keyed by organization and item instance.
  *
@@ -28,6 +30,7 @@ export const itemRow = sqliteTable(
     version: text("version").notNull()
   },
   (t) => [
+    ...itemChecks({ table: "itemRow", columns: t }),
     primaryKey({ columns: [t.organizationId, t.item] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
     check("itemRow_sourceRow_count", sql`${t.sourceRow} >= 1`),
