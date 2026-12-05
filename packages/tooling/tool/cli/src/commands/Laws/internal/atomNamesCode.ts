@@ -63,7 +63,17 @@ import { LawRead } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, readProgram, sourceOf, specifierName, syntaxNodeTypes } from "./tryCode.ts"
+import {
+  child,
+  isNode,
+  isPipe,
+  nameOf,
+  nodes,
+  readProgram,
+  sourceOf,
+  specifierName,
+  syntaxNodeTypes
+} from "./tryCode.ts"
 
 /**
  * What is wrong with an exported name of an atoms file
@@ -312,13 +322,6 @@ const calledAs =
   (names: ReadonlyArray<string>) =>
   (callee: unknown): boolean =>
     isNode(callee) && callee.type === syntaxNodeTypes.Identifier && A.contains(names, nameOf(callee))
-
-/** Whether a callee is `<something>.pipe`. */
-const isPipe = (callee: unknown): callee is Node =>
-  isNode(callee) &&
-  callee.type === "MemberExpression" &&
-  callee["computed"] !== true &&
-  O.exists(child(callee, "property"), (name) => nameOf(name) === "pipe")
 
 /** How a value is made: read through `as`, `satisfies`, `!` and brackets, and a `.pipe(…)` through its receiver. */
 const makerOf =

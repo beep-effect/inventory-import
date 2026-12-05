@@ -39,7 +39,6 @@ import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -53,7 +52,7 @@ import { bare, isNamed } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, readParsed, syntaxNodeTypes } from "./tryCode.ts"
+import { child, isNode, nameOf, nodes, readParsed, specifierName } from "./tryCode.ts"
 
 /**
  * How deep a module is read for components
@@ -426,14 +425,6 @@ interface Declared {
   /** How the declaration itself exports it: none when it is not an export. */
   readonly inline: ReadonlyArray<ComponentExport>
 }
-
-/** A name a specifier exports or reads: an identifier's, or a string literal's (`export { A as "b" }`). */
-const specifierName = (node: O.Option<Node>): string =>
-  O.match(node, {
-    onNone: () => "",
-    onSome: (named) =>
-      named.type === syntaxNodeTypes.Literal && P.isString(named["value"]) ? named["value"] : nameOf(named)
-  })
 
 /**
  * The exports a module's own statements give to a name declared in it: `export { A }`, `export { A as B }`,

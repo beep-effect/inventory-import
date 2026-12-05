@@ -93,7 +93,7 @@ import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, readParsed, syntaxNodeTypes } from "./tryCode.ts"
+import { child, isNode, nameOf, nodes, readParsed, specifierName, syntaxNodeTypes } from "./tryCode.ts"
 import { CapitalName, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
 /**
@@ -296,14 +296,6 @@ const sourceOf = (statement: Node): string =>
   O.match(child(statement, "source"), {
     onNone: () => "",
     onSome: (source) => (P.isString(source["value"]) ? source["value"] : "")
-  })
-
-/** A name a specifier gives or reads: an identifier's, or a string literal's (`export { a as "b" }`). */
-const specifierName = (node: O.Option<Node>): string =>
-  O.match(node, {
-    onNone: () => "",
-    onSome: (named) =>
-      named.type === syntaxNodeTypes.Literal && P.isString(named["value"]) ? named["value"] : nameOf(named)
   })
 
 /** The modules whose capitalised members make a schema, and the one maker of a literal list. */

@@ -29,7 +29,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "../../../internal/identity.ts"
 import { Unread } from "./budget.ts"
 import type { Node } from "./tryCode.ts"
-import { identifierName, isNode, lawReadOf, syntaxNodeTypes } from "./tryCode.ts"
+import { identifierName, isNode, lawReadOf, memberProperty, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * What use of a Promise appeared
@@ -136,28 +136,19 @@ const specifierName = (node: unknown): O.Option<string> =>
     ? O.some(node["value"])
     : identifierName(node)
 
-/** A member's name: an identifier after a dot, or a string in brackets (`x["then"]`). */
-const propertyOf = (member: Node): O.Option<string> => {
-  const property = member["property"]
-  if (member["computed"] !== true) return identifierName(property)
-  return isNode(property) && property.type === syntaxNodeTypes.Literal && P.isString(property["value"])
-    ? O.some(property["value"])
-    : O.none()
-}
-
 /** Whether a node is `Promise` itself: its name, or a member of the global object that is it. */
 const isPromise = (node: unknown): boolean =>
   O.exists(identifierName(node), (name) => name === "Promise") ||
   (isNode(node) &&
     node.type === "MemberExpression" &&
     O.exists(identifierName(node["object"]), (name) => A.contains(globalObjects, name)) &&
-    O.exists(propertyOf(node), (name) => name === "Promise"))
+    O.exists(memberProperty(node), (name) => name === "Promise"))
 
 /** The member a call is made on: `x.name(…)` or `x["name"](…)`, its object and its name; none for any other call. */
 const memberCalled = (call: Node): O.Option<{ readonly object: unknown; readonly name: string }> => {
   const callee = call["callee"]
   if (!isNode(callee) || callee.type !== "MemberExpression") return O.none()
-  return O.map(propertyOf(callee), (name) => ({ object: callee["object"], name }))
+  return O.map(memberProperty(callee), (name) => ({ object: callee["object"], name }))
 }
 
 /** The nodes a field holds, when it holds a list. */
@@ -218,7 +209,7 @@ const useOf: {
   const { node } = placed
   if (isPromise(node)) return referenceUse(placed)
   // `runPromise` itself, called or not: `pipe(effect, Effect.runPromise)`, `const run = Effect.runPromise`.
-  if (node.type === "MemberExpression" && O.exists(propertyOf(node), (name) => isPromiseRunner(name))) {
+  if (node.type === "MemberExpression" && O.exists(memberProperty(node), (name) => isPromiseRunner(name))) {
     return O.some(PromiseUse.Enum.Run)
   }
   if (

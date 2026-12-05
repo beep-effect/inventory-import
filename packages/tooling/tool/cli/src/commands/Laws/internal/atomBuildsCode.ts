@@ -75,6 +75,7 @@ import {
   child,
   children,
   isNode,
+  isPipe,
   nameOf,
   nodes,
   readProgram,
@@ -348,13 +349,6 @@ const builderAt =
         : O.none()
     )
   }
-
-/** Whether a callee is `<something>.pipe`. */
-const isPipe = (callee: unknown): callee is Node =>
-  isNode(callee) &&
-  callee.type === "MemberExpression" &&
-  callee["computed"] !== true &&
-  O.exists(child(callee, "property"), (name) => nameOf(name) === "pipe")
 
 /**
  * The builder an expression builds with, when it is a build: a builder itself, a call of one (or of a call of one, as
