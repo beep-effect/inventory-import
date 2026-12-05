@@ -34,8 +34,9 @@ import { err, out } from "../../Report.schema.ts"
 import { readFolderPath } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Layer, layerOf } from "./Kinds.schema.ts"
-import type { Ledger, Standing } from "./internal/ledger.ts"
+import type { Ledger } from "./internal/ledger.ts"
 import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
+import type { LedgerCasesEncoded } from "./internal/listed.ts"
 import { committedFiles, ledgerLawCases, standingFindingFields } from "./internal/listed.ts"
 import {
   ModuleFault,
@@ -132,10 +133,8 @@ export declare namespace ModuleFoldersFinding {
    * @category models
    */
   export type Encoded =
+    | LedgerCasesEncoded
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Broken" }
-    | { readonly _tag: "Unheld" }
-    | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
         readonly file: string
@@ -145,8 +144,6 @@ export declare namespace ModuleFoldersFinding {
         readonly listsNone: boolean
       }
     | { readonly _tag: "List"; readonly manifest: string; readonly says: string }
-    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
 }
 
 /** What is wrong with where one file sits, and where it goes. */

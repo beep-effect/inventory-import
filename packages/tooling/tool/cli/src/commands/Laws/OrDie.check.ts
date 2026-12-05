@@ -38,16 +38,16 @@ import { $I } from "../../internal/identity.ts"
 import { Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
-import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import type { LedgerLawEncoded } from "./internal/listed.ts"
 import {
   answeredFindings,
   codeFiles,
   heldFindings,
   ledgerFindingLines,
-  ledgerLawCases,
+  ledgerLawFindingCases,
   listedPlaces,
-  standingFindingFields,
-  unreadFindingCase
+  placeAtCase
 } from "./internal/listed.ts"
 import { readOrDie } from "./internal/orDieCode.ts"
 
@@ -80,12 +80,8 @@ export const orDieRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchp
  */
 export const OrDieFinding = S.TaggedUnion({
   Clean: listedPlaces,
-  ...ledgerLawCases,
-  At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
-  },
-  Standing: standingFindingFields(),
-  Unread: unreadFindingCase()
+  At: placeAtCase,
+  ...ledgerLawFindingCases()
 }).pipe(
   $I.annotate("OrDieFinding", {
     description: "No failure is made a defect without naming it (Effect.orDie), or a refusal and each place"
@@ -107,7 +103,6 @@ export const OrDieFinding = S.TaggedUnion({
       Broken: () =>
         err(`or-die:check FAIL  a failure is made a defect unnamed. Write what each line says instead (${notRead}):`),
       Unheld: () => err(`or-die:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
       At: ({ place }) => err(`${place}  ${instead}`),
       ...ledgerFindingLines
     })
@@ -123,14 +118,9 @@ export declare namespace OrDieFinding {
    * @category models
    */
   export type Encoded =
+    | LedgerLawEncoded
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Broken" }
-    | { readonly _tag: "Unheld" }
-    | { readonly _tag: "Unlisted"; readonly why: string }
     | { readonly _tag: "At"; readonly place: string }
-    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
-    | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
 
 /** What a place is, and what to write instead. */
@@ -138,7 +128,6 @@ const instead = `every failure made a defect unnamed (Effect.orDie): a failure a
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `${A.join(orDieRead, " and ")} are read but tests and the kit's hashed files; the files in ${orDieLedger} are listed`
-
 
 /** The places in one file, each as a finding at its line, or why it was not read. */
 const placesIn = Effect.fn("OrDie.placesIn")(function* (

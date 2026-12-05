@@ -36,16 +36,16 @@ import { $I } from "../../internal/identity.ts"
 import { kinds } from "./Kinds.schema.ts"
 import { LawRead, Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
-import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import type { LedgerLawEncoded } from "./internal/listed.ts"
 import {
   answeredFindings,
   codeFiles,
   heldFindings,
   ledgerFindingLines,
-  ledgerLawCases,
+  ledgerLawFindingCases,
   listedPlaces,
-  standingFindingFields,
-  unreadFindingCase
+  placeAtCase
 } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isScratchSource, isUiFile, uiPackages } from "./internal/uiPackages.ts"
@@ -73,9 +73,8 @@ const standard = "docs/ui.md"
  */
 export const WordsFinding = S.TaggedUnion({
   Clean: listedPlaces,
-  ...ledgerLawCases,
   At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
+    ...placeAtCase,
     name: S.String.pipe(S.annotateKey({ description: "The name declared there, ending Words or Sentence" })),
     kind: WordsKind.pipe(S.annotateKey({ description: "What the name breaks" })),
     tables: S.Boolean.pipe(
@@ -84,8 +83,7 @@ export const WordsFinding = S.TaggedUnion({
       })
     )
   },
-  Standing: standingFindingFields(),
-  Unread: unreadFindingCase()
+  ...ledgerLawFindingCases()
 }).pipe(
   $I.annotate("WordsFinding", {
     description:
@@ -110,7 +108,6 @@ export const WordsFinding = S.TaggedUnion({
           `words:check FAIL  a ...Words value is not a table in a .data.ts, or a ...Sentence function is not in a .rules.ts. Write what each line says instead (${notRead}):`
         ),
       Unheld: () => err(`words:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
       At: ({ kind, name, place, tables }) => err(`${place}  ${insteadOf({ kind, name, tables })}`),
       ...ledgerFindingLines
     })
@@ -126,10 +123,8 @@ export declare namespace WordsFinding {
    * @category models
    */
   export type Encoded =
+    | LedgerLawEncoded
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Broken" }
-    | { readonly _tag: "Unheld" }
-    | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
         readonly place: string
@@ -137,9 +132,6 @@ export declare namespace WordsFinding {
         readonly kind: WordsKind.Encoded
         readonly tables: boolean
       }
-    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
-    | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
 
 /** The name with its ending put in place of `Words`: what a function named `...Words` is called instead. */

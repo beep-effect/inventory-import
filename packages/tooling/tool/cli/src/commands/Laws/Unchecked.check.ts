@@ -38,16 +38,16 @@ import { $I } from "../../internal/identity.ts"
 import { Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
-import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import type { LedgerLawEncoded } from "./internal/listed.ts"
 import {
   answeredFindings,
   codeFiles,
   heldFindings,
   ledgerFindingLines,
-  ledgerLawCases,
+  ledgerLawFindingCases,
   listedPlaces,
-  standingFindingFields,
-  unreadFindingCase
+  placeAtCase
 } from "./internal/listed.ts"
 import { readUnchecked } from "./internal/uncheckedCode.ts"
 
@@ -80,12 +80,8 @@ export const uncheckedRead: ReadonlyArray<string> = ["apps/", "packages/", "scra
  */
 export const UncheckedFinding = S.TaggedUnion({
   Clean: listedPlaces,
-  ...ledgerLawCases,
-  At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
-  },
-  Standing: standingFindingFields(),
-  Unread: unreadFindingCase()
+  At: placeAtCase,
+  ...ledgerLawFindingCases()
 }).pipe(
   $I.annotate("UncheckedFinding", {
     description: "No constructor's checks are turned off outside a schema's decode, or a refusal and each place"
@@ -109,7 +105,6 @@ export const UncheckedFinding = S.TaggedUnion({
           `unchecked:check FAIL  a constructor's checks are turned off outside a schema's decode. Write what each line says instead (${notRead}):`
         ),
       Unheld: () => err(`unchecked:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
       At: ({ place }) => err(`${place}  ${instead}`),
       ...ledgerFindingLines
     })
@@ -125,14 +120,9 @@ export declare namespace UncheckedFinding {
    * @category models
    */
   export type Encoded =
+    | LedgerLawEncoded
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Broken" }
-    | { readonly _tag: "Unheld" }
-    | { readonly _tag: "Unlisted"; readonly why: string }
     | { readonly _tag: "At"; readonly place: string }
-    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
-    | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
 
 /** What a place is, and what to write instead. */
@@ -140,7 +130,6 @@ const instead = `a constructor's checks turned off outside a schema's decode (di
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `${A.join(uncheckedRead, " and ")} are read but tests and the kit's hashed files; the files in ${uncheckedLedger} are listed`
-
 
 /** The places in one file, each as a finding at its line, or why it was not read. */
 const placesIn = Effect.fn("Unchecked.placesIn")(function* (

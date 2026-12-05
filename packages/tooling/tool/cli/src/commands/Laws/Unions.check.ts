@@ -45,14 +45,14 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
+import type { LedgerLawEncoded } from "./internal/listed.ts"
 import {
   answeredFindings,
   codeFiles,
   ledgerFindingLines,
-  ledgerLawCases,
+  ledgerLawFindingCases,
   listedPlaces,
-  standingFindingFields,
-  unreadFindingCase
+  placeAtCase
 } from "./internal/listed.ts"
 import { isVendoredUi } from "./internal/uiPackages.ts"
 import type { UnionsRead } from "./internal/unionsCode.ts"
@@ -87,13 +87,11 @@ export const unionsRead: ReadonlyArray<string> = ["apps/", "packages/", "scratch
  */
 export const UnionsFinding = S.TaggedUnion({
   Clean: listedPlaces,
-  ...ledgerLawCases,
   At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
+    ...placeAtCase,
     form: UnionsForm.pipe(S.annotateKey({ description: "Which form the place has" }))
   },
-  Standing: standingFindingFields(),
-  Unread: unreadFindingCase()
+  ...ledgerLawFindingCases()
 }).pipe(
   $I.annotate("UnionsFinding", {
     description: "No union told apart by hand or left open, or a refusal and each place"
@@ -117,7 +115,6 @@ export const UnionsFinding = S.TaggedUnion({
           `unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`
         ),
       Unheld: () => err(`unions:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
       At: ({ place, form }) => err(`${place}  ${instead(form)}`),
       ...ledgerFindingLines
     })
@@ -133,14 +130,9 @@ export declare namespace UnionsFinding {
    * @category models
    */
   export type Encoded =
+    | LedgerLawEncoded
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Broken" }
-    | { readonly _tag: "Unheld" }
-    | { readonly _tag: "Unlisted"; readonly why: string }
     | { readonly _tag: "At"; readonly place: string; readonly form: UnionsForm.Encoded }
-    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
-    | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
 
 /** What each form of place is, and what to write instead. */
@@ -153,7 +145,6 @@ const instead: (form: UnionsForm) => string = UnionsForm.match({
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `${A.join(unionsRead, " and ")} are read but tests, the vendored ui components and hooks and the kit's hashed files; the files in ${unionsLedger} are listed`
-
 
 /** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
 const againstLedger =

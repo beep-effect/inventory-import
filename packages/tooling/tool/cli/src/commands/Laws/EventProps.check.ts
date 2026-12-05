@@ -24,16 +24,16 @@ import { $I } from "../../internal/identity.ts"
 import { LawRead, Unread } from "./internal/budget.ts"
 import { EventPropKind, readEventProps } from "./internal/eventPropsCode.ts"
 import { isTest } from "./internal/idiomsCode.ts"
-import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import type { LedgerLawEncoded } from "./internal/listed.ts"
 import {
   answeredFindings,
   codeFiles,
   heldFindings,
   ledgerFindingLines,
-  ledgerLawCases,
+  ledgerLawFindingCases,
   listedPlaces,
-  standingFindingFields,
-  unreadFindingCase
+  placeAtCase
 } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isScratchSource, isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
@@ -84,15 +84,13 @@ export const eventPropsRead =
  */
 export const EventPropsFinding = S.TaggedUnion({
   Clean: listedPlaces,
-  ...ledgerLawCases,
   At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
+    ...placeAtCase,
     prop: S.String.pipe(S.annotateKey({ description: "The prop's name, as written" })),
     kind: EventPropKind.pipe(S.annotateKey({ description: "What it is: an atom, or another type" })),
     written: S.String.pipe(S.annotateKey({ description: "Its declared type, as written, on one line" }))
   },
-  Standing: standingFindingFields(),
-  Unread: unreadFindingCase()
+  ...ledgerLawFindingCases()
 }).pipe(
   $I.annotate("EventPropsFinding", {
     description: "Every prop named on<X> is a function, or a refusal and each one that is not"
@@ -116,7 +114,6 @@ export const EventPropsFinding = S.TaggedUnion({
           `event-props:check FAIL  a prop named on<X> is not a function. Write what each line says instead (${notRead}):`
         ),
       Unheld: () => err(`event-props:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
       At: ({ kind, place, prop, written }) => err(`${place}  ${insteadOf({ prop, kind, written })}`),
       ...ledgerFindingLines
     })
@@ -132,10 +129,8 @@ export declare namespace EventPropsFinding {
    * @category models
    */
   export type Encoded =
+    | LedgerLawEncoded
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Broken" }
-    | { readonly _tag: "Unheld" }
-    | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
         readonly place: string
@@ -143,9 +138,6 @@ export declare namespace EventPropsFinding {
         readonly kind: EventPropKind.Encoded
         readonly written: string
       }
-    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
-    | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
 
 /** What each kind of prop is, and what to write instead. */

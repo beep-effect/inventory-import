@@ -40,15 +40,15 @@ import { isCoveredBy } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { LawRead, Unread } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
-import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import type { LedgerLawEncoded } from "./internal/listed.ts"
 import {
   answeredFindings,
   codeFiles,
   heldFindings,
-  ledgerLawCases,
+  ledgerLawFindingCases,
   listedPlaces,
-  standingFindingFields,
-  unreadFindingCase
+  placeAtCase
 } from "./internal/listed.ts"
 import { WaitKind, readWaits } from "./internal/waitsCode.ts"
 
@@ -105,13 +105,11 @@ const isExcepted =
  */
 export const WaitsFinding = S.TaggedUnion({
   Clean: listedPlaces,
-  ...ledgerLawCases,
   At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
+    ...placeAtCase,
     kind: WaitKind.pipe(S.annotateKey({ description: "What kind of place waits in real time or reads the wall clock" }))
   },
-  Standing: standingFindingFields(),
-  Unread: unreadFindingCase()
+  ...ledgerLawFindingCases()
 }).pipe(
   $I.annotate("WaitsFinding", {
     description: "No test waits in real time and no source reads the wall clock, or a refusal and each place"
@@ -127,14 +125,9 @@ export declare namespace WaitsFinding {
    * @category models
    */
   export type Encoded =
+    | LedgerLawEncoded
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Broken" }
-    | { readonly _tag: "Unheld" }
-    | { readonly _tag: "Unlisted"; readonly why: string }
     | { readonly _tag: "At"; readonly place: string; readonly kind: WaitKind.Encoded }
-    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
-    | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
 
 /** What each kind of place is, and what to write instead. */

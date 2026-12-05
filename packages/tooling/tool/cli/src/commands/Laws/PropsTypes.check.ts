@@ -28,16 +28,16 @@ import { collapsedLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { LawRead, Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
-import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
+import type { LedgerLawEncoded } from "./internal/listed.ts"
 import {
   answeredFindings,
   codeFiles,
   heldFindings,
   ledgerFindingLines,
-  ledgerLawCases,
+  ledgerLawFindingCases,
   listedPlaces,
-  standingFindingFields,
-  unreadFindingCase
+  placeAtCase
 } from "./internal/listed.ts"
 import { PropsFault, propsNameOf, readPropsTypes } from "./internal/propsTypesCode.ts"
 import { isScratchSource, isVendoredUi, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
@@ -86,17 +86,15 @@ export const isPropsTypesFile =
  */
 export const PropsTypesFinding = S.TaggedUnion({
   Clean: listedPlaces,
-  ...ledgerLawCases,
   At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
+    ...placeAtCase,
     component: S.String.pipe(
       S.annotateKey({ description: "The exported component, by the name it is declared under" })
     ),
     fault: PropsFault.pipe(S.annotateKey({ description: "What is wrong with its props type" })),
     written: S.String.pipe(S.annotateKey({ description: "Its props type, as written" }))
   },
-  Standing: standingFindingFields(),
-  Unread: unreadFindingCase()
+  ...ledgerLawFindingCases()
 }).pipe(
   $I.annotate("PropsTypesFinding", {
     description: "Every exported component takes <Component>Props declared in its file, or a refusal and each place"
@@ -120,7 +118,6 @@ export const PropsTypesFinding = S.TaggedUnion({
           `props-types:check FAIL  an exported component takes props that are not <Component>Props declared in its file. Write what each line says (${notRead}):`
         ),
       Unheld: () => err(`props-types:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
       At: (at) => err(`${at.place}  ${insteadOf(at)}`),
       ...ledgerFindingLines
     })
@@ -136,10 +133,8 @@ export declare namespace PropsTypesFinding {
    * @category models
    */
   export type Encoded =
+    | LedgerLawEncoded
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Broken" }
-    | { readonly _tag: "Unheld" }
-    | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
         readonly place: string
@@ -147,9 +142,6 @@ export declare namespace PropsTypesFinding {
         readonly fault: PropsFault.Encoded
         readonly written: string
       }
-    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
-    | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
 
 /** A type as written, on one line and cut at 60 characters, as a sentence quotes it. */
