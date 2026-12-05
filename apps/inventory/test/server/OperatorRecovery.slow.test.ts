@@ -5,7 +5,7 @@
  */
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
-import { expect, layer } from "@effect/vitest"
+import { assert, expect, layer } from "@effect/vitest"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
@@ -14,9 +14,9 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Cookies from "effect/http/Cookies"
 
 import { betterAuth } from "better-auth"
+import { applySetCookies } from "better-auth/cookies"
 import type { Pool } from "pg"
 
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
@@ -35,8 +35,8 @@ const password = "a-password-for-the-recovery-fixture"
 const operationId = "a55d7f83-59d6-463f-9542-41db49c7c575"
 const encode = S.encodeSync(S.fromJsonString(S.Json))
 
-// Each sign-in issues a new session and its normal signed cookie.
-const accountsOn = (pool: Pool) => {
+// Only account creation uses the setup API. Every browser session is issued by the trial handler.
+const createAccountOn = (pool: Pool) => {
   const setup = betterAuth({
     database: pool,
     baseURL: testOrigin,
@@ -44,18 +44,37 @@ const accountsOn = (pool: Pool) => {
     emailAndPassword: { enabled: true },
     advanced: { cookiePrefix: "inventory" }
   })
-  const signIn = (email: string) =>
-    Effect.promise(() =>
-      setup.api.signInEmail({
-        body: { email, password },
-        asResponse: true
-      })
-    ).pipe(Effect.map((response) => Cookies.toCookieHeader(Cookies.fromSetCookie(response.headers.getSetCookie()))))
-  const create = (account: { readonly name: string; readonly email: string }) =>
+  return (account: { readonly name: string; readonly email: string }) =>
     Effect.promise(() => setup.api.signUpEmail({ body: { ...account, password } })).pipe(
       Effect.map((reply) => reply.user.id)
     )
-  return { create, signIn }
+}
+
+const trialBrowser = (auth: BetterAuthShape) => {
+  const jar = new Headers({ origin: testOrigin, "content-type": "application/json" })
+  const send = (path: string, init: RequestInit) =>
+    auth
+      .handle(new Request(testOrigin + "/api/auth/" + path, { ...init, headers: jar }))
+      .pipe(Effect.tap((response) => Effect.sync(() => applySetCookies(jar, response.headers.getSetCookie()))))
+  const signIn = (email: string) =>
+    send("sign-in/email", { method: "POST", body: encode({ email, password }) }).pipe(
+      Effect.map((response) => {
+        expect(response.status).toBe(200)
+        const cookie = jar.get("cookie")
+        assert.isString(cookie)
+        return cookie
+      })
+    )
+  const list = () =>
+    send("browser-accounts/list", { method: "GET" }).pipe(
+      Effect.tap((response) => Effect.sync(() => expect(response.status).toBe(200))),
+      Effect.flatMap((response) =>
+        Effect.promise(() => response.text()).pipe(Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Json))))
+      )
+    )
+  const select = (input: { readonly current: string; readonly account: string }) =>
+    send("browser-accounts/select", { method: "POST", body: encode(input) })
+  return { signIn, list, select }
 }
 
 const requests = (auth: BetterAuthShape) => ({
@@ -90,14 +109,36 @@ const fixtureFor = (operatorEmails: string) =>
     const d1 = yield* D1Binding
     const pool = yield* temporaryPostgres
     yield* applyTrialMigrations(pool)
-    const accounts = accountsOn(pool)
-    const operator = yield* accounts.create({ name: "Trial Operator", email: operatorEmail })
-    const member = yield* accounts.create({ name: "Trial Member", email: memberEmail })
-    const other = yield* accounts.create({ name: "Other Member", email: "other@example.test" })
-    const operatorCookie = yield* accounts.signIn(operatorEmail)
-    const first = yield* accounts.signIn(memberEmail)
-    const second = yield* accounts.signIn(memberEmail)
-    const otherCookie = yield* accounts.signIn("other@example.test")
+    const create = createAccountOn(pool)
+    const operator = yield* create({ name: "Trial Operator", email: operatorEmail })
+    const member = yield* create({ name: "Trial Member", email: memberEmail })
+    const other = yield* create({ name: "Other Member", email: "other@example.test" })
+    const layer = trialSignIn({
+      connection: Effect.succeed(pool),
+      d1,
+      production: false,
+      credential: Redacted.make("fixture-directory"),
+      delivery: O.none(),
+      challenge: O.none()
+    })
+    const context = yield* Layer.build(
+      layer.pipe(
+        Layer.provide(
+          settingsLayer({
+            ...testSettings,
+            BETTER_AUTH_URL: testOrigin,
+            AUTH_OPERATOR_EMAILS: operatorEmails
+          })
+        )
+      )
+    )
+    const auth = Context.get(context, BetterAuth)
+    const shared = trialBrowser(auth)
+    const independent = trialBrowser(auth)
+    const first = yield* shared.signIn(memberEmail)
+    const second = yield* independent.signIn(memberEmail)
+    const operatorCookie = yield* trialBrowser(auth).signIn(operatorEmail)
+    const otherCookie = yield* shared.signIn("other@example.test")
     yield* Effect.promise(() =>
       pool.query('UPDATE "user" SET "emailVerified"=true, "twoFactorEnabled"=true WHERE id IN ($1,$2,$3)', [
         operator,
@@ -122,29 +163,11 @@ const fixtureFor = (operatorEmails: string) =>
          CROSS JOIN unnest(ARRAY['2fa-','2fa-attempts-2fa-','2fa-otp-2fa-']) AS prefixes(prefix)`
       )
     )
-    const layer = trialSignIn({
-      connection: Effect.succeed(pool),
-      d1,
-      production: false,
-      credential: Redacted.make("fixture-directory"),
-      delivery: O.none(),
-      challenge: O.none()
-    })
-    const context = yield* Layer.build(
-      layer.pipe(
-        Layer.provide(
-          settingsLayer({
-            ...testSettings,
-            BETTER_AUTH_URL: testOrigin,
-            AUTH_OPERATOR_EMAILS: operatorEmails
-          })
-        )
-      )
-    )
     return {
       pool,
-      accounts,
-      ...requests(Context.get(context, BetterAuth)),
+      shared,
+      freshBrowser: () => trialBrowser(auth),
+      ...requests(auth),
       operator,
       member,
       other,
@@ -250,12 +273,27 @@ layer(Layer.merge(TestDatabase, NodeFileSystem.layer))("account-private authenti
         const before = yield* f.activity({ target, cookie })
         expect(before.status).toBe(200)
       }
+      const sharedBefore = yield* f.shared.list()
+      expect(sharedBefore).toEqual({
+        current: f.other,
+        accounts: expect.arrayContaining([
+          { id: target, name: "Trial Member", email: memberEmail },
+          { id: f.other, name: "Other Member", email: "other@example.test" }
+        ])
+      })
       const reset = yield* f.reset(request)
       expect(reset.status).toBe(200)
       for (const cookie of [f.first, f.second]) {
         const after = yield* f.activity({ target, cookie })
         expect(after.status).toBe(401)
       }
+      const sharedAfter = yield* f.shared.list()
+      expect(sharedAfter).toEqual({
+        current: f.other,
+        accounts: [{ id: f.other, name: "Other Member", email: "other@example.test" }]
+      })
+      const staleChoice = yield* f.shared.select({ current: f.other, account: target })
+      expect(staleChoice.status).toBe(409)
       const otherOwn = yield* f.activity({ target: f.other, cookie: f.otherCookie })
       expect(otherOwn.status).toBe(200)
       const privateEntry = yield* f.activity({ target, cookie: f.otherCookie })
@@ -265,7 +303,7 @@ layer(Layer.merge(TestDatabase, NodeFileSystem.layer))("account-private authenti
       const otherState = yield* securityState({ pool: f.pool, target: f.other })
       expect(memberState).toEqual([recovered])
       expect(otherState).toEqual([enrolled])
-      const newCookie = yield* f.accounts.signIn(memberEmail)
+      const newCookie = yield* f.freshBrowser().signIn(memberEmail)
       const own = yield* f.mine(newCookie)
       expect(own.status).toBe(200)
       const ownText = yield* Effect.promise(() => own.text())

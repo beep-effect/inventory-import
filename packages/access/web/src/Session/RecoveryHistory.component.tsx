@@ -15,8 +15,10 @@ import { useState } from "react"
 
 import { readerFormatters } from "@inventory/client/Reader.atoms"
 import { Button } from "@inventory/ui/components/button"
+import { Checkbox } from "@inventory/ui/components/checkbox"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
+import { Label } from "@inventory/ui/components/label"
 
 import { operatorReview, recoveryHistory, reviewedRecovery } from "./Authenticator.atoms.ts"
 
@@ -35,10 +37,16 @@ function ConfirmRecovery({
   return (
     <div className="grid gap-2">
       <p>Resetting signs {name} out on every browser and clears their trusted browsers.</p>
-      <label>
-        <input type="checkbox" checked={verified} onChange={(event) => setVerified(event.currentTarget.checked)} /> I
-        verified this member’s identity and confirmed they lost their authenticator and recovery codes.
-      </label>
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id="verified-recovery-member"
+          checked={verified}
+          onCheckedChange={(next) => setVerified(next === true)}
+        />
+        <Label htmlFor="verified-recovery-member">
+          I verified this member’s identity and confirmed they lost their authenticator and recovery codes.
+        </Label>
+      </div>
       <Button variant="destructive" disabled={!verified || result.waiting} onClick={() => reset(verified)}>
         Reset authenticator for {name}
       </Button>
