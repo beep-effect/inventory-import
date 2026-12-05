@@ -16,6 +16,7 @@ import { ReviewRegion } from "@inventory/review/Region/ReviewRegion.component"
 import { LoadState, RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
 import { ColumnMatch } from "@inventory/review/Region/values/ColumnMatch.value"
 import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { windowWidth } from "@inventory/ui/ContentWidth.atoms"
 import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
 vi.hoisted(() => {
@@ -38,10 +39,11 @@ const draw = (
       ReviewRegionProps,
       "explain" | "history" | "load" | "mode" | "onShowMatching" | "readOnly" | "summary" | "summaryAction"
     >
-  > & { readonly columns: ReadonlyArray<ReviewColumn> }
+  > & { readonly columns: ReadonlyArray<ReviewColumn> },
+  width = 1600
 ) => {
   const { columns, ...options } = input
-  const registry = AtomRegistry.make()
+  const registry = AtomRegistry.make({ initialValues: [[windowWidth, width]] })
   onTestFinished(() => registry.dispose())
   const decisions = Atom.make(emptyState)
   const region = h(ReviewRegion, {
@@ -133,4 +135,21 @@ it("offers flag explanations when loaded and keeps the caller's renderer idle wh
   expect(draw({ columns: [], explain })).toContain('aria-label="Why flagged?"')
   expect(draw({ columns: [], explain, load: LoadState.Loading() })).not.toContain('aria-label="Why flagged?"')
   expect(explain).not.toHaveBeenCalled()
+})
+
+it("draws the phone queue under its labelled review section and replaces it when the rows fail", () => {
+  const ready = draw({ columns: [] }, 390)
+  expect(ready).toMatch(/<section[^>]*data-review-region[^>]*aria-labelledby=/)
+  expect(ready).toContain('data-queue=""')
+  expect(ready).toContain('role="status"')
+  const failed = draw(
+    {
+      columns: [],
+      load: LoadState.Failed({ error: "No lines available.", onRetry: O.some(vi.fn()) })
+    },
+    390
+  )
+  expect(failed).toContain("No lines available.")
+  expect(failed).toContain("Try again")
+  expect(failed).not.toContain('data-queue=""')
 })
