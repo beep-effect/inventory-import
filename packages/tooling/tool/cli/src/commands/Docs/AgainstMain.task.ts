@@ -7,7 +7,10 @@
  * HEAD and main have two merge bases, the one on main's own line (its first parents) is where the branch left it: a
  * pull request's run checks out the merge of the branch into main, and once main has merged the branch too, the
  * branch's last commit is the other merge base, often the newer, which `git merge-base` alone would take. Main's
- * changes since then would count as the branch's. On
+ * changes since then would count as the branch's. In a merge group the base is the commit the group was built on,
+ * which its branch names (`gh-readonly-queue/<base>/pr-<number>-<sha>`, read with git, never from the environment),
+ * when that commit is here and HEAD descends from it: the groups queued ahead are on top of `origin/main`, and against
+ * it their changes would count as this pull request's. On
  * `main` itself the base is HEAD and only what is not committed yet is changed. Outside a git checkout, before a first
  * commit, or with no history shared with `main`, nothing is compared. A checkout with no `main`, or a shallow one, is
  * `Uncompared`: there the comparison would pass in silence, so a law refuses it. A rename is read as its old path and
@@ -32,6 +35,46 @@ import { MainBase } from "./AgainstMain.schema.ts"
 
 /** The paths git answers, one per NUL. */
 const pathsOf = (stdout: string): ReadonlyArray<string> => A.filter(Str.split("\0")(stdout), Str.isNonEmpty)
+
+/** A merge group's branch, as GitHub names it: the base branch, the pull request's number and the group's base. */
+const groupBranch = /^gh-readonly-queue\/.+\/pr-\d+-([0-9a-f]{40})$/
+
+/**
+ * The commit a merge group was built on, read from the name of the branch its run checks out; none for any other
+ * branch.
+ *
+ * **Details**
+ *
+ * GitHub names a group's branch `gh-readonly-queue/<base branch>/pr-<number>-<sha>`, and the forty lower-case hex
+ * digits at its end are the commit the group was built on, which holds main and the groups queued ahead of it. A name
+ * with a shorter or upper-case hash, or one that only begins or ends like a group's, is no group's.
+ *
+ * @category converting
+ */
+export const mergeGroupBase = (branch: string): O.Option<string> =>
+  O.flatMap(Str.match(groupBranch)(branch), (found) => A.get(found, 1))
+
+/** The commit HEAD's merge group was built on, when HEAD is on a group's branch and descends from that commit. */
+const groupBaseHere = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const branch = yield* repo.run("git", ["symbolic-ref", "--short", "-q", "HEAD"])
+  const named = branch.code === 0 ? mergeGroupBase(Str.trim(branch.stdout)) : O.none<string>()
+  if (O.isNone(named)) return named
+  // A commit that is missing, or that HEAD does not descend from, is no base: the comparison is then made with main.
+  const descends = yield* repo.run("git", ["merge-base", "--is-ancestor", named.value, "HEAD"])
+  return descends.code === 0 ? named : O.none<string>()
+})
+
+/** The files changed since a base, tracked or new and not ignored. */
+const changedSince = Effect.fnUntraced(function* (base: string): Effect.fn.Return<MainBase, RepoError, Repo> {
+  const repo = yield* Repo
+  const tracked = yield* repo.run("git", ["diff", "--name-only", "--no-renames", "-z", base])
+  const untracked = yield* repo.run("git", ["ls-files", "--others", "--exclude-standard", "-z"])
+  return MainBase.cases.Found.make({
+    base,
+    changed: A.dedupe(A.appendAll(pathsOf(tracked.stdout), pathsOf(untracked.stdout)))
+  })
+})
 
 /**
  * Where this branch left `main`, and every file changed since.
@@ -65,6 +108,8 @@ export const againstMain = Effect.fn("AgainstMain.base")(function* (): Effect.fn
   }
   const head = yield* git(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
   if (head.code !== 0) return MainBase.cases.NotCompared.make({ why: "this checkout has no commit yet" })
+  const group = yield* groupBaseHere()
+  if (O.isSome(group)) return yield* changedSince(group.value)
   const mainSha = Str.trim(main.value.stdout)
   const merged = yield* git(["merge-base", "--all", "HEAD", mainSha])
   const bases = A.filter(A.map(Str.split("\n")(merged.stdout), Str.trim), Str.isNonEmpty)
@@ -77,10 +122,5 @@ export const againstMain = Effect.fn("AgainstMain.base")(function* (): Effect.fn
     A.findFirst(bases, (candidate) => HashSet.has(onLine, candidate)),
     O.getOrElse(() => A.headNonEmpty(bases))
   )
-  const tracked = yield* git(["diff", "--name-only", "--no-renames", "-z", base])
-  const untracked = yield* git(["ls-files", "--others", "--exclude-standard", "-z"])
-  return MainBase.cases.Found.make({
-    base,
-    changed: A.dedupe(A.appendAll(pathsOf(tracked.stdout), pathsOf(untracked.stdout)))
-  })
+  return yield* changedSince(base)
 })

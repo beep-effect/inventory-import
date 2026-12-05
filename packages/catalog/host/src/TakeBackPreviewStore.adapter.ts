@@ -12,7 +12,6 @@ import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-import type * as SqlClient from "effect/sql/SqlClient"
 
 import type { D1 } from "@beep/d1/D1"
 import { Drizzle } from "@beep/d1/Drizzle"
@@ -29,15 +28,11 @@ import { takeBackOf } from "./internal/importTakeBack.ts"
  *
  * @category layers
  */
-export const TakeBackPreviewStoreD1: Layer.Layer<
-  TakeBackPreviewStore,
-  never,
-  SqlClient.SqlClient | D1Client.D1Client | D1
-> = Layer.effect(
+export const TakeBackPreviewStoreD1: Layer.Layer<TakeBackPreviewStore, never, D1Client.D1Client | D1> = Layer.effect(
   TakeBackPreviewStore,
   Effect.gen(function* () {
     const kit = yield* importStoreKit
-    const takeBacks = takeBackOf({ ...kit, ...readsOf(kit) })
+    const takeBacks = yield* takeBackOf({ ...kit, ...readsOf(kit) })
     const preview: TakeBackPreviewStoreShape["preview"] = takeBacks.preview
     return TakeBackPreviewStore.of({ preview })
   })

@@ -1,7 +1,7 @@
 /**
  * What the merge gate decides, with no GitHub and no git: a job's state from what GitHub says of it, the `main` a run
- * names in its step, the jobs a body says it mends, whether GitHub turned a merge request down only because a check
- * has not reported, and the gate's answer for one pull request at one moment.
+ * names in its step, the jobs a body says it mends, what a pull request's standing in the merge queue settles, and the
+ * gate's answer for one pull request at one moment.
  *
  * The one thing not to break: `Merge` only when `main` is not red (or the pull request mends what is), every job of the
  * pull request's run passed, and that run tested the `main` there is now; `Queue` on the same terms but the last, and
@@ -17,8 +17,8 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
-import type { CiJob, JobState, MergeInput, MergeTarget } from "./PrMerge.schema.ts"
-import { MainLanding, MainRun, MergeVerdict, PrRun } from "./PrMerge.schema.ts"
+import type { CiJob, JobState, MergeInput, MergeTarget, QueueStanding } from "./PrMerge.schema.ts"
+import { MainLanding, MainRun, MergeSubmission, MergeVerdict, PrRun } from "./PrMerge.schema.ts"
 
 /**
  * The name of the step of `ci.yml`'s `rest` that names the `main` a pull request's run tested, before the commit.
@@ -80,14 +80,20 @@ export const mendsOf = (body: string): ReadonlyArray<string> =>
   A.flatMap(Str.split(/\r?\n/)(body), (line) => A.fromNullishOr(/^\s*Mends main:\s*(.+?)\s*$/.exec(line)?.[1]))
 
 /**
- * Whether gh's refusal of a merge request says only that the pull request is not ready for the merge queue yet, most
- * often because a check of it has not reported: `gh pr merge` then falls back to auto-merge, which the repository does
- * not allow, and the same request a few minutes later goes through. GitHub's sentence decides it, never the mutation
- * name gh puts after every refusal on that path.
+ * What a pull request's standing settles, read before the gate asks GitHub to queue it and again after GitHub turns
+ * the request down: a head other than the one submitted is `HeadMoved`, a place in the merge queue is `Queued`
+ * whoever queued it, and neither settles nothing, so the gate asks, or says GitHub's refusal. GitHub documents the
+ * pull request's `mergeQueueEntry`, not the words of the enqueue's refusals, so the standing decides, never a sentence.
  *
- * @category predicates
+ * @category converting
  */
-export const checksNotReported = (said: string): boolean => Str.includes("Auto merge is not allowed")(said)
+export const settledByStanding = (read: {
+  readonly standing: QueueStanding
+  readonly head: string
+}): O.Option<MergeSubmission> =>
+  read.standing.head !== read.head
+    ? O.some(MergeSubmission.cases.HeadMoved.make({ head: read.standing.head }))
+    : O.map(read.standing.position, (position) => MergeSubmission.cases.Queued.make({ position: O.some(position) }))
 
 /** Why a pull request is not one the gate merges, before any run is read. */
 export const notMergeable = (target: MergeTarget): O.Option<string> =>

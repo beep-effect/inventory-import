@@ -121,9 +121,9 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   threshold, how an ambiguous value is read, what a second load does to a changed record: each is his, not a default,
   even one that only holds rows back.
 - **Finished work becomes a pull request, without being asked** (Benjamin, 2026-11-26). Work is done on a branch,
-  never on `main`. Check `git remote get-url --push origin` before the first push. Use the
-  [command for that remote](docs/publication.md#first-push-from-a-fresh-https-clone) so the publication gate checks the branch.
-  A fresh GitHub HTTPS clone uses the `gh` credential helper on its first push. Then open a pull request into
+  never on `main`. Agents publish their current feature branch with `bun run beep push`. The
+  [publication guide](docs/publication.md#push-a-feature-branch) covers credentials and the pre-push check.
+  Then open a pull request into
   `main` with `bun run beep pr open --title <title> --body-file <md>`: a title in the
   commit style, and a body that says what changed, what was checked and what was not. It ends the body with a
   provenance footer naming the session that owns the pull request. A branch that already has a pull request is
@@ -149,7 +149,8 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   step the plan names as his. Wait for checks and merges inside the turn (the gate's `--wait`, run in the
   background), never by ending it. Where the work left is his, ask him with the ask tool and hold the turn.
 - **Merge through the gate** with `bun run beep pr merge <n> --wait --head <sha>`. The gate refuses while `main` or the
-  pull request's own run is red, and submits at once with `--match-head-commit`; when `main` has moved since that run,
+  pull request's own run is red, and submits that head at once, to `main`'s merge queue with GitHub's enqueue (where
+  `main` has no queue, `gh pr merge --match-head-commit`); when `main` has moved since that run,
   `main`'s merge queue checks the head merged with it before it lands (Benjamin, 2026-12-04; where `main` has no
   queue, the gate checks that merge here first). It deletes the branch. `--auto` is gone: it merged later, on a `main`
   nobody checked (Benjamin, 2026-11-30). The Bash hook refuses `gh pr merge`.

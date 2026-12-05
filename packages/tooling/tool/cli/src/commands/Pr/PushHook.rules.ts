@@ -161,8 +161,12 @@ const wholesale = ["--mirror", "--all", "--branches", "--tags", "--follow-tags",
 
 const deletes = (word: string): boolean => word === "--delete" || holds(word, "d")
 
-/** What a destination is, said for the refusal, when it is one CLAUDE.md keeps for Benjamin. */
-const kept = (name: string): O.Option<string> => O.map(keptRef(name), keptRefWords)
+/**
+ * The push destination when it is reserved, with a name to print in the refusal.
+ *
+ * @category formatting
+ */
+export const keptPushTarget = (name: string): O.Option<string> => O.map(keptRef(name), keptRefWords)
 
 const isHead = (name: string) => name === "HEAD" || name === "@"
 
@@ -217,7 +221,7 @@ export const pushRefusal: {
   const target = A.findFirst(named, (name) =>
     O.flatMap(
       O.orElse(name, () => branch),
-      kept
+      keptPushTarget
     ).pipe(O.map((what) => (O.isNone(name) ? `the checked-out branch, ${what}` : what)))
   )
   const said = O.firstSomeOf([
