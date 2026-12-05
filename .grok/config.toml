@@ -1,0 +1,17 @@
+[mcp_servers.grafana]
+command = "docker"
+args = [
+  "run",
+  "--rm",
+  "-i",
+  "--entrypoint",
+  "/app/mcp-grafana",
+  "--network=container:inventory-telemetry",
+  "-e",
+  "GRAFANA_URL=http://127.0.0.1:3000",
+  "grafana/mcp-grafana:2.5.0",
+  "--transport",
+  "stdio",
+  "--disable-write",
+  "--enabled-tools=datasource,prometheus,loki,tempo,dashboard,search"
+]

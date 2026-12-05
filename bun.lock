@@ -1010,6 +1010,7 @@
     "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
     "@types/compression@1.8.1": "packages/patches/types-compression.patch",
     "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-480c28e.tgz": "packages/patches/alchemy-domain.patch",
+    "alchemy@vendor/alchemy/alchemy-480c28e.tgz": "packages/patches/alchemy.patch",
   },
   "overrides": {
     "@alchemy.run/1password": "file:vendor/alchemy/alchemy.run-1password-480c28e.tgz",

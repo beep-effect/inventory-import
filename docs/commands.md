@@ -60,7 +60,7 @@ More on these lines:
 - **`bun run beep ontology write`**: Writes the three files under `packages/ontology/generated/` (the OWL and SKOS Turtle and the thread's graph) from the vocabulary module. They are committed: after a change to the vocabulary, run it and commit what it wrote, or `bun run check` fails and names the first line that differs. A second run changes nothing
 - **`bun run db:reset`**: Deletes plain Vite's local database (`apps/inventory/.wrangler/state`) and re-applies migrations. `bun run dev`'s data is under `.alchemy/` at the root: stop it, delete `.alchemy/state` and `.alchemy/local`, start it again
 - **`bun run start`**: Builds and serves the production build on http://localhost:4173, with security headers, compressed (brotli, else gzip) as Cloudflare serves it; `PREVIEW_COMPRESSION=off` for the raw bytes
-- **`bun run beep app telemetry up`**: Optional (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends the Worker's and the browser's traces, metrics and logs to it. Never part of `bun run dev`; `telemetry:down` stops it
+- **`bun run beep app telemetry up`**: Optional (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends traces, metrics and logs from the browser, site and model Workers to it. Never part of `bun run dev`; `telemetry:down` stops it
 - **`bun run --cwd apps/inventory test test/server/Telemetry.test.ts`**: Site Worker OTLP tests against a stand-in collector, including all three signals' authorization, the trace rate and the background flush deadline
 
 ## The laws of `bun run check`
@@ -564,6 +564,7 @@ Write secrets directly to 1Password and print their receipts.
 
 | Command | What it does |
 | --- | --- |
+| `bun run beep secrets generate-password` | Generate and store a password in 1Password, then print its receipt after read-back. |
 | `bun run beep secrets mint-github` | Mint a GitHub App installation token for one repository with read-only metadata access, then store and verify it in 1Password. |
 
 ### `bun run beep scripts`
@@ -669,7 +670,7 @@ What runs after the build
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep app build identity` | Fail when the production Worker bundle carries the test identity or a test layer |
+| `bun run beep app build identity` | Fail when the production Worker bundle carries the test identity, a test layer or Better Auth's Test Utils |
 | `bun run beep app build preview` | Serve the built site and its model Worker on local Alchemy providers, with the site at localhost:4173 |
 | `bun run beep app build report` | Say what each chunk of the browser's build is made of, largest first |
 | `bun run beep app build startup` | Profile the built Website Worker with Wrangler and record active CPU time in the job summary when run in CI |
@@ -719,7 +720,7 @@ The ontology's own commands: write its generated files, run the reasoner and pri
 | --- | --- |
 | `bun run --cwd apps/inventory auth:schema` | `bun run beep app auth schema`: Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run --cwd apps/inventory build:report` | `BUNDLE_REPORT=1 vite build`; then `bun run beep app build report`: Say what each chunk of the browser's build is made of, largest first |
-| `bun run --cwd apps/inventory build` | `tsc -b --builders 2 --checkers 1`; then `vite build`; then `bun run beep app build identity`: Fail when the production Worker bundle carries the test identity or a test layer |
+| `bun run --cwd apps/inventory build` | `tsc -b --builders 2 --checkers 1`; then `vite build`; then `bun run beep app build identity`: Fail when the production Worker bundle carries the test identity, a test layer or Better Auth's Test Utils |
 | `bun run --cwd apps/inventory check` | Runs `tsrs -b --fast` |
 | `bun run --cwd apps/inventory db:check` | `bun run beep app db make-migrations --check`: Generate a named migration or check that the declarations, snapshot and migrated database agree. |
 | `bun run --cwd apps/inventory db:make-migrations` | `bun run beep app db make-migrations`: Generate a named migration or check that the declarations, snapshot and migrated database agree. |

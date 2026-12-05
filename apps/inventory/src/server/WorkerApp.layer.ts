@@ -8,6 +8,7 @@ import { env, waitUntil } from "cloudflare:workers"
 
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -15,6 +16,7 @@ import * as HttpClient from "effect/http/HttpClient"
 
 import { D1 } from "@beep/d1/D1"
 
+import { withAuthReference } from "@inventory/access-host/AuthReference"
 import { AccessLive } from "@inventory/access-host/Host"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
@@ -74,7 +76,9 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
         production: import.meta.env.PROD,
         backgroundTasks: O.some(waitUntil),
         rateLimit: true,
-        signInCodes: O.none()
+        signInCodes: O.none(),
+        // Better Auth's OpenAPI document, beside the API reference page: where that page is, in development only.
+        configureReference: import.meta.env.DEV ? withAuthReference : identity
       }),
     onSome: (site) => Layer.unwrap(Effect.map(site, ({ auth }) => auth)).pipe(Layer.provide(FetchHttpClient.layer))
   })

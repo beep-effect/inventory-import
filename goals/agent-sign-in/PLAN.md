@@ -15,7 +15,7 @@ Benjamin started this goal on 2026-12-04. [Start decision](../../explorations/ag
 
 | # | Repository or location | Step | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Inventory Import and home directory | Add the agent sign-in skill and establish a dedicated local Chrome profile. Record the vault item move before the GitHub exercise. | owner login item | doing |
-| 2 | Inventory Import | Witness GitHub confirm access and Cloudflare login via op-clip. Add the observed flows and handoff rule to the skill. | 1 | todo |
+| 1 | Inventory Import and home directory | Add the agent sign-in skill and establish a dedicated local Chrome profile. Record the vault item move before the GitHub exercise. | owner login item | done [notes](history/2026-12-05-step-2-witness.md#row-1-the-owner-login-item) |
+| 2 | Inventory Import | Witness GitHub confirm access and Cloudflare login via op-clip. Add the observed flows and handoff rule to the skill. | 1 | doing [notes](history/2026-12-05-step-2-witness.md) |
 | 3 | Inventory Import | Record the throwaway-account spike for agent-desktop confirming the 1Password extension prompt. | 2 | todo |
 | 4 | Inventory Import | Record the throwaway-account spike for an agent-owned Chrome virtual authenticator passkey with its key in 1Password. Add a proven route to the skill. | 2 | todo |
