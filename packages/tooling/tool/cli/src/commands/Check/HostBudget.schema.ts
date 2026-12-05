@@ -21,6 +21,13 @@
  * its steps in place of exact widths, with the budget file and the push's own run named by path (`BEEP_HOST_BUDGET`,
  * `BEEP_HOST_RUN`), since its steps run with a home of their own.
  *
+ * Memory bounds a run as well, and is the one thing a run waits for (the decision of 2026-12-04): while the host's
+ * available memory is under a floor (`memoryBudget.floor`, 24 GiB on the workstation, `BEEP_MEMORY_FLOOR_GIB` to name
+ * another), a run waits before it starts and says so; once it starts, turbo starts no more tasks at once than the
+ * memory above the floor carries at what one task was measured to hold (`memoryBudget.perTask`, `memoryWidths`). CPUs
+ * are never waited for. On CI no floor holds a run unless the variable names one, and then for at most
+ * `ciMemoryWaitLimit`.
+ *
  * The one thing not to break: a value the caller or CI gave always wins, so CI's runs, which name both widths, are
  * what they were, whatever ceilings are set; `VITEST_MAX_WORKERS` is let through by turbo without being hashed
  * (`passThroughEnv`), and the four `BEEP_*` variables are in no `turbo.json` list, so no width enters a cache key.
@@ -29,12 +36,14 @@
  */
 
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { $I } from "../../internal/identity.ts"
+import { HostMemory } from "./ProcessTable.schema.ts"
 
 /** A count of at least one. */
 const Count = S.Int.check(S.isGreaterThanOrEqualTo(1))
@@ -117,8 +126,36 @@ export declare namespace CeilingText {
 }
 
 /**
+ * A memory floor as `BEEP_MEMORY_FLOOR_GIB` gives it: GiB, a whole number or one with a fraction; `0` turns it off
+ *
+ * **Details**
+ *
+ * `24`, `12.5` and `0` are floors; `24G`, `-1` and `24 GiB` are not, and are said and passed over.
+ *
+ * @category models
+ */
+export const MemoryFloorText = S.String.check(
+  S.isPattern(/^[0-9]+(\.[0-9]+)?$/, { expected: "GiB as a number, such as 24 or 12.5; 0 turns the floor off" })
+).pipe(
+  $I.annotate("MemoryFloorText", {
+    description: "A memory floor as BEEP_MEMORY_FLOOR_GIB gives it: GiB, a whole number or one with a fraction"
+  })
+)
+
+export type MemoryFloorText = typeof MemoryFloorText.Type
+
+export declare namespace MemoryFloorText {
+  /**
+   * `MemoryFloorText` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
  * The variables a check run reads besides `TURBO_CONCURRENCY` and `VITEST_MAX_WORKERS`: the budget file's path, the
- * run file that already counts this run (a push's), and the two ceilings.
+ * run file that already counts this run (a push's), the two ceilings, and the memory floor in GiB.
  *
  * **Details**
  *
@@ -130,7 +167,8 @@ export const hostVariables = {
   budget: "BEEP_HOST_BUDGET",
   run: "BEEP_HOST_RUN",
   turboCeiling: "BEEP_TURBO_CEILING",
-  vitestCeiling: "BEEP_VITEST_CEILING"
+  vitestCeiling: "BEEP_VITEST_CEILING",
+  memoryFloor: "BEEP_MEMORY_FLOOR_GIB"
 } as const
 
 /**
@@ -167,6 +205,204 @@ export declare namespace RunFileName {
 export const runsFolderName = "host-runs"
 
 /**
+ * One figure of the memory budget, in GiB, with where it comes from
+ *
+ * **Details**
+ *
+ * `source` says what the number rests on, a decision or a measurement, so the one who changes it knows what to read
+ * first.
+ *
+ * @category models
+ */
+export class MemoryFigure extends S.Opaque<MemoryFigure, { readonly brand: unique symbol }>()(
+  S.Struct({
+    gib: S.Finite.check(S.isGreaterThan(0)).pipe(S.annotateKey({ description: "The figure, in GiB" })),
+    source: S.String.pipe(S.annotateKey({ description: "What the figure rests on, in words" }))
+  }).pipe(
+    $I.annotate("MemoryFigure", { description: "One figure of the memory budget, in GiB, with where it comes from" })
+  )
+) {}
+
+export declare namespace MemoryFigure {
+  /**
+   * `MemoryFigure` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly gib: number
+    readonly source: string
+  }
+}
+
+/**
+ * The memory a check run is bounded by: the floor it waits above, and what one turbo task holds
+ *
+ * **Details**
+ *
+ * A run starts while the host's available memory is at or above `floor`; under it, the run waits and says so. Once it
+ * starts, turbo starts no more tasks at once than the memory above the floor carries at `perTask` each.
+ *
+ * @category models
+ */
+export class MemoryBudget extends S.Opaque<MemoryBudget, { readonly brand: unique symbol }>()(
+  S.Struct({
+    floor: MemoryFigure.pipe(
+      S.annotateKey({ description: "The available memory under which a run waits; BEEP_MEMORY_FLOOR_GIB overrides it" })
+    ),
+    perTask: MemoryFigure.pipe(S.annotateKey({ description: "What one turbo task of a check was measured to hold" }))
+  }).pipe(
+    $I.annotate("MemoryBudget", {
+      description: "The memory a check run is bounded by: the floor it waits above, and what one turbo task holds"
+    })
+  )
+) {}
+
+export declare namespace MemoryBudget {
+  /**
+   * `MemoryBudget` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly floor: MemoryFigure.Encoded
+    readonly perTask: MemoryFigure.Encoded
+  }
+}
+
+/**
+ * The memory budget of a check run on the workstation: the one place its two figures are set.
+ *
+ * **Details**
+ *
+ * The floor is the 24 GiB the decision of 2026-12-04 proposed for the workstation. The figure a task holds is the
+ * worst of the records taken so far, one `check:changed` holding 9.1 GiB private at three turbo tasks; the
+ * baseline's numbers replace it here, and nowhere else.
+ *
+ * @category constants
+ */
+export const memoryBudget: MemoryBudget = MemoryBudget.make({
+  floor: MemoryFigure.make({
+    gib: 24,
+    source:
+      "the floor proposed for the workstation by the decision of 2026-12-04, A check waits only when memory is short"
+  }),
+  perTask: MemoryFigure.make({
+    gib: 3,
+    source:
+      "the records so far, one check:changed holding 5.7 to 9.1 GiB private at 3 to 4 turbo tasks: 9.1 GiB at 3 tasks, the worst, is about 3 GiB a task"
+  })
+})
+
+/**
+ * How often a run waiting for memory reads it again.
+ *
+ * @category constants
+ */
+export const memoryPollEvery = Duration.seconds(5)
+
+/**
+ * The longest a run on CI waits for memory before it starts anyway, saying so: CI never waits forever.
+ *
+ * @category constants
+ */
+export const ciMemoryWaitLimit = Duration.minutes(10)
+
+/**
+ * The memory floor a check run waits above, and where it came from
+ *
+ * **Details**
+ *
+ * The workstation's floor (`memoryBudget.floor`), the one `BEEP_MEMORY_FLOOR_GIB` gives, or none, with why: on CI
+ * unless the variable names one, the variable at `0`, the host's memory unread, or a floor at or above all the host's
+ * memory, which waiting could never meet.
+ *
+ * @category models
+ */
+export const MemoryFloor = S.TaggedUnion({
+  Budget: { gib: S.Finite.pipe(S.annotateKey({ description: "The workstation's floor, from memoryBudget" })) },
+  Environment: { gib: S.Finite.pipe(S.annotateKey({ description: "The floor BEEP_MEMORY_FLOOR_GIB gives" })) },
+  Off: { reason: S.String.pipe(S.annotateKey({ description: "Why no floor holds this run, in words" })) }
+}).pipe($I.annotate("MemoryFloor", { description: "The memory floor a check run waits above, and where it came from" }))
+
+export type MemoryFloor = typeof MemoryFloor.Type
+
+export declare namespace MemoryFloor {
+  /**
+   * `MemoryFloor`'s Budget case.
+   *
+   * @category models
+   */
+  export type Budget = Extract<MemoryFloor, { readonly _tag: "Budget" }>
+  /**
+   * `MemoryFloor`'s Budget case as it is written.
+   *
+   * @category models
+   */
+  export namespace Budget {
+    /**
+     * `MemoryFloor`'s Budget case as it is written.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Budget"
+      readonly gib: number
+    }
+  }
+  /**
+   * `MemoryFloor`'s Environment case.
+   *
+   * @category models
+   */
+  export type Environment = Extract<MemoryFloor, { readonly _tag: "Environment" }>
+  /**
+   * `MemoryFloor`'s Environment case as it is written.
+   *
+   * @category models
+   */
+  export namespace Environment {
+    /**
+     * `MemoryFloor`'s Environment case as it is written.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Environment"
+      readonly gib: number
+    }
+  }
+  /**
+   * `MemoryFloor`'s Off case.
+   *
+   * @category models
+   */
+  export type Off = Extract<MemoryFloor, { readonly _tag: "Off" }>
+  /**
+   * `MemoryFloor`'s Off case as it is written.
+   *
+   * @category models
+   */
+  export namespace Off {
+    /**
+     * `MemoryFloor`'s Off case as it is written.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Off"
+      readonly reason: string
+    }
+  }
+  /**
+   * `MemoryFloor` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = Budget.Encoded | Environment.Encoded | Off.Encoded
+}
+
+/**
  * A width of a check run and where it came from
  *
  * **Details**
@@ -201,6 +437,12 @@ export const Width = S.TaggedUnion({
   Ceiling: {
     variable: S.String.pipe(S.annotateKey({ description: "The variable that named the ceiling" })),
     count: Count.pipe(S.annotateKey({ description: "The caller's maximum, lower than the width it replaced" }))
+  },
+  Memory: {
+    count: Count.pipe(
+      S.annotateKey({ description: "The tasks the memory above the floor carries, lower than the width it replaced" })
+    ),
+    perTaskGib: S.Finite.pipe(S.annotateKey({ description: "What one task was taken to hold, in GiB" }))
   }
 }).pipe($I.annotate("Width", { description: "A width of a check run and where it came from" }))
 
@@ -344,6 +586,29 @@ export declare namespace Width {
     }
   }
   /**
+   * `Width`'s Memory case.
+   *
+   * @category models
+   */
+  export type Memory = Extract<Width, { readonly _tag: "Memory" }>
+  /**
+   * `Width`'s Memory case as it is written.
+   *
+   * @category models
+   */
+  export namespace Memory {
+    /**
+     * `Width`'s Memory case as it is written.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Memory"
+      readonly count: number
+      readonly perTaskGib: number
+    }
+  }
+  /**
    * `Width` as it is written.
    *
    * @category models
@@ -355,6 +620,7 @@ export declare namespace Width {
     | Derived.Encoded
     | Shared.Encoded
     | Ceiling.Encoded
+    | Memory.Encoded
 }
 
 /**
@@ -368,7 +634,8 @@ export const widthText: (width: Width) => string = Width.match({
   HostFile: ({ count }) => `${count}`,
   Derived: ({ count }) => `${count}`,
   Shared: ({ count }) => `${count}`,
-  Ceiling: ({ count }) => `${count}`
+  Ceiling: ({ count }) => `${count}`,
+  Memory: ({ count }) => `${count}`
 })
 
 /** Where a width came from, in words. */
@@ -383,7 +650,8 @@ const widthSource: (width: Width) => string = Width.match({
       ? `this run's part, ${host}`
       : `this run's part, ${host}, split between ${lanes} turbo runs of it`
   },
-  Ceiling: ({ count, variable }) => `at most ${count} by ${variable}`
+  Ceiling: ({ count, variable }) => `at most ${count} by ${variable}`,
+  Memory: ({ count, perTaskGib }) => `at most ${count} by the memory above the floor, about ${perTaskGib} GiB a task`
 })
 
 /**
@@ -468,6 +736,16 @@ export class HostReadings extends S.Opaque<HostReadings, { readonly brand: uniqu
       }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    memoryFloor: MemoryFloorText.pipe(
+      S.annotateKey({ description: "BEEP_MEMORY_FLOOR_GIB: the memory floor in GiB the caller names; 0 turns it off" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    ci: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the run is on CI (CI=true), which the workstation's floor does not hold" }),
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false))
     )
   }).pipe($I.annotate("HostReadings", { description: "What the host says about a check run's widths" }))
 ) {}
@@ -487,6 +765,8 @@ export declare namespace HostReadings {
     readonly turboCeiling?: string
     readonly vitestCeiling?: string
     readonly budgetPath?: string
+    readonly memoryFloor?: string
+    readonly ci?: boolean
   }
 }
 
@@ -765,17 +1045,175 @@ export const ceilingWidths = (input: { readonly widths: CheckWidths; readonly ho
   })
 }
 
+/** KiB in a GiB: `/proc/meminfo` writes KiB. */
+const kibPerGib = 1024 ** 2
+
+/** GiB as a sentence says them: 24.0 GiB. */
+const gibText = (kib: number): string => `${(kib / kibPerGib).toFixed(1)} GiB`
+
+/**
+ * The floor in GiB, when one holds the run.
+ *
+ * @category getters
+ */
+export const floorGibOf: (floor: MemoryFloor) => O.Option<number> = MemoryFloor.match({
+  Budget: ({ gib }) => O.some(gib),
+  Environment: ({ gib }) => O.some(gib),
+  Off: () => O.none()
+})
+
+/**
+ * The memory floor a check run waits above: `BEEP_MEMORY_FLOOR_GIB` when it is set (`0` turns it off), else none on
+ * CI, else the workstation's (`memoryBudget.floor`).
+ *
+ * **Details**
+ *
+ * No floor holds a run whose host's memory could not be read, nor one whose floor is at or above all the host's
+ * memory, which no wait could meet: a 16 GiB runner with the workstation's 24 GiB would otherwise wait forever.
+ *
+ * @category getters
+ */
+export const memoryFloorOf = (input: {
+  readonly host: HostReadings
+  readonly memory: O.Option<HostMemory>
+}): MemoryFloor => {
+  if (O.isNone(input.memory))
+    return MemoryFloor.cases.Off.make({ reason: "the host's memory could not be read from /proc/meminfo" })
+  const memory = input.memory.value
+  const named = O.flatMap(input.host.memoryFloor, S.decodeOption(S.NumberFromString))
+  const floor = O.match(named, {
+    onSome: (gib) =>
+      gib === 0
+        ? MemoryFloor.cases.Off.make({ reason: `${hostVariables.memoryFloor}=0 turns it off` })
+        : MemoryFloor.cases.Environment.make({ gib }),
+    onNone: () =>
+      input.host.ci
+        ? MemoryFloor.cases.Off.make({
+            reason: `on CI, which the workstation's floor does not hold; ${hostVariables.memoryFloor} names one there`
+          })
+        : MemoryFloor.cases.Budget.make({ gib: memoryBudget.floor.gib })
+  })
+  return O.match(floorGibOf(floor), {
+    onNone: () => floor,
+    onSome: (gib) =>
+      gib * kibPerGib >= memory.totalKib
+        ? MemoryFloor.cases.Off.make({
+            reason: `the floor of ${gib} GiB is at or above all of this host's ${gibText(memory.totalKib)}, which no wait could meet`
+          })
+        : floor
+  })
+}
+
+/**
+ * Whether a run must wait: a floor holds it and the host's available memory is under it.
+ *
+ * @category predicates
+ */
+export const memoryShort = (input: { readonly memory: HostMemory; readonly floor: MemoryFloor }): boolean =>
+  O.exists(floorGibOf(input.floor), (gib) => input.memory.availableKib < gib * kibPerGib)
+
+/**
+ * How many tasks at once the memory above the floor carries, at what one task was measured to hold; at least one.
+ * None when no floor holds the run.
+ *
+ * @category getters
+ */
+export const tasksCarried = (input: {
+  readonly memory: HostMemory
+  readonly floor: MemoryFloor
+  readonly perTask?: MemoryFigure
+}): O.Option<number> => {
+  const perTask = input.perTask ?? memoryBudget.perTask
+  return O.map(floorGibOf(input.floor), (gib) =>
+    Math.max(1, Math.floor((input.memory.availableKib - gib * kibPerGib) / (perTask.gib * kibPerGib)))
+  )
+}
+
+/**
+ * Turbo's width capped by the tasks the memory above the floor carries (`tasksCarried`).
+ *
+ * **Details**
+ *
+ * Only lowers, as a ceiling does: 61 GiB available over a floor of 24 at 3 GiB a task carries 12 tasks, which leaves a
+ * width of 3 as it is, and 30 GiB carries 2. A run whose turbo runs go side by side (`lanes`, 1 when absent) splits
+ * what the memory carries between them, at least one task each. A run no floor holds, and one whose caller named
+ * turbo's width (CI), are taken as they are. Vitest's width is not touched: a task's figure already holds its workers.
+ *
+ * @category combinators
+ */
+export const memoryWidths = (input: {
+  readonly widths: CheckWidths
+  readonly memory: HostMemory
+  readonly floor: MemoryFloor
+  readonly cpus: number
+  readonly lanes?: number
+  readonly perTask?: MemoryFigure
+}): CheckWidths => {
+  const { widths } = input
+  if (Width.guards.Caller(widths.turbo)) return widths
+  const perTask = input.perTask ?? memoryBudget.perTask
+  const lanes = Math.max(1, input.lanes ?? 1)
+  return O.getOrElse(
+    O.zipWith(
+      O.map(tasksCarried({ memory: input.memory, floor: input.floor, perTask }), (tasks) =>
+        Math.max(1, Math.floor(tasks / lanes))
+      ),
+      countOn({ width: widths.turbo, cpus: input.cpus }),
+      (carried, count) =>
+        carried < count
+          ? CheckWidths.make({
+              turbo: Width.cases.Memory.make({ count: carried, perTaskGib: perTask.gib }),
+              vitest: widths.vitest
+            })
+          : widths
+    ),
+    () => widths
+  )
+}
+
+/**
+ * The host's memory as a run reads it, and the floor that holds the run
+ *
+ * **Details**
+ *
+ * What the runner read when the run started, after any wait, for the last stage of `runWidths`.
+ *
+ * @category models
+ */
+export class MemoryAtStart extends S.Opaque<MemoryAtStart, { readonly brand: unique symbol }>()(
+  S.Struct({
+    memory: HostMemory.pipe(S.annotateKey({ description: "The host's memory when the run started" })),
+    floor: MemoryFloor.pipe(S.annotateKey({ description: "The floor that held the run, or why none did" }))
+  }).pipe(
+    $I.annotate("MemoryAtStart", {
+      description: "The host's memory as a run reads it, and the floor that holds the run"
+    })
+  )
+) {}
+
+export declare namespace MemoryAtStart {
+  /**
+   * `MemoryAtStart` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly memory: HostMemory.Encoded
+    readonly floor: MemoryFloor.Encoded
+  }
+}
+
 /**
  * The widths the check runner gives a turbo run, in one pipeline.
  *
  * **Details**
  *
  * The widths of a run alone (`checkWidths`), then its part of the host beside the other runs and between its own lanes
- * (`sharedWidths`), then the caller's ceilings (`ceilingWidths`). The sharing comes before the ceiling, so a run gets
- * the lower of its ceiling and its part: a ceiling divided too would cut a run that asks for little a second time. On
- * a four by four budget under ceilings of 10 and 1, a run alone in two lanes gets three by one. The ceiling is the
- * last stage today; a stage that derives from the final widths (a thread count from the final vitest count, say) goes
- * after it, here.
+ * (`sharedWidths`), then the caller's ceilings (`ceilingWidths`), then the memory above the floor (`memoryWidths`),
+ * when the host's memory was read. The sharing comes before the ceiling, so a run gets the lower of its ceiling and
+ * its part: a ceiling divided too would cut a run that asks for little a second time. On a four by four budget under
+ * ceilings of 10 and 1, a run alone in two lanes gets three by one. A stage that derives from the final widths (a
+ * thread count from the final vitest count, say) goes after the memory, here.
  *
  * @category getters
  */
@@ -784,8 +1222,9 @@ export const runWidths = (input: {
   readonly host: HostReadings
   readonly run: HostRun
   readonly lanes: number
-}): CheckWidths =>
-  ceilingWidths({
+  readonly memory?: MemoryAtStart
+}): CheckWidths => {
+  const capped = ceilingWidths({
     widths: sharedWidths({
       widths: checkWidths({ args: input.args, host: input.host }),
       runs: input.run.runs,
@@ -793,6 +1232,74 @@ export const runWidths = (input: {
     }),
     host: input.host
   })
+  return input.memory === undefined
+    ? capped
+    : memoryWidths({
+        widths: capped,
+        memory: input.memory.memory,
+        floor: input.memory.floor,
+        cpus: input.host.cpus,
+        lanes: input.lanes
+      })
+}
+
+/** The floor in words, with where it came from. */
+const floorWords: (floor: MemoryFloor) => string = MemoryFloor.match({
+  Budget: ({ gib }) => `the floor of ${gib} GiB (the workstation's; ${hostVariables.memoryFloor} overrides it)`,
+  Environment: ({ gib }) => `the floor of ${gib} GiB (${hostVariables.memoryFloor})`,
+  Off: ({ reason }) => `no memory floor (${reason})`
+})
+
+/** The reading in words: available memory and free swap. */
+const readingWords = (memory: HostMemory): string =>
+  `${gibText(memory.availableKib)} available and ${gibText(memory.swapFreeKib)} of swap free`
+
+/** What a task holds, in words, with what the figure rests on. */
+const perTaskWords = `a task of a check holds about ${memoryBudget.perTask.gib} GiB (${memoryBudget.perTask.source})`
+
+/**
+ * The one line a run prints when it starts to wait for memory: the reading, the floor, what a task holds, and how
+ * long it may wait.
+ *
+ * @category formatting
+ */
+export const memoryWaitingSentence = (input: {
+  readonly memory: HostMemory
+  readonly floor: MemoryFloor
+  readonly limit: O.Option<Duration.Duration>
+}): string => {
+  const until = O.match(input.limit, {
+    onNone: () => "It starts when available memory is back at the floor.",
+    onSome: (limit) =>
+      `It starts when available memory is back at the floor, or after ${Duration.format(limit)}, since on CI a run never waits longer.`
+  })
+  return `Waiting for memory: ${readingWords(input.memory)}, under ${floorWords(input.floor)}; ${perTaskWords}. ${until}`
+}
+
+/**
+ * The one line a run prints when it starts: at once, after a wait, or after the longest wait CI allows; with the
+ * reading, the floor, and the tasks the memory above it carries.
+ *
+ * @category formatting
+ */
+export const memoryStartSentence = (input: {
+  readonly memory: HostMemory
+  readonly floor: MemoryFloor
+  readonly waited: Duration.Duration
+  readonly gaveUp: boolean
+}): string => {
+  const carried = O.match(tasksCarried({ memory: input.memory, floor: input.floor }), {
+    onNone: () => "",
+    onSome: (tasks) =>
+      `; the memory above the floor carries ${tasks} ${tasks === 1 ? "task" : "tasks"} at once, as ${perTaskWords}`
+  })
+  const head = input.gaveUp
+    ? `Memory still under the floor after ${Duration.format(input.waited)}, the longest a run on CI waits, so it starts`
+    : Duration.isZero(input.waited)
+      ? "Memory: started at once"
+      : `Memory returned after ${Duration.format(input.waited)}, so it starts`
+  return `${head}: ${readingWords(input.memory)}, ${input.gaveUp || !Duration.isZero(input.waited) ? "against" : "at or above"} ${floorWords(input.floor)}${carried}.`
+}
 
 /**
  * The words turbo is given for its width: none when the caller gave its own, which turbo already reads.
