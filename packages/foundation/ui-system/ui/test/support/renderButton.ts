@@ -18,17 +18,13 @@ export const renderButton = Effect.fnUntraced(function* (Button: React.Component
   vi.stubGlobal("document", dom.window.document)
   const { createRoot } = yield* Effect.promise(() => import("react-dom/client"))
   const root = createRoot(dom.window.document.body)
-  onTestFinished(async () => {
-    try {
-      await React.act(() => root.unmount())
-    } finally {
-      vi.unstubAllGlobals()
-      dom.window.close()
-    }
+  const act = (action: () => void) => Effect.promise(() => React.act(() => Effect.runPromise(Effect.sync(action))))
+  const release = Effect.sync(() => {
+    vi.unstubAllGlobals()
+    dom.window.close()
   })
-  yield* Effect.promise(async () => {
-    await React.act(() => root.render(React.createElement(Button)))
-  })
+  onTestFinished(() => Effect.runPromise(act(() => root.unmount()).pipe(Effect.ensuring(release))))
+  yield* act(() => root.render(React.createElement(Button)))
   const button = dom.window.document.querySelector("button")
   assert.isNotNull(button, "The example must render a button")
   return () => button.click()
