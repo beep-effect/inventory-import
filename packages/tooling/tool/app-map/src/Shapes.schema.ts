@@ -160,7 +160,7 @@ export class ShapeFiles extends S.Opaque<ShapeFiles, { readonly brand: unique sy
 ) {}
 
 /**
- * What `map shapes` wrote for one capture
+ * What map shapes wrote for one capture
  *
  * @category models
  */

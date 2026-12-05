@@ -35,6 +35,13 @@ const prettyJson = S.encodeEffect(S.fromJsonString(S.Json, { space: 2 }))
 const decodeExchange = S.decodeUnknownEffect(HarExchange)
 const operationNamed = S.decodeOption(S.fromJsonString(S.Struct({ operationName: S.NonEmptyString })))
 const isJsonMedia = (mimeType: string) => /\bjson\b/i.test(mimeType)
+// An exchange of the API itself: whatever it sent was JSON, and it answered with JSON or with no body.
+const isApiCall = (exchange: HarExchange): boolean => {
+  const sent = exchange.request.postData
+  const content = exchange.response.content
+  const answered = O.isNone(O.filter(content.text, Str.isNonEmpty)) || isJsonMedia(content.mimeType)
+  return answered && (O.isNone(sent) || isJsonMedia(sent.value.mimeType))
+}
 
 interface Body {
   readonly operation: string
@@ -171,7 +178,9 @@ export const writeShapes = Effect.fn("Map.writeShapes")(function* (input: {
     }),
     { concurrency: 1 }
   )
-  const httpEntries = A.flatMap(onApi, ({ entry, path }) => (A.contains(target.graphqlPaths, path) ? [] : [entry]))
+  const httpEntries = A.flatMap(onApi, ({ entry, exchange, path }) =>
+    !A.contains(target.graphqlPaths, path) && isApiCall(exchange) ? [entry] : []
+  )
   const openApiFile = paths.join(folder, "openapi.json")
   const httpArchive: S.JsonObject = { log: { ...archive.log, entries: httpEntries } }
   const openApi = A.isReadonlyArrayNonEmpty(httpEntries)

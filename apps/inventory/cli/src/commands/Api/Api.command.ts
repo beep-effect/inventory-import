@@ -25,7 +25,7 @@ export const documentCommand = Command.make(
   "document",
   {},
   Effect.fn("api.document")(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const text = yield* S.encodeEffect(documentJson)(OpenApi.fromApi(Api))
+    const text = yield* Api.pipe(OpenApi.fromApi, S.encodeEffect(documentJson))
     yield* Console.log(text)
   })
 ).pipe(
