@@ -82,3 +82,10 @@ niced, as listings; nothing was removed:
 - A stack's memory is its processes' resident memory; their swap is not read.
 
 The two-hour quiet window for worktrees is [Benjamin's decision](../../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-merged-worktrees-quiet-for-two-hours.md).
+
+## Hosted verification, December 5
+
+The hosted CLI suite passed all 14 `Leftovers.test.ts` cases and 39 `PrePushLeases.test.ts` cases. These cover
+listing without removal, requiring named worktrees on removal, and preserving resources whose ownership or use
+cannot be established. The workstation listings above exercised discovery against 125 real worktrees. The
+destructive cases used fixtures. [Hosted CLI test log](https://github.com/beep-effect/inventory-import/actions/runs/47509227755)

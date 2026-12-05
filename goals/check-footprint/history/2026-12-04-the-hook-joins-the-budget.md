@@ -131,3 +131,11 @@ On the host, in the lane's worktree, at 2e78f7dd1 and after:
   `Check width` line in the push's log.
 - CI's logs: CI's widths are pinned by a test and no workflow changed; the pull request's laws and rest jobs are the
   proof.
+
+## Hosted preflight receipt, December 5
+
+The preflight on `e2a7b6666` ran all selected steps. All 19 step announcements named the same host-run file,
+`/home/runner/.cache/beep/host-runs/3116-hyqhso`. The root laws announced a ceiling of ten Turbo tasks and one
+Vitest worker. The runner selected two tasks and one worker and named the same host-run file. The full preflight
+passed. Its separate cache-manifest comparison failed and is tracked in step 7. The workstation concurrency and
+swap measurements belong to step 13. [Hosted preflight log](https://github.com/beep-effect/inventory-import/actions/runs/47509227755)

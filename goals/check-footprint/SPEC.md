@@ -83,7 +83,8 @@ The numbers are proposed with the packet and are Benjamin's to change.
       widths, how many runs went beside it, CPU seconds, peak memory of its process tree) that
       `bun run beep check history` prints, and [PLAN](PLAN.md) holds a baseline taken in quiet hours before the
       steps that change what a run costs: ten runs each of the two checks, three of each kind of push, four checks
-      at once and two pushes at once.
+      at once and two pushes at once. For the missing code-push and simultaneous-push cases, use the
+      [approved retrospective measurements](../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-reconstruct-the-missing-push-baseline.md).
 - [ ] A push takes at most 15 minutes at the median of three pushes of code changes, against 28 to 33 before,
       read from the records.
 - [ ] A push that changes only documents takes at most 5 minutes, measured against its baseline.
@@ -98,9 +99,9 @@ The numbers are proposed with the packet and are Benjamin's to change.
       the folder's newest file is no newer after a push.
 - [ ] `promises:check` replays when no installed type changed and runs again when one did, and the laws that
       compare with main run in one process and are never replayed: the hash experiment and one run's log.
-- [ ] The hook's runs appear in `~/.cache/beep/host-runs/` and take their part of the host's widths: the first line
+- [x] The hook's runs appear in `~/.cache/beep/host-runs/` and take their part of the host's widths: the first line
       of each step says so.
-- [ ] A check or a push killed with `kill -9` leaves no turbo, Vitest or workerd process after a minute, and the
+- [x] A check or a push killed with `kill -9` leaves no turbo, Vitest or workerd process after a minute, and the
       next push removes the clone, the base folder and the ref it left: shown once for each.
 - [ ] A push whose hook runs longer than 20 minutes lands on the remote, shown once; and a branch that edits a
       workflow file without its fingerprint fails `bun run check`.
@@ -111,9 +112,9 @@ The numbers are proposed with the packet and are Benjamin's to change.
       none today.
 - [ ] A pull request's CI replays at least a quarter of its tasks at the median of ten runs, against 3%, and a job
       waits under a minute for a runner at the median while the merge queue is busy.
-- [ ] `bun run beep` lists the hook's leftovers, the dev stacks and the worktrees that are merged and clean, and
+- [x] `bun run beep` lists the hook's leftovers, the dev stacks and the worktrees that are merged and clean, and
       removes on request only what the constraint above allows.
-- [ ] `docs/standards/engineering.md` says what a workstation check now carries and what bounds it.
+- [x] `docs/standards/engineering.md` says what a workstation check now carries and what bounds it.
 - [ ] `bun run check:full` passes at the goal's last commit.
 
 ## Decisions
