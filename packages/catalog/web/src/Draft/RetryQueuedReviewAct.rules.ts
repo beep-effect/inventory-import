@@ -205,6 +205,6 @@ export const retryAfterRematch = ({
   return client.ImportReview({ importId: act.command.importId }).pipe(
     Effect.flatMap((read) => retryQueuedReviewAct({ client, act, refusal: refused.value, read })),
     // A failed read leaves the original command and refusal available to the next Open or Retry.
-    Effect.catch(() => Effect.succeed(hold))
+    Effect.orElseSucceed(() => hold)
   )
 }
