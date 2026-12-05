@@ -68,7 +68,10 @@ export const endingText = (cause: Cause.Cause<unknown>): O.Option<string> => {
 /**
  * Prints how a failed run ended, on standard error, once: `endingText`'s text, or nothing.
  *
- * @example program.pipe(Effect.tapCause(sayEnding), BunRuntime.runMain({ disableErrorReporting: true }))
+ * **Details**
+ *
+ * At the Bun entry point, attach `Effect.tapCause(sayEnding)` and disable the runtime’s default error reporting
+ * so the final message appears once.
  */
 export const sayEnding = (cause: Cause.Cause<unknown>): Effect.Effect<void> =>
   O.match(endingText(cause), { onNone: () => Effect.void, onSome: (text) => Console.error(text) })

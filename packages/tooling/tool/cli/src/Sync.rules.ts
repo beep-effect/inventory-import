@@ -176,8 +176,16 @@ export const placed =
  * The members written directly in an array or an object: an array's items, an object's `"key": value` pairs, each
  * from its first character to its last. What a string, a comment or a block inside a member holds divides nothing.
  *
- * @example
- * membersOf({ start: 0, end: 21 })('{ "a": [1, 2], "b": 3 }') // the spans of `"a": [1, 2]` and `"b": 3`
+ * **Example** (Keeping nested array entries inside their object member)
+ *
+ * ```ts
+ * import { membersOf } from "./Sync.rules.ts"
+ *
+ * const text = '{ "a": [1, 2], "b": 3 }'
+ * const members = membersOf({ start: 0, end: text.length })(text)
+ * members.map(({ start, end }) => text.slice(start, end))
+ * // => ['"a": [1, 2]', '"b": 3']
+ * ```
  *
  * @category rules
  */
@@ -282,9 +290,14 @@ export const stringsIn =
  * An array as the formatter leaves it: on one line when that line stays within the print width, otherwise one item
  * a line, with no trailing comma. `items` are already JSON.
  *
- * @example
- * renderArray({ indent: "  ", before: 12, after: 1 })(['"package.json"', '"apps/*\/package.json"'])
- * // '["package.json", "apps/*\/package.json"]'
+ * **Example** (Keeping a short file list on one line)
+ *
+ * ```ts
+ * import { renderArray } from "./Sync.rules.ts"
+ *
+ * renderArray({ indent: "  ", before: 12, after: 1 })(['"package.json"', '"settings.json"'])
+ * // => '["package.json", "settings.json"]'
+ * ```
  *
  * @category rules
  */

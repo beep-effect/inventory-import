@@ -197,14 +197,21 @@ const madeVirtual = (table: ListedTable) => O.exists(table.sql, (sql) => Str.sta
  * triggers rebuild; SQLite's and Cloudflare's own (`sqlite_…`, `_cf_…`); and the migrations' ledger (wrangler's
  * `d1_migrations` or Alchemy's `__alchemy_migrations`), which a new database already has.
  *
- * @example
+ * **Example** (Keeping application tables while excluding search indexes and migrations)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { ListedTable, dumpTables } from "./DatabaseDump.task.ts"
+ *
  * dumpTables([
- *   { name: "item", sql: O.some('CREATE TABLE "item" (…)') },
- *   { name: "itemSearch", sql: O.some("CREATE VIRTUAL TABLE itemSearch USING fts5(…)") },
- *   { name: "itemSearch_data", sql: O.some("CREATE TABLE 'itemSearch_data'(…)") },
- *   { name: "d1_migrations", sql: O.some("CREATE TABLE d1_migrations(…)") },
- *   { name: "__alchemy_migrations", sql: O.some('CREATE TABLE "__alchemy_migrations" (…)') }
- * ]) // ["item"]
+ *   ListedTable.make({ name: "item", sql: O.some("CREATE TABLE item (id TEXT)") }),
+ *   ListedTable.make({ name: "itemSearch", sql: O.some("CREATE VIRTUAL TABLE itemSearch USING fts5(title)") }),
+ *   ListedTable.make({ name: "itemSearch_data", sql: O.some("CREATE TABLE itemSearch_data (id INTEGER)") }),
+ *   ListedTable.make({ name: "d1_migrations", sql: O.none() }),
+ *   ListedTable.make({ name: "__alchemy_migrations", sql: O.none() })
+ * ])
+ * // => ["item"]
+ * ```
  *
  * @category rules
  */

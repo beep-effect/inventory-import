@@ -20,7 +20,10 @@ import { ToolFailed } from "./Tool.schema.ts"
  * Runs one tool and waits for it: 0 ends well, any other code fails with `ToolFailed`, which prints nothing more. The
  * program is the one installed at the root when there is one, else the name on the path.
  *
- * @example runTool(tools.formatCheck) // oxfmt --check, from the root
+ * **Details**
+ *
+ * For the formatting check, this runs `oxfmt --check` from the repository root.
+ *
  * @category commands
  */
 export const runTool = Effect.fn("Tool.run")(function* (
@@ -60,7 +63,10 @@ export const runTool = Effect.fn("Tool.run")(function* (
 /**
  * Runs tools one after another, as a line's `&&` did: the first that fails stops the rest.
  *
- * @example runTools([tools.sortImportsFix, tools.format]) // oxlint --fix, then oxfmt
+ * **Details**
+ *
+ * When fixing imports before formatting, run the import fixer first. A failed fix stops the sequence before formatting.
+ *
  * @category commands
  */
 export const runTools = Effect.fn("Tool.runAll")(function* (

@@ -62,9 +62,18 @@ import { versionSyncPlan } from "../VersionSync/VersionSync.task.ts"
 /**
  * A held group's label as its reason and, after " To move: ", what moves it by hand.
  *
- * @example
- * heldBecause("Pinned as one set. To move: `bun run beep vendor alchemy repin main`")
- * // { reason: "Pinned as one set.", move: some("`bun run beep vendor alchemy repin main`") }
+ * **Example** (Keeping the manual update command with its hold reason)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { heldBecause } from "./Deps.task.ts"
+ *
+ * const held = heldBecause("Pinned as one set. To move: bun run beep vendor alchemy repin main")
+ * held.reason
+ * // => "Pinned as one set."
+ * O.getOrNull(held.move)
+ * // => "bun run beep vendor alchemy repin main"
+ * ```
  *
  * @category rules
  */
@@ -267,8 +276,19 @@ const byRelease: Order.Order<Version> = Order.combine(
 /**
  * Whether a version was released after another.
  *
- * @example
- * O.zipWith(versionOf("4.1.5"), versionOf("4.1.4"), (candidate, current) => newerThan(current)(candidate)) // some(true)
+ * **Example** (Comparing patch versions numerically)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { newerThan, versionOf } from "./Deps.task.ts"
+ *
+ * const current = O.getOrThrow(versionOf("4.1.9"))
+ * const candidate = O.getOrThrow(versionOf("4.1.10"))
+ * newerThan(current)(candidate)
+ * // => true
+ * newerThan(candidate)(current)
+ * // => false
+ * ```
  *
  * @category rules
  */

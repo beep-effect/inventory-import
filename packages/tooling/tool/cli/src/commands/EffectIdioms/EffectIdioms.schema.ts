@@ -376,7 +376,17 @@ const patternPartsOf = (key: string): ExportPatternParts.Encoded => {
  * An exports-map key with exactly one `*` (`./*`, `./internal/*.js`), decoded into its base and trailer; encoded, the
  * key as written. A key with no star, or two, is an exact key, not one of these.
  *
- * @example S.decodeOption(ExportPattern)("./*.js") // Some({ base: "./", trailer: ".js" })
+ * **Example** (Splitting a wildcard export into its fixed parts)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { ExportPattern } from "./EffectIdioms.schema.ts"
+ *
+ * const pattern = S.decodeUnknownSync(ExportPattern)("./*.js")
+ * [pattern.base, pattern.trailer]
+ * // => ["./", ".js"]
+ * ```
+ *
  * @category models
  */
 export const ExportPattern = S.String.check(

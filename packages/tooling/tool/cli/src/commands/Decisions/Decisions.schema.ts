@@ -258,8 +258,18 @@ export declare namespace DecisionReference {
  * A `DecisionReference` as a link field writes it: `<id>`, or `<id>#<part>`. What follows the first `#` is the part,
  * so `<id>#` and `<id>#   ` name no part and are refused.
  *
- * @example S.decodeUnknownSync(DecisionReferenceFromString)("decisions/2026-11-29-a#the second clause")
- * // { decision: "decisions/2026-11-29-a", part: some("the second clause") }
+ * **Example** (Reading a reference to one clause of a decision)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { DecisionReferenceFromString } from "./Decisions.schema.ts"
+ *
+ * const ref = S.decodeUnknownSync(DecisionReferenceFromString)("decisions/2026-11-29-a#the second clause")
+ * [ref.decision, O.getOrNull(ref.part)]
+ * // => ["decisions/2026-11-29-a", "the second clause"]
+ * ```
+ *
  * @category models
  */
 export const DecisionReferenceFromString = S.String.pipe(

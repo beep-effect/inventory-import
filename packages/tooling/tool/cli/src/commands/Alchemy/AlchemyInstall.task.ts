@@ -39,7 +39,9 @@ import { RefusingProxy } from "./RefusingProxy.service.ts"
 /**
  * A tool run with the terminal as its standard streams, as `subprocess.run` without capture ran it: its exit code.
  *
- * @example yield* inTerminal({ command: "bun", args: ["install"], cwd: repo.root }) // 0
+ * **Details**
+ *
+ * An install uses `bun install` in the chosen checkout. Its output goes to the terminal and its exit code goes to the caller.
  */
 export const inTerminal = Effect.fn("AlchemyInstall.inTerminal")(function* ({
   command,
@@ -123,7 +125,9 @@ const said = (value: unknown): string => (P.isString(value) ? value : P.isUndefi
 /**
  * The install of a copy of this tree with an empty cache, refused the registry.
  *
- * @example yield* installWithoutRegistry(pin) // "  installed from an empty cache without pkg.alchemy.run: …"
+ * **Details**
+ *
+ * A successful run reports the packages installed from the empty cache while access to the registry was blocked.
  */
 export const installWithoutRegistry = Effect.fn("AlchemyInstall.installWithoutRegistry")(function* (
   pin: Pin

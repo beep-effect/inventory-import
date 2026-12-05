@@ -528,7 +528,17 @@ export declare namespace PathCover {
  *
  * A path as a list writes it, read for what it covers: a folder by its closing slash, a file by its whole path.
  *
- * @example S.decodeOption(CoverPath)(".agents/") // Some(Folder { prefix: ".agents/" })
+ * **Example** (Distinguishing a folder prefix from a single file)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { CoverPath } from "./Text.schema.ts"
+ *
+ * const cover = S.decodeUnknownSync(CoverPath)(".agents/")
+ * cover._tag === "Folder" && cover.prefix
+ * // => ".agents/"
+ * ```
+ *
  * @category models
  */
 export const CoverPath = S.String.pipe(

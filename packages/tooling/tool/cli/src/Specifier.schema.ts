@@ -299,14 +299,33 @@ export declare namespace ModuleSpecifier {
  * A module specifier read into what it names. The decode never fails: anything that is no path, built-in, alias or
  * package is read as `absolute`.
  *
- * @example readModuleSpecifier("@beep/schema/LiteralKit") // Some(PackageSpecifier { name: "@beep/schema", subpath: Some("LiteralKit") })
+ * **Example** (Separating a scoped name from its subpath)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { readModuleSpecifier } from "./Specifier.schema.ts"
+ *
+ * const part = O.getOrThrow(readModuleSpecifier("@beep/schema/LiteralKit"))
+ * part.kind === "Package" && [part.name, O.getOrNull(part.subpath)]
+ * // => ["@beep/schema", "LiteralKit"]
+ * ```
  */
 export const readModuleSpecifier = (text: string): O.Option<ModuleSpecifier> => S.decodeOption(ModuleSpecifier)(text)
 
 /**
  * The package a specifier names, by its name with its scope; none for a path, a built-in, an alias or anything else.
  *
- * @example packageNameOf("effect/Schema") // Some("effect")
+ * **Example** (Reading the package name from a module import)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { packageNameOf } from "./Specifier.schema.ts"
+ *
+ * O.getOrNull(packageNameOf("effect/Schema"))
+ * // => "effect"
+ * O.isNone(packageNameOf("./local.ts"))
+ * // => true
+ * ```
  */
 export const packageNameOf = (text: string): O.Option<string> =>
   O.flatMap(readModuleSpecifier(text), (parts) =>
@@ -316,7 +335,15 @@ export const packageNameOf = (text: string): O.Option<string> =>
 /**
  * The path a relative specifier names, its `?query` and `#fragment` cut off; none for any other specifier.
  *
- * @example relativePathOf("./a.csv?raw") // Some("./a.csv")
+ * **Example** (Dropping the query when resolving a relative file)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { relativePathOf } from "./Specifier.schema.ts"
+ *
+ * O.getOrNull(relativePathOf("./a.csv?raw"))
+ * // => "./a.csv"
+ * ```
  */
 export const relativePathOf = (text: string): O.Option<string> =>
   O.flatMap(readModuleSpecifier(text), (parts) =>

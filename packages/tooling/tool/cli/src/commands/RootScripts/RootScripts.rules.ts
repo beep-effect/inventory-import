@@ -60,9 +60,18 @@ const byItsName = (script: RemovedScript): readonly [string, RemovedScript] => [
  *
  * Returns the text and how many mentions it had.
  *
+ * **Example** (Rewriting a removed command without matching longer names)
+ *
+ * ```ts
+ * import { RemovedScript } from "./RootScripts.schema.ts"
+ * import { rewriteMentions } from "./RootScripts.rules.ts"
+ *
+ * const removed = [RemovedScript.make({ name: "docs:check", command: "bun run beep docs check", passesDashes: false })]
+ * rewriteMentions({ text: "bun run docs:check and bun run docs:checked", removed }).text
+ * // => "bun run beep docs check and bun run docs:checked"
+ * ```
  *
  * @category rules
- * @example   rewriteMentions({ text: "Run `bun run docs:check`.", removed }).text // "Run `bun run beep docs check`."
  */
 export const rewriteMentions = (options: {
   readonly text: string
@@ -114,9 +123,22 @@ const oneCutDecision =
  *
  * Returns the refusal, with the command to run instead, or none.
  *
+ * **Example** (Letting a workspace keep a command it still defines)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { RemovedScript } from "./RootScripts.schema.ts"
+ * import { redirectOf } from "./RootScripts.rules.ts"
+ *
+ * const removed = [RemovedScript.make({ name: "docs:check", command: "bun run beep docs check", passesDashes: false })]
+ * const command = "bun run docs:check"
+ * O.getOrThrow(redirectOf({ command, removed, here: ["beep"] })).endsWith("  bun run beep docs check")
+ * // => true
+ * O.isNone(redirectOf({ command, removed, here: ["docs:check"] }))
+ * // => true
+ * ```
  *
  * @category rules
- * @example   redirectOf({ command: "bun run docs:check", removed, here: ["beep"] }) // O.some("… bun run beep docs check")
  */
 export const redirectOf = (options: {
   readonly command: string
