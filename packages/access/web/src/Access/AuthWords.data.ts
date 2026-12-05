@@ -24,8 +24,11 @@ export const signUpClosed =
   "New accounts are not open here. Ask the person who runs this app to add your email, then try again."
 
 /**
- * Said for a test account the person's menu could not sign in as (Benjamin, 2026-12-03, "a refused sign in as has its
- * own sentence"): the person typed no email or password, so the sign-in page's "check both" would not fit.
+ * Shown when switching to a test account fails. The person chose an account from a menu and entered no credentials.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-03-a-refused-sign-in-as-has-its-own-sentence
  *
  * @category constants
  */

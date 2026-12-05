@@ -462,34 +462,6 @@ export declare namespace SuggestRejection {
 }
 
 /**
- * Why saving the review's decisions is refused
- *
- * **Details**
- *
- * Why saving the review's decisions is refused: each refusal `decide` answers with.
- *
- * @category models
- */
-export const DecideRejection = S.Union([Forbidden, ImportNotFound, AlreadyImported, RevisionAhead, DraftBusy]).pipe(
-  $I.annotate("DecideRejection", { description: "Why saving the review's decisions is refused" }),
-  S.toTaggedUnion("_tag")
-)
-export type DecideRejection = typeof DecideRejection.Type
-export declare namespace DecideRejection {
-  /**
-   * `DecideRejection` on the wire.
-   *
-   * @category models
-   */
-  export type Encoded =
-    | Forbidden.Encoded
-    | ImportNotFound.Encoded
-    | AlreadyImported.Encoded
-    | RevisionAhead.Encoded
-    | DraftBusy.Encoded
-}
-
-/**
  * Why a confirm is refused
  *
  * **Details**

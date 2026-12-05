@@ -59,7 +59,7 @@ export type AuthBackgroundTasks = NonNullable<NonNullable<BetterAuthOptions["adv
 
 /**
  * Runs a hook for Better Auth: its value is what the hook answers, and a `HookRefused` rejects as Better Auth's
- * `APIError("FORBIDDEN")` with the same sentence.
+ * `APIError("FORBIDDEN")` with the same sentence. A plugin may also supply its own protocol error, such as a conflict during a directory update.
  *
  * **Example** (Passing an approved value through to Better Auth)
  *
@@ -74,8 +74,10 @@ export type AuthBackgroundTasks = NonNullable<NonNullable<BetterAuthOptions["adv
  *
  * @category converting
  */
-export const hook = <A>(effect: Effect.Effect<A, HookRefused>) =>
+export const hook = <A>(effect: Effect.Effect<A, HookRefused | APIError>) =>
   Effect.runPromise(
     // A refusal rejects the hook's Promise with Better Auth's own error, which it answers as a 403 with the sentence.
-    Effect.mapError(effect, (refused) => new APIError("FORBIDDEN", { message: refused.message }))
+    Effect.mapError(effect, (refused) =>
+      S.is(HookRefused)(refused) ? new APIError("FORBIDDEN", { message: refused.message }) : refused
+    )
   )

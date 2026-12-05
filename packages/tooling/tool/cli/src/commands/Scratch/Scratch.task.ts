@@ -1471,7 +1471,47 @@ export const scratchList = Effect.fn("Scratch.scratchList")(function* (): Effect
  * @category programs
  */
 export const scratchCheck: {
+  /**
+   * Data-last. Recording a successful type check without experiments.
+   *
+   * **Example** (Recording a successful type check without experiments)
+   *
+   * ```ts
+   * import { scratchCheck } from "./Scratch.task.ts"
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const tree = { "scratchpad/package.json": '{"name":"scratchpad"}' }
+   * const files = Effect.succeed([])
+   *
+   * const types = Effect.succeed({ code: 0, output: "" })
+   * const findings = await Effect.runPromise(inTree(tree, scratchCheck(files)(types)))
+   * O.getOrThrow(A.last(findings))._tag // => "Typed"
+   * ```
+   */
   (files: Listing): (types: Install) => Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
+  /**
+   * Data-first. Reporting a failed scratchpad type check.
+   *
+   * **Example** (Reporting a failed scratchpad type check)
+   *
+   * ```ts
+   * import { scratchCheck } from "./Scratch.task.ts"
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const tree = { "scratchpad/package.json": '{"name":"scratchpad"}' }
+   * const files = Effect.succeed([])
+   *
+   * const types = Effect.succeed({ code: 1, output: "Type mismatch" })
+   * const findings = await Effect.runPromise(inTree(tree, scratchCheck(types, files)))
+   * O.getOrThrow(A.last(findings))._tag // => "TypeErrors"
+   * ```
+   */
   (types: Install, files: Listing): Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
 } = dual(
   2,
@@ -1752,6 +1792,25 @@ export const scratchCheck: {
  * @category programs
  */
 export const scratchEnd: {
+  /**
+   * Data-last. Keeping an experiment until it records what was learned.
+   *
+   * **Example** (Keeping an experiment until it records what was learned)
+   *
+   * ```ts
+   * import { scratchEnd } from "./Scratch.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import * as O from "effect/Option"
+   *
+   * const install = Effect.succeed({ code: 0, output: "" })
+   * const options = { name: "labels", to: O.none<string>(), learned: "Preserve the printed label." }
+   *
+   * const tree = { "scratchpad/package.json": '{"name":"scratchpad"}', "scratchpad/experiments/labels/sample.ts": "export {}" }
+   * const failure = await Effect.runPromise(inTree(tree, Effect.flip(scratchEnd(install)({ ...options, learned: "" }))))
+   * failure.message // => "say what was learned, in one line (--learned): it is all that stays of the experiment"
+   * ```
+   */
   (
     install: Install
   ): (options: {
@@ -1759,6 +1818,25 @@ export const scratchEnd: {
     readonly to: O.Option<string>
     readonly learned: string
   }) => Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
+  /**
+   * Data-first. Naming an experiment that is already gone.
+   *
+   * **Example** (Naming an experiment that is already gone)
+   *
+   * ```ts
+   * import { scratchEnd } from "./Scratch.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import * as O from "effect/Option"
+   *
+   * const install = Effect.succeed({ code: 0, output: "" })
+   * const options = { name: "labels", to: O.none<string>(), learned: "Preserve the printed label." }
+   *
+   * const tree = { "scratchpad/package.json": '{"name":"scratchpad"}' }
+   * const failure = await Effect.runPromise(inTree(tree, Effect.flip(scratchEnd(options, install))))
+   * failure.path // => "scratchpad/experiments/labels"
+   * ```
+   */
   (
     options: { readonly name: string; readonly to: O.Option<string>; readonly learned: string },
     install: Install

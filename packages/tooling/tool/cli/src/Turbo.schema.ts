@@ -421,19 +421,14 @@ export const taskNameOf = (key: string): string =>
   })
 
 /**
- * Package scripts for extracting and checking documentation in a TypeScript workspace.
+ * Package scripts for extracting and checking documentation in a TypeScript workspace: the model, and every
+ * documentation law's findings of the package in one start of the CLI (`doc-findings`).
  *
  * @category constants
  */
 export const docPackageScripts = {
-  "doc-annotation-leads:check": "beep-cli laws doc-annotation-leads --local",
-  "doc-categories:check": "beep-cli laws doc-categories --local",
+  "doc-findings": "beep-cli laws doc-findings",
   "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
-  "doc-blocks:check": "beep-cli laws doc-blocks --local",
-  "doc-layout:check": "beep-cli laws doc-layout --local",
-  "doc-links:check": "beep-cli laws doc-links --local",
-  "doc-overloads:check": "beep-cli laws doc-overloads --local",
-  "doc-tags:check": "beep-cli laws doc-tags --local",
   "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs"
 }
 

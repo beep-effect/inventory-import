@@ -3,6 +3,8 @@ type: Decision
 title: "A failed \"sign in as\" that leaves nobody signed in lands on the sign-in page with nothing new said"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/access/web/src/Session/Session.browser.ts#signInAs
 ---
 
 **Question (row 37, PR #722):** when "sign in as" from the menu signs the first account out and then the other account

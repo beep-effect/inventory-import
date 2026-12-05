@@ -883,6 +883,27 @@ export const docLedgersCommand = Command.make(
 )
 
 /**
+ * Every documentation law's findings of one package, in one start: what each package's `doc-findings` task runs.
+ *
+ * @category programs
+ */
+export const docFindingsCommand = Command.make("doc-findings", { list: docList }, (flags) =>
+  Effect.flatMap(
+    Effect.promise(() => import("./DocLaw.task.ts")),
+    ({ documentationFindings }) => documentationFindings(flags)
+  )
+).pipe(
+  Command.withShortDescription("Extracts every documentation law's findings of the package it runs in, in one start"),
+  Command.withDescription(
+    "Reads the package's cached documentation model once and writes each documentation law's findings beside it (`.data/docs/<law>.json`), as `laws <law> --local` does for one law; each law prints under its own name, and the run fails when any of them could not extract. It is each package's `doc-findings` task, which `laws doc-ledgers` compares with the ledgers"
+  ),
+  examples([
+    { does: "Extracts the seven documentation laws' findings of the package it runs in" },
+    { words: "--list", does: "Lists every finding with its file and character offset as well" }
+  ])
+)
+
+/**
  * Every documentation link resolves and each see tag says why to follow it.
  *
  * @category programs
@@ -1725,6 +1746,7 @@ export const lawsCommand = Command.make("laws").pipe(
     docAnnotationLeadsCommand.pipe(withReach("offered to beep-effect")),
     docBlocksCommand.pipe(withReach("offered to beep-effect")),
     docCategoriesCommand.pipe(withReach("offered to beep-effect")),
+    docFindingsCommand.pipe(withReach("offered to beep-effect")),
     docLayoutCommand.pipe(withReach("offered to beep-effect")),
     docLedgersCommand.pipe(withReach("offered to beep-effect")),
     docLinksCommand.pipe(withReach("offered to beep-effect")),

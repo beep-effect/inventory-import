@@ -180,6 +180,8 @@ export const StageName = S.Union([
   ProductionStageName,
   StagingStageName,
   AuthIntegrationStageName,
+  // literal-case: the hosted access trial stage name
+  S.Literal("auth-access"),
   PreviewStageName,
   TestStageName,
   PersonalStageName
@@ -197,6 +199,8 @@ export declare namespace StageName {
     | ProductionStageName.Encoded
     | StagingStageName.Encoded
     | AuthIntegrationStageName.Encoded
+    // literal-case: the hosted access trial stage name
+    | "auth-access"
     | PreviewStageName.Encoded
     | TestStageName.Encoded
     | PersonalStageName.Encoded
@@ -261,9 +265,15 @@ export declare namespace VariableName {
  *
  * @category models
  */
-export const StageKind = LiteralKit(["Personal", "Test", "Preview", "Staging", "AuthIntegration", "Production"]).pipe(
-  $I.annotate("StageKind", { description: "What a stage is for" })
-)
+export const StageKind = LiteralKit([
+  "Personal",
+  "Test",
+  "Preview",
+  "Staging",
+  "AuthIntegration",
+  "AuthAccess",
+  "Production"
+]).pipe($I.annotate("StageKind", { description: "What a stage is for" }))
 
 export type StageKind = typeof StageKind.Type
 
@@ -273,7 +283,7 @@ export declare namespace StageKind {
    *
    * @category models
    */
-  export type Encoded = "Personal" | "Test" | "Preview" | "Staging" | "AuthIntegration" | "Production"
+  export type Encoded = "Personal" | "Test" | "Preview" | "Staging" | "AuthIntegration" | "AuthAccess" | "Production"
 }
 
 /**
@@ -900,6 +910,40 @@ export declare namespace AuthIntegrationPlan {
 }
 
 /**
+ * The isolated access trial on workers.dev.
+ *
+ * @category models
+ */
+export class AuthAccessPlan extends S.Opaque<AuthAccessPlan, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...AuthIntegrationPlan.fields,
+    kind: S.tag("AuthAccess"),
+    // literal-case: the stage name passed to Alchemy
+    stage: S.tag("auth-access").pipe(S.annotateKey({ description: "The dedicated access trial" })),
+    address: rehearsal.address
+  }).pipe($I.annotate("AuthAccessPlan", { description: "The isolated access trial on workers.dev." }))
+) {}
+
+/**
+ * The isolated access trial on workers.dev.
+ *
+ * @category models
+ */
+export declare namespace AuthAccessPlan {
+  /**
+   * The settings for the dedicated stage without a sender.
+   *
+   * @category models
+   */
+  export interface Encoded extends Omit<AuthIntegrationPlan.Encoded, "kind" | "stage" | "address"> {
+    readonly kind: "AuthAccess"
+    // literal-case: the stage name passed to Alchemy
+    readonly stage: "auth-access"
+    readonly address: OnWorkersDev.Encoded
+  }
+}
+
+/**
  * What staging gets
  *
  * **Details**
@@ -1080,7 +1124,7 @@ export declare namespace PersonalPlan {
  * @category models
  */
 export const StagePlan = StageKind.mapMembers(() =>
-  Tuple.make(PersonalPlan, TestPlan, PreviewPlan, StagingPlan, AuthIntegrationPlan, ProductionPlan)
+  Tuple.make(PersonalPlan, TestPlan, PreviewPlan, StagingPlan, AuthIntegrationPlan, AuthAccessPlan, ProductionPlan)
 ).pipe(S.toTaggedUnion("kind"), $I.annotate("StagePlan", { description: "What one stage gets" }))
 
 export type StagePlan = typeof StagePlan.Type
@@ -1096,6 +1140,7 @@ export declare namespace StagePlan {
     | TestPlan.Encoded
     | PreviewPlan.Encoded
     | AuthIntegrationPlan.Encoded
+    | AuthAccessPlan.Encoded
     | StagingPlan.Encoded
     | ProductionPlan.Encoded
 }
@@ -1137,6 +1182,7 @@ export declare namespace PlanSource {
  */
 export const testPasswordOf = (plan: StagePlan): TestPassword =>
   StagePlan.match(plan, {
+    AuthAccess: (): TestPassword => "None",
     AuthIntegration: (): TestPassword => "None",
     Personal: (): TestPassword => "None",
     Test: (): TestPassword => "Minted",

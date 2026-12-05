@@ -35,7 +35,12 @@ import * as TestClock from "effect/testing/TestClock"
 import { vi } from "vitest"
 
 import { Repo } from "../src/Repo.service.ts"
-import { checkTypesCommand } from "../src/commands/Check/Check.command.ts"
+import {
+  checkBuildCommand,
+  checkLintCommand,
+  checkTestsCommand,
+  checkTypesCommand
+} from "../src/commands/Check/Check.command.ts"
 import {
   CheckRecordLine,
   CheckRecordText,
@@ -536,6 +541,58 @@ describe("the check recorder", () => {
         ])
       }).pipe(Effect.scoped)
     )
+  )
+
+  it.effect(
+    "bun run test, lint and build hand turbo the tasks their lines ran, through the runner, each recorded as Root",
+    () =>
+      inTree(
+        { ".turbo/runs/.keep": "" },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const fs = yield* FileSystem.FileSystem
+          const { recorder, file } = yield* recorderIn({})
+          // A turbo of the test's own, first on PATH: it adds the words it was given to a file, a run a line, and passes.
+          const bin = repo.join(repo.root, "bin")
+          yield* fs.makeDirectory(bin)
+          const turbo = repo.join(bin, "turbo")
+          yield* fs.writeFileString(turbo, `#!/bin/sh\nprintf '%s\\n' "$*" >> words.txt\n`)
+          yield* fs.chmod(turbo, 0o755)
+          const path = yield* Config.String("PATH")
+          vi.stubEnv("PATH", `${bin}:${path}`)
+          // Each command as the CLI runs it, with turbo's flags after `--`, as `bun run test -- --filter=@x/a` gives them.
+          const given = ["--", "--filter=@x/a"]
+          yield* Command.runWith(checkTestsCommand, { version: "0.0.0" })(given).pipe(
+            Effect.provideService(CheckRecorder, recorder),
+            withEnvironment({})
+          )
+          yield* Command.runWith(checkLintCommand, { version: "0.0.0" })(given).pipe(
+            Effect.provideService(CheckRecorder, recorder),
+            withEnvironment({})
+          )
+          yield* Command.runWith(checkBuildCommand, { version: "0.0.0" })(given).pipe(
+            Effect.provideService(CheckRecorder, recorder),
+            withEnvironment({})
+          )
+          const written = yield* fs.readFileString(repo.join(repo.root, "words.txt"))
+          const words = Str.split("\n")(Str.trim(written))
+          expect(words).toHaveLength(3)
+          expect(words[0]).toMatch(
+            /^run test prove verify test:slow test:live --filter=@x\/a --continue --summarize --concurrency=/
+          )
+          expect(words[1]).toMatch(
+            /^run lint @beep\/repo-cli#cycles:check --filter=@x\/a --continue --summarize --concurrency=/
+          )
+          expect(words[2]).toMatch(/^run build --filter=@x\/a --continue --summarize --concurrency=/)
+          const lines = yield* linesOf(file)
+          const started = A.filter(lines, CheckRecordLine.guards.Started)
+          expect(A.map(started, (line) => [line.subject, line.args])).toEqual([
+            [RunSubject.cases.Root.make({ run: "tests" }), ["--filter=@x/a"]],
+            [RunSubject.cases.Root.make({ run: "lint" }), ["--filter=@x/a"]],
+            [RunSubject.cases.Root.make({ run: "build" }), ["--filter=@x/a"]]
+          ])
+        })
+      )
   )
 
   it.effect("records a push's steps with the turbo counts each wrote, and a failing step as failed with its code", () =>

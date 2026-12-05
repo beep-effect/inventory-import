@@ -98,6 +98,8 @@ export interface TableBinding<Row> extends MenuBinding {
   readonly metadata: Metadata<Row>
   readonly columns: ReadonlyArray<ResolvedColumn<Row>>
   readonly view: Atom.Writable<TableView>
+  /** The view the table opened with: a moved, pinned or sized column is undone back to it, and kept apart from it. */
+  readonly opened: Atom.Atom<TableView>
   /** What the address held that could not be read, each with why. */
   readonly refused: Atom.Atom<ReadonlyArray<string>>
   /** The rows the query leaves; a refused query fails with `QueryRefused`. */

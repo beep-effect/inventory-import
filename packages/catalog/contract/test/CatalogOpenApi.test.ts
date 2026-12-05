@@ -102,27 +102,7 @@ describe("the catalog groups' API document", () => {
     expect(undescribed).toStrictEqual([])
   })
 
-  it.effect(
-    "describes the rows a save did not write",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
-      const decidedSince = at(
-        "paths",
-        "/imports/{id}/decisions",
-        "put",
-        "responses",
-        "200",
-        "content",
-        "application/json",
-        "schema",
-        "properties",
-        "decidedSince"
-      )
-      const description = yield* Effect.fromOption(O.flatMap(decidedSince, descriptionOf))
-      expect(description).toMatch(/^The rows named in `over` that were not/)
-    })
-  )
-
-  it.effect.each([component($I.id("SaveRequest")), component($I.id("ConfirmRequest"))])(
+  it.effect.each([component($I.id("ConfirmRequest"))])(
     "gives %s's decisions example in the shape a caller sends, which reads and is written back the same",
     Effect.fnUntraced(function* (request): Effect.fn.Return<void, S.SchemaError> {
       const wire: SavedDecisions.Encoded = {

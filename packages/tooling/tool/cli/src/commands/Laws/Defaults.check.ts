@@ -801,7 +801,7 @@ const defaultsWords: Readonly<Record<DefaultsKind, string>> = {
 /** What to write instead, for each kind: the line an agent reads the moment it wrote the place. */
 const remedy: Readonly<Record<DefaultsKind, string>> = {
   Fallback:
-    "a `??`, a `||` before a value, a getOrElse or an O.match whose onSome gives its value back, a zero-argument synchronous onNone expression arrow returning a number, empty string/array/object, null or undefined in contract/domain/host, a Result.getOrThrow or Effect.runSync call in src outside tests, or a default on a parameter or a destructured name supplies a value the type should already hold. Put the starting value on the schema (S.withConstructorDefault, S.withDecodingDefaultTypeKey), or decode the absence to an Option where the value enters and O.match it where it is drawn, both cases said (SF-5). If the field is already an Option, pass it through unchanged. Use O.match in the renderer to say what to show for None.",
+    "Keep an existing Option through to the renderer and use O.match there to render Some and None. Set a starting value on the schema (S.withConstructorDefault, S.withDecodingDefaultTypeKey), or decode missing input to an Option at the boundary (SF-5). The flagged patterns include a `??`, a `||` before a value, a getOrElse or an O.match whose onSome gives its value back, a zero-argument synchronous onNone expression arrow returning a number, empty string/array/object, null or undefined in contract/domain/host, a Result.getOrThrow or Effect.runSync call in src outside tests, and a default on a parameter or a destructured name.",
   Absence:
     "a comparison with null or undefined, or an unwrapped S.optionalKey in contract/domain/host. Give the optional key an OptionFrom*, a decoding default, absentAsNone or emptyWhenLeftOut wrapper. Decode the value where it enters (S.OptionFromOptionalKey, S.OptionFromNullOr, S.OptionFromNullishOr), then O.match, O.map or O.isSome; if it tells two cases apart, the type is a tagged union (SF-4, SF-6)",
   Unwrap:
@@ -1130,10 +1130,45 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
  * @category programs
  */
 export const defaults: {
+  /**
+   * Data-last. Refusing to rewrite a workspace baseline from one file.
+   *
+   * **Example** (Refusing to rewrite a workspace baseline from one file)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Effect from "effect/Effect"
+   * import { defaults } from "./Defaults.check.ts"
+   * import { inGitTree } from "../../../test/support/tree.ts"
+   *
+   * const file = "packages/items/src/value.ts"
+   * const run = defaults({ write: true, exempt: [] })([file])
+   * const findings = await Effect.runPromise(inGitTree({ [file]: "export const count = 1" }, run))
+   * A.map(findings, (finding) => finding._tag) // => ["NoWrite"]
+   * ```
+   */
   (options: {
     readonly write: boolean
     readonly exempt: ReadonlyArray<DefaultsExemption>
   }): (self: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<DefaultsFinding>, RepoError | S.SchemaError, Repo>
+  /**
+   * Data-first. Counting a clean file in the requested scope.
+   *
+   * **Example** (Counting a clean file in the requested scope)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Effect from "effect/Effect"
+   * import { defaults } from "./Defaults.check.ts"
+   * import { inGitTree } from "../../../test/support/tree.ts"
+   *
+   * const file = "packages/items/src/value.ts"
+   * const run = defaults([file], { write: false, exempt: [] })
+   * const findings = await Effect.runPromise(inGitTree({ [file]: "export const count = 1" }, run))
+   * const files = A.flatMap(findings, (finding) => finding._tag === "Clean" ? [finding.files] : [])
+   * files // => [1]
+   * ```
+   */
   (
     self: ReadonlyArray<string>,
     options: { readonly write: boolean; readonly exempt: ReadonlyArray<DefaultsExemption> }

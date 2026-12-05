@@ -1,7 +1,6 @@
 /**
- * Reads the session answer through its Schema. The one thing a reader must not break: this is a module of its own,
- * asked for with the first session request, so the sign-in form is drawn before it arrives and the first download
- * carries neither Effect's Schema nor the contract (./Session.runtime.ts).
+ * Decodes the session response with its schema. The sign-in screen loads `decodeSession` alongside the first
+ * session request, keeping Effect Schema and the session contract out of the initial download.
  *
  * @packageDocumentation
  */
@@ -12,9 +11,7 @@ import * as S from "effect/Schema"
 import { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 
 /**
- * Reads the session answer through its Schema. A module of its own, asked for with the first session request: the
- * sign-in form is drawn before it arrives, so the first download carries neither Effect's Schema nor the contract
- * (./Session.runtime.ts).
+ * Reads the response body as a signed-in or signed-out session.
  */
 const read = S.decodeEffect(S.fromJsonString(SessionState))
 

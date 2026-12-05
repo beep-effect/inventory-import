@@ -98,24 +98,221 @@ export interface WorkstationShape {
   readonly say: (line: string) => Effect.Effect<void>
   /** Runs a tool and reads what it says. For tools whose answer holds nothing secret. */
   readonly ask: {
+    /**
+     * Data-last. Reading the output of a tool.
+     *
+     * **Example** (Reading the output of a tool)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
+     * import { Workstation, type WorkstationShape } from "./Workstation.service.ts"
+     * import { inTree } from "../../../test/support/tree.ts"
+     *
+     * const run = Effect.gen(function* () {
+     *   const host: WorkstationShape = yield* Workstation
+     *   const result = yield* host.ask(["-e", "process.stdout.write('ready')"])(process.execPath)
+     *   return result.stdout
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer)
+     *   return yield* Effect.provideContext(run, services)
+     * })
+     * const answer = await Effect.runPromise(inTree({}, task))
+     * answer // => "ready"
+     * ```
+     */
     (args: ReadonlyArray<string>): (self: string) => Effect.Effect<Answer, RepoError>
+    /**
+     * Data-first. Reading a diagnostic from a failed tool.
+     *
+     * **Example** (Reading a diagnostic from a failed tool)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
+     * import { Workstation, type WorkstationShape } from "./Workstation.service.ts"
+     * import { inTree } from "../../../test/support/tree.ts"
+     *
+     * const run = Effect.gen(function* () {
+     *   const host: WorkstationShape = yield* Workstation
+     *   const result = yield* host.ask(process.execPath, ["-e", "process.stderr.write('missing input'); process.exitCode = 2"])
+     *   return [result.code, result.stderr]
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer)
+     *   return yield* Effect.provideContext(run, services)
+     * })
+     * const answer = await Effect.runPromise(inTree({}, task))
+     * answer // => [2, "missing input"]
+     * ```
+     */
     (self: string, args: ReadonlyArray<string>): Effect.Effect<Answer, RepoError>
   }
   /** Runs a tool with its standard output thrown away unread; what it says on failure and its exit code. */
   readonly quiet: {
+    /**
+     * Data-last. Discarding standard output while keeping a diagnostic.
+     *
+     * **Example** (Discarding standard output while keeping a diagnostic)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
+     * import { Workstation, type WorkstationShape } from "./Workstation.service.ts"
+     * import { inTree } from "../../../test/support/tree.ts"
+     *
+     * const run = Effect.gen(function* () {
+     *   const host: WorkstationShape = yield* Workstation
+     *   const result = yield* host.quiet(["-e", "console.log('output'); process.stderr.write('warning')"])(process.execPath)
+     *   return result.stderr
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer)
+     *   return yield* Effect.provideContext(run, services)
+     * })
+     * const answer = await Effect.runPromise(inTree({}, task))
+     * answer // => "warning"
+     * ```
+     */
     (args: ReadonlyArray<string>): (self: string) => Effect.Effect<Pick<Answer, "stderr" | "code">, RepoError>
+    /**
+     * Data-first. Checking the exit status without reading output.
+     *
+     * **Example** (Checking the exit status without reading output)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
+     * import { Workstation, type WorkstationShape } from "./Workstation.service.ts"
+     * import { inTree } from "../../../test/support/tree.ts"
+     *
+     * const run = Effect.gen(function* () {
+     *   const host: WorkstationShape = yield* Workstation
+     *   const result = yield* host.quiet(process.execPath, ["-e", "process.exit(7)"])
+     *   return Number(result.code)
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer)
+     *   return yield* Effect.provideContext(run, services)
+     * })
+     * const answer = await Effect.runPromise(inTree({}, task))
+     * answer // => 7
+     * ```
+     */
     (self: string, args: ReadonlyArray<string>): Effect.Effect<Pick<Answer, "stderr" | "code">, RepoError>
   }
   /** Hands his terminal to a tool until it ends: he sees and answers it, this process reads nothing. Its exit code. */
   readonly hand: {
+    /**
+     * Data-last. Giving one child process an environment setting.
+     *
+     * **Example** (Giving one child process an environment setting)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
+     * import { Workstation, type WorkstationShape } from "./Workstation.service.ts"
+     * import { inTree } from "../../../test/support/tree.ts"
+     *
+     * const run = Effect.gen(function* () {
+     *   const host: WorkstationShape = yield* Workstation
+     *   return yield* host.hand(["-e", "process.exit(process.env.REPORT_MODE === 'summary' ? 0 : 1)"], { REPORT_MODE: "summary" })(process.execPath)
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer)
+     *   return yield* Effect.provideContext(run, services)
+     * })
+     * const answer = await Effect.runPromise(inTree({}, task))
+     * answer // => 0
+     * ```
+     */
     (args: ReadonlyArray<string>, given?: Given): (self: string) => Effect.Effect<number, RepoError>
+    /**
+     * Data-first. Returning the exit status of a terminal command.
+     *
+     * **Example** (Returning the exit status of a terminal command)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
+     * import { Workstation, type WorkstationShape } from "./Workstation.service.ts"
+     * import { inTree } from "../../../test/support/tree.ts"
+     *
+     * const run = Effect.gen(function* () {
+     *   const host: WorkstationShape = yield* Workstation
+     *   return yield* host.hand(process.execPath, ["-e", "process.exit(3)"], {})
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer)
+     *   return yield* Effect.provideContext(run, services)
+     * })
+     * const answer = await Effect.runPromise(inTree({}, task))
+     * answer // => 3
+     * ```
+     */
     (self: string, args: ReadonlyArray<string>, given?: Given): Effect.Effect<number, RepoError>
   }
   /** A yes or no from him. Leaving the question is a no. */
   readonly confirm: (question: string) => Effect.Effect<boolean>
   /** One of several, picked by him. Leaving the question is a `RepoError`. */
   readonly choose: {
+    /**
+     * Data-last. Returning the value of the highlighted choice.
+     *
+     * **Example** (Returning the value of the highlighted choice)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
+     * import * as TestTerminal from "effect/testing/TestTerminal"
+     * import { promptChoice, Workstation, type WorkstationShape } from "./Workstation.service.ts"
+     * import { inTree } from "../../../test/support/tree.ts"
+     *
+     * const run = Effect.gen(function* () {
+     *   const host: WorkstationShape = yield* Workstation
+     *   yield* TestTerminal.inputKey("down")
+     *   yield* TestTerminal.inputKey("enter")
+     *   const first = promptChoice({ title: "Local preview", value: "local" })
+     *   const second = promptChoice({ title: "Shared preview", value: "shared" })
+     *   return yield* host.choose([first, second])("Preview location")
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer.pipe(Layer.provideMerge(TestTerminal.layer())))
+     *   return yield* Effect.provideContext(run, services)
+     * })
+     * const answer = await Effect.runPromise(inTree({}, task))
+     * answer // => "shared"
+     * ```
+     */
     (choices: A.NonEmptyReadonlyArray<Choice>): (self: string) => Effect.Effect<string, RepoError>
+    /**
+     * Data-first. Accepting the initial selection with Enter.
+     *
+     * **Example** (Accepting the initial selection with Enter)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
+     * import * as TestTerminal from "effect/testing/TestTerminal"
+     * import { promptChoice, Workstation, type WorkstationShape } from "./Workstation.service.ts"
+     * import { inTree } from "../../../test/support/tree.ts"
+     *
+     * const run = Effect.gen(function* () {
+     *   const host: WorkstationShape = yield* Workstation
+     *   yield* TestTerminal.inputKey("enter")
+     *   const first = promptChoice({ title: "Local preview", value: "local" })
+     *   const second = promptChoice({ title: "Shared preview", value: "shared" })
+     *   return yield* host.choose("Preview location", [first, second])
+     * })
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(Workstation.layer.pipe(Layer.provideMerge(TestTerminal.layer())))
+     *   return yield* Effect.provideContext(run, services)
+     * })
+     * const answer = await Effect.runPromise(inTree({}, task))
+     * answer // => "local"
+     * ```
+     */
     (self: string, choices: A.NonEmptyReadonlyArray<Choice>): Effect.Effect<string, RepoError>
   }
 }

@@ -254,7 +254,46 @@ const nextSteps = (input: {
  * @category programs
  */
 export const createPackage: {
+  /**
+   * Data-last. Preserving an existing driver folder.
+   *
+   * **Example** (Preserving an existing driver folder)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { createPackage } from "./CreatePackage.task.ts"
+   * import { PackageRequest } from "./CreatePackage.schema.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const request = PackageRequest.make({ name: "stripe", family: "drivers" })
+   * const unused = Effect.die("A refused package should not invoke the install or formatter")
+   * const tools = { install: unused, format: () => unused }
+   * const tree = { "packages/drivers/stripe/notes.md": "keep this file" }
+   * const refusal = await Effect.runPromise(inTree(tree, Effect.flip(createPackage(tools)(request))))
+   * refusal.path // => "packages/drivers/stripe"
+   * ```
+   */
   (tools: Tools): (request: PackageRequest) => Effect.Effect<ReadonlyArray<CreatePackageFinding>, RepoError, Repo>
+  /**
+   * Data-first. Refusing a name owned by another workspace.
+   *
+   * **Example** (Refusing a name owned by another workspace)
+   *
+   * ```ts
+   * import * as Str from "effect/String"
+   * import * as Effect from "effect/Effect"
+   * import { createPackage } from "./CreatePackage.task.ts"
+   * import { PackageRequest } from "./CreatePackage.schema.ts"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   *
+   * const request = PackageRequest.make({ name: "stripe", family: "drivers" })
+   * const unused = Effect.die("A refused package should not invoke the install or formatter")
+   * const tools = { install: unused, format: () => unused }
+   * const tree = { "packages/old/package.json": json({ name: "@beep/stripe" }) }
+   * const refusal = await Effect.runPromise(inTree(tree, Effect.flip(createPackage(request, tools))))
+   * Str.startsWith("@beep/stripe is taken: packages/old is that package.")(refusal.message) // => true
+   * ```
+   */
   (request: PackageRequest, tools: Tools): Effect.Effect<ReadonlyArray<CreatePackageFinding>, RepoError, Repo>
 } = dual(
   2,

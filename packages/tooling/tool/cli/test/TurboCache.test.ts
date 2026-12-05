@@ -27,10 +27,14 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { decodeJsonc } from "../src/Text.schema.ts"
 import { rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
+import { docLawNames } from "../src/commands/Laws/DocLaw.data.ts"
 import { readImports } from "../src/commands/Laws/internal/importsCode.ts"
-import { compilerProfileSource, rootSources, workspaceManifestGlobs } from "./support/rootSources.ts"
+import { compilerProfileSource, rootSources, vitestConfigGlobs, workspaceManifestGlobs } from "./support/rootSources.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
+
+/** The documentation laws, in the order their files are listed as the outputs of a package's `doc-findings`. */
+const docLawNamesSorted = A.sort(docLawNames, Str.Order)
 
 /** A list of globs, or none where the key is not written. */
 const Globs = S.String.pipe(S.Array, S.OptionFromOptionalKey)
@@ -98,6 +102,33 @@ const turboFiles = Effect.gen(function* () {
 const secretFiles = ["!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
 
 layer(here)("turbo's results, shared between machines", (it) => {
+  // A worktree of this repository, in the folder the Claude app keeps them in, is a whole second checkout inside the
+  // first. A glob
+  // that starts at the root and goes down (`$TURBO_ROOT$/**`) reaches every file of every such checkout, so in the
+  // primary clone a law hashed them too, and a cached law there never replayed while any worktree changed. Measured
+  // with turbo's dry run: on the earlier settings a file added to such a worktree changed four laws' hashes,
+  // two of them cached (`fallow-projects:check`, `refs:check`); with this exclusion it changes none, and an edit to a
+  // file of a package still changes every law that reads it.
+  it.effect(
+    "every task whose inputs go down from the root leaves out the worktrees' folders",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      const reaching = A.flatMap(files, ({ file, decoded }) =>
+        A.filterMap(
+          R.toEntries(decoded.tasks),
+          Filter.fromPredicateOption(([task, entry]) => {
+            const globs = A.filter(entry.inputs.pipe(O.toArray, A.flatten), S.is(S.String))
+            const goesDown = A.some(globs, Str.startsWith("$TURBO_ROOT$/**"))
+            return goesDown && !A.contains(globs, "!$TURBO_ROOT$/.claude/worktrees/**")
+              ? O.some(`${file} ${task}`)
+              : O.none()
+          })
+        )
+      )
+      expect(reaching).toEqual([])
+    })
+  )
+
   it.effect(
     "no BEEP_ variable enters a hash: the mode is strict, and none is in the global env or a task's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
@@ -152,7 +183,16 @@ layer(here)("turbo's results, shared between machines", (it) => {
       )
       const files = yield* turboFiles
       const root = A.findFirst(files, (config) => config.file === "turbo.json").pipe(O.getOrThrow).decoded
-      expect(root.tasks["doc-links:check"]?.dependsOn.pipe(O.getOrThrow)).toEqual(["docs:model", ...models])
+      // The seven documentation laws of a package run in one task, so it waits for what each of them waited for: the
+      // package's model, and every package's for the links law. Its outputs are the seven files they wrote, and no
+      // task of one law is left beside it.
+      const findings = root.tasks["doc-findings"]
+      expect(findings?.dependsOn.pipe(O.getOrThrow)).toEqual(["docs:model", ...models])
+      expect(findings?.inputs.pipe(O.getOrThrow)).toEqual(["package.json"])
+      expect(findings?.outputs.pipe(O.getOrThrow)).toEqual(A.map(docLawNamesSorted, (law) => `.data/docs/${law}.json`))
+      expect(A.filter(R.keys(root.tasks), (key) => Str.startsWith("doc-")(key) && Str.endsWith(":check")(key))).toEqual(
+        []
+      )
       expect(root.tasks["doc-inputs"]?.dependsOn.pipe(O.getOrThrow)).toEqual(["@beep/repo-cli#doc-workspace-inputs"])
       expect(root.tasks["@beep/repo-cli#doc-workspace-inputs"]?.dependsOn.pipe(O.getOrThrow)).toEqual([
         "@beep/repo-cli#patches:installed"
@@ -237,6 +277,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
       )
       expect(inputs).toContain("$TURBO_EXTENDS$")
       expect(inputs).toEqual(expect.arrayContaining(A.map(workspaceManifestGlobs, (glob) => `$TURBO_ROOT$/${glob}`)))
+      expect(inputs).toEqual(expect.arrayContaining(A.map(vitestConfigGlobs, (glob) => `$TURBO_ROOT$/${glob}`)))
       // A file is covered by its own path from the root, a folder by every file under it.
       const uncovered = A.filter(
         rootSources,

@@ -206,8 +206,11 @@ rest (a length over ASCII text; over text of any code points, every text its sch
 `D1CheckRefused` with the helper's name. The property on the nullable integer with no upper end (`order`) draws no
 whole number beyond the safe integers; a test of its own writes 2^53, 2^53 + 2 and 2^62 there and sees each taken, and
 2^63 and 10^300 refused. Another writes a list of 1e21, -2^63, 2^62 and 2 on an INTEGER and a NUMERIC column, and a
-range from 2^62, and sees each take exactly what its schema takes. Not built: step 15's law (TB-7); the property twin
-of a hand-written rule is each table's own (step 12).
+range from 2^62, and sees each take exactly what its schema takes. The twins of the hand-written rules: the auth
+tables' in `apps/inventory/test/server/AuthChecks.slow.test.ts`; the item's SKU, key and cost, and the replaced copy's
+cost, in `apps/inventory/test/server/ItemChecks.slow.test.ts`; `importBatch`'s, `importBatchRow`'s and the
+discontinued item's rules across columns, with the item's derived revision check against the stored item's schema, in `packages/catalog/host/test/HandWrittenChecks.slow.test.ts`; and
+`activity_reference_trace` in `packages/access/host/test/ActivityChecks.slow.test.ts`.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
@@ -459,7 +462,9 @@ Check: `bun run test`
 ### TB-18. What stays hand-written SQL is listed here, with its reason
 
 Drizzle cannot declare everything we store, and some statements it cannot build. Each one stays hand-written and is
-listed below with its reason. Step 14 adds what each store keeps raw.
+listed below with its reason: what a migration writes by hand, and the parts of a store's Drizzle-built statements
+written as SQL text that are a statement or a source of their own. An expression inside a Drizzle-built statement
+(a comparison, a `CASE`, a JSON function on a column) is Drizzle's `sql` template, not a statement, and is not listed.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), and at step 16 of goals/drizzle a reader who did not build it
 
@@ -475,6 +480,15 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), and at step 16 of goals/dri
 | `d1_migrations`, `__alchemy_migrations`, `__drizzle_migrations` | Migration tools | Wrangler, Alchemy and drizzle-kit own their respective ledgers. Generating a migration never creates a ledger. |
 | `modelCall` | Usage | Unused and scheduled for removal by the Alchemy uptake goal. Accounted for by name until the migration that removes it lands ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-migration-check-accounts-for-modelcall-by-name.md)). |
 | Every table rebuild | a `--custom` migration | TB-14 |
+| A one-row source, `(SELECT 1)`, under an `INSERT … SELECT` that writes only when its `WHERE` holds | `ConfirmPlanStore`, `DraftStore`, `ImportBatchStore` and `ItemRowStore`; `importConfirm`, `importLists`, `importRemoving`, `importTakeBack` and `importUploads` in `catalog-host`'s `internal/` | Drizzle builds a select only from a source (`from`), and a guarded write must write nothing in the same statement when its guard fails |
+| A one-row source carrying a bound value, `(SELECT ? AS actor) AS a`, beside a list's pieces | `importLists` | The same: the value is read inside the select that writes the rows |
+| `json_each(?)` as a source: a list's rows or keys bound as one JSON value | `ImportBatchStore`, `ItemStore`; `importConfirm`, `importLists` (with `importRows` and `pieces`, which make the value) | Drizzle has no table-valued function, and one bound value keeps a long list under D1's 100 bound values a statement (`D1BoundValuesLimit`) |
+| `IN (SELECT value FROM json_each(?))` and its `NOT IN` | `ItemRowStore`, `ItemStore`; `importConfirm`, `importFailed`, `importReads` and `importTakeBack` | `inArray` binds one value a member, and D1 takes 100 bound values a statement |
+| `MATCH` against `itemSearch`, as a `rowid IN (…)` filter and as an `EXISTS` for each phrase | `ItemStore` | Drizzle has neither the FTS5 table nor `MATCH` |
+| A bound JSON list joined to the stored items, `json_each(?) AS j CROSS JOIN item ON …` on the item's key, as the source of the copies a replace keeps | `importConfirm` | Drizzle has no table-valued function, so a join that starts from one is SQL text as a whole |
+| The items a replace writes, `(SELECT found.rowid AS at, j.value AS value FROM json_each(?) AS j CROSS JOIN item AS found ON … LIMIT -1) AS e`, the source of an `UPDATE … FROM` that writes each item by its rowid | `importConfirm` | Drizzle has no `rowid` column nor a table-valued function; `LIMIT -1` keeps SQLite from flattening the subquery into the update, so each item is found once |
+| A stored list read as rows, `importWriteList, json_each(importWriteList.piece) AS j`, the source of the reads and writes of a confirm's lists | `importLists` | Drizzle has no table-valued function, here over a stored column |
+| A text that matches any of several patterns, `EXISTS (SELECT 1 FROM json_each(?) WHERE name LIKE value … OR …)` | `ItemStore` (`anyLike`, the search's text alternatives) | Drizzle has no table-valued function, and the patterns travel as one bound value under `D1BoundValuesLimit` |
 
 ## The steps that build the checks
 

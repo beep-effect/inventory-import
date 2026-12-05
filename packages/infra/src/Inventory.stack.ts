@@ -48,6 +48,7 @@ import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"
 import {
+  AuthAccessPlan,
   AuthIntegrationStageName,
   Hostname,
   PlanSource,
@@ -67,7 +68,7 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import { authIntegration } from "./internal/authIntegration.ts"
+import { authIntegration, trialEmail, trialResend } from "./internal/authIntegration.ts"
 import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -157,7 +158,11 @@ export const inventory = Effect.gen(function* () {
   const path = yield* Path.Path
   const app = path.resolve(import.meta.dirname, "../../../apps/inventory")
 
-  const trial = StagePlan.guards.AuthIntegration(plan) ? yield* Effect.asSome(authIntegration) : O.none()
+  const inbox = StagePlan.guards.AuthIntegration(plan)
+  const resend = inbox ? yield* trialResend : O.none()
+  const email = inbox && O.isNone(resend) ? yield* Effect.asSome(trialEmail) : O.none()
+  const accessOnly = StagePlan.guards.AuthAccess(plan)
+  const trial = accessOnly || inbox ? yield* Effect.asSome(authIntegration) : O.none()
 
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
@@ -314,8 +319,8 @@ export const inventory = Effect.gen(function* () {
         logs: { enabled: true, invocationLogs: true, headSamplingRate, destinations: [to.logs] }
       })
     }),
-    ...O.match(trial, { onNone: () => ({}), onSome: ({ domain }) => ({ domain }) }),
-    workersDev: plan.address.at === "WorkersDev",
+    ...O.match(email, { onNone: () => ({}), onSome: ({ domain }) => ({ domain }) }),
+    workersDev: plan.address.at === "WorkersDev" || O.isSome(resend),
     ...(plan.address.at === "Hostname" ? { domain: { name: plan.address.hostname, zoneName: plan.address.zone } } : {}),
     // One Access application of the Worker's own, made and removed with it: the address and its version previews
     // ask for a login first, and only the named emails pass.
@@ -339,17 +344,25 @@ export const inventory = Effect.gen(function* () {
       // `wrangler.jsonc`. The namespace is one for the account, so the app keys each count by its own host.
       ABUSE_LIMIT: Cloudflare.RateLimit("ABUSE_LIMIT", { namespaceId: 1001, simple: { limit: 30, period: 60 } }),
       // Each stage trusts its own address; none is kept by hand.
-      BETTER_AUTH_URL: O.match(trial, {
+      BETTER_AUTH_URL: O.match(email, {
         onNone: () => (previewBuild ? "http://localhost:4173" : Cloudflare.Worker.URL),
         onSome: ({ origin }) => origin
       }),
       ...O.match(trial, {
         onNone: () => ({}),
-        onSome: ({ connection, mail, sender }) => ({
-          AUTH_DATABASE: connection,
-          AUTH_EMAIL: mail,
-          AUTH_EMAIL_FROM: sender
+        onSome: ({ connection, credential }) => ({
+          AUTH_SCIM_TOKEN: credential,
+          AUTH_DATABASE: connection
         })
+      }),
+      ...(accessOnly ? { AUTH_TRIAL_ACCESS_ONLY: "true" } : {}),
+      ...O.match(email, {
+        onNone: () => ({}),
+        onSome: ({ mail, sender }) => ({ AUTH_EMAIL: mail, AUTH_EMAIL_FROM: sender })
+      }),
+      ...O.match(resend, {
+        onNone: () => ({}),
+        onSome: ({ from, mailbox, key }) => ({ AUTH_EMAIL_FROM: from, AUTH_RESEND_TO: mailbox, AUTH_RESEND_KEY: key })
       }),
       BETTER_AUTH_SECRET: signInSecret,
       ...modelIds,
@@ -418,7 +431,21 @@ export const inventory = Effect.gen(function* () {
     stage: plan.stage,
     url: website.url,
     ...O.match(docs, { onNone: () => ({}), onSome: ({ url }) => ({ docs: url }) }),
-    ...O.match(trial, { onNone: () => ({}), onSome: ({ subdomain }) => ({ authSenderReady: subdomain.enabled }) }),
+    ...O.match(trial, {
+      onNone: () => ({}),
+      onSome: ({ branch, project, connection }) => ({
+        authSiteWorker: website.workerName,
+        authProjectId: project.projectId,
+        authBranchId: branch.branchId,
+        authParentBranchId: project.defaultBranchId,
+        authHyperdriveId: connection.hyperdriveId,
+        authRosterId: database.databaseId
+      })
+    }),
+    ...O.match(email, {
+      onNone: () => ({}),
+      onSome: ({ subdomain }) => ({ authSenderId: subdomain.subdomainId, authSenderReady: subdomain.enabled })
+    }),
     model: O.isSome(modelKey) ? "a model answers" : "the rules answer",
     signUp: O.isSome(signUp) ? "the named emails" : "closed",
     telemetry: O.isSome(sendsTo) ? "traces and logs go to the collector its environment names" : "kept in Cloudflare",
@@ -438,7 +465,11 @@ export const inventory = Effect.gen(function* () {
 export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloudflare.providers()).pipe(
   Layer.provideMerge(
     Layer.unwrap(
-      Effect.map(Alchemy.Stage, (stage) => (S.is(AuthIntegrationStageName)(stage) ? Neon.providers() : Layer.empty))
+      Effect.map(Alchemy.Stage, (stage) =>
+        S.is(AuthIntegrationStageName)(stage) || S.is(AuthAccessPlan.fields.stage)(stage)
+          ? Neon.providers()
+          : Layer.empty
+      )
     )
   )
 )

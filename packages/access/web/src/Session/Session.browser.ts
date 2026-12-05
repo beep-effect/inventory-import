@@ -200,9 +200,13 @@ const refusedAs =
  * Signs in as another account (a test account, from the person's menu): out of this one, into that one, then a full
  * reload, so nothing the previous person saw stays in memory. A sign-out Better Auth refused does not stop it: the
  * sign-in that follows replaces the session either way. When the sign-out went through and the sign-in is refused,
- * nobody is signed in any more: the page lands signed out, and so do the other tabs (Benjamin, 2026-12-01, "a failed
- * sign in as lands signed out"). Only when both are refused is the first account still signed in, and the refusal is
- * the caller's to say, in the app's sentence for its code. A client that did not load signs nobody out or in.
+ * the page returns to sign-in and the other tabs refresh their sessions. If both requests fail, the original account
+ * remains signed in and the caller displays the app's wording for the refusal. A client that did not load changes
+ * no session.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-03-a-failed-sign-in-as-lands-on-a-plain-sign-in-page
  *
  * @category programs
  */

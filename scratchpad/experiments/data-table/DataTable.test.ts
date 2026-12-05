@@ -21,7 +21,7 @@ import { headingArrowWidth, itemsLayout, itemsTable, leftOut, refusedFields } fr
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
-import { ItemSample } from "./source/ScratchItems.query.ts"
+import { fileSamples, ItemSample } from "./source/ScratchItems.query.ts"
 import { formatWhole } from "./primitives/CellFormat.rules.ts"
 import { Drawn } from "./table/Kit.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
@@ -210,7 +210,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
     "draws through the derived table: every cell shown or blank, none missing, none a mismatch",
     Effect.fnUntraced(function* () {
       const api = yield* ScratchItemsApi.clientInProcess
-      const counts = yield* Effect.forEach(ItemSample.literals, (sample) =>
+      const counts = yield* Effect.forEach(fileSamples, (sample) =>
         Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample })), (stored) => {
           const rows = A.map(stored, itemsDerived.row)
           const drawn = A.flatMap(rows, (row) =>
@@ -418,7 +418,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
               })
           }
         )
-      const compared = yield* Effect.forEach(ItemSample.literals, (sample) =>
+      const compared = yield* Effect.forEach(fileSamples, (sample) =>
         Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample })), (stored) =>
           A.map(stored, (item) => {
             const row = itemsDerived.row(item)

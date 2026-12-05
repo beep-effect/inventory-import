@@ -2,12 +2,22 @@
  * Shares test timeouts, property run counts and module-cache settings across packages. Timeouts allow for
  * contention on hosted runners. A test that needs longer can supply its own timeout and record the measurement.
  *
+ * A run's workers are bounded here as well, for a `vitest run` that nothing else bounds (one started by hand in a
+ * package, outside the check's runner): 4, capped at the CPUs less one, where Vitest's own default is a worker for
+ * every CPU but one. `VITEST_MAX_WORKERS` and `--maxWorkers` still
+ * win, since Vitest applies both after the config, and GitHub's runner is given nothing, so CI sizes its runs as it
+ * did (`workerDefault`, below).
+ *
  * @packageDocumentation
  */
+
+import * as Os from "node:os"
 
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import type { TestProjectInlineConfiguration } from "vitest/config"
 import { configDefaults } from "vitest/config"
@@ -38,11 +48,58 @@ declare module "vitest" {
   }
 }
 
+/** How many workers a run starts where its config is the one to say, before the cap of the CPUs less one. */
+const fallbackWorkers = 4
+
+/**
+ * How many workers a Vitest run starts when its config is the one to say: none on GitHub's runner, and none where
+ * `VITEST_MAX_WORKERS` is set, which Vitest applies after the config in every project; otherwise 4 capped at the CPUs
+ * less one (and never under one). The host's budget file is not read: a config could read a file only with a Promise
+ * or `node:fs`, and neither is written here.
+ */
+export const defaultMaxWorkers = (input: {
+  readonly githubActions: boolean
+  readonly variable: O.Option<string>
+  readonly cpus: number
+}): O.Option<number> =>
+  input.githubActions || O.isSome(input.variable)
+    ? O.none()
+    : O.some(Math.max(1, Math.min(fallbackWorkers, input.cpus - 1)))
+
+/**
+ * This run's worker count when the config is the one to say (`defaultMaxWorkers`, above), read once as the config
+ * loads, from the environment and the CPU count alone.
+ */
+const maxWorkers = Effect.runSync(
+  Effect.gen(function* () {
+    const environment = ConfigProvider.fromEnv()
+    const githubActions = yield* Config.Boolean("GITHUB_ACTIONS")
+      .pipe(Config.withDefault(false))
+      .parse(environment)
+      .pipe(Effect.orElseSucceed(() => false))
+    const written = yield* Config.option(Config.String("VITEST_MAX_WORKERS"))
+      .parse(environment)
+      .pipe(Effect.orElseSucceed(() => O.none<string>()))
+    const variable = O.filter(written, Str.isNonEmpty)
+    return defaultMaxWorkers({ githubActions, variable, cpus: Os.availableParallelism() })
+  })
+)
+
+/**
+ * The worker count every project of a run is given, in `limits` and `slowLimits` alike: Vitest refuses a run whose
+ * projects in one group differ in it. Empty where the config is not the one to say.
+ */
+export const workerDefault: { readonly maxWorkers?: number } = O.match(maxWorkers, {
+  onNone: () => ({}),
+  onSome: (count) => ({ maxWorkers: count })
+})
+
 /**
  * Fast tests allow 30 seconds per test and 60 seconds per hook. Each package keeps its own module cache so a
- * concurrent package invalidating its cache cannot remove files that another test is reading.
+ * concurrent package invalidating its cache cannot remove files that another test is reading. Local runs use the shared worker cap.
  */
 export const limits = {
+  ...workerDefault,
   testTimeout: 30_000,
   hookTimeout: 60_000,
   fsModuleCachePath: "node_modules/.vitest-cache/fast",
@@ -51,9 +108,10 @@ export const limits = {
 
 /**
  * Slow tests allow two minutes per test and hook. Their separate module cache lets fast and slow projects run
- * concurrently in one package. Both receive the same property sample setting.
+ * concurrently in one package. Both use the same property sample setting and worker cap.
  */
 export const slowLimits = {
+  ...workerDefault,
   testTimeout: 120_000,
   hookTimeout: 120_000,
   fsModuleCachePath: "node_modules/.vitest-cache/slow",

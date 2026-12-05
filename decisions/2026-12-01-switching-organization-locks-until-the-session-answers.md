@@ -4,6 +4,8 @@ title: "Switching organization locks the picker and writes until the session ans
 date: 2026-12-01
 state: answered
 governs:
+  - packages/access/web/src/Session/values/OrganizationSwitch.value.ts
+  - packages/access/web/src/Session/Session.atoms.ts#switching
   - packages/drivers/better-auth/src/BetterAuthClient.service.ts
 ---
 
