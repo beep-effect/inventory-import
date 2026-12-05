@@ -21,7 +21,10 @@ vi.hoisted(() => {
     "window",
     Object.assign(new EventTarget(), { innerWidth: 1600, location: new URL("https://example.test/review") })
   )
-  vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
+  vi.stubGlobal(
+    "document",
+    Object.assign(new EventTarget(), { cookie: "", createElement: () => ({ getContext: () => null }) })
+  )
 })
 vi.mock("sonner", () => ({ toast: vi.fn() }))
 afterAll(() => vi.unstubAllGlobals())
