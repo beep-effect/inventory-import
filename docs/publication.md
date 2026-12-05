@@ -33,6 +33,13 @@ Run `bun run beep ci preflight HEAD` to diagnose a failed push, or supply the re
 
 When a workflow changes, review its conditions, steps and matrix alongside the plan in [PrePushPlan.task.ts](../packages/tooling/tool/cli/src/commands/Ci/PrePushPlan.task.ts) before refreshing the workflow fingerprint. The fingerprints are held in [PrePushWorkflows.data.ts](../packages/tooling/tool/cli/src/commands/Ci/PrePushWorkflows.data.ts), and `bun run beep laws workflow-fingerprints`, part of `bun run check`, refuses the pull request that changes a workflow without writing its new one, so the hook never meets the difference after the merge. The fingerprint also protects the classification of hosted-only steps. An Alchemy plan against provider state, the Cloudflare database safety guard that reads it, deployment, preview access, and the live password-breach test get their proof in Actions. The selected preview checks build the app and run Wrangler in dry-run mode against its generated configuration. The selected browser journeys also run locally. Check processes use a temporary home so Alchemy's local Worker registry is isolated from other checkouts. The push counts as one check run in `~/.cache/beep/host-runs` and its steps read the host's budget, both named to them by path (`BEEP_HOST_BUDGET`, `BEEP_HOST_RUN`), so the temporary home stays isolated; each step's width is a ceiling that the host's part may lower. Read [operations](operations.md) for provider plan and deployment triage.
 
+## Holding a pull request
+
+Add the `hold` label to block a pull request from merging into `main`. The required **Not held** check reads
+the current labels on every label change and again when GitHub checks the PR in the merge queue. GitHub removes
+a queued pull request if its queue check fails. If the check cannot identify the queued pull request or read its
+labels, it fails. Remove `hold` to release the pull request, wait for **Not held** to pass, then queue it again if needed.
+
 ## A draft with no checks
 
 Use `gh pr view <number> --json mergeable,mergeStateStatus` to see whether GitHub can build the merge tree. If it
