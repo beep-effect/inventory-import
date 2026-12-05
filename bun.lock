@@ -680,6 +680,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/primitive/redaction": {
+      "name": "@beep/redaction",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/primitive/types": {
       "name": "@beep/types",
       "version": "0.0.1",
@@ -927,6 +940,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/tooling/tool/app-map": {
+      "name": "@beep/app-map",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/tooling/tool/cli": {
       "name": "@beep/repo-cli",
       "version": "0.0.0",
@@ -1133,6 +1159,8 @@
 
     "@beep/agent-record-model": ["@beep/agent-record-model@workspace:packages/foundation/modeling/agent-record-model"],
 
+    "@beep/app-map": ["@beep/app-map@workspace:packages/tooling/tool/app-map"],
+
     "@beep/better-auth": ["@beep/better-auth@workspace:packages/drivers/better-auth"],
 
     "@beep/browser": ["@beep/browser@workspace:packages/foundation/browser/browser"],
@@ -1154,6 +1182,8 @@
     "@beep/observability": ["@beep/observability@workspace:packages/foundation/primitive/observability"],
 
     "@beep/openrouter": ["@beep/openrouter@workspace:packages/drivers/openrouter"],
+
+    "@beep/redaction": ["@beep/redaction@workspace:packages/foundation/primitive/redaction"],
 
     "@beep/repo-cli": ["@beep/repo-cli@workspace:packages/tooling/tool/cli"],
 
