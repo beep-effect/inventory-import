@@ -25,7 +25,7 @@ The rules the tools keep towards any target are Benjamin's, and are the goal's C
 ## Goals
 
 Graduated on 2026-12-04 to the goal [app-mapping-tools](../../goals/app-mapping-tools/SPEC.md), when Benjamin said
-[the brief matches](decisions/2026-12-04-the-brief-matches.md).
+[the brief matches](decisions/2026-12-04-the-app-mapping-tools-brief-matches.md).
 
 List this packet’s goals and their status with `bun run beep docs links explorations/app-mapping-tools`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/app-mapping-tools[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.
 
@@ -42,4 +42,4 @@ List this packet’s goals and their status with `bun run beep docs links explor
 - 2026-12-04. Benjamin answered four: [Firecrawl for public sites](decisions/2026-12-04-firecrawl-is-set-up-in-the-goal.md),
   [the session check](decisions/2026-12-04-the-session-check-waits-for-the-first-real-session.md),
   [the name](decisions/2026-12-04-the-packet-and-goal-are-named-app-mapping-tools.md) and
-  [the brief matches](decisions/2026-12-04-the-brief-matches.md). The packet graduated.
+  [the brief matches](decisions/2026-12-04-the-app-mapping-tools-brief-matches.md). The packet graduated.

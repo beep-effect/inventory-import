@@ -6,7 +6,7 @@ description: One goal builds a guarded capture browser and the map commands arou
 
 # Brief
 
-Signed. Benjamin said [it matches](decisions/2026-12-04-the-brief-matches.md) on 2026-12-04, with three answers
+Signed. Benjamin said [it matches](decisions/2026-12-04-the-app-mapping-tools-brief-matches.md) on 2026-12-04, with three answers
 written in: [Firecrawl for public sites](decisions/2026-12-04-firecrawl-is-set-up-in-the-goal.md),
 [the session check on the first real session](decisions/2026-12-04-the-session-check-waits-for-the-first-real-session.md)
 and [the name](decisions/2026-12-04-the-packet-and-goal-are-named-app-mapping-tools.md).

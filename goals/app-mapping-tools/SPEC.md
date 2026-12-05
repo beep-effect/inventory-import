@@ -35,7 +35,7 @@ decision file of their own in this repository.
   target file gives.
 - **Writes.** Business records only, each named with one fixed prefix and written to a list as it is made, so all of
   them can be removed. An agent edits and deletes only records on its own list
-  ([the brief matches](../../explorations/app-mapping-tools/decisions/2026-12-04-the-brief-matches.md)). Never a
+  ([the brief matches](../../explorations/app-mapping-tools/decisions/2026-12-04-the-app-mapping-tools-brief-matches.md)). Never a
   write whose effect reaches beyond a record: nothing that notifies people, grants access, connects another system,
   issues credentials, charges money or changes configuration.
 - **Passive research.** Bundles, headers, DNS and public records. No source map is downloaded, nothing is scanned
@@ -118,7 +118,7 @@ Pull request 6:
 ## Decisions
 
 In [the exploration's decisions](../../explorations/app-mapping-tools/decisions/):
-[the brief matches](../../explorations/app-mapping-tools/decisions/2026-12-04-the-brief-matches.md),
+[the brief matches](../../explorations/app-mapping-tools/decisions/2026-12-04-the-app-mapping-tools-brief-matches.md),
 [Firecrawl is set up in the goal](../../explorations/app-mapping-tools/decisions/2026-12-04-firecrawl-is-set-up-in-the-goal.md),
 [the session check waits for the first real session](../../explorations/app-mapping-tools/decisions/2026-12-04-the-session-check-waits-for-the-first-real-session.md)
 and [the name](../../explorations/app-mapping-tools/decisions/2026-12-04-the-packet-and-goal-are-named-app-mapping-tools.md).
