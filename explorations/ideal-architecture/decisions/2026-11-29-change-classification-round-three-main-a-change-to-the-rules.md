@@ -5,6 +5,7 @@ date: 2026-11-29
 state: answered
 superseded_by:
   - "explorations/check-selection/decisions/2026-12-05-the-merge-group-proves-and-main-replays#main always runs everything"
+  - "explorations/check-selection/decisions/2026-12-05-the-run-everything-list-narrows-on-all-four-paths#every manifest runs everything"
 ---
 
 Question: is a push to main classified; how is a pull request kept from loosening its own skip rules (beep-effect
