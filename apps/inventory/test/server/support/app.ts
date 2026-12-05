@@ -51,7 +51,7 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { HeaderIdentity, HeaderSessions, actingAs, directoryFollowing } from "@inventory/access-host/AccessTest"
-import { accessServices } from "@inventory/access-host/Host"
+import { AccessLive, accessServices } from "@inventory/access-host/Host"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import type { ReaderPreferencesShape } from "@inventory/access-host/ReaderPreferences"
 import { ReaderPreferences } from "@inventory/access-host/ReaderPreferences"
@@ -145,7 +145,8 @@ export const TestAuth = (options: { readonly rateLimit: boolean; readonly produc
         backgroundTasks: O.none(),
         database: yield* D1Binding,
         production: options.production,
-        rateLimit: options.rateLimit
+        rateLimit: options.rateLimit,
+        signInCodes: O.none()
       })
     })
   ).pipe(Layer.provide(TestDatabase))
@@ -196,6 +197,7 @@ export const ModelsInMemory = Models.inMemoryOn({ platform: clockedPlatform, cat
 
 /** The whole app on a fresh test database, as the Worker composes it, with the header identity naming the actor. */
 export const TestApp = makeApp({
+  access: AccessLive,
   database: TestDatabase,
   identity: HeaderIdentity,
   auth: TestAuth({ ...authStart }),
@@ -375,6 +377,7 @@ interface HandlersOptions<E, R, ME, MR> {
 const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, ME, MR>) => {
   // The usage model in memory reads its session the way the header identity does: whoever `as` named last.
   const services = servicesWith({
+    access: AccessLive,
     ai,
     production: false,
     models,
@@ -680,6 +683,7 @@ export const signInApp = (options: {
     // One layer, so the database, Better Auth and the seeding share one test database.
     Layer.merge(
       makeApp({
+        access: AccessLive,
         database: TestDatabase,
         identity: SessionIdentityLive,
         auth: TestAuth({ ...authStart, rateLimit: true, production: options.production }),

@@ -2,7 +2,7 @@
 type: Goal
 title: "auth-provider-foundations"
 description: "Prove transactional Better Auth provisioning beside D1 and one Cloudflare-delivered sign-in code on a dedicated integration stage."
-status: active
+status: done
 from: explorations/better-auth
 ---
 
@@ -23,13 +23,13 @@ Prove that Inventory can run Better Auth on a transactional PostgreSQL store bes
 
 ## Acceptance
 
-- [ ] A second plan or apply against the same synthetic stage preserves the intended database, branch, routing, sender and bind targets. Readback names the operating stage without exposing credentials. The operator records hostname, permitted cost, destination owner and cleanup disposition before the hosted run.
-- [ ] An actual SCIM resource request succeeds using the PostgreSQL adapter. A deliberately aborted native transaction leaves no partial user, group, link or resulting grant. Reapplying an accepted lifecycle change produces the same access outcome. Where the deployed SDK returns a documented refusal for an unimplemented method, record that separately from a successful provision.
-- [ ] Starting with the same synthetic member active in two organizations and another active admin in each, deactivating its directory assignment in A denies the next A read, write and live update. A review already open cannot confirm. Its prior actor ID and Activity line still resolve for an authorized reviewer. The same person's B membership remains usable. Record how both Workers behaved, including during projection delay.
-- [ ] Capture write counts and stable identifiers for a synthetic pre-upgrade draft, historical unlinked member, inventory row and audit line before and after migration, repeated migration, and rollback rehearsal. Check the ordinary People, current-session, model and Catalog entrypoints. Prove isolation using a second organization. Revoked access must remain revoked after rollback. A failed migration or inconsistent authority leaves the synthetic stage closed until reconciled.
-- [ ] In a dedicated hosted integration stage, an operator receives the email and uses its code in the sign-in UI. The established account and organization are visible. Unknown addresses create no account. Reused and expired codes fail. Local capture and a provider's accepted-send response are separate from inbox delivery and successful redemption.
-- [ ] Local and pull-request configurations pass with synthetic provider layers. Hosted-only credentials, test OTP capture, provider secret values and actual codes stay out of browser bundles, telemetry, CI output and proof records. Unknown provider availability and account entitlements are recorded until verified.
-- [ ] The closing assessment identifies measured latency on the two-Worker access path, auth and D1 data ownership, deployment/rollback order, remaining blockers, teardown results and whether the trial supports adopting the store. Production cutover requires its own decision and representative upgrade evidence.
+- [x] A second plan or apply against the same synthetic stage preserves the intended database, branch, routing, sender and bind targets. Readback names the operating stage without exposing credentials. The operator records hostname, permitted cost, destination owner and cleanup disposition before the hosted run.
+- [x] An actual SCIM resource request succeeds using the PostgreSQL adapter. A deliberately aborted native transaction leaves no partial user, group, link or resulting grant. Reapplying an accepted lifecycle change produces the same access outcome. Where the deployed SDK returns a documented refusal for an unimplemented method, record that separately from a successful provision.
+- [x] Starting with the same synthetic member active in two organizations and another active admin in each, deactivating its directory assignment in A denies the next A read, write and live update. A review already open cannot confirm. Its prior actor ID and Activity line still resolve for an authorized reviewer. The same person's B membership remains usable. Record how both Workers behaved, including during projection delay.
+- [x] Capture write counts and stable identifiers for a synthetic pre-upgrade draft, historical unlinked member, inventory row and audit line before and after migration, repeated migration, and rollback rehearsal. Check the ordinary People, current-session, model and Catalog entrypoints. Prove isolation using a second organization. Revoked access must remain revoked after rollback. A failed migration or inconsistent authority leaves the synthetic stage closed until reconciled.
+- [x] In a dedicated hosted integration stage, an operator receives the email and uses its code in the sign-in UI. The established account and organization are visible. Unknown addresses create no account. Reused and expired codes fail. Local capture and a provider's accepted-send response are separate from inbox delivery and successful redemption.
+- [x] Local and pull-request configurations pass with synthetic provider layers. Hosted-only credentials, test OTP capture, provider secret values and actual codes stay out of browser bundles, telemetry, CI output and proof records. Unknown provider availability and account entitlements are recorded until verified.
+- [x] The closing assessment identifies measured latency on the two-Worker access path, auth and D1 data ownership, deployment/rollback order, remaining blockers, teardown results and whether the trial supports adopting the store. Production cutover requires its own decision and representative upgrade evidence.
 
 ## Non-goals
 

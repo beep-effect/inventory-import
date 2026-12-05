@@ -74,7 +74,7 @@ describe("the totals row and the coverage line in the frame", () => {
         </>
       }
     >
-      <DataTableRow>{null}</DataTableRow>
+      <DataTableRow line="item:a">{null}</DataTableRow>
     </DataTable>
   )
 

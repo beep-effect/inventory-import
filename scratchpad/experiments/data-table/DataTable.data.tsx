@@ -26,6 +26,7 @@ import { experimentKit } from "./kit/ExperimentKit.data.ts"
 import * as Cell from "./primitives/Cell.component.tsx"
 import { alignsRight } from "./primitives/CellFormat.rules.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
+import { longCopies } from "./source/LongSample.rules.ts"
 import { ItemSample, ScratchItems } from "./source/ScratchItems.query.ts"
 import type { ConditionKind } from "./table/Condition.ts"
 import { readByDerived } from "./table/Derived.ts"
@@ -47,7 +48,8 @@ import type { UntypedField } from "./table/UntypedField.schema.ts"
  */
 export const sampleFileNames = {
   [ItemSample.Enum.Messy]: "items_messy.csv",
-  [ItemSample.Enum.Clean]: "items_clean.csv"
+  [ItemSample.Enum.Clean]: "items_clean.csv",
+  [ItemSample.Enum.Long]: `items_messy.csv × ${longCopies}`
 } as const satisfies { readonly [K in ItemSample]: string }
 
 /**
