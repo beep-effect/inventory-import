@@ -1721,3 +1721,188 @@ index 8da1040..a7292f2 100644
      default:
        return undefined;
    }
+Package: @alchemy.run/domain
+Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
+Upstream: not yet reported
+Why: Live reads can put request tags, keys and invalid trace identifiers into telemetry.
+Remove-when: Live read spans use declared tags, omit the caller's key and validate trace parents.
+Test: test/alchemy-domain/10-bound-live-read-span-names/LiveReadSpanNames.test.ts
+
+diff --git a/lib/Api.js b/lib/Api.js
+--- a/lib/Api.js
++++ b/lib/Api.js
+@@ -10,6 +10,7 @@
+ import * as HttpClientRequest from "effect/http/HttpClientRequest";
+ import { HttpServerRequest } from "effect/http/HttpServerRequest";
+ import * as HttpServerResponse from "effect/http/HttpServerResponse";
++import * as HttpTraceContext from "effect/http/HttpTraceContext";
+ import * as Layer from "effect/Layer";
+ import * as Option from "effect/Option";
+ import * as Queue from "effect/Queue";
+@@ -23,7 +24,6 @@
+ import * as Schema from "effect/Schema";
+ import * as Socket from "effect/socket/Socket";
+ import * as Stream from "effect/Stream";
+-import * as Tracer from "effect/Tracer";
+ import * as Command from "./Command.js";
+ import { DefinitionError, NotInModel, UnroutedCommand } from "./DefinitionError.js";
+ import { matches } from "./Filter.js";
+@@ -396,7 +396,7 @@
+         if (Option.isNone(payload))
+             return HttpServerResponse.text("Invalid live read", { status: 400 });
+         const { key, where, after } = payload.value;
+-        yield* Effect.annotateCurrentSpan({ "domain.read": live.tag, "domain.key": String(key) });
++        yield* Effect.annotateCurrentSpan({ "domain.read": read.rpc._tag });
+         // Run the read's middleware, as the RPC server would, around capturing what it provides.
+         let authorized = RequestContext.capture;
+         for (const service of read.rpc.middlewares) {
+@@ -437,17 +437,15 @@
+     // A live read continues the trace of the client that opened it, like an RPC call.
+     (effect) => Effect.flatMap(HttpServerRequest, (request) => {
+         const live = liveRequestOf(request);
+-        return effect.pipe(Effect.withSpan(`Domain.read ${live?.tag ?? "unknown"}`, {
++        const tag = live && reads.has(live.tag) ? live.tag : "unknown";
++        const parent = live?.traceId && live.spanId
++            ? HttpTraceContext.w3c({
++                traceparent: `00-${live.traceId}-${live.spanId}-${live.sampled === false ? "00" : "01"}`,
++            })
++            : Option.none();
++        return effect.pipe(Effect.withSpan(`Domain.read ${tag}`, {
+             kind: "server",
+-            ...(live?.traceId && live.spanId
+-                ? {
+-                    parent: Tracer.externalSpan({
+-                        traceId: live.traceId,
+-                        spanId: live.spanId,
+-                        sampled: live.sampled ?? true,
+-                    }),
+-                }
+-                : {}),
++            ...(Option.isSome(parent) ? { parent: parent.value } : {}),
+         }));
+     }));
+ };
+diff --git a/src/Api.ts b/src/Api.ts
+--- a/src/Api.ts
++++ b/src/Api.ts
+@@ -12,6 +12,7 @@
+ import * as HttpClientRequest from "effect/http/HttpClientRequest";
+ import { HttpServerRequest } from "effect/http/HttpServerRequest";
+ import * as HttpServerResponse from "effect/http/HttpServerResponse";
++import * as HttpTraceContext from "effect/http/HttpTraceContext";
+ import * as Layer from "effect/Layer";
+ import * as Option from "effect/Option";
+ import * as Queue from "effect/Queue";
+@@ -27,7 +28,6 @@
+ import type * as Scope from "effect/Scope";
+ import * as Socket from "effect/socket/Socket";
+ import * as Stream from "effect/Stream";
+-import * as Tracer from "effect/Tracer";
+ import type * as Aggregate from "./Aggregate.ts";
+ import type { Annotations } from "./Annotations.ts";
+ import * as Command from "./Command.ts";
+@@ -1151,7 +1151,7 @@
+     if (Option.isNone(payload))
+       return HttpServerResponse.text("Invalid live read", { status: 400 });
+     const { key, where, after } = payload.value as ReadPayload;
+-    yield* Effect.annotateCurrentSpan({ "domain.read": live.tag, "domain.key": String(key) });
++    yield* Effect.annotateCurrentSpan({ "domain.read": read.rpc._tag });
+     // Run the read's middleware, as the RPC server would, around capturing what it provides.
+     let authorized: Effect.Effect<RequestContext.Json, unknown> = RequestContext.capture;
+     for (const service of read.rpc.middlewares) {
+@@ -1207,18 +1207,17 @@
+     (effect) =>
+       Effect.flatMap(HttpServerRequest, (request) => {
+         const live = liveRequestOf(request);
++        const tag = live && reads.has(live.tag) ? live.tag : "unknown";
++        const parent =
++          live?.traceId && live.spanId
++            ? HttpTraceContext.w3c({
++                traceparent: `00-${live.traceId}-${live.spanId}-${live.sampled === false ? "00" : "01"}`,
++              })
++            : Option.none();
+         return effect.pipe(
+-          Effect.withSpan(`Domain.read ${live?.tag ?? "unknown"}`, {
++          Effect.withSpan(`Domain.read ${tag}`, {
+             kind: "server",
+-            ...(live?.traceId && live.spanId
+-              ? {
+-                  parent: Tracer.externalSpan({
+-                    traceId: live.traceId,
+-                    spanId: live.spanId,
+-                    sampled: live.sampled ?? true,
+-                  }),
+-                }
+-              : {}),
++            ...(Option.isSome(parent) ? { parent: parent.value } : {}),
+           }),
+         );
+       }),
+Package: @alchemy.run/domain
+Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
+Upstream: not yet reported
+Why: A live read dropped its read parameter when the API address already included a query.
+Remove-when: Socket requests replace the read parameter, preserve other query options, omit fragments and leave HTTP RPC addresses intact.
+Test: test/alchemy-domain/11-compose-live-read-query/ComposeLiveReadQuery.test.ts
+
+diff --git a/lib/Api.js b/lib/Api.js
+index d584d0d..52235d7 100755
+--- a/lib/Api.js
++++ b/lib/Api.js
+@@ -793,6 +793,15 @@ const LiveFrame = Schema.StructWithRest(Schema.Struct({ _tag: Schema.String, cur
+ const decodeLiveFrame = Schema.decodeUnknownEffect(Schema.fromJsonString(LiveFrame));
+ /** The RPCs served as live reads. */
+ const isLiveRead = (tag) => tag.endsWith(".watch") || tag.endsWith(".events");
++/** Keep other query options, and omit fragments, which WebSocket constructors reject. */
++const liveReadAddress = (socketUrl, live) => {
++    const hashAt = socketUrl.indexOf("#");
++    const address = hashAt < 0 ? socketUrl : socketUrl.slice(0, hashAt);
++    const queryAt = address.indexOf("?");
++    const params = new URLSearchParams(queryAt < 0 ? "" : address.slice(queryAt + 1));
++    params.set(LIVE_PARAM, JSON.stringify(live));
++    return `${queryAt < 0 ? address : address.slice(0, queryAt)}?${params}`;
++};
+ /** Attempts in a row a live read may fail to (re)connect before it fails. */
+ const RECONNECTS = 8;
+ /**
+@@ -841,7 +850,7 @@ export const protocolWebSocket = (url) => Layer.effect(RpcClient.Protocol, Effec
+                     ? { traceId: request.traceId, spanId: request.spanId, sampled: request.sampled }
+                     : {}),
+             };
+-            const socket = yield* Socket.makeWebSocket(`${socketUrl}?${LIVE_PARAM}=${encodeURIComponent(JSON.stringify(live))}`);
++            const socket = yield* Socket.makeWebSocket(liveReadAddress(socketUrl, live));
+             const pull = yield* Socket.readerString(socket);
+             while (!ended) {
+                 for (const text of yield* pull) {
+diff --git a/src/Api.ts b/src/Api.ts
+index 22b1406..54b9d14 100755
+--- a/src/Api.ts
++++ b/src/Api.ts
+@@ -1674,6 +1674,16 @@ const decodeLiveFrame = Schema.decodeUnknownEffect(Schema.fromJsonString(LiveFra
+ /** The RPCs served as live reads. */
+ const isLiveRead = (tag: string) => tag.endsWith(".watch") || tag.endsWith(".events");
+
++/** Keep other query options, and omit fragments, which WebSocket constructors reject. */
++const liveReadAddress = (socketUrl: string, live: LiveRequest): string => {
++  const hashAt = socketUrl.indexOf("#");
++  const address = hashAt < 0 ? socketUrl : socketUrl.slice(0, hashAt);
++  const queryAt = address.indexOf("?");
++  const params = new URLSearchParams(queryAt < 0 ? "" : address.slice(queryAt + 1));
++  params.set(LIVE_PARAM, JSON.stringify(live));
++  return `${queryAt < 0 ? address : address.slice(0, queryAt)}?${params}`;
++};
++
+ /** Attempts in a row a live read may fail to (re)connect before it fails. */
+ const RECONNECTS = 8;
+
+@@ -1738,9 +1748,7 @@ export const protocolWebSocket = (
+                 ? { traceId: request.traceId, spanId: request.spanId, sampled: request.sampled }
+                 : {}),
+             };
+-            const socket = yield* Socket.makeWebSocket(
+-              `${socketUrl}?${LIVE_PARAM}=${encodeURIComponent(JSON.stringify(live))}`,
+-            );
++            const socket = yield* Socket.makeWebSocket(liveReadAddress(socketUrl, live));
+             const pull = yield* Socket.readerString(socket);
+             while (!ended) {
+               for (const text of yield* pull) {

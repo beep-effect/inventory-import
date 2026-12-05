@@ -153,7 +153,10 @@ export const SafeRedirectPath = S.String.check(
   S.decodeTo(S.String, {
     decode: SchemaGetter.transformEffect((target: string) =>
       O.match(
-        O.filter(O.liftThrowable(() => new URL(target, redirectBase))(), (url) => url.origin === redirectBase),
+        O.filter(
+          O.liftThrowable(() => new URL(target, redirectBase))(),
+          (url) => url.origin === redirectBase && !Str.startsWith("//")(url.pathname)
+        ),
         {
           onNone: () => Effect.fail(new SchemaIssue.InvalidValue({ message: "Not a path on this site" }, target)),
           onSome: (url) => Effect.succeed(`${url.pathname}${url.search}${url.hash}`)

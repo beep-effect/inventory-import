@@ -107,7 +107,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     // The one place the Worker's fetch is chosen: the collector's exporters and the browser's batches go through it.
     http: FetchHttpClient.layer,
     models,
-    // The one session lookup, which the identity reads too: here for the forwarding route and the models in memory.
+    // The one session lookup, which the identity and the in-memory models share.
     sessions: SessionLookupLive
   }).pipe(Layer.provide(settings))
 
