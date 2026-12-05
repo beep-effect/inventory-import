@@ -153,7 +153,7 @@ const devVarsSecret = Effect.flatMap(devVars, (provider) => secretOf("BETTER_AUT
  * The local Workers’ optional settings. A managed endpoint takes precedence over the manually configured collector
  * and omits its authorization header.
  *
- * @category configuration
+ * @category programs
  */
 export const localWorkerSettings = Effect.flatMap(devVars, (provider) =>
   Effect.forEach(
