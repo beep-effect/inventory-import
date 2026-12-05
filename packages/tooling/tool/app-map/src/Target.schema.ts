@@ -352,7 +352,11 @@ export class CaptureManifest extends S.Opaque<CaptureManifest, { readonly brand:
 }
 
 /**
- * An HTTP archive as the browser writes it: the entries a capture merges, with every other log field kept as written.
+ * An HTTP archive written by the browser
+ *
+ * **Details**
+ *
+ * A capture merges its entries and keeps every other log field as written.
  *
  * @category models
  */
