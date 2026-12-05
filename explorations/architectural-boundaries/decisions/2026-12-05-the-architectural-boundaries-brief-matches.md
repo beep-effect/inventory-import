@@ -2,12 +2,15 @@
 type: Decision
 title: "The architectural-boundaries brief matches"
 date: 2026-12-05
-state: open
+state: answered
+chose: benjamin
+asked: dialog
 options:
   - "It matches; graduate it"
   - "It matches; hold the graduation"
   - "Changes first"
 recommended: "It matches; graduate it"
+answer: "It matches; graduate it"
 ---
 
 # The architectural-boundaries brief matches
@@ -20,6 +23,11 @@ generates each workspace's Oxlint restriction from the law's table, the generate
 workspace already inherits, and the law refuses a stale file. The goal is seeded at
 [goals/architectural-boundaries](../../../goals/architectural-boundaries/SPEC.md); the packet graduates when he says
 the brief matches (explorations/README.md, Graduation, condition 4).
+
+## Answer
+
+Benjamin chose "It matches; graduate it"; the agent recommended the same (dialog, 2026-12-05). The packet
+graduates to the goal [architectural-boundaries](../../../goals/architectural-boundaries/SPEC.md).
 
 ## Options
 

@@ -11,14 +11,11 @@ writes what it measured in `history/<date>-<lane>.md` and links it from its stat
 
 | # | Step | Returns | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 1 | The forbidden names of a workspace as a pure function of the law, from `allowed` and the workspaces' kinds, with tests on the law's fixtures | the one computation every generated file comes from | the brief signed | todo |
+| 1 | The forbidden names of a workspace as a pure function of the law, from `allowed` and the workspaces' kinds, with tests on the law's fixtures | the one computation every generated file comes from | nothing | todo |
 | 2 | The write mode on the first slice: the catalog domain (no config) and the catalog web (the atoms profile), each file the union of what it inherits and the boundary group; report 03's probe and the atoms restriction proved in their lint | a forbidden named import underlined in two real workspaces | step 1 | todo |
 | 3 | Every linted workspace written, vendored ones left alone, `create-package` emitting the `extends` line, and the law refusing a missing, changed or extra file | the editor feedback everywhere; CI never on a stale file | step 2 | todo |
-| 4 | The trigger after a manifest edit, as the open decision says | the editor right again without asking | step 3; the trigger decision | todo |
+| 4 | The trigger after a manifest edit, as Benjamin [chose](../../explorations/architectural-boundaries/decisions/2026-12-05-what-regenerates-the-boundary-overrides.md): `bun install` ends by running the write mode, and the pre-commit hook runs it when a `package.json` is staged and adds what it wrote | the editor right again without asking | step 3 | todo |
 
 ## Blocker
 
-Seeded, not started. Building starts when Benjamin says the
-[brief matches](../../explorations/architectural-boundaries/decisions/2026-12-05-the-architectural-boundaries-brief-matches.md).
-Step 4 also waits for the
-[trigger decision](../../explorations/architectural-boundaries/decisions/2026-12-05-what-regenerates-the-boundary-overrides.md).
+None. The [brief](../../explorations/architectural-boundaries/BRIEF.md) is signed and the trigger is chosen; step 1 starts.

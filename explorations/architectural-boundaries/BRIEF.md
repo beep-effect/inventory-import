@@ -6,8 +6,8 @@ description: The boundary law stays the one authority; its write mode generates 
 
 # Brief
 
-Not signed yet. It is written from Benjamin's [answer](decisions/2026-12-05-editor-feedback-for-boundaries.md) of
-2026-12-05 and the three research reports. Whether it matches is [his to say](decisions/2026-12-05-the-architectural-boundaries-brief-matches.md).
+Signed. Benjamin said [it matches](decisions/2026-12-05-the-architectural-boundaries-brief-matches.md) on 2026-12-05. It is written from his [answer](decisions/2026-12-05-editor-feedback-for-boundaries.md) of
+2026-12-05 and the three research reports.
 
 ## Problem
 
@@ -45,8 +45,9 @@ server already exist; nothing here adds a dependency.
   task, at no time that could be measured (70 ms for the catalog domain's 377 files), and the whole verdict from the
   law as today. In CI a named violation is reported twice, by lint and by the law; Benjamin's answer accepts that.
 - **A trigger after a manifest edit.** Something runs the write mode after a manifest changes, so the editor is not
-  stale between the edit and the next check. Which one is
-  [open](decisions/2026-12-05-what-regenerates-the-boundary-overrides.md); it decides the last step only.
+  stale between the edit and the next check. Benjamin
+  [chose](decisions/2026-12-05-what-regenerates-the-boundary-overrides.md) both: `bun install` ends by writing, and the
+  pre-commit hook writes when a `package.json` is staged.
 
 ## Rabbit holes
 
@@ -77,13 +78,12 @@ One goal, [architectural-boundaries](../../goals/architectural-boundaries/SPEC.m
 | The write mode and the union with inherited patterns | the law's command | `boundariesCommand` in `Laws.command.ts`; NET-NEW write mode |
 | The generated files and the `extends` line | each linted workspace | NET-NEW `.oxlintrc.boundaries.json`; the existing configs, and `CreatePackage.data.ts` for new packages |
 | The staleness check | the law | NET-NEW, in `boundaries` |
-| The trigger after a manifest edit | open | NET-NEW |
+| The trigger after a manifest edit | `bun install` and the pre-commit hook | the root's `prepare` line and `lefthook.yml`; NET-NEW job |
 
 **The first slice** is the forbidden-names function and the write mode on two workspaces: the catalog domain, which
 has no config, and the catalog web, which extends the atoms profile. It is proved by report 03's probe lines in the
 law's tests and by the atoms restriction still flagging.
 
-**Later, when the first slice is merged:** every linted workspace, the staleness check, then the trigger once its
-decision is answered. **Later, when someone asks:** the law's first sentence for a forbidden import that is also
+**Later, when the first slice is merged:** every linted workspace, the staleness check, then the trigger. **Later, when someone asks:** the law's first sentence for a forbidden import that is also
 undeclared says "does not declare", which invites the author to declare it (report 03). Naming the forbidden edge
 first is a small change to the law and is not part of this goal.

@@ -2,12 +2,15 @@
 type: Decision
 title: "What writes the boundary overrides again after a manifest edit"
 date: 2026-12-05
-state: open
+state: answered
+chose: benjamin
+asked: dialog
 options:
   - "The commit hook and bun install"
   - "bun install only"
   - "By hand, when the law refuses"
 recommended: "The commit hook and bun install"
+answer: "The commit hook and bun install"
 decides: goals/architectural-boundaries#4
 ---
 
@@ -20,6 +23,12 @@ changed `beep` block, the editor keeps the old restriction until `bun run beep l
 ([report 03](../research/03-generated-override.md): the language server updated within 175 ms of a written file and
 not at all before). The law refuses a stale file, so CI is never wrong; the question is how soon the editor is right
 again, and what runs without being asked. It touches the generated files only, never a person's code or data.
+
+## Answer
+
+Benjamin chose "The commit hook and bun install"; the agent recommended the same (dialog, 2026-12-05).
+`bun install` ends by running the write mode, and the pre-commit hook runs it when a staged file is a
+`package.json` and adds what it wrote to the commit. This is step 4 of the goal.
 
 ## Options
 

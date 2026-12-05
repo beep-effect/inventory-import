@@ -9,10 +9,10 @@ from: explorations/architectural-boundaries
 # `architectural-boundaries`
 
 Benjamin chose on 2026-12-05 to keep the law in CI and give the editor generated Oxlint overrides
-([decision](../../explorations/architectural-boundaries/decisions/2026-12-05-editor-feedback-for-boundaries.md)). That
-decision opens this goal. Its [brief](../../explorations/architectural-boundaries/BRIEF.md) waits for him to
-[say it matches](../../explorations/architectural-boundaries/decisions/2026-12-05-the-architectural-boundaries-brief-matches.md).
-[PLAN.md](PLAN.md) has the steps. Seeded, not started.
+([decision](../../explorations/architectural-boundaries/decisions/2026-12-05-editor-feedback-for-boundaries.md)). The
+[brief](../../explorations/architectural-boundaries/BRIEF.md) is signed: he
+[said it matches](../../explorations/architectural-boundaries/decisions/2026-12-05-the-architectural-boundaries-brief-matches.md)
+the same day. [PLAN.md](PLAN.md) has the steps.
 
 ## Objective
 
@@ -30,9 +30,9 @@ decision opens this goal. Its [brief](../../explorations/architectural-boundarie
    generated file, naming it and the command that writes it.
 5. **The editor and CI.** A forbidden named import shows at its line through Oxlint's language server and in the
    workspace's own lint task. The law's verdict is unchanged.
-6. **A trigger.** The write mode runs again after a manifest edit, as the open
-   [decision](../../explorations/architectural-boundaries/decisions/2026-12-05-what-regenerates-the-boundary-overrides.md)
-   says once it is answered.
+6. **A trigger.** `bun install` ends by running the write mode, and the pre-commit hook runs it when a staged file is
+   a `package.json` and adds what it wrote to the commit
+   ([decision](../../explorations/architectural-boundaries/decisions/2026-12-05-what-regenerates-the-boundary-overrides.md)).
 
 ## Non-goals
 
@@ -70,5 +70,5 @@ decision opens this goal. Its [brief](../../explorations/architectural-boundarie
 ## Decisions
 
 - [Law in CI, generated Oxlint overrides in the editor](../../explorations/architectural-boundaries/decisions/2026-12-05-editor-feedback-for-boundaries.md)
-- [What writes the overrides again after a manifest edit](../../explorations/architectural-boundaries/decisions/2026-12-05-what-regenerates-the-boundary-overrides.md) (open)
-- [The brief matches](../../explorations/architectural-boundaries/decisions/2026-12-05-the-architectural-boundaries-brief-matches.md) (open)
+- [What writes the overrides again after a manifest edit](../../explorations/architectural-boundaries/decisions/2026-12-05-what-regenerates-the-boundary-overrides.md)
+- [The brief matches](../../explorations/architectural-boundaries/decisions/2026-12-05-the-architectural-boundaries-brief-matches.md)
