@@ -25,3 +25,11 @@ The HTTP archive contained the frame's event-stream URL. The recorder wrote both
 Playwright also placed a copy of the received socket frame inside the HAR. Initially the scrubber removed a nested credential from JSONL but left that second copy. The rerun fed the complete HAR and JSONL file to the scrubber and checked the resulting bundle for the synthetic credential and a signed socket URL value. Neither remained, and the ordinary reply was still readable.
 
 The app-map typecheck and all four slow cases on this recording branch passed locally. This covers the cross-site frame. Dedicated and shared worker handling, and a guard-sent write compared with its server ledger, remain open for trial 4.
+
+## One permitted create
+
+The [write fixture](../../../packages/tooling/tool/app-map/test/RecordedWrite.slow.test.ts) clicks Create in Chromium. The fixture's route handler supplies the journal-generated name, checks the outgoing request with the target policy and sends it through Playwright with a five-second deadline, zero retries and zero redirects. At receipt the loopback server reads the journal file. It saw one POST and one pending entry with the exact name in the transmitted body. The browser displayed the server's 201 and JSON response, and the journal recorded its ID and version.
+
+Playwright records a locally fulfilled browser route and its API transport separately. The recorder applies the same URL filter to both, omits locally fulfilled browser entries and retains the transport's requests and responses in the finished HAR. The fixture decoded exactly one POST and compared its URL, transmitted body, status and response body with the server ledger. The capture-exclusion fixture also checked an outbound API-context read of an excluded path. All five slow cases on this branch passed with local Chromium.
+
+This closes the guard-sent write comparison on the loopback fixture. Dedicated and shared worker coverage and the full guarded capture command remain open.

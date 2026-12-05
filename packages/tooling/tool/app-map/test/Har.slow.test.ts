@@ -11,7 +11,6 @@ import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Hex from "effect/encoding/Hex"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -19,6 +18,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Hex from "effect/encoding/Hex"
 import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
@@ -98,6 +98,11 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
         yield* Effect.promise(() => page.getByRole("button", { name: "Continue" }).click())
         yield* Effect.promise(() => page.getByText("private-response-marker").waitFor())
         yield* Effect.promise(() => page.goto(app + "/sensitive/page"))
+        yield* Effect.acquireUseRelease(
+          Effect.promise(() => context.request.get(app + "/sensitive/outbound", { maxRedirects: 0, timeout: 5000 })),
+          (reply) => Effect.promise(() => reply.text()),
+          (reply) => Effect.promise(() => reply.dispose())
+        )
         yield* Effect.promise(() => page.goto(app + "/after"))
       })
       const manifest = yield* recordHar({ context, target, targetDirectory: home, during })
@@ -115,7 +120,7 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
       const [run] = yield* fs.readDirectory(stoppedRoot)
       assertTrue(run !== undefined)
       const incomplete = yield* fs.readDirectory(paths.join(stoppedRoot, run))
-      expect(incomplete).toEqual(["incomplete.har"])
+      expect([...incomplete].sort()).toEqual(["incomplete-outbound.har", "incomplete.har"])
       expect(manifest.target).toBe(target.id)
       expect(manifest.files).toHaveLength(1)
       const [entry] = manifest.files
@@ -128,6 +133,7 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
       expect(urls).toContain(app + "/after")
       expect(urls).not.toContain(app + "/before")
       expect(urls).not.toContain(app + "/sensitive/page")
+      expect(urls).not.toContain(app + "/sensitive/outbound")
       expect(A.some(urls, (url) => new URL(url).origin === auth)).toBe(false)
       expect(Str.includes(saved, "retained-fixture-response")).toBe(true)
       for (const marker of [
