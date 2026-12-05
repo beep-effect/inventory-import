@@ -24,7 +24,7 @@ import { PropertyDefinition } from "@beep/table-schema/Property"
 import { scalarPropertyType } from "@beep/table-schema/PropertyBehavior"
 import type { ColumnName } from "@beep/table-schema/TableAnnotations"
 import type { DerivedProperty } from "@beep/table-schema/TableDefinition"
-import { UntypedField } from "@beep/table-schema/UntypedField.schema"
+import { UntypedField, UntypedReason } from "@beep/table-schema/UntypedField.schema"
 import type { DecodedValue } from "@beep/table-schema/ValueBehavior"
 
 import type { HeldField } from "./Classify.rules.ts"
@@ -155,7 +155,8 @@ const field = (
   valueTypes: ValueTypes
 ): Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>> =>
   O.match(decodePropertyName(name), {
-    onNone: () => Result.fail(A.of(UntypedField.make({ path: [name], reason: { _tag: "NotAName", name } }))),
+    onNone: () =>
+      Result.fail(A.of(UntypedField.make({ path: [name], reason: UntypedReason.cases.NotAName.make({ name }) }))),
     onSome: (apiName) =>
       Result.map(classify(signature.type, valueTypes, [name]), (classified) => {
         const words = keyWords(signature)
@@ -308,7 +309,7 @@ export class Metadata<Row> {
   ): Result.Result<Metadata<Without<Sch["Type"], Omitted>>, A.NonEmptyReadonlyArray<UntypedField>> {
     const success = query.definition.success
     return success === undefined
-      ? refuse([], { _tag: "NotARow" })
+      ? refuse([], UntypedReason.cases.NotARow.make({}))
       : Metadata.fromAst<Without<Sch["Type"], Omitted>>(success.ast, valueTypes, options)
   }
 
@@ -409,7 +410,7 @@ export class Metadata<Row> {
   ): Derived<Row> {
     const ast = SchemaAST.toType(rowAst)
     if (!SchemaAST.isObjects(ast)) {
-      return refuse([], { _tag: "NotARow" })
+      return refuse([], UntypedReason.cases.NotARow.make({}))
     }
     const omitted = O.getOrElse(O.fromUndefinedOr(options.omit), (): ReadonlyArray<string> => [])
     const results = A.flatMap(
@@ -453,11 +454,14 @@ export class Metadata<Row> {
         onNone: () => {
           const fieldOf = (name: string) => O.flatMap(decodePropertyName(name), (key) => R.get(properties, key))
           return O.isNone(fieldOf(options.titleProperty))
-            ? refuse<Row>([options.titleProperty], { _tag: "NotAField" })
+            ? refuse<Row>([options.titleProperty], UntypedReason.cases.NotAField.make({}))
             : O.match(fieldOf(options.primaryKey), {
-                onNone: () => refuse<Row>([options.primaryKey], { _tag: "NotAField" }),
+                onNone: () => refuse<Row>([options.primaryKey], UntypedReason.cases.NotAField.make({})),
                 onSome: (definition) =>
-                  refuse<Row>([options.primaryKey], { _tag: "NotAPrimaryKey", found: definition.dataType.type })
+                  refuse<Row>(
+                    [options.primaryKey],
+                    UntypedReason.cases.NotAPrimaryKey.make({ found: definition.dataType.type })
+                  )
               })
         },
         onSome: (objectType) => Result.succeed(Metadata.unsafeOf<Row>(objectType, valueTypes, [], held))

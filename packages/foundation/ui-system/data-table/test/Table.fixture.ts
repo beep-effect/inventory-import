@@ -90,11 +90,11 @@ const Uom = LiteralKit(["EA", "BX", "KG", "M", "L"]).pipe(
 )
 
 class Active extends S.Opaque<Active, { readonly brand: unique symbol }>()(
-  S.Struct({ _tag: S.tag("Active"), since: CalendarDay }).pipe($I.annotate("Active", { description: "Stocked" }))
+  S.TaggedStruct("Active", { since: CalendarDay }).pipe($I.annotate("Active", { description: "Stocked" }))
 ) {}
 
 class Retired extends S.Opaque<Retired, { readonly brand: unique symbol }>()(
-  S.Struct({ _tag: S.tag("Retired"), reason: S.String }).pipe($I.annotate("Retired", { description: "Not stocked" }))
+  S.TaggedStruct("Retired", { reason: S.String }).pipe($I.annotate("Retired", { description: "Not stocked" }))
 ) {}
 
 /**

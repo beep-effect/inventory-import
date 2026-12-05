@@ -76,7 +76,7 @@ import { Message } from "./values/Message.value.ts"
 import { SaveAnswer } from "./values/SaveAnswer.value.ts"
 import type { TableWrite } from "./values/SaveRefused.value.ts"
 import { SaveRefused } from "./values/SaveRefused.value.ts"
-import type { State } from "./values/State.value.ts"
+import { State } from "./values/State.value.ts"
 
 /**
  * What a table gives its editing: its columns and how each reads a box, its rows and their write side, and how a row
@@ -479,7 +479,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
               })
               const intents = step(cell, Message.cases.Confirmed.make({ leave, reading }))
               // A typed value refused is said on the line too, naming the record, while its words stay by the box.
-              if (DraftReading.guards.Unread(reading) && registry.get(stateOf(cell))._tag === "Editing")
+              if (DraftReading.guards.Unread(reading) && State.guards.Editing(registry.get(stateOf(cell))))
                 say(
                   refusedSentence({ title: titleOf(cell.row), words: reading.problem.words }),
                   false,
@@ -491,7 +491,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
           }),
         pick: (cell, value, leave) => {
           const now = registry.get(stateOf(cell))
-          const chosen = O.orElse(value, () => (now._tag === "Editing" ? O.some(now.before) : O.none()))
+          const chosen = O.orElse(value, () => (State.guards.Editing(now) ? O.some(now.before) : O.none()))
           return O.match(chosen, {
             onNone: () => [],
             onSome: (found) =>

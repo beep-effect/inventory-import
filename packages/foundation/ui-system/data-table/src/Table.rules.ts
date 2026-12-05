@@ -19,6 +19,7 @@ import type { ObjectType } from "@beep/table-schema/ObjectType"
 import type { PropertyOrdering } from "@beep/table-schema/Ordering"
 import { TableKeep, isAddressKey } from "@beep/table-schema/TableAddress"
 import {
+  CellName,
   ColumnDrawing,
   ColumnOpening,
   DefinitionProblem,
@@ -150,6 +151,8 @@ const defaultKeep = TableKeep.cases.Local.make({})
 const defaultOpening = ColumnOpening.make({})
 const defaultRemovals = OfferRemovals.make({})
 const byType = ColumnDrawing.cases.ByType.make({})
+// A value built as the definition says it, its checks left to the definition's own decode.
+const unchecked = { disableChecks: true } as const
 const decodeBuilder = S.decodeUnknownResult(S.toType(TableDefinition), { errors: "all", onExcessProperty: "error" })
 
 const definitionBuilder = <Row, Names extends ReadonlyArray<ColumnName<Row>>, Cells extends CellsShape>(
@@ -195,9 +198,13 @@ const definitionBuilder = <Row, Names extends ReadonlyArray<ColumnName<Row>>, Ce
           access: options.edit === true ? ColumnAccess.Enum.Edits : ColumnAccess.Enum.Reads,
           drawing:
             cell !== undefined
-              ? { _tag: "Cell", name: cell, ...(rule !== undefined ? { rule } : {}) }
+              ? {
+                  // Built unchecked: the definition's decode below checks the name, and refuses a format beside it.
+                  ...ColumnDrawing.cases.Cell.make({ name: CellName.make(cell, unchecked) }, unchecked),
+                  ...(rule !== undefined ? { rule } : {})
+                }
               : rule !== undefined
-                ? { _tag: "Format", rule }
+                ? ColumnDrawing.cases.Format.make({ rule }, unchecked)
                 : byType,
           parameters: options.parameters ?? noParameters,
           without: { ...defaultRemovals, ...options.without },

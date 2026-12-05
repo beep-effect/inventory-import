@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 /**
  * What holds for any column of whole numbers with blanks: Filled and the blanks add up to the rows, the distinct values
@@ -37,8 +38,7 @@ describe("the totals of any column of whole numbers", () => {
   it.prop("sums to the plain sum of the values, or Not set when none is filled", [someValues], ([values]) => {
     const filled = A.filter(values, (value): value is number => value !== undefined)
     const sum = calculate(cellsOf(values), column, "Sum")
-    expect(TotalValue.guards.Value(sum) ? sum.value : sum._tag).toEqual(
-      A.isReadonlyArrayNonEmpty(filled) ? Num.sumAll(filled) : "NotSet"
-    )
+    if (A.isReadonlyArrayNonEmpty(filled)) expect(TotalValue.guards.Value(sum) && sum.value).toBe(Num.sumAll(filled))
+    else assertTrue(TotalValue.guards.NotSet(sum))
   })
 })

@@ -62,8 +62,10 @@ describe("an edit as data", () => {
     "a decimal is read from its digits and refuses a JSON number",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const asserts = new TestSchema.Asserts(EditValue)
-      yield* asserts.decoding().succeedEffect({ _tag: "Decimal", value: "1.005" }, decimal("1.005"))
-      yield* S.decodeUnknownEffect(EditValue)({ _tag: "Decimal", value: 1.005 }).pipe(Effect.flip, Effect.orDie)
+      // The case as it is sent: its value written as digits, or as a JSON number.
+      const sent = (value: string | number) => ({ ...decimal("0"), value })
+      yield* asserts.decoding().succeedEffect(sent("1.005"), decimal("1.005"))
+      yield* S.decodeUnknownEffect(EditValue)(sent(1.005)).pipe(Effect.flip, Effect.orDie)
     })
   )
 

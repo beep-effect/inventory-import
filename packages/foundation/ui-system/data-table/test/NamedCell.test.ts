@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
+import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as HashMap from "effect/HashMap"
@@ -21,6 +21,9 @@ import { Drawn, Kit } from "@inventory/data-table/Kit.rules"
 import { Metadata } from "@inventory/data-table/Metadata.rules"
 import type { CellReadingProps } from "@inventory/data-table/NamedCell.rules"
 import { NamedCell } from "@inventory/data-table/NamedCell.rules"
+import { ColumnProblem } from "@inventory/data-table/Resolve.rules"
+import { TableProblem } from "@inventory/data-table/Table.rules"
+import { CellProblem } from "@inventory/data-table/values/CellProblem.value"
 
 import { Cents, CentsType, Money, Sku, catalogKit, testFloor } from "./Table.fixture.ts"
 import { TablePreview } from "./TablePreview.fixture.ts"
@@ -100,7 +103,7 @@ describe("Kit.withCells", () => {
 
   it("keeps the first cell of a name and says the second", () => {
     const twice = Kit.withCells(kit, { Code: NamedCell.of(S.String, () => "second") })
-    expect(twice.problems).toEqual([{ _tag: "CellNamedTwice", cell: "Code" }])
+    expect(twice.problems).toEqual([CellProblem.cases.CellNamedTwice.make({ cell: CellName.make("Code") })])
     const first = twice.cells.pipe(HashMap.get(CellName.make("Code")), O.getOrThrow)
     const table = TablePreview.of(metadata, twice).columns("code").column("code", { named: first })
     expect(markup(O.getOrThrow(A.head(table.columns)).draw(line))).toBe("code not a sku")
@@ -112,10 +115,11 @@ describe("Kit.withCells", () => {
       Either: NamedCell.of(S.Union([S.String, S.Finite]), () => "either"),
       Reads: NamedCell.reading({ odd: S.Unknown, "": S.String, [symbol]: S.String }, S.String, () => "reads")
     })
-    expect(A.map(refused.problems, (problem) => problem._tag)).toEqual(["CellShapeRefused", "CellShapeRefused"])
+    expect(refused.problems).toHaveLength(2)
+    assertTrue(A.every(refused.problems, CellProblem.guards.CellShapeRefused))
     expect(
       A.flatMap(refused.problems, (problem) =>
-        problem._tag === "CellShapeRefused" ? A.map(problem.fields, (field) => field.path) : []
+        CellProblem.guards.CellShapeRefused(problem) ? A.map(problem.fields, (field) => field.path) : []
       )
     ).toEqual([["Either"], ["Reads", "odd"], ["Reads", ""], ["Reads", "Symbol(unnameable)"]])
     expect(HashMap.size(refused.cells)).toBe(0)
@@ -123,7 +127,7 @@ describe("Kit.withCells", () => {
 
   it("refuses a name that is not a cell's name", () => {
     const lower = Kit.withCells(testFloor, { code: NamedCell.of(S.String, AsCode) })
-    expect(lower.problems).toEqual([{ _tag: "NotACellName", name: "code" }])
+    expect(lower.problems).toEqual([CellProblem.cases.NotACellName.make({ name: "code" })])
     expect(HashMap.size(lower.cells)).toBe(0)
   })
 
@@ -166,7 +170,8 @@ describe("a named cell in a column", () => {
     assertNone(column("at").writes)
     expect(A.flatMap(table.columns, (found) => found.problems)).toEqual([])
     const floorGroups = O.getOrThrow(A.head(TablePreview.of(metadata, kit).columns("groups").columns))
-    expect(A.map(floorGroups.problems, (problem) => problem._tag)).toEqual(["NestedNotDrawn"])
+    expect(floorGroups.problems).toHaveLength(1)
+    assertTrue(A.every(floorGroups.problems, ColumnProblem.$is("NestedNotDrawn")))
   })
 
   it("receives the fields it declares from the row, and nothing else of it", () => {
@@ -186,8 +191,8 @@ describe("a named cell in a column", () => {
     )
       .columns("at")
       .column("at", { named: named("AtBy") })
-    expect(O.getOrThrow(A.head(lacking.columns)).draw(without)._tag).toBe("Mismatch")
-    expect(O.getOrThrow(A.head(lacking.columns)).draw(line)._tag).toBe("Shown")
+    assertTrue(Drawn.$is("Mismatch")(O.getOrThrow(A.head(lacking.columns)).draw(without)))
+    assertTrue(Drawn.$is("Shown")(O.getOrThrow(A.head(lacking.columns)).draw(line)))
     const mistyped = TablePreview.of(
       Result.getOrThrow(
         Metadata.fromSchema(S.Struct({ code: S.String, at: S.DateTimeUtc, by: S.Int }), kit.valueTypes, {
@@ -199,7 +204,7 @@ describe("a named cell in a column", () => {
     )
       .columns("at")
       .column("at", { named: named("AtBy") })
-    expect(O.getOrThrow(A.head(mistyped.columns)).draw({ ...without, by: 3 })._tag).toBe("Mismatch")
+    assertTrue(Drawn.$is("Mismatch")(O.getOrThrow(A.head(mistyped.columns)).draw({ ...without, by: 3 })))
   })
 
   it("never calls its cell for a value with no row: its words stand in, else the column's type draws it", () => {
@@ -228,7 +233,7 @@ describe("a named cell in a column", () => {
     const both = TablePreview.of(metadata, kit)
       .columns("count")
       .column("count", { named: named("Code"), format: asANumber })
-    expect(both.problems).toEqual([{ _tag: "CellAndFormat", name: "count" }])
+    expect(both.problems).toEqual([TableProblem.CellAndFormat({ name: "count" })])
   })
 })
 

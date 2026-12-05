@@ -4,6 +4,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as O from "effect/Option"
@@ -37,7 +38,7 @@ const day = (text: string): CalendarDay => O.getOrThrow(S.decodeOption(CalendarD
 
 // A value result's digits, as text, for a comparison that reads like the screen's number.
 const digitsOf = (result: TotalValue): string => {
-  if (!TotalValue.guards.Value(result)) return result._tag
+  if (!TotalValue.guards.Value(result)) return "(not a value)"
   const value = result.value
   return BigDecimal.isBigDecimal(value) ? value.pipe(BigDecimal.normalize, BigDecimal.format) : String(value)
 }
@@ -93,7 +94,7 @@ describe("a sum, exact for its data type", () => {
 
   it("refuses a decimal sum past its stated precision, and lets one with none grow", () => {
     const bounded = DecimalType.make({ precision: O.some(4), scale: O.some(2) })
-    expect(calculate(cells([decimal("60.00"), decimal("39.99")]), column(bounded), "Sum")._tag).toBe("Value")
+    assertTrue(TotalValue.guards.Value(calculate(cells([decimal("60.00"), decimal("39.99")]), column(bounded), "Sum")))
     expect(calculate(cells([decimal("60.00"), decimal("40.00")]), column(bounded), "Sum")).toEqual(
       TotalValue.cases.OutOfRange.make({ calculation: "Sum", as: "Decimal" })
     )
@@ -110,7 +111,7 @@ describe("a sum, exact for its data type", () => {
   it("holds a total of floats at single precision and of doubles without binary noise (PT9)", () => {
     // 1.1 to 42.9 as floats: a double adds them to 857.9999…; held as a float the sum is 858.
     const floats = A.map(A.range(1, 39), (step) => Math.fround(step * 1.1))
-    const valueOf = (result: TotalValue) => (TotalValue.guards.Value(result) ? [result.value, result.as] : result._tag)
+    const valueOf = (result: TotalValue) => (TotalValue.guards.Value(result) ? [result.value, result.as] : [])
     expect(valueOf(calculate(cells(floats), column(FloatType.make({})), "Sum"))).toEqual([858, "Float"])
     expect(valueOf(calculate(cells(A.map([1.45, 21.45], Math.fround)), column(FloatType.make({})), "Median"))).toEqual([
       Math.fround(11.45),
@@ -210,26 +211,30 @@ describe("blanks and units", () => {
       "Sum"
     )
     expect(TotalValue.guards.Value(one) && [one.value, O.getOrNull(one.unit)]).toEqual([15, "BX"])
-    expect(
-      calculate(
-        inUnits([
-          [10, "BX"],
-          [5, "L"]
-        ]),
-        quantity,
-        "Min"
-      )._tag
-    ).toBe("MixedUnits")
-    expect(
-      calculate(
-        inUnits([
-          [10, "BX"],
-          [5, "L"]
-        ]),
-        quantity,
-        "Filled"
-      )._tag
-    ).toBe("Counted")
+    assertTrue(
+      TotalValue.guards.MixedUnits(
+        calculate(
+          inUnits([
+            [10, "BX"],
+            [5, "L"]
+          ]),
+          quantity,
+          "Min"
+        )
+      )
+    )
+    assertTrue(
+      TotalValue.guards.Counted(
+        calculate(
+          inUnits([
+            [10, "BX"],
+            [5, "L"]
+          ]),
+          quantity,
+          "Filled"
+        )
+      )
+    )
   })
 
   it("counts a row with a value and no unit as a unit of its own", () => {

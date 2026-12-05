@@ -25,8 +25,7 @@ import { StructFieldApiName, ValueTypeApiName } from "@beep/table-schema/Identif
 import type { Presence, PropertyType } from "@beep/table-schema/Property"
 import { ArrayType, PropertyType as PropertyTypes, StructFieldType, StructType } from "@beep/table-schema/Property"
 import { scalarPropertyType } from "@beep/table-schema/PropertyBehavior"
-import type { UntypedReason } from "@beep/table-schema/UntypedField.schema"
-import { UntypedField } from "@beep/table-schema/UntypedField.schema"
+import { UntypedField, UntypedReason } from "@beep/table-schema/UntypedField.schema"
 import { DateValue } from "@beep/table-schema/Value"
 import type { ValueFormat } from "@beep/table-schema/ValueFormat"
 
@@ -99,7 +98,10 @@ const hasCheck = (checks: ReadonlyArray<SchemaAST.Check<never>>, id: string): bo
   A.some(
     checks,
     (check) =>
-      check.annotations?.representation?.id === id || (check._tag === "FilterGroup" && hasCheck(check.checks, id))
+      check.annotations?.representation?.id === id ||
+      Match.value(check).pipe(
+        Match.tagsExhaustive({ Filter: () => false, FilterGroup: (group) => hasCheck(group.checks, id) })
+      )
   )
 
 /** Reads `annotations.representation.id` on the node itself (not through `resolveAt`, which reads the last check). */
@@ -241,9 +243,9 @@ const settles = (
   return (
     A.isReadonlyArrayEmpty(more) &&
     samePath(first.path, path) &&
-    (first.reason._tag === "UnknownDeclaration"
+    (UntypedReason.guards.UnknownDeclaration(first.reason)
       ? isScalar(declared) || declared === "Struct"
-      : first.reason._tag === "MixedUnion" && declared === "Struct")
+      : UntypedReason.guards.MixedUnion(first.reason) && declared === "Struct")
   )
 }
 
@@ -277,7 +279,10 @@ const agree = (
           : Result.succeed(named(plain(StructType.make({ fields: [] })))),
     onSuccess: (classified) =>
       !A.contains(fits[classified.dataType.type], declared)
-        ? refuse(path, { _tag: "ValueTypeDisagrees", identity, declared, found: classified.dataType.type })
+        ? refuse(
+            path,
+            UntypedReason.cases.ValueTypeDisagrees.make({ identity, declared, found: classified.dataType.type })
+          )
         : isScalar(declared)
           ? Result.succeed(named({ ...classified, dataType: declaredType(declared) }))
           : Result.succeed(named(classified))
@@ -341,7 +346,7 @@ const structField = (
   path: ReadonlyArray<string>
 ): Result.Result<StructFieldType, A.NonEmptyReadonlyArray<UntypedField>> =>
   O.match(decodeFieldName(name), {
-    onNone: () => refused(A.append(path, name), { _tag: "NotAName", name }),
+    onNone: () => refused(A.append(path, name), UntypedReason.cases.NotAName.make({ name })),
     onSome: (apiName) =>
       Result.map(classify(signature.type, valueTypes, A.append(path, name)), (inner) =>
         StructFieldType.make({
@@ -362,7 +367,10 @@ export const symbolKey: {
   (path: ReadonlyArray<string>): (key: symbol) => Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>>
   (key: symbol, path: ReadonlyArray<string>): Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>>
 } = dual(2, (key: symbol, path: ReadonlyArray<string>): Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>> =>
-  refused(A.append(path, String(key)), { _tag: "SymbolKey", description: O.fromUndefinedOr(key.description) })
+  refused(
+    A.append(path, String(key)),
+    UntypedReason.cases.SymbolKey.make({ description: O.fromUndefinedOr(key.description) })
+  )
 )
 
 type ClassifiedFields = Result.Result<ReadonlyArray<StructFieldType>, A.NonEmptyReadonlyArray<UntypedField>>
@@ -378,7 +386,7 @@ export const classifyStructFields: {
   (node: SchemaAST.Objects, valueTypes: ValueTypes, path: ReadonlyArray<string>): ClassifiedFields
 } = dual(3, (node: SchemaAST.Objects, valueTypes: ValueTypes, path: ReadonlyArray<string>): ClassifiedFields => {
   if (A.isReadonlyArrayNonEmpty(node.indexSignatures)) {
-    return refused(path, { _tag: "IndexSignature" })
+    return refused(path, UntypedReason.cases.IndexSignature.make({}))
   }
   const results = A.flatMap(
     node.propertySignatures,
@@ -398,10 +406,13 @@ export const classifyStructFields: {
 const absentInside =
   (path: ReadonlyArray<string>) =>
   (classified: Classified): Classify =>
-    classified.presence === "Required" ? Result.succeed(nullable(classified)) : refuse(path, { _tag: "NestedAbsence" })
+    classified.presence === "Required"
+      ? Result.succeed(nullable(classified))
+      : refuse(path, UntypedReason.cases.NestedAbsence.make({}))
 
-const noTableType = (path: ReadonlyArray<string>) => (node: SchemaAST.AST) =>
-  refuse(path, { _tag: "NoTableType", astTag: node._tag })
+// A node of no table type, named by its kind.
+const noTableType = (path: ReadonlyArray<string>) => (astTag: SchemaAST.AST["_tag"]) => (): Classify =>
+  refuse(path, UntypedReason.cases.NoTableType.make({ astTag }))
 
 const structural = (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyArray<string>): Classify =>
   pipe(
@@ -430,7 +441,7 @@ const structural = (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyAr
       Literal: (node) =>
         P.isString(node.literal)
           ? Result.succeed(withOptions([node.literal]))
-          : refuse(path, { _tag: "NonStringLiterals" }),
+          : refuse(path, UntypedReason.cases.NonStringLiterals.make({})),
       Enum: (node) => {
         const values = A.filter(
           A.map(node.enums, ([, value]) => value),
@@ -438,7 +449,7 @@ const structural = (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyAr
         )
         return A.isReadonlyArrayNonEmpty(values) && values.length === node.enums.length
           ? Result.succeed(withOptions(values))
-          : refuse(path, { _tag: "NonStringLiterals" })
+          : refuse(path, UntypedReason.cases.NonStringLiterals.make({}))
       },
       Declaration: (node) =>
         pipe(
@@ -455,7 +466,12 @@ const structural = (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyAr
                   : O.none()
           ),
           O.getOrElse(() =>
-            refuse(path, { _tag: "UnknownDeclaration", identifier: O.fromNullishOr(SchemaAST.resolveIdentifier(node)) })
+            refuse(
+              path,
+              UntypedReason.cases.UnknownDeclaration.make({
+                identifier: O.fromNullishOr(SchemaAST.resolveIdentifier(node))
+              })
+            )
           )
         ),
       Union: (node) => {
@@ -472,8 +488,8 @@ const structural = (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyAr
           ),
           O.getOrElse(() =>
             A.every(present, SchemaAST.isLiteral)
-              ? refuse(path, { _tag: "NonStringLiterals" })
-              : refuse(path, { _tag: "MixedUnion", members: present.length })
+              ? refuse(path, UntypedReason.cases.NonStringLiterals.make({}))
+              : refuse(path, UntypedReason.cases.MixedUnion.make({ members: present.length }))
           )
         )
       },
@@ -488,21 +504,21 @@ const structural = (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyAr
                 ? Result.succeed(
                     plain(ArrayType.make({ elementType: inner.dataType, elementValueTypeApiName: inner.valueType }))
                   )
-                : refuse(elementPath, { _tag: "AbsentElement" })
+                : refuse(elementPath, UntypedReason.cases.AbsentElement.make({}))
             )
-          : refuse(path, { _tag: "Tuple" })
+          : refuse(path, UntypedReason.cases.Tuple.make({}))
       },
       Objects: (node) =>
         Result.map(classifyStructFields(node, valueTypes, path), (fields) => plain(StructType.make({ fields }))),
-      Suspend: () => refuse(path, { _tag: "Recursive" }),
-      Null: noTableType(path),
-      Undefined: noTableType(path),
-      Void: noTableType(path),
-      Never: noTableType(path),
-      Unknown: noTableType(path),
-      Any: noTableType(path),
-      Symbol: noTableType(path),
-      UniqueSymbol: noTableType(path),
-      ObjectKeyword: noTableType(path)
+      Suspend: () => refuse(path, UntypedReason.cases.Recursive.make({})),
+      Null: noTableType(path)("Null"),
+      Undefined: noTableType(path)("Undefined"),
+      Void: noTableType(path)("Void"),
+      Never: noTableType(path)("Never"),
+      Unknown: noTableType(path)("Unknown"),
+      Any: noTableType(path)("Any"),
+      Symbol: noTableType(path)("Symbol"),
+      UniqueSymbol: noTableType(path)("UniqueSymbol"),
+      ObjectKeyword: noTableType(path)("ObjectKeyword")
     })
   )

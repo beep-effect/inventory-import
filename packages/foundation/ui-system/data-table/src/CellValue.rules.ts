@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import type * as P from "effect/Predicate"
@@ -19,15 +20,20 @@ import { isValue } from "@beep/table-schema/ValueBehavior"
  *
  * @category models
  */
-export type CellValue = {
-  readonly [T in PropertyTypeKind]: { readonly _tag: T; readonly value: DecodedValue[T] }
-}[PropertyTypeKind]
+export type CellValue = Data.TaggedEnum<{
+  readonly [T in PropertyTypeKind]: { readonly value: DecodedValue[T] }
+}>
+
+// Each case's own constructor, keyed by its data type, so a tag read from a definition builds its own case.
+const cases: { readonly [T in PropertyTypeKind]: (args: { readonly value: DecodedValue[T] }) => CellValue } =
+  Data.taggedEnum<CellValue>()
 
 const tagged =
   <T extends PropertyTypeKind>(tag: T) =>
-  (value: unknown): O.Option<{ readonly _tag: T; readonly value: DecodedValue[T] }> => {
+  (value: unknown): O.Option<CellValue> => {
     const guard: P.Refinement<unknown, DecodedValue[T]> = isValue[tag]
-    return guard(value) ? O.some({ _tag: tag, value }) : O.none()
+    const make = cases[tag]
+    return guard(value) ? O.some(make({ value })) : O.none()
   }
 
 const toCellValue: { readonly [T in PropertyTypeKind]: (value: unknown) => O.Option<CellValue> } = {
