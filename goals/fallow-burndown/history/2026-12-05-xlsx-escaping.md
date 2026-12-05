@@ -11,11 +11,13 @@ and 27 cognitive. Fallow estimated its CRAP at 184.5. The writer served two diff
 contain a lone surrogate, a control character or a literal Excel escape. Formulas, sheet names and number format
 codes use XML character references to preserve whitespace.
 
-The change gives each representation its own function. The cell writer iterates Unicode code points and keeps
-a UTF-16 offset for recognizing literal Excel escapes in the input. The format registry still assigns style
-numbers in first-use order. The round-trip tests cover text, formulas, formats and sheet names. Added examples
-put a literal escape after an emoji and exercise adjacent, overlapping and incomplete escape spellings.
+The writer now selects a cell or XML escaping function before traversing the UTF-16 units. Cell text preserves
+paired surrogates, escapes unpaired surrogates and checks underscores against the original string. The format
+registry assigns style numbers in first-use order. The implementation is the exact writer from
+[the traversal migration](https://github.com/beep-effect/inventory-import/pull/1204) at `b429ab5fc`.
+The round-trip tests cover text, formulas, formats and sheet names. Added examples put a literal escape after an
+emoji and exercise adjacent, overlapping and incomplete escape spellings.
 
-The [paired coverage run](https://github.com/beep-effect/inventory-import/actions/runs/47503431693) checks out
-`4a96c84a8` and `8206a66ab`. Each job requests the full XLSX package suite under Vitest 5.1.2 with its matching V8
+The [paired coverage run](https://github.com/beep-effect/inventory-import/actions/runs/47503653399) checks out
+`4a96c84a8` and `e7b5f2cef`. Each job requests the full XLSX package suite under Vitest 5.1.2 with its matching V8
 provider, an Istanbul map for the writer, and a Fallow health report on that revision.
