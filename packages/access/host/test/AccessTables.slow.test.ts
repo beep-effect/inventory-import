@@ -37,7 +37,15 @@ import { account } from "@inventory/access-host/Account.table"
 import { activity } from "@inventory/access-host/Activity.table"
 import { StoredActivity } from "@inventory/access-host/AuditTrailStoreD1"
 import { invitation } from "@inventory/access-host/Invitation.table"
+import { jwks } from "@inventory/access-host/Jwks.table"
 import { member } from "@inventory/access-host/Member.table"
+import { oauthAccessToken } from "@inventory/access-host/OauthAccessToken.table"
+import { oauthClient } from "@inventory/access-host/OauthClient.table"
+import { oauthClientAssertion } from "@inventory/access-host/OauthClientAssertion.table"
+import { oauthClientResource } from "@inventory/access-host/OauthClientResource.table"
+import { oauthConsent } from "@inventory/access-host/OauthConsent.table"
+import { oauthRefreshToken } from "@inventory/access-host/OauthRefreshToken.table"
+import { oauthResource } from "@inventory/access-host/OauthResource.table"
 import { operatorActivity } from "@inventory/access-host/OperatorActivity.table"
 import { organization } from "@inventory/access-host/Organization.table"
 import { rateLimit } from "@inventory/access-host/RateLimit.table"
@@ -72,7 +80,15 @@ const accessTables: ReadonlyArray<SQLiteTable> = [
   invitation,
   rateLimit,
   operatorActivity,
-  activity
+  activity,
+  jwks,
+  oauthClient,
+  oauthResource,
+  oauthClientResource,
+  oauthRefreshToken,
+  oauthAccessToken,
+  oauthConsent,
+  oauthClientAssertion
 ]
 
 layer(Database, { timeout: "60 seconds" })("access's tables on the database the migrations build", (it) => {
