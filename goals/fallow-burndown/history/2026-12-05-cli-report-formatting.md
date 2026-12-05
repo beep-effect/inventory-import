@@ -13,3 +13,7 @@ formatter. All copies were still present on `a439443c1`. [Fallow clone groups](h
 The three commands now share those formatting functions. The first row supplies the columns, each column uses the
 width of its widest cell, and the printed line drops trailing spaces. Each command still calculates elapsed wall time
 from its own inputs. The check history, check record and leftovers suites exercise the rendered output.
+
+The hosted comparison passed all 36 tests on each revision. Both target clone groups disappeared. In the workspace,
+Fallow reported 246 groups, 596 instances and 5,847 duplicated lines after the change, down from 248 groups,
+600 instances and 5,905 lines. [Before](https://github.com/beep-effect/inventory-import/actions/runs/47510879716/artifacts/15928788444) · [After](https://github.com/beep-effect/inventory-import/actions/runs/47510879716/artifacts/15928393572)

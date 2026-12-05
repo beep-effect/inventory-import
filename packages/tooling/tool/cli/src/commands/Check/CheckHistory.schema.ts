@@ -23,7 +23,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import { alignedRows, groupedCount, cpuSecondsText, byteSizeText } from "../../internal/reportFormatting.ts"
+import { alignedRows, byteSizeText, cpuSecondsText, groupedCount } from "../../internal/reportFormatting.ts"
 import type { CheckRecordLine, HistoryFilter, TurboNote } from "./CheckRecord.schema.ts"
 import { CpuUsage, HistoryRun, MemoryUsage, RunOutcome, RunSubject } from "./CheckRecord.schema.ts"
 

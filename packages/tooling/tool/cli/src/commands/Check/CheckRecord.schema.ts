@@ -29,7 +29,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
-import { cpuSecondsText, byteSizeText } from "../../internal/reportFormatting.ts"
+import { byteSizeText, cpuSecondsText } from "../../internal/reportFormatting.ts"
 import { CheckTier, RootRun } from "./CheckTier.schema.ts"
 import { Width, widthText } from "./HostBudget.schema.ts"
 
