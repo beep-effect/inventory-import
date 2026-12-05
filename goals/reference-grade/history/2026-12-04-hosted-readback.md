@@ -343,6 +343,12 @@ its old migration fixture. The agent found both fixes independently. Keep the di
 these refusals are assessed. Cloudflare Access blocked the agent's attempt to view the editor in Preview. GitHub
 shows the draft closed unmerged at 01:34:58 UTC on December 5.
 
+[Draft #1151](https://github.com/beep-effect/inventory-import/pull/1151) puts the recovery instruction first in
+the fallback diagnostic. It also checks the captured item-row fixture against the decoded row type so TypeScript
+can name a missing field. [Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47462652318)
+is pending at `023f98914`. The draft stays held until [#1148](https://github.com/beep-effect/inventory-import/pull/1148)
+lands and the audit fixture can receive its recovery message.
+
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
 Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
 normalization and flagged a test file for formatting. The agent used an exact match on trimmed text and
