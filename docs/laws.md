@@ -452,8 +452,9 @@ copied tests included, with no override.
   `isNone`) nor `expect(O.isSome(x)).toBe(true)` (or `false`, for a guard of `Result`, `Exit`, `Option`, `Schema` or
   `Predicate`) (`test-asserts:check`). An `O.match` whose `onSome` is `identity` or `(a) => a` is a fallback: the
   defaults law counts it as one wherever it reads, beside `getOrElse` (Benjamin, 2026-12-01, "an O.match identity is a
-  fallback"), and where it does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`:
-  `defaultsReads`) it is written `O.getOrElse` (`option-identity:check`). A named set of words is a `LiteralKit` and its type, never a type
+  fallback"), and where it does not read (packages/tooling, `apps/inventory/cli`: `defaultsReads`) it is written
+  `O.getOrElse` (`option-identity:check`); the kit's vendored components are not read by either (Benjamin, 2026-12-05,
+  "the option-identity law leaves the vendored components"). A named set of words is a `LiteralKit` and its type, never a type
   alias that is a union of string literals; an alias inside a `declare namespace`, where a schema's encoded side is
   written out, is not read (`literal-aliases:check`). A test body that runs a generator is
   `Effect.fnUntraced(function* () { … })`, never an arrow that gives back `Effect.gen(…)` or

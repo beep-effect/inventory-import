@@ -122,7 +122,7 @@ ledger rises once for a new rule").
 | `native-arrays:check` | Every .includes, .slice, .at, .indexOf, .lastIndexOf, .sort, .reverse, .concat and Array.from is an effect/Array call: every list method the type-check's `preferEffectArray` leaves alone (`docs/standards/idioms.md`, ID-3) |
 | `ontology-terms:check` | Every mark on a record is a typed helper's, where a gate reads it, and only the ontology package loads the vocabulary |
 | `opaque-structs:check` | Every named struct schema is an S.Opaque class |
-| `option-identity:check` | Where the defaults law (`defaults:check`) does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`) |
+| `option-identity:check` | Where the defaults law (`defaults:check`) does not read (packages/tooling, `apps/inventory/cli`; never the kit's vendored components), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`) |
 | `or-die:check` | No Effect.orDie or Effect.orDieWith in code that is not a test: a failure a person can meet is typed, a defect is named at its place, with `Effect.die` and an `Invariant` (`docs/standards/errors.md`) |
 | `patches:check` | Every patch to a dependency has its header and a test of its own, is for what bun.lock holds, applies, and is what is installed (`docs/patches.md`) |
 | `patches:prove` | Every patch is needed: each patch's test fails when it is run beside the package with that one patch left out and the others applied (`docs/patches.md`) |
@@ -414,7 +414,7 @@ The repository's rules over its own source
 | `bun run beep laws native-arrays` | Every .includes, .slice, .at, .indexOf, .lastIndexOf, .sort, .reverse, .concat and Array.from is an effect/Array call: every list method the type-check's `preferEffectArray` leaves alone (`docs/standards/idioms.md`, ID-3) |
 | `bun run beep laws ontology-terms` | Every mark on a record is a typed helper's, where a gate reads it, and only the ontology package loads the vocabulary |
 | `bun run beep laws opaque-structs` | Every named struct schema is an S.Opaque class |
-| `bun run beep laws option-identity` | Where the defaults law (`defaults:check`) does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`) |
+| `bun run beep laws option-identity` | Where the defaults law (`defaults:check`) does not read (packages/tooling, `apps/inventory/cli`; never the kit's vendored components), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`) |
 | `bun run beep laws or-die` | No Effect.orDie or Effect.orDieWith in code that is not a test: a failure a person can meet is typed, a defect is named at its place, with `Effect.die` and an `Invariant` (`docs/standards/errors.md`) |
 | `bun run beep laws pattern-keys` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception |
 | `bun run beep laws places` | Every place under a path that breaks the dual or a shape-rules law, excepted or not |

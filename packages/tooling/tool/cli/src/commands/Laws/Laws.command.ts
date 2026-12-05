@@ -1627,7 +1627,7 @@ export const optionIdentityCommand = Command.make("option-identity", {}, () =>
     "Where the defaults law does not read, an Option with a fallback is O.getOrElse, never O.match with an identity onSome, but in the files listed"
   ),
   Command.withDescription(
-    "Where the defaults law (`defaults:check`) does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`)"
+    "Where the defaults law (`defaults:check`) does not read (packages/tooling, `apps/inventory/cli`; never the kit's vendored components), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`)"
   ),
   example({ does: "Checks that an Option with a fallback is O.getOrElse, never O.match with an identity" })
 )
