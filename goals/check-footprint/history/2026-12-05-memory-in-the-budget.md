@@ -32,7 +32,12 @@ turbo: `MemTotal`, `MemAvailable` and `SwapFree` (`HostBudget.memory`, read anew
   `check laws` waits once for its two turbo runs and splits what the memory carries between them. Only memory is
   waited for; how runs share the CPUs is unchanged.
 
-The pre-push hook's steps reach this through the same runner; no `PrePush*.ts` file was edited.
+The pre-push hook's steps reach this through the same runner; no `PrePush*.ts` file was edited. A step runs with
+`CI=true` and only the variables it is given, so the push names its floor to each step (`hostRunEnv`, beside the budget
+file and the run file): the floor its caller named, else the workstation's 24 GiB, and none from a push on CI that was
+given none. A step held this way waits at most the 10 minutes every run that sees `CI=true` waits, then starts and
+says so: a push's step does not wait without end. Memory that becomes unreadable during a wait starts the run, held
+by no floor and with no memory cap, and says so.
 
 ## The two figures, in one place
 

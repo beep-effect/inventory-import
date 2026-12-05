@@ -329,9 +329,17 @@ describe("the widths of a check run", () => {
       hostRunEnv({ readings, run: HostRun.make({ runs: 2, file: O.some("/h/.cache/beep/host-runs/7-a") }) })
     ).toEqual({
       BEEP_HOST_BUDGET: "/h/.config/beep/host-budget.json",
-      BEEP_HOST_RUN: "/h/.cache/beep/host-runs/7-a"
+      BEEP_HOST_RUN: "/h/.cache/beep/host-runs/7-a",
+      BEEP_MEMORY_FLOOR_GIB: "24"
     })
-    expect(hostRunEnv({ readings: twelve, run: HostRun.make({ runs: 1, file: O.none() }) })).toEqual({})
+    // A push's steps run with CI=true: the push names the workstation's floor to them, or the one its caller named,
+    // and a push on CI names none it was not given.
+    const alone = HostRun.make({ runs: 1, file: O.none() })
+    expect(hostRunEnv({ readings: twelve, run: alone })).toEqual({ BEEP_MEMORY_FLOOR_GIB: "24" })
+    expect(hostRunEnv({ readings: HostReadings.make({ ...twelve, memoryFloor: O.some("12") }), run: alone })).toEqual({
+      BEEP_MEMORY_FLOOR_GIB: "12"
+    })
+    expect(hostRunEnv({ readings: HostReadings.make({ ...twelve, ci: true }), run: alone })).toEqual({})
   })
 })
 

@@ -1350,8 +1350,16 @@ export const ceilingsWords = (ceilings: Ceilings): string =>
   })
 
 /**
- * What a push hands its steps, which run with a home of their own: the budget file it read (`BEEP_HOST_BUDGET`), and
- * the run file that counts the push (`BEEP_HOST_RUN`), each when there is one.
+ * What a push hands its steps, which run with a home of their own: the budget file it read (`BEEP_HOST_BUDGET`), the
+ * run file that counts the push (`BEEP_HOST_RUN`), each when there is one, and the memory floor the push is held to
+ * (`BEEP_MEMORY_FLOOR_GIB`).
+ *
+ * **Details**
+ *
+ * A step runs with `CI=true` and only the variables it is given, so without the floor named it would be held by none.
+ * The push hands on the floor its caller named, else the workstation's when the push is not on CI; a push on CI hands
+ * on none it was not given, so CI stays unheld. A step told a floor this way waits at most `ciMemoryWaitLimit`, as
+ * every run that sees `CI=true` does.
  *
  * @category converting
  */
@@ -1360,7 +1368,13 @@ export const hostRunEnv = (input: {
   readonly run: HostRun
 }): Readonly<Record<string, string>> => ({
   ...O.match(input.readings.budgetPath, { onNone: () => ({}), onSome: (path) => ({ [hostVariables.budget]: path }) }),
-  ...O.match(input.run.file, { onNone: () => ({}), onSome: (file) => ({ [hostVariables.run]: file }) })
+  ...O.match(input.run.file, { onNone: () => ({}), onSome: (file) => ({ [hostVariables.run]: file }) }),
+  ...O.match(
+    O.orElse(input.readings.memoryFloor, () =>
+      input.readings.ci ? O.none<string>() : O.some(`${memoryBudget.floor.gib}`)
+    ),
+    { onNone: () => ({}), onSome: (floor) => ({ [hostVariables.memoryFloor]: floor }) }
+  )
 })
 
 /**

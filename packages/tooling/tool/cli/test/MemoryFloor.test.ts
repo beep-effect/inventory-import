@@ -267,6 +267,28 @@ describe("a check run's wait for memory", () => {
   )
 })
 
+describe("a wait whose memory can no longer be read", () => {
+  it.effect(
+    "starts, held by no floor and with no memory cap, and says so",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const readings = yield* Ref.make<ReadonlyArray<O.Option<HostMemory>>>([O.some(workstation(8.5)), O.none()])
+      const unused = yield* Ref.make<ReadonlyArray<HostMemory>>([])
+      const host = HostBudget.of({
+        ...hostReading(unused),
+        memory: Ref.modify(readings, (left) => [O.flatten(A.head(left)), A.drop(left, 1)] as const)
+      })
+      const mark = yield* consoleMark
+      const fiber = yield* Effect.forkChild(memoryGate(twelve).pipe(Effect.provideService(HostBudget, host)))
+      yield* untilPrinted({ mark, text: "Waiting for memory" })
+      yield* TestClock.adjust(memoryPollEvery)
+      const gate = yield* Fiber.join(fiber)
+      expect(gate.start).toEqual(O.none())
+      const [logs] = yield* linesSince(mark)
+      expect(String(A.getUnsafe(logs, logs.length - 1))).toContain("could not be read after 5s of waiting")
+    })
+  )
+})
+
 describe("the host's memory from /proc", () => {
   it("reads MemTotal, MemAvailable and SwapFree from meminfo, and none when one is missing", () => {
     expect(hostMemoryOf(meminfo({ totalGib: 125, availableGib: 61, swapFreeGib: 30 }))).toEqual(O.some(workstation(61)))

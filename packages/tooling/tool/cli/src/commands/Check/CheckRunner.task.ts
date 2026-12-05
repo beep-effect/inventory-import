@@ -206,13 +206,19 @@ export const memoryGate = Effect.fn("Check.memoryGate")(function* (
   const limit = host.ci ? O.some(ciMemoryWaitLimit) : O.none<Duration.Duration>()
   yield* Console.log(memoryWaitingSentence({ memory: first.value, floor, limit }))
   const since = yield* Clock.currentTimeMillis
-  let reading = first.value
   while (true) {
     yield* Effect.sleep(memoryPollEvery)
     const waited = Duration.millis((yield* Clock.currentTimeMillis) - since)
     const next = yield* budget.memory
-    reading = O.getOrElse(next, () => reading)
-    const back = O.isNone(next) || !memoryShort({ memory: reading, floor })
+    // Memory that can no longer be read holds the run to nothing, as at the start: it starts with no memory cap.
+    if (O.isNone(next)) {
+      yield* Console.log(
+        `Memory could not be read after ${Duration.format(waited)} of waiting, so it starts, held by no floor.`
+      )
+      return { start: O.none<MemoryAtStart>(), waited }
+    }
+    const reading = next.value
+    const back = !memoryShort({ memory: reading, floor })
     const gaveUp = !back && O.exists(limit, (most) => Duration.isGreaterThanOrEqualTo(waited, most))
     if (back || gaveUp) {
       yield* Console.log(memoryStartSentence({ memory: reading, floor, waited, gaveUp }))
