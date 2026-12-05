@@ -13,7 +13,6 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -260,12 +259,15 @@ layer(here)("the shared cache in ci.yml", (it) => {
   it.effect(
     "a merge group and a push to main the queue did not make force and write; every other run replays and reads",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
-      const { jobs } = yield* ciWorkflow()
+      const cached = R.toEntries(R.filter((yield* ciWorkflow()).jobs, (_, name) => A.contains(shared, name)))
+      expect(
+        A.sort(
+          A.map(cached, ([name]) => name),
+          byName
+        )
+      ).toEqual(A.sort([...shared], byName))
       for (const { run, github, writes: written } of runs) {
-        for (const name of shared) {
-          const found = R.get(jobs, name)
-          assertTrue(O.isSome(found), name)
-          const job = found.value
+        for (const [name, job] of cached) {
           const environment = evaluate({ github, vars })(job.environment ?? "")
           const context = { github, vars, secrets: secretsOf(environment) }
           const env = cacheOf(job).env ?? {}
@@ -289,12 +291,16 @@ layer(here)("the shared cache in ci.yml", (it) => {
   it.effect(
     "before the stack wrote the settings, a merge group names no environment and has no write token",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
-      const { jobs } = yield* ciWorkflow()
+      const cached = R.toEntries(R.filter((yield* ciWorkflow()).jobs, (_, name) => A.contains(shared, name)))
+      expect(
+        A.sort(
+          A.map(cached, ([name]) => name),
+          byName
+        )
+      ).toEqual(A.sort([...shared], byName))
       const github = runs[1].github
-      for (const name of shared) {
-        const found = R.get(jobs, name)
-        assertTrue(O.isSome(found), name)
-        const environment = evaluate({ github, vars: { TURBO_CACHE_API: "" } })(found.value.environment ?? "")
+      for (const [name, job] of cached) {
+        const environment = evaluate({ github, vars: { TURBO_CACHE_API: "" } })(job.environment ?? "")
         expect(environment, name).toEqual(O.some(null))
         const context = { github, vars: { TURBO_CACHE_API: "" }, secrets: secretsOf(environment) }
         expect(evaluate(context)(settings.TOKEN), name).toEqual(O.some("read"))
