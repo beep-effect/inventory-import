@@ -58,8 +58,9 @@ export const reviewTableInput = ({
       readOnly: deciding
     })
   )
+  const features = { coreReactivityFeature: renderPhaseReactivity({ createAtom, batch }), ...dataTableFeatures }
   const table = constructTable<DataTableFeatures, RowView>({
-    features: { coreReactivityFeature: renderPhaseReactivity({ createAtom, batch }), ...dataTableFeatures },
+    features,
     data: registry.get(model.tableData),
     columns: registry.get(model.columnDefs),
     getRowId: (view) => view.row.id

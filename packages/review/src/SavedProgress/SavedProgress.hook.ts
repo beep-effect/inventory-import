@@ -112,6 +112,7 @@ export const useSavedProgress: {
    * **Example** (Reporting no file to resume before sign-in)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
    * import * as Layer from "effect/Layer"
    * import * as ManagedRuntime from "effect/ManagedRuntime"
    * import * as O from "effect/Option"
@@ -123,7 +124,8 @@ export const useSavedProgress: {
    * const runtime = ManagedRuntime.make(Layer.empty)
    * const usePendingProgress = () => useSavedProgress(O.none(), runtime)
    * const progress = readHook(registry)(usePendingProgress)
-   * const file = await new Promise<O.Option<File>>((resolve) => progress.file(resolve))
+   * const readFile = Effect.callback<O.Option<File>>((resume) => progress.file((value) => resume(Effect.succeed(value))))
+   * const file = await runtime.runPromise(readFile)
    * O.isNone(file) // => true
    * registry.dispose()
    * await runtime.dispose()
