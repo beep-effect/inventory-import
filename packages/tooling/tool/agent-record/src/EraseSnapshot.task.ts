@@ -54,7 +54,7 @@ const stopped = (location: string) =>
     reason: `Evidence could not be fully read or decoded at ${location}. No erase started; coverage is incomplete.`
   })
 const manifestJson = S.fromJsonString(Manifest)
-const location = S.Tuple([GitHubLogin, MachineName, RunName, EvidenceFile])
+const location = S.Tuple([S.Literal("evidence"), GitHubLogin, MachineName, RunName, EvidenceFile])
 
 /** Read all pages and verify segment content names before using a manifest to join chunks. */
 export const eraseSnapshot = Effect.fn("agents.eraseSnapshot")(function* (
@@ -87,8 +87,8 @@ export const eraseSnapshot = Effect.fn("agents.eraseSnapshot")(function* (
       PlatformError.PlatformError | RebuildStopped
     > {
       const [prefix, personPart, machinePart, runPart, ...rest] = Str.split(key, "/")
-      if (prefix !== "evidence") return yield* stopped("an unrecognized evidence key")
-      const [person, machine, run, file] = yield* S.decodeUnknownEffect(location)([
+      const [, person, machine, run, file] = yield* S.decodeUnknownEffect(location)([
+        prefix,
         personPart,
         machinePart,
         runPart,

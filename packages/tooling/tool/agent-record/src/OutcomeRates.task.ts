@@ -99,6 +99,8 @@ export const outcomeRates = Effect.fn("agents.rates")(function* (
     `Attribution: ${attributed.length} commits have one Claude Code session with Git evidence; ${report.total - attributed.length} have no unique attribution.`
   )
   const readChecks = mainChecks(enrolled)
+  const pinned = (merge: string) => (reading: ReworkReading) =>
+    reading.repository === enrolled.repository && reading.merge === merge && reading.through === tip
   const readings = yield* Effect.forEach(
     attributed,
     Effect.fnUntraced(function* ({
@@ -114,15 +116,19 @@ export const outcomeRates = Effect.fn("agents.rates")(function* (
         cwd: path.resolve("."),
         args: ["docs", "rework", input.repository, "--enrollment", input.file, "--merge", merge]
       }).pipe(Effect.option)
-      let rework = O.none<boolean>()
-      if (O.isSome(raw)) {
-        const result = yield* S.decodeEffect(S.fromJsonString(ReworkReading))(raw.value)
-        if (result.repository !== enrolled.repository || result.merge !== merge || result.through !== tip)
-          return yield* TransferStopped.make({
-            reason: "Rework evidence does not match the pinned main history. Retry the report."
-          })
-        if (result.mark !== "Unknown") rework = O.some(result.mark === "Reworked")
-      }
+      const rework = yield* O.match(raw, {
+        onNone: () => Effect.succeed(O.none<boolean>()),
+        onSome: Effect.fnUntraced(function* (
+          text: string
+        ): Effect.fn.Return<O.Option<boolean>, TransferStopped | S.SchemaError> {
+          const result = yield* S.decodeEffect(S.fromJsonString(ReworkReading))(text)
+          if (!pinned(merge)(result))
+            return yield* TransferStopped.make({
+              reason: "Rework evidence does not match the pinned main history. Retry the report."
+            })
+          return result.mark === "Unknown" ? O.none() : O.some(result.mark === "Reworked")
+        })
+      })
       const checks = yield* readChecks(merge)
       const model = yield* settingLabel(settings.modelAnswered)
       const effort = yield* settingLabel(settings.effort)

@@ -199,8 +199,7 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
     ): Effect.fn.Return<HashMap.HashMap<string, EraseEdit>, RebuildStopped> {
       const prefix = `evidence/${sender.person}/${sender.machine}/${run}`
       const key = `${prefix}/manifest.json`
-      const old = HashMap.get(snapshot.objects, key)
-      if (O.isNone(old)) return yield* incomplete(key)
+      const old = yield* Effect.fromOption(HashMap.get(snapshot.objects, key), () => incomplete(key))
       const retained = A.filter(
         manifest.segments,
         (segment, index) =>
@@ -226,11 +225,11 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
           return HashMap.set(edits, blob.value.key, EraseEdit.make({ key: blob.value.key, before: blob.value.digest }))
         })
       )
-      const replacement =
-        A.isReadonlyArrayNonEmpty(retained) && !HashSet.has(standalone, key)
-          ? { retained: Manifest.make({ ...manifest, segments: retained }) }
-          : {}
-      return HashMap.set(blobs, key, EraseEdit.make({ key, before: old.value.digest, ...replacement }))
+      const replacement = A.match(retained, {
+        onEmpty: () => ({}),
+        onNonEmpty: (segments) => ({ retained: Manifest.make({ ...manifest, segments }) })
+      })
+      return HashMap.set(blobs, key, EraseEdit.make({ key, before: old.digest, ...replacement }))
     })
   )
   return edits.pipe(HashMap.values, A.fromIterable)
