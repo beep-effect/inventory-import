@@ -184,8 +184,16 @@ const variablesOf = PlanSource.match({
  * and production's sign-up list. Staging reads a `SIGN_UP` too, but the line of that name is production's list, so
  * staging never asks 1Password for it: deployed from a workstation it is closed unless the shell gives one.
  *
- * @example
- * secretNamesOf(planOfProd) // ["OPENROUTER_API_KEY", "SIGN_UP"]
+ * **Example** (Looking up the production variable names)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { planFor } from "@beep/infra/StagePlan"
+ * import { secretNamesOf } from "@beep/infra/OpReferences"
+ *
+ * const production = planFor("prod").pipe(Result.getOrThrow)
+ * secretNamesOf(production) // => ["OPENROUTER_API_KEY", "SIGN_UP"]
+ * ```
  */
 export const secretNamesOf = (plan: StagePlan): ReadonlyArray<string> => [
   ...variablesOf(plan.modelKey),

@@ -149,13 +149,23 @@ export declare namespace IncompleteCacheSettings {
  * The cache's settings from what the owner gave: all three, none (the stack then writes no cache setting, and CI
  * runs with turbo's local cache only), or a refusal naming what is missing.
  *
- * @example
- * cacheSettingsOf({ api: O.some("https://cache.example"), read: O.some(r), write: O.some(w) }) // Result.succeed(O.some(...))
- * @example
- * cacheSettingsOf({ api: O.none(), read: O.none(), write: O.none() }) // Result.succeed(O.none())
- * @example
- * cacheSettingsOf({ api: O.some("https://cache.example"), read: O.none(), write: O.none() })
- * // Result.fail(IncompleteCacheSettings { missing: ["TURBO_CACHE_READ_TOKEN", "TURBO_CACHE_WRITE_TOKEN"] })
+ * **Example** (Distinguishing local, remote and incomplete cache settings)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { cacheSettingsOf } from "@beep/infra/TurboCache"
+ *
+ * const api = O.some("https://cache.example")
+ * const none = O.none<string>()
+ * const local = cacheSettingsOf({ api: none, read: none, write: none })
+ * local // => Result.succeed(O.none())
+ * const remote = cacheSettingsOf({ api, read: O.some("reader"), write: O.some("writer") })
+ * remote // => Result.succeed(O.some({ api: "https://cache.example", read: "reader", write: "writer" }))
+ * const partial = cacheSettingsOf({ api, read: none, write: none })
+ * const missing = Result.isFailure(partial) ? partial.failure.missing : []
+ * missing // => ["TURBO_CACHE_READ_TOKEN", "TURBO_CACHE_WRITE_TOKEN"]
+ * ```
  */
 export const cacheSettingsOf = <Token>(given: {
   readonly api: O.Option<string>

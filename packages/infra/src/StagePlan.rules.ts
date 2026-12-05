@@ -81,8 +81,16 @@ export declare namespace UnknownStage {
 /**
  * What kind of stage a name is, when it is one.
  *
- * @example kindOf("pr-42") // Result.succeed("Preview")
- * @example kindOf("live_ben") // Result.fail(UnknownStage)
+ * **Example** (Recognizing a pull request stage and refusing an unknown name)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { kindOf } from "@beep/infra/StagePlan"
+ *
+ * kindOf("pr-42") // => Result.succeed("Preview")
+ * const unknown = kindOf("live_ben")
+ * Result.isFailure(unknown) // => true
+ * ```
  */
 export const kindOf = (stage: string): Result.Result<StageKind, UnknownStage> =>
   Result.fromOption(
@@ -93,8 +101,19 @@ export const kindOf = (stage: string): Result.Result<StageKind, UnknownStage> =>
 /**
  * The plan of a stage.
  *
- * @example planFor("prod") // production: inventory.beep-effect.com, no seed, OPENROUTER_API_KEY and SIGN_UP from the environment
- * @example planFor("pr-42") // preview: workers.dev, the test organizations and accounts, sign-up closed, no model key
+ * **Example** (Choosing seed data and model access by stage)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { planFor } from "@beep/infra/StagePlan"
+ *
+ * const prod = planFor("prod").pipe(Result.getOrThrow)
+ * const preview = planFor("pr-42").pipe(Result.getOrThrow)
+ * prod.seeds // => []
+ * preview.seeds // => ["organizations", "accounts"]
+ * prod.modelKey.from // => "Environment"
+ * preview.modelKey.from // => "Nowhere"
+ * ```
  */
 export const planFor = (stage: string): Result.Result<StagePlan, UnknownStage> =>
   Result.map(kindOf(stage), (kind): StagePlan =>
@@ -236,7 +255,17 @@ export declare namespace MissingPreviewPassword {
  * The password a preview's test accounts take: the one it was given, or the deploy stops. None is ever minted for a
  * preview, because nothing could carry a minted one to its reviewer without printing it.
  *
- * @example givenTestPassword({ stage: "pr-42", given: O.none() }) // Result.fail(MissingPreviewPassword)
+ * **Example** (Refusing to start a preview without its test password)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { givenTestPassword } from "@beep/infra/StagePlan"
+ *
+ * const decision = givenTestPassword({ stage: "pr-42", given: O.none() })
+ * const reason = Result.isFailure(decision) ? decision.failure._tag : ""
+ * reason // => "MissingPreviewPassword"
+ * ```
  */
 export const givenTestPassword = <Password>(input: {
   readonly stage: PreviewSettingStage
@@ -350,7 +379,17 @@ export declare namespace MissingSignUpList {
 /**
  * Production's sign-up list as the repository's stack writes it: the one it was given, or the deploy stops.
  *
- * @example givenSignUpList(O.none()) // Result.fail(MissingSignUpList)
+ * **Example** (Detecting an unset production sign-up list)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { givenSignUpList } from "@beep/infra/StagePlan"
+ *
+ * const decision = givenSignUpList(O.none())
+ * const reason = Result.isFailure(decision) ? decision.failure._tag : ""
+ * reason // => "MissingSignUpList"
+ * ```
  *
  * @category rules
  */
@@ -443,9 +482,18 @@ export declare namespace MissingPreviewAccess {
  * The emails a stage's Access policy lets in: none for a stage whose plan names no policy, and for a preview the
  * list it was given, or the reason the deploy stops. The message never repeats what was given.
  *
- * @example
- * accessEmailsFor({ stage: "pr-42", source: { from: "Environment", variable: "PREVIEW_ACCESS" }, given: O.none() })
- * // Failure(MissingPreviewAccess): "... PREVIEW_ACCESS is not set ..."
+ * **Example** (Identifying an unset preview allowlist)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { accessEmailsFor, planFor } from "@beep/infra/StagePlan"
+ *
+ * const preview = planFor("pr-42").pipe(Result.getOrThrow)
+ * const decision = accessEmailsFor({ stage: "pr-42", source: preview.access, given: O.none() })
+ * const missing = Result.isFailure(decision) ? decision.failure.variable : ""
+ * missing // => "PREVIEW_ACCESS"
+ * ```
  *
  * @category rules
  */
@@ -473,7 +521,18 @@ export const accessEmailsFor = (input: {
  * was given, once it reads as a list of emails, or the reason it stops. Checked as a preview's deploy checks it
  * (`accessEmailsFor`), so a list that would stop every preview stops this one run instead.
  *
- * @example givenPreviewAccess(O.some(Redacted.make("ben@example.test"))) // Result.succeed(that same value)
+ * **Example** (Keeping an accepted preview list redacted)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import * as Redacted from "effect/Redacted"
+ * import { givenPreviewAccess } from "@beep/infra/StagePlan"
+ *
+ * const given = Redacted.make("ben@example.test")
+ * const approved = givenPreviewAccess(O.some(given)).pipe(Result.getOrThrow)
+ * approved === given // => true
+ * ```
  *
  * @category rules
  */
@@ -547,9 +606,19 @@ export declare namespace UnreadableCollector {
  * the same collector from its base address (`collector`), each signal's path added by its exporter (Benjamin,
  * 2026-11-26, "Same rule, same collector").
  *
- * @example
- * telemetryFor({ stage: "staging", source: plan.telemetry, address: O.some("https://otel.example.test/"), authorization: O.none() })
- * // Success(Some({ collector: "https://otel.example.test", traces: "https://otel.example.test/v1/traces", ... }))
+ * **Example** (Building the traces endpoint from the staging collector)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { planFor, telemetryFor } from "@beep/infra/StagePlan"
+ *
+ * const staging = planFor("staging").pipe(Result.getOrThrow)
+ * const settings = telemetryFor({
+ *   stage: "staging", source: staging.telemetry, address: O.some("https://otel.example.test/"), authorization: O.none()
+ * }).pipe(Result.getOrThrow, O.getOrThrow)
+ * settings.traces // => "https://otel.example.test/v1/traces"
+ * ```
  *
  * @category rules
  */
@@ -590,9 +659,17 @@ export const telemetryFor = <Secret>(input: {
  * so a stack that handed it nothing would type-check and send nothing: the stack hands it this, and the plan guard's
  * test reads that it does (`packages/tooling/tool/cli/test/PlanCheck.test.ts`).
  *
- * @example
- * modelCollectorFor(O.some({ collector: "https://otel.example.test", traces: "...", logs: "...", authorization: O.none() }))
- * // Some({ url: "https://otel.example.test", authorization: None })
+ * **Example** (Sharing the base collector address with the model worker)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { modelCollectorFor } from "@beep/infra/StagePlan"
+ *
+ * const collector = "https://otel.example.test"
+ * const destination = O.some({ collector, authorization: O.none() })
+ * modelCollectorFor(destination) // => O.some({ url: collector, authorization: O.none() })
+ * modelCollectorFor(O.none()) // => O.none()
+ * ```
  *
  * @category rules
  */
@@ -665,7 +742,17 @@ export declare namespace MissingPreviewToken {
  * The token the previews' and staging's jobs deploy with: the one the owner gave, or the stack stops. None is minted,
  * because the login this stack is deployed with does not reach the previews' account.
  *
- * @example givenPreviewToken(O.none()) // Result.fail(MissingPreviewToken)
+ * **Example** (Refusing a preview without its deployment token)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { givenPreviewToken } from "@beep/infra/StagePlan"
+ *
+ * const decision = givenPreviewToken(O.none())
+ * const reason = Result.isFailure(decision) ? decision.failure._tag : ""
+ * reason // => "MissingPreviewToken"
+ * ```
  */
 export const givenPreviewToken = <Token>(given: O.Option<Token>): Result.Result<Token, MissingPreviewToken> =>
   Result.fromOption(given, () => MissingPreviewToken.make({ variable: previewTokenVariable }))
@@ -727,8 +814,21 @@ export declare namespace MissingModelKey {
  * A stage whose plan names one stops without it (decision "infra, a missing model key"): a mistyped name would
  * otherwise show only as "answered by rules". The flag deploys without one on purpose.
  *
- * @example modelKeyFor({ stage: "prod", source: prod.modelKey, key: O.none(), withoutOnPurpose: false }) // Result.fail(MissingModelKey), where prod is planFor("prod")'s plan
- * @example modelKeyFor({ stage: "pr-42", source: preview.modelKey, key: O.some(key), withoutOnPurpose: false }) // Result.succeed(O.none()), where preview is planFor("pr-42")'s plan
+ * **Example** (Requiring a production model key and ignoring it for previews)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { modelKeyFor, planFor } from "@beep/infra/StagePlan"
+ *
+ * const production = planFor("prod").pipe(Result.getOrThrow)
+ * const missing = modelKeyFor({ stage: "prod", source: production.modelKey, key: O.none(), withoutOnPurpose: false })
+ * const reason = Result.isFailure(missing) ? missing.failure._tag : ""
+ * reason // => "MissingModelKey"
+ * const preview = planFor("pr-42").pipe(Result.getOrThrow)
+ * const unused = modelKeyFor({ stage: "pr-42", source: preview.modelKey, key: O.some("unused"), withoutOnPurpose: false })
+ * unused // => Result.succeed(O.none())
+ * ```
  */
 export const modelKeyFor = <Key>(input: {
   readonly stage: StageName

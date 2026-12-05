@@ -690,8 +690,17 @@ const parsesAsUrl = S.makeFilter((address: string) => O.isSome(decodeUrl(address
  * A collector's address as a person typed it into a variable: surrounding spaces dropped, `https` only, no userinfo or query,
  * and without the slashes at its end, so `/v1/traces` and `/v1/logs` are added to it once.
  *
- * @example
- * S.decodeOption(CollectorAddress)(" https://otel.example.test/otlp/ ") // Some("https://otel.example.test/otlp")
+ * **Example** (Normalizing an HTTPS collector address)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import * as O from "effect/Option"
+ * import { CollectorAddress } from "@beep/infra/Stage"
+ *
+ * const read = S.decodeOption(CollectorAddress)
+ * read(" https://otel.example.test/otlp/ ") // => O.some("https://otel.example.test/otlp")
+ * read("http://otel.example.test") // => O.none()
+ * ```
  *
  * @category models
  */
@@ -786,9 +795,18 @@ export declare namespace SignUpSettingText {
  * separated by commas. A list with a piece that is no email is no list: a typing mistake stops the deploy, and never
  * gates a preview on fewer people than were meant.
  *
- * @example
- * S.decodeOption(AccessEmails)("Ben@Example.test, qa@example.test")
- * // Some(["ben@example.test", "qa@example.test"])
+ * **Example** (Reading two addresses from the preview allowlist)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import * as A from "effect/Array"
+ * import * as Redacted from "effect/Redacted"
+ * import { AccessEmails } from "@beep/infra/Stage"
+ *
+ * const read = S.decodeSync(AccessEmails)
+ * const emails = read("Ben@Example.test, qa@example.test")
+ * A.map(emails, Redacted.value) // => ["ben@example.test", "qa@example.test"]
+ * ```
  *
  * @category models
  */
