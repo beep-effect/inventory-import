@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -114,12 +115,23 @@ const createNameAllowed = ({
 const writePrefix = ({ target, records }: RuleInput) =>
   target.folders.records === undefined || records.target !== target.id ? undefined : target.prefix
 
+// A server reply settles its own request. An older reply, even for the same record, cannot settle a later write.
+const hasPendingWrite = (records: RecordList): boolean => {
+  const pending = A.reduce(records.entries, HashSet.empty<string>(), (requests, entry) =>
+    RecordList.entry.guards.Pending(entry)
+      ? HashSet.add(requests, entry.requestId)
+      : HashSet.remove(requests, entry.requestId)
+  )
+  return HashSet.size(pending) > 0
+}
+
 const authorizeWrite = (input: RuleInput): Decision => {
   const { records, rule, args } = input
   const action = rule.action
   if (Target.action.guards.Call(action)) return pass
   const prefix = writePrefix(input)
   if (prefix === undefined) return refuse("Write scope is missing")
+  if (hasPendingWrite(records)) return refuse("Reconcile the pending write before changing another record")
   if (Target.action.guards.Create(action))
     return createNameAllowed({ args, field: action.nameField, prefix }) ? pass : refuse("Missing record prefix")
   return authorizeOwner({
