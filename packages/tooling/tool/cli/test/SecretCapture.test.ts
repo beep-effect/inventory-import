@@ -9,6 +9,7 @@ import { assertExitFailure, assertExitSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
+import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -19,6 +20,7 @@ import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -266,47 +268,47 @@ it.effect.each([
 
 it.effect(
   "exchanges an in-memory RSA-signed JWT and revokes the token on GitHub",
-  Effect.fnUntraced(
-    function* (): Effect.fn.Return<void, RepoError | CryptoError.CryptoError, Signature.Signature> {
-      const signature = yield* Signature.Signature
-      const pair = yield* signature.generateKeyPair(Signature.rsaPkcs1v15Sha256)
-      const pem = yield* KeyFormat.encode(KeyFormat.pem(KeyFormat.pkcs8), pair.privateKey)
-      const spawner = ChildProcessSpawner.make((command) => {
-        if (!ChildProcess.isStandardCommand(command))
-          return Effect.die(RepoError.make({ path: "secret capture test", message: "Expected an op key read" }))
-        expect(command.command).toBe("op")
-        expect(command.args).toEqual(["read", input.keyRef])
-        return Effect.succeed(answer(pem)(0))
-      })
-      const http = HttpClient.make((request, url) => {
-        if (request.method === "DELETE") {
-          expect(url.href).toBe("https://api.github.com/installation/token")
-          expect(request.headers["authorization"] === `Bearer ${canary}`).toBe(true)
-          return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 204 })))
-        }
-        expect(request.method).toBe("POST")
-        expect(url.href).toBe("https://api.github.com/app/installations/456/access_tokens")
-        expect(
-          /^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(request.headers["authorization"] ?? "")
-        ).toBe(true)
-        if (!(request.body instanceof HttpBody.Uint8Array))
-          return Effect.die(RepoError.make({ path: "secret capture test", message: "Expected a JSON request body" }))
-        expect(new TextDecoder().decode(request.body.body)).toBe(
-          '{"repositories":["inventory-import"],"permissions":{"metadata":"read"}}'
-        )
-        return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({ token: canary }, { status: 201 })))
-      })
-      const provider = gitHubSecretProvider.pipe(
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CryptoError.CryptoError, Scope.Scope> {
+    const crypto = yield* Layer.build(Signature.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto)))
+    const signature = Context.get(crypto, Signature.Signature)
+    const pair = yield* signature.generateKeyPair(Signature.rsaPkcs1v15Sha256)
+    const pem = yield* KeyFormat.encode(KeyFormat.pem(KeyFormat.pkcs8), pair.privateKey)
+    const spawner = ChildProcessSpawner.make((command) => {
+      if (!ChildProcess.isStandardCommand(command))
+        return Effect.die(RepoError.make({ path: "secret capture test", message: "Expected an op key read" }))
+      expect(command.command).toBe("op")
+      expect(command.args).toEqual(["read", input.keyRef])
+      return Effect.succeed(answer(pem)(0))
+    })
+    const http = HttpClient.make((request, url) => {
+      if (request.method === "DELETE") {
+        expect(url.href).toBe("https://api.github.com/installation/token")
+        expect(request.headers["authorization"] === `Bearer ${canary}`).toBe(true)
+        return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 204 })))
+      }
+      expect(request.method).toBe("POST")
+      expect(url.href).toBe("https://api.github.com/app/installations/456/access_tokens")
+      expect(
+        /^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(request.headers["authorization"] ?? "")
+      ).toBe(true)
+      if (!(request.body instanceof HttpBody.Uint8Array))
+        return Effect.die(RepoError.make({ path: "secret capture test", message: "Expected a JSON request body" }))
+      expect(new TextDecoder().decode(request.body.body)).toBe(
+        '{"repositories":["inventory-import"],"permissions":{"metadata":"read"}}'
+      )
+      return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({ token: canary }, { status: 201 })))
+    })
+    const provider = yield* Layer.build(
+      gitHubSecretProvider.pipe(
         Layer.provide([
           Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
           Layer.succeed(HttpClient.HttpClient, http)
         ])
       )
-      const value = yield* GitHubSecretProvider.use(({ mint, revoke }) =>
-        mint(GitHubMint.make(input)).pipe(Effect.tap(revoke))
-      ).pipe(Effect.provide(provider))
-      expect(Redacted.value(value) === canary).toBe(true)
-    },
-    Effect.provide(Signature.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto)))
-  )
+    ).pipe(Effect.provideContext(crypto))
+    const value = yield* GitHubSecretProvider.use(({ mint, revoke }) =>
+      mint(GitHubMint.make(input)).pipe(Effect.tap(revoke))
+    ).pipe(Effect.provideContext(provider))
+    expect(Redacted.value(value) === canary).toBe(true)
+  })
 )
