@@ -36,7 +36,7 @@ Routine validation runs on hosted CI. The capture and session-lifetime proofs ar
 | 19 | `map introspect` | 4 | 18 | todo |
 | 20 | `map operations` | 4 | 19 | todo |
 | 21 | `map shapes` and the printer to Effect v4 Schema | 4 | 18 | todo |
-| 22 | `map stack` and the `stack-evidence` skill | 5 | PR 1b merged | todo |
+| 22 | `map stack` and the `stack-evidence` skill | 5 | PR 1b merged | doing |
 | 23 | `map test` and `map record`; the planner, generator and healer ported into skills | 5 | PR 2 merged | todo |
 | 24 | Trial 7: the attack on the guard | 5 | 18, 23 | todo [review decision](history/2026-12-05-trial-7-review.md) |
 | 25 | Trial 8: the store's layout | 6 | 13, 16, 20, 21 | todo |

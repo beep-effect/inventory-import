@@ -732,6 +732,7 @@ Guard application mapping requests and scrub captures
 | `bun run beep map capture` | Own the mapping browser and its target lock |
 | `bun run beep map cleanup` | Reconcile records from the target's exclusive capture session |
 | `bun run beep map scrub` | Read har, streams and secrets from stdin. With --manifest, read only {"secrets":[...]} from stdin and verify the saved files before printing the scrubbed bundle. |
+| `bun run beep map stack` | Name a target app's stack from a saved capture and bundles, each finding with its evidence. Sends no request to the target: the only requests are the pinned rules, fetched once into the cache, and one DNS query per apex host. |
 
 ### `bun run beep map capture`
 
