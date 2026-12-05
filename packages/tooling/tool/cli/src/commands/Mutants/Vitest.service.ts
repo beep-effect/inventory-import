@@ -20,7 +20,11 @@ import { $I } from "../../internal/identity.ts"
 import { Seconds } from "../../internal/time.ts"
 import { VitestReport } from "./Mutants.schema.ts"
 
-/** Where vitest is, from the root: the repository's own, which `bun install` puts there. */
+/**
+ * Where vitest is, from the root: the repository's own, which `bun install` puts there.
+ *
+ * @category constants
+ */
 export const vitestEntry = "node_modules/vitest/vitest.mjs"
 
 /** One run of vitest in a copy. */
@@ -52,9 +56,25 @@ const VitestAnswer = S.TaggedUnion({
 }).pipe($I.annotate("VitestAnswer", { description: "Whether Vitest timed out or completed, with its evidence" }))
 
 type VitestAnswer = typeof VitestAnswer.Type
-export type { VitestRun, VitestAnswer }
+/**
+ * The tests and settings of a run in a copy
+ *
+ * @category models
+ */
+export type { VitestRun }
 
-/** What vitest, started in a copy, does. */
+/**
+ * Whether Vitest timed out or completed, with its evidence
+ *
+ * @category models
+ */
+export type { VitestAnswer }
+
+/**
+ * What vitest, started in a copy, does.
+ *
+ * @category services
+ */
 export interface VitestShape {
   /** Whether vitest is there to be started; its path from the root when it is not. */
   readonly missing: Effect.Effect<O.Option<string>, RepoError>

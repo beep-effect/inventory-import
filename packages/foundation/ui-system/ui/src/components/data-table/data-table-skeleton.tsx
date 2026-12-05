@@ -18,6 +18,11 @@ interface DataTableSkeletonProps extends React.ComponentProps<"div"> {
   shrinkZero?: boolean
 }
 
+/**
+ * See placeholders for the table while its data loads.
+ *
+ * @category constructors
+ */
 export function DataTableSkeleton({
   columnCount,
   rowCount = 10,

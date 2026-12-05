@@ -95,7 +95,11 @@ const groupUndo = Match.type<Rejections["GroupUndo"]>().pipe(
   })
 )
 
-/** Classify the refusal in the command's own context. The caller keeps the refusal for its details. */
+/**
+ * Classify the refusal in the command's own context. The caller keeps the refusal for its details.
+ *
+ * @category converting
+ */
 export const outcomeOf = (...[kind, rejection]: ActRefusal): Outcome => {
   if (kind === "Row") return row(rejection)
   if (kind === "RowUndo") return rowUndo(rejection)

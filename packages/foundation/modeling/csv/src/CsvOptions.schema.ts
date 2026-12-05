@@ -23,24 +23,27 @@ import { formulaSchemas } from "./internal/formula.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A field separator the reader knows
+ *
+ * **Details**
+ *
  * A field separator the reader knows: comma, semicolon, tab or vertical bar.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the delimiter characters themselves, written into and read from the file
 export const CsvDelimiter = LiteralKit([",", ";", "\t", "|"]).pipe(
   $I.annotate("CsvDelimiter", { description: "A field separator the reader knows" })
 )
 
-/**
- * Runtime type of {@link CsvDelimiter}.
- *
- * @category models
- */
 export type CsvDelimiter = typeof CsvDelimiter.Type
 
-/** `CsvDelimiter` on the wire. */
 export declare namespace CsvDelimiter {
+  /**
+   * The character that separates fields in the encoded file.
+   *
+   * @category models
+   */
   // literal-case: the delimiter characters themselves, written into and read from the file
   export type Encoded = "," | ";" | "\t" | "|"
 }
@@ -48,7 +51,7 @@ export declare namespace CsvDelimiter {
 /**
  * The plural a person reads for each delimiter ("Columns are separated by semicolons").
  *
- * @category utilities
+ * @category formatting
  */
 export const delimiterName = CsvDelimiter.match({
   ",": () => "commas",
@@ -60,6 +63,10 @@ export const delimiterName = CsvDelimiter.match({
 const defaultCandidates: readonly [CsvDelimiter, ...Array<CsvDelimiter>] = [",", "\t", "|", ";"]
 
 /**
+ * Find the delimiter from the first records
+ *
+ * **Details**
+ *
  * Find the delimiter from the first records, trying the candidates in order (papaparse's order by default).
  *
  * @category models
@@ -75,8 +82,12 @@ export class CsvDetectDelimiter extends S.Opaque<CsvDetectDelimiter, { readonly 
   }).pipe($I.annotate("CsvDetectDelimiter", { description: "Find the delimiter from the first records" }))
 ) {}
 
-/** `CsvDetectDelimiter` on the wire. */
 export declare namespace CsvDetectDelimiter {
+  /**
+   * `CsvDetectDelimiter` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Detect"
     readonly candidates?: A.NonEmptyReadonlyArray<CsvDelimiter.Encoded>
@@ -84,6 +95,10 @@ export declare namespace CsvDetectDelimiter {
 }
 
 /**
+ * Use one delimiter
+ *
+ * **Details**
+ *
  * Use one delimiter.
  *
  * @category models
@@ -95,8 +110,12 @@ export class CsvFixedDelimiter extends S.Opaque<CsvFixedDelimiter, { readonly br
   }).pipe($I.annotate("CsvFixedDelimiter", { description: "Use one delimiter" }))
 ) {}
 
-/** `CsvFixedDelimiter` on the wire. */
 export declare namespace CsvFixedDelimiter {
+  /**
+   * `CsvFixedDelimiter` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Fixed"
     readonly delimiter: CsvDelimiter.Encoded
@@ -104,50 +123,60 @@ export declare namespace CsvFixedDelimiter {
 }
 
 /**
+ * How the delimiter is chosen
+ *
+ * **Details**
+ *
  * How the delimiter is chosen.
  *
- * @category schemas
+ * @category models
  */
 export const CsvDelimiterChoice = LiteralKit(["Detect", "Fixed"])
   .mapMembers(() => Tuple.make(CsvDetectDelimiter, CsvFixedDelimiter))
   .pipe(S.toTaggedUnion("kind"), $I.annotate("CsvDelimiterChoice", { description: "How the delimiter is chosen" }))
 
-/**
- * Runtime type of {@link CsvDelimiterChoice}.
- *
- * @category models
- */
 export type CsvDelimiterChoice = typeof CsvDelimiterChoice.Type
 
-/** `CsvDelimiterChoice` on the wire. */
 export declare namespace CsvDelimiterChoice {
+  /**
+   * `CsvDelimiterChoice` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = CsvDetectDelimiter.Encoded | CsvFixedDelimiter.Encoded
 }
 
 /**
+ * A text encoding the reader knows
+ *
+ * **Details**
+ *
  * The text encodings the reader knows. `effect/Schema` has no text-encoding schema, so they are named here.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: WHATWG Encoding labels, passed as written to TextDecoder
 export const CsvEncodingName = LiteralKit(["utf-8", "utf-16le", "utf-16be", "windows-1252"]).pipe(
   $I.annotate("CsvEncodingName", { description: "A text encoding the reader knows" })
 )
 
-/**
- * Runtime type of {@link CsvEncodingName}.
- *
- * @category models
- */
 export type CsvEncodingName = typeof CsvEncodingName.Type
 
-/** `CsvEncodingName` on the wire. */
 export declare namespace CsvEncodingName {
+  /**
+   * The encoding label passed to TextDecoder when reading CSV bytes.
+   *
+   * @category models
+   */
   // literal-case: WHATWG Encoding labels, passed as written to TextDecoder
   export type Encoded = "utf-8" | "utf-16le" | "utf-16be" | "windows-1252"
 }
 
 /**
+ * Decide the encoding from the bytes
+ *
+ * **Details**
+ *
  * Decide the encoding from a byte-order mark, then from whether the bytes are valid UTF-8.
  *
  * @category models
@@ -158,14 +187,22 @@ export class CsvDetectEncoding extends S.Opaque<CsvDetectEncoding, { readonly br
   }).pipe($I.annotate("CsvDetectEncoding", { description: "Decide the encoding from the bytes" }))
 ) {}
 
-/** `CsvDetectEncoding` on the wire. */
 export declare namespace CsvDetectEncoding {
+  /**
+   * `CsvDetectEncoding` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Detect"
   }
 }
 
 /**
+ * Read the bytes in one encoding
+ *
+ * **Details**
+ *
  * Read the bytes in one encoding.
  *
  * @category models
@@ -177,8 +214,12 @@ export class CsvFixedEncoding extends S.Opaque<CsvFixedEncoding, { readonly bran
   }).pipe($I.annotate("CsvFixedEncoding", { description: "Read the bytes in one encoding" }))
 ) {}
 
-/** `CsvFixedEncoding` on the wire. */
 export declare namespace CsvFixedEncoding {
+  /**
+   * `CsvFixedEncoding` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Fixed"
     readonly encoding: CsvEncodingName.Encoded
@@ -186,55 +227,91 @@ export declare namespace CsvFixedEncoding {
 }
 
 /**
+ * How the encoding is chosen
+ *
+ * **Details**
+ *
  * How the encoding of bytes is chosen.
  *
- * @category schemas
+ * @category models
  */
 export const CsvEncodingChoice = LiteralKit(["Detect", "Fixed"])
   .mapMembers(() => Tuple.make(CsvDetectEncoding, CsvFixedEncoding))
   .pipe(S.toTaggedUnion("kind"), $I.annotate("CsvEncodingChoice", { description: "How the encoding is chosen" }))
 
-/**
- * Runtime type of {@link CsvEncodingChoice}.
- *
- * @category models
- */
 export type CsvEncodingChoice = typeof CsvEncodingChoice.Type
 
-/** `CsvEncodingChoice` on the wire. */
 export declare namespace CsvEncodingChoice {
+  /**
+   * `CsvEncodingChoice` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = CsvDetectEncoding.Encoded | CsvFixedEncoding.Encoded
 }
 
 /**
+ * Whether a misplaced quote is read past or stops the read
+ *
+ * **Details**
+ *
  * Whether a misplaced quote is read past (`Lenient`, the default) or stops the read (`Strict`, RFC 4180 as Effect's
  * `Csv` reads it).
  *
- * @category schemas
+ * @category models
  */
 export const CsvQuoteRule = LiteralKit(["Lenient", "Strict"]).pipe(
   $I.annotate("CsvQuoteRule", { description: "Whether a misplaced quote is read past or stops the read" })
 )
 
-/**
- * Runtime type of {@link CsvQuoteRule}.
- *
- * @category models
- */
 export type CsvQuoteRule = typeof CsvQuoteRule.Type
 
-/** `CsvQuoteRule` on the wire. */
 export declare namespace CsvQuoteRule {
+  /**
+   * `CsvQuoteRule` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Lenient" | "Strict"
 }
 
 /**
  * How serious a quoting finding is under a rule: a warning when lenient, fatal when strict.
  *
- * @category utilities
+ * @category constructors
  */
 export const judgeQuote: {
+  /**
+   * Data-last. Warning about a misplaced quote.
+   *
+   * **Example** (Warning about a misplaced quote)
+   *
+   * ```ts
+   * import { judgeQuote } from "@beep/csv/CsvOptions"
+   * import { StrayQuote } from "@beep/csv/CsvDiagnostic"
+   * import { CsvTextSpan } from "@beep/csv/CsvPosition"
+   *
+   * const finding = StrayQuote.make({ record: 0, field: 0, at: CsvTextSpan.locate("a", 0, 1) })
+   *
+   * judgeQuote(finding)("Lenient").severity // => "Warning"
+   * ```
+   */
   (finding: StrayQuote | TextAfterClosingQuote): (rule: CsvQuoteRule) => CsvDiagnostic
+  /**
+   * Data-first. Rejecting a misplaced quote.
+   *
+   * **Example** (Rejecting a misplaced quote)
+   *
+   * ```ts
+   * import { judgeQuote } from "@beep/csv/CsvOptions"
+   * import { StrayQuote } from "@beep/csv/CsvDiagnostic"
+   * import { CsvTextSpan } from "@beep/csv/CsvPosition"
+   *
+   * const finding = StrayQuote.make({ record: 0, field: 0, at: CsvTextSpan.locate("a", 0, 1) })
+   *
+   * judgeQuote("Strict", finding).severity // => "Fatal"
+   * ```
+   */
   (rule: CsvQuoteRule, finding: StrayQuote | TextAfterClosingQuote): CsvDiagnostic
 } = dual(2, (rule: CsvQuoteRule, finding: StrayQuote | TextAfterClosingQuote): CsvDiagnostic =>
   CsvQuoteRule.match(rule, {
@@ -244,34 +321,67 @@ export const judgeQuote: {
 )
 
 /**
+ * What happens to a record wider or narrower than the first
+ *
+ * **Details**
+ *
  * What happens to a record with more or fewer cells than the first: kept as written, padded with empty cells, or
  * refused. Kept and padded records are reported as warnings.
  *
- * @category schemas
+ * @category models
  */
 export const CsvRaggedRule = LiteralKit(["Keep", "Pad", "Reject"]).pipe(
   $I.annotate("CsvRaggedRule", { description: "What happens to a record wider or narrower than the first" })
 )
 
-/**
- * Runtime type of {@link CsvRaggedRule}.
- *
- * @category models
- */
 export type CsvRaggedRule = typeof CsvRaggedRule.Type
 
-/** `CsvRaggedRule` on the wire. */
 export declare namespace CsvRaggedRule {
+  /**
+   * `CsvRaggedRule` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Keep" | "Pad" | "Reject"
 }
 
 /**
  * How serious a ragged record is under a rule.
  *
- * @category utilities
+ * @category constructors
  */
 export const judgeRagged: {
+  /**
+   * Data-last. Warning about a short record before padding.
+   *
+   * **Example** (Warning about a short record before padding)
+   *
+   * ```ts
+   * import { judgeRagged } from "@beep/csv/CsvOptions"
+   * import { RaggedRecord } from "@beep/csv/CsvDiagnostic"
+   * import { CsvTextSpan } from "@beep/csv/CsvPosition"
+   *
+   * const finding = RaggedRecord.make({ record: 1, expected: 2, actual: 1, at: CsvTextSpan.locate("a", 0, 1) })
+   *
+   * judgeRagged(finding)("Pad").severity // => "Warning"
+   * ```
+   */
   (finding: RaggedRecord): (rule: CsvRaggedRule) => CsvDiagnostic
+  /**
+   * Data-first. Rejecting a short record.
+   *
+   * **Example** (Rejecting a short record)
+   *
+   * ```ts
+   * import { judgeRagged } from "@beep/csv/CsvOptions"
+   * import { RaggedRecord } from "@beep/csv/CsvDiagnostic"
+   * import { CsvTextSpan } from "@beep/csv/CsvPosition"
+   *
+   * const finding = RaggedRecord.make({ record: 1, expected: 2, actual: 1, at: CsvTextSpan.locate("a", 0, 1) })
+   *
+   * judgeRagged("Reject", finding).severity // => "Fatal"
+   * ```
+   */
   (rule: CsvRaggedRule, finding: RaggedRecord): CsvDiagnostic
 } = dual(2, (rule: CsvRaggedRule, finding: RaggedRecord): CsvDiagnostic =>
   CsvRaggedRule.match(rule, {
@@ -282,54 +392,82 @@ export const judgeRagged: {
 )
 
 /**
+ * Whether a blank line is kept or skipped
+ *
+ * **Details**
+ *
  * Whether a blank line is kept as a record of one empty cell or skipped. A quoted empty cell (`""`) is never skipped.
  *
- * @category schemas
+ * @category models
  */
 export const CsvBlankLineRule = LiteralKit(["Keep", "Skip"]).pipe(
   $I.annotate("CsvBlankLineRule", { description: "Whether a blank line is kept or skipped" })
 )
 
-/**
- * Runtime type of {@link CsvBlankLineRule}.
- *
- * @category models
- */
 export type CsvBlankLineRule = typeof CsvBlankLineRule.Type
 
-/** `CsvBlankLineRule` on the wire. */
 export declare namespace CsvBlankLineRule {
+  /**
+   * `CsvBlankLineRule` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Keep" | "Skip"
 }
 
 /**
+ * Which cells lose surrounding spaces
+ *
+ * **Details**
+ *
  * Which cells lose surrounding spaces: none, only unquoted ones, or all.
  *
- * @category schemas
+ * @category models
  */
 export const CsvTrimRule = LiteralKit(["None", "Unquoted", "All"]).pipe(
   $I.annotate("CsvTrimRule", { description: "Which cells lose surrounding spaces" })
 )
 
-/**
- * Runtime type of {@link CsvTrimRule}.
- *
- * @category models
- */
 export type CsvTrimRule = typeof CsvTrimRule.Type
 
-/** `CsvTrimRule` on the wire. */
 export declare namespace CsvTrimRule {
+  /**
+   * `CsvTrimRule` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "None" | "Unquoted" | "All"
 }
 
 /**
  * A cell after the trim rule, given whether it was quoted.
  *
- * @category utilities
+ * @category converting
  */
 export const applyTrim: {
+  /**
+   * Data-last. Keeping spaces inside quoted cells.
+   *
+   * **Example** (Keeping spaces inside quoted cells)
+   *
+   * ```ts
+   * import { applyTrim } from "@beep/csv/CsvOptions"
+   *
+   * applyTrim(" A ", true)("Unquoted") // => " A "
+   * ```
+   */
   (cell: string, quoted: boolean): (rule: CsvTrimRule) => string
+  /**
+   * Data-first. Trimming an unquoted cell.
+   *
+   * **Example** (Trimming an unquoted cell)
+   *
+   * ```ts
+   * import { applyTrim } from "@beep/csv/CsvOptions"
+   *
+   * applyTrim("Unquoted", " A ", false) // => "A"
+   * ```
+   */
   (rule: CsvTrimRule, cell: string, quoted: boolean): string
 } = dual(3, (rule: CsvTrimRule, cell: string, quoted: boolean): string =>
   CsvTrimRule.match(rule, {
@@ -364,6 +502,10 @@ const count: {
 )
 
 /**
+ * Caps that keep a hostile file in the typed channel
+ *
+ * **Details**
+ *
  * Caps that keep a hostile file in the typed channel. Text caps count UTF-16 units; the byte cap is a `ByteSize`.
  *
  * @category models
@@ -382,8 +524,12 @@ export class CsvLimits extends S.Opaque<CsvLimits, { readonly brand: unique symb
   }).pipe($I.annotate("CsvLimits", { description: "Caps that keep a hostile file in the typed channel" }))
 ) {}
 
-/** `CsvLimits` on the wire. */
 export declare namespace CsvLimits {
+  /**
+   * `CsvLimits` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly maxRecords?: number
     readonly maxFieldsPerRecord?: number
@@ -394,6 +540,10 @@ export declare namespace CsvLimits {
 }
 
 /**
+ * How a CSV is read
+ *
+ * **Details**
+ *
  * How a CSV is read. `CsvReadOptions.default` (every default) reads leniently and detects the delimiter and the
  * encoding.
  *
@@ -456,8 +606,12 @@ export class CsvReadOptions extends S.Opaque<CsvReadOptions, { readonly brand: u
   static readonly default: CsvReadOptions = CsvReadOptions.make({})
 }
 
-/** `CsvReadOptions` on the wire. */
 export declare namespace CsvReadOptions {
+  /**
+   * `CsvReadOptions` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly delimiter?: CsvDelimiterChoice.Encoded
     readonly encoding?: CsvEncodingChoice.Encoded
@@ -471,65 +625,74 @@ export declare namespace CsvReadOptions {
 }
 
 /**
+ * The line break written after each record
+ *
+ * **Details**
+ *
  * The line break written after each record.
  *
- * @category schemas
+ * @category models
  */
 export const CsvTerminator = CsvRecordEnd.pick(["Crlf", "Lf"]).pipe(
   $I.annotate("CsvTerminator", { description: "The line break written after each record" })
 )
 
-/**
- * Runtime type of {@link CsvTerminator}.
- *
- * @category models
- */
 export type CsvTerminator = typeof CsvTerminator.Type
 
-/** `CsvTerminator` on the wire. */
 export declare namespace CsvTerminator {
+  /**
+   * `CsvTerminator` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Crlf" | "Lf"
 }
 
 /**
+ * Which cells are quoted when written
+ *
+ * **Details**
+ *
  * Which cells are quoted when written: only those that need it, or all.
  *
- * @category schemas
+ * @category models
  */
 export const CsvQuoteStyle = LiteralKit(["Minimal", "Always"]).pipe(
   $I.annotate("CsvQuoteStyle", { description: "Which cells are quoted when written" })
 )
 
-/**
- * Runtime type of {@link CsvQuoteStyle}.
- *
- * @category models
- */
 export type CsvQuoteStyle = typeof CsvQuoteStyle.Type
 
-/** `CsvQuoteStyle` on the wire. */
 export declare namespace CsvQuoteStyle {
+  /**
+   * `CsvQuoteStyle` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Minimal" | "Always"
 }
 
 /**
+ * Whether a cell a spreadsheet would run as a formula is defused
+ *
+ * **Details**
+ *
  * Whether a written cell that a spreadsheet would run as a formula is defused with a leading apostrophe.
  *
- * @category schemas
+ * @category models
  */
 export const CsvFormulaGuard = LiteralKit(["None", "Apostrophe"]).pipe(
   $I.annotate("CsvFormulaGuard", { description: "Whether a cell a spreadsheet would run as a formula is defused" })
 )
 
-/**
- * Runtime type of {@link CsvFormulaGuard}.
- *
- * @category models
- */
 export type CsvFormulaGuard = typeof CsvFormulaGuard.Type
 
-/** `CsvFormulaGuard` on the wire. */
 export declare namespace CsvFormulaGuard {
+  /**
+   * `CsvFormulaGuard` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "None" | "Apostrophe"
 }
 
@@ -539,10 +702,32 @@ const isFormulaCell = S.is(formulaSchemas.CsvFormulaCell)
  * A cell after the formula guard: `Apostrophe` prefixes `'` to a cell starting with `=`, `+`, `-`, `@`, tab or
  * carriage return.
  *
- * @category utilities
+ * @category formatting
  */
 export const applyFormulaGuard: {
+  /**
+   * Data-last. Leaving plain text alone.
+   *
+   * **Example** (Leaving plain text alone)
+   *
+   * ```ts
+   * import { applyFormulaGuard } from "@beep/csv/CsvOptions"
+   *
+   * applyFormulaGuard("SKU")("Apostrophe") // => "SKU"
+   * ```
+   */
   (cell: string): (guard: CsvFormulaGuard) => string
+  /**
+   * Data-first. Escaping a spreadsheet formula.
+   *
+   * **Example** (Escaping a spreadsheet formula)
+   *
+   * ```ts
+   * import { applyFormulaGuard } from "@beep/csv/CsvOptions"
+   *
+   * applyFormulaGuard("Apostrophe", "=1+1") // => "'=1+1"
+   * ```
+   */
   (guard: CsvFormulaGuard, cell: string): string
 } = dual(2, (guard: CsvFormulaGuard, cell: string): string =>
   CsvFormulaGuard.match(guard, {
@@ -552,6 +737,10 @@ export const applyFormulaGuard: {
 )
 
 /**
+ * How a CSV is written
+ *
+ * **Details**
+ *
  * How a CSV is written. `CsvWriteOptions.default` writes commas, CRLF after every record, minimal quoting, no BOM
  * and no formula guard.
  *
@@ -595,8 +784,12 @@ export class CsvWriteOptions extends S.Opaque<CsvWriteOptions, { readonly brand:
   static readonly default: CsvWriteOptions = CsvWriteOptions.make({})
 }
 
-/** `CsvWriteOptions` on the wire. */
 export declare namespace CsvWriteOptions {
+  /**
+   * `CsvWriteOptions` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly delimiter?: CsvDelimiter.Encoded
     readonly terminator?: CsvTerminator.Encoded
@@ -608,6 +801,10 @@ export declare namespace CsvWriteOptions {
 }
 
 /**
+ * How a CSV codec reads and writes
+ *
+ * **Details**
+ *
  * The options of a CSV codec: how it reads and how it writes.
  *
  * @category models
@@ -630,8 +827,12 @@ export class CsvCodecOptions extends S.Opaque<CsvCodecOptions, { readonly brand:
   static readonly default: CsvCodecOptions = CsvCodecOptions.make({})
 }
 
-/** `CsvCodecOptions` on the wire. */
 export declare namespace CsvCodecOptions {
+  /**
+   * `CsvCodecOptions` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly read?: CsvReadOptions.Encoded
     readonly write?: CsvWriteOptions.Encoded

@@ -128,7 +128,11 @@ const ApplePlatform = S.String.check(S.isPattern(/Mac|iPhone|iPad/))
 const onMac = O.exists(platform(), S.is(ApplePlatform))
 const undoKeys = onMac ? "\u2318Z" : "Ctrl+Z"
 const redoKeys = onMac ? "\u21e7\u2318Z" : "Ctrl+Shift+Z"
-/** What the region is given: the rows and columns, the decisions and where it hands them, and the caller's words and forms. */
+/**
+ * What the region is given: the rows and columns, the decisions and where it hands them, and the caller's words and forms.
+ *
+ * @category models
+ */
 export type ReviewRegionProps = {
   readonly reader?: Atom.Atom<RegionReader>
   /** The page's `h1`: the job and the file ("Review items.csv"). */
@@ -262,6 +266,8 @@ const heldFileName = "not-imported.csv"
  * problem words, proposals and the re-check all come from the caller, as atoms, and the decisions are the caller's
  * atom too: the region reads it and writes nothing there. Every press is handed on, as the decisions after it
  * (`keepState`) and as one act with its step and its rows (`keepAct`), and whoever keeps the decisions takes it from there.
+ *
+ * @category constructors
  */
 export function ReviewRegion(props: ReviewRegionProps) {
   const {

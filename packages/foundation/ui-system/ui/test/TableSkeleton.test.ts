@@ -41,8 +41,8 @@ const columns = [
 ]
 
 /**
- * Each skeleton's markup, as its length and hash, captured from `Skeletons.component.tsx` before the skeletons split
- * (ui-grammar step 8), with these same inputs: nothing a person sees may change.
+ * Compares markup length and hash for each skeleton at desktop and phone widths. The pair detects changes
+ * throughout the rendered placeholder without storing the full markup in the test.
  */
 it("draws the table, the table page and the steps skeletons as they were, on a desk and on a phone", () => {
   expect(drawn(h(TableSkeleton, { caption: "Items", columns }), 1440)).toEqual([35401, 1068244183])

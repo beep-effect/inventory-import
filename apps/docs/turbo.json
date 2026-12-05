@@ -1,0 +1,11 @@
+{
+  "$schema": "../../node_modules/turbo/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["transit"],
+      "cache": false,
+      "env": ["DOCS_PUBLIC_HOSTNAME"]
+    }
+  }
+}

@@ -4,6 +4,8 @@
  * `BetterAuthClientNotLoaded` when the client itself could not be fetched; a screen writes no Promise. This file is the
  * one place the client's Promises come in.
  *
+ * **Details**
+ *
  * The one thing not to break: Better Auth's client is fetched only when one of these is first run (or `preload` is),
  * never when this module loads, so the first page of an app does not carry it.
  *
@@ -16,7 +18,12 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
 import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
-import { BetterAuthClientNotLoaded, BetterAuthRefused, ClientAnswer } from "./BetterAuthClient.schema.ts"
+import {
+  BetterAuthClientNotLoaded,
+  BetterAuthRefused,
+  ChallengeResponse,
+  ClientAnswer
+} from "./BetterAuthClient.schema.ts"
 
 /** No answer came, or one that could not be read: nothing to say but that it failed. */
 const unanswered = () => BetterAuthRefused.make({ status: O.none(), sentence: O.none() })
@@ -29,6 +36,17 @@ type ClientCall = Parameters<typeof Effect.promise>[0]
 /** What one call of the client gives back: its answer is decoded here (`ClientAnswer`), so none is typed. */
 type ClientReply = ReturnType<ClientCall>
 
+type WithChallenge = { readonly fetchOptions?: { readonly headers: Readonly<Record<string, string>> } }
+
+const challengeOptions = ChallengeResponse.pipe(
+  Effect.map(
+    O.match({
+      onNone: (): WithChallenge => ({}),
+      onSome: (token): WithChallenge => ({ fetchOptions: { headers: { "x-captcha-response": Redacted.value(token) } } })
+    })
+  )
+)
+
 /**
  * The part of Better Auth's browser client (with its organization plugin) this driver calls: Better Auth's own
  * client fits it. Only a type, so this module never loads the client.
@@ -37,14 +55,18 @@ type ClientReply = ReturnType<ClientCall>
  */
 export interface BrowserClient {
   readonly emailOtp: {
-    readonly sendVerificationOtp: (body: { readonly email: string; readonly type: "sign-in" }) => ClientReply
+    readonly sendVerificationOtp: (
+      body: { readonly email: string; readonly type: "sign-in" } & WithChallenge
+    ) => ClientReply
   }
   readonly signIn: {
-    readonly emailOtp: (body: { readonly email: string; readonly otp: string }) => ClientReply
-    readonly email: (body: { readonly email: string; readonly password: string }) => ClientReply
+    readonly emailOtp: (body: { readonly email: string; readonly otp: string } & WithChallenge) => ClientReply
+    readonly email: (body: { readonly email: string; readonly password: string } & WithChallenge) => ClientReply
   }
   readonly signUp: {
-    readonly email: (body: { readonly name: string; readonly email: string; readonly password: string }) => ClientReply
+    readonly email: (
+      body: { readonly name: string; readonly email: string; readonly password: string } & WithChallenge
+    ) => ClientReply
   }
   readonly signOut: () => ClientReply
   readonly organization: {
@@ -94,6 +116,7 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
   /**
    * Moves the session to another organization the person belongs to; the server checks the membership. Interrupted, its
    * request is aborted, so an abandoned switch does not complete.
+   * decision: 2026-12-01-switching-organization-locks-until-the-session-answers
    */
   readonly setActiveOrganization: (organizationId: string) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
 }
@@ -101,9 +124,17 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
 /**
  * The client's calls as Effects, on a Better Auth client that `load` fetches when first needed.
  *
- * @example
- * const auth = makeBetterAuthClient(Effect.sync(() => makeBrowserClient({ baseURL: "http://localhost" })))
- * yield* auth.signIn(Credentials.make({ email: "dana@example-works.test", password: typed }))
+ * **Example** (Returning a client-load refusal to the caller)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { makeBetterAuthClient } from "@beep/better-auth/Client"
+ *
+ * const client = makeBetterAuthClient(Effect.fail("Client unavailable"))
+ * const signOutFailure = Effect.flip(client.signOut)
+ * const refusal = await Effect.runPromise(signOutFailure)
+ * refusal // => "Client unavailable"
+ * ```
  *
  * @category constructors
  */
@@ -118,27 +149,49 @@ export const makeBetterAuthClient = <NotLoaded>(
     password
   }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    return yield* asked(() => client.signIn.email({ email: Redacted.value(email), password: Redacted.value(password) }))
-  }),
-  requestCode: Effect.fn("BetterAuthClient.requestCode")((email: Redacted.Redacted<string>) =>
-    Effect.flatMap(load, (client) =>
-      asked(() => client.emailOtp.sendVerificationOtp({ email: Redacted.value(email), type: "sign-in" }))
+    const options = yield* challengeOptions
+    return yield* asked(() =>
+      client.signIn.email({
+        email: Redacted.value(email),
+        password: Redacted.value(password),
+        ...options
+      })
     )
-  ),
-  redeemCode: Effect.fn("BetterAuthClient.redeemCode")(
-    ({ email, code }: { readonly email: Redacted.Redacted<string>; readonly code: Redacted.Redacted<string> }) =>
-      Effect.flatMap(load, (client) =>
-        asked(() => client.signIn.emailOtp({ email: Redacted.value(email), otp: Redacted.value(code) }))
-      )
-  ),
+  }),
+  requestCode: Effect.fn("BetterAuthClient.requestCode")(function* (email): Effect.fn.Return<
+    void,
+    BetterAuthRefused | NotLoaded
+  > {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() =>
+      client.emailOtp.sendVerificationOtp({ email: Redacted.value(email), type: "sign-in", ...options })
+    )
+  }),
+  redeemCode: Effect.fn("BetterAuthClient.redeemCode")(function* ({
+    email,
+    code
+  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() =>
+      client.signIn.emailOtp({ email: Redacted.value(email), otp: Redacted.value(code), ...options })
+    )
+  }),
   signUp: Effect.fn("BetterAuthClient.signUp")(function* ({
     name,
     email,
     password
   }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
+    const options = yield* challengeOptions
     return yield* asked(() =>
-      client.signUp.email({ name, email: Redacted.value(email), password: Redacted.value(password) })
+      client.signUp.email({
+        name,
+        email: Redacted.value(email),
+        password: Redacted.value(password),
+        ...options
+      })
     )
   }),
   signOut: Effect.flatMap(load, (client) => asked(() => client.signOut())).pipe(
@@ -154,9 +207,6 @@ export const makeBetterAuthClient = <NotLoaded>(
   setActiveOrganization: Effect.fn("BetterAuthClient.setActiveOrganization")(
     function* (organizationId): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
       const client = yield* load
-      // Interrupted, the request is aborted: a switch the person abandoned (signed out, or left while it was under
-      // way) must not land after them and move the session (decisions/2026-12-01-switching-organization-locks-until-
-      // the-session-answers.md).
       return yield* asked((signal) => client.organization.setActive({ organizationId, fetchOptions: { signal } }))
     }
   )
@@ -165,8 +215,9 @@ export const makeBetterAuthClient = <NotLoaded>(
 /**
  * Better Auth for the page: at /api/auth on its own origin, its client fetched the first time it is needed. The
  * module system keeps the one copy, so asking again costs nothing.
+ * decision: 2026-12-01-every-failure-in-the-app-s-words-and-a-missing-chunk-offers-reload
  *
- * @category instances
+ * @category constants
  */
 export const betterAuthClient: BetterAuthClient = makeBetterAuthClient(
   Effect.tryPromise({

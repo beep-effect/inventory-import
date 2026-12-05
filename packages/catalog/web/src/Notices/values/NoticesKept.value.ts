@@ -12,7 +12,11 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { Notice, hasNoticeTime } from "./Notice.value.ts"
 
-/** One tab's notices as this browser keeps them; none is no entry. */
+/**
+ * One tab's notices as this browser keeps them; none is no entry
+ *
+ * @category models
+ */
 export const NoticesKept = Notice.pipe(
   S.Array,
   S.OptionFromNullOr,
@@ -20,9 +24,13 @@ export const NoticesKept = Notice.pipe(
     description: "One tab's notices as this browser keeps them; none is no entry"
   })
 )
-/** The decoded value of `NoticesKept`. */
 export type NoticesKept = typeof NoticesKept.Type
 export declare namespace NoticesKept {
+  /**
+   * The encoded form accepted by the `NoticesKept` schema.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<Notice.Encoded> | null
 }
 
@@ -31,10 +39,18 @@ const readArray = S.decodeUnknownOption(S.fromJsonString(S.Array(S.Unknown)))
 const readNotices = S.decodeUnknownOption(S.Array(Notice))
 const encodeText = S.encodeOption(asText)
 
-/** The notices as the text this browser keeps. */
+/**
+ * The notices as the text this browser keeps.
+ *
+ * @category formatting
+ */
 export const noticesText = (stored: NoticesKept): O.Option<string> => encodeText(stored)
 
-/** The notices from that text: none where there is none or it cannot be read. */
+/**
+ * The notices from that text: none where there is none or it cannot be read.
+ *
+ * @category converting
+ */
 export const noticesFromText = (text: O.Option<string>): NoticesKept =>
   O.flatMap(text, (value) =>
     O.flatMap(readArray(value), (entries) => {

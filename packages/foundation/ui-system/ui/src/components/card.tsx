@@ -49,4 +49,47 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="card-footer" className={cn("flex items-center px-6 [.border-t]:pt-6", className)} {...props} />
 }
 
-export { Card, CardHeader, CardFooter, CardTitle, CardAction, CardDescription, CardContent }
+export {
+  /**
+   * Read a self-contained summary with its heading, content and actions.
+   *
+   * @category constructors
+   */
+  Card,
+  /**
+   * Find the card’s identifying text and optional action above its content.
+   *
+   * @category constructors
+   */
+  CardHeader,
+  /**
+   * Find supporting information or actions below the card body.
+   *
+   * @category constructors
+   */
+  CardFooter,
+  /**
+   * Identify what the card describes from its heading.
+   *
+   * @category constructors
+   */
+  CardTitle,
+  /**
+   * Reach a contextual action beside the card heading.
+   *
+   * @category constructors
+   */
+  CardAction,
+  /**
+   * Read supporting text underneath the card heading.
+   *
+   * @category constructors
+   */
+  CardDescription,
+  /**
+   * Read the main content between a card’s heading and footer.
+   *
+   * @category constructors
+   */
+  CardContent
+}

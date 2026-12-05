@@ -29,6 +29,8 @@ import type { PersonRow } from "./values/PersonRow.value.ts"
 /**
  * The list's columns, for the person signed in: an admin's Role is a choice and their rows have Remove. The cells
  * write through the registry they are read in, so the columns are made again only when the person signed in changes.
+ *
+ * @category getters
  */
 export const peopleColumns = Atom.readable((get): ReadonlyArray<ListColumn<PersonRow>> => {
   const actor = get(signedIn)

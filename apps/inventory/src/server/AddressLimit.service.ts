@@ -5,6 +5,8 @@
  * minute, kept in D1, and the organization's 40 model calls a day. Cloudflare counts per location and approximately,
  * so "30" is "about 30", and never a number shown to a person.
  *
+ * **Details**
+ *
  * The one thing not to break: when the counter itself fails, the request goes on (decision of 2026-11-26). A broken
  * binding must never lock everyone out of signing in.
  *
@@ -29,9 +31,17 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { $I } from "../internal/identity.ts"
 
-/** How many counted requests one address may send in `addressWindow`. The binding holds the same two numbers. */
+/**
+ * How many counted requests one address may send in `addressWindow`. The binding holds the same two numbers.
+ *
+ * @category constants
+ */
 export const addressLimit = 30
-/** The window the binding counts over (its `period`, in seconds). */
+/**
+ * The window the binding counts over (its `period`, in seconds).
+ *
+ * @category constants
+ */
 export const addressWindow = Duration.seconds(60)
 
 /**
@@ -40,6 +50,8 @@ export const addressWindow = Duration.seconds(60)
  * **Details**
  *
  * The failure is caught where the count is taken, before `take` returns.
+ *
+ * @category errors
  */
 export class CounterFailed extends S.TaggedError<CounterFailed, { readonly brand: unique symbol }>(
   $I.id("CounterFailed")
@@ -52,21 +64,33 @@ export class CounterFailed extends S.TaggedError<CounterFailed, { readonly brand
   { description: "The counter failed: the binding threw." }
 ) {}
 
-/** The encoded form of `CounterFailed`. */
 export declare namespace CounterFailed {
+  /**
+   * The encoded form of `CounterFailed`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CounterFailed"
     readonly cause: S.Json
   }
 }
 
-/** The members provided by `AddressLimit`. */
+/**
+ * The members provided by `AddressLimit`.
+ *
+ * @category services
+ */
 export interface AddressLimitShape {
   /** Counts one request and says whether it is within the limit. */
   readonly take: (key: string) => Effect.Effect<boolean>
 }
 
-/** The coarse limit's counter: whether one more request from `key` is within the minute's limit. */
+/**
+ * The coarse limit's counter: whether one more request from `key` is within the minute's limit.
+ *
+ * @category services
+ */
 export class AddressLimit extends Context.Service<AddressLimit, AddressLimitShape>()($I.id("AddressLimit")) {
   /**
    * On a count that can fail (the Worker's rate-limit binding, which WorkerApp.layer.ts hands in): a failure lets the request
@@ -103,9 +127,16 @@ const countedPaths = [
  * model. Reads, and every other write, never do. A test holds each path against the API's own document, so a
  * renamed endpoint fails there.
  *
- * @example
- * counted({ method: "POST", path: "/api/auth/sign-in/email" }) // true
- * counted({ method: "POST", path: "/api/v1/imports/imp_1/commit" }) // false
+ * **Example** (Counting sign-in attempts separately from imports)
+ *
+ * ```ts
+ * import { counted } from "./AddressLimit.service.ts"
+ *
+ * counted({ method: "POST", path: "/api/auth/sign-in/email" }) // => true
+ * counted({ method: "POST", path: "/api/v1/imports/imp_1/commit" }) // => false
+ * ```
+ *
+ * @category predicates
  */
 export const counted = (request: { readonly method: string; readonly path: string }): boolean =>
   request.method === "POST" && A.some(countedPaths, (pattern) => pattern.test(request.path))
@@ -125,6 +156,8 @@ const refused = HttpServerResponse.schemaJson(TooManyRequests)(TooManyRequests.m
  * (`cf-connecting-ip`, which Cloudflare sets and a visitor cannot) is counted under this app's own host and that
  * address, so two stages in one account do not share a count. A request with no such header did not come through
  * Cloudflare (a test, a local script): it is not counted.
+ *
+ * @category layers
  */
 export const LimitedByAddress = HttpRouter.middleware(
   Effect.gen(function* () {

@@ -10,6 +10,7 @@ import { example } from "../../Door.data.ts"
 import { authSchemaCommand } from "./AuthSchema.command.ts"
 import { authTrialCommand } from "./AuthTrial.command.ts"
 import { authTrialInboxCommand } from "./AuthTrialInbox.command.ts"
+import { authTrialOutputsCommand } from "./AuthTrialOutputs.command.ts"
 import { authTrialProvidersCommand } from "./AuthTrialProviders.command.ts"
 import { authTrialRemovedCommand } from "./AuthTrialRemoved.command.ts"
 
@@ -25,6 +26,7 @@ export const authCommand = Command.make("auth").pipe(
     authSchemaCommand,
     authTrialCommand,
     authTrialInboxCommand,
+    authTrialOutputsCommand,
     authTrialProvidersCommand,
     authTrialRemovedCommand
   ])

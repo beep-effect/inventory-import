@@ -306,19 +306,13 @@ const meterEvery = Effect.fnUntraced(function* (
   const programOfStat = Effect.fnUntraced(function* (input: {
     readonly stat: ProcStat
     readonly known: MutableHashMap.MutableHashMap<string, string>
-    readonly seen: MutableHashMap.MutableHashMap<string, string>
   }): Effect.fn.Return<string> {
-    const { stat, known, seen } = input
+    const { stat, known } = input
     const key = `${stat.pid}:${stat.startTicks}`
     const named = MutableHashMap.get(known, key)
-    if (O.isSome(named)) {
-      MutableHashMap.set(seen, key, named.value)
-      return named.value
-    }
+    if (O.isSome(named)) return named.value
     const cmdline = A.contains(["bun", "node"], stat.name) ? yield* table.commandLine(stat.pid) : O.none<string>()
-    const program = programOf({ name: stat.name, cmdline })
-    MutableHashMap.set(seen, key, program)
-    return program
+    return programOf({ name: stat.name, cmdline })
   })
 
   /** One sample of the tree rooted at `root` and of the host; a reason when `/proc` cannot be listed. */
@@ -342,21 +336,22 @@ const meterEvery = Effect.fnUntraced(function* (
     )
     yield* Ref.set(treeKeys, HashSet.fromIterable(A.map(tree, memberKey)))
     const known = yield* Ref.get(programs)
-    const seen = MutableHashMap.empty<string, string>()
     const read = yield* Effect.forEach(
       tree,
       (stat) =>
         Effect.flatMap(table.memory(stat.pid), (memory) =>
           O.match(memory, {
             onNone: () => Effect.succeedNone,
-            onSome: (held) =>
-              Effect.map(programOfStat({ stat, known, seen }), (program) => O.some({ stat, held, program }))
+            onSome: (held) => Effect.map(programOfStat({ stat, known }), (program) => O.some({ stat, held, program }))
           })
         ),
       { concurrency: 8 }
     )
     const members = A.getSomes(read)
-    yield* Ref.set(programs, seen)
+    yield* Ref.set(
+      programs,
+      MutableHashMap.fromIterable(A.map(members, ({ stat, program }) => [memberKey(stat), program] as const))
+    )
     const programsAt = A.reduce(members, HashMap.empty<string, ProgramAt>(), (all, member) =>
       HashMap.set(all, member.program, {
         processes: O.match(HashMap.get(all, member.program), { onNone: () => 1, onSome: (at) => at.processes + 1 }),

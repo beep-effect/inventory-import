@@ -34,12 +34,16 @@ import { parsedAs } from "./tryCode.ts"
 /**
  * What one file gives a law: the line of each place that breaks its rule, or where and why it was not read. A line
  * with two places is said twice: the ledger counts places, not lines.
+ *
+ * @category models
  */
 export type ListedRead = LawRead<number>
 
 /**
  * A file that may hold a number of places that break a law's rule for good, with the reason: code that cannot follow
  * the rule without changing what it does. Adding one is Benjamin's decision ("shape rules, round four").
+ *
+ * @category models
  */
 export interface ListedException {
   /** The file, from the root. */
@@ -50,14 +54,22 @@ export interface ListedException {
   readonly reason: string
 }
 
-/** The file a law reads besides its tree: its path from the root, its text, and the comments the parser gave. */
+/**
+ * The file a law reads besides its tree: its path from the root, its text, and the comments the parser gave.
+ *
+ * @category models
+ */
 export interface ListedSource {
   readonly file: string
   readonly source: string
   readonly comments: ReadonlyArray<unknown>
 }
 
-/** One law of this shape: its name, its words, what it leaves out, its list, and how it reads a file's tree. */
+/**
+ * One law of this shape: its name, its words, what it leaves out, its list, and how it reads a file's tree.
+ *
+ * @category models
+ */
 export interface ListedSpec {
   /** The root script's name, as the output starts: `dual:check`. */
   readonly check: string
@@ -78,7 +90,47 @@ export interface ListedSpec {
   readonly readsFile?: (file: string) => boolean
   /** The offsets in a file's tree that break the rule, given the file's path, text and comments beside it. */
   readonly offsets: {
+    /**
+     * Data-last. Finding a zero-length comparison in a parsed file.
+     *
+     * **Example** (Finding a zero-length comparison in a parsed file)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { emptyChecksSpec } from "../IdiomRules.check.ts"
+     * import type { ListedSpec } from "./listed.ts"
+     * import { parsedAs } from "./tryCode.ts"
+     *
+     * const file = "sizes.ts"
+     * const source = "export const matches = (items: ReadonlyArray<number>) => items.length === 0"
+     * const parsed = parsedAs({ file, source })
+     * const program = O.getOrThrow(parsed.program)
+     * const read = { file, source, comments: parsed.comments }
+     * const spec: ListedSpec = emptyChecksSpec
+     * spec.offsets(read)(program).length // => 1
+     * ```
+     */
     (read: ListedSource): (program: Node) => ReadonlyArray<number>
+    /**
+     * Data-first. Accepting a nonzero size threshold.
+     *
+     * **Example** (Accepting a nonzero size threshold)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { emptyChecksSpec } from "../IdiomRules.check.ts"
+     * import type { ListedSpec } from "./listed.ts"
+     * import { parsedAs } from "./tryCode.ts"
+     *
+     * const file = "sizes.ts"
+     * const source = "export const matches = (items: ReadonlyArray<number>) => items.length > 2"
+     * const parsed = parsedAs({ file, source })
+     * const program = O.getOrThrow(parsed.program)
+     * const read = { file, source, comments: parsed.comments }
+     * const spec: ListedSpec = emptyChecksSpec
+     * spec.offsets(program, read).length // => 0
+     * ```
+     */
     (program: Node, read: ListedSource): ReadonlyArray<number>
   }
   /** The files that may hold places for good, each with its number and reason. */
@@ -88,7 +140,15 @@ export interface ListedSpec {
 /**
  * How many of a file's places its law's exceptions allow: none for a file they do not name.
  *
- * @example exceptedIn({ exceptions: [{ file: "a.ts", places: 2, reason: "…" }] })("a.ts") // 2
+ * **Example** (Reading the allowed count for a file)
+ *
+ * ```ts
+ * import { exceptedIn } from "./listed.ts"
+ *
+ * exceptedIn({ exceptions: [{ file: "a.ts", places: 2, reason: "…" }] })("a.ts") // => 2
+ * ```
+ *
+ * @category predicates
  */
 export const exceptedIn =
   (spec: Pick<ListedSpec, "exceptions">) =>
@@ -102,7 +162,7 @@ export const exceptedIn =
  * The fields of the cases every law with a ledger answers with, whatever it reads: that a place breaks the rule,
  * that only the ledger or what it reads does not hold, that git could not list the files, and what the ledger says. A law's own finding spreads them beside its own cases.
  *
- * @category schemas
+ * @category constants
  */
 export const ledgerLawCases = {
   // A place breaks the rule.
@@ -123,21 +183,33 @@ export const ledgerLawCases = {
   }
 }
 
-/** The fields that say how a file's standing moved and what to do. */
+/**
+ * The fields that say how a file's standing moved and what to do.
+ *
+ * @category constructors
+ */
 export const standingFindingFields = () => ({
   words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
 })
 
-/** The location and reason a law stopped reading a file. */
+/**
+ * The location and reason a law stopped reading a file.
+ *
+ * @category constructors
+ */
 export const unreadFindingCase = () => ({
   place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
   why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
 })
 
 /**
+ * What a law with a list of today's files finds
+ *
+ * **Details**
+ *
  * What a law of this shape finds.
  *
- * @category schemas
+ * @category models
  */
 export const ListedFinding = S.TaggedUnion({
   Clean: {},
@@ -153,52 +225,136 @@ export const ListedFinding = S.TaggedUnion({
   Unread: unreadFindingCase()
 }).pipe($I.annotate("ListedFinding", { description: "What a law with a list of today's files finds" }))
 
-/**
- * The decoded value of `ListedFinding`.
- *
- * @category models
- */
 export type ListedFinding = typeof ListedFinding.Type
 
 /** The ledger's standing, named apart from the `Standing` case inside `ListedFinding`'s namespace. */
 type LedgerStandingEncoded = Standing.Encoded
 
-/** The encoded value of `ListedFinding`, written out, and each of its cases. */
 export declare namespace ListedFinding {
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<ListedFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `ListedFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `ListedFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"Broken"`.
+   *
+   * @category models
+   */
   export type Broken = Extract<ListedFinding, { readonly _tag: "Broken" }>
+  /**
+   * The wire representation of the `Broken` case of `ListedFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Broken {
+    /**
+     * The `Broken` case of `ListedFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Broken"
     }
   }
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"Unheld"`.
+   *
+   * @category models
+   */
   export type Unheld = Extract<ListedFinding, { readonly _tag: "Unheld" }>
+  /**
+   * The wire representation of the `Unheld` case of `ListedFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unheld {
+    /**
+     * The `Unheld` case of `ListedFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unheld"
     }
   }
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<ListedFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `ListedFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `ListedFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"At"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type At = Extract<ListedFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `ListedFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `ListedFinding` in its serialized form, with `place`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
     }
   }
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<ListedFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `ListedFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `ListedFinding` in its serialized form, with `file`, `standing`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
@@ -206,21 +362,56 @@ export declare namespace ListedFinding {
       readonly words: string
     }
   }
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<ListedFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `ListedFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `ListedFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<ListedFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `ListedFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `ListedFinding` in its serialized form, with `place`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly place: string
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `ListedFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Broken.Encoded
@@ -237,12 +428,44 @@ const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSom
 /**
  * The lines of one file that break the rule `offsets` reads, or where and why it was not read.
  *
- * @example foundIn(readListed({ file: "a.ts", source: "export const a = 1" }, () => [])) // []
+ * @category getters
  */
 export const readListed: {
+  /**
+   * Data-last. Converting an offending source offset to its line.
+   *
+   * **Example** (Converting an offending source offset to its line)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as Str from "effect/String"
+   * import { foundIn } from "./budget.ts"
+   * import { readListed } from "./listed.ts"
+   *
+   * const source = "export const a = 1\nexport const b = 2"
+   * const report = readListed(() => [O.getOrThrow(Str.indexOf("b =")(source))])({ file: "a.ts", source })
+   * foundIn(report) // => [2]
+   * ```
+   */
   (
     offsets: (program: Node, read: ListedSource) => ReadonlyArray<number>
   ): (input: { readonly file: string; readonly source: string }) => ListedRead
+  /**
+   * Data-first. Converting an offending source offset to its line.
+   *
+   * **Example** (Converting an offending source offset to its line)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as Str from "effect/String"
+   * import { foundIn } from "./budget.ts"
+   * import { readListed } from "./listed.ts"
+   *
+   * const source = "export const a = 1\nexport const b = 2"
+   * const report = readListed({ file: "a.ts", source }, () => [O.getOrThrow(Str.indexOf("b =")(source))])
+   * foundIn(report) // => [2]
+   * ```
+   */
   (
     input: { readonly file: string; readonly source: string },
     offsets: (program: Node, read: ListedSource) => ReadonlyArray<number>
@@ -277,7 +500,7 @@ export const readListed: {
 /**
  * The line each finding of `spec`'s law prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => Line) => {
   const notRead = `${A.join(spec.leftOut, ", ")}${spec.leavesHashedKit ? " and the kit's hashed files" : ""} are not read${O.match(spec.ledger, { onNone: () => "", onSome: (ledger) => `; the files in ${ledger} are listed` })}`
@@ -299,14 +522,18 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
  * name is no file. Once each, though a merge holds a file at three stages. No pathspec either: a file in a folder
  * nobody thought of is still listed. A tracked file gone from the folder is passed over.
  *
- * @category rules
+ * @category programs
  */
 export const committedFiles = (
   keep: (file: string) => boolean
 ): Effect.Effect<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> =>
   listPresentFiles({ keep, concurrency: 1 })
 
-/** List the paths git would commit, filtering for present files with the caller's concurrency. */
+/**
+ * List the paths git would commit, filtering for present files with the caller's concurrency.
+ *
+ * @category programs
+ */
 export const listPresentFiles = Effect.fn("listed.committedFiles")(function* (options: {
   readonly keep: (file: string) => boolean
   readonly concurrency: number
@@ -326,7 +553,11 @@ export const listPresentFiles = Effect.fn("listed.committedFiles")(function* (op
   return Result.succeed(files)
 })
 
-/** List a law's code paths and vendor manifests, preserving its chosen Git listing format and working directory. */
+/**
+ * List a law's code paths and vendor manifests, preserving its chosen Git listing format and working directory.
+ *
+ * @category programs
+ */
 export const listedWithVendor = Effect.fn("listed.listedWithVendor")(function* (options: {
   readonly code: ReadonlyArray<string>
   readonly zeroTerminated: boolean
@@ -347,9 +578,35 @@ export const listedWithVendor = Effect.fn("listed.listedWithVendor")(function* (
   return Result.succeed({ code: code.stdout, vendor: vendor.stdout })
 })
 
-/** Keep each listed source path outside vendored packages, omitting declaration files. */
+/**
+ * Keep each listed source path outside vendored packages, omitting declaration files.
+ *
+ * @category getters
+ */
 export const ownListedFiles: {
+  /**
+   * Data-last. Excluding the subtree of a vendored kit.
+   *
+   * **Example** (Excluding the subtree of a vendored kit)
+   *
+   * ```ts
+   * import { ownListedFiles } from "./listed.ts"
+   *
+   * ownListedFiles(["ui/vendor.json"])(["ui/button.ts", "app.ts"]) // => ["app.ts"]
+   * ```
+   */
   (vendored: ReadonlyArray<string>): (listed: ReadonlyArray<string>) => ReadonlyArray<string>
+  /**
+   * Data-first. Skipping duplicate files and declaration outputs.
+   *
+   * **Example** (Skipping duplicate files and declaration outputs)
+   *
+   * ```ts
+   * import { ownListedFiles } from "./listed.ts"
+   *
+   * ownListedFiles(["a.ts", "a.ts", "a.d.ts"], []) // => ["a.ts"]
+   * ```
+   */
   (listed: ReadonlyArray<string>, vendored: ReadonlyArray<string>): ReadonlyArray<string>
 } = dual(2, (listed: ReadonlyArray<string>, vendored: ReadonlyArray<string>): ReadonlyArray<string> => {
   const kit = A.map(A.filter(vendored, Str.isNonEmpty), (file) =>
@@ -368,7 +625,7 @@ export const ownListedFiles: {
  * The code files git would commit that `keep` answers for, from the root, or what git said when it could not list
  * them (`committedFiles`, kept to code).
  *
- * @category rules
+ * @category programs
  */
 export const codeFiles = (
   keep: (file: string) => boolean
@@ -380,9 +637,47 @@ type LedgerScope = Result.Result<
   ListedFinding.Ledger | ListedFinding.Unlisted
 >
 
-/** Read a required ledger, then list the code files the law checks against it. */
+/**
+ * Read a required ledger, then list the code files the law checks against it.
+ *
+ * @category programs
+ */
 export const readLedgerScope: {
+  /**
+   * Data-last. Reporting a repository whose files cannot be listed.
+   *
+   * **Example** (Reporting a repository whose files cannot be listed)
+   *
+   * ```ts
+   * import { readLedgerScope } from "./listed.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../../test/support/tree.ts"
+   * import * as Result from "effect/Result"
+   *
+   * const result = await Effect.runPromise(inTree({}, readLedgerScope(() => true)("ledgers/calls.json")))
+   * Result.isFailure(result) // => true
+   * ```
+   */
   (keep: (file: string) => boolean): (path: string) => Effect.Effect<LedgerScope, RepoError, Repo>
+  /**
+   * Data-first. Listing only selected code files.
+   *
+   * **Example** (Listing only selected code files)
+   *
+   * ```ts
+   * import { readLedgerScope } from "./listed.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree, onMain } from "../../../../test/support/tree.ts"
+   * import * as Result from "effect/Result"
+   *
+   * const task = Effect.gen(function* () {
+   *   yield* onMain()
+   *   return yield* readLedgerScope("ledgers/calls.json", (file) => file === "src/a.ts")
+   * })
+   * const result = await Effect.runPromise(inTree({"src/a.ts":"export {}","src/b.ts":"export {}"}, task))
+   * Result.getOrThrow(result).files // => ["src/a.ts"]
+   * ```
+   */
   (path: string, keep: (file: string) => boolean): Effect.Effect<LedgerScope, RepoError, Repo>
 } = dual(
   2,
@@ -403,7 +698,7 @@ export const readLedgerScope: {
 /**
  * The code files git would commit that `spec`'s law reads, from the root, or what git said when it could not list them.
  *
- * @category rules
+ * @category programs
  */
 export const listedFiles = Effect.fn("listed.listedFiles")(function* (
   spec: ListedSpec
@@ -423,7 +718,7 @@ export const listedFiles = Effect.fn("listed.listedFiles")(function* (
  * answered at once: it refuses a place in a file its ledger does not name and a listed file that gained one, and
  * leaves a number that fell, and the ledger against main, to the run over the whole tree.
  *
- * @category rules
+ * @category programs
  */
 export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
   readonly spec: ListedSpec
@@ -507,6 +802,6 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
 /**
  * Runs `spec`'s law over every code file git would commit, from the repository's root.
  *
- * @category rules
+ * @category programs
  */
 export const listedLaw = (spec: ListedSpec) => listedLawOf({ spec, only: [] })

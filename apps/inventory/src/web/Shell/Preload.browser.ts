@@ -21,7 +21,11 @@ import { early } from "@inventory/client/Early.browser"
 import { apiPrefix } from "../../api/v1/Version.data.ts"
 import { AppPath } from "./values/AppPath.value.ts"
 
-/** The workspace's chunk: the shell's sidebar, the API client and every page's way in. */
+/**
+ * The workspace's chunk: the shell's sidebar, the API client and every page's way in.
+ *
+ * @category programs
+ */
 export const workspace: ChunkLoad<typeof import("./Workspace.component.tsx")> = () =>
   import("./Workspace.component.tsx")
 
@@ -58,7 +62,11 @@ const pageCode: {
 )
 
 let preloaded = false
-/** Starts the first screen's code and, for an open import, its data, once per page. */
+/**
+ * Starts the first screen's code and, for an open import, its data, once per page.
+ *
+ * @category programs
+ */
 export const preload = () => {
   if (preloaded) return
   preloaded = true

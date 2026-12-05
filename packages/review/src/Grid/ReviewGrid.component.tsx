@@ -89,7 +89,11 @@ function MatchSelect(props: {
   })
 }
 
-/** What `ReviewGrid` draws from: the one table instance, its states and the caller's cell form. */
+/**
+ * What `ReviewGrid` draws from: the one table instance, its states and the caller's cell form.
+ *
+ * @category models
+ */
 export type ReviewGridProps = {
   /** The one table instance: its column headers carry the sort and hide menu. */
   readonly table: TanstackTable<DataTableFeatures, RowView>
@@ -108,6 +112,8 @@ export type ReviewGridProps = {
  * The rows as a native table that scrolls inside its own frame: sticky header, the name column frozen on the left
  * and the row's actions on the right. Only the lines near the viewport are in the document. It reads the region it
  * is in (`RegionScope`, `TableScope`, `GridScope`): the lines, the rows, the actions.
+ *
+ * @category constructors
  */
 export function ReviewGrid(props: ReviewGridProps) {
   const say = useControls()

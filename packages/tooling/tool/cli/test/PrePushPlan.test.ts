@@ -157,7 +157,8 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               ...packageOptions
             ),
             env: { VITEST_MAX_WORKERS: "1" }
-          }
+          },
+          { name: "CI static reference", args: ["run", "--cwd", "apps/docs", "test:reference"] }
         ]),
     {
       name: "CI catalog web",
@@ -176,6 +177,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     },
     { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] },
     { name: "CI two reviewers", args: ["run", "--cwd", "apps/inventory", "two-reviewers", "--", "--expect", "chosen"] },
+    { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] },
     { name: "CI model proofs", args: turbo(["prove", "--concurrency=2", "--summarize"]) },
     {
       name: "CI model search",
@@ -355,7 +357,7 @@ describe("the push's plan", () => {
 })
 
 describe("a step's environment", () => {
-  it("is the clone's home, the push's budget file and run, and the step's ceilings, with no TMPDIR of the lease's, whatever tries to set HOME", () => {
+  it("is the clone's home, the lease's TMPDIR, the push's budget file and run, and the step's ceilings, whatever tries to set HOME", () => {
     const step: PrePushStep = { ...rootLaws, env: { HOME: "/elsewhere", SLOW_SHARD: "1/2" } }
     const push = PushHost.make({
       run: HostRun.make({ runs: 2, file: O.some("/people/u/.cache/beep/host-runs/48213-k2j9x") }),
@@ -365,12 +367,13 @@ describe("a step's environment", () => {
       prePushStepEnv({
         step,
         home: "/clone/.scratch/preflight-home",
-        tmp: "/cache/beep/pre-push/0123456789abcdef/a9c2f0cf-4026531836-1234-98765-k3/tmp",
+        tmp: "/cache/beep/t/k3",
         push: O.some(push),
         recordedBy: { BEEP_CHECK_RECORD: "0" }
       })
     ).toEqual({
       HOME: "/clone/.scratch/preflight-home",
+      TMPDIR: "/cache/beep/t/k3",
       SLOW_SHARD: "1/2",
       BEEP_TURBO_CEILING: "10",
       BEEP_VITEST_CEILING: "1",
@@ -807,11 +810,13 @@ describe("the push's widths on this host's budget", () => {
         ["CI root laws", "3x1", "2x1"],
         ["CI packages (CLI and catalog domain)", "2x1", "2x1"],
         ["CI packages (other workspaces)", "2x1", "2x1"],
+        ["CI static reference", "no turbo", "no turbo"],
         ["CI catalog web", "2x1", "2x1"],
         ["CI slow tests (1/2)", "2x2", "2x2"],
         ["CI slow tests (2/2)", "2x2", "2x2"],
         ["CI data grid", "no turbo", "no turbo"],
         ["CI two reviewers", "no turbo", "no turbo"],
+        ["CI browser handoff", "no turbo", "no turbo"],
         // Vitest's own default reached these before: no VITEST_MAX_WORKERS was given them.
         ["CI model proofs", "2x4", "2x2"],
         ["CI model search", "2x4", "2x2"],

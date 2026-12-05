@@ -4,6 +4,8 @@
  * most are not used; scanning them all put 81 kB of classes nothing draws into every page's stylesheet. Following the
  * imports keeps it true without a list kept by hand: a component someone starts to use is found by the same walk.
  *
+ * **Details**
+ *
  * The one thing not to break: an import that names a local file which cannot be found stops the build, since a file
  * missed here would lose its styles. The walk fails with `SourcesUnreachable`, and the build stops on it
  * (vite.config.ts): nothing here throws.
@@ -16,8 +18,8 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
+import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
-import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
@@ -53,12 +55,12 @@ export class SourcesUnreachable extends S.TaggedError<SourcesUnreachable, { read
   }
 ) {}
 
-/**
- * `SourcesUnreachable` as it is written.
- *
- * @category models
- */
 export declare namespace SourcesUnreachable {
+  /**
+   * The encoded form accepted by the `SourcesUnreachable` schema, with `message`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SourcesUnreachable"
     readonly message: string
@@ -66,7 +68,7 @@ export declare namespace SourcesUnreachable {
 }
 
 /**
- * Where the walk starts and what it may follow.
+ * Where the walk starts and what it may follow
  *
  * @category models
  */
@@ -84,12 +86,12 @@ export class Walk extends S.Opaque<Walk, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Walk", { description: "Where the walk starts and what it may follow" }))
 ) {}
 
-/**
- * `Walk` as it is written.
- *
- * @category models
- */
 export declare namespace Walk {
+  /**
+   * The encoded form accepted by the `Walk` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly entry: string
     readonly root: string
@@ -181,9 +183,10 @@ const longestFirst = Order.flip(Order.mapInput(Order.Number, (pattern: Pattern) 
  * the longest part before its `*` that matches, its target given the same `*` (`"./fixtures/*"` names
  * `@inventory/review/fixtures/jobs`). None when no key names it, or the key's target is not one path.
  *
- * @example
- * exportTarget({ exports: { "./fixtures/*": "./test/fixtures/*.ts" }, key: "./fixtures/jobs" })
- * // some("./test/fixtures/jobs.ts")
+ * **Details**
+ *
+ * For example, when the fixture wildcard maps to test sources with a TypeScript extension, the jobs subpath
+ * resolves to the jobs fixture with that extension.
  */
 const exportTarget = (input: {
   readonly exports: Readonly<Record<string, string>>
@@ -270,19 +273,13 @@ const make = Effect.gen(function* () {
   ): Effect.fn.Return<ReadonlyArray<string>, SourcesUnreachable> {
     const packages = R.map(input.packages, (dir) => path.resolve(dir))
     const walk = Walk.make({ ...input, packages })
-    const except = MutableHashSet.fromIterable(A.map(input.except, (file) => path.resolve(file)))
+    const except = HashSet.fromIterable(A.map(input.except, (file) => path.resolve(file)))
     const inside = (file: string) =>
       Str.startsWith(input.root)(file) || A.some(R.values(packages), (dir) => Str.startsWith(`${dir}/`)(file))
-    const follows = (file: string) => inside(file) && !MutableHashSet.has(except, file)
-    const seen = MutableHashSet.empty<string>()
-    // Depth first, the last import found taken next, as the walk has always gone: the first import that leads nowhere
-    // is the one named.
-    let pending: ReadonlyArray<string> = [path.resolve(input.entry)]
-    while (A.isReadonlyArrayNonEmpty(pending)) {
-      const file = A.lastNonEmpty(pending)
-      pending = A.initNonEmpty(pending)
-      if (MutableHashSet.has(seen, file)) continue
-      MutableHashSet.add(seen, file)
+    const follows = (file: string) => inside(file) && !HashSet.has(except, file)
+    const importsOf = Effect.fnUntraced(function* (
+      file: string
+    ): Effect.fn.Return<ReadonlyArray<string>, SourcesUnreachable> {
       const text = yield* fs
         .readFileString(file)
         .pipe(Effect.mapError((cause) => unreachable(`${file} could not be read: ${cause.message}`)))
@@ -294,8 +291,28 @@ const make = Effect.gen(function* () {
       const next = yield* Effect.forEach(named, (specifier) => followed({ specifier, file, walk }), {
         concurrency: 1
       })
-      pending = A.appendAll(pending, A.filter(A.getSomes(next), follows))
-    }
+      return A.filter(A.getSomes(next), follows)
+    })
+
+    // Take the last import next so the depth-first walk keeps naming the same first failure.
+    const visit = ({
+      pending,
+      seen
+    }: {
+      readonly pending: ReadonlyArray<string>
+      readonly seen: HashSet.HashSet<string>
+    }): Effect.Effect<HashSet.HashSet<string>, SourcesUnreachable> =>
+      Effect.suspend(() => {
+        if (!A.isReadonlyArrayNonEmpty(pending)) return Effect.succeed(seen)
+        const file = A.lastNonEmpty(pending)
+        const rest = A.initNonEmpty(pending)
+        if (HashSet.has(seen, file)) return visit({ pending: rest, seen })
+        return Effect.flatMap(importsOf(file), (next) =>
+          visit({ pending: A.appendAll(rest, next), seen: HashSet.add(seen, file) })
+        )
+      })
+
+    const seen = yield* visit({ pending: [path.resolve(input.entry)], seen: HashSet.empty<string>() })
     return A.sort(A.fromIterable(seen), Order.String)
   })
 

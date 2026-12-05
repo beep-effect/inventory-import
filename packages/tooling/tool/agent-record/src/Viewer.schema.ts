@@ -34,7 +34,15 @@ const unixNanosForDisplay = S.BigIntFromString.pipe(
   })
 )
 
-/** The fields the viewer reads from each span. */
+/**
+ * A span as the local viewer reads it
+ *
+ * **Details**
+ *
+ * The fields the viewer reads from each span.
+ *
+ * @category models
+ */
 export class ViewerSpan extends S.Opaque<ViewerSpan, { readonly brand: unique symbol }>()(
   S.Struct({
     spanId: S.NonEmptyString.pipe(S.annotateKey({ description: "The span ID" })),
@@ -45,8 +53,12 @@ export class ViewerSpan extends S.Opaque<ViewerSpan, { readonly brand: unique sy
   }).pipe($I.annotate("ViewerSpan", { description: "A span as the local viewer reads it" }))
 ) {}
 
-/** A span as written in the OTLP payload. */
 export declare namespace ViewerSpan {
+  /**
+   * A span as written in the OTLP payload, with nanosecond time and display attributes.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly spanId: string
     readonly parentSpanId?: string
@@ -71,15 +83,27 @@ class ResourceSpans extends S.Opaque<ResourceSpans, { readonly brand: unique sym
   }).pipe($I.annotate("ResourceSpans", { description: "Spans under an OTLP resource" }))
 ) {}
 
-/** The local viewer's projection of an OTLP traces request. */
+/**
+ * The local viewer's OTLP trace projection
+ *
+ * **Details**
+ *
+ * The local viewer's projection of an OTLP traces request.
+ *
+ * @category models
+ */
 export class ViewerTrace extends S.Opaque<ViewerTrace, { readonly brand: unique symbol }>()(
   S.Struct({
     resourceSpans: S.Array(ResourceSpans).pipe(S.annotateKey({ description: "Resources in the traces request" }))
   }).pipe($I.annotate("ViewerTrace", { description: "The local viewer's OTLP trace projection" }))
 ) {}
 
-/** Spans grouped by resource and instrumentation scope on the wire. */
 export declare namespace ViewerTrace {
+  /**
+   * Spans grouped by resource and instrumentation scope on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly resourceSpans: ReadonlyArray<{
       readonly scopeSpans: ReadonlyArray<{ readonly spans: ReadonlyArray<ViewerSpan.Encoded> }>

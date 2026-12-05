@@ -22,7 +22,7 @@ import type { SignedInUser } from "./values/SignedInUser.value.ts"
  * The member a request acts as, or `NotSignedIn` with what to do: sign in, or join an organization. The identity
  * middleware's rule.
  *
- * @category handlers
+ * @category programs
  */
 export const actorOf = Effect.fnUntraced(function* (
   user: O.Option<SignedInUser>
@@ -42,7 +42,7 @@ export const actorOf = Effect.fnUntraced(function* (
 /**
  * The session as the browser needs it, in one answer: the same membership rule as `actorOf`, never a failure.
  *
- * @category handlers
+ * @category programs
  */
 export const sessionState = Effect.fnUntraced(function* (asked: {
   readonly user: O.Option<SignedInUser>
@@ -61,7 +61,7 @@ export const sessionState = Effect.fnUntraced(function* (asked: {
 /**
  * Every member of the actor's organization. Any member may read it.
  *
- * @category handlers
+ * @category programs
  */
 export const membersOfActor = Effect.fnUntraced(function* (): Effect.fn.Return<
   ReadonlyArray<Member>,

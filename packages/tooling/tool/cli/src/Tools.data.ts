@@ -10,7 +10,7 @@ import { ToolRun } from "./Tool.schema.ts"
 /**
  * Each tool, by the command that runs it.
  *
- * @category data
+ * @category constants
  */
 export const tools = {
   /** `laws format`: every file as oxfmt writes it, nothing written. */

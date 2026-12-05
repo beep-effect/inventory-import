@@ -246,20 +246,100 @@ function useComboboxAnchor() {
 }
 
 export {
+  /**
+   * Choose from a list of options that can be narrowed by typing.
+   *
+   * @category constructors
+   */
   Combobox,
+  /**
+   * Type a search term into the control that filters the available options.
+   *
+   * @category constructors
+   */
   ComboboxInput,
+  /**
+   * Browse matching options in the popup positioned against the input or its anchor.
+   *
+   * @category constructors
+   */
   ComboboxContent,
+  /**
+   * Navigate the matching choices in the popup list.
+   *
+   * @category constructors
+   */
   ComboboxList,
+  /**
+   * Select an option and see its selected indicator.
+   *
+   * @category constructors
+   */
   ComboboxItem,
+  /**
+   * Browse related combobox options together.
+   *
+   * @category constructors
+   */
   ComboboxGroup,
+  /**
+   * Identify a group of options by its heading.
+   *
+   * @category constructors
+   */
   ComboboxLabel,
+  /**
+   * Render the collection supplied to the combobox using its item renderer.
+   *
+   * @category constructors
+   */
   ComboboxCollection,
+  /**
+   * Learn when the search matches no available choice.
+   *
+   * @category constructors
+   */
   ComboboxEmpty,
+  /**
+   * See where one section of choices ends and the next begins.
+   *
+   * @category constructors
+   */
   ComboboxSeparator,
+  /**
+   * Review multiple selected values together beside the search input.
+   *
+   * @category constructors
+   */
   ComboboxChips,
+  /**
+   * See a selected value as a chip and remove it when removal is enabled.
+   *
+   * @category constructors
+   */
   ComboboxChip,
+  /**
+   * Continue typing a search after selecting one or more chips.
+   *
+   * @category constructors
+   */
   ComboboxChipsInput,
+  /**
+   * Open or close the list of options from its trigger.
+   *
+   * @category constructors
+   */
   ComboboxTrigger,
+  /**
+   * Read the current selection in the combobox.
+   *
+   * @category constructors
+   */
   ComboboxValue,
+  /**
+   * Keep a reference to the element that positions the options popup.
+   *
+   * @category getters
+   */
   useComboboxAnchor
 }

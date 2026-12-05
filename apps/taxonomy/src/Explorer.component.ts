@@ -284,5 +284,9 @@ const Explorer = Html.component({
   }
 })
 
-/** The read-only explorer mount point. */
+/**
+ * The read-only explorer mount point.
+ *
+ * @category constants
+ */
 export const Components = { Explorer }

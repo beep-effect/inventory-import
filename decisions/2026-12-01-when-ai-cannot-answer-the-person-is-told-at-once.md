@@ -3,6 +3,9 @@ type: Decision
 title: "When AI cannot answer, the person is told at once and in the right words"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/catalog/contract/test/AiUnavailable.test.ts
+  - packages/drivers/openrouter/src/internal/plan.ts
 ---
 
 **Decision:** 7 findings on what the person is told when AI cannot answer, for example OpenRouter.test.ts:836: the quota test uses a transport production does not, so in production an 'insufficient quota' 429 is retried three times as busy and the person waits. With AI_ENABLED false and no key, the admin is asked for a key (OpenRouter.schema.ts:186). A malformed provider reply crashes instead of giving the usual AI-unavailable sentence (plan.ts:178, OpenRouter.service.ts:109). A requested model whose name starts like a fallback's is reported as a fallback (plan.ts:183). AiUnavailable says a bad answer is not retryable, while its sentence says 'try again' (AiUnavailable.rejection.ts:38). Apply? Held by the package quality loop; shortlist round 3 ([shortlist](../goals/package-quality-loop/shortlist.md), "AI off words").

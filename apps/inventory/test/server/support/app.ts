@@ -139,7 +139,10 @@ export const authStart = { rateLimit: false, production: false }
  * Better Auth on the test database, as the Worker builds it: no `waitUntil`, rate limits off unless asked for, and a
  * development build unless `production` says otherwise.
  */
-export const TestAuth = (options: { readonly rateLimit: boolean; readonly production: boolean }) =>
+const authOn = (
+  options: { readonly rateLimit: boolean; readonly production: boolean },
+  database: typeof TestDatabase
+) =>
   Layer.unwrap(
     Effect.gen(function* () {
       return signIn({
@@ -152,7 +155,11 @@ export const TestAuth = (options: { readonly rateLimit: boolean; readonly produc
         configureReference: options.production ? identity : withAuthReference
       })
     })
-  ).pipe(Layer.provide(TestDatabase))
+  ).pipe(Layer.provide(database))
+
+/** Better Auth on the shared test database. */
+export const TestAuth = (options: { readonly rateLimit: boolean; readonly production: boolean }) =>
+  authOn(options, TestDatabase)
 
 /**
  * The network as a test sees it: every request the app sends (to the collector) is answered by `answer`, in Effect, and
@@ -665,10 +672,10 @@ export const send = Effect.fn("test.send")(function* (options: {
 })
 
 /** The local test accounts, written into the test database the way `bun run dev` writes them. */
-export const SeededAccounts = D1Test.seed(new URL("../../../seeds/accounts.sql", import.meta.url)).pipe(
-  Layer.provide(TestDatabase),
-  Layer.orDie
-)
+const accountsSeed = D1Test.seed(new URL("../../../seeds/accounts.sql", import.meta.url)).pipe(Layer.orDie)
+
+/** Local test accounts on the default database. */
+export const SeededAccounts = accountsSeed.pipe(Layer.provide(TestDatabase))
 
 /** Starting sign-in app settings for a fixture. */
 export const signInStart = { settings: {}, production: false, limit: AddressLimit.open, docs: false }
@@ -686,24 +693,30 @@ export const signInApp = (options: {
   /** The API reference page at /api/v1/docs, as a development build mounts it: off in `signInStart`. */
   readonly docs: boolean
 }) =>
-  TestFetch.layer(
-    // One layer, so the database, Better Auth and the seeding share one test database.
-    Layer.merge(
-      makeApp({
-        access: AccessLive,
-        database: TestDatabase,
-        identity: SessionIdentityLive,
-        auth: TestAuth({ ...authStart, rateLimit: true, production: options.production }),
-        production: options.production,
-        docs: options.docs,
-        http: noNetwork,
-        limit: options.limit,
-        models: ModelsInMemory,
-        sessions: SessionLookupLive
-      }),
-      SeededAccounts
-    ).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false", ...options.settings })))
-  )
+  Layer.unwrap(
+    Effect.gen(function* () {
+      const services = yield* Effect.context<Layer.Success<typeof TestDatabase>>()
+      const database = Layer.succeedContext(services)
+      return TestFetch.layer(
+        // One layer, so the database, Better Auth and the seeding share one test database.
+        Layer.merge(
+          makeApp({
+            access: AccessLive,
+            database,
+            identity: SessionIdentityLive,
+            auth: authOn({ ...authStart, rateLimit: true, production: options.production }, database),
+            production: options.production,
+            docs: options.docs,
+            http: noNetwork,
+            limit: options.limit,
+            models: ModelsInMemory,
+            sessions: SessionLookupLive
+          }),
+          accountsSeed.pipe(Layer.provide(database))
+        ).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false", ...options.settings })))
+      )
+    })
+  ).pipe(Layer.provideMerge(TestDatabase))
 
 interface BrowserRequest {
   // literal-case: HTTP method names.

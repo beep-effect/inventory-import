@@ -128,13 +128,58 @@ function NavigationMenuIndicator({
 }
 
 export {
+  /**
+   * Explore destinations through top-level links and expandable navigation panels.
+   *
+   * @category constructors
+   */
   NavigationMenu,
+  /**
+   * Browse top-level navigation entries in order.
+   *
+   * @category constructors
+   */
   NavigationMenuList,
+  /**
+   * Group a destination or a panel trigger with its navigation content.
+   *
+   * @category constructors
+   */
   NavigationMenuItem,
+  /**
+   * Explore the destinations exposed by an open navigation item.
+   *
+   * @category constructors
+   */
   NavigationMenuContent,
+  /**
+   * Open the panel for a top-level navigation item.
+   *
+   * @category constructors
+   */
   NavigationMenuTrigger,
+  /**
+   * Follow a destination within the navigation menu.
+   *
+   * @category constructors
+   */
   NavigationMenuLink,
+  /**
+   * See which navigation entry owns the open panel.
+   *
+   * @category constructors
+   */
   NavigationMenuIndicator,
+  /**
+   * View the active panel in a shared area beneath the menu.
+   *
+   * @category constructors
+   */
   NavigationMenuViewport,
+  /**
+   * Get the CSS classes used by a top-level navigation trigger.
+   *
+   * @category converting
+   */
   navigationMenuTriggerStyle
 }

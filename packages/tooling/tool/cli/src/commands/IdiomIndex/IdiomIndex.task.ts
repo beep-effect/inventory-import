@@ -58,17 +58,71 @@ const committedMarkdown = Effect.fn("IdiomIndex.committedMarkdown")(function* (
  * differs is `changed`, and a committed Markdown file nothing generates is `extra`. A folder that does not exist
  * reports every generated file as missing.
  *
- * @param self - The index folder.
- * @param files - The files the generator produces.
- * @returns Every drift, sorted by file name; empty when the folder is current.
- * @category use-cases
+ * `self` — The index folder.
+ *
+ * `files` — The files the generator produces.
+ *
+ * Returns every drift, sorted by file name; empty when the folder is current.
+ *
+ *
+ * @category programs
  */
 export const diffIdiomIndexDirectory: {
+  /**
+   * Data-last. Recognizing a changed index page.
+   *
+   * **Example** (Recognizing a changed index page)
+   *
+   * ```ts
+   * import { diffIdiomIndexDirectory } from "./IdiomIndex.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { IdiomIndexDirectory, IdiomIndexFile } from "./IdiomIndex.schema.ts"
+   *
+   * const folder = "index"
+   * const page = IdiomIndexFile.make({ file: "README.md", entries: 1, content: "# Reference" })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const index = IdiomIndexDirectory.make({ repoRoot: repo.root, directory: folder })
+   *   const drift = yield* diffIdiomIndexDirectory([page])(index)
+   *   return drift[0]?.change
+   * })
+   * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: "# Older" }, task))
+   * result // => "Changed"
+   * ```
+   */
   (
     files: ReadonlyArray<IdiomIndexFile>
   ): (
     self: IdiomIndexDirectory
   ) => Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path>
+  /**
+   * Data-first. Reporting a missing generated page.
+   *
+   * **Example** (Reporting a missing generated page)
+   *
+   * ```ts
+   * import { diffIdiomIndexDirectory } from "./IdiomIndex.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { IdiomIndexDirectory, IdiomIndexFile } from "./IdiomIndex.schema.ts"
+   *
+   * const folder = "index"
+   * const page = IdiomIndexFile.make({ file: "README.md", entries: 1, content: "# Reference" })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const index = IdiomIndexDirectory.make({ repoRoot: repo.root, directory: folder })
+   *   const drift = yield* diffIdiomIndexDirectory(index, [page])
+   *   return drift[0]?.change
+   * })
+   * const result = await Effect.runPromise(inTree({}, task))
+   * result // => "Missing"
+   * ```
+   */
   (
     self: IdiomIndexDirectory,
     files: ReadonlyArray<IdiomIndexFile>
@@ -113,17 +167,70 @@ export const diffIdiomIndexDirectory: {
  * Only missing and changed files are written; the folder is made first when it does not exist. Files other than
  * `.md` are left alone.
  *
- * @param self - The index folder.
- * @param files - The files to write.
- * @returns The drift that was repaired.
- * @category use-cases
+ * `self` — The index folder.
+ *
+ * `files` — The files to write.
+ *
+ * Returns the drift that was repaired.
+ *
+ *
+ * @category programs
  */
 export const writeIdiomIndexDirectory: {
+  /**
+   * Data-last. Leaving an up-to-date index alone.
+   *
+   * **Example** (Leaving an up-to-date index alone)
+   *
+   * ```ts
+   * import { writeIdiomIndexDirectory } from "./IdiomIndex.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { IdiomIndexDirectory, IdiomIndexFile } from "./IdiomIndex.schema.ts"
+   *
+   * const folder = "index"
+   * const page = IdiomIndexFile.make({ file: "README.md", entries: 1, content: "# Reference" })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const index = IdiomIndexDirectory.make({ repoRoot: repo.root, directory: folder })
+   *   return yield* writeIdiomIndexDirectory([page])(index)
+   * })
+   * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: page.content }, task))
+   * result // => []
+   * ```
+   */
   (
     files: ReadonlyArray<IdiomIndexFile>
   ): (
     self: IdiomIndexDirectory
   ) => Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path>
+  /**
+   * Data-first. Writing a missing index page.
+   *
+   * **Example** (Writing a missing index page)
+   *
+   * ```ts
+   * import { writeIdiomIndexDirectory } from "./IdiomIndex.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { IdiomIndexDirectory, IdiomIndexFile } from "./IdiomIndex.schema.ts"
+   *
+   * const folder = "index"
+   * const page = IdiomIndexFile.make({ file: "README.md", entries: 1, content: "# Reference" })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const index = IdiomIndexDirectory.make({ repoRoot: repo.root, directory: folder })
+   *   yield* writeIdiomIndexDirectory(index, [page])
+   *   return yield* repo.text(repo.join(repo.root, folder, page.file))
+   * })
+   * const result = await Effect.runPromise(inTree({}, task))
+   * result // => "# Reference"
+   * ```
+   */
   (
     self: IdiomIndexDirectory,
     files: ReadonlyArray<IdiomIndexFile>
@@ -170,17 +277,68 @@ export const writeIdiomIndexDirectory: {
  * A missing file, unreadable JSON and a schema mismatch all fail with the same message, followed by the cause, so
  * each caller names what it was reading.
  *
- * @param self - The installed package's folder, absolute.
- * @param schema - The manifest fields to decode.
- * @param message - The failure's sentence.
- * @returns The decoded manifest fields.
- * @category use-cases
+ * `self` — The installed package's folder, absolute.
+ *
+ * `schema` — The manifest fields to decode.
+ *
+ * `message` — The failure's sentence.
+ *
+ * Returns the decoded manifest fields.
+ *
+ *
+ * @category programs
  */
 export const readPackageManifest: {
+  /**
+   * Data-last. Refusing a manifest without its name.
+   *
+   * **Example** (Refusing a manifest without its name)
+   *
+   * ```ts
+   * import { readPackageManifest } from "./IdiomIndex.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import * as S from "effect/Schema"
+   *
+   * const manifest = S.Struct({ name: S.String })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const failure = yield* Effect.flip(readPackageManifest(manifest, "Expected a package name")(repo.root))
+   *   return failure._tag
+   * })
+   * const result = await Effect.runPromise(inTree({"package.json": '{"workspaces":[]}'}, task))
+   * result // => "RepoError"
+   * ```
+   */
   <Ty>(
     schema: S.Decoder<Ty>,
     message: string
   ): (self: string) => Effect.Effect<Ty, RepoError, FileSystem.FileSystem | Path.Path>
+  /**
+   * Data-first. Reading the name from a workspace manifest.
+   *
+   * **Example** (Reading the name from a workspace manifest)
+   *
+   * ```ts
+   * import { readPackageManifest } from "./IdiomIndex.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import * as S from "effect/Schema"
+   *
+   * const manifest = S.Struct({ name: S.String })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const pkg = yield* readPackageManifest(repo.root, manifest, "Expected a package name")
+   *   return pkg.name
+   * })
+   * const result = await Effect.runPromise(inTree({"package.json": '{"name":"warehouse","workspaces":[]}'}, task))
+   * result // => "warehouse"
+   * ```
+   */
   <Ty>(
     self: string,
     schema: S.Decoder<Ty>,

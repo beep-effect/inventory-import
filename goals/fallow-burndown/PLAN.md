@@ -10,12 +10,12 @@ description: Measure the starting point, agree limits and scope, and reduce conf
 | --- | --- | --- |
 | 1 | Measure dead code, duplicate groups, cyclomatic and cognitive complexity, and estimated CRAP on a named main commit | done [baseline](history/2026-12-04-baseline.md) |
 | 2 | Settle the per-function limits, cleanup scope, coverage evidence and PR enforcement with Benjamin | done |
-| 3 | Reconcile scan exclusions and coverage inputs, then rank findings by risk and owning package | doing |
+| 3 | Reconcile scan exclusions and coverage inputs, then rank findings by risk and owning package | doing [workspace inventory](history/2026-12-05-workspace-inventory.md) |
 | 4 | Trace inherited dead-code findings and remove confirmed unused code in the agreed scope | doing |
 | 5 | Trace clone groups, verify shared behavior and consolidate the confirmed duplicates | doing |
-| 6 | Reduce functions above the agreed limits, starting with the highest risk, and exercise the affected paths | doing |
+| 6 | Reduce functions above the agreed limits, starting with the highest risk, and exercise the affected paths | doing [CSV byte decoding](history/2026-12-05-csv-encoding.md) |
 | 7 | Measure high-CRAP candidates with test coverage, add missing behavior tests, and compare scores | doing [XLSX writer](history/2026-12-05-xlsx-escaping.md) |
-| 8 | Verify the agreed PR policy on a passing change and a violating change if enforcement changes | doing [hosted attribution](history/2026-12-05-hosted-attribution.md) |
+| 8 | Verify the agreed PR policy on a passing change and a violating change if enforcement changes | done [gate verification](history/2026-12-05-workspace-inventory.md#pr-gate-verification) |
 | 9 | Reconcile the five findings on main, record residuals, merge the closing packet and run the completion check | todo |
 
 Benjamin set the per-function maxima at 7 cyclomatic and 10 cognitive. The scope includes all confirmed findings throughout the workspace. Newly introduced over-limit functions fail the PR audit.

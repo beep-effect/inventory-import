@@ -20,13 +20,21 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
-/** The sum the ceilings may not pass. */
+/**
+ * The sum the ceilings may not pass.
+ *
+ * @category constants
+ */
 export const cap = 0
 
 /**
+ * A package's ceiling, the sum, or the sum above the cap
+ *
+ * **Details**
+ *
  * What `quality ceilings` finds: each package's ceiling, their sum, and the sum above the cap.
  *
- * @category schemas
+ * @category models
  */
 export const CeilingsFinding = S.TaggedUnion({
   Ceiling: {
@@ -43,45 +51,89 @@ export const CeilingsFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("CeilingsFinding", { description: "A package's ceiling, the sum, or the sum above the cap" }))
 
-/**
- * The decoded value of `CeilingsFinding`.
- *
- * @category models
- */
 export type CeilingsFinding = typeof CeilingsFinding.Type
-/** `CeilingsFinding` on the wire. */
 export declare namespace CeilingsFinding {
+  /**
+   * Narrows `CeilingsFinding` to records whose `_tag` is `"Ceiling"`.
+   *
+   * @category models
+   */
   export type Ceiling = Extract<CeilingsFinding, { readonly _tag: "Ceiling" }>
+  /**
+   * The wire representation of the `Ceiling` case of `CeilingsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ceiling {
+    /**
+     * The `Ceiling` case of `CeilingsFinding` in its serialized form, with `where`, `ceiling`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ceiling"
       readonly where: string
       readonly ceiling: number
     }
   }
+  /**
+   * Narrows `CeilingsFinding` to records whose `_tag` is `"Sum"`.
+   *
+   * @category models
+   */
   export type Sum = Extract<CeilingsFinding, { readonly _tag: "Sum" }>
+  /**
+   * The wire representation of the `Sum` case of `CeilingsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Sum {
+    /**
+     * The `Sum` case of `CeilingsFinding` in its serialized form, with `sum`, `cap`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Sum"
       readonly sum: number
       readonly cap: number
     }
   }
+  /**
+   * Narrows `CeilingsFinding` to records whose `_tag` is `"AboveCap"`.
+   *
+   * @category models
+   */
   export type AboveCap = Extract<CeilingsFinding, { readonly _tag: "AboveCap" }>
+  /**
+   * The wire representation of the `AboveCap` case of `CeilingsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace AboveCap {
+    /**
+     * The `AboveCap` case of `CeilingsFinding` in its serialized form, with `sum`, `cap`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "AboveCap"
       readonly sum: number
       readonly cap: number
     }
   }
+  /**
+   * The encoded form accepted by the `CeilingsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Ceiling.Encoded | Sum.Encoded | AboveCap.Encoded
 }
 
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const ceilingsSentence: (finding: CeilingsFinding) => Line = CeilingsFinding.match({
   Ceiling: ({ where, ceiling }) => out(`  ${where}: ${ceiling}`),
@@ -93,7 +145,7 @@ export const ceilingsSentence: (finding: CeilingsFinding) => Line = CeilingsFind
  * Reads every `strict-ceiling.json` under `apps` and `packages` (at most four folders deep) and reports each, their
  * sum, and whether the sum is above the cap.
  *
- * @category rules
+ * @category programs
  */
 export const ceilings = Effect.fn("Ceilings.ceilings")(function* (): Effect.fn.Return<
   ReadonlyArray<CeilingsFinding>,

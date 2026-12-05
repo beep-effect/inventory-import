@@ -11,7 +11,15 @@ import { OlderClosed } from "./OlderClosed.value.ts"
 import { OlderHold } from "./OlderHold.value.ts"
 import { StoredDecision } from "./StoredDecision.value.ts"
 
-/** One row on hold, as an older page kept it. */
+/**
+ * One of the person's rows on hold, as an older page kept it
+ *
+ * **Details**
+ *
+ * One row on hold, as an older page kept it.
+ *
+ * @category models
+ */
 export class OlderHeld extends S.Opaque<OlderHeld, { readonly brand: unique symbol }>()(
   S.Struct({
     mine: StoredDecision,
@@ -21,6 +29,11 @@ export class OlderHeld extends S.Opaque<OlderHeld, { readonly brand: unique symb
   }).pipe($I.annotate("OlderHeld", { description: "One of the person's rows on hold, as an older page kept it" }))
 ) {}
 export declare namespace OlderHeld {
+  /**
+   * The encoded form accepted by the `OlderHeld` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mine: StoredDecision.Encoded
     readonly madeOn: number
