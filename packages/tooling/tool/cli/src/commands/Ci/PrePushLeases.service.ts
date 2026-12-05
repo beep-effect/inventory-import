@@ -433,10 +433,12 @@ const make = Effect.fnUntraced(function* (input: {
 
   const open: PrePushLeasesShape["open"] = Effect.gen(function* () {
     const located = yield* locate
-    // Refused before anything is made, so a refused open leaves no folder behind.
+    // Refused before anything is made, so a refused open leaves no folder behind. `path` names the setting that
+    // decides where these folders are: `RepoError.make` rewrites a folder outside the repository and the home
+    // relative to the repository, and the person types it absolute.
     if (O.exists(located.tmpFileSystem, isMemoryFileSystem))
       return yield* RepoError.make({
-        path: located.tmpRoot,
+        path: "XDG_CACHE_HOME",
         message: `${located.tmpRoot} is on a ${O.getOrElse(located.tmpFileSystem, () => "tmpfs")}, where the steps' temporary files are held in memory. Set XDG_CACHE_HOME to a folder on disk.`
       })
     const where = yield* settled(located.home)
@@ -445,7 +447,7 @@ const make = Effect.fnUntraced(function* (input: {
     const rootItself = yield* isFolder(located.tmpRoot)
     if (!rootItself)
       return yield* RepoError.make({
-        path: located.tmpRoot,
+        path: "XDG_CACHE_HOME",
         message: `${located.tmpRoot} is not a folder itself (a link, perhaps), and the hook's clean-up never follows one. Make it a real folder, then push again.`
       })
     const tmpRoot = yield* fs.realPath(located.tmpRoot).pipe(Effect.mapError(failed(located.tmpRoot)))
@@ -459,7 +461,7 @@ const make = Effect.fnUntraced(function* (input: {
         Effect.catchReason("PlatformError", "AlreadyExists", () =>
           Effect.fail(
             RepoError.make({
-              path: tmp,
+              path: "XDG_CACHE_HOME",
               message: `${tmp} is already there, and the hook never takes over a folder it did not make. Run bun run beep ci leftovers to see whose it is, then push again.`
             })
           )
