@@ -14,11 +14,11 @@ jobs:
     env:
       TURBO_CACHE_DIR: /tmp/step7-shared-cache
       CHROME_PATH: /usr/bin/google-chrome
-      BEEP_CHECK_LABEL: hosted-step7-e2a7b6666
+      BEEP_CHECK_LABEL: hosted-step7-6a3eb19c1
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e2a7b6666d21ecd1f4fb9e1b7568d9a39abb3efa
+          ref: 6a3eb19c18ce6814a7cc71aaf67861af5c024ad3
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -34,7 +34,7 @@ jobs:
           distribution: temurin
           java-version: "17"
       - name: Pin the current main for both the seed and the hook
-        run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main && git branch --force main 451752d845ca9360eee269f02b78f441b200b439
+        run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main && git branch --force main 8f07761fd42adc5226957db0d403599ce151c9d2
       - name: Prepare the exact prospective tree for the cache seed
         run: git worktree add --detach "$RUNNER_TEMP/step7-seed" "$(git -c user.name=CI -c user.email=ci@localhost commit-tree "$(git merge-tree --write-tree main HEAD)" -p main -p HEAD -m 'Prospective PR merge')"
       - run: mkdir -p "$RUNNER_TEMP/step7-evidence" "$TURBO_CACHE_DIR"
@@ -53,16 +53,16 @@ jobs:
         working-directory: ${{ runner.temp }}/step7-seed
         run: jq -s '[.[] | .tasks[] | {taskId, hash}]' .turbo/runs/*.json > "$RUNNER_TEMP/step7-evidence/seed-tasks.json"
       - name: Record cache file names, sizes and modification times
-        run: find "$TURBO_CACHE_DIR" -type f -printf '%P %s %T@\n' | LC_ALL=C sort > "$RUNNER_TEMP/step7-evidence/before.txt"
+        run: find "$TURBO_CACHE_DIR" -type f -printf '%P %s %T@\n' | LC_ALL=C sort > "$RUNNER_TEMP/step7-evidence/before.txt" && (cd "$TURBO_CACHE_DIR" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) > "$RUNNER_TEMP/step7-evidence/before-sha256.txt"
       - run: test -s "$RUNNER_TEMP/step7-evidence/before.txt"
       - name: Run the complete preflight against the pinned main
         run: bun run beep ci preflight HEAD --remote "$GITHUB_WORKSPACE" | tee "$RUNNER_TEMP/step7-preflight.log"
       - name: Measure the cache after the hook
         if: always()
-        run: find "$TURBO_CACHE_DIR" -type f -printf '%P %s %T@\n' | LC_ALL=C sort > "$RUNNER_TEMP/step7-evidence/after.txt"
+        run: find "$TURBO_CACHE_DIR" -type f -printf '%P %s %T@\n' | LC_ALL=C sort > "$RUNNER_TEMP/step7-evidence/after.txt" && (cd "$TURBO_CACHE_DIR" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) > "$RUNNER_TEMP/step7-evidence/after-sha256.txt"
       - name: Check that all cache file metadata survived unchanged
         if: always()
-        run: cmp "$RUNNER_TEMP/step7-evidence/before.txt" "$RUNNER_TEMP/step7-evidence/after.txt"
+        run: cmp "$RUNNER_TEMP/step7-evidence/before.txt" "$RUNNER_TEMP/step7-evidence/after.txt" && cmp "$RUNNER_TEMP/step7-evidence/before-sha256.txt" "$RUNNER_TEMP/step7-evidence/after-sha256.txt"
       - name: Save replay counts and final outcome
         if: always()
         run: grep -E '^(REPLAYED |PREFLIGHT |PASS preflight |RECORD push )' "$RUNNER_TEMP/step7-preflight.log" | tee "$RUNNER_TEMP/step7-evidence/replay.txt"
