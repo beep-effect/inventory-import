@@ -3,9 +3,11 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
 
-import { setupOptions, type SetupOptions } from "../../src/commands/Infra/InfraSetup.schema.ts"
+import type { SetupOptions } from "../../src/commands/Infra/InfraSetup.schema.ts"
+import { setupOptions } from "../../src/commands/Infra/InfraSetup.schema.ts"
 
 /** Configure the test-stage profiles without selecting either cloud account. */
 export const options = (over: Partial<SetupOptions> = {}): SetupOptions =>
