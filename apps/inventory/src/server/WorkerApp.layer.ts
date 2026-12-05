@@ -60,7 +60,10 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
 
   const trial = O.map(O.fromUndefinedOr(env.AUTH_DATABASE), (hyperdrive) =>
     Effect.map(
-      Effect.all({ module: Effect.promise(() => import("./AuthTrial.layer.ts")), http: HttpClient.HttpClient }),
+      Effect.all(
+        { module: Effect.promise(() => import("./AuthTrial.layer.ts")), http: HttpClient.HttpClient },
+        { concurrency: 1 }
+      ),
       ({ module, http }) => module.trialSite({ bindings: env, hyperdrive, http })
     )
   )
