@@ -3,7 +3,7 @@
  * `ChunkNotLoaded` instead of dying. The one thing a reader must not break: a chunk that does not load after a deploy is
  * the page being older than the server (its chunks were replaced), not a bug, and it is said in its own words with a
  * Reload button (`newerVersion` in `SayError.rules.ts`); the page never reloads by itself, so nothing unsaved is lost
- * without the person pressing (Benjamin, 2026-11-29).
+ * without the person choosing to reload.
  *
  * @packageDocumentation
  */
@@ -48,7 +48,17 @@ export type ChunkLoad<A> = Parameters<typeof Effect.tryPromise<A>>[0]
 /**
  * Loads a chunk of the page's code: the module, or `ChunkNotLoaded` when the browser could not fetch or run it.
  *
- * @example loadChunk(() => import("./csv.ts")) // Effect<typeof import("./csv.ts"), ChunkNotLoaded>
+ * **Example** (Identifying a missing chunk so the page can offer Reload)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { loadChunk } from "@inventory/client/Chunk.browser"
+ *
+ * const stale = loadChunk(() => Promise.reject(new TypeError("Module unavailable")))
+ * const failure = await Effect.runPromise(Effect.flip(stale))
+ * failure._tag
+ * // => "ChunkNotLoaded"
+ * ```
  */
 export const loadChunk = <A>(load: ChunkLoad<A>): Effect.Effect<A, ChunkNotLoaded> =>
   Effect.tryPromise({ try: load, catch: (cause) => ChunkNotLoaded.make({ cause }) })
@@ -58,7 +68,9 @@ export const loadChunk = <A>(load: ChunkLoad<A>): Effect.Effect<A, ChunkNotLoade
  * dropped: nothing is lost, the place that uses it says so when it asks (`LazyScreen`, `loadChunk`), and no rejection
  * goes unhandled.
  *
- * @example prefetchChunk(loadReview)
+ * **When to use**
+ *
+ * When a person points at a link to Review, start fetching its code. Opening Review can then use the cached module.
  */
 export const prefetchChunk = <A>(load: ChunkLoad<A>): void => {
   pageRuntime().runFork(

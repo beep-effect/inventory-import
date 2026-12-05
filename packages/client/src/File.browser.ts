@@ -2,7 +2,7 @@
  * A file the person chose, read as an Effect that fails with `FileMoved` instead of dying. The one thing a reader must
  * not break: the browser holds a chosen file by reference, so moving, renaming, deleting or editing it on disk after it
  * was chosen makes every later read reject. That is the file, not a bug, and it is said in its own words ("The file was
- * moved or changed, choose it again", Benjamin, 2026-11-29).
+ * moved or changed, choose it again").
  *
  * @packageDocumentation
  */
@@ -40,7 +40,16 @@ export declare namespace FileMoved {
 /**
  * The bytes of a chosen file, or `FileMoved` when the browser can no longer read it.
  *
- * @example fileBytes(file) // Effect<ArrayBuffer, FileMoved>
+ * **Example** (Reading a chosen file as UTF-8 bytes)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { fileBytes } from "@inventory/client/File.browser"
+ *
+ * const bytes = await Effect.runPromise(fileBytes(new Blob(["é"])))
+ * Array.from(new Uint8Array(bytes))
+ * // => [195, 169]
+ * ```
  */
 export const fileBytes = (file: Blob): Effect.Effect<ArrayBuffer, FileMoved> =>
   Effect.tryPromise({ try: () => file.arrayBuffer(), catch: (cause) => FileMoved.make({ cause }) })

@@ -7,7 +7,7 @@
   "packages/client/src/Optimistic.rules.ts": 6,
   "packages/client/src/Receipt.schema.ts": 2,
   "packages/client/src/RequestIssue.catalog.ts": 2,
-  "packages/client/src/SayError.rules.ts": 6,
+  "packages/client/src/SayError.rules.ts": 2,
   "packages/client/src/SayError.runtime.ts": 2,
   "packages/client/src/Toast.browser.ts": 4
 }

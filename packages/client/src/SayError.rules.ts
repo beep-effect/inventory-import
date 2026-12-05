@@ -82,7 +82,17 @@ export const renderForReader =
  * The line a failure's reference is shown on, under its sentence: the word and the whole id, as the Activity page
  * prints it. None for a failure that has no reference.
  *
- * @example referenceLine(sayError(serverError, { fields: {} })) // O.some("Reference 7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
+ * **Example** (Showing a reference the person can quote)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { referenceLine } from "@inventory/client/SayError.rules"
+ * import { TraceId } from "@inventory/kernel/Ids"
+ *
+ * const id = TraceId.make("7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
+ * O.getOrNull(referenceLine({ title: "Request failed", sentence: "Quote this reference.", problems: [], reference: O.some(id) }))
+ * // => "Reference 7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c"
+ * ```
  *
  * @category formatting
  */
@@ -357,10 +367,37 @@ const reportOnce = (error: unknown): O.Option<TraceId> => {
  * answer that could not be read. `fields` gives the screen's own names for a form's fields. The failure goes to the
  * app's log once (`installFailureReporting`), and a failure on our side comes back with its reference.
  *
- * @example sayError(networkFailure).sentence // "The server could not be reached. Check the connection and try again."
+ * @category formatting
  */
 export const sayError: {
+  /**
+   * Data-last: choose field labels before receiving the failure.
+   *
+   * **Example** (Explaining a refused write)
+   *
+   * ```ts
+   * import { sayError } from "@inventory/client/SayError.rules"
+   * import { StorageUnavailable } from "@inventory/kernel/Storage"
+   *
+   * const explain = sayError({ fields: {} })
+   * explain(StorageUnavailable.make({ during: "Write" })).sentence
+   * // => "Nothing was saved. Try again in a moment."
+   * ```
+   */
   (options: FailureOptions): (error: unknown) => Said
+  /**
+   * Data-first: explain the failure with the supplied field labels.
+   *
+   * **Example** (Explaining a failed read)
+   *
+   * ```ts
+   * import { sayError } from "@inventory/client/SayError.rules"
+   * import { StorageUnavailable } from "@inventory/kernel/Storage"
+   *
+   * sayError(StorageUnavailable.make({ during: "Read" }), { fields: {} }).sentence
+   * // => "Nothing could be loaded just now. Try again in a moment."
+   * ```
+   */
   (error: unknown, options: FailureOptions): Said
 } = dual(2, (error: unknown, options: FailureOptions): Said => {
   const reference = reportOnce(error)
@@ -571,10 +608,41 @@ const unexpectedFor = <E>(cause: Cause.Cause<E>): O.Option<Unexpected> =>
 /**
  * Says a cause: `sayError`'s words for what it holds, and nothing for an interrupt.
  *
- * @example sayCause(exit.cause, { fields: {} }) // O.none() when the person cancelled
+ * @category formatting
  */
 export const sayCause: {
+  /**
+   * Data-last: choose the labels before handling a cause.
+   *
+   * **Example** (Suppressing the message for a cancelled request)
+   *
+   * ```ts
+   * import * as Cause from "effect/Cause"
+   * import * as O from "effect/Option"
+   * import { sayCause } from "@inventory/client/SayError.rules"
+   *
+   * const explain = sayCause({ fields: {} })
+   * O.isNone(explain(Cause.interrupt()))
+   * // => true
+   * ```
+   */
   (options: FailureOptions): <E>(cause: Cause.Cause<E>) => O.Option<Said>
+  /**
+   * Data-first: explain this cause with the supplied field labels.
+   *
+   * **Example** (Preserving the reason for a failed write)
+   *
+   * ```ts
+   * import * as Cause from "effect/Cause"
+   * import * as O from "effect/Option"
+   * import { sayCause } from "@inventory/client/SayError.rules"
+   * import { StorageUnavailable } from "@inventory/kernel/Storage"
+   *
+   * const cause = Cause.fail(StorageUnavailable.make({ during: "Write" }))
+   * O.getOrThrow(sayCause(cause, { fields: {} })).sentence
+   * // => "Nothing was saved. Try again in a moment."
+   * ```
+   */
   <E>(cause: Cause.Cause<E>, options: FailureOptions): O.Option<Said>
 } = dual(2, <E>(cause: Cause.Cause<E>, options: FailureOptions): O.Option<Said> =>
   O.map(failureOf(cause), sayError(options))

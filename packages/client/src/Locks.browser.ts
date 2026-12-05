@@ -65,8 +65,8 @@ const canQueue = (options: LockOptions): boolean => options.ifAvailable !== true
  * asked and another holds it (then nothing is held). Without `ifAvailable` it waits for the lock as long as another
  * holds it.
  *
- * @example
- * Effect.scoped(Effect.andThen(holdLock({ locks, name: "inventory-tab:6f1c…", options: { ifAvailable: true } }), work))
+ * Use an available-only lock for work that one tab should perform. Start that work only when the returned
+ * boolean is true, and keep it in the same scope so the tab holds the lock until the work finishes.
  */
 export const holdLock = Effect.fn("Locks.holdLock")(function* (
   asked: LockAsked
@@ -97,8 +97,8 @@ export const holdLock = Effect.fn("Locks.holdLock")(function* (
 /**
  * Waits for the lock `name`, then lets it go at once: what was holding it is over by then.
  *
- * @example
- * waitForLock({ locks, name: "inventory-taking:6f1c…", options: { mode: "exclusive" } })
+ * A tab waiting for another tab to finish taking an import asks for its exclusive lock. When the wait completes,
+ * the first tab has released it and the waiting tab can reread the import.
  */
 export const waitForLock = (asked: LockAsked): Effect.Effect<void, LockRefused> =>
   holdLock(asked).pipe(Effect.scoped, Effect.asVoid)
