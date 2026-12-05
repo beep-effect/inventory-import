@@ -97,7 +97,29 @@
       "action": {
         "_tag": "Call"
       },
-      "fields": ["route.id", "body.commandId", "body.seen", "body.shown", "body.revision", "body.madeOn"],
+      "fields": [
+        "route.id",
+        "body.commandId",
+        "body.seen",
+        "body.shown",
+        "body.revision",
+        "body.madeOn",
+        "body.set",
+        "body.clear"
+      ],
+      "emptyFields": ["body.set", "body.clear"],
+      "idFields": []
+    },
+    {
+      "address": {
+        "_tag": "Http",
+        "method": "POST",
+        "route": "/api/v1/imports/:id/take-back"
+      },
+      "action": {
+        "_tag": "Call"
+      },
+      "fields": ["route.id", "body.seen", "body.commandId"],
       "idFields": []
     }
   ],

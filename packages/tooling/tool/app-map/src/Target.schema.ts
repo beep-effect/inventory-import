@@ -187,11 +187,29 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
         idFields: S.Array(field).pipe(S.annotateKey({ description: "Argument paths that reference existing records" })),
         // Explicit leaf paths prevent unknown filters, links and selectors in REST and custom inputs.
         fields: S.Array(field).pipe(S.annotateKey({ description: "Permitted scalar argument paths" })),
+        // A client that always sends an empty list or map beside its call: listing the path alone would also pass a
+        // list of strings there, since a scalar item takes its array's path.
+        emptyFields: field.pipe(
+          S.Array,
+          S.optionalKey,
+          S.annotateKey({ description: "Listed argument paths whose value must be an empty array or an empty object" })
+        ),
         httpRecordReply: HttpRecordReply.pipe(
           S.annotateKey({ description: "Explicit confirmation mapping for a single REST business write" }),
           S.optionalKey
         )
-      })
+      }).pipe(
+        S.check(
+          S.makeFilter(
+            (rule: { readonly fields: ReadonlyArray<string>; readonly emptyFields?: ReadonlyArray<string> }) =>
+              A.every(rule.emptyFields ?? [], (path) => A.contains(rule.fields, path)),
+            {
+              title: "Empty fields listed",
+              description: "Each of a rule's empty-only paths must also be one of its fields."
+            }
+          )
+        )
+      )
     ).pipe(S.annotateKey({ description: "Explicitly authorized operations" })),
     httpCleanup: HttpCleanup.pipe(
       S.Array,
@@ -403,6 +421,7 @@ export declare namespace Target {
         | { readonly _tag: "Call" }
       readonly idFields: ReadonlyArray<string>
       readonly fields: ReadonlyArray<string>
+      readonly emptyFields?: ReadonlyArray<string>
       readonly httpRecordReply?: { readonly status: number; readonly id: string; readonly version?: string }
     }>
     readonly httpCleanup?: ReadonlyArray<{

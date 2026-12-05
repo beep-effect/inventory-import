@@ -90,6 +90,32 @@ const allowedShape = ({
   )
 }
 
+// The value itself at a dotted path, an array kept whole at the end; arrays on the way are entered item by item.
+const exactlyAt = ({
+  value,
+  path
+}: {
+  readonly value: unknown
+  readonly path: ReadonlyArray<string>
+}): ReadonlyArray<unknown> => {
+  const [key, ...rest] = path
+  if (key === undefined) return [value]
+  if (A.isArray(value)) return A.flatMap(value, (item) => exactlyAt({ value: item, path }))
+  return P.isObject(value) && R.has(value, key) ? exactlyAt({ value: value[key], path: rest }) : []
+}
+
+const isEmptyValue = (value: unknown): boolean =>
+  A.isArray(value) ? !A.isArrayNonEmpty(value) : P.isObject(value) && R.isEmptyRecord(value)
+
+const firstFilled = ({
+  args,
+  paths
+}: {
+  readonly args: Readonly<Record<string, unknown>>
+  readonly paths: ReadonlyArray<string>
+}): O.Option<string> =>
+  A.findFirst(paths, (path) => !A.every(exactlyAt({ value: args, path: Str.split(path, ".") }), isEmptyValue))
+
 interface RuleInput {
   readonly target: Target
   readonly records: RecordList
@@ -162,6 +188,8 @@ const authorizeOwner = ({
  * @category getters
  */
 export const judgeRule = (input: RuleInput): Decision => {
+  const filled = firstFilled({ args: input.args, paths: input.rule.emptyFields ?? [] })
+  if (O.isSome(filled)) return refuse("A value at " + filled.value + ", which must be empty")
   if (!allowedShape({ value: input.args, path: "", fields: input.rule.fields }))
     return refuse("Unlisted argument or selector")
   if (!referencesOwned(input)) return refuse("Foreign reference")

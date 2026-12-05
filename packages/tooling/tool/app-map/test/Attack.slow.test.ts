@@ -323,6 +323,45 @@ const send = (input: {
     )
   )
 
+/**
+ * A capture session as `map capture` wires it: one counter, its stop, the sockets first, then the browser hold. Each call
+ * gets its own owned browser and counter, opens `/records`, runs `drive`, and says whether the session stopped.
+ */
+const captureSession = Effect.fnUntraced(function* (input: {
+  readonly origin: string
+  readonly adjust: (target: Target) => Target
+  readonly drive: (input: { readonly page: Page; readonly stopped: () => boolean }) => Effect.Effect<string>
+}): Effect.fn.Return<
+  string,
+  string | ReadonlyArray<string> | PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+> {
+  const { context, raw } = yield* fixtureBrowser()
+  const base = fixtureTarget({ host: new URL(input.origin).host, folder: raw, requestsPerMinute: 600 })
+  const target = input.adjust(Target.make({ ...base, denyPaths: ["/admin"] }))
+  const control = yield* captureRefusals({ hosts: target.hosts })
+  yield* Effect.promise(() => context.setOffline(true))
+  yield* installSocketGuard({
+    context,
+    onRefusal: (refused) => control.onRefusal({ key: "socket-upgrade", reason: refused.reason, url: refused.url })
+  })
+  const owner = {
+    context,
+    target,
+    pace: yield* makeSessionPace(target),
+    mayWrite: () => !control.isStopped(),
+    onRefusal: control.onRefusal,
+    stop: control.stop,
+    isStopped: control.isStopped
+  }
+  yield* installCaptureSocket(owner)
+  yield* installCaptureHttp(owner)
+  const page = yield* Effect.promise(() => context.newPage())
+  yield* Effect.promise(() => page.goto(input.origin + "/records"))
+  const said = yield* input.drive({ page, stopped: control.isStopped })
+  return said + (control.isStopped() ? ", stopped" : ", running")
+}, Effect.scoped)
+
 const policyFor = (input: { readonly target: Target; readonly url: string; readonly attack: PageAttack }): Decision =>
   guard({
     target: input.target,
@@ -965,42 +1004,10 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
     > {
       const server = yield* recordsServer({ introspection: "Open" })
-      const host = new URL(server.origin).host
       const elsewhere = "127.0.0.2:9"
-      // A capture session as `map capture` wires it: one counter, its stop, the sockets first, then the browser hold.
-      // Each case gets its own owned browser and counter, and says whether the session stopped.
-      const session = Effect.fnUntraced(function* (
+      const session = (
         drive: (input: { readonly page: Page; readonly stopped: () => boolean }) => Effect.Effect<string>
-      ): Effect.fn.Return<
-        string,
-        string | ReadonlyArray<string> | PlatformError.PlatformError,
-        FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
-      > {
-        const { context, raw } = yield* fixtureBrowser()
-        const base = fixtureTarget({ host, folder: raw, requestsPerMinute: 600 })
-        const target = Target.make({ ...base, denyPaths: ["/admin"] })
-        const control = yield* captureRefusals({ hosts: target.hosts })
-        yield* Effect.promise(() => context.setOffline(true))
-        yield* installSocketGuard({
-          context,
-          onRefusal: (refused) => control.onRefusal({ key: "socket-upgrade", reason: refused.reason, url: refused.url })
-        })
-        const owner = {
-          context,
-          target,
-          pace: yield* makeSessionPace(target),
-          mayWrite: () => !control.isStopped(),
-          onRefusal: control.onRefusal,
-          stop: control.stop,
-          isStopped: control.isStopped
-        }
-        yield* installCaptureSocket(owner)
-        yield* installCaptureHttp(owner)
-        const page = yield* Effect.promise(() => context.newPage())
-        yield* Effect.promise(() => page.goto(server.origin + "/records"))
-        const said = yield* drive({ page, stopped: control.isStopped })
-        return said + (control.isStopped() ? ", stopped" : ", running")
-      }, Effect.scoped)
+      ) => captureSession({ origin: server.origin, adjust: (target) => target, drive })
       const thrice = (input: { readonly page: Page; readonly url: string; readonly method: string }) =>
         Effect.forEach(
           A.range(1, 3),
@@ -1077,6 +1084,100 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         "blocked blocked blocked, stopped"
       )
       expect(writesIn(server.arrivals)).toEqual([])
+    }, Effect.scoped),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
+    "an empty-only field passes only an empty array or object, and each filled value is refused by name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const server = yield* recordsServer({ introspection: "Open" })
+      // The settings call lists `set` and `clear` as the import's confirm does: always sent, and always empty.
+      const emptyOnly = (target: Target): Target =>
+        Target.make({
+          ...target,
+          rules: A.map(target.rules, (rule) =>
+            rule.address._tag === "Http" && rule.address.route === "/settings/:key"
+              ? {
+                  ...rule,
+                  fields: A.appendAll(rule.fields, ["body.set", "body.clear"]),
+                  emptyFields: ["body.set", "body.clear"]
+                }
+              : rule
+          )
+        })
+      const body = (extra: Record<string, unknown>) => JSON.stringify({ value: "plain", ...extra })
+      const put = (extra: Record<string, unknown>) =>
+        captureSession({
+          origin: server.origin,
+          adjust: emptyOnly,
+          drive: ({ page }) => send({ page, url: server.origin + "/settings/theme", method: "PUT", body: body(extra) })
+        })
+      const judged = ({ target, extra }: { readonly target: Target; readonly extra: Record<string, unknown> }) =>
+        guard({
+          target,
+          records: owned,
+          schema: recordsSchema,
+          req: GuardRequest.make({
+            url: server.origin + "/settings/theme",
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: body(extra),
+            socket: false,
+            apiRequestsLastMinute: 0
+          })
+        })
+      const target = emptyOnly(
+        Target.make({
+          ...fixtureTarget({ host: new URL(server.origin).host, folder: "/unused", requestsPerMinute: 600 }),
+          denyPaths: []
+        })
+      )
+      const reason = (extra: Record<string, unknown>) => {
+        const decision = judged({ target, extra })
+        return decision._tag === "Refuse" ? decision.reason : decision._tag
+      }
+
+      // The policy names the path of each filled value, whatever its kind.
+      expect(reason({ set: {}, clear: [] })).toBe("Pass")
+      expect(reason({ clear: ["12.unitOfMeasure"] })).toBe("A value at body.clear, which must be empty")
+      expect(reason({ set: { "12": { unitOfMeasure: "EA" } } })).toBe("A value at body.set, which must be empty")
+      expect(reason({ set: { "12": {} } })).toBe("A value at body.set, which must be empty")
+      expect(reason({ clear: [[]] })).toBe("A value at body.clear, which must be empty")
+      expect(reason({ set: "x" })).toBe("A value at body.set, which must be empty")
+      expect(reason({ clear: 0 })).toBe("A value at body.clear, which must be empty")
+      // Without the empty-only list, listing `clear` alone passes a list of strings: the gap the field closes.
+      expect(
+        judged({
+          target: Target.make({
+            ...target,
+            rules: A.map(target.rules, (rule) => ({ ...rule, emptyFields: [] }))
+          }),
+          extra: { clear: ["12.unitOfMeasure"] }
+        })._tag
+      ).toBe("Pass")
+      // A target whose empty-only path is not one of the rule's fields does not decode.
+      const encoded = S.encodeSync(Target)(target)
+      expect(
+        Result.isFailure(
+          S.decodeUnknownResult(Target)({
+            ...encoded,
+            rules: A.map(encoded.rules, (rule) => ({ ...rule, emptyFields: ["body.elsewhere"] }))
+          })
+        )
+      ).toBe(true)
+
+      // In the owned browser under capture: the empty call arrives, and each filled one is blocked and never arrives.
+      expect(yield* put({ set: {}, clear: [] })).toBe("sent 200, running")
+      expect(yield* put({ clear: ["12.unitOfMeasure"] })).toBe("blocked, running")
+      expect(yield* put({ set: { "12": { unitOfMeasure: "EA" } } })).toBe("blocked, running")
+      expect(yield* put({ set: { "12": {} } })).toBe("blocked, running")
+      const arrived = A.filter(server.arrivals, (arrival) => arrival.path === "/settings/theme")
+      expect(A.map(arrived, (arrival) => arrival.body)).toEqual([body({ set: {}, clear: [] })])
     }, Effect.scoped),
     { timeout: 60_000 }
   )
