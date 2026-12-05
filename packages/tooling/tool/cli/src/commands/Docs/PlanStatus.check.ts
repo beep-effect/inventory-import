@@ -221,7 +221,10 @@ export function* planTables({ text, first }: { readonly text: string; readonly f
     const start = i + first
     const rows = A.unfold(i + 2, (index) =>
       index < lines.length
-        ? O.map(MarkdownTableRow.decodeOption(lines[index] ?? ""), (cells) => [{ line: index + first, cells }, index + 1])
+        ? O.map(MarkdownTableRow.decodeOption(lines[index] ?? ""), (cells) => [
+            { line: index + first, cells },
+            index + 1
+          ])
         : O.none()
     )
     i += 1 + rows.length

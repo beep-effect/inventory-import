@@ -80,9 +80,7 @@ export const validateDocFindings = Effect.fn("DocLoop.validateFindings")(functio
   const { findings } = yield* DocLensReport.decodeUnknownEffect(input.payload, {
     onExcessProperty: "error",
     errors: "all"
-  }).pipe(
-    Effect.mapError((error) => refusal(`The documentation lens returned an invalid report. ${error.message}`))
-  )
+  }).pipe(Effect.mapError((error) => refusal(`The documentation lens returned an invalid report. ${error.message}`)))
   const targetsById = yield* Effect.reduce(input.targets, HashMap.empty<string, DocReviewTarget>, (byId, target) =>
     HashMap.has(byId, target.id)
       ? refusal(`Duplicate review target "${target.id}".`)
