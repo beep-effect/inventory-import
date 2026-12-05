@@ -271,10 +271,11 @@ const sourceChunksForTargets = ({
   return chunksById
 }
 
-const staleTarget = Effect.fn("Docs.staleReviewTarget")(function* (
-  candidate: FingerprintSource,
-  sources: Readonly<Record<string, SourceReview>>
-): Effect.fn.Return<DocReviewTarget, RepoError> {
+const staleTarget = Effect.fn("Docs.staleReviewTarget")(function* (input: {
+  readonly candidate: FingerprintSource
+  readonly sources: Readonly<Record<string, SourceReview>>
+}): Effect.fn.Return<DocReviewTarget, RepoError> {
+  const { candidate, sources } = input
   const module = R.get(sources, candidate.file)
   if (O.isNone(module) || O.isNone(candidate.block))
     return yield* refused({ path: candidate.file, message: "The stale export has no reviewable source block" })
@@ -304,7 +305,7 @@ const staleTargets = Effect.fn("Docs.staleReviewTargets")(function* (input: {
   const { pkg, sources, candidates } = input
   const docsById = MutableHashMap.empty<string, DocReviewTarget>()
   for (const candidate of candidates) {
-    const target = yield* staleTarget(candidate, sources)
+    const target = yield* staleTarget({ candidate, sources })
     if (!MutableHashMap.has(docsById, target.id)) MutableHashMap.set(docsById, target.id, target)
   }
   if (A.isReadonlyArrayEmpty(candidates)) return docsById
@@ -357,7 +358,11 @@ const addCategoryTargets = Effect.fn("Docs.addCategoryTargets")(function* (input
 
 const readProseLedger = Effect.fn("Docs.readProseLedger")(function* (
   proseFile: string
-): Effect.fn.Return<{ existed: boolean; originalLedger: string; already: ReadonlyArray<string> }, RepoError, Repo> {
+): Effect.fn.Return<
+  { readonly existed: boolean; readonly originalLedger: string; readonly already: ReadonlyArray<string> },
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const prosePath = repo.join(repo.root, proseFile)
   const existed = yield* repo.exists(prosePath)
@@ -370,13 +375,19 @@ const readProseLedger = Effect.fn("Docs.readProseLedger")(function* (
   return { existed, originalLedger, already }
 })
 
-const proseLedgerEdits = (
-  file: string,
-  existed: boolean,
-  original: string,
-  content: string,
-  hashes: ReadonlyArray<string>
-) =>
+const proseLedgerEdits = ({
+  file,
+  existed,
+  original,
+  content,
+  hashes
+}: {
+  readonly file: string
+  readonly existed: boolean
+  readonly original: string
+  readonly content: string
+  readonly hashes: ReadonlyArray<string>
+}) =>
   content !== original && (existed || A.isReadonlyArrayNonEmpty(hashes))
     ? [{ file, before: existed ? original : null, content }]
     : []
@@ -500,7 +511,10 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
     base,
     reviewed: A.map(stale.candidates, (candidate) => candidate.id),
     ledgerBefore,
-    edits: [...sourceEdits, ...proseLedgerEdits(proseFile, existed, originalLedger, newLedger, hashes)],
+    edits: [
+      ...sourceEdits,
+      ...proseLedgerEdits({ file: proseFile, existed, original: originalLedger, content: newLedger, hashes })
+    ],
     title: `docs: review ${pkg.name}`,
     body: pullRequestBody({
       pkg: pkg.name,
