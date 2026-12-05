@@ -20,6 +20,7 @@
   "supportEntry": [
     "alchemy.run.ts",
     "traits.ts",
+    "packages/foundation/ui-system/ui/test/support/renderButton.ts",
     "packages/infra/src/AgentRecord.stack.ts",
     "packages/infra/src/InventoryPreview.stack.ts"
   ],
