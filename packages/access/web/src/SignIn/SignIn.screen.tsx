@@ -197,7 +197,9 @@ export function SignIn(props: SignInProps) {
                 <signInBoxes.AppForm>
                   <FieldGroup>
                     <signInBoxes.AppField name="email">
-                      {(field) => <field.TextField label="Email" type="email" autoComplete="email" required />}
+                      {(field) => (
+                        <field.TextField label="Email or username" type="text" autoComplete="username" required />
+                      )}
                     </signInBoxes.AppField>
                     <signInBoxes.AppField name="password">
                       {(field) => (

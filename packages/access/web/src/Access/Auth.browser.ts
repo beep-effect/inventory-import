@@ -32,6 +32,9 @@ const protectedRequest = <A>(step: Effect.Effect<A, BetterAuthRefused | BetterAu
 export const auth: BetterAuthClient<ChunkNotLoaded> = {
   preload: betterAuthClient.preload,
   signIn: flow(betterAuthClient.signIn, protectedRequest),
+  signInUsername: flow(betterAuthClient.signInUsername, protectedRequest),
+  currentUsername: asChunk(betterAuthClient.currentUsername),
+  claimUsername: flow(betterAuthClient.claimUsername, asChunk),
   requestCode: flow(betterAuthClient.requestCode, protectedRequest),
   redeemCode: flow(betterAuthClient.redeemCode, protectedRequest),
   signUp: flow(betterAuthClient.signUp, protectedRequest),

@@ -102,6 +102,45 @@ const begin = (fileName: string) => ({ key: `key-${fileName}`, head: head(fileNa
 // Starting workerd through the platform proxy took 8.8 to 10.2 s on a busy machine: past Vitest's 10 s hook default.
 layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Better Auth", (it) => {
   it.effect(
+    "claims a case-insensitive username on the same account and refuses another member the same name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const dana = browser("10.0.0.91")
+      const priya = browser("10.0.0.92")
+      const visitor = browser("10.0.0.93")
+      const path = "/api/auth/username/claim"
+      const post = (body: unknown) => ({ method: "POST", body: O.some(body), extra: {} }) as const
+      const get = { method: "GET", body: O.none(), extra: {} } as const
+      const free = { previous: null }
+      expect((yield* visitor.send(path, post({ ...free, username: "DANA.1" }))).status).toBe(401)
+      yield* dana.signIn("dana@example-works.test")
+      yield* priya.signIn("priya@example-works.test")
+      expect((yield* dana.send(path, post({ ...free, username: "Da" }))).status).toBe(400)
+      expect((yield* dana.send(path, post({ ...free, username: "Dana.1", name: "Other" }))).status).toBe(200)
+      expect((yield* dana.send(path, post({ ...free, username: "dana.1" }))).status).toBe(200)
+      expect((yield* priya.send(path, post({ ...free, username: "DANA.1" }))).status).toBe(409)
+      expect((yield* priya.send(path, post({ ...free, username: "priya.nick" }))).status).toBe(200)
+      expect((yield* dana.send(path, post({ previous: "Dana.1", username: "PRIYA.NICK" }))).status).toBe(409)
+      const signed = yield* visitor.send("/api/auth/sign-in/username", post({ username: "DANA.1", password }))
+      expect(signed.status).toBe(200)
+      expect(signed.json).toMatchObject({
+        user: { id: "usr_dana", name: "Dana Whitfield", email: "dana@example-works.test" }
+      })
+      expect((yield* dana.send(path, post({ previous: "Dana.1", username: "dana.new" }))).status).toBe(200)
+      expect((yield* dana.send("/api/auth/username/current", get)).json).toEqual({ username: "dana.new" })
+      expect((yield* visitor.send("/api/auth/sign-in/username", post({ username: "DANA.1", password }))).status).toBe(
+        401
+      )
+      expect((yield* priya.send(path, post({ previous: "priya.nick", username: "DANA.1" }))).status).toBe(200)
+      const reassigned = yield* visitor.send("/api/auth/sign-in/username", post({ username: "dana.1", password }))
+      expect(reassigned.status).toBe(200)
+      expect(reassigned.json).toMatchObject({ user: { email: "priya@example-works.test" } })
+      const renamed = yield* visitor.send("/api/auth/sign-in/username", post({ username: "DANA.NEW", password }))
+      expect(renamed.json).toMatchObject({ user: { id: "usr_dana", name: "Dana Whitfield" } })
+      expect((yield* dana.signIn("dana@example-works.test")).status).toBe(200)
+    })
+  )
+
+  it.effect(
     "resolves browser, organization and personal language and keeps the raw session private",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const person = browser("10.0.0.81")
