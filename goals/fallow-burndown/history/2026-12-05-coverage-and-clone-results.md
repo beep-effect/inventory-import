@@ -23,6 +23,12 @@ removal first as a viewer, then as an administrator of another organization, and
 owning organization's editor. It checks the refusal types and the single resulting removal activity.
 [App HTTP removal test](https://github.com/beep-effect/inventory-import/blob/742e49ecc/apps/inventory/test/server/Imports.slow.test.ts#L315-L349)
 
+With the removal fixture the fast suite passed 577 tests. Coverage of the production endpoint rose
+from 0% to 37.5%, and measured CRAP fell from 56.0 to 19.0 at the same 7 cyclomatic and 8
+cognitive. Both maps measured 2,607 catalog functions. The count at or above 30 fell from 29 to 28.
+This comparison used the removal fixture independently of the two total-row tests above.
+[Removal fixture coverage](https://github.com/beep-effect/inventory-import/actions/runs/47527480039/artifacts/15936023612).
+
 ## Transition rules
 
 On the same main revision, running both the fast and prove projects passed 584 tests in 75 files.
