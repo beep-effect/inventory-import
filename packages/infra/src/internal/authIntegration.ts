@@ -66,7 +66,7 @@ export const trialResend = Effect.gen(function* () {
   if (O.isNone(sender)) return O.none()
   const mailbox = yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX")
   const key = yield* Config.Redacted("AUTH_INTEGRATION_RESEND_SEND_KEY")
-  return O.some({ AUTH_EMAIL_FROM: Redacted.value(sender.value), AUTH_RESEND_TO: mailbox, AUTH_RESEND_KEY: key })
+  return O.some({ from: Redacted.value(sender.value), mailbox, key })
 })
 
 /**

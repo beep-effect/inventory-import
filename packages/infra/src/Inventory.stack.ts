@@ -357,7 +357,10 @@ export const inventory = Effect.gen(function* () {
         onNone: () => ({}),
         onSome: ({ mail, sender }) => ({ AUTH_EMAIL: mail, AUTH_EMAIL_FROM: sender })
       }),
-      ...O.getOrElse(resend, () => ({})),
+      ...O.match(resend, {
+        onNone: () => ({}),
+        onSome: ({ from, mailbox, key }) => ({ AUTH_EMAIL_FROM: from, AUTH_RESEND_TO: mailbox, AUTH_RESEND_KEY: key })
+      }),
       BETTER_AUTH_SECRET: signInSecret,
       ...modelIds,
       TELEMETRY_TRACE_SAMPLING_RATE: String(headSamplingRate),

@@ -613,8 +613,13 @@ layer(
     }
   })
 )("inbox trial with an existing Resend domain", (it) => {
-  it.effect("binds the credential and one recipient only to the public trial site", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "binds the credential and one recipient only to the public trial site",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<typeof inventoryForStage>,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
       yield* inventoryForStage
       const stack = yield* Alchemy.Stack
       const site = resourceProps(stack, "Website")

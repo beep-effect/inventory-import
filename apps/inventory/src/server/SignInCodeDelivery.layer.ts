@@ -31,8 +31,8 @@ const resendDelivery = ({
   readonly recipient: string
   readonly key: Redacted.Redacted<string>
   readonly http: HttpClient.HttpClient
-}): SignInCodeDeliveryShape => ({
-  deliver: Effect.fn("Resend.deliver")((message: Parameters<SignInCodeDeliveryShape["deliver"]>[0]) => {
+}): SignInCodeDeliveryShape => {
+  const deliver: SignInCodeDeliveryShape["deliver"] = Effect.fn("Resend.deliver")((message) => {
     const refused = () => SignInCodeUndelivered.make({ provider: "Resend" })
     if (Redacted.value(message.to) !== recipient) return Effect.fail(refused())
     const request = HttpClientRequest.post("https://api.resend.com/emails").pipe(
@@ -46,7 +46,8 @@ const resendDelivery = ({
     )
     return HttpClient.filterStatusOk(http).execute(request).pipe(Effect.asVoid, Effect.mapError(refused))
   })
-})
+  return { deliver }
+}
 
 /**
  * Delivers the code to the verified account that requested it. The binding enforces the allowed sender and
@@ -97,17 +98,22 @@ export const trialMail = ({
   readonly recipient?: string | undefined
   readonly http?: HttpClient.HttpClient | undefined
 }) => {
-  if (resendKey !== undefined || recipient !== undefined) {
+  const key = O.fromUndefinedOr(resendKey)
+  const to = O.fromUndefinedOr(recipient)
+  if (O.isSome(key) || O.isSome(to)) {
     const hasText = S.is(S.NonEmptyString)
     const delivery =
-      !accessOnly &&
-      http !== undefined &&
-      binding === undefined &&
-      hasText(resendKey) &&
-      hasText(recipient) &&
-      hasText(from)
-        ? O.some(resendDelivery({ from, recipient, key: Redacted.make(resendKey), http }))
-        : O.none<SignInCodeDeliveryShape>()
+      accessOnly || P.isNotUndefined(binding)
+        ? O.none<SignInCodeDeliveryShape>()
+        : O.map(
+            O.all({
+              from: O.liftPredicate(from, hasText),
+              recipient: O.filter(to, hasText),
+              key: O.map(O.filter(key, hasText), Redacted.make),
+              http: O.fromUndefinedOr(http)
+            }),
+            resendDelivery
+          )
     return { ready: O.isSome(delivery), delivery }
   }
   if (accessOnly) {

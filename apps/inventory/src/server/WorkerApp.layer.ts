@@ -59,11 +59,10 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
   })
 
   const trial = O.map(O.fromUndefinedOr(env.AUTH_DATABASE), (hyperdrive) =>
-    Effect.gen(function* () {
-      const { trialSite } = yield* Effect.promise(() => import("./AuthTrial.layer.ts"))
-      const http = yield* HttpClient.HttpClient
-      return trialSite({ bindings: env, hyperdrive, http })
-    })
+    Effect.map(
+      Effect.all({ module: Effect.promise(() => import("./AuthTrial.layer.ts")), http: HttpClient.HttpClient }),
+      ({ module, http }) => module.trialSite({ bindings: env, hyperdrive, http })
+    )
   )
   const auth = O.match(trial, {
     onNone: () =>
