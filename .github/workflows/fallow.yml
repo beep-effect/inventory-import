@@ -78,6 +78,9 @@ jobs:
           comment: true
           annotations: true
           branded-token: false
+      - name: Enforce complexity limits on introduced test functions
+        if: ${{ !cancelled() && steps.profile.outputs.run != 'false' }}
+        run: bun run beep ci fallow-tests fallow-results.json
       # The sticky comment shows changed lines. The native report also identifies each function's attribution
       # and effective severity, including blockers whose declaration sits outside the changed lines.
       - name: Save the native Fallow verdict

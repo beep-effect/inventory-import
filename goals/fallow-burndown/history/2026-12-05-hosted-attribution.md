@@ -21,7 +21,7 @@ had warning severity and three new clone groups were advisory. [Pure-accumulatio
 
 Open the audit run's `fallow-audit` artifact to inspect the verdict on that specific checkout. For the
 [recorded new-only complexity policy](../../../explorations/fallow/decisions/2026-12-04-fallow-new-complexity-gate.md),
-this query lists each blocking function with its scores. Check the report's dead-code and diff-risk sections
+this query lists the functions that blocked the native verdict. Run `bun run beep ci fallow-tests fallow-results.json` on the same report for the [additional test-function gate](../../../explorations/fallow/decisions/2026-12-05-fallow-test-functions.md). Check the report's dead-code and diff-risk sections
 separately when those categories introduce errors.
 
 ```sh
