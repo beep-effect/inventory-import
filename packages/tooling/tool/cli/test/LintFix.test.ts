@@ -6,7 +6,15 @@ import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { LintFixInput, lintFixPlan } from "../src/commands/Lint/LintFix.schema.ts"
+import { AppliedRewrite, FixEnd, FixFailure, FixOutcome, Rewrite, SpanEdit } from "../src/commands/Fix/Fix.schema.ts"
+import { Unread } from "../src/commands/Laws/internal/budget.ts"
+import {
+  safeFixFileOf,
+  safeFixesLeftProblems,
+  safeFixesLines,
+  safeFixesRun
+} from "../src/commands/Lint/LintFix.rules.ts"
+import { LintFixInput, SafeFixFile, lintFixPlan } from "../src/commands/Lint/LintFix.schema.ts"
 import { lintFix, lintFixStaged } from "../src/commands/Lint/LintFix.task.ts"
 import { inTree, onMain } from "./support/tree.ts"
 
@@ -50,6 +58,93 @@ describe("lint:fix plan", () => {
     expect(steps.length).toBe(15)
     expect(A.every(steps, (step) => A.filter(step.args, Str.endsWith(".ts")).length <= 400)).toBe(true)
     expect(sentence).toBe("lint:fix: every file git knows: 1000 files, 1000 of them linted.")
+  })
+})
+
+/** An outcome of the safe fixes over `text`, ending as `end`, with `applied` and `failed` as given. */
+const outcomeOf = (at: {
+  readonly text: string
+  readonly end: FixEnd
+  readonly laws?: ReadonlyArray<string>
+  readonly failed?: ReadonlyArray<FixFailure>
+}): FixOutcome =>
+  FixOutcome.make({
+    text: at.text,
+    applied: A.map(at.laws ?? [], (law) =>
+      AppliedRewrite.make({
+        rewrite: Rewrite.make({ law, at: 0, what: "a fix", edits: [SpanEdit.make({ start: 0, end: 0, text: "" })] }),
+        pass: 1,
+        line: 1
+      })
+    ),
+    deferred: [],
+    failed: at.failed ?? [],
+    passes: 1,
+    end: at.end
+  })
+
+describe("lint:fix's reading of the safe fixes", () => {
+  const settled = FixEnd.cases.Settled.make({})
+
+  it("writes a settled file whose text changed, with each place's law", () => {
+    const outcome = outcomeOf({ text: "b", end: settled, laws: ["hazards:check", "hazards:check"] })
+    expect(safeFixFileOf({ file: "src/a.ts", before: "a", outcome })).toEqual(
+      SafeFixFile.cases.Fixed.make({ file: "src/a.ts", laws: ["hazards:check", "hazards:check"] })
+    )
+  })
+
+  it("calls a file no fix wrote unchanged", () => {
+    const outcome = outcomeOf({ text: "a", end: settled })
+    expect(safeFixFileOf({ file: "src/a.ts", before: "a", outcome })._tag).toBe("Unchanged")
+  })
+
+  it("leaves a file whose fix stopped, even when another law wrote, naming the law and what it said", () => {
+    const outcome = outcomeOf({
+      text: "b",
+      end: settled,
+      laws: ["hazards:check"],
+      failed: [FixFailure.make({ law: "reporting:check", message: "no tree" })]
+    })
+    expect(safeFixFileOf({ file: "src/a.ts", before: "a", outcome })).toEqual(
+      SafeFixFile.cases.Left.make({ file: "src/a.ts", laws: ["reporting:check"], why: "a fix stopped: no tree" })
+    )
+  })
+
+  it("leaves a file that did not settle, that could not be read or that a law's rewrites broke", () => {
+    const unread = Unread.cases.Unparsed.make({ message: "Unexpected token" })
+    const ends = [
+      FixEnd.cases.Unsettled.make({}),
+      FixEnd.cases.Unreadable.make({ unread }),
+      FixEnd.cases.Broken.make({ law: "hazards:check", unread })
+    ]
+    const left = A.map(ends, (end) =>
+      safeFixFileOf({ file: "src/a.ts", before: "a", outcome: outcomeOf({ text: "b", end, laws: ["hazards:check"] }) })
+    )
+    expect(A.map(left, (file) => file._tag)).toEqual(["Left", "Left", "Left"])
+    expect(A.flatMap(A.filter(left, SafeFixFile.guards.Left), (file) => file.laws)).toEqual([
+      "hazards:check",
+      "hazards:check"
+    ])
+  })
+
+  it("counts each law's files and places, prints them, and counts a left file as a problem", () => {
+    const run = safeFixesRun({
+      files: [
+        SafeFixFile.cases.Fixed.make({ file: "src/a.ts", laws: ["test-asserts:check", "hazards:check"] }),
+        SafeFixFile.cases.Fixed.make({ file: "src/b.ts", laws: ["hazards:check", "hazards:check"] }),
+        SafeFixFile.cases.Unchanged.make({ file: "src/c.ts" }),
+        SafeFixFile.cases.Left.make({ file: "src/d.ts", laws: [], why: "it could not be read" })
+      ],
+      ledgered: ["src/e.ts"],
+      unreadLedgers: []
+    })
+    expect(A.map(safeFixesLines(run), (line) => [line.to, line.text])).toEqual([
+      ["Out", "lint:fix: safe fixes: hazards:check: 3 places in 2 files"],
+      ["Out", "lint:fix: safe fixes: test-asserts:check: 1 place in 1 file"],
+      ["Err", "lint:fix: safe fixes: src/d.ts left as it was: it could not be read"],
+      ["Out", "lint:fix: safe fixes: 1 file a law's ledger names left as they are, for a person or a sweep: src/e.ts"]
+    ])
+    expect(safeFixesLeftProblems(run)).toBe(true)
   })
 })
 
