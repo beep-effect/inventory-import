@@ -319,8 +319,8 @@ The [first hosted run](https://github.com/beep-effect/inventory-import/actions/r
 passed both required checks at `4f8d7ee8fe9cdbbe640e760d6f887725720810f3`. The orchestrator queued that SHA.
 The [merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47456169808) passed and GitHub
 merged #1106 as `e796bfed08e703a8a20af06f3ea3f6fd17d19fab` at 00:50:31 UTC on December 5. The
-[push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47457269378) on that commit was
-waiting at readback. The item-field rerun waits for a passing promotion that contains the merge.
+[push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47457269378) on that commit passed on
+its first attempt. The item-field rerun waits for a passing promotion that contains the merge.
 
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
 Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
