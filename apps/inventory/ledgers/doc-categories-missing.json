@@ -16,7 +16,7 @@
   "apps/inventory/src/server/RequestTelemetry.service.ts": 5,
   "apps/inventory/src/server/SameOrigin.layer.ts": 3,
   "apps/inventory/src/server/Security.rules.ts": 6,
-  "apps/inventory/src/server/Settings.config.ts": 5,
+  "apps/inventory/src/server/Settings.config.ts": 4,
   "apps/inventory/src/server/Telemetry.layer.ts": 7,
   "apps/inventory/src/server/WhenLeft.rules.ts": 2,
   "apps/inventory/src/web/Shell/App.component.tsx": 1,
