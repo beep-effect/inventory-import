@@ -40,7 +40,7 @@ import { failureOf } from "@inventory/client/SayError.rules"
 import { toastError } from "@inventory/client/Toast.browser"
 import { navigate } from "@inventory/ui/Route.browser"
 
-import { catalogRuntime, call } from "../Catalog.runtime.ts"
+import { call, catalogRuntime } from "../Catalog.runtime.ts"
 import { HeldBack } from "../Draft/values/HeldBack.value.ts"
 import { MemberRef } from "../Draft/values/MemberRef.value.ts"
 import { importAddress } from "../Import/ImportAddress.rules.ts"
