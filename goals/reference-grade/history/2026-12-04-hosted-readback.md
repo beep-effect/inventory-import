@@ -384,6 +384,11 @@ pull request. Benjamin chose Codex `gpt-6.2-sol` at medium effort for the replac
 started it with the same brief and clone. The evaluator changed between trials; the pinned commit and
 hosted draft-PR procedure stayed the same.
 
+The replacement evaluator opened [draft #1217](https://github.com/beep-effect/inventory-import/pull/1217)
+on `trial/item-field-5`. Its first commit, `ad02af36`, has the trial pin `5ad93a5b` as its parent.
+GitHub queued the [first CI run](https://github.com/beep-effect/inventory-import/actions/runs/47492543799)
+on that head. At publication the draft had no queue entry or auto-merge request.
+
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
 Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
 normalization and flagged a test file for formatting. The agent used an exact match on trimmed text and
