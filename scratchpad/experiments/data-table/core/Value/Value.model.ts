@@ -436,7 +436,13 @@ export declare namespace DoubleValue {
 
 // `BigDecimal.format` normalises the scale and switches to exponent notation for large scales; the wire
 // wants every digit, so decimals are written from the unscaled value and the scale directly.
-const formatPlainDecimal = (decimal: BigDecimal.BigDecimal): string => {
+/**
+ * A decimal written out in full, every digit at its own scale and never in exponent notation: "12.50" stays "12.50".
+ *
+ * @category formatting
+ * @since 0.0.0
+ */
+export const formatPlainDecimal = (decimal: BigDecimal.BigDecimal): string => {
   // Zero at a non-positive scale is just "0": padding it would write leading zeros.
   if (BigDecimal.isZero(decimal) && decimal.scale <= 0) {
     return "0"

@@ -6,7 +6,17 @@ import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { CellAt, CellEdit, ColumnAccess, EditLog, EditProblem, EditValue, Revision, RecordKey, SavedEdit } from "./Edit.ts"
+import {
+  CellAt,
+  CellEdit,
+  ColumnAccess,
+  EditLog,
+  EditProblem,
+  EditValue,
+  RecordKey,
+  Revision,
+  SavedEdit
+} from "./Edit.ts"
 import { SaveRefused } from "./TableWrite.ts"
 
 const schemas = [
