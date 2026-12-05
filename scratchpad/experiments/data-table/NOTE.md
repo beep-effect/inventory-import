@@ -1294,7 +1294,8 @@ The tab keeps saying in its note above the table that it is a held list, not the
   so: "UoM and Name scroll with the other columns here: held at the start, they would leave no room to see the
   rest." Not shown on the phone's cards, which hold nothing.
 - `resizable` decides from each heading's own facts (`headingFactsOf`, made once for the menu and the handle);
-  `rowWindow` and the phone's card list carry the PROVISIONAL markers this note listed for them.
+  `rowWindow` and the phone's card list carried the PROVISIONAL markers this note listed for them until the fourth
+  round settled them; only `overscanLines` keeps one, as a tuning value that was not asked.
 - A key that lands on a line not yet drawn keeps its cell pending in the grid's state (`GridState.pending`, at most
   3 s); the draw that adds it focuses it, and no draw moves the stop off it meanwhile. Before, one frame later the
   grid gave up.
