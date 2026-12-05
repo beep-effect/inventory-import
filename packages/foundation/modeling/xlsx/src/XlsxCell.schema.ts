@@ -76,6 +76,11 @@ export const XlsxErrorCode = LiteralKit([
 export type XlsxErrorCode = typeof XlsxErrorCode.Type
 
 export declare namespace XlsxErrorCode {
+  /**
+   * The error token stored in an Excel error cell, including its leading number sign.
+   *
+   * @category models
+   */
   // literal-case: the error values Excel writes in a cell (ECMA-376 ST_CellType e)
   export type Encoded = "#NULL!" | "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#NUM!" | "#N/A" | "#GETTING_DATA"
 }
@@ -658,7 +663,33 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
    * format, dates and times, zero-padding and plain number patterns. None for any other value or format.
    */
   static readonly shown: {
+    /**
+     * Data-first. Padding an identifier to five digits.
+     *
+     * **Example** (Padding an identifier to five digits)
+     *
+     * ```ts
+     * import { XlsxCell, XlsxNumber, XlsxNumberFormat } from "@beep/xlsx/XlsxCell"
+     * import * as O from "effect/Option"
+     *
+     * const cell = { value: XlsxNumber.make({ value: 123 }), format: XlsxNumberFormat.make({ id: 164, code: "00000" }) }
+     * O.getOrThrow(XlsxCell.shown(cell, "Date1900")) // => "00123"
+     * ```
+     */
     (cell: Pick<XlsxCell, "value" | "format">, system: XlsxDateSystem): O.Option<string>
+    /**
+     * Data-last. Suppressing floating-point noise in General format.
+     *
+     * **Example** (Suppressing floating-point noise in General format)
+     *
+     * ```ts
+     * import { XlsxCell, XlsxNumber, XlsxNumberFormat } from "@beep/xlsx/XlsxCell"
+     * import * as O from "effect/Option"
+     *
+     * const cell = { value: XlsxNumber.make({ value: 0.1 + 0.2 }), format: XlsxNumberFormat.general }
+     * O.getOrThrow(XlsxCell.shown("Date1904")(cell)) // => "0.3"
+     * ```
+     */
     (system: XlsxDateSystem): (cell: Pick<XlsxCell, "value" | "format">) => O.Option<string>
   } = dual(2, (cell: Pick<XlsxCell, "value" | "format">, system: XlsxDateSystem): O.Option<string> => {
     const code = cell.format.code

@@ -107,7 +107,11 @@ class SheetLayout extends S.Opaque<SheetLayout, { readonly brand: unique symbol 
   }).pipe($I.annotate("SheetLayout", { description: "Counts and layout of a parsed worksheet" }))
 ) {}
 
-/** Layout for a sheet whose rows were not read. */
+/**
+ * Layout for a sheet whose rows were not read.
+ *
+ * @category constants
+ */
 export const emptyLayout: SheetLayout = SheetLayout.make({})
 
 const none: ReadonlyArray<ReadRow> = []
@@ -184,6 +188,8 @@ const columnOf = (reference: string): number => {
 /**
  * Reads one worksheet part. Feed it the part's events with `push`; each call returns the rows that ended in it.
  * `failed` holds the finding that stopped the read, after which events are ignored.
+ *
+ * @category models
  */
 export class SheetReader {
   private readonly warningBuffer = MutableList.make<XlsxWarning>()

@@ -303,7 +303,33 @@ export class XlsxRange extends S.Opaque<XlsxRange, { readonly brand: unique symb
 
   /** Whether an address lies inside a range. */
   static readonly contains: {
+    /**
+     * Data-first. Including the bottom-right cell.
+     *
+     * **Example** (Including the bottom-right cell)
+     *
+     * ```ts
+     * import { XlsxAddress, XlsxRange } from "@beep/xlsx/XlsxAddress"
+     * import * as O from "effect/Option"
+     *
+     * const range = O.getOrThrow(XlsxRange.parse("B2:C3"))
+     * XlsxRange.contains(range, O.getOrThrow(XlsxAddress.parse("C3"))) // => true
+     * ```
+     */
     (range: Pick<XlsxRange, "first" | "last">, address: Pick<XlsxAddress, "column" | "row">): boolean
+    /**
+     * Data-last. Excluding the first column outside the range.
+     *
+     * **Example** (Excluding the first column outside the range)
+     *
+     * ```ts
+     * import { XlsxAddress, XlsxRange } from "@beep/xlsx/XlsxAddress"
+     * import * as O from "effect/Option"
+     *
+     * const includesD2 = XlsxRange.contains(O.getOrThrow(XlsxAddress.parse("D2")))
+     * includesD2(O.getOrThrow(XlsxRange.parse("B2:C3"))) // => false
+     * ```
+     */
     (address: Pick<XlsxAddress, "column" | "row">): (range: Pick<XlsxRange, "first" | "last">) => boolean
   } = dual(2, (range: Pick<XlsxRange, "first" | "last">, address: Pick<XlsxAddress, "column" | "row">): boolean => {
     const ordered = XlsxRange.ordered(range)

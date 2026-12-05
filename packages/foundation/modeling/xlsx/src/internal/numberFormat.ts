@@ -65,10 +65,18 @@ export declare namespace RawFormatKind {
     | { readonly kind: "Other" }
 }
 
-/** Excel's built-in short date. */
+/**
+ * Excel's built-in short date.
+ *
+ * @category constants
+ */
 export const shortDateFormat = { id: 14, code: "m/d/yy" }
 
-/** The format codes Excel has built in, by id (ECMA-376 part 1, 18.8.30), as far as a file may leave them unwritten. */
+/**
+ * The format codes Excel has built in, by id (ECMA-376 part 1, 18.8.30), as far as a file may leave them unwritten.
+ *
+ * @category constants
+ */
 export const builtinFormats: { readonly [id: number]: string } = {
   0: "General",
   1: "0",

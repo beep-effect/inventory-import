@@ -44,6 +44,11 @@ export const XlsxSheetState = LiteralKit(["visible", "hidden", "veryHidden"]).pi
 export type XlsxSheetState = typeof XlsxSheetState.Type
 
 export declare namespace XlsxSheetState {
+  /**
+   * The worksheet visibility label stored on the workbook’s sheet entry.
+   *
+   * @category models
+   */
   // literal-case: SpreadsheetML ST_SheetState (the sheet's state attribute)
   export type Encoded = "visible" | "hidden" | "veryHidden"
 }
@@ -103,7 +108,35 @@ export class XlsxRow extends S.Opaque<XlsxRow, { readonly brand: unique symbol }
 
   /** The cell at a column, when the row has one there. */
   static readonly cellAt: {
+    /**
+     * Data-first. Finding a cell by its column in a sparse row.
+     *
+     * **Example** (Finding a cell by its column in a sparse row)
+     *
+     * ```ts
+     * import { XlsxRow } from "@beep/xlsx/XlsxWorkbook"
+     * import { XlsxCell } from "@beep/xlsx/XlsxCell"
+     * import * as O from "effect/Option"
+     *
+     * const row = { cells: [XlsxCell.blank(2)] }
+     * O.getOrThrow(XlsxRow.cellAt(row, 2)).column // => 2
+     * ```
+     */
     (row: Pick<XlsxRow, "cells">, column: XlsxColumn): O.Option<XlsxRow["cells"][number]>
+    /**
+     * Data-last. Distinguishing an absent cell from a blank cell.
+     *
+     * **Example** (Distinguishing an absent cell from a blank cell)
+     *
+     * ```ts
+     * import { XlsxRow } from "@beep/xlsx/XlsxWorkbook"
+     * import { XlsxCell } from "@beep/xlsx/XlsxCell"
+     * import * as O from "effect/Option"
+     *
+     * const row = { cells: [XlsxCell.blank(2)] }
+     * O.isNone(XlsxRow.cellAt(0)(row)) // => true
+     * ```
+     */
     (column: XlsxColumn): (row: Pick<XlsxRow, "cells">) => O.Option<XlsxRow["cells"][number]>
   } = dual(2, (row: Pick<XlsxRow, "cells">, column: XlsxColumn): O.Option<XlsxRow["cells"][number]> =>
     A.findFirst(row.cells, (cell) => cell.column === column)
@@ -176,7 +209,33 @@ export declare namespace XlsxSheetNameKey {
  * @category getters
  */
 export const findSheetByName: {
+  /**
+   * Data-last. Reading tab names from application records.
+   *
+   * **Example** (Reading tab names from application records)
+   *
+   * ```ts
+   * import { findSheetByName } from "@beep/xlsx/XlsxWorkbook"
+   * import * as O from "effect/Option"
+   *
+   * const lookup = findSheetByName("stock", (s: { title: string }) => s.title)
+   * O.getOrThrow(lookup([{ title: "Stock" }])).title // => "Stock"
+   * ```
+   */
   <T>(name: string, nameOf: (sheet: T) => string): (sheets: ReadonlyArray<T>) => O.Option<T>
+  /**
+   * Data-first. Finding an entry by its displayed tab name.
+   *
+   * **Example** (Finding an entry by its displayed tab name)
+   *
+   * ```ts
+   * import { findSheetByName } from "@beep/xlsx/XlsxWorkbook"
+   * import * as O from "effect/Option"
+   *
+   * const sheets = ["Invoices", "Orders"]
+   * O.getOrThrow(findSheetByName(sheets, "orders", (s) => s)) // => "Orders"
+   * ```
+   */
   <T>(sheets: ReadonlyArray<T>, name: string, nameOf: (sheet: T) => string): O.Option<T>
 } = dual(3, <T>(sheets: ReadonlyArray<T>, name: string, nameOf: (sheet: T) => string): O.Option<T> => {
   const comparison = S.decodeOption(XlsxSheetNameKey)(name)
@@ -641,7 +700,35 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
 
   /** The sheet of a name, whatever the case, when the workbook has it. */
   static readonly sheet: {
+    /**
+     * Data-first. Looking up a sheet without matching case.
+     *
+     * **Example** (Looking up a sheet without matching case)
+     *
+     * ```ts
+     * import { XlsxWorkbook, XlsxWorksheet, XlsxSheetInfo } from "@beep/xlsx/XlsxWorkbook"
+     * import * as O from "effect/Option"
+     *
+     * const sheet = XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name: "Parts" }) })
+     * const book = XlsxWorkbook.make({ sheets: [sheet] })
+     * O.getOrThrow(XlsxWorkbook.sheet(book, "parts")).info.name // => "Parts"
+     * ```
+     */
     (workbook: Pick<XlsxWorkbook, "sheets">, name: string): O.Option<XlsxWorkbook["sheets"][number]>
+    /**
+     * Data-last. Detecting a missing archive tab.
+     *
+     * **Example** (Detecting a missing archive tab)
+     *
+     * ```ts
+     * import { XlsxWorkbook, XlsxWorksheet, XlsxSheetInfo } from "@beep/xlsx/XlsxWorkbook"
+     * import * as O from "effect/Option"
+     *
+     * const sheet = XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name: "Parts" }) })
+     * const book = XlsxWorkbook.make({ sheets: [sheet] })
+     * O.isNone(XlsxWorkbook.sheet("Archive")(book)) // => true
+     * ```
+     */
     (name: string): (workbook: Pick<XlsxWorkbook, "sheets">) => O.Option<XlsxWorkbook["sheets"][number]>
   } = dual(2, (workbook: Pick<XlsxWorkbook, "sheets">, name: string): O.Option<XlsxWorkbook["sheets"][number]> =>
     findSheetByName(workbook.sheets, name, (sheet) => sheet.info.name)

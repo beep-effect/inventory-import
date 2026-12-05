@@ -129,7 +129,29 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
 ) {
   /** The calendar fields of a serial in a date system. */
   static readonly fromSerial: {
+    /**
+     * Data-first. Reading Excel’s leap day.
+     *
+     * **Example** (Reading Excel’s leap day)
+     *
+     * ```ts
+     * import { XlsxCalendar } from "@beep/xlsx/XlsxSerial"
+     *
+     * XlsxCalendar.fromSerial(60, "Date1900").day // => 29
+     * ```
+     */
     (serial: XlsxSerial, system: XlsxDateSystem): XlsxCalendar
+    /**
+     * Data-last. Reading the epoch of a 1904 workbook.
+     *
+     * **Example** (Reading the epoch of a 1904 workbook)
+     *
+     * ```ts
+     * import { XlsxCalendar } from "@beep/xlsx/XlsxSerial"
+     *
+     * XlsxCalendar.fromSerial("Date1904")(0).year // => 1904
+     * ```
+     */
     (system: XlsxDateSystem): (serial: XlsxSerial) => XlsxCalendar
   } = dual(2, (serial: XlsxSerial, system: XlsxDateSystem): XlsxCalendar => {
     const parts = partsOf({ serial, date1904: system === "Date1904" })
@@ -148,7 +170,31 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
    * `maxSerialOf(system)`, which `fromSerial` cannot hold (a 1904 serial near the end of 9999).
    */
   static readonly fromSerialOption: {
+    /**
+     * Data-first. Rejecting a day beyond the 1904 calendar.
+     *
+     * **Example** (Rejecting a day beyond the 1904 calendar)
+     *
+     * ```ts
+     * import { XlsxCalendar } from "@beep/xlsx/XlsxSerial"
+     * import * as O from "effect/Option"
+     *
+     * O.isNone(XlsxCalendar.fromSerialOption(2_958_000, "Date1904")) // => true
+     * ```
+     */
     (serial: XlsxSerial, system: XlsxDateSystem): O.Option<XlsxCalendar>
+    /**
+     * Data-last. Reading March after the leap-day boundary.
+     *
+     * **Example** (Reading March after the leap-day boundary)
+     *
+     * ```ts
+     * import { XlsxCalendar } from "@beep/xlsx/XlsxSerial"
+     * import * as O from "effect/Option"
+     *
+     * O.getOrThrow(XlsxCalendar.fromSerialOption("Date1900")(61)).month // => 3
+     * ```
+     */
     (system: XlsxDateSystem): (serial: XlsxSerial) => O.Option<XlsxCalendar>
   } = dual(2, (serial: XlsxSerial, system: XlsxDateSystem): O.Option<XlsxCalendar> =>
     serial <= maxSerialOf(system) ? O.some(XlsxCalendar.fromSerial(serial, system)) : O.none()
@@ -156,10 +202,36 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
 
   /** The serial of calendar fields in a date system, when the sheet's calendar has that moment. */
   static readonly toSerial: {
+    /**
+     * Data-first. Encoding noon as half a day.
+     *
+     * **Example** (Encoding noon as half a day)
+     *
+     * ```ts
+     * import { XlsxCalendar } from "@beep/xlsx/XlsxSerial"
+     * import * as O from "effect/Option"
+     *
+     * const noon = { year: 1904, month: 1, day: 1, hour: 12, minute: 0, second: 0 }
+     * O.getOrThrow(XlsxCalendar.toSerial(noon, "Date1904")) // => 0.5
+     * ```
+     */
     (
       calendar: Pick<XlsxCalendar, "year" | "month" | "day" | "hour" | "minute" | "second">,
       system: XlsxDateSystem
     ): O.Option<XlsxSerial>
+    /**
+     * Data-last. Converting a 1904 date to the older date system.
+     *
+     * **Example** (Converting a 1904 date to the older date system)
+     *
+     * ```ts
+     * import { XlsxCalendar } from "@beep/xlsx/XlsxSerial"
+     * import * as O from "effect/Option"
+     *
+     * const epoch = { year: 1904, month: 1, day: 1, hour: 0, minute: 0, second: 0 }
+     * O.getOrThrow(XlsxCalendar.toSerial("Date1900")(epoch)) // => 1462
+     * ```
+     */
     (
       system: XlsxDateSystem
     ): (calendar: Pick<XlsxCalendar, "year" | "month" | "day" | "hour" | "minute" | "second">) => O.Option<XlsxSerial>
@@ -177,7 +249,31 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
    * in the 1900 system.
    */
   static readonly toDateTime: {
+    /**
+     * Data-first. Rejecting Excel’s fictitious leap day as a UTC instant.
+     *
+     * **Example** (Rejecting Excel’s fictitious leap day as a UTC instant)
+     *
+     * ```ts
+     * import { XlsxCalendar } from "@beep/xlsx/XlsxSerial"
+     * import * as O from "effect/Option"
+     *
+     * O.isNone(XlsxCalendar.toDateTime(60, "Date1900")) // => true
+     * ```
+     */
     (serial: XlsxSerial, system: XlsxDateSystem): O.Option<DateTime.Utc>
+    /**
+     * Data-last. Accepting the real day after the leap-day boundary.
+     *
+     * **Example** (Accepting the real day after the leap-day boundary)
+     *
+     * ```ts
+     * import { XlsxCalendar } from "@beep/xlsx/XlsxSerial"
+     * import * as O from "effect/Option"
+     *
+     * O.isSome(XlsxCalendar.toDateTime("Date1900")(61)) // => true
+     * ```
+     */
     (system: XlsxDateSystem): (serial: XlsxSerial) => O.Option<DateTime.Utc>
   } = dual(2, (serial: XlsxSerial, system: XlsxDateSystem): O.Option<DateTime.Utc> => {
     const parts = partsOf({ serial, date1904: system === "Date1904" })

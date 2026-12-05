@@ -134,7 +134,11 @@ export const serialOf = (input: {
   return days < 0 ? O.none() : O.some(days + time)
 }
 
-/** Round calendar parts to a whole second for display, carrying across midnight when needed. */
+/**
+ * Round calendar parts to a whole second for display, carrying across midnight when needed.
+ *
+ * @category converting
+ */
 export const roundedParts = (input: { readonly parts: SerialParts; readonly date1904: boolean }): SerialParts => {
   const { parts, date1904 } = input
   if (parts.fraction < 0.5) return parts
