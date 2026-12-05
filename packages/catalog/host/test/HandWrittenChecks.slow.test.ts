@@ -25,6 +25,8 @@ import type { D1Error } from "@beep/d1/D1Error"
 import { D1CheckRefused } from "@beep/d1/D1Error"
 import { Drizzle } from "@beep/d1/Drizzle"
 
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+
 import { catalogRows } from "../src/internal/catalogRows.ts"
 import { catalogFixtures as rows, catalogTables as tables } from "./support/catalogTables.ts"
 import { databaseServices } from "./support/database.ts"
@@ -203,6 +205,19 @@ layer(databaseServices, { timeout: "120 seconds" })("catalog's hand-written chec
         }
       })
       expect(refusedName(outcome)).toEqual(!discontinued || !active ? O.none() : O.some("item_discontinuedOn_inactive"))
+    }),
+    runs
+  )
+
+  it.effect.prop(
+    "item holds a revision exactly when the stored item's schema takes it",
+    [Arbitrary.schema(S.Union([S.Int.check(S.isBetween({ minimum: -2, maximum: 3 })), S.Int]))],
+    Effect.fnUntraced(function* ([revision]): Effect.fn.Return<void, D1Error | S.SchemaError, D1 | Drizzle> {
+      yield* parents
+      const outcome = yield* written({ table: tables.item, key: tables.item.id, row: { ...rows.item, id, revision } })
+      expect(refusedName(outcome)).toEqual(
+        S.is(StoredItem.fields.revision)(revision) ? O.none() : O.some("item_revision_encoded")
+      )
     }),
     runs
   )
