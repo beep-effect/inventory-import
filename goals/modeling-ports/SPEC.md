@@ -11,7 +11,7 @@ from: explorations/ideal-architecture
 Benjamin asked for it by name on 2026-12-05: "create a new goal packet to bring over" fourteen packages from
 beep-effect's `packages/foundation/modeling`, "into this repository as we have a few others", in two pull requests,
 "one for the packet" and "the other to bring them over". One round of four decisions settled the route, and the
-port added two more (see Decisions). The earlier packages from beep-effect came two ways: `@beep/schema`,
+port added four more (see Decisions). The earlier packages from beep-effect came two ways: `@beep/schema`,
 `@beep/utils` and `@beep/types` are hash-locked copies kept by `bun run beep vendor sync`; `@beep/csv` and
 `@beep/xlsx` are this repository's own. These fourteen are the second kind.
 
@@ -77,7 +77,9 @@ Measured at `aeeca4c8146` (import closure of the fourteen's `src`): the fourteen
 - Effect 4 as pinned in the catalog, every API checked in `node_modules/effect/src`; Effect collections, never `Map`
   or `Set`; `Effect.fn` or `Effect.fnUntraced` for generators (`docs/standards/schema-first.md` binds every schema).
 - Every law with no new exception: no override in a `tsconfig`, and no line added to a law's ledger. A law the port
-  cannot meet is a question for Benjamin, asked with the ask tool, never a silent ledger line.
+  cannot meet is a question for Benjamin, asked with the ask tool, never a silent ledger line. The two he answered:
+  reader files take the csv defaults exemption by name, and the ported folders join the locale laws' English-only
+  list (see Decisions).
 - Proof is hosted CI; bun only.
 
 ## Acceptance
@@ -108,6 +110,8 @@ In [the exploration's decisions](../../explorations/ideal-architecture/decisions
 - [Every test of every ported module](../../explorations/ideal-architecture/decisions/2026-12-05-the-modeling-ports-bring-all-their-tests.md)
 - [IRI gets its own small package](../../explorations/ideal-architecture/decisions/2026-12-05-iri-gets-its-own-small-package.md), which supersedes the IRI part of the rdf decision
 - [The port stays one pull request](../../explorations/ideal-architecture/decisions/2026-12-05-the-modeling-port-stays-one-pull-request.md)
+- [Readers take the csv defaults exemption](../../explorations/ideal-architecture/decisions/2026-12-05-modeling-port-readers-take-the-csv-defaults-exemption.md)
+- [The modeling libraries stay English](../../explorations/ideal-architecture/decisions/2026-12-05-modeling-libraries-stay-english.md)
 
 From before: [create-package round one](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-round-one.md),
 [exact exports](../../explorations/ideal-architecture/decisions/2026-12-03-exact-exports-holds-where-no-later-decision-gives-pattern-keys.md),

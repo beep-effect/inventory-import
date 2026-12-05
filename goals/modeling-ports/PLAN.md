@@ -46,3 +46,7 @@ None for the packet. Opening either pull request waits until `main` is green aft
   `@beep/iri` package ([decision](../../explorations/ideal-architecture/decisions/2026-12-05-iri-gets-its-own-small-package.md)).
 - 2026-12-05: the port stays one pull request; each lane makes one package pass every law before the next, across
   as many sessions as it takes ([decision](../../explorations/ideal-architecture/decisions/2026-12-05-the-modeling-port-stays-one-pull-request.md)).
+- 2026-12-05: a ported file that reads text a character at a time is exempted from the defaults law by name, as the
+  csv and xlsx readers are; every other place, tests included, is rewritten ([decision](../../explorations/ideal-architecture/decisions/2026-12-05-modeling-port-readers-take-the-csv-defaults-exemption.md)).
+- 2026-12-05: the ported folders join the locale laws' English-only list, so semver's count-chosen messages stay
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-05-modeling-libraries-stay-english.md)).
