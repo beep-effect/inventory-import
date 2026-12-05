@@ -17,8 +17,7 @@ import type { KeyPress } from "../../primitives/EditKeys.rules.ts"
 import { doubleClickIntent, editIntent, editKeyOf, editorKeyOf, tabTarget } from "../../primitives/EditKeys.rules.ts"
 import { EditAccess, EditIntent, EditKey, EditorKey } from "../../primitives/EditKeys.ts"
 import { gridIntent, headingLine, itemLine, rowKeyOfLine, settle, totalsLine } from "../../primitives/GridMove.rules.ts"
-import type { GridOutline } from "../../primitives/GridMove.ts"
-import { GridAt, GridFocus, GridIntent, GridKey, GridLine } from "../../primitives/GridMove.ts"
+import { GridAt, GridFocus, GridIntent, GridKey, GridLine, GridOutline } from "../../primitives/GridMove.ts"
 import { isEditableElement } from "../../primitives/MenuKeys.rules.ts"
 import { itemReadingOf } from "../../source/ItemReadings.data.ts"
 import type { EditorKind } from "../../table/Edit.policy.ts"
@@ -40,7 +39,7 @@ const press = (
 
 const columns = ["name", "uom", "unitCost", "quantityOnHand", "firstReceivedOn", "sku"] as const
 const edits = ["name", "uom", "unitCost", "quantityOnHand", "firstReceivedOn"]
-const outline: GridOutline = {
+const outline = GridOutline.make({
   lines: [
     GridLine.cases.Heading.make({}),
     GridLine.cases.Item.make({ key: itemLine("a") }),
@@ -49,7 +48,7 @@ const outline: GridOutline = {
   ],
   columns: [...columns],
   page: 2
-}
+})
 const editor = EditAccess.cases.Editor.make({ edits })
 const viewer = EditAccess.cases.Viewer.make({})
 

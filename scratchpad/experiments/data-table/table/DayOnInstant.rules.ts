@@ -7,9 +7,11 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual, pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -29,17 +31,23 @@ const dayPattern = /^(\d{4})-(\d{2})-(\d{2})$/
 // today's filter reads it (`startOfDay` and `endOfDay` set the local clock): each person filters by their own
 // calendar, and "today" is the day their clock says. Every instant below is made and read here, so another zone
 // changes this one place.
-const localInstant = (day: string, later: number, hours: number, minutes: number, seconds: number, ms: number) =>
-  O.flatMap(O.fromNullishOr(dayPattern.exec(day)), (match) => {
-    const [, year, month, date] = A.map(match, Number)
-    if (year === undefined || month === undefined || date === undefined) return O.none<DateTime.Utc>()
-    const made = DateTime.mutate(DateTime.makeUnsafe(0), (draft) => {
-      draft.setFullYear(year, month - 1, date + later)
-      draft.setHours(hours, minutes, seconds, ms)
+const localInstant: {
+  (later: number, hours: number, minutes: number, seconds: number, ms: number): (day: string) => O.Option<DateTime.Utc>
+  (day: string, later: number, hours: number, minutes: number, seconds: number, ms: number): O.Option<DateTime.Utc>
+} = dual(6, (day: string, later: number, hours: number, minutes: number, seconds: number, ms: number) =>
+  Str.match(day, dayPattern).pipe(
+    O.flatMap((match) => O.all([A.get(match, 1), A.get(match, 2), A.get(match, 3)])),
+    O.flatMap(([year, month, date]) => O.all([Num.parse(year), Num.parse(month), Num.parse(date)])),
+    O.flatMap(([year, month, date]) => {
+      const made = DateTime.mutate(DateTime.makeUnsafe(0), (draft) => {
+        draft.setFullYear(year, month - 1, date + later)
+        draft.setHours(hours, minutes, seconds, ms)
+      })
+      // A day the month does not have rolls into the next month.
+      return later === 0 && dayOf(made) !== day ? O.none() : O.some(made)
     })
-    // A day that does not exist ("2024-02-30") rolls into the next month: it is not a day.
-    return later === 0 && dayOf(made) !== day ? O.none() : O.some(made)
-  })
+  )
+)
 
 const startOf = (day: string) => localInstant(day, 0, 0, 0, 0, 0)
 const endOf = (day: string) => localInstant(day, 0, 23, 59, 59, 999)
@@ -87,14 +95,21 @@ export const instantFilterOfDays: {
     const isDay = (start: DateTime.Utc) => (next: DateTime.Utc) =>
       Filter.every([Filter.gte(property, iso(start)), Filter.lt(property, iso(next))])
     const on = (day: string) => O.zipWith(startOf(day), nextStartOf(day), (start, next) => isDay(start)(next))
-    const bound = (
-      instant: (day: string) => O.Option<DateTime.Utc>,
-      leaf: (property: PropertyApiName, operand: string) => ObjectFilter
-    ) =>
-      first.pipe(
-        O.flatMap(instant),
-        O.map((at) => leaf(property, iso(at)))
-      )
+    const bound: {
+      (
+        leaf: (property: PropertyApiName, operand: string) => ObjectFilter
+      ): (instant: (day: string) => O.Option<DateTime.Utc>) => O.Option<ObjectFilter>
+      (
+        instant: (day: string) => O.Option<DateTime.Utc>,
+        leaf: (property: PropertyApiName, operand: string) => ObjectFilter
+      ): O.Option<ObjectFilter>
+    } = dual(
+      2,
+      (
+        instant: (day: string) => O.Option<DateTime.Utc>,
+        leaf: (property: PropertyApiName, operand: string) => ObjectFilter
+      ) => O.map(O.flatMap(first, instant), (at) => leaf(property, iso(at)))
+    )
     return ConditionOperator.matchOrElse(
       operator,
       {
@@ -149,20 +164,34 @@ const endsDay = boundsDay(endOf)
  * @category rules
  */
 export const daysOfInstantFilter = (filter: ObjectFilter): O.Option<RowDraft> => {
-  const leaf = (
-    operator: ConditionOperator,
-    found: Filter.PropertyFilter & { readonly value: unknown },
-    day: (value: unknown) => O.Option<string>
-  ): O.Option<RowDraft> =>
-    O.flatMap(nameOf(found), (property) =>
-      O.map(day(found.value), (text) => ({ property, operator, texts: A.of(text) }))
-    )
+  const leaf: {
+    (
+      found: Filter.PropertyFilter & { readonly value: unknown },
+      day: (value: unknown) => O.Option<string>
+    ): (operator: ConditionOperator) => O.Option<RowDraft>
+    (
+      operator: ConditionOperator,
+      found: Filter.PropertyFilter & { readonly value: unknown },
+      day: (value: unknown) => O.Option<string>
+    ): O.Option<RowDraft>
+  } = dual(
+    3,
+    (
+      operator: ConditionOperator,
+      found: Filter.PropertyFilter & { readonly value: unknown },
+      day: (value: unknown) => O.Option<string>
+    ): O.Option<RowDraft> =>
+      O.flatMap(nameOf(found), (property) =>
+        O.map(day(found.value), (text) => ({ property, operator, texts: A.of(text) }))
+      )
+  )
   // "is" a day: from its start to the start of the next; "between": from a start to an end.
   const range = (filters: ReadonlyArray<ObjectFilter>): O.Option<RowDraft> => {
-    const [low, high] = filters
-    if (filters.length !== 2 || low === undefined || high === undefined || !Filter.ObjectFilter.guards.Gte(low)) {
-      return O.none()
-    }
+    if (filters.length !== 2) return O.none()
+    const pair = O.all([A.head(filters), A.get(filters, 1)])
+    if (O.isNone(pair)) return O.none()
+    const [low, high] = pair.value
+    if (!Filter.ObjectFilter.guards.Gte(low)) return O.none()
     const onLow = (property: PropertyApiName) => (other: Filter.PropertyFilter) => O.contains(nameOf(other), property)
     return O.flatMap(nameOf(low), (property) =>
       O.flatMap(startsDay(low.value), (from) => {

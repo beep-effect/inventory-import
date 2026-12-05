@@ -9,21 +9,32 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type * as React from "react"
 
-import type { BodyLineKind } from "../table/RowWindow.ts"
 import { doubleClickIntent, editIntent, editKeyOf } from "./EditKeys.rules.ts"
 import { EditAccess, EditIntent } from "./EditKeys.ts"
 import { pageLines, revealDelta, settle } from "./GridMove.rules.ts"
-import type { GridCell, GridFocus, GridLine, GridOutline } from "./GridMove.ts"
-import { GridAt, GridIntent, GridLine as Line, GridState } from "./GridMove.ts"
+import type { GridLine } from "./GridMove.ts"
+import {
+  GridAt,
+  GridBox,
+  GridCell,
+  GridFocus,
+  GridIntent,
+  GridOutline,
+  GridState,
+  GridLine as Line
+} from "./GridMove.ts"
 import { getIsEditableTarget } from "./MenuKeys.rules.ts"
 
 /**
@@ -52,22 +63,19 @@ const targetSelector = `[${gridMarks.target}]`
 const estimatedLine = 37
 
 const lineOf = (row: Element): O.Option<GridLine> => {
-  const key = row.getAttribute(gridMarks.line) ?? ""
-  switch (row.getAttribute(gridMarks.kind)) {
-    case "Heading":
-      return O.some(Line.cases.Heading.make({}))
-    case "Totals":
-      return O.some(Line.cases.Totals.make({}))
-    case "Group":
-      return O.some(Line.cases.Group.make({ key, open: row.getAttribute(gridMarks.open) === "true" }))
-    case "Item":
-      return O.some(Line.cases.Item.make({ key }))
-    default:
-      return O.none()
-  }
+  const key = O.fromNullOr(row.getAttribute(gridMarks.line))
+  return Match.value(row.getAttribute(gridMarks.kind)).pipe(
+    Match.when("Heading", () => O.some(Line.cases.Heading.make({}))),
+    Match.when("Totals", () => O.some(Line.cases.Totals.make({}))),
+    Match.when("Group", () =>
+      O.map(key, (found) => Line.cases.Group.make({ key: found, open: row.getAttribute(gridMarks.open) === "true" }))
+    ),
+    Match.when("Item", () => O.map(key, (found) => Line.cases.Item.make({ key: found }))),
+    Match.orElse(() => O.none())
+  )
 }
 
-const heightOf = (element: Element | null): number => (element === null ? 0 : element.getBoundingClientRect().height)
+const heightOf = (element: Element | null): number => (P.isNull(element) ? 0 : element.getBoundingClientRect().height)
 
 const rows = (region: Element): ReadonlyArray<Element> => A.fromIterable(region.querySelectorAll(lineSelector))
 
@@ -78,16 +86,8 @@ const rows = (region: Element): ReadonlyArray<Element> => A.fromIterable(region.
  * @category models
  */
 export interface BodyLines {
-  readonly count: number
-  readonly kindOf: (index: number) => BodyLineKind
-  readonly keyOf: (index: number) => string
-  readonly openOf: (index: number) => boolean
+  readonly outline: ReadonlyArray<GridLine.Item | GridLine.Group>
 }
-
-const bodyLine = (body: BodyLines, index: number): GridLine =>
-  body.kindOf(index) === "Group"
-    ? Line.cases.Group.make({ key: body.keyOf(index), open: body.openOf(index) })
-    : Line.cases.Item.make({ key: body.keyOf(index) })
 
 const isBodyRow = (row: Element): boolean => {
   const kind = row.getAttribute(gridMarks.kind)
@@ -115,7 +115,7 @@ export const readOutline: {
           lineOf
         )
       ),
-      ...(all.count > 0 ? A.makeBy(all.count, (index) => bodyLine(all, index)) : []),
+      ...all.outline,
       ...A.getSomes(
         A.map(
           A.filter(drawn, (row) => row.getAttribute(gridMarks.kind) === "Totals"),
@@ -125,69 +125,96 @@ export const readOutline: {
     ]
   })
   const heading = A.findFirst(drawn, (row) => row.getAttribute(gridMarks.kind) === "Heading")
-  const columns = heading.pipe(
-    O.map((row) =>
-      A.getSomes(A.map(A.fromIterable(row.children), (cell) => O.fromNullishOr(cell.getAttribute(gridMarks.column))))
-    ),
-    O.getOrElse(() => [])
+  if (O.isNone(heading)) return O.none()
+  const columns = A.getSomes(
+    A.map(A.fromIterable(heading.value.children), (cell) => O.fromNullOr(cell.getAttribute(gridMarks.column)))
   )
   const first = A.findFirst(drawn, isBodyRow)
   const room = region.clientHeight - heightOf(region.querySelector("thead")) - heightOf(region.querySelector("tfoot"))
-  const line = first.pipe(
-    O.map(heightOf),
-    O.filter((height) => height > 0),
-    O.getOrElse(() => estimatedLine)
-  )
+  const measured = O.filter(O.map(first, heightOf), (height) => height > 0)
+  const line = O.isSome(measured) ? measured.value : estimatedLine
   return A.isReadonlyArrayNonEmpty(lines) && A.isReadonlyArrayNonEmpty(columns)
-    ? O.some({ lines, columns, page: pageLines(room, line) })
+    ? O.some(GridOutline.make({ lines, columns, page: pageLines(room, line) }))
     : O.none()
 })
 
 const escape = (value: string): string => CSS.escape(value)
 
-const rowOf = (region: Element, line: string): O.Option<Element> =>
+const rowOf: {
+  (line: string): (region: Element) => O.Option<Element>
+  (region: Element, line: string): O.Option<Element>
+} = dual(2, (region: Element, line: string): O.Option<Element> =>
   O.fromNullishOr(region.querySelector(`tr[${gridMarks.line}="${escape(line)}"]`))
+)
 
-const cellIn = (row: Element, column: string): O.Option<HTMLElement> =>
+const cellIn: {
+  (column: string): (row: Element) => O.Option<HTMLElement>
+  (row: Element, column: string): O.Option<HTMLElement>
+} = dual(2, (row: Element, column: string): O.Option<HTMLElement> =>
   O.fromNullishOr(row.querySelector<HTMLElement>(`:scope > [${gridMarks.column}="${escape(column)}"]`))
+)
 
 // The element that takes focus for `cell`: a group's button on a group's row, else the cell's control where it has one
 // (a heading's or a total's menu), else the cell itself.
-const targetOf = (region: Element, cell: GridCell): O.Option<HTMLElement> =>
+const targetOf: {
+  (cell: GridCell): (region: Element) => O.Option<HTMLElement>
+  (region: Element, cell: GridCell): O.Option<HTMLElement>
+} = dual(2, (region: Element, cell: GridCell): O.Option<HTMLElement> =>
   O.flatMap(rowOf(region, cell.line), (row) =>
     row.getAttribute(gridMarks.kind) === "Group"
       ? O.fromNullishOr(row.querySelector<HTMLElement>(targetSelector))
-      : O.map(cellIn(row, cell.column), (found) => found.querySelector<HTMLElement>(targetSelector) ?? found)
+      : O.map(cellIn(row, cell.column), (found) => {
+          const target = found.querySelector<HTMLElement>(targetSelector)
+          return P.isNotNull(target) ? target : found
+        })
   )
+)
 
 // The cell a focused element is in, and that cell's element; none outside the grid's cells.
-const cellAt = (
-  region: Element,
-  target: Element
-): O.Option<{ readonly cell: GridCell; readonly element: HTMLElement; readonly group: boolean }> =>
-  O.flatMap(O.fromNullishOr(target.closest<HTMLElement>(`[${gridMarks.column}]`)), (element) =>
-    O.flatMap(O.fromNullishOr(element.closest(lineSelector)), (row) =>
-      region.contains(row)
-        ? O.some({
-            cell: {
-              line: row.getAttribute(gridMarks.line) ?? "",
-              column: element.getAttribute(gridMarks.column) ?? ""
-            },
-            element,
-            group: row.getAttribute(gridMarks.kind) === "Group"
-          })
-        : O.none()
+const cellAt: {
+  (
+    target: Element
+  ): (region: Element) => O.Option<{ readonly cell: GridCell; readonly element: HTMLElement; readonly group: boolean }>
+  (
+    region: Element,
+    target: Element
+  ): O.Option<{ readonly cell: GridCell; readonly element: HTMLElement; readonly group: boolean }>
+} = dual(
+  2,
+  (
+    region: Element,
+    target: Element
+  ): O.Option<{ readonly cell: GridCell; readonly element: HTMLElement; readonly group: boolean }> =>
+    O.flatMap(O.fromNullishOr(target.closest<HTMLElement>(`[${gridMarks.column}]`)), (element) =>
+      O.flatMap(O.fromNullishOr(element.closest(lineSelector)), (row) =>
+        region.contains(row)
+          ? O.map(
+              O.all({
+                line: O.fromNullOr(row.getAttribute(gridMarks.line)),
+                column: O.fromNullOr(element.getAttribute(gridMarks.column))
+              }),
+              (cell) => ({
+                cell: GridCell.make(cell),
+                element,
+                group: row.getAttribute(gridMarks.kind) === "Group"
+              })
+            )
+          : O.none()
+      )
     )
-  )
+)
 
 // The one element with tabindex 0: the stop's; every other cell and control keeps the -1 it is drawn with.
-const markStop = (region: Element, target: HTMLElement): void => {
+const markStop: {
+  (target: HTMLElement): (region: Element) => void
+  (region: Element, target: HTMLElement): void
+} = dual(2, (region: Element, target: HTMLElement): void => {
   A.forEach(A.fromIterable(region.querySelectorAll<HTMLElement>('[tabindex="0"]')), (element) => {
     if (element !== target && (element.hasAttribute(gridMarks.column) || element.hasAttribute(gridMarks.target)))
       element.tabIndex = -1
   })
   target.tabIndex = 0
-}
+})
 
 const px = (value: string): number => {
   const parsed = Number.parseFloat(value)
@@ -196,7 +223,10 @@ const px = (value: string): number => {
 
 // Scrolls `region` so the cell `target` is in shows clear of the held heading row (and the coverage line under it), the
 // held totals row and the held columns; a held heading, total or column is not scrolled for.
-const reveal = (region: HTMLElement, target: HTMLElement): void =>
+const reveal: {
+  (target: HTMLElement): (region: HTMLElement) => void
+  (region: HTMLElement, target: HTMLElement): void
+} = dual(2, (region: HTMLElement, target: HTMLElement): void =>
   O.match(O.fromNullishOr(target.closest<HTMLElement>("td,th")), {
     onNone: () => undefined,
     onSome: (cell) => {
@@ -214,15 +244,19 @@ const reveal = (region: HTMLElement, target: HTMLElement): void =>
       }
       const drawn = cell.getBoundingClientRect()
       const delta = revealDelta({
-        cell: { top: drawn.top, bottom: drawn.bottom, left: drawn.left, right: drawn.right },
-        port,
-        held: { x: cell.style.position === "sticky", y: cell.closest("thead,tfoot") !== null }
+        cell: GridBox.make({ top: drawn.top, bottom: drawn.bottom, left: drawn.left, right: drawn.right }),
+        port: GridBox.make(port),
+        held: { x: cell.style.position === "sticky", y: P.isNotNull(cell.closest("thead,tfoot")) }
       })
       if (delta.x !== 0 || delta.y !== 0) region.scrollBy({ left: delta.x, top: delta.y })
     }
   })
+)
 
-const focusCell = (region: HTMLElement, cell: GridCell): void =>
+const focusCell: {
+  (cell: GridCell): (region: HTMLElement) => void
+  (region: HTMLElement, cell: GridCell): void
+} = dual(2, (region: HTMLElement, cell: GridCell): void =>
   O.match(targetOf(region, cell), {
     onNone: () => undefined,
     onSome: (target) => {
@@ -230,12 +264,16 @@ const focusCell = (region: HTMLElement, cell: GridCell): void =>
       reveal(region, target)
     }
   })
+)
 
 // How long a cell a key moved to may take to be drawn before it is given up: a long body's window draws its line on
 // the next draw, which a busy page (a sort of 15,000 rows) can hold back by most of a second.
 const pendingFor = 3000
 
-const sameFocus = (a: O.Option<GridFocus>, b: GridFocus): boolean =>
+const sameFocus: {
+  (b: GridFocus): (a: O.Option<GridFocus>) => boolean
+  (a: O.Option<GridFocus>, b: GridFocus): boolean
+} = dual(2, (a: O.Option<GridFocus>, b: GridFocus): boolean =>
   O.exists(
     a,
     (found) =>
@@ -244,8 +282,9 @@ const sameFocus = (a: O.Option<GridFocus>, b: GridFocus): boolean =>
       found.cell.line === b.cell.line &&
       found.cell.column === b.cell.column
   )
+)
 
-const isLost = (): boolean => document.activeElement === null || document.activeElement === document.body
+const isLost = (): boolean => P.isNull(document.activeElement) || document.activeElement === document.body
 
 /**
  * What a table that edits gives its grid: who is looking (a viewer's keys are the grid's alone), and what is done with
@@ -278,19 +317,25 @@ export interface GridRegionKit {
    * The key listener; `body` is a long body's every line, which the window does not all draw, and `edit` what a table
    * that edits does with Enter, F2 and Ctrl+Z.
    */
-  readonly onKeyDownCapture: (
-    event: React.KeyboardEvent<HTMLDivElement>,
-    body: O.Option<BodyLines>,
-    edit: O.Option<GridEdit>
-  ) => void
+  readonly onKeyDownCapture: (input: {
+    readonly event: React.KeyboardEvent<HTMLDivElement>
+    readonly body: O.Option<BodyLines>
+    readonly edit: O.Option<GridEdit>
+  }) => void
   /** A double-click on a cell: what F2 does there, for a table that edits; nothing for one that reads. */
-  readonly onDoubleClick: (
-    event: React.MouseEvent<HTMLDivElement>,
-    body: O.Option<BodyLines>,
-    edit: O.Option<GridEdit>
-  ) => void
-  readonly onFocus: (event: React.FocusEvent<HTMLDivElement>, edit: O.Option<GridEdit>) => void
-  readonly onBlur: (event: React.FocusEvent<HTMLDivElement>, edit: O.Option<GridEdit>) => void
+  readonly onDoubleClick: (input: {
+    readonly event: React.MouseEvent<HTMLDivElement>
+    readonly body: O.Option<BodyLines>
+    readonly edit: O.Option<GridEdit>
+  }) => void
+  readonly onFocus: (input: {
+    readonly event: React.FocusEvent<HTMLDivElement>
+    readonly edit: O.Option<GridEdit>
+  }) => void
+  readonly onBlur: (input: {
+    readonly event: React.FocusEvent<HTMLDivElement>
+    readonly edit: O.Option<GridEdit>
+  }) => void
 }
 
 /**
@@ -311,25 +356,30 @@ export const gridRegion: {
   const update = (change: (now: GridState) => GridState) => registry.set(state, change(registry.get(state)))
   // The cell focus is in: a group's row is one stop, its button under the title column, so on it the stop keeps the
   // column it was entered from (Down then goes on in that column).
-  const cellOf = (at: { readonly cell: GridCell; readonly group: boolean }): GridCell =>
-    registry.get(state).stop.pipe(
-      O.filter((stop) => at.group && stop.cell.line === at.cell.line),
-      O.map((stop) => stop.cell),
-      O.getOrElse(() => at.cell)
-    )
-  const take = (region: Element, focus: GridFocus) =>
+  const cellOf = (at: { readonly cell: GridCell; readonly group: boolean }): GridCell => {
+    const stop = registry.get(state).stop
+    return O.isSome(stop) && at.group && stop.value.cell.line === at.cell.line ? stop.value.cell : at.cell
+  }
+  const take: {
+    (focus: GridFocus): (region: Element) => O.Option<HTMLElement>
+    (region: Element, focus: GridFocus): O.Option<HTMLElement>
+  } = dual(2, (region: Element, focus: GridFocus) =>
     O.map(targetOf(region, focus.cell), (target) => {
       markStop(region, target)
       return target
     })
+  )
   // Focuses `cell` now when it is drawn; else keeps it pending, and the draw that adds it (the window keeps the stop's
   // line, and the stop was set first) focuses it and scrolls to it, however many frames that draw takes.
-  const focusDrawn = (region: HTMLElement, cell: GridCell): void => {
+  const focusDrawn: {
+    (cell: GridCell): (region: HTMLElement) => void
+    (region: HTMLElement, cell: GridCell): void
+  } = dual(2, (region: HTMLElement, cell: GridCell): void => {
     if (O.isSome(targetOf(region, cell))) {
       update((now) => GridState.make({ ...now, pending: O.none() }))
       focusCell(region, cell)
     } else update((now) => GridState.make({ ...now, pending: O.some({ cell, until: performance.now() + pendingFor }) }))
-  }
+  })
   // A pending cell now drawn is focused; one not drawn yet keeps the stop where the key set it (the drawn rows do not
   // hold its line yet, so settling now would move the stop off it), until it is given up.
   const waitsFor = (region: HTMLElement): boolean =>
@@ -366,13 +416,13 @@ export const gridRegion: {
       Atom.withEquality(O.makeEquivalence((a: GridCell, b: GridCell) => a.line === b.line && a.column === b.column))
     ),
     ref: (region) => {
-      if (region === null) return undefined
+      if (P.isNull(region)) return undefined
       settleIn(region)
       const observer = new MutationObserver(() => settleIn(region))
       observer.observe(region, { childList: true, subtree: true })
       return () => observer.disconnect()
     },
-    onKeyDownCapture: (event, body, edit) => {
+    onKeyDownCapture: ({ event, body, edit }) => {
       const region = event.currentTarget
       const target = event.target
       if (!(target instanceof HTMLElement) || !region.contains(target)) return
@@ -386,7 +436,7 @@ export const gridRegion: {
           const handle = target.matches(handleSelector)
           const control = target.hasAttribute(gridMarks.target)
           if (!handle && !control && target !== at.element) return
-          const focus = settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 }))
+          const focus = settle(outline, O.some(GridFocus.make({ cell: cellOf(at), line: 0, column: 0 })))
           const access = O.match(edit, { onNone: () => viewer, onSome: (found) => found.access })
           EditIntent.match(editIntent(outline, GridAt.make({ focus, control, handle }), key, access), {
             Grid: ({ intent }) =>
@@ -396,17 +446,17 @@ export const gridRegion: {
                 Focus: ({ cell }) => {
                   event.preventDefault()
                   // The stop first, so focus on a group's button keeps the column the key came from.
-                  const next = settle(outline, O.some({ cell, line: 0, column: 0 }))
+                  const next = settle(outline, O.some(GridFocus.make({ cell, line: 0, column: 0 })))
                   update((now) => GridState.make({ ...now, stop: O.some(next) }))
                   focusDrawn(region, cell)
                 },
                 Open: ({ line }) => {
                   event.preventDefault()
-                  O.map(targetOf(region, { line, column: at.cell.column }), (button) => button.click())
+                  O.map(targetOf(region, GridCell.make({ line, column: at.cell.column })), (button) => button.click())
                 },
                 Close: ({ line }) => {
                   event.preventDefault()
-                  O.map(targetOf(region, { line, column: at.cell.column }), (button) => button.click())
+                  O.map(targetOf(region, GridCell.make({ line, column: at.cell.column })), (button) => button.click())
                 }
               }),
             Edit: (intent) => {
@@ -425,29 +475,29 @@ export const gridRegion: {
         }
       )
     },
-    onDoubleClick: (event, body, edit) => {
+    onDoubleClick: ({ event, body, edit }) => {
       const region = event.currentTarget
       const target = event.target
       if (!(target instanceof Element) || !region.contains(target) || getIsEditableTarget(target)) return
       O.map(
         O.all({ at: cellAt(region, target), outline: readOutline(region, body), found: edit }),
         ({ at, outline, found }) => {
-          const focus = settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 }))
-          const control = target.closest(targetSelector) !== null
-          const handle = target.closest(handleSelector) !== null
+          const focus = settle(outline, O.some(GridFocus.make({ cell: cellOf(at), line: 0, column: 0 })))
+          const control = P.isNotNull(target.closest(targetSelector))
+          const handle = P.isNotNull(target.closest(handleSelector))
           const intent = doubleClickIntent(outline, GridAt.make({ focus, control, handle }), found.access)
           if (!EditIntent.guards.Grid(intent)) found.act(intent)
         }
       )
     },
-    onFocus: (event, edit) => {
+    onFocus: ({ event, edit }) => {
       const region = event.currentTarget
       const target = event.target
       const focused = target instanceof Element && region.contains(target) ? cellAt(region, target) : O.none()
       focused.pipe(
         O.flatMap((at) =>
           O.map(readOutline(region, O.none()), (outline) =>
-            settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 }))
+            settle(outline, O.some(GridFocus.make({ cell: cellOf(at), line: 0, column: 0 })))
           )
         ),
         O.match({
@@ -461,14 +511,14 @@ export const gridRegion: {
         })
       )
     },
-    onBlur: (event, edit) => {
+    onBlur: ({ event, edit }) => {
       const left = event.target
       const next = event.relatedTarget
-      if (next !== null) {
+      if (P.isNotNull(next)) {
         // To another cell the focus listener follows; elsewhere the grid lets go (a menu's focus takes it back).
         if (!event.currentTarget.contains(next)) {
           update((now) => GridState.make({ ...now, holding: false, pending: O.none() }))
-          if (!(next instanceof Element && next.closest("[data-cell-editor]") !== null))
+          if (!(next instanceof Element && P.isNotNull(next.closest("[data-cell-editor]"))))
             O.map(edit, (found) => found.focusLine(O.none()))
         }
         return

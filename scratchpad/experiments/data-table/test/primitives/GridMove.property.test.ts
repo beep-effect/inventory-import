@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -178,7 +179,7 @@ describe("a key press over any grid", () => {
         const intent = gridIntent(outline, at, key)
         if (GridIntent.guards.Focus(intent)) {
           const to = lineIndex(outline, intent.cell.line)
-          expect(O.getOrThrow(first) <= to && to <= O.getOrThrow(last)).toBe(true)
+          expect(Num.between(to, { minimum: O.getOrThrow(first), maximum: O.getOrThrow(last) })).toBe(true)
           expect(key === "PageDown" ? to > at.focus.line : to < at.focus.line).toBe(true)
         }
       })

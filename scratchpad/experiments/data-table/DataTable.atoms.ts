@@ -1,7 +1,10 @@
 /**
  * The sample selection, the rows read from the hosted scratch query, the table's query, the rows it leaves, the quick
  * facets' counts and the totals row's summary.
+ *
+ * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -13,7 +16,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
+import { itemsSearch, itemsTable, readableItemCodes } from "./DataTable.data.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { $I } from "./internal/identity.ts"
 import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
@@ -108,12 +111,7 @@ export const sampleRows = runtime.atom((get) => {
  * The selected sample's items as the items table reads them: each stored item with Active and Discontinued derived
  * from its stocking, computed once here.
  */
-export const itemRows = runtime.atom(
-  Effect.fnUntraced(function* (get) {
-    const rows = yield* get.result(sampleRows)
-    return A.map(rows, itemsDerived.row)
-  })
-)
+export const itemRows = runtime.atom((get) => Effect.map(get.result(sampleRows), A.map(itemsDerived.row)))
 
 /** Where the checked Items definition keeps its query and view. */
 export const itemsKeep = itemsTable.pipe(
@@ -142,12 +140,12 @@ export const tableQuery = keptItems.query
 export const tableQueryRefused = keptItems.refused
 
 // The selected sample's rows held under the items source, through the tag only.
-const heldSource = runtime.atom(
-  Effect.fnUntraced(function* (get) {
-    const rows = yield* get.result(itemRows)
+const heldSource = runtime.atom((get) =>
+  Effect.flatMap(get.result(itemRows), (rows) => {
     const locale = get(readerLocale)
-    const { metadata } = yield* Effect.fromResult(itemsTable)
-    return ItemsSource.of(TableSource.held(rows, metadata, { locale, search: itemsSearch, words: itemsWords }))
+    return Effect.map(Effect.fromResult(itemsTable), ({ metadata }) =>
+      ItemsSource.of(TableSource.held(rows, metadata, { locale, search: itemsSearch, words: readableItemCodes }))
+    )
   })
 )
 
@@ -155,11 +153,10 @@ const heldSource = runtime.atom(
  * The rows the table shows: the selected sample's rows through the items source, under the table's query. A refused
  * query fails with `QueryRefused`. The held source is provided here; the rows are read through the tag only.
  */
-export const shownRows = runtime.atom(
-  Effect.fnUntraced(function* (get) {
-    const source = yield* get.result(heldSource)
+export const shownRows = runtime.atom((get) =>
+  Effect.flatMap(get.result(heldSource), (source) => {
     const query = get(tableQuery)
-    return yield* ItemsSource.use((items) => items.rows(withOrderShown(query, openingOrder))).pipe(
+    return Effect.flatMap(ItemsSource, (items) => items.rows(withOrderShown(query, openingOrder))).pipe(
       Effect.provideService(ItemsSource, source)
     )
   })
@@ -170,14 +167,15 @@ export const shownRows = runtime.atom(
  * filter menu's lists), each value with the rows it would show and the rows with none ("Not set"); for the quantity
  * on hand and the unit cost (the sliders), the lowest and highest value.
  */
-export const facetsShown = runtime.atom(
-  Effect.fnUntraced(function* (get) {
-    const source = yield* get.result(heldSource)
+export const facetsShown = runtime.atom((get) =>
+  Effect.flatMap(get.result(heldSource), (source) => {
     const query = get(tableQuery)
-    return yield* A.match(facetRequests, {
+    return A.match(facetRequests, {
       onEmpty: () => Effect.succeed([]),
       onNonEmpty: (requests) =>
-        ItemsSource.use((items) => items.facets(query, requests)).pipe(Effect.provideService(ItemsSource, source))
+        Effect.flatMap(ItemsSource, (items) => items.facets(query, requests)).pipe(
+          Effect.provideService(ItemsSource, source)
+        )
     })
   })
 )
@@ -192,12 +190,11 @@ export const summaryOf = (view: Atom.Atom<TableView>) => {
   // Only what the summary is asked for: a moved, pinned or sized column, or a group opened or closed, does not work
   // the totals and groups out again over every row.
   const request = Atom.map(view, summaryRequestOf(columns)).pipe(Atom.withEquality(S.toEquivalence(SummaryRequest)))
-  return runtime.atom(
-    Effect.fnUntraced(function* (get) {
-      const source = yield* get.result(heldSource)
+  return runtime.atom((get) =>
+    Effect.flatMap(get.result(heldSource), (source) => {
       const query = get(tableQuery)
       const asked = get(request)
-      return yield* ItemsSource.use((items) => items.summary(query, asked)).pipe(
+      return Effect.flatMap(ItemsSource, (items) => items.summary(query, asked)).pipe(
         Effect.provideService(ItemsSource, source)
       )
     })

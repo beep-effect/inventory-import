@@ -21,7 +21,7 @@ import {
 import { ColumnView, TableView } from "../../table/TableView.ts"
 
 const name = PropertyApiName.make
-const base = initialView(Result.getOrThrow(itemsLayout), 1440 - 255, 74)
+const base = itemsLayout.pipe(Result.getOrThrow, initialView(1440 - 255, 74))
 const options = { prefix: "", base }
 const room = 1366
 const sure = (view: O.Option<TableView>): TableView => O.getOrThrow(view)
@@ -264,7 +264,8 @@ describe("moving, pinning and sizing in the address", () => {
   ]
 
   it.each(before)("reads $entries as the reader before order and width did", ({ drawn, entries, refused, table }) => {
-    const opened = table === "items" ? base : initialView(Result.getOrThrow(everyTypeLayout), 1440, everyTypeAround)
+    const opened =
+      table === "items" ? base : everyTypeLayout.pipe(Result.getOrThrow, initialView(1440, everyTypeAround))
     const read = readView(entries, { prefix: "", base: opened })
     expect(read.refused).toEqual(refused)
     expect(
@@ -417,6 +418,8 @@ describe("moving, pinning and sizing in the address", () => {
     )
     expect(names.length).toBeGreaterThan(20)
     A.forEach(names, (column) => expect(keys).not.toContain(column))
-    expect(initialView(Result.getOrThrow(everyTypeLayout), 1440, everyTypeAround).columns.length).toBeGreaterThan(0)
+    expect(everyTypeLayout.pipe(Result.getOrThrow, initialView(1440, everyTypeAround)).columns.length).toBeGreaterThan(
+      0
+    )
   })
 })

@@ -12,11 +12,13 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as Iterable from "effect/Iterable"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
 import { GripVertical, Settings2 } from "lucide-react"
 import type * as React from "react"
@@ -141,25 +143,27 @@ const keepListOpen = (event: KeyboardEvent) => {
 }
 
 // A column's label and its place among the listed columns, by its id.
-const placeOf = (columns: ReadonlyArray<ViewColumn>, id: string) =>
-  O.map(
-    A.findFirstIndex(columns, (column) => column.id === id),
-    (index) => ({
-      label: columns[index]!.label,
-      place: index + 1,
-      of: columns.length
-    })
-  )
+interface ColumnPlace {
+  readonly label: string
+  readonly place: number
+  readonly of: number
+}
 
-const sayOf = (
-  columns: ReadonlyArray<ViewColumn>,
-  id: string,
-  step: "lifted" | "over" | "dropped" | "putBack"
-): string =>
-  placeOf(columns, id).pipe(
-    O.map((at) => movingSentence({ ...at, step })),
-    O.getOrElse(() => "")
+const placeOf: {
+  (id: string): (columns: ReadonlyArray<ViewColumn>) => O.Option<ColumnPlace>
+  (columns: ReadonlyArray<ViewColumn>, id: string): O.Option<ColumnPlace>
+} = dual(2, (columns: ReadonlyArray<ViewColumn>, id: string): O.Option<ColumnPlace> =>
+  A.findFirst(columns, (column, index) =>
+    column.id === id ? O.some({ label: column.label, place: index + 1, of: columns.length }) : O.none()
   )
+)
+
+const sayOf: {
+  (id: string, step: "lifted" | "over" | "dropped" | "putBack"): (columns: ReadonlyArray<ViewColumn>) => string
+  (columns: ReadonlyArray<ViewColumn>, id: string, step: "lifted" | "over" | "dropped" | "putBack"): string
+} = dual(3, (columns: ReadonlyArray<ViewColumn>, id: string, step: "lifted" | "over" | "dropped" | "putBack"): string =>
+  A.join(O.toArray(O.map(placeOf(columns, id), (at) => movingSentence({ ...at, step }))), "")
+)
 
 // The drag's words by the columns' labels and places in the whole list: dnd-kit's own say a column's id and count
 // only the columns of the drag's own run.
@@ -173,32 +177,32 @@ const announcementsOf = (columns: ReadonlyArray<ViewColumn>) => ({
   }: {
     readonly active: { readonly id: string | number }
     readonly over: { readonly id: string | number } | null
-  }) =>
-    over === null || over.id === active.id
-      ? undefined
-      : O.all([placeOf(columns, String(active.id)), placeOf(columns, String(over.id))]).pipe(
-          O.map(([moving, at]) => movingSentence({ label: moving.label, step: "over", place: at.place, of: at.of })),
-          O.getOrElse(() => undefined)
-        ),
+  }) => {
+    if (P.isNull(over) || over.id === active.id) return undefined
+    const placed = O.all([placeOf(columns, String(active.id)), placeOf(columns, String(over.id))])
+    if (O.isNone(placed)) return undefined
+    const [moving, at] = placed.value
+    return movingSentence({ label: moving.label, step: "over", place: at.place, of: at.of })
+  },
   onDragEnd: ({
     active,
     over
   }: {
     readonly active: { readonly id: string | number }
     readonly over: { readonly id: string | number } | null
-  }) =>
-    over === null
-      ? sayOf(columns, String(active.id), "putBack")
-      : O.all([placeOf(columns, String(active.id)), placeOf(columns, String(over.id))]).pipe(
-          O.map(([moving, at]) => movingSentence({ label: moving.label, step: "dropped", place: at.place, of: at.of })),
-          O.getOrElse(() => undefined)
-        ),
+  }) => {
+    if (P.isNull(over)) return sayOf(columns, String(active.id), "putBack")
+    const placed = O.all([placeOf(columns, String(active.id)), placeOf(columns, String(over.id))])
+    if (O.isNone(placed)) return undefined
+    const [moving, at] = placed.value
+    return movingSentence({ label: moving.label, step: "dropped", place: at.place, of: at.of })
+  },
   onDragCancel: ({ active }: { readonly active: { readonly id: string | number } }) =>
     sayOf(columns, String(active.id), "putBack")
 })
 
 // The listed columns cut into their runs, in order: each run is its own sortable, so a drag never leaves its run.
-const runsOf = (columns: ReadonlyArray<ViewColumn>): ReadonlyArray<ReadonlyArray<ViewColumn>> =>
+const runsOf = (columns: ReadonlyArray<ViewColumn>): ReadonlyArray<A.NonEmptyReadonlyArray<ViewColumn>> =>
   A.fromIterable(Iterable.groupWith(columns, (first, next) => first.run === next.run && next.run !== "Held"))
 
 // One run of columns with a grip each: dragged, or lifted with Space and moved with the arrows, a column moves in the
@@ -218,7 +222,7 @@ const ReorderedRun = (props: {
     onDragEnd={(event) => {
       const ids = A.map(props.columns, (column) => column.id)
       const from = A.findFirstIndex(ids, (id) => id === String(event.active.id))
-      const to = A.findFirstIndex(ids, (id) => event.over !== null && id === String(event.over.id))
+      const to = A.findFirstIndex(ids, (id) => P.isNotNull(event.over) && id === String(event.over.id))
       const moved = O.flatMap(O.all([from, to]), ([start, end]) =>
         start === end ? O.none() : O.flatMap(A.get(ids, start), (id) => A.insertAt(A.remove(ids, start), end, id))
       )
@@ -264,7 +268,7 @@ const ReorderedColumns = (props: {
   <FacetedGroup>
     {A.map(runsOf(props.columns), (run) => (
       <ReorderedRun
-        key={run[0]!.id}
+        key={A.headNonEmpty(run).id}
         run={run}
         columns={props.columns}
         onToggle={props.onToggle}
@@ -275,39 +279,43 @@ const ReorderedColumns = (props: {
 )
 
 // Ctrl+Up and Ctrl+Down in the search box move the highlighted column a place within its run, or say why it stays.
-const stepKey = (
-  event: React.KeyboardEvent<HTMLInputElement>,
-  columns: ReadonlyArray<ViewColumn>,
-  onReorder: (order: ReadonlyArray<string>) => void,
-  say: (text: string) => void
-) => {
+const stepKey = ({
+  event,
+  columns,
+  onReorder,
+  say
+}: {
+  readonly event: React.KeyboardEvent<HTMLInputElement>
+  readonly columns: ReadonlyArray<ViewColumn>
+  readonly onReorder: (order: ReadonlyArray<string>) => void
+  readonly say: (text: string) => void
+}) => {
   if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
   if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
   event.preventDefault()
   const highlighted = event.currentTarget.closest("[cmdk-root]")?.querySelector('[cmdk-item][aria-selected="true"]')
   // The list highlights by an option's words; the option carries its column's id.
-  const id = highlighted?.getAttribute("data-column") ?? ""
+  const id = O.fromNullishOr(highlighted?.getAttribute("data-column"))
   const by = event.key === "ArrowUp" ? -1 : 1
-  A.findFirst(columns, (column) => column.id === id).pipe(
-    O.flatMap((column) => O.map(placeOf(columns, column.id), (at) => [column, at] as const)),
-    O.map(([column, at]) =>
+  O.map(
+    O.flatMap(
+      O.flatMap(id, (found) => A.findFirst(columns, (column) => column.id === found)),
+      (column) => O.map(placeOf(columns, column.id), (at) => [column, at] as const)
+    ),
+    ([column, at]) =>
       O.match(stepInList(columns, column.id, by), {
-        onNone: () => {
+        onNone: () =>
           // At the list's own end there is no why to give; elsewhere the column's run, or its being held, is it.
-          const target = at.place + by
-          const outOfBounds = !Num.between(target, { minimum: 1, maximum: at.of })
           say(
-            outOfBounds
+            at.place + by < 1 || at.place + by > at.of
               ? movingSentence({ ...at, step: "stays" })
               : movingSentence({ ...at, step: "stays", why: column.run })
-          )
-        },
+          ),
         onSome: (order) => {
           onReorder(order)
           say(movingSentence({ ...at, place: at.place + by, step: "moved" }))
         }
       })
-    )
   )
 }
 
@@ -322,7 +330,8 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
   const say = useAtomSet(viewListSaid)
   const search = useAtomValue(viewListSearch)
   const setSearch = useAtomSet(viewListSearch)
-  const words = props.labels ?? english
+  const labels = O.fromUndefinedOr(props.labels)
+  const words = O.isSome(labels) ? labels.value : english
   const coverage = props.coverage
   const typeIcons = props.typeIcons
   const shown = A.map(
@@ -351,7 +360,8 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
           value={search}
           onValueChange={setSearch}
           onKeyDown={(event) => {
-            if (props.onReorder !== undefined) stepKey(event, props.columns, props.onReorder, say)
+            if (props.onReorder !== undefined)
+              stepKey({ event, columns: props.columns, onReorder: props.onReorder, say })
           }}
         />
         {/* A search ranks the list by moving its options; emptying the box does not move them back, so the list is drawn
@@ -370,17 +380,17 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
           ) : (
             <ReorderedColumns columns={props.columns} onToggle={props.onToggle} onReorder={props.onReorder} />
           )}
-          {coverage === undefined && typeIcons === undefined ? null : (
+          {P.isUndefined(coverage) && P.isUndefined(typeIcons) ? null : (
             <>
               <FacetedSeparator />
               <FacetedGroup>
-                {coverage === undefined ? null : (
+                {P.isUndefined(coverage) ? null : (
                   <FacetedItem value={coverageValue} keywords={[coverage.label]} onSelect={coverage.onSwitch}>
                     {coverage.label}
                     <FacetedItemIndicator />
                   </FacetedItem>
                 )}
-                {typeIcons === undefined ? null : (
+                {P.isUndefined(typeIcons) ? null : (
                   <FacetedItem value={typeIconsValue} keywords={[typeIcons.label]} onSelect={typeIcons.onSwitch}>
                     {typeIcons.label}
                     <FacetedItemIndicator />

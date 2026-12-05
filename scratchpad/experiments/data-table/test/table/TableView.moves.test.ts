@@ -36,9 +36,9 @@ import type { TableView } from "../../table/TableView.ts"
 
 const name = PropertyApiName.make
 const wide = 1440
-const items = initialView(Result.getOrThrow(itemsLayout), Number.POSITIVE_INFINITY, itemsAround)
+const items = itemsLayout.pipe(Result.getOrThrow, initialView(Number.POSITIVE_INFINITY, itemsAround))
 const opened = hideColumn(items, PropertyApiName.make("reorderPoint"))
-const everyType = initialView(Result.getOrThrow(everyTypeLayout), wide, everyTypeAround)
+const everyType = everyTypeLayout.pipe(Result.getOrThrow, initialView(wide, everyTypeAround))
 const room = 1366
 
 const order = (view: TableView) => A.map(view.columns, (column) => column.property)
@@ -162,7 +162,7 @@ describe("sizing a column", () => {
   it("draws each column wider by its icon's room while the type icons are on, and at its set width at rest", () => {
     // The Items layout's ten columns at their set widths; with the icons the four that read cut (UoM, Unit cost, Qty on
     // hand, Active) have their 22 px back, and so does every other.
-    const atRest = initialView(Result.getOrThrow(itemsLayout), wide, itemsAround)
+    const atRest = itemsLayout.pipe(Result.getOrThrow, initialView(wide, itemsAround))
     const rest = A.map(shownWidths(atRest, 0, 0), ([, width]) => width)
     const withIcons = A.map(shownWidths(switchTypeIcons(atRest), 0, 0), ([, width]) => width)
     expect(rest).toEqual([200, 104, 136, 84, 104, 136, 116, 98, 124, 232])
@@ -267,7 +267,7 @@ describe("a step in the View list", () => {
 
 describe("held columns in a narrower frame", () => {
   // As `?pin=uom.start,name.start&width=uom.800` reads: UoM at 800 px and Name held, made where the room was 1366.
-  const wideUom = resizeColumn(sure(pinColumn(items, items, name("uom"), room)), name("uom"), 800, room)
+  const wideUom = pinColumn(items, items, name("uom"), room).pipe(sure, resizeColumn(name("uom"), 800, room))
   const both = sure(pinColumn(wideUom, items, name("name"), room))
 
   it("draws every pin where the frame leaves room for the widest other column", () => {

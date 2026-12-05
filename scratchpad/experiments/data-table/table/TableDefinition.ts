@@ -9,6 +9,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -40,9 +41,10 @@ import { ColumnLayout } from "./TableView.ts"
  *
  * @category identifiers
  */
-export const CellName = S.NonEmptyString.check(
-  S.isPattern(/^[A-Z][A-Za-z0-9]*$/, { message: "Expected a cell's name in PascalCase" })
-).pipe(S.brand("CellName"), $I.annotate("CellName", { description: "The name a cell is registered under in a kit." }))
+export const CellName = S.NonEmptyString.check(S.isPattern(/^[A-Z][A-Za-z0-9]*$/)).pipe(
+  S.brand("CellName"),
+  $I.annotate("CellName", { description: "The name a cell is registered under in a kit." })
+)
 
 /**
  * Runtime type of {@link CellName}.
@@ -70,9 +72,7 @@ export declare namespace CellName {
  *
  * @category identifiers
  */
-export const DerivationName = S.NonEmptyString.check(
-  S.isPattern(/^[A-Z][A-Za-z0-9]*$/, { message: "Expected a derivation's name in PascalCase" })
-).pipe(
+export const DerivationName = S.NonEmptyString.check(S.isPattern(/^[A-Z][A-Za-z0-9]*$/)).pipe(
   S.brand("DerivationName"),
   $I.annotate("DerivationName", { description: "The name a derivation of a row is registered under." })
 )
@@ -402,7 +402,6 @@ const eachSortPropertyOnce = S.makeFilter(
   (order: ReadonlyArray<PropertyOrdering>) => A.dedupe(A.map(order, (key) => key.property)).length === order.length,
   {
     description: "Each column appears at most once in the opening order.",
-    message: "The opening sorts by a column twice",
     arbitraryConstraint: { uniqueBy: (key: PropertyOrdering) => key.property }
   }
 )
@@ -421,7 +420,7 @@ export class TableOpening extends S.Opaque<TableOpening, { readonly brand: uniqu
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<PropertyOrdering>>([]))
     ),
     quickFacets: S.Array(PropertyApiName.annotateKey({ description: "A column with a quick filter." })).pipe(
-      S.check(S.isUnique({ message: "A quick filter names a column twice" })),
+      S.check(S.isUnique()),
       S.annotateKey({
         description: "The columns with a quick filter in the toolbar, in its order; none when not said."
       }),
@@ -429,7 +428,7 @@ export class TableOpening extends S.Opaque<TableOpening, { readonly brand: uniqu
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<PropertyApiName>>([]))
     ),
     rangeFilters: S.Array(PropertyApiName.annotateKey({ description: "A column with a range control." })).pipe(
-      S.check(S.isUnique({ message: "A range filter names a column twice" })),
+      S.check(S.isUnique()),
       S.annotateKey({ description: "The columns with a range control, in toolbar order; none when not said." }),
       S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<PropertyApiName>>([])),
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<PropertyApiName>>([]))
@@ -467,7 +466,6 @@ const eachColumnOnce = S.makeFilter(
   {
     title: "Each column once",
     description: "A definition shows each property at most once.",
-    message: "A definition shows a property twice",
     arbitraryConstraint: { uniqueBy: (column: ColumnDefinition) => column.property }
   }
 )
@@ -479,8 +477,7 @@ const stepsAsideOnce = S.makeFilter(
   },
   {
     title: "One column a place",
-    description: "No two columns take one place in the queue to step aside.",
-    message: "Two columns take one place in the queue to step aside"
+    description: "No two columns take one place in the queue to step aside."
   }
 )
 
@@ -490,7 +487,6 @@ const eachDerivedOnce = S.makeFilter(
   {
     title: "Each derived property once",
     description: "A definition derives each property at most once.",
-    message: "A definition derives a property twice",
     arbitraryConstraint: { uniqueBy: (entry: DerivedProperty) => entry.property }
   }
 )
@@ -517,7 +513,7 @@ const openingNamesColumns = S.makeFilter(
   {
     title: "The opening names columns",
     description: "Every column the opening names (in its order, its quick filters, the always shown) is a column.",
-    message: "The opening names a column the definition does not show"
+    expected: "an opening that never names a column the definition does not show"
   }
 )
 
@@ -529,8 +525,7 @@ const alwaysShownDoesNotStepAside = S.makeFilter(
     ),
   {
     title: "An always-shown column stays visible",
-    description: "A column that stays visible has no place in the queue to step aside.",
-    message: "An always-shown column cannot have a steps-aside place"
+    description: "A column that stays visible has no place in the queue to step aside."
   }
 )
 

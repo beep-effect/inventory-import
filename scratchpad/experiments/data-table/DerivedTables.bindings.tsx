@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as Atom from "effect/reactivity/Atom"
 
 import { facetsShown, itemRows, itemsWrite, shownRows, tableQuery, tableQueryRefused } from "./DataTable.atoms.ts"
 import { itemsAround } from "./DataTable.data.tsx"

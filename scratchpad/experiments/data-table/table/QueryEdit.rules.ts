@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import { dual, pipe } from "effect/Function"
@@ -13,6 +14,8 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { getSomesStruct } from "@beep/utils/Option"
 
 import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import * as Filter from "../core/Filter/index.ts"
@@ -24,7 +27,14 @@ import type { PropertyDefinition } from "../core/Property/Property.model.ts"
 import { PropertySelector, PropertyType } from "../core/Property/Property.model.ts"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
 import type { ConditionKind, ConditionOperator, Join } from "./Condition.ts"
-import { Condition, NoValueOperator, OneValueOperator, SeveralValueOperator, TwoValueOperator } from "./Condition.ts"
+import {
+  Condition,
+  NoValueOperator,
+  OneValueOperator,
+  SeveralValueOperator,
+  TwoValueOperator,
+  isBlankText
+} from "./Condition.ts"
 import { daysOfInstantFilter, instantFilterOfDays } from "./DayOnInstant.rules.ts"
 import { FacetChoice } from "./Facet.ts"
 import type { PropertyDescription } from "./Metadata.ts"
@@ -38,28 +48,54 @@ import { TableQuery } from "./TableQuery.ts"
 type ObjectFilter = Filter.ObjectFilter
 type PropertyTable = Readonly<Record<PropertyApiName, PropertyDefinition>>
 
-const withParts = (
-  query: TableQuery,
-  parts: {
+const withParts: {
+  (parts: {
     readonly where?: O.Option<ObjectFilter>
     readonly orderBy?: ReadonlyArray<PropertyOrdering>
     readonly search?: string
     readonly within?: ReadonlyArray<WithinRange>
-  }
-): TableQuery =>
-  TableQuery.make({
-    where: parts.where ?? query.where,
-    orderBy: parts.orderBy ?? query.orderBy,
-    search: parts.search ?? query.search,
-    within: parts.within ?? query.within
-  })
+  }): (query: TableQuery) => TableQuery
+  (
+    query: TableQuery,
+    parts: {
+      readonly where?: O.Option<ObjectFilter>
+      readonly orderBy?: ReadonlyArray<PropertyOrdering>
+      readonly search?: string
+      readonly within?: ReadonlyArray<WithinRange>
+    }
+  ): TableQuery
+} = dual(
+  2,
+  (
+    query: TableQuery,
+    parts: {
+      readonly where?: O.Option<ObjectFilter>
+      readonly orderBy?: ReadonlyArray<PropertyOrdering>
+      readonly search?: string
+      readonly within?: ReadonlyArray<WithinRange>
+    }
+  ): TableQuery =>
+    TableQuery.make({
+      ...query,
+      ...getSomesStruct({
+        where: O.fromNullishOr(parts.where),
+        orderBy: O.fromNullishOr(parts.orderBy),
+        search: O.fromNullishOr(parts.search),
+        within: O.fromNullishOr(parts.within)
+      })
+    })
+)
 
 // -----------------------------------------------------------------------------
 // A condition and the tree
 // -----------------------------------------------------------------------------
 
-const between = (property: PropertyApiName, from: ScalarValue, to: ScalarValue): ObjectFilter =>
+const between: {
+  (from: ScalarValue, to: ScalarValue): (property: PropertyApiName) => ObjectFilter
+  (property: PropertyApiName, from: ScalarValue, to: ScalarValue): ObjectFilter
+} = dual(3, (property: PropertyApiName, from: ScalarValue, to: ScalarValue): ObjectFilter =>
   Filter.every([Filter.gte(property, from), Filter.lte(property, to)])
+)
 
 const oneValue: {
   readonly [K in OneValueOperator]: (property: PropertyApiName, value: ScalarValue) => ObjectFilter
@@ -77,10 +113,14 @@ const oneValue: {
 }
 
 // A list holds any of the values: one `Contains`, or an `Or` of them.
-const hasAny = (property: PropertyApiName, values: A.NonEmptyReadonlyArray<ScalarValue>): ObjectFilter =>
+const hasAny: {
+  (values: A.NonEmptyReadonlyArray<ScalarValue>): (property: PropertyApiName) => ObjectFilter
+  (property: PropertyApiName, values: A.NonEmptyReadonlyArray<ScalarValue>): ObjectFilter
+} = dual(2, (property: PropertyApiName, values: A.NonEmptyReadonlyArray<ScalarValue>): ObjectFilter =>
   values.length === 1
     ? Filter.contains(property, A.headNonEmpty(values))
     : Filter.some(A.map(values, (value) => Filter.contains(property, value)))
+)
 
 /**
  * The port's filter a condition writes: "is" an `Eq`, "is not" a `Not` of one, "contains" a `ContainsText` and "does
@@ -113,17 +153,34 @@ export const toFilter: (condition: Condition) => ObjectFilter = Condition.match(
 const byName = (filter: Filter.PropertyFilter): O.Option<PropertyApiName> =>
   PropertySelector.matchOrElse(filter.property, { Property: ({ apiName }) => O.some(apiName) }, () => O.none())
 
-const one = (filter: Filter.PropertyFilter, operator: OneValueOperator, value: ScalarValue): O.Option<Condition> =>
+const one: {
+  (operator: OneValueOperator, value: ScalarValue): (filter: Filter.PropertyFilter) => O.Option<Condition>
+  (filter: Filter.PropertyFilter, operator: OneValueOperator, value: ScalarValue): O.Option<Condition>
+} = dual(3, (filter: Filter.PropertyFilter, operator: OneValueOperator, value: ScalarValue): O.Option<Condition> =>
   O.map(byName(filter), (property) => Condition.cases.One.make({ property, operator, value }))
+)
 
-const several = (
-  filter: Filter.PropertyFilter,
-  operator: SeveralValueOperator,
-  values: ReadonlyArray<ScalarValue>
-): O.Option<Condition> =>
-  A.isReadonlyArrayNonEmpty(values)
-    ? O.map(byName(filter), (property) => Condition.cases.Several.make({ property, operator, values }))
-    : O.none()
+const several: {
+  (
+    operator: SeveralValueOperator,
+    values: ReadonlyArray<ScalarValue>
+  ): (filter: Filter.PropertyFilter) => O.Option<Condition>
+  (
+    filter: Filter.PropertyFilter,
+    operator: SeveralValueOperator,
+    values: ReadonlyArray<ScalarValue>
+  ): O.Option<Condition>
+} = dual(
+  3,
+  (
+    filter: Filter.PropertyFilter,
+    operator: SeveralValueOperator,
+    values: ReadonlyArray<ScalarValue>
+  ): O.Option<Condition> =>
+    A.isReadonlyArrayNonEmpty(values)
+      ? O.map(byName(filter), (property) => Condition.cases.Several.make({ property, operator, values }))
+      : O.none()
+)
 
 const isGte = Filter.ObjectFilter.guards.Gte
 const isLte = Filter.ObjectFilter.guards.Lte
@@ -146,21 +203,34 @@ const contained = (
 // At least `least` `Contains` leaves on one property, each naming it, and nothing else: an `Or` needs two (one value
 // is a bare `Contains`), an `And` one ("has all of" one value is an `And` of one). A leaf on a field of a group of
 // fields names no property, so a tree that holds one is no list condition (read as one, it would be dropped).
-const containsAll = (
-  filters: ReadonlyArray<ObjectFilter>,
-  least: number
-): O.Option<{ readonly leaf: Filter.PropertyFilter; readonly values: A.NonEmptyReadonlyArray<ScalarValue> }> => {
-  const leaves = A.filter(filters, isContains)
-  const named = A.flatMap(leaves, (leaf) => O.toArray(byName(leaf)))
-  const names = A.dedupe(named)
-  const values = A.map(leaves, (leaf) => leaf.value)
-  return filters.length >= least &&
-    leaves.length === filters.length &&
-    named.length === leaves.length &&
-    names.length === 1
-    ? O.flatMap(A.head(leaves), (leaf) => (A.isReadonlyArrayNonEmpty(values) ? O.some({ leaf, values }) : O.none()))
-    : O.none()
-}
+const containsAll: {
+  (
+    least: number
+  ): (
+    filters: ReadonlyArray<ObjectFilter>
+  ) => O.Option<{ readonly leaf: Filter.PropertyFilter; readonly values: A.NonEmptyReadonlyArray<ScalarValue> }>
+  (
+    filters: ReadonlyArray<ObjectFilter>,
+    least: number
+  ): O.Option<{ readonly leaf: Filter.PropertyFilter; readonly values: A.NonEmptyReadonlyArray<ScalarValue> }>
+} = dual(
+  2,
+  (
+    filters: ReadonlyArray<ObjectFilter>,
+    least: number
+  ): O.Option<{ readonly leaf: Filter.PropertyFilter; readonly values: A.NonEmptyReadonlyArray<ScalarValue> }> => {
+    const leaves = A.filter(filters, isContains)
+    const named = A.flatMap(leaves, (leaf) => O.toArray(byName(leaf)))
+    const names = A.dedupe(named)
+    const values = A.map(leaves, (leaf) => leaf.value)
+    return filters.length >= least &&
+      leaves.length === filters.length &&
+      named.length === leaves.length &&
+      names.length === 1
+      ? O.flatMap(A.head(leaves), (leaf) => (A.isReadonlyArrayNonEmpty(values) ? O.some({ leaf, values }) : O.none()))
+      : O.none()
+  }
+)
 
 /**
  * The condition a filter is, read back: the exact inverse of {@link toFilter}. None for a shape no condition writes (a
@@ -252,10 +322,14 @@ export const joinOf = (query: TableQuery): Join => (O.exists(query.where, isOr) 
 
 // Whenever there is a chip, the tree is the join of the chips, even of one, so the join the person chose survives
 // the chips coming and going; with none it is no filter, so an empty `And` (refused by the port) never arises.
-const withChips = (query: TableQuery, join: Join, chips: ReadonlyArray<ObjectFilter>): TableQuery =>
+const withChips: {
+  (join: Join, chips: ReadonlyArray<ObjectFilter>): (query: TableQuery) => TableQuery
+  (query: TableQuery, join: Join, chips: ReadonlyArray<ObjectFilter>): TableQuery
+} = dual(3, (query: TableQuery, join: Join, chips: ReadonlyArray<ObjectFilter>): TableQuery =>
   withParts(query, {
     where: A.isReadonlyArrayEmpty(chips) ? O.none() : O.some(join === "Or" ? Filter.some(chips) : Filter.every(chips))
   })
+)
 
 /**
  * Adds a chip at the end, under the query's join.
@@ -376,9 +450,10 @@ const facetChoiceOf =
 export const facetChosen: {
   (property: PropertyApiName): (query: TableQuery) => FacetChoice
   (query: TableQuery, property: PropertyApiName): FacetChoice
-} = dual(2, (query: TableQuery, property: PropertyApiName): FacetChoice =>
-  O.getOrElse(A.findFirst(conditionsOf(query), facetChoiceOf(property)), () => nothingChosen)
-)
+} = dual(2, (query: TableQuery, property: PropertyApiName): FacetChoice => {
+  const chosen = A.findFirst(conditionsOf(query), facetChoiceOf(property))
+  return O.isSome(chosen) ? chosen.value : nothingChosen
+})
 
 /**
  * What a quick facet has ticked after a tick in its list, given the keys the list gives back (each value by its text,
@@ -459,41 +534,71 @@ export const setFacet: {
 
 // The first condition of the query a quick control owns on a property: one that reads back as one of its operators
 // there, and its place among the conditions.
-const ownedBy = (
-  query: TableQuery,
-  property: PropertyApiName,
-  operators: ReadonlyArray<ConditionOperator>
-): O.Option<{ readonly index: number; readonly condition: Condition }> =>
-  A.findFirst(conditionsOf(query), (filter, index) =>
-    pipe(
-      fromFilter(filter, {}),
-      O.filter((condition) => condition.property === property && A.contains(operators, condition.operator)),
-      O.map((condition) => ({ index, condition }))
+const ownedBy: {
+  (
+    property: PropertyApiName,
+    operators: ReadonlyArray<ConditionOperator>
+  ): (query: TableQuery) => O.Option<{ readonly index: number; readonly condition: Condition }>
+  (
+    query: TableQuery,
+    property: PropertyApiName,
+    operators: ReadonlyArray<ConditionOperator>
+  ): O.Option<{ readonly index: number; readonly condition: Condition }>
+} = dual(
+  3,
+  (
+    query: TableQuery,
+    property: PropertyApiName,
+    operators: ReadonlyArray<ConditionOperator>
+  ): O.Option<{ readonly index: number; readonly condition: Condition }> =>
+    A.findFirst(conditionsOf(query), (filter, index) =>
+      pipe(
+        fromFilter(filter, {}),
+        O.filter((condition) => condition.property === property && A.contains(operators, condition.operator)),
+        O.map((condition) => ({ index, condition }))
+      )
     )
-  )
+)
 
 // Writes a quick control's condition in its place: added at the end when it had none, removed when there is none
 // now, the other conditions and the join kept.
-const writeOwned = (
-  query: TableQuery,
-  owned: O.Option<{ readonly index: number }>,
-  next: O.Option<ObjectFilter>
-): TableQuery =>
-  O.match(owned, {
-    onNone: () => O.match(next, { onNone: () => query, onSome: (filter) => addCondition(query, filter) }),
-    onSome: ({ index }) =>
-      O.match(next, {
-        onNone: () => removeCondition(query, index),
-        onSome: (filter) => replaceCondition(query, index, filter)
-      })
-  })
+const writeOwned: {
+  (owned: O.Option<{ readonly index: number }>, next: O.Option<ObjectFilter>): (query: TableQuery) => TableQuery
+  (query: TableQuery, owned: O.Option<{ readonly index: number }>, next: O.Option<ObjectFilter>): TableQuery
+} = dual(
+  3,
+  (query: TableQuery, owned: O.Option<{ readonly index: number }>, next: O.Option<ObjectFilter>): TableQuery =>
+    O.match(owned, {
+      onNone: () => O.match(next, { onNone: () => query, onSome: (filter) => addCondition(query, filter) }),
+      onSome: ({ index }) =>
+        O.match(next, {
+          onNone: () => removeCondition(query, index),
+          onSome: (filter) => replaceCondition(query, index, filter)
+        })
+    })
+)
 
-const setOwned = (
-  query: TableQuery,
-  property: PropertyApiName,
-  operators: ReadonlyArray<ConditionOperator>,
-  next: O.Option<Condition>
-): TableQuery => writeOwned(query, ownedBy(query, property, operators), O.map(next, toFilter))
+const setOwned: {
+  (
+    property: PropertyApiName,
+    operators: ReadonlyArray<ConditionOperator>,
+    next: O.Option<Condition>
+  ): (query: TableQuery) => TableQuery
+  (
+    query: TableQuery,
+    property: PropertyApiName,
+    operators: ReadonlyArray<ConditionOperator>,
+    next: O.Option<Condition>
+  ): TableQuery
+} = dual(
+  4,
+  (
+    query: TableQuery,
+    property: PropertyApiName,
+    operators: ReadonlyArray<ConditionOperator>,
+    next: O.Option<Condition>
+  ): TableQuery => writeOwned(query, ownedBy(query, property, operators), O.map(next, toFilter))
+)
 
 const rangeOperators: ReadonlyArray<ConditionOperator> = ["Between"]
 
@@ -668,17 +773,28 @@ export const setDays: {
 
 // The first condition the calendar wrote on a column of instants: one that reads back as one day or a first and a
 // last day on it, as the filter menu reads it.
-const instantDaysOwned = (
-  query: TableQuery,
-  property: PropertyApiName
-): O.Option<{ readonly index: number; readonly days: ReadonlyArray<string> }> =>
-  A.findFirst(conditionsOf(query), (filter, index) =>
-    pipe(
-      daysOfInstantFilter(filter),
-      O.filter((draft) => draft.property === property && A.contains(dayOperators, draft.operator)),
-      O.map((draft) => ({ index, days: draft.texts }))
+const instantDaysOwned: {
+  (
+    property: PropertyApiName
+  ): (query: TableQuery) => O.Option<{ readonly index: number; readonly days: ReadonlyArray<string> }>
+  (
+    query: TableQuery,
+    property: PropertyApiName
+  ): O.Option<{ readonly index: number; readonly days: ReadonlyArray<string> }>
+} = dual(
+  2,
+  (
+    query: TableQuery,
+    property: PropertyApiName
+  ): O.Option<{ readonly index: number; readonly days: ReadonlyArray<string> }> =>
+    A.findFirst(conditionsOf(query), (filter, index) =>
+      pipe(
+        daysOfInstantFilter(filter),
+        O.filter((draft) => draft.property === property && A.contains(dayOperators, draft.operator)),
+        O.map((draft) => ({ index, days: draft.texts }))
+      )
     )
-  )
+)
 
 /**
  * The days today's calendar shows chosen on a column of instants (a Timestamp): the day or days a condition it wrote
@@ -738,20 +854,19 @@ export const setInstantDays: {
 // The sort
 // -----------------------------------------------------------------------------
 
-const directionOf = (ordering: PropertyOrdering): SortDirection => O.getOrElse(ordering.direction, () => "Asc")
-
-const key = (property: PropertyApiName, direction: SortDirection): PropertyOrdering =>
+const key: {
+  (direction: SortDirection): (property: PropertyApiName) => PropertyOrdering
+  (property: PropertyApiName, direction: SortDirection): PropertyOrdering
+} = dual(2, (property: PropertyApiName, direction: SortDirection): PropertyOrdering =>
   PropertyOrdering.make({ property, direction: O.some(direction) })
+)
 
-// The keys with the one at an index changed; an index with no key changes nothing.
-const replaceAt = (
-  orderBy: ReadonlyArray<PropertyOrdering>,
-  index: number,
-  change: (ordering: PropertyOrdering) => PropertyOrdering
-): ReadonlyArray<PropertyOrdering> => O.getOrElse(A.modify(orderBy, index, change), () => orderBy)
-
-const indexOf = (query: TableQuery, property: PropertyApiName): O.Option<number> =>
+const indexOf: {
+  (property: PropertyApiName): (query: TableQuery) => O.Option<number>
+  (query: TableQuery, property: PropertyApiName): O.Option<number>
+} = dual(2, (query: TableQuery, property: PropertyApiName): O.Option<number> =>
   A.findFirstIndex(query.orderBy, (ordering) => ordering.property === property)
+)
 
 /**
  * Where a column stands in the sort, and which way: none when it does not sort the rows.
@@ -768,7 +883,7 @@ export const sortPriority: {
   ): O.Option<{ readonly index: number; readonly direction: SortDirection }>
 } = dual(2, (query: TableQuery, property: PropertyApiName) =>
   O.flatMap(indexOf(query, property), (index) =>
-    O.map(A.get(query.orderBy, index), (ordering) => ({ index, direction: directionOf(ordering) }))
+    O.map(A.get(query.orderBy, index), (ordering) => ({ index, direction: PropertyOrdering.directionOf(ordering) }))
   )
 )
 
@@ -817,12 +932,19 @@ export const setOrderBy: {
   (query: TableQuery, orderBy: ReadonlyArray<PropertyOrdering>): TableQuery
 } = dual(2, (query: TableQuery, orderBy: ReadonlyArray<PropertyOrdering>): TableQuery => withParts(query, { orderBy }))
 
-const sameOrder = (left: ReadonlyArray<PropertyOrdering>, right: ReadonlyArray<PropertyOrdering>): boolean =>
-  left.length === right.length &&
-  A.every(
-    A.zip(left, right),
-    ([one, other]) => one.property === other.property && directionOf(one) === directionOf(other)
-  )
+const sameOrder: {
+  (right: ReadonlyArray<PropertyOrdering>): (left: ReadonlyArray<PropertyOrdering>) => boolean
+  (left: ReadonlyArray<PropertyOrdering>, right: ReadonlyArray<PropertyOrdering>): boolean
+} = dual(
+  2,
+  (left: ReadonlyArray<PropertyOrdering>, right: ReadonlyArray<PropertyOrdering>): boolean =>
+    left.length === right.length &&
+    A.every(
+      A.zip(left, right),
+      ([one, other]) =>
+        one.property === other.property && PropertyOrdering.directionOf(one) === PropertyOrdering.directionOf(other)
+    )
+)
 
 /**
  * The order the rows are shown in: the order chosen; else the table's own when nothing is searched (today's Items
@@ -900,16 +1022,21 @@ export const updateSortKey: {
     query: TableQuery,
     property: PropertyApiName,
     next: { readonly property?: PropertyApiName; readonly direction?: SortDirection }
-  ): TableQuery =>
-    next.property !== undefined && next.property !== property && O.isSome(indexOf(query, next.property))
-      ? query
-      : withParts(query, {
-          orderBy: A.map(query.orderBy, (ordering) =>
-            ordering.property === property
-              ? key(next.property ?? ordering.property, next.direction ?? directionOf(ordering))
-              : ordering
-          )
+  ): TableQuery => {
+    const rename = O.fromUndefinedOr(next.property)
+    if (O.exists(rename, (name) => name !== property && O.isSome(indexOf(query, name)))) return query
+    const direction = O.fromUndefinedOr(next.direction)
+    return withParts(query, {
+      orderBy: A.map(query.orderBy, (ordering) => {
+        if (ordering.property !== property) return ordering
+        const ordered = O.orElse(direction, () => O.some(PropertyOrdering.directionOf(ordering)))
+        return O.match(rename, {
+          onNone: () => PropertyOrdering.make({ property: ordering.property, direction: ordered }),
+          onSome: (name) => PropertyOrdering.make({ property: name, direction: ordered })
         })
+      })
+    })
+  }
 )
 
 /**
@@ -921,11 +1048,15 @@ export const reverseSortKey: {
   (index: number): (query: TableQuery) => TableQuery
   (query: TableQuery, index: number): TableQuery
 } = dual(2, (query: TableQuery, index: number): TableQuery =>
-  withParts(query, {
-    orderBy: replaceAt(query.orderBy, index, (ordering) =>
-      key(ordering.property, directionOf(ordering) === "Asc" ? "Desc" : "Asc")
-    )
-  })
+  O.match(
+    A.modify(query.orderBy, index, (ordering) =>
+      key(ordering.property, PropertyOrdering.directionOf(ordering) === "Asc" ? "Desc" : "Asc")
+    ),
+    {
+      onNone: () => withParts(query, { orderBy: query.orderBy }),
+      onSome: (orderBy) => withParts(query, { orderBy })
+    }
+  )
 )
 
 /**
@@ -1089,6 +1220,8 @@ export const operatorsAs: {
 // The data types whose operand is written as the text typed: their digits or their day are kept exactly.
 const isKeptAsText = S.is(PropertyTypeKind.pick(["Decimal", "Long", "Date", "Timestamp", "String"]))
 
+const readOperandText = S.decodeResult(S.Trim.check(S.isMinLength(1)))
+
 /**
  * Reads what a person typed as the operand of a column: decoded by the port's codec for the column's data type
  * (through a list to its elements), then written in the family the port's policy takes. A decimal, a long, a day and
@@ -1106,22 +1239,22 @@ export const operandOf: {
   (column: { readonly property: PropertyDescription }, typed: string): Result.Result<ScalarValue, PropertyTypeKind> => {
     const type = column.property.definition.dataType
     const tag = operandType(type).type
-    const text = Str.trim(typed)
-    if (Str.isEmpty(text)) {
-      return Result.fail(tag)
-    }
-    return pipe(
-      S.decodeResult(operandCodec(type))(text),
+    return readOperandText(typed).pipe(
       Result.mapError(() => tag),
-      Result.flatMap((decoded): Result.Result<ScalarValue, PropertyTypeKind> =>
-        isKeptAsText(tag)
-          ? Result.succeed(text)
-          : P.isNumber(decoded)
-            ? // A float holds single precision: 1.1 typed is the float its cell reads as 1.1.
-              Result.succeed(PropertyTypeKind.is.Float(tag) ? Math.fround(decoded) : decoded)
-            : P.isBoolean(decoded)
-              ? Result.succeed(decoded)
-              : Result.fail(tag)
+      Result.flatMap((text) =>
+        S.decodeResult(operandCodec(type))(text).pipe(
+          Result.mapError(() => tag),
+          Result.flatMap((decoded): Result.Result<ScalarValue, PropertyTypeKind> =>
+            isKeptAsText(tag)
+              ? Result.succeed(text)
+              : P.isNumber(decoded)
+                ? // A float holds single precision: 1.1 typed is the float its cell reads as 1.1.
+                  Result.succeed(PropertyTypeKind.is.Float(tag) ? Math.fround(decoded) : decoded)
+                : P.isBoolean(decoded)
+                  ? Result.succeed(decoded)
+                  : Result.fail(tag)
+          )
+        )
       )
     )
   }
@@ -1139,10 +1272,10 @@ export const operandOf: {
  * @category models
  */
 export type DraftProblem = Data.TaggedEnum<{
-  Unreadable: { readonly kind: PropertyTypeKind; readonly index: number }
-  NoneChosen: {}
-  OneEnd: {}
-  Reversed: {}
+  readonly Unreadable: { readonly kind: PropertyTypeKind; readonly index: number }
+  readonly NoneChosen: {}
+  readonly OneEnd: {}
+  readonly Reversed: {}
 }>
 
 /**
@@ -1156,12 +1289,13 @@ const isNoValue = S.is(NoValueOperator)
 const isOneValue = S.is(OneValueOperator)
 const isTwoValue = S.is(TwoValueOperator)
 
-const isBlankText = (text: string): boolean => Str.isEmpty(Str.trim(text))
-
 // Whether a range's two read ends are in order (a start equal to its end is one value). A range is offered only on
 // numbers and days, which no language orders differently, so no locale is asked for. Ends the codec cannot read are
 // left to the interpreter, which refuses them.
-const inOrder = (column: { readonly property: PropertyDescription }, from: ScalarValue, to: ScalarValue): boolean => {
+const inOrder: {
+  (from: ScalarValue, to: ScalarValue): (column: { readonly property: PropertyDescription }) => boolean
+  (column: { readonly property: PropertyDescription }, from: ScalarValue, to: ScalarValue): boolean
+} = dual(3, (column: { readonly property: PropertyDescription }, from: ScalarValue, to: ScalarValue): boolean => {
   const type = column.property.definition.dataType
   const decode = S.decodeUnknownResult(operandCodec(type))
   return O.match(sortable(operandType(type), "und"), {
@@ -1172,7 +1306,7 @@ const inOrder = (column: { readonly property: PropertyDescription }, from: Scala
         onSuccess: ([start, end]) => scalar.order(start, end) <= 0
       })
   })
-}
+})
 
 /**
  * The condition the filter popup's draft says: each value it needs read by {@link operandOf}, in order, the first
@@ -1198,15 +1332,17 @@ export const conditionOfDraft: {
     typed: ReadonlyArray<string>
   ): Result.Result<Condition, DraftProblem> => {
     const property = PropertyApiName.make(column.property.name)
-    // The value typed at a place, read as the column's data type; a missing one is empty text, which no column reads.
-    const at = (index: number) =>
-      Result.mapError(
-        operandOf(
-          column,
-          O.getOrElse(A.get(typed, index), () => "")
-        ),
-        (kind) => DraftProblem.Unreadable({ kind, index })
-      )
+    const at = (index: number): Result.Result<ScalarValue, DraftProblem> =>
+      O.match(A.get(typed, index), {
+        onNone: () =>
+          Result.fail(
+            DraftProblem.Unreadable({
+              kind: operandType(column.property.definition.dataType).type,
+              index
+            })
+          ),
+        onSome: (text) => Result.mapError(operandOf(column, text), (kind) => DraftProblem.Unreadable({ kind, index }))
+      })
     const isEmptyAt = (index: number) => O.match(A.get(typed, index), { onNone: () => true, onSome: isBlankText })
     if (isNoValue(operator)) {
       return Result.succeed(Condition.cases.None.make({ property, operator }))

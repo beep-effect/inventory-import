@@ -6,11 +6,12 @@
  *
  * @packageDocumentation
  */
+
 import { useAtom } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
-import * as Atom from "effect/reactivity/Atom"
 
 import { cn } from "cn"
 import { ChevronsUpDown, GripVertical, ListTree, Trash2 } from "lucide-react"
@@ -40,16 +41,11 @@ import {
 } from "@inventory/ui/components/sortable"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
+import { groupFieldOpenOf, groupOpenOf } from "./DataTableGroupMenu.atoms.ts"
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
 import { groupIconAlone } from "./GroupMenu.rules.ts"
 import { groupWords } from "./GroupWords.data.ts"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
-
-/** Whether one group menu on screen is open, made for each menu (its `useId`). */
-const menuOpen = Atom.family((_instance: string) => Atom.make(false))
-
-/** One grouping row's field list, open or not, made for each row (its menu's `useId` and its column). */
-const fieldOpen = Atom.family((_instance: string) => Atom.make(false))
 
 /**
  * What {@link DataTableGroupMenu} takes.
@@ -76,16 +72,16 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
   const id = React.useId()
   const labelId = React.useId()
   const descriptionId = React.useId()
-  const [open, setOpen] = useAtom(menuOpen(id))
+  const [open, setOpen] = useAtom(groupOpenOf(id))
   const grouped = !groupIconAlone(props.keys)
 
   // Worked out in each draw: the columns not grouping the rows yet, as the sort menu offers its own.
   const columns = A.filter(props.columns, (column) => !A.contains(props.keys, column.id))
-  const labelOf = (key: string) =>
-    A.findFirst(props.columns, (column) => column.id === key).pipe(
-      O.map((column) => column.label),
-      O.getOrElse(() => key)
-    )
+  const labelOf = (key: string) => {
+    const match = A.findFirst(props.columns, (column) => column.id === key)
+    return O.isSome(match) ? match.value.label : key
+  }
+
   const removeLabel = (key: string) => `${groupWords.remove.before} ${labelOf(key)} ${groupWords.remove.after}`
 
   const contentId = `${id}-content`
@@ -229,7 +225,7 @@ interface GroupItemProps {
 const GroupItem = (props: GroupItemProps) => {
   const dir = useDirection()
   const listboxId = `${props.itemId}-field-listbox`
-  const [open, setOpen] = useAtom(fieldOpen(props.itemId))
+  const [open, setOpen] = useAtom(groupFieldOpenOf(props.itemId))
   return (
     <SortableItem id={props.itemId} value={props.id} asChild>
       <div
@@ -248,7 +244,7 @@ const GroupItem = (props: GroupItemProps) => {
           open={open}
           onOpenChange={setOpen}
           onValueChange={(columnId) => {
-            if (columnId === undefined || Str.isEmpty(columnId)) return
+            if (P.isUndefined(columnId) || Str.isEmpty(columnId)) return
             setOpen(false)
             props.onChange(columnId)
           }}

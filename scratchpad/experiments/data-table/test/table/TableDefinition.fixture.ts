@@ -3,10 +3,22 @@
  *
  * @packageDocumentation
  */
-// The Items definition of report 10, section 2, as JSON with the range controls in their toolbar order.
+
+import * as S from "effect/Schema"
+
+import { TableKeep } from "../../table/TableAddress.ts"
+import { CellName, ColumnDrawing } from "../../table/TableDefinition.ts"
+
+/** A constructor for an input format drawing with its rule as written on the wire. */
+export const EncodedFormatDrawing = ColumnDrawing.cases.Format.mapFields(({ rule, ...fields }) => ({
+  ...fields,
+  rule: S.toEncoded(rule)
+}))
+
+/** The Items definition with the range controls in toolbar order. */
 export const itemsDefinitionJson = {
   objectType: "@inventory/catalog-contract/StoredItem",
-  keep: { _tag: "Address", prefix: "" },
+  keep: TableKeep.cases.Address.make({ prefix: "" }),
   derived: [
     { property: "isActive", derivation: "ItemIsActive" },
     { property: "discontinuedOn", derivation: "ItemDiscontinuedOn" }
@@ -17,7 +29,7 @@ export const itemsDefinitionJson = {
       property: "sku",
       access: "Reads",
       label: "SKU",
-      drawing: { _tag: "Cell", name: "Code" },
+      drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("Code") }),
       opening: { width: 104 }
     },
     { property: "category", access: "Edits", label: "Category", opening: { width: 136, listed: true } },
@@ -33,8 +45,7 @@ export const itemsDefinitionJson = {
       property: "quantityOnHand",
       access: "Edits",
       label: "Qty on hand",
-      drawing: {
-        _tag: "Format",
+      drawing: EncodedFormatDrawing.make({
         rule: {
           type: "Number",
           format: {
@@ -43,7 +54,7 @@ export const itemsDefinitionJson = {
             unit: { type: "PropertyType", propertyApiName: "uom" }
           }
         }
-      },
+      }),
       parameters: { unit: { type: "PropertyType", propertyApiName: "uom" } },
       opening: { width: 136 }
     },
@@ -51,8 +62,7 @@ export const itemsDefinitionJson = {
       property: "reorderPoint",
       access: "Edits",
       label: "Reorder point",
-      drawing: {
-        _tag: "Format",
+      drawing: EncodedFormatDrawing.make({
         rule: {
           type: "Number",
           format: {
@@ -61,7 +71,7 @@ export const itemsDefinitionJson = {
             unit: { type: "PropertyType", propertyApiName: "uom" }
           }
         }
-      },
+      }),
       parameters: { unit: { type: "PropertyType", propertyApiName: "uom" } },
       opening: { width: 116, stepsAside: 7 }
     },
@@ -83,7 +93,7 @@ export const itemsDefinitionJson = {
       property: "tags",
       access: "Reads",
       label: "Tags",
-      drawing: { _tag: "Cell", name: "CommaList" },
+      drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("CommaList") }),
       opening: { width: 150, stepsAside: 3, plainHeading: true, listed: true }
     },
     { property: "firstReceivedOn", access: "Edits", label: "First received", opening: { width: 124, stepsAside: 6 } },
@@ -103,14 +113,14 @@ export const itemsDefinitionJson = {
       property: "vendors",
       access: "Reads",
       label: "Vendors",
-      drawing: { _tag: "Cell", name: "VendorNames" },
+      drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("VendorNames") }),
       opening: { width: 232, stepsAside: 9, plainHeading: true }
     },
     {
       property: "createdAt",
       access: "Reads",
       label: "Added",
-      drawing: { _tag: "Cell", name: "AddedBy" },
+      drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("AddedBy") }),
       opening: { width: 180, stepsAside: 1 }
     }
   ],

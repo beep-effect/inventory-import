@@ -1,7 +1,10 @@
 /// <reference types="effect/ui/html/HtmlServerViteDocument" />
 /**
  * The server entry: one route per API page, rendered in dev and prerendered in `vite build`.
+ *
+ * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
@@ -14,7 +17,7 @@ import { document } from "virtual:effect/ui/document"
 import model from "./Reference.model.json"
 import { pages, pathOf } from "./Reference.rules.ts"
 import { Reference } from "./Reference.schema.ts"
-import { referencePage } from "./ReferencePage.component.ts"
+import { ReferenceComponents } from "./ReferencePage.component.ts"
 
 const reference = S.decodeUnknownEffect(Reference)(model)
 
@@ -25,7 +28,7 @@ export default reference.pipe(
       HttpRouter.route(
         "GET",
         pathOf(page, decoded.package),
-        HtmlServer.renderToHtml(referencePage(), {
+        HtmlServer.renderToHtml(ReferenceComponents.ReferencePage, {
           reference: decoded,
           moduleName: page.module.moduleName,
           apiName: page.api.apiName

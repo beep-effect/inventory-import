@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import { dual } from "effect/Function"
@@ -14,23 +15,26 @@ import * as Str from "effect/String"
 
 import * as React from "react"
 
+import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { PropertyDefinition } from "../core/Property/Property.model.ts"
-import type { DatetimePreset, PropertyOrConstant } from "../core/ValueFormat/index.ts"
+import { PropertyType } from "../core/Property/Property.model.ts"
+import type { DatetimePreset } from "../core/ValueFormat/index.ts"
 import {
-  allowedDatetimePresets,
-  checkFormat,
   DatetimeFormat,
   DatetimeTimezone,
   DurationFormatStyle,
   FormatInput,
-  formatValue,
   NumberFormat,
   NumberFormatOptions,
   NumberRatio,
   NumberScale,
-  siblingsOf,
-  ValueFormat
+  PropertyOrConstant,
+  ValueFormat,
+  allowedDatetimePresets,
+  checkFormat,
+  formatValue,
+  siblingsOf
 } from "../core/ValueFormat/index.ts"
 import { formatWords } from "../primitives/FormatWords.data.ts"
 import type { FormatParameters } from "./FormatChoice.ts"
@@ -42,13 +46,21 @@ import type { ResolvedColumn } from "./Resolve.ts"
 import type { TableView } from "./TableView.ts"
 import { unitSiblingOf } from "./TotalChoice.rules.ts"
 
-const choice = (id: string, words: string, rule: ValueFormat): FormatChoice =>
+const choice: {
+  (words: string, rule: ValueFormat): (id: string) => FormatChoice
+  (id: string, words: string, rule: ValueFormat): FormatChoice
+} = dual(3, (id: string, words: string, rule: ValueFormat): FormatChoice =>
   FormatChoice.make({ id: FormatChoiceId.make(id), words, rule })
+)
 
 // A choice's words with its parameter: a constant is named ("Currency (USD)"); a sibling is not, since the preview
 // beside the words shows the row's own value.
-const withSource = (words: string, source: PropertyOrConstant): string =>
-  source.type === "Constant" ? `${words} (${source.value})` : words
+const withSource: {
+  (source: PropertyOrConstant): (words: string) => string
+  (words: string, source: PropertyOrConstant): string
+} = dual(2, (words: string, source: PropertyOrConstant): string =>
+  PropertyOrConstant.guards.Constant(source) ? `${words} (${source.value})` : words
+)
 
 const inNumber = (format: NumberFormat) => ValueFormat.cases.Number.make({ format })
 
@@ -169,9 +181,7 @@ const numberChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice
   ])
 ]
 
-// PF3: "Relative to today, within a day" is listed wherever the type admits it, whatever the column holds, as
-// explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md
-// lists every admitted rule; it comes last on a day and an instant alike, after every preset that writes the value out.
+// The relative choice follows every preset that writes out a calendar day or an instant.
 const relativeLast = (presets: ReadonlyArray<DatetimePreset>): ReadonlyArray<DatetimePreset> =>
   A.appendAll(
     A.filter(presets, (preset) => preset !== "DateFormatRelativeToNow"),
@@ -179,24 +189,32 @@ const relativeLast = (presets: ReadonlyArray<DatetimePreset>): ReadonlyArray<Dat
   )
 
 // A day's or an instant's ways to be written: each preset its type admits, then each declared pattern.
-const datetimeFormats = (
-  type: "Date" | "Timestamp",
-  parameters: FormatParameters
-): ReadonlyArray<readonly [string, string, DatetimeFormat]> => [
-  ...A.map(
-    relativeLast(allowedDatetimePresets[type]),
-    (preset) => [preset, formatWords.preset[preset], DatetimeFormat.cases.LocalizedFormat.make({ preset })] as const
-  ),
-  ...A.map(
-    parameters.patterns,
-    (pattern) =>
-      [
-        `Pattern.${pattern}`,
-        `${formatWords.pattern} ${pattern}`,
-        DatetimeFormat.cases.StringFormat.make({ pattern })
-      ] as const
-  )
-]
+const datetimeFormats: {
+  (
+    parameters: FormatParameters
+  ): (type: "Date" | "Timestamp") => ReadonlyArray<readonly [string, string, DatetimeFormat]>
+  (type: "Date" | "Timestamp", parameters: FormatParameters): ReadonlyArray<readonly [string, string, DatetimeFormat]>
+} = dual(
+  2,
+  (
+    type: "Date" | "Timestamp",
+    parameters: FormatParameters
+  ): ReadonlyArray<readonly [string, string, DatetimeFormat]> => [
+    ...A.map(
+      relativeLast(allowedDatetimePresets[type]),
+      (preset) => [preset, formatWords.preset[preset], DatetimeFormat.cases.LocalizedFormat.make({ preset })] as const
+    ),
+    ...A.map(
+      parameters.patterns,
+      (pattern) =>
+        [
+          `Pattern.${pattern}`,
+          `${formatWords.pattern} ${pattern}`,
+          DatetimeFormat.cases.StringFormat.make({ pattern })
+        ] as const
+    )
+  ]
+)
 
 const dayChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> =>
   A.map(datetimeFormats("Date", parameters), ([id, words, format]) =>
@@ -215,7 +233,7 @@ const instantChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoic
     ...A.map(readsTheZone(format) ? O.toArray(parameters.zone) : [], (zoneId) =>
       choice(
         `Timestamp.${id}.Zone`,
-        zoneId.type === "Constant"
+        PropertyOrConstant.guards.Constant(zoneId)
           ? `${words}, ${formatWords.inZone} ${zoneId.value}`
           : `${words}, ${formatWords.inItsZone}`,
         ValueFormat.cases.Timestamp.make({ format, displayTimezone: DatetimeTimezone.cases.Static.make({ zoneId }) })
@@ -235,8 +253,6 @@ const flagChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> 
     )
   )
 
-// A column lists each rule its data type admits with the parameters its table declares, and nobody types one, as
-// explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md says.
 /**
  * The format choices of one column: each rule its data type admits, with the parameters its table declares, kept only
  * where the formats policy passes it (a sibling that is missing or not text is never offered).
@@ -261,16 +277,15 @@ export const formatChoicesFor: {
     properties: Readonly<Record<PropertyApiName, PropertyDefinition>>
   ): ReadonlyArray<FormatChoice> => {
     const type = property.definition.dataType
-    const candidates: ReadonlyArray<FormatChoice> =
-      type.type === "Boolean"
-        ? flagChoices(parameters)
-        : type.type === "Date"
-          ? dayChoices(parameters)
-          : type.type === "Timestamp"
-            ? instantChoices(parameters)
-            : type.type === "String" || type.type === "Array" || type.type === "Struct"
-              ? []
-              : numberChoices(parameters)
+    const candidates: ReadonlyArray<FormatChoice> = PropertyType.guards.Boolean(type)
+      ? flagChoices(parameters)
+      : PropertyType.guards.Date(type)
+        ? dayChoices(parameters)
+        : PropertyType.guards.Timestamp(type)
+          ? instantChoices(parameters)
+          : PropertyType.isAnyOf(["String", "Array", "Struct"])(type)
+            ? []
+            : numberChoices(parameters)
     const name = PropertyApiName.make(property.name)
     return A.filter(candidates, (found) => A.isReadonlyArrayEmpty(checkFormat(found.rule, { name, type }, properties)))
   }
@@ -286,8 +301,6 @@ const figureDrawnBy = (rule: ValueFormat): O.Option<number> =>
     O.flatMap(figureOf)
   )
 
-// explorations/data-table/decisions/2026-12-04-a-column-that-reads-a-unit-lists-only-formats-that-keep-it.md: a column
-// whose own format reads a unit from a sibling lists only the choices that keep that unit.
 /**
  * A column's choices less those that drop the unit its own format reads from a sibling. Read from each choice's rule by
  * drawing one of the unit through it: a choice keeps the unit when its figure still counts that unit, one of it reading
@@ -328,11 +341,12 @@ export const choiceOf: {
   A.findFirst(choices, (found) => found.id === id)
 )
 
-// A group of a column is keyed on its value and its unit
-// (decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md, `sameInItsUnit` in `Calculate.rules.ts`), so a
-// group names its unit after the value when the chosen rule reads none of its own (Number, Thousands), and the headings
+// A group is keyed by value and unit. The group names its unit after the value when the chosen rule reads none of its own (Number, Thousands), and the headings
 // of 0 BX and 0 EA never read the same; a rule that reads the sibling already says it.
-const namingUnit = (drawn: Drawn, unit: O.Option<string>): Drawn =>
+const namingUnit: {
+  (unit: O.Option<string>): (drawn: Drawn) => Drawn
+  (drawn: Drawn, unit: O.Option<string>): Drawn
+} = dual(2, (drawn: Drawn, unit: O.Option<string>): Drawn =>
   O.match(unit, {
     onNone: () => drawn,
     onSome: (found) =>
@@ -340,13 +354,13 @@ const namingUnit = (drawn: Drawn, unit: O.Option<string>): Drawn =>
         ? Drawn.Shown({ element: React.createElement(React.Fragment, null, drawn.element, ` ${found}`) })
         : drawn
   })
+)
 
-// One set of words per column, read from the chosen format
-// (decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md): a yes or no chosen in its table's
+// One set of words per column, read from the chosen format. A yes or no chosen in its table’s
 // declared words is said in them by the facet list and the filter menu too, as its cells, cards and group headings draw
 // it. A yes-or-no rule is the one choice that names a column's words; every other keeps the column's own.
 const wordsOfRule = (rule: ValueFormat): O.Option<(value: unknown) => O.Option<string>> =>
-  rule.type === "Boolean"
+  ValueFormat.guards.Boolean(rule)
     ? O.some((value: unknown) => (P.isBoolean(value) ? O.some(value ? rule.valueIfTrue : rule.valueIfFalse) : O.none()))
     : O.none()
 
@@ -368,12 +382,17 @@ export const withFormat: {
       onSome: (choice) => ({
         ...column,
         draw: (row: Row) => column.drawAs(row, choice.rule),
-        drawTotal: (value, as, _rule, unit) => column.drawTotal(value, as, O.some(choice.rule), unit),
-        drawValue: (value, _rule, unit) =>
+        drawTotal: dual(
+          4,
+          (value: unknown, as: PropertyTypeKind, _rule: O.Option<ValueFormat>, unit: O.Option<string>) =>
+            column.drawTotal(value, as, O.some(choice.rule), unit)
+        ),
+        drawValue: dual(3, (value: unknown, _rule: O.Option<ValueFormat>, unit: O.Option<string>) =>
           namingUnit(
             column.drawValue(value, O.some(choice.rule), unit),
             A.isReadonlyArrayEmpty(siblingsOf(choice.rule)) ? unit : O.none()
-          ),
+          )
+        ),
         words: O.orElse(wordsOfRule(choice.rule), () => column.words)
       })
     })

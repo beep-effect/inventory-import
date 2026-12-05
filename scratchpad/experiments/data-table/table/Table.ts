@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import { dual } from "effect/Function"
@@ -26,7 +27,7 @@ import type { ColumnName, DynamicRow, Present } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
 import type { Override, ResolvedColumn } from "./Resolve.ts"
 import { resolveReader } from "./Resolve.ts"
-import { isAddressKey, TableKeep } from "./TableAddress.ts"
+import { TableKeep, isAddressKey } from "./TableAddress.ts"
 import {
   ColumnDrawing,
   ColumnOpening,
@@ -61,20 +62,20 @@ export type Once<Names extends ReadonlyArray<string>> = number extends Names["le
  */
 export type TableProblem = Data.TaggedEnum<{
   /** A name the metadata has no property of: no column was made for it. */
-  NotAProperty: { readonly name: string }
+  readonly NotAProperty: { readonly name: string }
   /** A name given again: the first stays, and the later one is dropped. */
-  NamedTwice: { readonly name: string }
+  readonly NamedTwice: { readonly name: string }
   /** An override of a name the table does not show: nothing changed. */
-  NotAColumn: { readonly name: string }
+  readonly NotAColumn: { readonly name: string }
   /** An override's format the column's data type does not admit, or whose sibling is missing or not text. */
-  FormatRefused: { readonly name: string; readonly violation: FormatViolation }
+  readonly FormatRefused: { readonly name: string; readonly violation: FormatViolation }
   /** An override that gives both a cell (written or named) and a format: the cell draws, and the format is never used. */
-  CellAndFormat: { readonly name: string }
+  readonly CellAndFormat: { readonly name: string }
   /**
    * A column named as one of the address's own keys (`group`, `sort`): its filter would be read as the view or the
    * query. The column is made; the name is said.
    */
-  NameIsAKey: { readonly name: string }
+  readonly NameIsAKey: { readonly name: string }
 }>
 
 /**
@@ -120,10 +121,15 @@ type OpeningOptions<Name extends string> = {
 
 interface DefinitionBuilder<Row, Names extends ReadonlyArray<ColumnName<Row>>, Cells extends CellsShape> {
   /** Refines a shown column. A named cell must draw every present value the column holds. */
-  readonly column: <K extends Names[number]>(
-    name: K,
-    options: ColumnOptions<CellFor<Cells, Present<Row[NoInfer<K>]>>>
-  ) => DefinitionBuilder<Row, Names, Cells>
+  readonly column: {
+    <K extends Names[number]>(
+      options: ColumnOptions<CellFor<Cells, Present<Row[NoInfer<K>]>>>
+    ): (name: K) => DefinitionBuilder<Row, Names, Cells>
+    <K extends Names[number]>(
+      name: K,
+      options: ColumnOptions<CellFor<Cells, Present<Row[NoInfer<K>]>>>
+    ): DefinitionBuilder<Row, Names, Cells>
+  }
   /** Where the query and view are kept. */
   readonly keep: (keep: TableKeep) => DefinitionBuilder<Row, Names, Cells>
   /** Initial order, toolbar controls, and columns kept visible. */
@@ -148,75 +154,113 @@ const defaultKeep = TableKeep.cases.Local.make({})
 const defaultOpening = ColumnOpening.make({})
 const defaultRemovals = OfferRemovals.make({})
 const byType = ColumnDrawing.cases.ByType.make({})
+// The draft keeps unchecked names and conflicting options so decodeBuilder reports all issues together.
+const DrawingInput = Data.taggedEnum<
+  Data.TaggedEnum<{
+    readonly Cell: { readonly name: string; readonly rule?: ValueFormat }
+    readonly Format: { readonly rule: ValueFormat }
+  }>
+>()
 const decodeBuilder = S.decodeUnknownResult(S.toType(TableDefinition), { errors: "all", onExcessProperty: "error" })
 
-const definitionBuilder = <Row, Names extends ReadonlyArray<ColumnName<Row>>, Cells extends CellsShape>(
-  metadata: Metadata<Row>,
-  kit: Kit<Cells>,
-  names: ReadonlyArray<string>,
-  columns: HashMap.HashMap<string, ColumnOptions<string>>,
-  keep: TableKeep,
-  opening: OpeningOptions<string>
-): DefinitionBuilder<Row, Names, Cells> => ({
-  column: (name, options) =>
-    definitionBuilder(metadata, kit, names, HashMap.set(columns, name, options), keep, opening),
-  keep: (next) => definitionBuilder(metadata, kit, names, columns, next, opening),
-  opening: (next) => definitionBuilder(metadata, kit, names, columns, keep, next),
-  get definition() {
-    const unknownColumns = columns.pipe(
-      HashMap.keys,
-      A.filter((name) => !A.contains(names, name))
-    )
-    if (A.isReadonlyArrayNonEmpty(unknownColumns)) {
-      return Result.fail(
-        A.of(
-          DefinitionProblem.cases.NotADefinition.make({
-            issue: `Column options name columns the definition does not show: ${A.join(unknownColumns, ", ")}`
-          })
+const definitionBuilder: {
+  <Row, Names extends ReadonlyArray<ColumnName<Row>>, Cells extends CellsShape>(
+    kit: Kit<Cells>,
+    names: ReadonlyArray<string>,
+    columns: HashMap.HashMap<string, ColumnOptions<string>>,
+    keep: TableKeep,
+    opening: OpeningOptions<string>
+  ): (metadata: Metadata<Row>) => DefinitionBuilder<Row, Names, Cells>
+  <Row, Names extends ReadonlyArray<ColumnName<Row>>, Cells extends CellsShape>(
+    metadata: Metadata<Row>,
+    kit: Kit<Cells>,
+    names: ReadonlyArray<string>,
+    columns: HashMap.HashMap<string, ColumnOptions<string>>,
+    keep: TableKeep,
+    opening: OpeningOptions<string>
+  ): DefinitionBuilder<Row, Names, Cells>
+} = dual(
+  6,
+  <Row, Names extends ReadonlyArray<ColumnName<Row>>, Cells extends CellsShape>(
+    metadata: Metadata<Row>,
+    kit: Kit<Cells>,
+    names: ReadonlyArray<string>,
+    columns: HashMap.HashMap<string, ColumnOptions<string>>,
+    keep: TableKeep,
+    opening: OpeningOptions<string>
+  ): DefinitionBuilder<Row, Names, Cells> => ({
+    column: dual(
+      2,
+      <K extends Names[number]>(
+        name: K,
+        options: ColumnOptions<CellFor<Cells, Present<Row[NoInfer<K>]>>>
+      ): DefinitionBuilder<Row, Names, Cells> =>
+        definitionBuilder(metadata, kit, names, HashMap.set(columns, name, options), keep, opening)
+    ),
+    keep: (next) => definitionBuilder(metadata, kit, names, columns, next, opening),
+    opening: (next) => definitionBuilder(metadata, kit, names, columns, keep, next),
+    get definition() {
+      const unknownColumns = A.filter(HashMap.keys(columns), (name) => !A.contains(names, name))
+      if (A.isReadonlyArrayNonEmpty(unknownColumns)) {
+        return Result.fail(
+          A.of(
+            DefinitionProblem.cases.NotADefinition.make({
+              issue: `Column options name columns the definition does not show: ${A.join(unknownColumns, ", ")}`
+            })
+          )
         )
+      }
+      const input = {
+        objectType: metadata.objectType.apiName,
+        keep,
+        derived: metadata.derived,
+        columns: A.map(names, (property) => {
+          const given = HashMap.get(columns, property)
+          const options: ColumnOptions<string> = O.isSome(given) ? given.value : {}
+          const parameters = O.fromNullishOr(options.parameters)
+          const cell = O.fromUndefinedOr(options.cell)
+          const rule = O.fromUndefinedOr(options.format)
+          return {
+            property,
+            label: O.fromUndefinedOr(options.label),
+            access: options.edit === true ? ColumnAccess.Enum.Edits : ColumnAccess.Enum.Reads,
+            drawing: O.match(cell, {
+              onNone: () =>
+                O.match(rule, {
+                  onNone: () => byType,
+                  onSome: (format) => DrawingInput.Format({ rule: format })
+                }),
+              onSome: (name) =>
+                DrawingInput.Cell({
+                  name,
+                  ...O.match(rule, { onNone: () => ({}), onSome: (format) => ({ rule: format }) })
+                })
+            }),
+            parameters: O.isSome(parameters) ? parameters.value : noParameters,
+            without: { ...defaultRemovals, ...options.without },
+            opening: { ...defaultOpening, ...options.opening }
+          }
+        }),
+        opening: {
+          ...TableOpening.make({}),
+          ...opening,
+          order: O.match(O.fromNullishOr(opening.order), {
+            onNone: A.empty,
+            onSome: (order) =>
+              A.map(order, ({ property, direction }) => ({
+                property,
+                direction: O.fromUndefinedOr(direction)
+              }))
+          })
+        }
+      }
+      return decodeBuilder(input).pipe(
+        Result.mapError((error) => A.of(DefinitionProblem.cases.NotADefinition.make({ issue: error.message }))),
+        Result.flatMap(checkDefinition(metadata, kit))
       )
     }
-    const input = {
-      objectType: metadata.objectType.apiName,
-      keep,
-      derived: metadata.derived,
-      columns: A.map(names, (property) => {
-        const options = columns.pipe(
-          HashMap.get(property),
-          O.getOrElse((): ColumnOptions<string> => ({}))
-        )
-        const cell = options.cell
-        const rule = options.format
-        return {
-          property,
-          label: O.fromUndefinedOr(options.label),
-          access: options.edit === true ? ColumnAccess.Enum.Edits : ColumnAccess.Enum.Reads,
-          drawing:
-            cell !== undefined
-              ? { _tag: "Cell", name: cell, ...(rule !== undefined ? { rule } : {}) }
-              : rule !== undefined
-                ? { _tag: "Format", rule }
-                : byType,
-          parameters: options.parameters ?? noParameters,
-          without: { ...defaultRemovals, ...options.without },
-          opening: { ...defaultOpening, ...options.opening }
-        }
-      }),
-      opening: {
-        ...TableOpening.make({}),
-        ...opening,
-        order: A.map(opening.order ?? [], ({ property, direction }) => ({
-          property,
-          direction: O.fromUndefinedOr(direction)
-        }))
-      }
-    }
-    return decodeBuilder(input).pipe(
-      Result.mapError((error) => A.of(DefinitionProblem.cases.NotADefinition.make({ issue: error.message }))),
-      Result.flatMap(checkDefinition(metadata, kit))
-    )
-  }
-})
+  })
+)
 
 const noParameters = FormatParameters.make({})
 
@@ -322,6 +366,35 @@ const fromDefinition: {
   })
 })
 
+const of: {
+  <Cells extends CellsShape>(kit: Kit<Cells>): <Row>(metadata: Metadata<Row>) => TableBuilder<Row, Cells>
+  <Row, Cells extends CellsShape>(metadata: Metadata<Row>, kit: Kit<Cells>): TableBuilder<Row, Cells>
+} = dual(2, <Row, Cells extends CellsShape>(metadata: Metadata<Row>, kit: Kit<Cells>): TableBuilder<Row, Cells> => ({
+  columns: <const Names extends A.NonEmptyReadonlyArray<ColumnName<Row>>>(
+    ...names: Once<Names>
+  ): DefinitionBuilder<Row, Names, Cells> => definitionBuilder(metadata, kit, names, HashMap.empty(), defaultKeep, {})
+}))
+
+const fromMetadata: {
+  (kit: Kit): (objectType: ObjectType) => Table<DynamicRow, ReadonlyArray<string>>
+  (objectType: ObjectType, kit: Kit): Table<DynamicRow, ReadonlyArray<string>>
+} = dual(2, (objectType: ObjectType, kit: Kit): Table<DynamicRow, ReadonlyArray<string>> => {
+  const metadata = Metadata.fromObjectType(objectType, kit.valueTypes)
+  const columns = A.map(metadata.ordered, (reader) =>
+    catalogued(metadata, resolveReader(kit, reader, {}), noParameters)
+  )
+  return {
+    metadata,
+    kit,
+    shows: (name) => A.some(columns, (column) => column.property.name === name),
+    columns,
+    problems: A.map(
+      A.filter(metadata.ordered, ({ name }) => isAddressKey(name)),
+      ({ name }) => TableProblem.NameIsAKey({ name })
+    )
+  }
+})
+
 /**
  * Makes tables: `of` for a known row's metadata, `fromMetadata` for an object type known only at run time.
  *
@@ -330,39 +403,20 @@ const fromDefinition: {
 export const Table = {
   /** Constructs a table from a definition checked against this metadata and kit. */
   fromDefinition,
-
   /** Starts a typed definition for a known row. */
-  of: <Row, Cells extends CellsShape>(metadata: Metadata<Row>, kit: Kit<Cells>): TableBuilder<Row, Cells> => ({
-    columns: <const Names extends A.NonEmptyReadonlyArray<ColumnName<Row>>>(
-      ...names: Once<Names>
-    ): DefinitionBuilder<Row, Names, Cells> => definitionBuilder(metadata, kit, names, HashMap.empty(), defaultKeep, {})
-  }),
-
-  /** A table whose columns are known only at run time: every property of its object type, in its record's order. */
-  fromMetadata: (objectType: ObjectType, kit: Kit): Table<DynamicRow, ReadonlyArray<string>> => {
-    const metadata = Metadata.fromObjectType(objectType, kit.valueTypes)
-    const columns = A.map(metadata.ordered, (reader) =>
-      catalogued(metadata, resolveReader(kit, reader, {}), noParameters)
-    )
-    return {
-      metadata,
-      kit,
-      shows: (name) => A.some(columns, (column) => column.property.name === name),
-      columns,
-      problems: A.map(
-        A.filter(metadata.ordered, ({ name }) => isAddressKey(name)),
-        ({ name }) => TableProblem.NameIsAKey({ name })
-      )
-    }
-  }
+  of,
+  /** A table whose columns are known only at run time, in the object's property order. */
+  fromMetadata
 }
 
-type BuildFailure = Data.TaggedEnum<{
-  Untyped: { readonly fields: A.NonEmptyReadonlyArray<UntypedField> }
-  InvalidDefinition: { readonly problems: A.NonEmptyReadonlyArray<DefinitionProblem> }
+/** The table could not be built from its row schema or definition. */
+export type BuildFailure = Data.TaggedEnum<{
+  readonly Untyped: { readonly fields: A.NonEmptyReadonlyArray<UntypedField> }
+  readonly InvalidDefinition: { readonly problems: A.NonEmptyReadonlyArray<DefinitionProblem> }
 }>
 
-const BuildFailure = Data.taggedEnum<BuildFailure>()
+/** Constructs and matches failures returned when building a table. */
+export const BuildFailure = Data.taggedEnum<BuildFailure>()
 
 /**
  * Reads a row's metadata, checks the authored definition, and materializes it through {@link Table.fromDefinition}.

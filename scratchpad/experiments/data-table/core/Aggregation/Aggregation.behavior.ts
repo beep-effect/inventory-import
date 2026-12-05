@@ -1,3 +1,9 @@
+/**
+ * Behavior of aggregations: the metric-name convention, the regrouped view of a result row, and constructors.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, flow } from "effect/Function"
@@ -9,12 +15,6 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
-/**
- * Behavior of aggregations: the metric-name convention, the regrouped view of a result row, and constructors.
- *
- * @packageDocumentation
- * @since 0.0.0
- */
 
 import { $I } from "../../internal/identity.ts"
 import type { PropertyApiName } from "../Identifier/Identifier.model.ts"
@@ -51,7 +51,7 @@ const isPropertyMetricKind = S.is(PropertyMetricKind)
 
 // The metric tags contain no dot, so the LAST dot of a conventional name always separates the property
 // from the metric, however many dots the property's own name contains.
-const splitAtLastDot = (name: string): O.Option<typeof PropertyMetricKey.Encoded> =>
+const splitAtLastDot = (name: string): O.Option<PropertyMetricKey.Encoded> =>
   O.flatMap(Str.lastIndexOf(nameSeparator)(name), (dot) => {
     const metric = Str.slice(dot + 1)(name)
     return isPropertyMetricKind(metric)
@@ -59,7 +59,7 @@ const splitAtLastDot = (name: string): O.Option<typeof PropertyMetricKey.Encoded
       : O.none()
   })
 
-const parseMetricName = (name: string): Effect.Effect<typeof MetricKey.Encoded, SchemaIssue.Issue> =>
+const parseMetricName = (name: string): Effect.Effect<MetricKey.Encoded, SchemaIssue.Issue> =>
   name === countName
     ? Effect.succeed({ type: "Count" })
     : splitAtLastDot(name).pipe(
@@ -70,7 +70,7 @@ const parseMetricName = (name: string): Effect.Effect<typeof MetricKey.Encoded, 
         )
       )
 
-const formatMetricKey = Match.type<typeof MetricKey.Encoded>().pipe(
+const formatMetricKey = Match.type<MetricKey.Encoded>().pipe(
   Match.discriminatorsExhaustive("type")({
     Count: () => countName,
     Property: ({ property, metric }) => `${property}${nameSeparator}${metric}`
@@ -134,7 +134,7 @@ export declare namespace MetricKeyFromName {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof MetricKeyFromName.Encoded
+  export type Encoded = string
 }
 
 const conventionalName = (key: MetricKey): MetricName => MetricName.make(formatMetricKey(key))
@@ -189,10 +189,10 @@ export const metricKeyOf: (aggregation: Aggregation) => O.Option<MetricKey> = Ag
 
 const decodeMetricKey = S.decodeOption(MetricKeyFromName)
 
-const metricsOf = (lookup: MetricLookup, property: PropertyApiName): PropertyMetricValues =>
-  O.getOrElse(R.get(lookup.properties, property), () => PropertyMetricValues.make({}))
-
-const placeMetric = (lookup: MetricLookup, name: MetricName, value: S.Json): MetricLookup =>
+const placeMetric: {
+  (name: MetricName, value: S.Json): (lookup: MetricLookup) => MetricLookup
+  (lookup: MetricLookup, name: MetricName, value: S.Json): MetricLookup
+} = dual(3, (lookup: MetricLookup, name: MetricName, value: S.Json): MetricLookup =>
   O.match(decodeMetricKey(name), {
     onNone: () => MetricLookup.make({ ...lookup, aliased: R.set(lookup.aliased, name, value) }),
     onSome: MetricKey.match({
@@ -203,11 +203,15 @@ const placeMetric = (lookup: MetricLookup, name: MetricName, value: S.Json): Met
           properties: R.set(
             lookup.properties,
             property,
-            PropertyMetricValues.make({ ...metricsOf(lookup, property), [metric]: O.some(value) })
+            O.match(R.get(lookup.properties, property), {
+              onNone: () => PropertyMetricValues.make({ [metric]: O.some(value) }),
+              onSome: (found) => PropertyMetricValues.make({ ...found, [metric]: O.some(value) })
+            })
           )
         })
     })
   })
+)
 
 /**
  * Regroups one result row's flat list of named metric values into a lookup by property and metric.

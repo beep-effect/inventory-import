@@ -270,23 +270,26 @@ layer(scratchItemsLayer)("every sample row", (it) => {
       const counts = yield* Effect.forEach(
         fileSamples,
         (sample) =>
-          Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample })), (stored) => {
-            const rows = A.map(stored, itemsDerived.row)
-            const drawn = A.flatMap(rows, (row) =>
-              A.map(columns, (column) => ({ name: column.property.name, tag: column.draw(row)._tag }))
-            )
-            const blank = A.filter(drawn, (cell) => cell.tag === "Blank")
-            return {
-              sample,
-              rows: rows.length,
-              Shown: A.filter(drawn, (cell) => cell.tag === "Shown").length,
-              Blank: blank.length,
-              Missing: A.filter(drawn, (cell) => cell.tag === "Missing").length,
-              Mismatch: A.filter(drawn, (cell) => cell.tag === "Mismatch").length,
-              Refused: A.filter(drawn, (cell) => cell.tag === "Refused").length,
-              blankColumns: A.sort(A.dedupe(A.map(blank, (cell) => cell.name)), Str.Order)
-            }
-          }),
+          api.ScratchItems.entries({ sample }).pipe(
+            Stream.runCollect,
+            Effect.map((stored) => {
+              const rows = A.map(stored, itemsDerived.row)
+              const drawn = A.flatMap(rows, (row) =>
+                A.map(columns, (column) => ({ name: column.property.name, tag: column.draw(row)._tag }))
+              )
+              const blank = A.filter(drawn, (cell) => cell.tag === "Blank")
+              return {
+                sample,
+                rows: rows.length,
+                Shown: A.filter(drawn, (cell) => cell.tag === "Shown").length,
+                Blank: blank.length,
+                Missing: A.filter(drawn, (cell) => cell.tag === "Missing").length,
+                Mismatch: A.filter(drawn, (cell) => cell.tag === "Mismatch").length,
+                Refused: A.filter(drawn, (cell) => cell.tag === "Refused").length,
+                blankColumns: A.sort(A.dedupe(A.map(blank, (cell) => cell.name)), Str.Order)
+              }
+            })
+          ),
         { concurrency: 1 }
       )
       expect(counts).toEqual([

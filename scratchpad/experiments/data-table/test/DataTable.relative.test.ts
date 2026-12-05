@@ -44,7 +44,10 @@ const options = { locale: readerTags.english, search: itemsSearch, words: readab
 const addressOptions = { prefix: "", columns: table.columns }
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
-  Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy })), A.map(itemsDerived.row))
+  api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }).pipe(
+    Stream.runCollect,
+    Effect.map(A.map(itemsDerived.row))
+  )
 )
 
 const within: {

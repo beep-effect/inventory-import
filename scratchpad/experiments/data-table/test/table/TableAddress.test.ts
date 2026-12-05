@@ -307,7 +307,7 @@ describe("a table's query in the address", () => {
 })
 
 describe("a table's view in the address", () => {
-  const base = initialView(Result.getOrThrow(itemsLayout), 1440 - 255, 74)
+  const base = itemsLayout.pipe(Result.getOrThrow, initialView(1440 - 255, 74))
   const formats = columnFormats(columns)
   const options = { prefix: "", base, formats }
   const choose: {
@@ -502,7 +502,7 @@ describe("a table's view in the address", () => {
 })
 
 describe("the totals row's choices in the address", () => {
-  const base = initialView(Result.getOrThrow(itemsLayout), 1440 - 255, 74)
+  const base = itemsLayout.pipe(Result.getOrThrow, initialView(1440 - 255, 74))
   const totals = A.map(columns, (column) => ({
     property: column.property.name,
     calculations: calculationsOf(column.metrics)
@@ -598,7 +598,7 @@ describe("the totals row's choices in the address", () => {
 })
 
 describe("grouping in the address", () => {
-  const base = initialView(Result.getOrThrow(itemsLayout), 1440 - 255, 74)
+  const base = itemsLayout.pipe(Result.getOrThrow, initialView(1440 - 255, 74))
   const options = { prefix: "", base, groupable: groupableColumns(columns) }
 
   it("offers grouping on every column of a scalar type, never on a list or a group of fields", () => {
