@@ -81,7 +81,6 @@ const Around = Layer.effect(
     const remove: ImportStoreShape["remove"] = inner.remove
     const decisions: ImportStoreShape["decisions"] = inner.decisions
     const choices: ImportStoreShape["choices"] = inner.choices
-    const matchColumn: ImportStoreShape["matchColumn"] = inner.matchColumn
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
     const reopen: ImportStoreShape["reopen"] = inner.reopen
     const changes: ImportStoreShape["changes"] = inner.changes
@@ -112,7 +111,6 @@ const Around = Layer.effect(
       remove,
       decisions,
       choices,
-      matchColumn,
       createdRows,
       reopen,
       changes,
