@@ -143,7 +143,7 @@ to its PEM files. Pass Vite options after `--`: `bun run dev:https -- --port 517
 
 `bun run beep app telemetry up` starts Grafana's LGTM stack in Docker (Grafana on http://localhost:3000, an OpenTelemetry collector
 on 4318) and prints the line to add to `apps/inventory/.dev.vars`: `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`. Restart
-`bun run dev` and use the app: Grafana's Explore shows the Worker's and the browser's traces (Tempo), logs (Loki) and
+`bun run dev` and use the app: Grafana's Explore shows traces from the browser, site and model Workers (Tempo), logs (Loki) and
 metrics (Prometheus). `bun run dev` never starts it, and without that line nothing is built or sent.
 `bun run beep app telemetry down` stops it and throws the data away.
 

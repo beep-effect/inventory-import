@@ -30,7 +30,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import * as Meter from "./Meter.rules.ts"
 import { refusals } from "./Refusals.metrics.ts"
-import { logAnnotations } from "./Span.rules.ts"
+import { errorType, logAnnotations } from "./Span.rules.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -106,6 +106,25 @@ const structured = Logger.make<unknown, object>((options) => ({
 
 const pretty = Logger.consolePretty()
 
+/** Renders a reported defect's cause in the console's message, with the original stack for diagnosis. */
+const withDefectDetails = (logger: Logger.Logger<unknown, void>): Logger.Logger<unknown, void> =>
+  Logger.make((options) => {
+    const annotations = options.fiber.getRef(References.CurrentLogAnnotations)
+    return logger.log(
+      annotations["error.kind"] === "defect" && Cause.hasDies(options.cause)
+        ? { ...options, message: Cause.pretty(options.cause), cause: Cause.empty }
+        : options
+    )
+  })
+
+/**
+ * Preserves log messages, fields and trace identity at an export boundary while removing raw exception details.
+ *
+ * @category combinators
+ */
+export const withoutCauseDetails = <Output>(logger: Logger.Logger<unknown, Output>): Logger.Logger<unknown, Output> =>
+  Logger.make((options) => logger.log({ ...options, cause: Cause.empty }))
+
 /**
  * The console logger for each `LOG_FORMAT`, each writing the trace id and span id of the span a line is logged in:
  * as the fields `trace_id` and `span_id` in `json` and `structured`, as two more pairs in `logfmt`, and as a last
@@ -113,27 +132,30 @@ const pretty = Logger.consolePretty()
  *
  * @category loggers
  */
-export const loggers: Record<LogFormat, Logger.Logger<unknown, void>> = {
-  pretty: Logger.make((options) =>
-    pretty.log({
-      ...options,
-      message: O.match(traceText(options.fiber), {
-        onNone: () => options.message,
-        onSome: (ids) => [...(A.isArray(options.message) ? options.message : [options.message]), ids]
+export const loggers: Record<LogFormat, Logger.Logger<unknown, void>> = R.map(
+  {
+    pretty: Logger.make((options) =>
+      pretty.log({
+        ...options,
+        message: O.match(traceText(options.fiber), {
+          onNone: () => options.message,
+          onSome: (ids) => [...(A.isArray(options.message) ? options.message : [options.message]), ids]
+        })
       })
-    })
-  ),
-  json: Logger.withConsoleLog(Logger.map(structured, Formatter.formatJson)),
-  logfmt: Logger.withConsoleLog(
-    Logger.make((options) =>
-      O.match(traceText(options.fiber), {
-        onNone: () => Logger.formatLogFmt.log(options),
-        onSome: (ids) => `${Logger.formatLogFmt.log(options)} ${ids}`
-      })
-    )
-  ),
-  structured: Logger.withConsoleLog(structured)
-}
+    ),
+    json: Logger.withConsoleLog(Logger.map(structured, Formatter.formatJson)),
+    logfmt: Logger.withConsoleLog(
+      Logger.make((options) =>
+        O.match(traceText(options.fiber), {
+          onNone: () => Logger.formatLogFmt.log(options),
+          onSome: (ids) => `${Logger.formatLogFmt.log(options)} ${ids}`
+        })
+      )
+    ),
+    structured: Logger.withConsoleLog(structured)
+  },
+  withDefectDetails
+)
 
 /**
  * What a refusal's line says was refused: the request's method and path (never its query, which can hold a person's
@@ -212,11 +234,13 @@ export const logReporter: ErrorReporter.ErrorReporter = (() => {
     })
     const message: string = refusedLine(shortName(error.name), requestOf(fiber.context))
     const line = Cause.hasDies(cause)
-      ? cause.pipe(
-          Cause.pretty,
-          Effect.logWithLevel("Error"),
-          // The reference the person was shown (`RequestReference`): with it a report finds this line.
-          logAnnotations({ ...details, ...referenceOf(fiber.context), "error.kind": "defect" })
+      ? Effect.logError("A defect stopped the request", cause).pipe(
+          logAnnotations({
+            ...details,
+            ...referenceOf(fiber.context),
+            "error.kind": "defect",
+            "error.type": errorType(error)
+          })
         )
       : Effect.logWithLevel(severity)(message).pipe(
           logAnnotations({ ...details, "error.kind": "failure", "error.type": error.name }),

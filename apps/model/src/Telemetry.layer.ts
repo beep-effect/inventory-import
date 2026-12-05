@@ -1,16 +1,14 @@
 /**
  * Where the model's Worker sends its own spans, logs and metrics (host-05): the library's (`Domain.send`,
  * `Domain.decide`, `Domain.view`, `domain.commands` and the rest, `@alchemy.run/domain/src/Telemetry.layer.ts`) and the
- * session's, through Alchemy's one OTLP exporter (`layerOtlp` of `alchemy/Telemetry`), which the runtime builds into each
- * event's scope and flushes under `waitUntil` once the answer is sent. Nothing is exported by hand.
+ * session's, through Alchemy's OTLP exporter, which the runtime builds into each event's scope and flushes
+ * under `waitUntil` once it sends the answer.
  *
  * Which stages, and where to: the same rule and the same collector as Cloudflare's own traces and logs of the site
  * (Benjamin, 2026-11-26, "Same rule, same collector"): staging and production when their environment names a
- * collector, nothing on a preview, a test stage or a personal one. The site Worker's OTLP exporter uses the same
- * collector selection. The stack reads that rule (`telemetryFor`,
- * `packages/infra/src/StagePlan.rules.ts`) and hands this Worker the collector's base address and its header, never
- * the variables' names, as it hands its bindings (`Bindings.rules.ts`). With none, no exporter is bound and nothing waits on
- * a collector.
+ * collector. The stack applies `telemetryFor` and hands this Worker the collector's base address and authorization.
+ * Local development gives both Workers the explicit OTLP endpoint and headers from `.dev.vars`. Alchemy's event
+ * exporter reads those standard bindings directly. With no endpoint, nothing waits on a collector.
  *
  * The one thing not to break: a span says whose call it was by ids only. The session middleware puts the member's ids
  * and role on the call's span and on every span inside it (`Session.layer.ts`), never a name or an email; the library adds
@@ -32,12 +30,14 @@ import * as R from "effect/Record"
 import type * as Redacted from "effect/Redacted"
 import * as References from "effect/References"
 import * as S from "effect/Schema"
+import * as Tracer from "effect/Tracer"
 import type * as HttpClient from "effect/http/HttpClient"
 
 import { layer as eachEvent, layerOtlp } from "alchemy/Telemetry"
 import * as TelemetryRuntime from "alchemy/TelemetryRuntime"
 
 import * as Logging from "@beep/observability/Logging"
+import * as Span from "@beep/observability/Span"
 
 import { $I } from "./internal/identity.ts"
 
@@ -133,18 +133,27 @@ const consoleLoggers = A.appendAll(R.values(Logging.loggers), [Logger.defaultLog
  * builds every event's context afresh from its telemetry, so the loggers the Worker installed while it was put
  * together never reach a served request. This is the same logging as `ModelLogging` (`LOG_LEVEL`, `LOG_FORMAT`, the
  * trace event logger and the error reporter), built on the event's own exporter (`fromBoundConfig`, the one Alchemy
- * builds for the event, so it is built once) and keeping its OTLP logger: `Logger.layer` replaces the loggers, so the
- * ones the exporter installed are listed again, past the console's.
+ * builds for the event, so it is built once). The console keeps diagnostics. The export loggers and tracer keep
+ * the failure type and correlation fields while omitting exception details.
  */
 const ModelEventLogging = Layer.unwrap(
   Effect.gen(function* () {
     const settings = yield* Logging.logSettings({ format: "json" })
     const installed = yield* Logger.CurrentLoggers
-    const exported = A.filter(A.fromIterable(installed), (logger) => !A.contains(consoleLoggers, logger))
+    const context = yield* Effect.context<never>()
+    const tracer = Context.getOption(context, Tracer.Tracer)
+    const exported = A.map(
+      A.filter(A.fromIterable(installed), (logger) => !A.contains(consoleLoggers, logger)),
+      Logging.withoutCauseDetails
+    )
     return Layer.mergeAll(
       Logger.layer([...exported, Logging.loggers[settings.format], Logger.tracerLogger]),
       Layer.succeed(References.MinimumLogLevel, settings.level),
-      ErrorReporter.layer([Logging.logReporter])
+      ErrorReporter.layer([Logging.logReporter]),
+      O.match(tracer, {
+        onNone: () => Layer.empty,
+        onSome: (exporter) => Layer.succeed(Tracer.Tracer, Span.withoutExceptionDetails(exporter))
+      })
     )
   })
 ).pipe(Layer.provide(boundExporter))

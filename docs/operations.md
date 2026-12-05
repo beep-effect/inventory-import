@@ -165,9 +165,8 @@ enabled` (seen on pull request 32, 2026-11-26).
 
 ## Where a stage's telemetry goes
 
-Cloudflare keeps its own traces and logs of the Worker for every stage (`observability`, read with `alchemy logs`
-and in the dashboard). Staging and production can also send them to a collector that speaks OpenTelemetry over
-HTTPS; a preview, a test stage and a personal one never do. Neither names a collector today, so nothing is sent.
+Cloudflare keeps its own traces and logs of the Worker for every hosted stage (`observability`, read with `alchemy logs`
+and in the dashboard). Only staging and production can send them to a collector that speaks OpenTelemetry over HTTPS.
 
 A stage sends when its GitHub environment holds the collector's address, and the header the collector asks for if
 it asks for one:
@@ -187,8 +186,13 @@ At the next deploy the plan reads `[TelemetryTraces] create` and `[TelemetryLogs
 the collector one test request and refuses a destination that does not answer it. Taking the variable away removes
 both destinations at the next deploy.
 
-These are Cloudflare's records of each request (its time, its status, the Worker's log lines). The app's own
-spans, the ones `bun run beep app telemetry up` shows locally, are not joined to them.
+The destinations carry Cloudflare's records of each request, including its duration, status and the Worker's log lines.
+The site and model Workers send their own app telemetry to the same configured collector.
+
+For `bun run dev`, set `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` to give both local Workers the same
+collector. If it asks for credentials, supply `OTEL_EXPORTER_OTLP_HEADERS` as a secret in that file. The browser sends
+its telemetry through the site. Run `bun run beep app telemetry up` for a local collector and find model traffic in
+Grafana under `inventory-model`. See [Diagnose an import in local Grafana](observability-queries.md) for the dashboard and queries.
 
 ## Drift
 

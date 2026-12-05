@@ -32,7 +32,8 @@ export class BetterAuthTest {
       return yield* Effect.succeedNone
     })
     const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
-    return BetterAuth.of({ handle, session, publicOrigin })
+    const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
+    return BetterAuth.of({ handle, endpoint, session, publicOrigin })
   })
 
   /** Every request carries `session`; /api/auth requests answer 404. */
@@ -49,6 +50,7 @@ export class BetterAuthTest {
         return yield* Effect.succeedSome(signedIn)
       })
       const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
-      return BetterAuth.of({ handle, session, publicOrigin })
+      const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
+      return BetterAuth.of({ handle, endpoint, session, publicOrigin })
     })
 }
