@@ -28,7 +28,11 @@ import type { Waiting } from "./values/Waiting.value.ts"
  */
 export type OfRow = readonly [rowId: string, decision: O.Option<RowDecision>]
 
-/** Decisions as they are named: one of each row, what else there was of it beside, each once; and theirs. */
+/**
+ * Decisions as they are named: one of each row, what else there was of it beside, each once; and theirs.
+ *
+ * @category combinators
+ */
 export const naming: {
   (decisions: ReadonlyArray<OfRow>, theirs: RowChanges): Named
   (theirs: RowChanges): (decisions: ReadonlyArray<OfRow>) => Named
@@ -44,13 +48,21 @@ export const naming: {
   return Named.make({ rows, beside, theirs: R.filter(theirs, (_decision, rowId) => R.has(rows, rowId)) })
 })
 
-/** The decisions named, one by one: each row's first before what else there was of it. */
+/**
+ * The decisions named, one by one: each row's first before what else there was of it.
+ *
+ * @category getters
+ */
 export const eachNamed = (named: Named): ReadonlyArray<OfRow> => [
   ...R.toEntries(named.rows),
   ...A.flatMap(R.toEntries(named.beside), ([rowId, others]) => A.map(others, (one): OfRow => [rowId, one]))
 ]
 
-/** A naming as the import stands: the decisions it does not hold (what it holds was taken), and what it holds instead. */
+/**
+ * A naming as the import stands: the decisions it does not hold (what it holds was taken), and what it holds instead.
+ *
+ * @category combinators
+ */
 export const againstImport: {
   (named: Named, decisions: SavedDecisions): O.Option<Named>
   (decisions: SavedDecisions): (named: Named) => O.Option<Named>
@@ -62,7 +74,11 @@ export const againstImport: {
   return R.isEmptyReadonlyRecord(left.rows) ? O.none() : O.some(left)
 })
 
-/** The decisions of a naming the import already holds: the rest of `againstImport`. */
+/**
+ * The decisions of a naming the import already holds: the rest of `againstImport`.
+ *
+ * @category converting
+ */
 export const saidByImport: {
   (named: Named, decisions: SavedDecisions): O.Option<Named>
   (decisions: SavedDecisions): (named: Named) => O.Option<Named>
@@ -74,13 +90,21 @@ export const saidByImport: {
   return R.isEmptyReadonlyRecord(said.rows) ? O.none() : O.some(said)
 })
 
-/** Several namings of which there may be none, as one. */
+/**
+ * Several namings of which there may be none, as one.
+ *
+ * @category converting
+ */
 export const joined = (several: ReadonlyArray<O.Option<Named>>): O.Option<Named> => {
   const some = A.getSomes(several)
   return A.isReadonlyArrayNonEmpty(some) ? O.some(eachOnce(some)) : O.none()
 }
 
-/** What was left over so far, with more of it. */
+/**
+ * What was left over so far, with more of it.
+ *
+ * @category combinators
+ */
 export const leaving: {
   (draft: State, more: O.Option<Named>): O.Option<Named>
   (more: O.Option<Named>): (draft: State) => O.Option<Named>
@@ -108,6 +132,8 @@ export const leaving: {
  * R.keys(merged.beside)
  * // => []
  * ```
+ *
+ * @category converting
  */
 export const eachOnce = (several: ReadonlyArray<Named>): Named =>
   naming(
@@ -122,6 +148,8 @@ export const eachOnce = (several: ReadonlyArray<Named>): Named =>
  * **Details**
  *
  * If an import was closed, its saved leftover decisions are returned directly, including rows the person left out.
+ *
+ * @category getters
  */
 export const decisionsIn = (kept: Waiting): Named =>
   O.match(kept.leftOver, {

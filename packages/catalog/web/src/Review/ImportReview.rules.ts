@@ -90,7 +90,11 @@ export const regionKindsFor = (words: WordsShape): ReadonlyArray<ProblemKind> =>
     })
   )
 
-/** Problem kinds with English descriptions for the review region. */
+/**
+ * Problem kinds with English descriptions for the review region.
+ *
+ * @category constants
+ */
 export const regionKinds = regionKindsFor(englishWords)
 
 // Spaces round a SKU end in a different value on every row (" BLT-0042" is "BLT-0042", "XRR-0266 " is "XRR-0266"), so the
@@ -309,7 +313,11 @@ export const readerRegionProblem = (options: ReaderProblemDisplay): RegionProble
   })
 }
 
-/** Project a row problem into the English review region. */
+/**
+ * Project a row problem into the English review region.
+ *
+ * @category converting
+ */
 export const toRegionProblem: {
   (options: ProblemDisplay): (problem: Problem) => RegionProblem
   (problem: Problem, options: ProblemDisplay): RegionProblem
@@ -482,7 +490,11 @@ export const readerRegionRows = ({
   readonly words: WordsShape
 }): ReadonlyArray<ReviewRow> => A.map(current.rows, (row) => toRegionRow(row, decisions, words))
 
-/** Project the import and its saved decisions into English review rows. */
+/**
+ * Project the import and its saved decisions into English review rows.
+ *
+ * @category converting
+ */
 export const toRegionRows: {
   (decisions: SavedDecisions): (current: Review) => ReadonlyArray<ReviewRow>
   (current: Review, decisions: SavedDecisions): ReadonlyArray<ReviewRow>
@@ -493,6 +505,8 @@ export const toRegionRows: {
 /**
  * The region's decisions as the server takes them: the region's `ReviewDecision` as the flags the server stores, and a
  * keep-or-replace answer moved from the typed values (`edits[storedChoice]`) to `stored`, where the review reads it.
+ *
+ * @category converting
  */
 export const toServerDecision = (decision: ReviewDecision): RowDecision => {
   // Decode the review library's encoded flags once, so edited fields are required from here on.
@@ -510,10 +524,18 @@ export const toServerDecision = (decision: ReviewDecision): RowDecision => {
   })
 }
 
-/** Convert each decision shown in the region to the catalog's saved decision. */
+/**
+ * Convert each decision shown in the region to the catalog's saved decision.
+ *
+ * @category converting
+ */
 export const toServerDecisions = (decisions: RegionDecisions): SavedDecisions => R.map(decisions, toServerDecision)
 
-/** The server's decisions as the region holds them: the inverse of `toServerDecisions`. */
+/**
+ * The server's decisions as the region holds them: the inverse of `toServerDecisions`.
+ *
+ * @category converting
+ */
 export const toRegionDecisions = (decisions: SavedDecisions): RegionDecisions =>
   R.map(decisions, (decision) => {
     const { stored, ...flags } = decisionToFlags(decision)
@@ -578,6 +600,8 @@ const samplesOf: {
  * Our fields as the region's columns, the name first, each saying which file column fed it. A required field with
  * no column is marked unmatched with the unused file columns as candidates: the region then asks for it before
  * anything can be imported.
+ *
+ * @category constructors
  */
 export const regionColumns: {
   (

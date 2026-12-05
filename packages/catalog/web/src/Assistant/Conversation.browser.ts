@@ -98,7 +98,11 @@ const encode = S.encodeOption(S.fromJsonString(Conversation))
 // The global `localStorage`, as this module has always read it (the same storage as `window.localStorage`).
 const conversations = progressStorage(browserStorage(() => localStorage))
 
-/** Reads the conversation, converting a version 1 one and dropping one that decodes as neither. */
+/**
+ * Reads the conversation, converting a version 1 one and dropping one that decodes as neither.
+ *
+ * @category programs
+ */
 export const readConversation = (key: string): Conversation =>
   // A private window or a refused store: the conversation starts empty, and the table still works.
   O.match(
@@ -114,7 +118,11 @@ export const readConversation = (key: string): Conversation =>
     { onNone: () => emptyConversation, onSome: identity }
   )
 
-/** Writes the conversation. A refusal (a private window, a full disk) is ignored: only the refresh loses it. */
+/**
+ * Writes the conversation. A refusal (a private window, a full disk) is ignored: only the refresh loses it.
+ *
+ * @category programs
+ */
 export const writeConversation: {
   (key: string, conversation: Conversation): void
   (conversation: Conversation): (key: string) => void
@@ -125,7 +133,11 @@ export const writeConversation: {
   conversations.write(key, text.value)
 })
 
-/** The columns the assistant has hidden or shown, kept from before a refresh, for the table's first state. */
+/**
+ * The columns the assistant has hidden or shown, kept from before a refresh, for the table's first state.
+ *
+ * @category getters
+ */
 export const keptVisibility: {
   (scope: O.Option<Omit<ProgressScope, "screen">>): (table: string) => O.Option<Readonly<Record<string, boolean>>>
   (table: string, scope: O.Option<Omit<ProgressScope, "screen">>): O.Option<Readonly<Record<string, boolean>>>

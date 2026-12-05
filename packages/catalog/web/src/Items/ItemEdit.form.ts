@@ -68,14 +68,26 @@ const shownOrBlank = <A>(value: O.Option<A>): string =>
  */
 export const nameEmpty = "Name is empty. Every item needs a name."
 
-/** What the name box says of a name longer than an item's may be. */
+/**
+ * What the name box says of a name longer than an item's may be.
+ *
+ * @category constants
+ */
 export const nameTooLong = `Name is longer than ${maxNameLength} characters. Shorten it.`
 
-/** What the description box says of a description longer than an edit may hold: its length and the limit. */
+/**
+ * What the description box says of a description longer than an edit may hold: its length and the limit.
+ *
+ * @category formatting
+ */
 export const descriptionTooLong = (length: number): string =>
   `Description is ${count.format(length)} characters long. It can hold ${count.format(maxDescriptionLength)}: shorten it.`
 
-/** What the unit cost box says of what is not an amount. */
+/**
+ * What the unit cost box says of what is not an amount.
+ *
+ * @category constants
+ */
 export const costUnread =
   "Unit cost is not an amount in dollars with up to 4 decimals. Write it as digits, for example 12.50."
 
@@ -114,7 +126,11 @@ export const receivedUnread = "First received is not a date. Write it as year, m
  */
 export const discontinuedUnread = "Discontinued on is not a date. Write it as year, month and day: 2026-03-04."
 
-/** What the Active switch says of an active item with a discontinued date. */
+/**
+ * What the Active switch says of an active item with a discontinued date.
+ *
+ * @category constants
+ */
 export const activeAndDiscontinued =
   "A discontinued item cannot be active. Switch Active off, or clear the discontinued date."
 
@@ -305,7 +321,11 @@ export declare namespace ItemEditForm {
   export type Encoded = ItemBoxes.Encoded
 }
 
-/** The rule over two boxes: read from what was typed, so it is said with the boxes' own problems. */
+/**
+ * The rule over two boxes: read from what was typed, so it is said with the boxes' own problems.
+ *
+ * @category constants
+ */
 export const itemAcross = [
   across<ItemBoxes.Encoded>()("isActive", (typed) =>
     typed.isActive && !isBlank(typed.discontinuedOn) ? O.some(activeAndDiscontinued) : O.none()
@@ -320,6 +340,8 @@ export const itemAcross = [
  * **Details**
  *
  * A stored cost of 12.50 opens in its edit box as “12.5”; the box holds the editable digits.
+ *
+ * @category converting
  */
 export const encodeBoxesOf = (item: StoredItem): Result.Result<ItemBoxes.Encoded, S.SchemaError> =>
   S.encodeResult(ItemBoxes)(
@@ -338,11 +360,19 @@ export const encodeBoxesOf = (item: StoredItem): Result.Result<ItemBoxes.Encoded
     })
   )
 
-/** The opening values of a stored item, for use in an Effect. */
+/**
+ * The opening values of a stored item, for use in an Effect.
+ *
+ * @category converting
+ */
 export const boxesOf = (item: StoredItem): Effect.Effect<ItemBoxes.Encoded, S.SchemaError> =>
   Effect.fromResult(encodeBoxesOf(item))
 
-/** Keeps a typed value only where it differs from the encoded value the editor opened with. */
+/**
+ * Keeps a typed value only where it differs from the encoded value the editor opened with.
+ *
+ * @category combinators
+ */
 export const keepChangedBoxes: {
   (opened: ItemBoxes.Encoded, latest: ItemBoxes.Encoded): (typed: ItemBoxes.Encoded) => ItemBoxes.Encoded
   (typed: ItemBoxes.Encoded, opened: ItemBoxes.Encoded, latest: ItemBoxes.Encoded): ItemBoxes.Encoded
@@ -445,5 +475,9 @@ export const itemEditFormFor = (words: WordsShape) => {
   })
 }
 
-/** The item editor form with English field validation. */
+/**
+ * The item editor form with English field validation.
+ *
+ * @category constants
+ */
 export const itemEditForm = itemEditFormFor(English.words)

@@ -21,7 +21,11 @@ import { keptFor } from "./Notices.data.ts"
 import { Notice } from "./values/Notice.value.ts"
 import type { NoticesKept } from "./values/NoticesKept.value.ts"
 
-/** Where one tab's notices for a member are kept in this browser. */
+/**
+ * Where one tab's notices for a member are kept in this browser.
+ *
+ * @category getters
+ */
 export const keyOf: {
   (tab: string): (of: MemberRef) => string
   (of: MemberRef, tab: string): string
@@ -29,14 +33,22 @@ export const keyOf: {
   progressKey({ organizationId: of.organizationId, memberId: of.id, screen: `notices:${tab}` })
 )
 
-/** The notices a record holds: none where it holds none. */
+/**
+ * The notices a record holds: none where it holds none.
+ *
+ * @category getters
+ */
 export const listOf = (stored: NoticesKept): ReadonlyArray<Notice> =>
   O.match(stored, { onNone: A.empty, onSome: identity })
 
 /** True for a notice of rows that were only to be named. */
 const isNamed = (one: Notice): boolean => Notice.guards.TakenUp(one) && one.named
 
-/** True for two notices about the same import that say the same thing happened to it. */
+/**
+ * True for two notices about the same import that say the same thing happened to it.
+ *
+ * @category predicates
+ */
 export const sameNotice: {
   (other: Notice): (one: Notice) => boolean
   (one: Notice, other: Notice): boolean
@@ -48,7 +60,11 @@ export const sameNotice: {
     isNamed(one) === isNamed(other)
 )
 
-/** A removed import's complete naming, supplying older missing comparisons through the Named maker. */
+/**
+ * A removed import's complete naming, supplying older missing comparisons through the Named maker.
+ *
+ * @category predicates
+ */
 export const namedIn = ({ beside, rows, theirs }: Notice.Removed): Named => Named.make({ rows, beside, theirs })
 
 /** Two notices of the same thing as one: the rows of both, and the file's name where either knows it. */
@@ -67,7 +83,11 @@ const together: {
   return now
 })
 
-/** The notices with one more: together with the one that says the same of the same import, the newest ones kept. */
+/**
+ * The notices with one more: together with the one that says the same of the same import, the newest ones kept.
+ *
+ * @category combinators
+ */
 export const withNotice: {
   (notice: Notice): (stored: NoticesKept) => NoticesKept
   (stored: NoticesKept, notice: Notice): NoticesKept
@@ -82,7 +102,11 @@ export const withNotice: {
 
 const epoch = DateTime.makeUnsafe(0)
 
-/** The newest notice's time, with the epoch as the floor for older or empty records. */
+/**
+ * The newest notice's time, with the epoch as the floor for older or empty records.
+ *
+ * @category getters
+ */
 export const newest = (stored: NoticesKept): DateTime.Utc =>
   A.reduce(listOf(stored), epoch, (latest, one) => DateTime.max(latest, one.at))
 
@@ -92,6 +116,8 @@ export const newest = (stored: NoticesKept): DateTime.Utc =>
  * **Details**
  *
  * When another tab takes over two pending row decisions, the notice names both rows and their file and tells the person which tab holds the decisions.
+ *
+ * @category formatting
  */
 export const noticeSentence = (notice: Notice): { readonly title: string; readonly text: string } =>
   Notice.match(notice, {

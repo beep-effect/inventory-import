@@ -14,13 +14,19 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
 import { ImportStep } from "./values/ImportStep.value.ts"
 
-/** The step an address names, if it names one of the four: any other text there names none. */
+/**
+ * The step an address names, if it names one of the four: any other text there names none.
+ *
+ * @category getters
+ */
 export const stepInAddress = (params: URLSearchParams): O.Option<ImportStep> =>
   O.flatMap(parameter("step")(params), S.decodeUnknownOption(ImportStep))
 
 /**
  * The import an address names, if it names one: `import=` holds an import's id, and anything else there (a link cut
  * short, a typed word) names none and is said so, never sent to the server.
+ *
+ * @category getters
  */
 export const importInAddress = (
   params: URLSearchParams
@@ -31,7 +37,11 @@ export const importInAddress = (
   return { id, malformed: O.isNone(id) }
 }
 
-/** The address of an import's step ("/?import=…&step=review"). */
+/**
+ * The address of an import's step ("/?import=…&step=review").
+ *
+ * @category formatting
+ */
 export const importAddress: {
   (step: ImportStep): (id: ImportId) => string
   (id: ImportId, step: ImportStep): string

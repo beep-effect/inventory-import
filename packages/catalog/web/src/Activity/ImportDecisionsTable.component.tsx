@@ -28,7 +28,11 @@ import { confidenceOf, proposedBy } from "./ImportDecisions.rules.ts"
  */
 export type ImportDecisionsTableSkuProps = ChangeRecord
 
-/** The item the value went into. A value whose import was taken back is kept still; the item it went into is gone. */
+/**
+ * The item the value went into. A value whose import was taken back is kept still; the item it went into is gone.
+ *
+ * @category constructors
+ */
 export function ImportDecisionsTableSku(change: ImportDecisionsTableSkuProps) {
   return change.takenBack ? (
     <>
@@ -46,7 +50,11 @@ export function ImportDecisionsTableSku(change: ImportDecisionsTableSkuProps) {
  */
 export type ImportDecisionsTableChangeProps = ChangeRecord
 
-/** What the value was in the file, "empty" for an empty cell, and what it is now. */
+/**
+ * What the value was in the file, "empty" for an empty cell, and what it is now.
+ *
+ * @category constructors
+ */
 export function ImportDecisionsTableChange({ change }: ImportDecisionsTableChangeProps) {
   return <ProposedValue from={Str.isEmpty(change.from) ? "empty" : change.from} to={change.to} />
 }
@@ -58,7 +66,11 @@ export function ImportDecisionsTableChange({ change }: ImportDecisionsTableChang
  */
 export type ImportDecisionsTableSourceProps = ChangeRecord
 
-/** Who proposed the value and how sure they were, in one column. */
+/**
+ * Who proposed the value and how sure they were, in one column.
+ *
+ * @category constructors
+ */
 export function ImportDecisionsTableSource(change: ImportDecisionsTableSourceProps) {
   return (
     <>
@@ -78,7 +90,11 @@ export function ImportDecisionsTableSource(change: ImportDecisionsTableSourcePro
  */
 export type ImportDecisionsTableFileProps = ChangeRecord
 
-/** The way back to a confirmed import: its result, with the rows not imported and the take-back. */
+/**
+ * The way back to a confirmed import: its result, with the rows not imported and the take-back.
+ *
+ * @category constructors
+ */
 export function ImportDecisionsTableFile(change: ImportDecisionsTableFileProps) {
   return (
     <a className="underline underline-offset-4" href={importAddress(change.importId, "result")}>
@@ -101,7 +117,11 @@ function ImportDecisionsTableDate({ at }: ImportDecisionsTableDateProps) {
  */
 export type ImportDecisionsTableWhenProps = ChangeRecord
 
-/** When the import wrote the value, in the short form of the Activity page's lists. */
+/**
+ * When the import wrote the value, in the short form of the Activity page's lists.
+ *
+ * @category constructors
+ */
 export function ImportDecisionsTableWhen(change: ImportDecisionsTableWhenProps) {
   return <ImportDecisionsTableDate at={change.createdAt} />
 }

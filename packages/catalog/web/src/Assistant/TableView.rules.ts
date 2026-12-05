@@ -29,6 +29,8 @@ const sameFilters = S.toEquivalence(ViewState.fields.filters)
 /**
  * Who answered and the line under it, as the conversation keeps them: who answered as its case, with the reason no
  * model answered, or with what the model said it could not do.
+ *
+ * @category getters
  */
 export const whoAnswered = (answer: {
   readonly answeredBy: AnsweredBy
@@ -67,7 +69,11 @@ type TableView = {
   }
 }
 
-/** Reads and writes the parts of a table's view the assistant may change. */
+/**
+ * Reads and writes the parts of a table's view the assistant may change.
+ *
+ * @category converting
+ */
 export const tableView: {
   (searchable: boolean): (table: AssistedTable) => TableView
   (table: AssistedTable, searchable: boolean): TableView
@@ -96,7 +102,11 @@ export const tableView: {
   })
 }))
 
-/** The requests offered under the prompt: one sort, one filter and one hidden column the table allows, and "Clear". */
+/**
+ * The requests offered under the prompt: one sort, one filter and one hidden column the table allows, and "Clear".
+ *
+ * @category getters
+ */
 export const suggestionsFor = (columns: ColumnCatalog): ReadonlyArray<string> => [
   ...O.match(
     A.findFirst(columns, (column) => column.sortable && ColumnType.is.Text(column.type)),

@@ -25,6 +25,11 @@ export const FilterRestore = S.TaggedUnion({
 }).pipe($I.annotate("FilterRestore", { description: "Which filters an undo operation restores" }))
 export type FilterRestore = typeof FilterRestore.Type
 export declare namespace FilterRestore {
+  /**
+   * The encoded form of the None filter restoration case.
+   *
+   * @category models
+   */
   export namespace None {
     /**
      * The `None` case of `FilterRestore` in its serialized form.
@@ -35,6 +40,11 @@ export declare namespace FilterRestore {
       readonly _tag: "None"
     }
   }
+  /**
+   * The encoded form of the Column filter restoration case.
+   *
+   * @category models
+   */
   export namespace Column {
     /**
      * The `Column` case of `FilterRestore` in its serialized form, with `column`, `filters`.
@@ -47,6 +57,11 @@ export declare namespace FilterRestore {
       readonly filters: ReadonlyArray<ViewFilter.Encoded>
     }
   }
+  /**
+   * The encoded form of the All filter restoration case.
+   *
+   * @category models
+   */
   export namespace All {
     /**
      * The `All` case of `FilterRestore` in its serialized form, with `filters`.

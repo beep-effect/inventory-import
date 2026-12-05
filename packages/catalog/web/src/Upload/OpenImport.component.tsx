@@ -31,12 +31,19 @@ import { leftToDecide } from "../Import/ImportWords.rules.ts"
 import { giveView, removeImportOf } from "../Import/Imports.atoms.ts"
 import { count } from "./UploadProgress.rules.ts"
 
+/**
+ * The open import and permissions used to present its resume action.
+ *
+ * @category models
+ */
 export type OpenImportProps = { readonly view: ImportView; readonly lead: boolean; readonly canImport: boolean }
 
 /**
  * A file somebody loaded and nobody has confirmed: continue its review, or remove it. Removing asks first, because
  * the decisions made on it go with it. One that has already created items (confirmed once, then opened again) has
  * no Remove: the server keeps it with what it wrote.
+ *
+ * @category constructors
  */
 export function OpenImport(props: OpenImportProps) {
   const { view } = props

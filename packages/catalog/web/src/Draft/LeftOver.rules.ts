@@ -101,7 +101,11 @@ const decisionSentenceFor =
       { onNone: () => words.say(c.NoDecision.make({}), reviewScreen), onSome: decided(words) }
     )
 
-/** Explain a row’s decision in English. */
+/**
+ * Explain a row’s decision in English.
+ *
+ * @category formatting
+ */
 export const decisionSentence = decisionSentenceFor(englishWords)
 
 /**
@@ -192,6 +196,8 @@ const refusedSentence: {
  * **Details**
  *
  * When the person cannot decide, a disputed row offers only “Keep theirs”.
+ *
+ * @category formatting
  */
 export const lineSentence = (input: {
   readonly rowId: string
@@ -322,6 +328,8 @@ const onAll: {
  * **Details**
  *
  * For a group of 400 disputed rows, a reviewer with permission can apply “Use mine” to all 400 in one action.
+ *
+ * @category getters
  */
 export const lineGroups = (input: {
   readonly lines: Readonly<Record<string, LineShown>>
@@ -374,6 +382,8 @@ export const lineGroups = (input: {
  * O.getOrThrow(page.more).drawn
  * // => 20
  * ```
+ *
+ * @category getters
  */
 export const linesDrawn = <Line>({
   drawn,
@@ -425,7 +435,11 @@ export const linesAskFor =
       " "
     )
 
-/** Explain the decisions waiting above the Review step in English. */
+/**
+ * Explain the decisions waiting above the Review step in English.
+ *
+ * @category formatting
+ */
 export const linesAsk = linesAskFor(englishWords)
 
 /**
@@ -444,7 +458,11 @@ export const linesTitleFor =
     return words.say(c.LinesTitle.make({ count }), reviewScreen)
   }
 
-/** Count the decisions waiting above Review in English. */
+/**
+ * Count the decisions waiting above Review in English.
+ *
+ * @category formatting
+ */
 export const linesTitle = linesTitleFor(englishWords)
 
 /**
@@ -461,6 +479,8 @@ export const linesTitle = linesTitleFor(englishWords)
  * matchSentence({ by: O.none(), field: "sku", matched: O.none(), reads: O.some(false), words: englishWords })
  * // => "The column of SKU was cleared"
  * ```
+ *
+ * @category formatting
  */
 export const matchSentence = ({
   by,
@@ -507,10 +527,18 @@ const takeBackSentenceFor =
   (taken: MatchTakeBack): string =>
     takenPartsSentence({ ...taken, lead: matchSentence({ ...taken, by: O.some(taken.by), words }), words })
 
-/** Explain what a column match took back in English. */
+/**
+ * Explain what a column match took back in English.
+ *
+ * @category formatting
+ */
 export const takeBackSentence = takeBackSentenceFor(englishWords)
 
-/** True when a row's stored decision has that part again: it was decided again since the match took it back. */
+/**
+ * True when a row's stored decision has that part again: it was decided again since the match took it back.
+ *
+ * @category combinators
+ */
 export const decidedAgain: {
   (taken: Pick<MatchTakeBack, "field" | "kind">): (decision: RowDecision) => boolean
   (decision: RowDecision, taken: Pick<MatchTakeBack, "field" | "kind">): boolean
@@ -531,6 +559,8 @@ export const decidedAgain: {
  * **Details**
  *
  * If every affected row has already been decided again, the take-back has no line to show.
+ *
+ * @category getters
  */
 export const takeBackLine = (input: {
   readonly taken: MatchTakeBack
@@ -563,6 +593,8 @@ const rowNumber = (id: string): number => Number(Str.replace(/^row-(\d+).*$/, "$
  *
  * inFileOrder({ "row-10": "b", "row-9": "a" }) // => [["row-9", "a"], ["row-10", "b"]]
  * ```
+ *
+ * @category combinators
  */
 export const inFileOrder = <Kept>(byRow: Readonly<Record<string, Kept>>): ReadonlyArray<readonly [string, Kept]> =>
   A.sort(
@@ -622,7 +654,11 @@ const leftOverLinesFor =
     })
   }
 
-/** Describe the remaining decisions in English, one line per saved or pending answer. */
+/**
+ * Describe the remaining decisions in English, one line per saved or pending answer.
+ *
+ * @category getters
+ */
 export const leftOverLines = leftOverLinesFor(englishWords)
 
 /**
@@ -659,7 +695,11 @@ export const namedSentenceFor =
       "; "
     )
 
-/** Describe the named decisions in English. */
+/**
+ * Describe the named decisions in English.
+ *
+ * @category formatting
+ */
 export const namedSentence = namedSentenceFor(englishWords)
 
 /**
@@ -690,5 +730,9 @@ export const rowsSentenceFor =
       ", "
     )
 
-/** Summarize remaining rows in English. */
+/**
+ * Summarize remaining rows in English.
+ *
+ * @category formatting
+ */
 export const rowsSentence = rowsSentenceFor(englishWords)

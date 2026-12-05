@@ -14,6 +14,11 @@ import * as React from "react"
  */
 export type AboveReviewProps = { readonly lines: React.ReactNode; readonly children: React.ReactNode }
 
+/**
+ * Show the notices and actions that apply to the review as a whole.
+ *
+ * @category constructors
+ */
 export function AboveReview(props: AboveReviewProps) {
   return (
     <div className="flex h-full min-h-0 flex-col">

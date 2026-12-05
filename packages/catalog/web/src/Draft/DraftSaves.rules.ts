@@ -56,7 +56,11 @@ import { Stepped } from "./values/Stepped.value.ts"
 
 // -- Saves -----------------------------------------------------------------------------------------------------------
 
-/** The save that was out did not get through: its rows wait, and a confirm that waited for it is not made. */
+/**
+ * The save that was out did not get through: its rows wait, and a confirm that waited for it is not made.
+ *
+ * @category combinators
+ */
 export const failing: {
   (draft: State, id: number, said: Said): Stepped
   (id: number, said: Said): (draft: State) => Stepped
@@ -90,6 +94,8 @@ const storedOf: {
 /**
  * A decision made again over one that was sent, without the parts of that one the server did not apply (a part made
  * again since is another one); the parts that stand were judged at `judgedAt`.
+ *
+ * @category combinators
  */
 export const withoutSentParts = (input: {
   readonly side: Side
@@ -124,7 +130,11 @@ const landing: {
 
 type Answer = Message.SaveAnswered
 
-/** An answer to a save nobody waits for any more (the draft ended, or was let go, with it out): what it proves. */
+/**
+ * An answer to a save nobody waits for any more (the draft ended, or was let go, with it out): what it proves.
+ *
+ * @category combinators
+ */
 export const answeringStray: {
   (draft: State, event: Answer): Stepped
   (event: Answer): (draft: State) => Stepped
@@ -224,7 +234,11 @@ export const answeringStray: {
   })
 )
 
-/** The answer to the save that was out: what the server holds of each of its rows now. */
+/**
+ * The answer to the save that was out: what the server holds of each of its rows now.
+ *
+ * @category combinators
+ */
 export const answering: {
   (draft: State, sent: Sides, event: Answer): Stepped
   (sent: Sides, event: Answer): (draft: State) => Stepped

@@ -23,6 +23,11 @@ import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
  */
 export type NotSavedYetProps = { readonly rows: number; readonly onSaveAgain: () => void }
 
+/**
+ * Show how many rows still need saving and let the reader retry.
+ *
+ * @category constructors
+ */
 export function NotSavedYet(props: NotSavedYetProps) {
   const narrow = useAtomValue(isNarrow)
   const say = useAtomValue(readerWording).say(reviewScreen)

@@ -15,7 +15,11 @@ import { sameMemberKey } from "@inventory/kernel/Member"
 import { assistantScreenOf } from "./TableAssistant.atoms.ts"
 import { AskedFrom } from "./values/AskedFrom.value.ts"
 
-/** Where a request asked now would be asked from. */
+/**
+ * Where a request asked now would be asked from.
+ *
+ * @category constructors
+ */
 export const askingFrom: {
   (table: string): (registry: AtomRegistry.AtomRegistry) => AskedFrom
   (registry: AtomRegistry.AtomRegistry, table: string): AskedFrom
@@ -30,6 +34,8 @@ export const askingFrom: {
  * True when an answer may still change the table: the same person is signed in to the same organization, and the
  * drawing of the assistant that asked is still the one on screen. The path alone does not say so: the person may have
  * left the table and come back to a fresh view of it, or switched organization without leaving the address.
+ *
+ * @category predicates
  */
 export const stillAsked = (input: {
   readonly registry: AtomRegistry.AtomRegistry

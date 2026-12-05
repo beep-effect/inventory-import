@@ -55,6 +55,8 @@ const together: {
 /**
  * Sides with more of them: two closed tabs' same decision as one. A closed tab's beside this tab's same one stays, so
  * that it is still there when this tab decides the row again; it is read once (`lineSentence`), and goes with this tab's.
+ *
+ * @category combinators
  */
 export const withSides: {
   (sides: ReadonlyArray<Side>, more: ReadonlyArray<Side>): ReadonlyArray<Side>
@@ -186,7 +188,11 @@ const linedRow: {
   }
 })
 
-/** Every line as everything known now has it: before anything is sent, and after everything that happens. */
+/**
+ * Every line as everything known now has it: before anything is sent, and after everything that happens.
+ *
+ * @category combinators
+ */
 export const lined = (draft: State): State => {
   if (O.isNone(draft.held) || draft.ended) return draft
   const next = holdsNothing(draft)

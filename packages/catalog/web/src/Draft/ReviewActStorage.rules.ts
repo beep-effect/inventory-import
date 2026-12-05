@@ -101,11 +101,17 @@ const screenOf = (key: string): O.Option<string> => {
  * O.getOrNull(screenParts(key))
  * // => ["import", "ab%c", "waiting", "t1"]
  * ```
+ *
+ * @category getters
  */
 export const screenParts = (key: string): O.Option<ReadonlyArray<string>> =>
   O.map(screenOf(key), (screen) => A.map(Str.split(screenSeparator)(screen), Str.replaceAll(escapedPercent, "%")))
 
-/** Keys from the row-save versions of the draft, including the oldest shared entry. */
+/**
+ * Keys from the row-save versions of the draft, including the oldest shared entry.
+ *
+ * @category getters
+ */
 export const legacyReviewQueueKeys = (keys: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.filter(keys, (key) =>
     O.exists(screenOf(key), (encoded) => {
@@ -114,7 +120,11 @@ export const legacyReviewQueueKeys = (keys: ReadonlyArray<string>): ReadonlyArra
     })
   )
 
-/** The queue of one import, for one member of one organization and the tab that made the presses. */
+/**
+ * The queue of one import, for one member of one organization and the tab that made the presses.
+ *
+ * @category getters
+ */
 export const reviewQueueKey = (
   scope: Omit<ProgressScope, "screen"> & {
     readonly importId: ImportId
@@ -122,7 +132,11 @@ export const reviewQueueKey = (
   }
 ): string => progressKey({ ...scope, screen: `import:${scope.importId}:acts:${scope.tab}` })
 
-/** The other tabs' saved queues for the same member and import. */
+/**
+ * The other tabs' saved queues for the same member and import.
+ *
+ * @category getters
+ */
 export const otherReviewQueues = (input: {
   readonly key: string
   readonly tab: string
@@ -143,7 +157,11 @@ export const otherReviewQueues = (input: {
   })
 }
 
-/** Whether this tab has a saved review act that still needs to be sent or settled. */
+/**
+ * Whether this tab has a saved review act that still needs to be sent or settled.
+ *
+ * @category predicates
+ */
 export const tabHasReviewActs = (input: {
   readonly tab: string
   readonly storage: Pick<BrowserStorage, "keys" | "read">

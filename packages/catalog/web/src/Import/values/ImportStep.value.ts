@@ -29,5 +29,10 @@ export const ImportStep = LiteralKit(["upload", "match", "review", "result"]).pi
 export type ImportStep = typeof ImportStep.Type
 export declare namespace ImportStep {
   // literal-case: the step values in the import URL
+  /**
+   * The four step names accepted in an import address.
+   *
+   * @category models
+   */
   export type Encoded = "upload" | "match" | "review" | "result"
 }

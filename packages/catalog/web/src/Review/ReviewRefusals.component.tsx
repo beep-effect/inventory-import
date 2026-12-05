@@ -25,6 +25,11 @@ import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
  */
 export type ReviewRefusalsProps = { readonly id: ImportId }
 
+/**
+ * Present the server’s refusals for review actions.
+ *
+ * @category constructors
+ */
 export function ReviewRefusals(props: ReviewRefusalsProps) {
   const narrow = useAtomValue(isNarrow)
   const say = useAtomValue(readerWording).say(reviewScreen)

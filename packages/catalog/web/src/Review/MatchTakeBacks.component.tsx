@@ -27,6 +27,11 @@ export type MatchTakeBacksProps = {
   readonly taken: ReadonlyArray<{ readonly key: string; readonly text: string; readonly dismiss: () => void }>
 }
 
+/**
+ * Show column-match changes that can be taken back during review.
+ *
+ * @category constructors
+ */
 export function MatchTakeBacks(props: MatchTakeBacksProps) {
   const narrow = useAtomValue(isNarrow)
   const say = useAtomValue(readerWording).say(reviewScreen)

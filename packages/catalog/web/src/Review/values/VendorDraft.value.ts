@@ -57,4 +57,9 @@ export declare namespace VendorDraft {
   }
 }
 
+/**
+ * An empty vendor draft for adding a supplier to the cell.
+ *
+ * @category constructors
+ */
 export const emptyVendor = VendorDraft.make({})

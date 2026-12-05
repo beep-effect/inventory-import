@@ -39,7 +39,11 @@ import { regionStateOf, reviewInputOf, reviewUntickedOf, shownDecisionsOf, while
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 import { isStoredAnswer } from "./values/StoredAnswer.value.ts"
 
-/** The review of every row with the decisions shown: the same pure review the server runs at the confirm. */
+/**
+ * The review of every row with the decisions shown: the same pure review the server runs at the confirm.
+ *
+ * @category constructors
+ */
 export const reviewFor = ({ id, modeled }: { readonly id: ImportId; readonly modeled: boolean }) =>
   Atom.readable((get) => {
     const source = get(reviewInputOf(id))
@@ -81,11 +85,31 @@ export const reviewFor = ({ id, modeled }: { readonly id: ImportId; readonly mod
     })
   })
 
+/**
+ * Read the locally assembled review for one import.
+ *
+ * @category constructors
+ */
 export const currentReviewOf = perKey((id: ImportId) => reviewFor({ id, modeled: false }))
+/**
+ * Read the model-backed review for one import.
+ *
+ * @category constructors
+ */
 export const currentLiveReviewOf = perKey((id: ImportId) => reviewFor({ id, modeled: true }))
 
 // What the region is given that never changes, each as the atom it takes.
+/**
+ * The review region’s problem kinds in the reader’s language.
+ *
+ * @category constants
+ */
 export const kinds = Atom.map(readerWording, regionKindsFor)
+/**
+ * The reader’s labels and actions for the review region.
+ *
+ * @category constants
+ */
 export const words = Atom.make((get) => {
   const say = get(readerWording).say(reviewScreen)
   return {
@@ -104,29 +128,62 @@ export const words = Atom.make((get) => {
     nothingToImport: say(ReviewScreen.cases.NothingToImport.make({}))
   }
 })
+/**
+ * The rule fixes offered by the review region.
+ *
+ * @category constants
+ */
 export const ruleFixesShown = Atom.make(ruleFixes)
-/** True while the person signed in may look at an import but not decide on it: the page's own rule, as an atom. */
+/**
+ * True while the person signed in may look at an import but not decide on it: the page's own rule, as an atom.
+ *
+ * @category constants
+ */
 export const lookingOnly = Atom.map(member, (signedIn) => !O.exists(signedIn, (actor) => hasRole(actor.role, "editor")))
 
 const noRows: ReadonlyArray<ReviewRow> = []
 const noColumns: ReadonlyArray<ReviewColumn> = []
 
-/** The review's rows and columns as a region takes them: atoms it follows, empty until the review is worked out. */
+/**
+ * The review's rows and columns as a region takes them: atoms it follows, empty until the review is worked out.
+ *
+ * @category constructors
+ */
 export const rowsOf = perKey((id: ImportId) =>
   Atom.map(currentReviewOf(id), (worked) => O.match(worked, { onNone: () => noRows, onSome: (now) => now.rows }))
 )
+/**
+ * Read a local review’s columns, returning an empty list until it is available.
+ *
+ * @category constructors
+ */
 export const columnsOf = perKey((id: ImportId) =>
   Atom.map(currentReviewOf(id), (worked) => O.match(worked, { onNone: () => noColumns, onSome: (now) => now.columns }))
 )
 
+/**
+ * Read rows from the live review, returning an empty list until it is available.
+ *
+ * @category constructors
+ */
 export const liveRowsOf = perKey((id: ImportId) =>
   Atom.map(currentLiveReviewOf(id), (worked) => O.match(worked, { onNone: () => noRows, onSome: (now) => now.rows }))
 )
+/**
+ * Read columns from the live review, returning an empty list until it is available.
+ *
+ * @category constructors
+ */
 export const liveColumnsOf = perKey((id: ImportId) =>
   Atom.map(currentLiveReviewOf(id), (worked) =>
     O.match(worked, { onNone: () => noColumns, onSome: (now) => now.columns })
   )
 )
+/**
+ * Remember when an import starts using model-backed review so it stays on that path during refresh.
+ *
+ * @category constructors
+ */
 export const modelBackedOf = perKey((id: ImportId) =>
   Atom.readable((get) => {
     const view = AsyncResult.value(get(importViewOf(id)))
@@ -134,14 +191,33 @@ export const modelBackedOf = perKey((id: ImportId) =>
   })
 )
 
+/**
+ * The empty input for a review that does not subscribe to live updates.
+ *
+ * @category constants
+ */
 export const noLiveReview = Atom.make(undefined)
+/**
+ * The pending-action count used when no live actions are waiting.
+ *
+ * @category constants
+ */
 export const noWaiting = Atom.make(0)
 
-/** The check the region runs on a row as the person types: the review's own, for one row. */
+/**
+ * The check the region runs on a row as the person types: the review's own, for one row.
+ *
+ * @category constructors
+ */
 export const modelLookingOnlyOf = perKey((id: ImportId) =>
   Atom.readable((get) => get(lookingOnly) || !get(liveReviewReadyOf(id)))
 )
 
+/**
+ * Build a row recheck from the import’s current input and the reader’s wording.
+ *
+ * @category constructors
+ */
 export const recheckOf = perKey((id: ImportId) =>
   Atom.readable((get) =>
     O.map(get(reviewInputOf(id)), (input) => {
@@ -167,6 +243,8 @@ export const recheckOf = perKey((id: ImportId) =>
 /**
  * What the region drawn at one epoch of the draft is given. Each follows the review while that epoch is the draft's
  * and keeps its last value after, so a region about to be drawn again is not first handed the newer draft.
+ *
+ * @category constructors
  */
 export const regionGivenOf = perKey((id: ImportId) =>
   perKey((epoch: number) => ({
@@ -178,5 +256,9 @@ export const regionGivenOf = perKey((id: ImportId) =>
   }))
 )
 
-/** How many lines of one kind are shown on one import's review, until it is left. */
+/**
+ * How many lines of one kind are shown on one import's review, until it is left.
+ *
+ * @category constructors
+ */
 export const linesShownOf = perKey((_key: string) => Atom.make(linesAtOnce))

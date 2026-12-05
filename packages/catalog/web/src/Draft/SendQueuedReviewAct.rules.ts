@@ -22,7 +22,11 @@ import type { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 
-/** Dispatch through the four member commands, preserving the same id across transport retries and reloads. */
+/**
+ * Dispatch through the four member commands, preserving the same id across transport retries and reloads.
+ *
+ * @category programs
+ */
 export const sendQueuedReviewAct = ({ client, act }: { readonly client: Client; readonly act: QueuedReviewAct }) => {
   const { command, commandId } = act
   const options = { commandId }
@@ -74,7 +78,11 @@ export declare namespace QueuedActRefused {
   }
 }
 
-/** Send one persisted act and attach its disposition to declared command refusals. */
+/**
+ * Send one persisted act and attach its disposition to declared command refusals.
+ *
+ * @category programs
+ */
 export const attemptQueuedReviewAct = (input: Parameters<typeof sendQueuedReviewAct>[0]) =>
   sendQueuedReviewAct(input).pipe(
     Effect.mapError((rejection) =>

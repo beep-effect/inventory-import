@@ -77,6 +77,8 @@ export type ResultStepProps = {
  * that were not imported can be downloaded with their reasons. While its items are as it created them, the import
  * can be taken back: the confirm says what it will remove and keep, and once every item has changed the screen says
  * it can no longer be done. After a take-back the review comes back with every decision, so nothing is done twice.
+ *
+ * @category constructors
  */
 export function ResultStep(props: ResultStepProps) {
   const { view, result } = props

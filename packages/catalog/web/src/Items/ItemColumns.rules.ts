@@ -51,6 +51,8 @@ import { dimensionsText } from "./ItemText.rules.ts"
 /**
  * Which columns show when the table opens in `room` pixels: all of them when they fit, else the queue steps aside
  * one by one until the rest do, so the table opens without a sideways scroll. "View" brings any of them back.
+ *
+ * @category predicates
  */
 export const fitting = (room: number): Partial<Record<ColumnId, boolean>> => {
   const all = aroundTable + editWidth + A.reduce(columnIds, 0, (sum, id) => sum + widths[id][0])
@@ -123,8 +125,18 @@ const valuesOf = (listed: Counted) =>
     A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => entry.value),
     100
   )
+/**
+ * Show the category’s display name when known and preserve an unrecognized filter value.
+ *
+ * @category formatting
+ */
 export const categoryLabel = (value: string): string => (S.is(Category)(value) ? categoryWords[value] : value)
 
+/**
+ * Build the item column catalog using the filter values available for the current results.
+ *
+ * @category constructors
+ */
 export const itemsCatalog = (facets: O.Option<ItemFacets>): ColumnCatalog => [
   catalogColumn("name", "Name", "Text", { sortable: true, hideable: false, filterable: true, values: [] }),
   catalogColumn("sku", "SKU", "Text", { sortable: true, hideable: true, filterable: true, values: [] }),
@@ -192,6 +204,8 @@ const range = (
 /**
  * The columns of the Items table for an editor or a viewer, made once when the page's code loads. What the Filter
  * menu offers is not in them (`withFilterValues`); the two toolbar filters read theirs from an atom (`ItemsTableQuickFilters`).
+ *
+ * @category constructors
  */
 export const buildColumns = (canImport: boolean) => {
   // An editor can change an item, from the pencil at the end of its row. A changed item stays if the import
@@ -314,6 +328,11 @@ export const buildColumns = (canImport: boolean) => {
     ...edit
   ])
 }
+/**
+ * Turn counted facet values into labeled filter options, returning no options until counts arrive.
+ *
+ * @category converting
+ */
 export const options = (text: (value: string) => string) => (listed: Counted) =>
   A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => ({
     label: text(entry.value),
@@ -333,6 +352,8 @@ const flagOptions = (listed: Counted) =>
  * table copies a column's meta when it takes the columns (`applyColumnConfig`), so the Filter menu can read them only
  * from the column it is given; the two toolbar filters read theirs from `quickFilterOptions` instead. Each column here
  * is the column made once with another meta: its cell, its heading and its pencil are the same components.
+ *
+ * @category combinators
  */
 export const withFilterValues: {
   (

@@ -20,7 +20,11 @@ const noticeTime = S.Finite.check(S.isBetween({ minimum: -8.64e15, maximum: 8.64
   S.decodeTo(S.DateTimeUtcFromMillis, SchemaTransformation.transform({ decode: Math.trunc, encode: identity }))
 )
 
-/** Whether an entry has a timestamp that can be read as a UTC date. */
+/**
+ * Whether an entry has a timestamp that can be read as a UTC date.
+ *
+ * @category predicates
+ */
 export const hasNoticeTime = S.is(S.Struct({ at: S.toEncoded(noticeTime) }))
 
 /**

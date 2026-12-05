@@ -37,7 +37,11 @@ import { Waiting } from "./values/Waiting.value.ts"
  */
 const overOf = (side: Side): ReadonlyArray<O.Option<RowDecision>> => A.takeRight(eachDecision(side.seen), overBound)
 
-/** Sends what waits when nothing is out: one save carries every row changed since the last one was sent. */
+/**
+ * Sends what waits when nothing is out: one save carries every row changed since the last one was sent.
+ *
+ * @category combinators
+ */
 export const sending = (input: State): Stepped => {
   const draft = lined(input)
   if (O.isSome(draft.flight) || R.isEmptyReadonlyRecord(draft.unsent)) return only(draft)
@@ -89,19 +93,31 @@ const backToUnsent: {
   })
 )
 
-/** Back, with a fate not known: the server may hold each of them. */
+/**
+ * Back, with a fate not known: the server may hold each of them.
+ *
+ * @category combinators
+ */
 export const landingUnknown: {
   (draft: State, rows: Sides): State
   (rows: Sides): (draft: State) => State
 } = dual(2, (draft: State, rows: Sides): State => backToUnsent(draft, rows, (sent) => [sent.decision]))
 
-/** Back, with the server's word that it wrote none of them. */
+/**
+ * Back, with the server's word that it wrote none of them.
+ *
+ * @category combinators
+ */
 export const notLanded: {
   (draft: State, rows: Sides): State
   (rows: Sides): (draft: State) => State
 } = dual(2, (draft: State, rows: Sides): State => backToUnsent(draft, rows, () => []))
 
-/** The rows out with this id: none where another save or confirm is out, or none is. */
+/**
+ * The rows out with this id: none where another save or confirm is out, or none is.
+ *
+ * @category combinators
+ */
 export const outWith: {
   (draft: State, id: number): O.Option<Sides>
   (id: number): (draft: State) => O.Option<Sides>
@@ -112,7 +128,11 @@ export const outWith: {
   )
 )
 
-/** An answer nobody waits for any more has come: nothing is remembered of its save. */
+/**
+ * An answer nobody waits for any more has come: nothing is remembered of its save.
+ *
+ * @category combinators
+ */
 export const withoutStray: {
   (draft: State, id: number): State
   (id: number): (draft: State) => State
@@ -126,6 +146,8 @@ export const withoutStray: {
  * The person's decisions the server has not taken (waiting, on their way, on a line; or left over by an import that was
  * closed), for this browser to keep: none when there are none. The fate of a save that is out is not known after a
  * reload: what it carries may be on the server.
+ *
+ * @category getters
  */
 export const waiting = (draft: State): O.Option<Waiting> => {
   if (draft.ended) {

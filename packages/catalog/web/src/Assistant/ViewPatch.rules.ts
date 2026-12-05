@@ -116,6 +116,8 @@ export const describe: {
 /**
  * Applies one change and returns the view after it, with the patch that takes it back. `opened` is the view as the
  * table opens, which "clear" returns to.
+ *
+ * @category combinators
  */
 export const applyChange = (input: {
   readonly state: ViewState
@@ -197,7 +199,11 @@ export const applyChange = (input: {
   })
 }
 
-/** Puts back what one patch holds, leaving every other part of the view as it is now. */
+/**
+ * Puts back what one patch holds, leaving every other part of the view as it is now.
+ *
+ * @category combinators
+ */
 export const revert: {
   (patch: Patch): (state: ViewState) => ViewState
   (state: ViewState, patch: Patch): ViewState
@@ -217,7 +223,11 @@ export const revert: {
   })
 )
 
-/** Applies changes in order, returning the view after them and one patch per change. */
+/**
+ * Applies changes in order, returning the view after them and one patch per change.
+ *
+ * @category combinators
+ */
 export const applyAll = (input: {
   readonly state: ViewState
   readonly changes: ReadonlyArray<ViewChange>
@@ -235,7 +245,11 @@ export const applyAll = (input: {
   return { state, patches: A.map(applied, (entry) => entry.patch), applied }
 }
 
-/** Takes back several changes, the last one first, so the view ends as it was before the first. */
+/**
+ * Takes back several changes, the last one first, so the view ends as it was before the first.
+ *
+ * @category combinators
+ */
 export const revertAll: {
   (patches: ReadonlyArray<Patch>): (state: ViewState) => ViewState
   (state: ViewState, patches: ReadonlyArray<Patch>): ViewState
@@ -307,6 +321,8 @@ const touches: {
  * const bySku = SortChange.make({ column: "sku", direction: "Asc" })
  * overtaken(byName, [bySku]) // => true
  * ```
+ *
+ * @category predicates
  */
 export const overtaken: {
   (later: ReadonlyArray<ViewChange>): (change: ViewChange) => boolean
@@ -325,6 +341,8 @@ export type Kept = { readonly change: ViewChange; readonly patch: Patch; readonl
 /**
  * Takes one change back. What it replaced is put back, unless that was itself a change the person removed since:
  * then what that one replaced is put back too, so a removed change never returns.
+ *
+ * @category combinators
  */
 export const takeBack: {
   (kept: Kept, earlier: ReadonlyArray<Kept>): (state: ViewState) => ViewState

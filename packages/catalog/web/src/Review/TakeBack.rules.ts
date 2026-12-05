@@ -28,6 +28,8 @@ const rowsNamedInLine = 10
  * takenPartsSentence({ lead: "Marcus matched SKU again", kind: "Stored", count: 2, rows: ["row-4", "row-9"], words: englishWords })
  * // => "Marcus matched SKU again: 2 keep-or-replace answers were taken back, on rows 4 and 9."
  * ```
+ *
+ * @category formatting
  */
 export const takenPartsSentence = (taken: {
   readonly lead: string

@@ -119,5 +119,9 @@ export const vendorsFormFor = (words: WordsShape) =>
     )
   })
 
-/** The English form for editing the vendors in a cell. */
+/**
+ * The English form for editing the vendors in a cell.
+ *
+ * @category constants
+ */
 export const vendorsForm = vendorsFormFor(englishWords)

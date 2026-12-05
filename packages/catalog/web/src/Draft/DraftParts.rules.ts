@@ -23,7 +23,11 @@ import { State } from "./values/State.value.ts"
 
 // -- The parts of a decision a match takes back, and when each was made ----------------------------------------------
 
-/** Which of a decision's parts rest on a column: each accept and undone fix by its field, the stored answer, the keep. */
+/**
+ * Which of a decision's parts rest on a column: each accept and undone fix by its field, the stored answer, the keep.
+ *
+ * @category getters
+ */
 export const partsOf = (change: O.Option<RowDecision>): ReadonlyArray<string> =>
   O.match(change, {
     onNone: () => [],
@@ -39,7 +43,11 @@ export const partsOf = (change: O.Option<RowDecision>): ReadonlyArray<string> =>
     ]
   })
 
-/** A decision with only those of its parts that rest on a column; what rests on none (left out, typed) stays. */
+/**
+ * A decision with only those of its parts that rest on a column; what rests on none (left out, typed) stays.
+ *
+ * @category combinators
+ */
 export const withParts: {
   (change: O.Option<RowDecision>, stays: (part: string) => boolean): O.Option<RowDecision>
   (stays: (part: string) => boolean): (change: O.Option<RowDecision>) => O.Option<RowDecision>
@@ -64,7 +72,11 @@ export const withParts: {
   )
 )
 
-/** Which parts of each row's decision the server named as not applied. */
+/**
+ * Which parts of each row's decision the server named as not applied.
+ *
+ * @category predicates
+ */
 export const partsNamed = (taken: ReadonlyArray<StaleAccept>): ((rowId: string) => (part: string) => boolean) => {
   const byRow = A.groupBy(taken, (one) => one.rowId)
   return (rowId) => {
@@ -81,7 +93,11 @@ export const partsNamed = (taken: ReadonlyArray<StaleAccept>): ((rowId: string) 
   }
 }
 
-/** The revision one part of a decision was made on. */
+/**
+ * The revision one part of a decision was made on.
+ *
+ * @category getters
+ */
 export const dateOf: {
   (side: Side, part: string): number
   (part: string): (side: Side) => number
@@ -92,11 +108,19 @@ export const dateOf: {
 /** The revision of each part of a decision. */
 const datesIn = (side: Side): ReadonlyArray<number> => A.map(partsOf(side.decision), (part) => dateOf(side, part))
 
-/** The earliest revision a decision rests on: that of the earliest of its parts; of the decision, where it has none. */
+/**
+ * The earliest revision a decision rests on: that of the earliest of its parts; of the decision, where it has none.
+ *
+ * @category getters
+ */
 export const oldestOf = (side: Side): number =>
   A.match(datesIn(side), { onEmpty: () => side.madeOn, onNonEmpty: (dates) => A.min(dates, Order.Number) })
 
-/** The first match that came between the parts of a decision: none where all were made before it, or all after. */
+/**
+ * The first match that came between the parts of a decision: none where all were made before it, or all after.
+ *
+ * @category predicates
+ */
 export const matchWithin: {
   (draft: State, side: Side): O.Option<number>
   (side: Side): (draft: State) => O.Option<number>
@@ -109,7 +133,11 @@ export const matchWithin: {
   )
 })
 
-/** What is sent of a decision now: its parts from before the first match within it, or all of it where there is none. */
+/**
+ * What is sent of a decision now: its parts from before the first match within it, or all of it where there is none.
+ *
+ * @category getters
+ */
 export const firstSent: {
   (draft: State, side: Side): Side
   (side: Side): (draft: State) => Side
@@ -120,7 +148,11 @@ export const firstSent: {
   })
 )
 
-/** When each part of a new decision was made: a part the earlier one had keeps its revision, a new one is of now. */
+/**
+ * When each part of a new decision was made: a part the earlier one had keeps its revision, a new one is of now.
+ *
+ * @category getters
+ */
 export const datesOf: {
   (earlier: O.Option<Side>, decision: O.Option<RowDecision>, at: number): Side["dates"]
   (decision: O.Option<RowDecision>, at: number): (earlier: O.Option<Side>) => Side["dates"]

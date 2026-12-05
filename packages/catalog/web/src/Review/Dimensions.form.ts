@@ -26,7 +26,11 @@ import { $I } from "../internal/identity.ts"
 import { dimensionsCell } from "./CellDrafts.rules.ts"
 import type { DimensionsDraft } from "./values/DimensionsDraft.value.ts"
 
-/** Dimensions as the cell's JSON text: what Save writes once every box reads. */
+/**
+ * Dimensions as the cell's JSON text: what Save writes once every box reads.
+ *
+ * @category formatting
+ */
 export const dimensionsText = (sizes: Dimensions): string =>
   stringify({ length: sizes.length, width: sizes.width, height: sizes.height, unit: sizes.unit })
 
@@ -134,5 +138,9 @@ export const dimensionsFormFor = (words: WordsShape) =>
     )
   })
 
-/** The English form for editing a dimensions cell. */
+/**
+ * The English form for editing a dimensions cell.
+ *
+ * @category constants
+ */
 export const dimensionsForm = dimensionsFormFor(englishWords)

@@ -113,6 +113,8 @@ const problemOf: {
 /**
  * What an archive is, from its first bytes and the names inside: a workbook this reader takes, or which other kind of
  * file. Asked only of a file that starts as a zip archive or an older Office file does.
+ *
+ * @category getters
  */
 export const containerOf = (bytes: Uint8Array): XlsxContainer => Xlsx.container(bytes)
 

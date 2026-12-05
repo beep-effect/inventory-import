@@ -21,26 +21,50 @@ import { State } from "./values/State.value.ts"
 import { Stepped } from "./values/Stepped.value.ts"
 import { Stray } from "./values/Stray.value.ts"
 
-/** The rows that are out. */
+/**
+ * The rows that are out.
+ *
+ * @category getters
+ */
 export const flying = (draft: State): Sides =>
   O.match(draft.flight, { onNone: () => ({}), onSome: (flight) => flight.rows })
 
-/** The rows an answer said the server holds, over the picture held. */
+/**
+ * The rows an answer said the server holds, over the picture held.
+ *
+ * @category getters
+ */
 export const landedRows = (draft: State): RowChanges =>
   O.match(draft.landed, { onNone: () => ({}), onSome: (landed) => landed.rows })
 
-/** The revision of the picture held, or 0 before one is. */
+/**
+ * The revision of the picture held, or 0 before one is.
+ *
+ * @category getters
+ */
 export const heldAt = (draft: State): number =>
   O.match(draft.held, { onNone: () => 0, onSome: (held) => held.revision })
 
-/** The decisions of the picture held. */
+/**
+ * The decisions of the picture held.
+ *
+ * @category getters
+ */
 export const heldDecisions = (draft: State): SavedDecisions =>
   O.match(draft.held, { onNone: (): SavedDecisions => ({}), onSome: (held) => held.decisions })
 
-/** The decisions the server is known to hold: the picture held, with what answers have said since over it. */
+/**
+ * The decisions the server is known to hold: the picture held, with what answers have said since over it.
+ *
+ * @category getters
+ */
 export const known = (draft: State): SavedDecisions => over(heldDecisions(draft), landedRows(draft))
 
-/** A draft with nothing to do about it. */
+/**
+ * A draft with nothing to do about it.
+ *
+ * @category constructors
+ */
 export const only = (draft: State): Stepped => Stepped.make({ state: draft })
 
 /**
@@ -143,7 +167,11 @@ export const over: {
   )
 )
 
-/** Splits pending changes into decisions to save and decisions to take back. */
+/**
+ * Splits pending changes into decisions to save and decisions to take back.
+ *
+ * @category converting
+ */
 export const deltaOf = (changes: RowChanges): DraftDelta =>
   DraftDelta.make({ set: R.getSomes(changes), clear: R.keys(R.filter(changes, O.isNone)) })
 
@@ -190,6 +218,8 @@ export const changesBetween = (pair: { readonly before: SavedDecisions; readonly
 /**
  * The SKUs the person typed, as one text: a change means the server must say again which items are already there.
  * Only the rows where one was typed count.
+ *
+ * @category getters
  */
 export const typedSkus = (decisions: SavedDecisions): string =>
   A.join(
@@ -247,7 +277,11 @@ export const sameDecision: {
   return Eq.equals(meaningful(one), meaningful(other))
 })
 
-/** These decisions of a row, each once. */
+/**
+ * These decisions of a row, each once.
+ *
+ * @category getters
+ */
 export const eachDecision = (several: ReadonlyArray<O.Option<RowDecision>>): ReadonlyArray<O.Option<RowDecision>> =>
   A.dedupeWith(several, (one, other) => sameDecision(one, other))
 
@@ -304,7 +338,11 @@ export const hasDecision: {
 export const isSettled = (draft: State): boolean =>
   O.isNone(draft.landed) && O.isNone(draft.flight) && R.isEmptyReadonlyRecord(draft.unsent)
 
-/** How many of the person's decisions wait after a save the server did not take: 0 while one is on its way. */
+/**
+ * How many of the person's decisions wait after a save the server did not take: 0 while one is on its way.
+ *
+ * @category getters
+ */
 export const notSaved = (draft: State): number =>
   O.isSome(draft.flight) || draft.waitsForPicture ? 0 : A.length(A.filter(R.values(draft.unsent), (side) => !side.live))
 

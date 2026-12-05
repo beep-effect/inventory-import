@@ -138,6 +138,8 @@ const readPlainTextHeading = S.decodeOption(PlainTextHeading)
 /**
  * The file's real format from its first bytes: text to read as CSV, a file that is plainly something else, or an
  * archive (a zip file or an older Office file), which the workbook reader looks inside.
+ *
+ * @category converting
  */
 export const sniff: {
   (bytes: Uint8Array): (fileName: string) => Sniffed

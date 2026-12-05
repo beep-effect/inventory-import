@@ -114,6 +114,11 @@ export const reviewReader = Atom.make((get) => ({ words: get(readerWording), for
 /** A confirm as the JSON text that goes on the wire, to weigh it before it is sent; none when it cannot be encoded. */
 const confirmOnTheWire = S.encodeOption(S.fromJsonString(S.toCodecJson(ConfirmRequest)))
 
+/**
+ * Keep transient review state separate for each import.
+ *
+ * @category constructors
+ */
 export const reviewLocalOf = perKey((_id: ImportId) => Atom.make(ReviewLocal.make({})))
 
 /** The view's answer, once there is one. */
@@ -133,6 +138,8 @@ const sameValues: {
  * hold the same values, so a new revision of the draft (after every saved decision) does not work out 50,000 rows
  * again. The parts are compared by value, not by object: an import read again comes back decoded anew, every part a
  * new object, though only its draft moved. The staged rows never change and are compared as the object they are.
+ *
+ * @category constructors
  */
 export const reviewInputOf = perKey((id: ImportId) =>
   Atom.readable((get): O.Option<ReviewInput> => {
@@ -165,6 +172,11 @@ export const reviewInputOf = perKey((id: ImportId) =>
     return same ? held : O.some(next)
   })
 )
+/**
+ * The inputs used to rebuild a review before applying its decisions.
+ *
+ * @category models
+ */
 export type ReviewInput = Omit<Parameters<typeof review>[0], "decisions">
 
 /** A write with nothing to read. */
@@ -543,6 +555,8 @@ const keeping = ({ id, registry }: { readonly registry: AtomRegistry.AtomRegistr
 /**
  * Everything that happens to one import's draft goes in here: the machine says what the draft becomes and what to
  * do, and this does it. Written to, never read.
+ *
+ * @category constructors
  */
 export const draftEventsOf = perKey((id: ImportId) =>
   Atom.writable(noValue, (ctx, event: DraftState.Message) => {
@@ -610,6 +624,8 @@ export const draftEventsOf = perKey((id: ImportId) =>
  * The decisions the screen shows: the server's as this tab holds them, with the person's own changes over them. The
  * same object while the decisions are: the whole review is worked out from it, and a refresh of the view that answers
  * the same, or a change to something else the screen holds, must not work out 50,000 rows again.
+ *
+ * @category constructors
  */
 export const shownDecisionsOf = perKey((id: ImportId) =>
   Atom.readable((get): O.Option<SavedDecisions> => {
@@ -636,6 +652,8 @@ const dismissedKey: {
  * screen names it as taken back"): each match's take-backs of one kind on one field, from the view (the matcher's own
  * screen reads its match's answer, every other screen the picture it reads next), until the person dismisses them.
  * A dismissal is kept per person and import in this browser.
+ *
+ * @category constructors
  */
 export const takeBacksNamedOf = perKey((id: ImportId) =>
   Atom.readable((get): ReadonlyArray<MatchTakeBack> => {
@@ -653,6 +671,8 @@ export const takeBacksNamedOf = perKey((id: ImportId) =>
 /**
  * The take-backs named, each as the line above the review says it: for the rows not decided again since, and only
  * somebody who can decide is told to decide. A line with no such row left is gone.
+ *
+ * @category constructors
  */
 export const takeBackLinesOf = perKey((id: ImportId) =>
   Atom.readable((get): ReadonlyArray<{ readonly taken: MatchTakeBack; readonly text: string }> => {
@@ -669,7 +689,11 @@ export const takeBackLinesOf = perKey((id: ImportId) =>
   })
 )
 
-/** The person dismissed one named take-back: it is named no more to them for this import, in this browser. */
+/**
+ * The person dismissed one named take-back: it is named no more to them for this import, in this browser.
+ *
+ * @category constructors
+ */
 export const dismissTakeBackOf = perKey((id: ImportId) =>
   Atom.writable(noValue, (ctx, taken: MatchTakeBack) => {
     O.map(dismissedKey(ctx.get(member), id), (key) =>
@@ -686,7 +710,11 @@ export const dismissTakeBackOf = perKey((id: ImportId) =>
   })
 )
 
-/** True from the press of the confirm button until the server has answered it, or it is held back. */
+/**
+ * True from the press of the confirm button until the server has answered it, or it is held back.
+ *
+ * @category constructors
+ */
 export const confirmingImportOf = perKey((id: ImportId) =>
   Atom.map(
     draftOf(id),
@@ -694,15 +722,25 @@ export const confirmingImportOf = perKey((id: ImportId) =>
   )
 )
 
-/** The lines above the review: the rows that wait for the person to say which decision stands, or let one go. */
+/**
+ * The lines above the review: the rows that wait for the person to say which decision stands, or let one go.
+ *
+ * @category constructors
+ */
 export const reviewLinesOf = perKey((id: ImportId) => Atom.map(draftOf(id), linesShown))
 
-/** How many of the person's rows wait after a save that failed, for the line that says so; 0 while none do. */
+/**
+ * How many of the person's rows wait after a save that failed, for the line that says so; 0 while none do.
+ *
+ * @category constructors
+ */
 export const rowsNotSavedOf = perKey((id: ImportId) => Atom.map(draftOf(id), notSaved))
 
 /**
  * The person's decisions that were not part of the confirm that closed the import (they were never saved), for the
  * result to name, each line whole: none while there are none, or while the import can still be decided.
+ *
+ * @category constructors
  */
 export const rowsLeftOverOf = perKey((id: ImportId) =>
   Atom.map(draftOf(id), (draft): O.Option<Named> => (draft.ended ? draft.leftOver : O.none()))
@@ -711,6 +749,8 @@ export const rowsLeftOverOf = perKey((id: ImportId) =>
 /**
  * Mounted by the screen that names the rows left over: when it leaves, they have been named, and nothing of them is
  * kept any more.
+ *
+ * @category constructors
  */
 export const namingLeftOverOf = perKey((id: ImportId) =>
   Atom.setIdleTTL(
@@ -725,16 +765,24 @@ export const namingLeftOverOf = perKey((id: ImportId) =>
 /**
  * The last confirm was not made because the import had changed since the picture it was pressed on: how many rows
  * the newer picture decides otherwise (none where it was a match or a suggestion), until the person confirms again.
+ *
+ * @category constructors
  */
 export const confirmHeldBackOf = perKey((id: ImportId) => Atom.map(draftOf(id), (draft) => draft.heldBack))
 
 /**
  * How many presses of Import the lines above the review have stopped: more at each press, so each takes the person to
  * the lines; 0 once no line is left.
+ *
+ * @category constructors
  */
 export const importStoppedOf = perKey((id: ImportId) => Atom.map(draftOf(id), (draft) => draft.stopped))
 
-/** Goes up when the region must be drawn again from what is shown: the decisions under it changed elsewhere. */
+/**
+ * Goes up when the region must be drawn again from what is shown: the decisions under it changed elsewhere.
+ *
+ * @category constructors
+ */
 export const regionEpochOf = perKey((id: ImportId) => Atom.map(draftOf(id), (draft) => draft.epoch))
 
 /**
@@ -814,10 +862,18 @@ const followDraftIn = ({ id, modeled }: { readonly id: ImportId; readonly modele
     0
   )
 
-/** Follow a draft whose review still uses the legacy HTTP saves. */
+/**
+ * Follow a draft whose review still uses the legacy HTTP saves.
+ *
+ * @category constructors
+ */
 export const followDraftOf = perKey((id: ImportId) => followDraftIn({ id, modeled: false }))
 
-/** Follow the endpoint's confirm state without restoring its previous local row-save queue. */
+/**
+ * Follow the endpoint's confirm state without restoring its previous local row-save queue.
+ *
+ * @category constructors
+ */
 export const followModelDraftOf = perKey((id: ImportId) => followDraftIn({ id, modeled: true }))
 
 /** Where this browser keeps one import's review for the person signed in: the undo history behind the decisions. */
@@ -860,6 +916,8 @@ const startState = perKey((id: ImportId) =>
  * every action. A write is shown at once; the rows it changed (the difference between what the region held before the
  * action and after it, never a difference from the server's picture) go to the draft, which sends them; and the
  * decisions are kept in this browser with their undo history.
+ *
+ * @category constructors
  */
 export const reviewStateOf = perKey((id: ImportId) =>
   Atom.writable(
@@ -892,6 +950,8 @@ export const reviewStateOf = perKey((id: ImportId) =>
  * **Details**
  *
  * A subscriber opened for one import epoch keeps the last state it observed when a different epoch takes over.
+ *
+ * @category getters
  */
 export const whileCurrent = <A>(input: {
   readonly id: ImportId
@@ -906,6 +966,8 @@ export const whileCurrent = <A>(input: {
 /**
  * The decisions of the region drawn at one epoch of an import's draft: `reviewStateOf` while that epoch is the
  * draft's. A region that has been replaced reads what it last had and writes nothing.
+ *
+ * @category constructors
  */
 export const regionStateOf = perKey((id: ImportId) =>
   perKey((epoch: number) => {
@@ -919,7 +981,11 @@ export const regionStateOf = perKey((id: ImportId) =>
   })
 )
 
-/** The current region keeps its fix-group ticks with the rest of this import's saved progress. */
+/**
+ * The current region keeps its fix-group ticks with the rest of this import's saved progress.
+ *
+ * @category constructors
+ */
 export const reviewUntickedOf = perKey((id: ImportId) => {
   const source = progressUnticked(
     Atom.map(member, (signedIn) => scopeFor(signedIn, id)),

@@ -108,7 +108,11 @@ const olderLine = (input: {
   })
 }
 
-/** The draft's waiting rows from what this browser kept. */
+/**
+ * The draft's waiting rows from what this browser kept.
+ *
+ * @category converting
+ */
 export const toWaiting = (stored: StoredWaiting): O.Option<Waiting> =>
   O.map(stored, (entry): Waiting => {
     const confirms = O.flatten(entry.confirms)
@@ -156,10 +160,18 @@ export const toWaiting = (stored: StoredWaiting): O.Option<Waiting> =>
     })
   })
 
-/** The name of the import's file, as it was kept with the rows: none where an older page kept them. */
+/**
+ * The name of the import's file, as it was kept with the rows: none where an older page kept them.
+ *
+ * @category getters
+ */
 export const fileNameOf = (stored: StoredWaiting): O.Option<string> => O.flatMap(stored, (entry) => entry.fileName)
 
-/** The draft's waiting rows as this browser keeps them, with the name of the import's file. */
+/**
+ * The draft's waiting rows as this browser keeps them, with the name of the import's file.
+ *
+ * @category converting
+ */
 export const toStored: {
   (fileName: O.Option<string>): (waits: O.Option<Waiting>) => StoredWaiting
   (waits: O.Option<Waiting>, fileName: O.Option<string>): StoredWaiting
@@ -202,10 +214,16 @@ const encodeText = S.encodeOption(asText)
 /**
  * Waiting rows read from the text this browser keeps under their key: none where there is none or it cannot be read.
  * For a read that must see the browser's storage as it is now (another tab may have changed it since this page read).
+ *
+ * @category converting
  */
 export const waitingFromText = (text: O.Option<string>): O.Option<Waiting> => text.pipe(storedFromText, toWaiting)
 
-/** The entry itself read from that text, with the name of the import's file: none where it cannot be read. */
+/**
+ * The entry itself read from that text, with the name of the import's file: none where it cannot be read.
+ *
+ * @category converting
+ */
 export const storedFromText = (text: O.Option<string>): StoredWaiting =>
   O.flatMap(text, (text) => O.flatten(decodeText(text)))
 
@@ -222,6 +240,8 @@ export const storedFromText = (text: O.Option<string>): StoredWaiting =>
  * O.isNone(form)
  * // => true
  * ```
+ *
+ * @category getters
  */
 export const keptForm = (waits: O.Option<Waiting>): O.Option<Waiting> =>
   waits.pipe(

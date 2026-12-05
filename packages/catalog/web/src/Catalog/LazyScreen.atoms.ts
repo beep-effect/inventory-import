@@ -36,6 +36,8 @@ import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
  * screenOf(load) === screenOf(load)
  * // => true
  * ```
+ *
+ * @category constructors
  */
 export const screenOf = perKey(<P>(screen: Effect.Effect<React.ComponentType<P>, ChunkNotLoaded>) =>
   Effect.suspend(() => pageRuntime().contextEffect)

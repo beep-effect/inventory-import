@@ -35,6 +35,8 @@ import { $I } from "../internal/identity.ts"
  * costOf(await Effect.runPromise(S.decodeEffect(UnitCost)("4.5")))
  * // => "$4.50"
  * ```
+ *
+ * @category formatting
  */
 export const costOf = (cost: UnitCost): string => {
   const digits = costDigits(cost)
@@ -63,6 +65,8 @@ export type DimensionsShown = {
  *
  * dimensionsText({ length: 78.8, width: 56.9, height: 2.6, unit: "cm" }) // => "78.8 × 56.9 × 2.6 cm"
  * ```
+ *
+ * @category formatting
  */
 export const dimensionsText = (dimensions: DimensionsShown): string =>
   `${dimensions.length} × ${dimensions.width} × ${dimensions.height} ${dimensions.unit}`
@@ -103,6 +107,8 @@ export type VendorShown = { readonly name: string; readonly preferred: boolean }
  * vendorsText([{ name: "Ridgeline Metals", preferred: true }, { name: "Acme Industrial", preferred: true }])
  * // => "2 · Ridgeline Metals and Acme Industrial preferred"
  * ```
+ *
+ * @category formatting
  */
 export const vendorsText = (vendors: ReadonlyArray<VendorShown>): string => {
   const preferred = A.map(
@@ -177,6 +183,8 @@ const DisplayVendors = S.NonEmptyArray(DisplayVendor)
  *
  * dimensionsCellText('{"length":97.4,"width":6.9,"height":4.4,"unit":"cm"}') // => "97.4 × 6.9 × 4.4 cm"
  * ```
+ *
+ * @category formatting
  */
 export const dimensionsCellText = (text: string): string =>
   O.match(S.decodeOption(S.fromJsonString(DisplayDimensions))(text), { onNone: () => text, onSome: dimensionsText })
@@ -201,6 +209,8 @@ export const dimensionsCellText = (text: string): string =>
  * vendorsCellText('[{"vendor_name":"Acme Industrial","unit_cost":3.35,"is_preferred":true}]')
  * // => "1 · Acme Industrial preferred"
  * ```
+ *
+ * @category formatting
  */
 export const vendorsCellText = (text: string): string =>
   O.match(
@@ -239,6 +249,8 @@ export const vendorsCellText = (text: string): string =>
  *
  * tagsCellText("fragile|oversize") // => "fragile, oversize"
  * ```
+ *
+ * @category formatting
  */
 export const tagsCellText = (text: string): string =>
   pipe(Str.split(text, "|"), A.map(Str.trim), A.filter(Str.isNonEmpty), A.join(", "))

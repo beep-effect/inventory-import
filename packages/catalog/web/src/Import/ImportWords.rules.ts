@@ -33,7 +33,11 @@ export const importRefusalFor =
     })
   }
 
-/** Whole counts in the person’s number format. */
+/**
+ * Whole counts in the person’s number format.
+ *
+ * @category constants
+ */
 export const wholeNumber = new Intl.NumberFormat()
 
 /**
@@ -48,6 +52,8 @@ export const wholeNumber = new Intl.NumberFormat()
  *
  * leftToDecide({ decision: 24, cannot: 21, rows: 200 }) // => "24 of 200 rows need a decision, 21 cannot be imported"
  * ```
+ *
+ * @category getters
  */
 export const leftToDecide = (progress: {
   readonly decision: number
@@ -80,6 +86,8 @@ export const leftToDecide = (progress: {
  * heldBackSentence({ why: { read: true, apart: 1, accepts: [], said: O.some("Refresh row 12.") }, accepts: "", words: englishWords })
  * // => "Refresh row 12."
  * ```
+ *
+ * @category formatting
  */
 export const heldBackSentence = (input: {
   readonly why: {
@@ -120,6 +128,8 @@ export const heldBackSentence = (input: {
  *
  * notImportedColumn({ label: "Internal Notes", filled: 20 }) // => "“Internal Notes” is not imported (20 rows have a value)"
  * ```
+ *
+ * @category formatting
  */
 export const notImportedColumn = (column: { readonly label: string; readonly filled: number }): string =>
   `“${column.label}” is not imported (${column.filled} ${column.filled === 1 ? "row has" : "rows have"} a value)`

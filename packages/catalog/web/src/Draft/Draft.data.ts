@@ -15,8 +15,14 @@ import type { Intent } from "./values/Intent.value.ts"
  * lags longer than that, and that claims the same entry after this claim is let go, would find it still there and take
  * it up a second time. Kept short so that a tab of that id that comes back and is gone again (a reload, then a close)
  * is soon taken up again.
+ *
+ * @category constants
  */
 export const claimKept: Duration.Input = "500 millis"
 
-/** Nothing to send, refresh or announce for this part of the transition. */
+/**
+ * Nothing to send, refresh or announce for this part of the transition.
+ *
+ * @category constants
+ */
 export const noIntents: ReadonlyArray<Intent> = []

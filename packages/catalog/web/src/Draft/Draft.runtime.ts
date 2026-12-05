@@ -79,7 +79,11 @@ export const ownedByAnother = ({ id, registry }: DraftIn): boolean =>
     O.exists(registry.get(member), (actor) => !sameMember(owner, MemberRef.of(actor)))
   )
 
-/** The member one import's draft belongs to now: none while it holds nothing of anyone's the server has not. */
+/**
+ * The member one import's draft belongs to now: none while it holds nothing of anyone's the server has not.
+ *
+ * @category getters
+ */
 export const ownerOf = ({ id, registry }: DraftIn): O.Option<MemberRef> => registry.get(draftOwnerOf(id))
 
 /**
@@ -87,6 +91,8 @@ export const ownerOf = ({ id, registry }: DraftIn): O.Option<MemberRef> => regis
  * waited after a save refused for nobody signed in go only once that member is signed in again, never as whoever
  * signs in next (Benjamin, 2026-11-20, G3). Rows nobody was known to be signed in for when they were decided belong to
  * nobody, and are compared with nobody.
+ *
+ * @category predicates
  */
 export const signedInAs = (input: {
   readonly registry: AtomRegistry.AtomRegistry
@@ -97,7 +103,11 @@ export const signedInAs = (input: {
     onSome: (owner) => O.exists(input.registry.get(member), (actor) => sameMember(owner, MemberRef.of(actor)))
   })
 
-/** True when somebody other than `owner` is signed in now: said so, not as a sign-out. */
+/**
+ * True when somebody other than `owner` is signed in now: said so, not as a sign-out.
+ *
+ * @category predicates
+ */
 export const anotherThan = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly owner: O.Option<MemberRef>
@@ -109,6 +119,8 @@ export const anotherThan = (input: {
 /**
  * The member signed in now acts on the draft (opens the step, decides a row, settles one, takes rows up, presses the
  * confirm): from here on its rows are theirs, kept under their key. With nobody signed in, it stays whose it was.
+ *
+ * @category programs
  */
 export const claimDraft = ({ id, registry }: DraftIn): void =>
   void O.map(registry.get(member), (actor) => registry.set(draftOwnerOf(id), O.some(MemberRef.of(actor))))
@@ -117,6 +129,8 @@ export const claimDraft = ({ id, registry }: DraftIn): void =>
  * Lets the draft in memory go because it belongs to another member than the one signed in now: its rows stay kept in
  * this browser under its owner's key, for that member's next visit, and nothing of it is written or sent here. The
  * entry is no longer the draft's: it is read again before it is written again.
+ *
+ * @category programs
  */
 export const letAnothersDraftGo = ({ id, registry }: DraftIn): void => {
   O.map(O.all({ owner: registry.get(draftOwnerOf(id)), tab: registry.get(thisTab) }), ({ owner, tab }) =>
@@ -202,6 +216,8 @@ const takeEntry: {
  * for one import, taken up by this tab: each entry is claimed (`claiming`), then read, erased and handed over, and the
  * tab it was taken from is told when it loads again (`leaveTakenUp`). Without the browser's locks no tab can be told
  * gone, and only an older page's entry is taken up. Nothing is taken up before this tab's id is its own.
+ *
+ * @category programs
  */
 export const takeUpGoneTabs = (input: {
   readonly registry: AtomRegistry.AtomRegistry
@@ -314,6 +330,8 @@ const takingGone: {
  * The waiting rows this browser kept for one import, for the person signed in now and this tab: what the step reads
  * when it opens, or when this tab's id becomes its own after the step opened. None while nobody is, or before this
  * tab's id is its own. Once read, the entry is the draft's to write.
+ *
+ * @category getters
  */
 export const keptWaiting = (input: {
   readonly registry: AtomRegistry.AtomRegistry
@@ -332,6 +350,8 @@ export const keptWaiting = (input: {
  * The waiting rows this browser kept for one import under the member signed in now, by this tab, when that entry has
  * not been read into the draft this page holds: read now, so the draft takes them in before anything is written over
  * the entry. None when it was read already, holds nothing, or nobody is signed in, or before this tab's id is its own.
+ *
+ * @category getters
  */
 export const unreadKept = (input: {
   readonly registry: AtomRegistry.AtomRegistry
@@ -353,6 +373,8 @@ const sends = (waits: Waiting): boolean => !R.isEmptyReadonlyRecord(waits.rows)
  * Keeps what waits of one import's draft after an event, under the member the rows belong to (`claimDraft`): the
  * person signed in when the step opened or a row was decided, not whoever is signed in when the server answers.
  * Nothing waiting is no entry, and the import's draft then belongs to nobody until the next press.
+ *
+ * @category programs
  */
 export const keepWaiting = (input: {
   readonly registry: AtomRegistry.AtomRegistry
@@ -442,7 +464,11 @@ const lettingGo = (
   })
 }
 
-/** Erases one import's draft and the rows kept for it that no open tab holds: the person removed the import here. */
+/**
+ * Erases one import's draft and the rows kept for it that no open tab holds: the person removed the import here.
+ *
+ * @category programs
+ */
 export const forgetDraft = (input: DraftIn): void =>
   lettingGo({ ...input, owners: membersHere({ ...input, also: O.none() }), gone: () => undefined })
 
@@ -505,6 +531,8 @@ const onceTabKnown: {
  * The entries of waiting rows this tab kept, whoever they belong to, read from the keys in the browser's storage: each
  * key is its member's scope, then `import:<id>:waiting:<tab>` (escaped by `progressKey`). Whether any of its rows are
  * still to be sent, and whether it is this member's own.
+ *
+ * @category getters
  */
 export const entriesOfThisTab = (input: {
   readonly registry: AtomRegistry.AtomRegistry
@@ -534,7 +562,11 @@ export const entriesOfThisTab = (input: {
   )
 }
 
-/** Count the active tab's review acts, including commands the browser could not persist. */
+/**
+ * Count the active tab's review acts, including commands the browser could not persist.
+ *
+ * @category programs
+ */
 export const rememberReviewWaiting = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly key: string
@@ -549,6 +581,8 @@ export const rememberReviewWaiting = (input: {
  * kept rows let go and named here, and asks nothing before the page is left. Only where the server looked in the
  * organization the rows belong to (`of`): a session switched to another organization in another tab, between the
  * session's answer and this read, finds nothing there and says nothing of them. Any other answer, or none, leaves them.
+ *
+ * @category programs
  */
 export const forgetIfRemoved = ({ id, of, registry }: DraftIn & { readonly of: MemberRef }): void => {
   catalogRuntime().runFork(

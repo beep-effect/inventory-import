@@ -37,7 +37,11 @@ const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
 /** A number or text of a parsed cell as the text a field holds; nothing for anything else. */
 const textOf = (value: unknown): string => (P.isNumber(value) || P.isString(value) ? `${value}` : "")
 
-/** A number as JSON writes it, or the typed text itself when it is no number (the reader then says what is wrong). */
+/**
+ * A number as JSON writes it, or the typed text itself when it is no number (the reader then says what is wrong).
+ *
+ * @category converting
+ */
 export const numberOrText = (text: string): number | string => {
   const trimmed = Str.trim(text)
   return Str.isNonEmpty(trimmed) && Number.isFinite(Number(trimmed)) ? Number(trimmed) : trimmed
@@ -54,6 +58,8 @@ export const numberOrText = (text: string): number | string => {
  *
  * dimensionsCell({ length: "31.2", width: "41.4", height: "2", unit: "cm" }) // => '{"length":31.2,"width":41.4,"height":2,"unit":"cm"}'
  * ```
+ *
+ * @category formatting
  */
 export const dimensionsCell = (boxes: DimensionsDraft.Encoded): string =>
   stringify({
@@ -107,6 +113,8 @@ class RecoveredDimensions extends S.Opaque<RecoveredDimensions, { readonly brand
  *
  * dimensionsDraft('{"length":31.2,"width":41.4,"un') // => DimensionsDraft.make({ length: "31.2", width: "41.4", height: "", unit: "cm" })
  * ```
+ *
+ * @category converting
  */
 export const dimensionsDraft = (text: string): DimensionsDraft =>
   O.match(O.filter(parsed(text), isObject), {
@@ -192,6 +200,8 @@ const vendorFound = (piece: string): VendorDraft =>
  * A.map(vendors, ({ name, sku }) => [name, sku])
  * // => [["Keystone Components", "KE-615"]]
  * ```
+ *
+ * @category converting
  */
 export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
   const entries: ReadonlyArray<VendorDraft> = O.match(
@@ -218,6 +228,8 @@ export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
 /**
  * The vendors as the brief's JSON text, from the lines as typed: the name trimmed, an empty SKU or lead time as null,
  * an empty cost left out, and exact numeric digits for an amount (the typed text otherwise, for the reader to refuse).
+ *
+ * @category formatting
  */
 export const vendorsCell = (lines: ReadonlyArray<VendorDraft.Encoded>): string =>
   restoreCostTokens(

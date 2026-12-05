@@ -17,13 +17,27 @@ import type { FileMoved } from "@inventory/client/File.browser"
 
 import type { ReadSpreadsheetInput } from "./SpreadsheetReader.rules.ts"
 
-export type { ReadProgress, ReadSpreadsheetInput } from "./SpreadsheetReader.rules.ts"
+/**
+ * The progress reported while decoding a spreadsheet.
+ *
+ * @category models
+ */
+export type { ReadProgress } from "./SpreadsheetReader.rules.ts"
+
+/**
+ * The file and read options passed to the spreadsheet reader.
+ *
+ * @category models
+ */
+export type { ReadSpreadsheetInput } from "./SpreadsheetReader.rules.ts"
 
 /**
  * Reads a chosen .csv or .xlsx into one table, or fails with a `FileProblem`: what is wrong with the file and what
  * to do, for the person; `FileMoved` when the file changed on disk after it was chosen; `ChunkNotLoaded` when the
  * reader's code could not be fetched (a newer version is out). Pass `sheet` when the person picks another sheet of the
  * same workbook.
+ *
+ * @category programs
  */
 export const readSpreadsheet = (
   input: ReadSpreadsheetInput

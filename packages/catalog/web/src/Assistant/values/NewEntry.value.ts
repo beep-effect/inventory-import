@@ -56,7 +56,11 @@ export declare namespace NewEntry {
     | { readonly _tag: "Failed"; readonly id: string; readonly prompt: string; readonly reason: string }
 }
 
-/** The version 2 record written for a newly answered request. */
+/**
+ * The version 2 record written for a newly answered request.
+ *
+ * @category converting
+ */
 export const savedEntry: (entry: NewEntry) => Entry = NewEntry.match({
   Applied: ({ id, prompt, answeredBy, note, applied }) =>
     Entry.make({ id, prompt, answeredBy, note, applied, outcome: "Applied", reason: O.none() }),

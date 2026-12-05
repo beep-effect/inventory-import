@@ -23,7 +23,11 @@ import { readAgain } from "./ImportPage.atoms.ts"
  */
 export type NotReadAgainProps = { readonly importId: ImportId; readonly error: unknown }
 
-/** Above a step that stays drawn: the import could not be read again, and when it will be. */
+/**
+ * Above a step that stays drawn: the import could not be read again, and when it will be.
+ *
+ * @category constructors
+ */
 export function NotReadAgain(props: NotReadAgainProps) {
   const again = useAtomSet(readAgain)
   return (

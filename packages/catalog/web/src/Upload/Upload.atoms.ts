@@ -665,17 +665,27 @@ export interface UploadStart {
 /**
  * Starts reading and sending a file, unless another upload is under way. The upload step keeps the chosen file until
  * `onEnd` says how it ended. The upload carries on while the person opens another page.
+ *
+ * @category constants
  */
 export const startUpload = Atom.fnSync((input: UploadStart, get) => {
   start({ registry: get.registry, file: input.file, sheet: input.sheet, onEnd: input.onEnd })
 })
 
-/** Stops the upload under way and deletes what reached the server; not offered once the import is being prepared. */
+/**
+ * Stops the upload under way and deletes what reached the server; not offered once the import is being prepared.
+ *
+ * @category constants
+ */
 export const cancelUpload = Atom.fnSync((_: void, get) => {
   cancel(get.registry)
 })
 
-/** Puts away what the last upload said (a problem with the file, a failure), back to choosing a file. */
+/**
+ * Puts away what the last upload said (a problem with the file, a failure), back to choosing a file.
+ *
+ * @category constants
+ */
 export const dismissUpload = Atom.fnSync((_: void, get) => {
   send(get.registry, UploadState.Message.cases.Dismissed.make({}))
 })
@@ -715,6 +725,8 @@ const giveStep: {
  * the one that cancels, was taken off the window before it ran. While the step takes no file (a viewer, an upload
  * under way) the drop is swallowed, so the page stays, and nothing is read. The dashed box takes a file dropped on it
  * itself.
+ *
+ * @category constants
  */
 export const fileOverPage: Atom.Atom<boolean> = Atom.readable((get) => {
   let depth = 0
@@ -756,5 +768,9 @@ export const fileOverPage: Atom.Atom<boolean> = Atom.readable((get) => {
   return false
 })
 
-/** A sentence for a file the screen itself could not take (a sample that would not load, a file no longer kept). */
+/**
+ * A sentence for a file the screen itself could not take (a sample that would not load, a file no longer kept).
+ *
+ * @category constants
+ */
 export const uploadProblem = ofMember(() => O.none<string>())

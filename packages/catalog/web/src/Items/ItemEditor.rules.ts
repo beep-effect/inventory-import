@@ -14,7 +14,11 @@ import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
-/** The item with an edit's values in it: what the table shows the moment the person saves. */
+/**
+ * The item with an edit's values in it: what the table shows the moment the person saves.
+ *
+ * @category combinators
+ */
 export const withEdit: {
   (edit: ItemEdit): (item: StoredItem) => StoredItem
   (item: StoredItem, edit: ItemEdit): StoredItem
@@ -23,7 +27,11 @@ export const withEdit: {
   return StoredItem.make({ ...item, ...values })
 })
 
-/** Every fetched page of items, with `item` in place of the row that has its id. */
+/**
+ * Every fetched page of items, with `item` in place of the row that has its id.
+ *
+ * @category combinators
+ */
 export const putItem: {
   (item: StoredItem): (page: ItemPage) => ItemPage
   (page: ItemPage, item: StoredItem): ItemPage
@@ -34,10 +42,18 @@ export const putItem: {
 
 const isItemChanged = S.is(ItemChanged)
 
-/** `ItemChanged`: someone saved this item between the person opening it and saving it. */
+/**
+ * `ItemChanged`: someone saved this item between the person opening it and saving it.
+ *
+ * @category predicates
+ */
 export const changedMeanwhile = (error: unknown): O.Option<StoredItem> =>
   O.map(O.liftPredicate(isItemChanged)(error), (changed) => changed.item)
-/** The newer of the item an editor was opened on and the server's answer to its last save: the base of the next. */
+/**
+ * The newer of the item an editor was opened on and the server's answer to its last save: the base of the next.
+ *
+ * @category combinators
+ */
 export const newerOf: {
   (saved: O.Option<StoredItem>): (base: StoredItem) => StoredItem
   (base: StoredItem, saved: O.Option<StoredItem>): StoredItem

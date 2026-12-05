@@ -80,10 +80,18 @@ export { Message }
  */
 export { Intent }
 
-/** A draft of an import nobody has opened. */
+/**
+ * A draft of an import nobody has opened.
+ *
+ * @category constructors
+ */
 export const initial = State.make({})
 
-/** Whether all of the person’s decisions have reached the picture read from the server. */
+/**
+ * Whether all of the person’s decisions have reached the picture read from the server.
+ *
+ * @category predicates
+ */
 export const settled = isSettled
 
 /** True when two screens show the same decision on every row: one with nothing in it reads as none. */

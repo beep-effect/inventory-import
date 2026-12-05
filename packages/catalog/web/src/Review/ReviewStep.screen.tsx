@@ -31,6 +31,11 @@ export type ReviewStepProps = {
   readonly canImport: boolean
 }
 
+/**
+ * Render the review stage for the current import.
+ *
+ * @category constructors
+ */
 export function ReviewStep(props: ReviewStepProps) {
   const painted = React.useDeferredValue(true, false)
   const say = useAtomValue(readerWording).say(reviewScreen)

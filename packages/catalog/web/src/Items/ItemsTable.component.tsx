@@ -39,6 +39,11 @@ const filterMenu = loadChunk(() => import("@inventory/ui/components/data-table/d
  * @category models
  */
 export type ItemsTableMenusProps = { readonly table: ReactTable<DataTableFeatures, StoredItem, unknown> }
+/**
+ * Render the table menus for the current inventory view.
+ *
+ * @category constructors
+ */
 export function ItemsTableMenus(props: ItemsTableMenusProps) {
   return (
     <>
@@ -72,6 +77,11 @@ export function ItemsTableMenus(props: ItemsTableMenusProps) {
  * @category models
  */
 export type ItemsTableQuickFiltersProps = { readonly table: ReactTable<DataTableFeatures, StoredItem, unknown> }
+/**
+ * Render the category and unit filters for the inventory table.
+ *
+ * @category constructors
+ */
 export function ItemsTableQuickFilters(props: ItemsTableQuickFiltersProps) {
   const offered = useAtomValue(quickFilterOptions)
   return (

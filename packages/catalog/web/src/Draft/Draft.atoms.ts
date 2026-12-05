@@ -27,16 +27,24 @@ import { StoredWaiting } from "./values/StoredWaiting.value.ts"
  * has not confirmed. Kept for as long as the page lives, because a save that is out, or one waiting for "Save again",
  * is the person's work whether or not the Review step is drawn; the machine empties it when the step has left and the
  * server has everything, and when the import is confirmed or removed.
+ *
+ * @category constructors
  */
 export const draftOf = perKey((_id: ImportId) => Atom.keepAlive(Atom.make<DraftState.State>(DraftState.initial)))
 
 /**
  * The member one import's draft belongs to: whoever was signed in when the step opened, a row was decided or a held
  * one settled, rows were taken up. None while the draft holds nothing of anyone's that the server has not.
+ *
+ * @category constructors
  */
 export const draftOwnerOf = perKey((_id: ImportId) => Atom.make<O.Option<MemberRef>>(O.none()).pipe(Atom.keepAlive))
 
-/** One import's waiting rows for one member, by one tab, kept in this browser under that key: none is no entry. */
+/**
+ * One import's waiting rows for one member, by one tab, kept in this browser under that key: none is no entry.
+ *
+ * @category constructors
+ */
 export const waitingAtOf = perKey((key: string) =>
   kept({ key, schema: StoredWaiting, defaultValue: (): StoredWaiting => O.none() })
 )
@@ -46,12 +54,16 @@ export const waitingAtOf = perKey((key: string) =>
  * `keepWaiting`. A draft whose entry was not read yet (the step opened before this tab's id was its own, or the draft
  * is another member's now) holds none of what the entry keeps, and writing it there would erase the rows kept before a
  * reload: such an entry is read into the draft first (`unreadKept`).
+ *
+ * @category getters
  */
 export const keysRead = Atom.make(HashSet.empty<string>()).pipe(Atom.keepAlive)
 
 /**
  * The take-backs of a match one member dismissed for one import, by key, kept in this browser: none is no entry. An
  * older page kept the list bare; it is read the same.
+ *
+ * @category constructors
  */
 export const takeBackDismissalsOf = perKey((key: string) =>
   kept({
@@ -64,6 +76,8 @@ export const takeBackDismissalsOf = perKey((key: string) =>
 /**
  * The entries with rows still to be sent in this tab, whoever they belong to (a switch of organization leaves the other
  * one's rows waiting here): counted as they are kept, and as they are found at page start.
+ *
+ * @category getters
  */
 export const entriesToSend = Atom.make(HashSet.empty<string>()).pipe(Atom.keepAlive)
 

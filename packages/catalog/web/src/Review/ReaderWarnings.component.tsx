@@ -25,6 +25,11 @@ import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
  */
 export type ReaderWarningsProps = { readonly table: Pick<StagedTable, "notes"> }
 
+/**
+ * Display the spreadsheet reader’s warnings alongside the staged review.
+ *
+ * @category constructors
+ */
 export function ReaderWarnings(props: ReaderWarningsProps) {
   const warnings = readerWarnings(props.table)
   // The same side room the review below takes, from the room the page has (the sidebar is already taken off).

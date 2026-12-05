@@ -26,6 +26,8 @@ import { maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchTex
  *
  * searchTooLongSentence(Str.repeat(201)("x")) // => O.some("A search can be at most 200 characters; this one has 201.")
  * ```
+ *
+ * @category formatting
  */
 export const searchTooLongSentence = (search: string): O.Option<string> =>
   search.length > maxSearch
@@ -45,6 +47,8 @@ export const searchTooLongSentence = (search: string): O.Option<string> =>
  *
  * filterTooLongSentence([{ value: Str.repeat(201)("x") }]) // => O.some("A filter can compare at most 200 characters; one here has 201.")
  * ```
+ *
+ * @category formatting
  */
 export const filterTooLongSentence = (filters: ReadonlyArray<Pick<ItemFilter.Encoded, "value">>): O.Option<string> => {
   const longest = A.reduce(

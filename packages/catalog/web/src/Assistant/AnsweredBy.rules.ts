@@ -22,6 +22,8 @@ const providerName = (provider: string): string => (provider === "openrouter" ? 
  *
  * answeredByLine(AnsweredBy.cases.Rules.make({ reason: "No AI key is set up." })) // => "Answered by the rules: No AI key is set up."
  * ```
+ *
+ * @category formatting
  */
 export const answeredByLine = (answeredBy: AnsweredBy): string =>
   AnsweredBy.match(answeredBy, {

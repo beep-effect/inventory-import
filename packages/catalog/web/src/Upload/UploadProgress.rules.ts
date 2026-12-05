@@ -12,13 +12,21 @@ import { progressOf } from "./Upload.rules.ts"
 import * as UploadState from "./Upload.state.ts"
 import { RowEstimate } from "./values/RowEstimate.value.ts"
 
-/** A number with its noun: "1 row", "1,200 rows". */
+/**
+ * A number with its noun: "1 row", "1,200 rows".
+ *
+ * @category getters
+ */
 export const count: {
   (noun: string): (n: number) => string
   (n: number, noun: string): string
 } = dual(2, (n: number, noun: string): string => `${wholeNumber.format(n)} ${noun}${n === 1 ? "" : "s"}`)
 
-/** Where an upload stands, in words and numbers: "Reading 12,400 of about 50,000 rows". */
+/**
+ * Where an upload stands, in words and numbers: "Reading 12,400 of about 50,000 rows".
+ *
+ * @category formatting
+ */
 export const line = (state: UploadState.State): string => {
   const { done, total } = progressOf({ state })
   return UploadState.State.matchOrElse(

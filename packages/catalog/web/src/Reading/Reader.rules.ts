@@ -26,6 +26,8 @@ export type ReadMessage = ReaderReply
  * cannot be staged), `Moved` (the file changed on disk after it was chosen), `Outdated` (a chunk of the reader's code
  * did not load: a newer version is out), `Crashed` (the reader itself failed), or `Head`, every `Chunk` in order, and
  * `Done`.
+ *
+ * @category constants
  */
 export const ReadMessage = Data.taggedEnum<ReadMessage>()
 
@@ -53,6 +55,8 @@ const progressWindow = Duration.millis(50)
 /**
  * How the worker reports progress: at once, then at most once every 50 ms by the clock `sample` reads, and whenever
  * the count is exact. `post` sends a message to the page (the worker's own `self.postMessage`).
+ *
+ * @category combinators
  */
 export const throttleProgress = ({
   post,
@@ -74,13 +78,19 @@ export const throttleProgress = ({
   }
 }
 
-/** What the person reads when the reader itself failed: a sentence about the page, not a problem with the file. */
+/**
+ * What the person reads when the reader itself failed: a sentence about the page, not a problem with the file.
+ *
+ * @category formatting
+ */
 export const crashedSentence = (fileName: string) =>
   `"${fileName}" could not be read. Try again, and reload the page if it keeps happening.`
 
 /**
  * What the person reads when the worker itself stopped, seen from the page (`worker.onerror`): a sentence about the
  * page, not a problem with the file.
+ *
+ * @category formatting
  */
 export const stoppedSentence = (fileName: string) =>
   `"${fileName}" could not be read. Reload the page and choose it again.`

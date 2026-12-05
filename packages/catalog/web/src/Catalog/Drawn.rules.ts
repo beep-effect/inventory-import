@@ -24,7 +24,11 @@ export interface Drawn<A> {
   readonly updating: boolean
 }
 
-/** One read as a screen draws it. */
+/**
+ * One read as a screen draws it.
+ *
+ * @category getters
+ */
 export const resultOf = <A, E>(result: AsyncResult.AsyncResult<A, E>): Drawn<A> => {
   const error = AsyncResult.isFailure(result) && !result.waiting ? failureOf(result.cause) : O.none()
   return {
@@ -54,6 +58,8 @@ export interface Opened<A> {
  * One read as the screen its address opens draws it. A failed read with an answer from before keeps that answer drawn
  * (and whatever is being typed on it); only a first read that failed has nothing to draw, or the server saying it is
  * gone: nothing from before is drawn then, also while it is asked once more.
+ *
+ * @category getters
  */
 export const openedOf = <A, E>(input: {
   readonly read: AsyncResult.AsyncResult<A, E>

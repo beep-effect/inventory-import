@@ -24,7 +24,11 @@ import { importAddress } from "../Import/ImportAddress.rules.ts"
  */
 export type PastImportsTableFileProps = PastImport
 
-/** The file's name, linking to the import's result: what it imported, the rows it left out, the take-back. */
+/**
+ * The file's name, linking to the import's result: what it imported, the rows it left out, the take-back.
+ *
+ * @category constructors
+ */
 export function PastImportsTableFile(past: PastImportsTableFileProps) {
   return (
     <a className="underline underline-offset-4" href={importAddress(past.id, "result")}>
@@ -40,7 +44,11 @@ export function PastImportsTableFile(past: PastImportsTableFileProps) {
  */
 export type PastImportsTableStatusProps = { readonly words: string; readonly tone: Tone }
 
-/** The import's status as a pill: its words, in the tone of the status. */
+/**
+ * The import's status as a pill: its words, in the tone of the status.
+ *
+ * @category constructors
+ */
 export function PastImportsTableStatus({ words, tone }: PastImportsTableStatusProps) {
   return <StatusPill tone={tone}>{words}</StatusPill>
 }
@@ -59,7 +67,11 @@ function PastImportsTableDate({ at }: PastImportsTableDateProps) {
  */
 export type PastImportsTableWhenProps = PastImport
 
-/** When the import was confirmed last, in the short form of the Activity page's lists. */
+/**
+ * When the import was confirmed last, in the short form of the Activity page's lists.
+ *
+ * @category constructors
+ */
 export function PastImportsTableWhen(past: PastImportsTableWhenProps) {
   return <PastImportsTableDate at={past.confirmedAt} />
 }

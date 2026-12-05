@@ -39,10 +39,18 @@ const readArray = S.decodeUnknownOption(S.fromJsonString(S.Array(S.Unknown)))
 const readNotices = S.decodeUnknownOption(S.Array(Notice))
 const encodeText = S.encodeOption(asText)
 
-/** The notices as the text this browser keeps. */
+/**
+ * The notices as the text this browser keeps.
+ *
+ * @category formatting
+ */
 export const noticesText = (stored: NoticesKept): O.Option<string> => encodeText(stored)
 
-/** The notices from that text: none where there is none or it cannot be read. */
+/**
+ * The notices from that text: none where there is none or it cannot be read.
+ *
+ * @category converting
+ */
 export const noticesFromText = (text: O.Option<string>): NoticesKept =>
   O.flatMap(text, (value) =>
     O.flatMap(readArray(value), (entries) => {

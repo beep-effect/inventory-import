@@ -286,7 +286,11 @@ const sentences = (reader: WordsShape): RefusalSentences<Rejection> => {
   }
 }
 
-/** Register the reader-aware renderer for failed review actions. */
+/**
+ * Register the reader-aware renderer for failed review actions.
+ *
+ * @category programs
+ */
 export const installReviewActFailures = (): void => installRejectionSentences(Rejection, sentences(English.words))
 
 /**
@@ -313,5 +317,9 @@ export const readerActFailure =
     }
   }
 
-/** Render a failed review action using the English catalog. */
+/**
+ * Render a failed review action using the English catalog.
+ *
+ * @category formatting
+ */
 export const sayReviewActFailure = readerActFailure(English.words)

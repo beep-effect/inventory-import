@@ -12,6 +12,8 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 /**
  * A view with some of its parts replaced: a copy of the same class, not decoded again. The view was decoded when it
  * arrived and the parts come typed from another answer; a view can hold thousands of stored items.
+ *
+ * @category combinators
  */
 export const viewWith: {
   (parts: Partial<ImportView>): (held: ImportView) => ImportView

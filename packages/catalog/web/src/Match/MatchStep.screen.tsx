@@ -57,6 +57,8 @@ export type MatchStepProps = {
  * Which file column fills which field, with three examples of each. The person changes a match with the select. The
  * review waits until every required field has a column: the button is off and the line under the title names the
  * fields left. A file none of whose columns matches a field is said to be likely the wrong file, with the way back.
+ *
+ * @category constructors
  */
 export function MatchStep(props: MatchStepProps) {
   const { view, table } = props

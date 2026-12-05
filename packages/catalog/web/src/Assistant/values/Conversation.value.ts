@@ -42,5 +42,9 @@ export declare namespace Conversation {
   }
 }
 
-/** A conversation before anything was asked. */
+/**
+ * A conversation before anything was asked.
+ *
+ * @category constructors
+ */
 export const emptyConversation: Conversation = Conversation.make({})

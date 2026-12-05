@@ -32,10 +32,18 @@ import { Side } from "./values/Side.value.ts"
 import type { RowChanges, RowDecision } from "./values/State.value.ts"
 import { State } from "./values/State.value.ts"
 
-/** The person's decisions, without when and over what they were made. */
+/**
+ * The person's decisions, without when and over what they were made.
+ *
+ * @category getters
+ */
 export const changesOf = (sides: Sides): RowChanges => R.map(sides, (side) => side.decision)
 
-/** What the server is known to hold of one row. */
+/**
+ * What the server is known to hold of one row.
+ *
+ * @category getters
+ */
 export const knownOf: {
   (draft: State, rowId: string): O.Option<RowDecision>
   (rowId: string): (draft: State) => O.Option<RowDecision>
@@ -46,7 +54,11 @@ export const knownOf: {
   })
 )
 
-/** The revision what is known of a row was said at: by an answer since the picture held, or by that picture. */
+/**
+ * The revision what is known of a row was said at: by an answer since the picture held, or by that picture.
+ *
+ * @category getters
+ */
 export const rowSaidAt: {
   (draft: State, rowId: string): number
   (rowId: string): (draft: State) => number
@@ -60,7 +72,11 @@ export const rowSaidAt: {
   })
 )
 
-/** True when what is known of a row is no older than the picture the decision was made on. */
+/**
+ * True when what is known of a row is no older than the picture the decision was made on.
+ *
+ * @category predicates
+ */
 export const knows: {
   (draft: State, rowId: string, side: Side): boolean
   (rowId: string, side: Side): (draft: State) => boolean
@@ -85,6 +101,8 @@ const leftByMatch: {
  * it (a save whose answer was lost). The screen knows neither which field a match was of nor on which revision each
  * earlier decision was made, so it takes any part gone where a match was as gone by it; the server, which knows, has
  * the last word when the row is sent. Values do not say who wrote them: a colleague's equal decision reads the same.
+ *
+ * @category getters
  */
 export const ownEarlier: {
   (draft: State, rowId: string, side: Side, theirs: O.Option<RowDecision>): boolean
@@ -102,6 +120,8 @@ export const ownEarlier: {
  * True when what the server holds of a row is what this decision stands over, so nobody decided the row since: one of
  * the decisions the server may hold of it, or what a match since has left of one. The server has the last word when the
  * row is sent; this is what the screen says before that.
+ *
+ * @category predicates
  */
 export const standsOver: {
   (draft: State, rowId: string, side: Side, theirs: O.Option<RowDecision>): boolean
@@ -115,6 +135,8 @@ export const standsOver: {
 /**
  * True when the server holds this decision, for certain: no other decision of the row was sent whose fate is not known
  * (such a one may have been written since the picture that says so).
+ *
+ * @category predicates
  */
 export const isHeld: {
   (draft: State, rowId: string, side: Side): boolean
@@ -138,6 +160,11 @@ export interface Book {
   readonly sentBefore: Record<string, ReadonlyArray<O.Option<RowDecision>>>
 }
 
+/**
+ * Edit a copy of the draft’s pending changes and row history, preserving the original draft.
+ *
+ * @category combinators
+ */
 export const editing: {
   (draft: State, edit: (book: Book) => void): State
   (edit: (book: Book) => void): (draft: State) => State
@@ -147,7 +174,11 @@ export const editing: {
   return State.make({ ...draft, ...book })
 })
 
-/** The sides of a row's line: none where it has no line. */
+/**
+ * The sides of a row's line: none where it has no line.
+ *
+ * @category getters
+ */
 export const sidesOf: {
   (book: Pick<State, "lines">, rowId: string): ReadonlyArray<Side>
   (rowId: string): (book: Pick<State, "lines">) => ReadonlyArray<Side>
@@ -155,7 +186,11 @@ export const sidesOf: {
   O.match(R.get(book.lines, rowId), { onNone: () => [], onSome: (line) => line.sides })
 )
 
-/** A row's decision among those that wait: none where it has none any more. */
+/**
+ * A row's decision among those that wait: none where it has none any more.
+ *
+ * @category combinators
+ */
 export const putUnsent: {
   (book: Book, rowId: string, side: O.Option<Side>): void
   (rowId: string, side: O.Option<Side>): (book: Book) => void
@@ -164,7 +199,11 @@ export const putUnsent: {
   else delete book.unsent[rowId]
 })
 
-/** A row's sides on its line: no line where there are none. */
+/**
+ * A row's sides on its line: no line where there are none.
+ *
+ * @category combinators
+ */
 export const putLine: {
   (book: Book, rowId: string, sides: ReadonlyArray<Side>): void
   (rowId: string, sides: ReadonlyArray<Side>): (book: Book) => void
@@ -184,6 +223,8 @@ export const ownSide = (side: Side): boolean => side.here && Side.isGood(side)
 /**
  * The person's decision of a row that came after the one that is out: waiting behind it, or on the row's line. None
  * where the one that is out is the latest.
+ *
+ * @category getters
  */
 export const latest: {
   (book: Pick<State, "unsent" | "lines">, rowId: string): O.Option<Side>
@@ -192,7 +233,11 @@ export const latest: {
   O.orElse(R.get(book.unsent, rowId), () => A.findFirst(sidesOf(book, rowId), ownSide))
 )
 
-/** The decision that came after the one that is out, changed where it is: gone where `change` says none. */
+/**
+ * The decision that came after the one that is out, changed where it is: gone where `change` says none.
+ *
+ * @category combinators
+ */
 export const changeLatest: {
   (book: Book, rowId: string, change: (side: Side) => O.Option<Side>): void
   (rowId: string, change: (side: Side) => O.Option<Side>): (book: Book) => void
@@ -211,7 +256,11 @@ export const changeLatest: {
   })
 )
 
-/** This tab's own side of a line, where it stands over what the server holds: the screen shows it. */
+/**
+ * This tab's own side of a line, where it stands over what the server holds: the screen shows it.
+ *
+ * @category getters
+ */
 export const shownSide: {
   (draft: State, rowId: string): O.Option<Side>
   (rowId: string): (draft: State) => O.Option<Side>
@@ -226,7 +275,11 @@ export const shownSide: {
  */
 export const holdsNothing = (draft: State): boolean => settled(draft) && R.isEmptyReadonlyRecord(draft.lines)
 
-/** None of the rows that wait is live any more: somebody saved since they were pressed, or it is not known. */
+/**
+ * None of the rows that wait is live any more: somebody saved since they were pressed, or it is not known.
+ *
+ * @category combinators
+ */
 export const noneLive = (draft: State): State => ({
   ...draft,
   unsent: R.map(draft.unsent, (side) => Side.make({ ...side, live: false }))
@@ -237,6 +290,8 @@ export const noneLive = (draft: State): State => ({
  * on its way rests on it, and her screen showed her own decision there, never what the picture holds: whoever saved
  * that, a colleague's decision that reads as hers or what a match left of hers, the screen cannot tell. It goes over
  * what it was pressed on, and the server, which knows who decided and saved the row, judges it.
+ *
+ * @category combinators
  */
 export const noneLiveSince = (draft: State): State => ({
   ...noneLive(draft),
@@ -246,7 +301,11 @@ export const noneLiveSince = (draft: State): State => ({
   }))
 })
 
-/** She decided these rows again: a stray's answer owes nothing of them any more, whatever became of that decision. */
+/**
+ * She decided these rows again: a stray's answer owes nothing of them any more, whatever became of that decision.
+ *
+ * @category combinators
+ */
 export const decidedAgain: {
   (draft: State, rows: ReadonlyArray<string>): State
   (rows: ReadonlyArray<string>): (draft: State) => State
@@ -264,7 +323,11 @@ export const decidedAgain: {
 
 // -- What the screen shows -------------------------------------------------------------------------------------------
 
-/** The person's changes that are not in a picture the screen has read yet, the latest over the earliest. */
+/**
+ * The person's changes that are not in a picture the screen has read yet, the latest over the earliest.
+ *
+ * @category getters
+ */
 export const mine = (draft: State): RowChanges => ({
   ...landedRows(draft),
   ...changesOf(flying(draft)),
@@ -274,7 +337,11 @@ export const mine = (draft: State): RowChanges => ({
   )
 })
 
-/** What the screen shows: the server's decisions as held, with the person's own changes over them. */
+/**
+ * What the screen shows: the server's decisions as held, with the person's own changes over them.
+ *
+ * @category getters
+ */
 export const shown = (draft: State): SavedDecisions => over(heldDecisions(draft), mine(draft))
 
 /**
@@ -291,7 +358,11 @@ export interface LineShown extends Pick<Line, "sides" | "theirs"> {
   readonly since: boolean
 }
 
-/** The lines above the review, as the screen draws them. */
+/**
+ * The lines above the review, as the screen draws them.
+ *
+ * @category getters
+ */
 export const linesShown = (draft: State): Readonly<Record<string, LineShown>> =>
   R.map(draft.lines, (line, rowId) => ({
     ...line,

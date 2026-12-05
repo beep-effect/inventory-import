@@ -38,6 +38,8 @@ interface HoldWhy {
  * did. Said on the screen: nothing was imported, and the newer picture is asked for (`read` false) or has been read,
  * with the rows `counted` as decided otherwise so far and any accepts taken back, or the server's words naming the item.
  * The person's rows are saved as any decision is.
+ *
+ * @category combinators
  */
 export const holdingBack: {
   (draft: State, why: HoldWhy): State
@@ -61,6 +63,8 @@ export const holdingBack: {
 /**
  * A held-back confirm, as the screen holds it now: read once the picture held has reached the revision it waits for
  * (and read from then on), with the rows the server decides otherwise than when the person pressed.
+ *
+ * @category combinators
  */
 export const reached = (draft: State): State =>
   O.match(draft.heldBack, {
@@ -102,6 +106,8 @@ const rides: {
  * picture's revision and carries the rows not sent yet, which are what the screen shows over it. The rows ride in
  * `flight`, so no save goes out beside the confirm. Nothing is confirmed while a line asks (Benjamin, 2026-11-21: "Wait
  * until she picks"), whether pressed now or waiting on a save.
+ *
+ * @category combinators
  */
 export const confirming = (input: State): Stepped => {
   const draft = lined(input)

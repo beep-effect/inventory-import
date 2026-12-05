@@ -83,6 +83,8 @@ export type TableAssistantProps = {
 /**
  * The person types what they want to see in a table; the assistant changes the table's sort, filters and columns, and
  * lists what it changed so each change can be taken back.
+ *
+ * @category constructors
  */
 export function TableAssistant(props: TableAssistantProps) {
   const signedIn = useAtomValue(member)

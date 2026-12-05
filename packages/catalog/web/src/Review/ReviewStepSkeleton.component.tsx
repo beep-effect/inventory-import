@@ -25,6 +25,8 @@ export type ReviewStepSkeletonProps = { readonly title?: string }
 /**
  * The review while its code or its rows are on their way, in the review's own bands: the title row, the filter row,
  * the grid with its header and 36px rows, and the bar with the import button. On a phone, the one-decision queue.
+ *
+ * @category constructors
  */
 export function ReviewStepSkeleton(props: ReviewStepSkeletonProps) {
   const narrow = useAtomValue(isNarrow)

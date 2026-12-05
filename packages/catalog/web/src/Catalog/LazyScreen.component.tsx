@@ -43,6 +43,8 @@ export type LazyScreenProps<P> = {
  *
  * For the match step, map the loaded module to its MatchStep component. Supply that Effect as the screen and
  * pass the current view, table and import permission in the component props.
+ *
+ * @category constructors
  */
 export function LazyScreen<P extends object>(props: LazyScreenProps<P>) {
   const result = useAtomSuspense(screenOf(props.screen), { includeFailure: true })

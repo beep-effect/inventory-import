@@ -28,6 +28,8 @@ import { differenceLine } from "@inventory/catalog-domain/Review/Review.rules"
  * replacingSentence({ sku: "SHH-9574", stored: [{ field: "name", stored: "Oak Foam Insert, edited", file: "Oak Foam Insert XL" }], words: englishWords })
  * // => "SHH-9574: Name is “Oak Foam Insert, edited” in Items, “Oak Foam Insert XL” in this file"
  * ```
+ *
+ * @category formatting
  */
 export const replacingSentence = (row: {
   readonly sku: string

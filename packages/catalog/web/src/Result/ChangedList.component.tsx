@@ -28,7 +28,11 @@ export type ChangedListItemProps = { readonly item: ChangedItem }
  */
 export type ChangedListProps = { readonly items: ReadonlyArray<ChangedItem>; readonly count: number }
 
-/** An item someone changed, in words: its SKU and name, who changed it and when. */
+/**
+ * An item someone changed, in words: its SKU and name, who changed it and when.
+ *
+ * @category constructors
+ */
 export function ChangedListItem(props: ChangedListItemProps) {
   // Read where the line is drawn: the take-back dialog's lines are drawn when it opens, which may be long after the page.
   const registry = useAtomValue(registryOf)
@@ -42,7 +46,11 @@ export function ChangedListItem(props: ChangedListItemProps) {
   )
 }
 
-/** The items named one after another, and how many more there are than the list shows. */
+/**
+ * The items named one after another, and how many more there are than the list shows.
+ *
+ * @category constructors
+ */
 export function ChangedList(props: ChangedListProps) {
   return (
     <ul className="mt-1 flex flex-col gap-0.5">

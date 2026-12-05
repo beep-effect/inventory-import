@@ -43,7 +43,11 @@ import { Waiting } from "./values/Waiting.value.ts"
 
 // -- Pictures --------------------------------------------------------------------------------------------------------
 
-/** A draft nobody looks at keeps nothing once the server has everything. */
+/**
+ * A draft nobody looks at keeps nothing once the server has everything.
+ *
+ * @category combinators
+ */
 export const letGo = (draft: State): State =>
   !draft.onScreen &&
   holdsNothing(draft) &&
@@ -66,6 +70,8 @@ const restarting = (input: { readonly before: State; readonly after: State; read
  * The import can no longer be decided (somebody confirmed it, or it was taken back): the draft ends, and nothing is
  * sent to it. Every decision of the person's the server never took is kept aside to be named, each line whole, unless
  * the picture already says it: that was part of what was written.
+ *
+ * @category combinators
  */
 export const closing: {
   (draft: State, picture: Picture): Stepped
@@ -159,6 +165,11 @@ const following: {
   })
 )
 
+/**
+ * Reconcile an incoming review snapshot with decisions already acknowledged by the server.
+ *
+ * @category combinators
+ */
 export const arriving: {
   (draft: State, event: Message.ViewArrived): Stepped
   (event: Message.ViewArrived): (draft: State) => Stepped

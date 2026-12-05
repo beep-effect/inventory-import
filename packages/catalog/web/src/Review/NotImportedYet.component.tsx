@@ -27,6 +27,11 @@ import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
  */
 export type NotImportedYetProps = { readonly why: O.Option<HeldBack>; readonly replacing: ReadonlyArray<string> }
 
+/**
+ * Explain the reason an import is held and which items it would replace.
+ *
+ * @category constructors
+ */
 export function NotImportedYet(props: NotImportedYetProps) {
   const narrow = useAtomValue(isNarrow)
   const words = useAtomValue(readerWording)

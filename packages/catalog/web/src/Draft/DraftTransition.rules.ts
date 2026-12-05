@@ -66,6 +66,11 @@ const notConfirmed: {
   })
 )
 
+/**
+ * Apply one draft event and return the new state and the work it requests.
+ *
+ * @category combinators
+ */
 export const transition: {
   (draft: State, event: Message): Stepped
   (event: Message): (draft: State) => Stepped

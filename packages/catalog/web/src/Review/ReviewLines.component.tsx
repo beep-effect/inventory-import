@@ -42,6 +42,11 @@ export type ReviewLinesProps = {
   readonly onSettle: (picks: ReadonlyArray<LinePick>) => void
 }
 
+/**
+ * Show the review’s outstanding changes grouped by the request that produced them.
+ *
+ * @category constructors
+ */
 export function ReviewLines(props: ReviewLinesProps) {
   const narrow = useAtomValue(isNarrow)
   const lines = useAtomValue(props.modeled ? liveReviewLinesOf(props.id) : reviewLinesOf(props.id))
@@ -96,6 +101,11 @@ export type ReviewLinesGroupProps = {
   readonly onSettle: (picks: ReadonlyArray<LinePick>) => void
 }
 
+/**
+ * Render one group of outstanding changes with controls to reveal more.
+ *
+ * @category constructors
+ */
 export function ReviewLinesGroup(props: ReviewLinesGroupProps) {
   const { group, stopped } = props
   const [drawn, draw] = useAtom(linesShownOf(`${props.id}:${group.asked}`))

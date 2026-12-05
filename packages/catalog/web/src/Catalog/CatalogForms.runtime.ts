@@ -31,5 +31,9 @@ export const catalogFormsFor = (words: WordsShape) =>
     issues: formIssuesOfRequest
   })
 
-/** The English form runtime for catalog screens. */
+/**
+ * The English form runtime for catalog screens.
+ *
+ * @category constants
+ */
 export const catalogForms = catalogFormsFor(englishWords)

@@ -26,10 +26,18 @@ import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { filterOf, shownRows } from "./ResultStep.rules.ts"
 import type { ResultFilter } from "./values/ResultFilter.value.ts"
 
-/** The view the person chose on one import's result; none until they choose, and the step opens on its own. */
+/**
+ * The view the person chose on one import's result; none until they choose, and the step opens on its own.
+ *
+ * @category constructors
+ */
 export const chosenFilterOf = perKey((_id: ImportId) => Atom.make<O.Option<ResultFilter>>(O.none()))
 
-/** Saves the CSV the server issued and recorded for this result revision. */
+/**
+ * Saves the CSV the server issued and recorded for this result revision.
+ *
+ * @category constants
+ */
 export const saveNotImported = apiRuntime.fn<ImportView>()((view, get) => {
   const payload = DownloadRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), revision: view.revision })
   return catalogApi
@@ -49,7 +57,11 @@ export const saveNotImported = apiRuntime.fn<ImportView>()((view, get) => {
  */
 const viewAnswerOf = perKey((id: ImportId) => answerOf(importViewOf(id)))
 
-/** The rows the view on screen shows: the same rows while the result and the view are the same, so the table keeps its state. */
+/**
+ * The rows the view on screen shows: the same rows while the result and the view are the same, so the table keeps its state.
+ *
+ * @category constructors
+ */
 export const shownRowsOf = perKey((id: ImportId) =>
   Atom.readable((get): ImportResult["rows"] =>
     O.match(

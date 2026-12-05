@@ -16,7 +16,11 @@ import type { Tone } from "@inventory/ui/StatusPill.component"
 
 import { PastImportsTableFile, PastImportsTableStatus, PastImportsTableWhen } from "./PastImportsTable.component.tsx"
 
-/** The words and the tone of each status a confirmed import can have. */
+/**
+ * The words and the tone of each status a confirmed import can have.
+ *
+ * @category constants
+ */
 export const pastImportStatusWords: Readonly<
   Record<PastImport["status"], { readonly words: string; readonly tone: Tone }>
 > = {
@@ -101,7 +105,11 @@ const whenColumn: ListColumn<PastImport> = {
   searchable: false
 }
 
-/** Every column, for Activity's full width. */
+/**
+ * Every column, for Activity's full width.
+ *
+ * @category constants
+ */
 export const pastImportColumns: ReadonlyArray<ListColumn<PastImport>> = [
   fileColumn,
   statusColumn,
@@ -112,7 +120,11 @@ export const pastImportColumns: ReadonlyArray<ListColumn<PastImport>> = [
   whenColumn
 ]
 
-/** The few that fit the first screen's narrow column. */
+/**
+ * The few that fit the first screen's narrow column.
+ *
+ * @category constants
+ */
 export const pastImportColumnsShort: ReadonlyArray<ListColumn<PastImport>> = [
   fileColumn,
   statusColumn,

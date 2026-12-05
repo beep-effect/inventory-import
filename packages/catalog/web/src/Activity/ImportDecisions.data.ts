@@ -5,10 +5,18 @@
  * @packageDocumentation
  */
 
-/** The words for who proposed a value: a rule, the model or a person. */
+/**
+ * The words for who proposed a value: a rule, the model or a person.
+ *
+ * @category constants
+ */
 export const importDecisionSourceWords = { Rule: "Rule", Model: "Model", Person: "Person" } as const
 
-/** The confidence words that appear beside a proposal. */
+/**
+ * The confidence words that appear beside a proposal.
+ *
+ * @category constants
+ */
 export const importConfidenceWords = { High: "high", Medium: "medium", Low: "low" } as const
 
 /**

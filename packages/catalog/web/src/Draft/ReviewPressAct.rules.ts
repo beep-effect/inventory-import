@@ -48,7 +48,11 @@ const modelPatch = (patch: Patch): ModelPatch =>
     Revert: ({ column }): ModelPatch => ({ kind: "Revert", column })
   })
 
-/** A press and the exact model place and row the screen had received when the person made it. */
+/**
+ * A press and the exact model place and row the screen had received when the person made it.
+ *
+ * @category programs
+ */
 export const queueReviewPress = (input: {
   readonly press: Act
   readonly importId: ImportId
@@ -125,11 +129,19 @@ export type ReviewRead = Effect.Success<
   ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["ImportReview"]>
 >
 
-/** The column matching the review was read on: its last one, or 0 before any was made. */
+/**
+ * The column matching the review was read on: its last one, or 0 before any was made.
+ *
+ * @category getters
+ */
 export const matchingOf = (read: ReviewRead): number =>
   O.match(A.last(read.columnsAt), { onNone: () => 0, onSome: ({ matching }) => matching })
 
-/** The change at which a row was last undone, or 0 when it never was. */
+/**
+ * The change at which a row was last undone, or 0 when it never was.
+ *
+ * @category getters
+ */
 export const undoneAt: {
   (row: string): (read: ReviewRead) => number
   (read: ReviewRead, row: string): number
@@ -137,7 +149,11 @@ export const undoneAt: {
   O.match(R.get(read.undone, row), { onNone: () => 0, onSome: (change) => change })
 )
 
-/** Whether a group decided after a change holds the row in one of its parts. */
+/**
+ * Whether a group decided after a change holds the row in one of its parts.
+ *
+ * @category predicates
+ */
 export const coveredAfter: {
   (row: string, change: number): (read: ReviewRead) => boolean
   (read: ReviewRead, row: string, change: number): boolean
@@ -147,7 +163,11 @@ export const coveredAfter: {
 
 const sameDecision = S.toEquivalence(RowDecision)
 
-/** Capture what the Review snapshot showed when the member pressed. */
+/**
+ * Capture what the Review snapshot showed when the member pressed.
+ *
+ * @category combinators
+ */
 export const queuePressOnReview = (input: {
   readonly importId: ImportId
   readonly commandId: RequestId

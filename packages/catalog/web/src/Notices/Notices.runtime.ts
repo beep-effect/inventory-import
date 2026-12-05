@@ -98,7 +98,11 @@ interface Of {
   readonly fileName: O.Option<string>
 }
 
-/** For a tab another one took the rows of: said there, by import and row, when that tab loads again. */
+/**
+ * For a tab another one took the rows of: said there, by import and row, when that tab loads again.
+ *
+ * @category programs
+ */
 export const leaveTakenUp = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly of: MemberRef
@@ -127,7 +131,11 @@ export const leaveTakenUp = (input: {
   })
 }
 
-/** For this tab, whose rows of an import removed meanwhile were let go: named here, decision by decision. */
+/**
+ * For this tab, whose rows of an import removed meanwhile were let go: named here, decision by decision.
+ *
+ * @category programs
+ */
 export const leaveRemoved = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly of: MemberRef

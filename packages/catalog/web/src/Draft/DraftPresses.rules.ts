@@ -38,7 +38,11 @@ const earlierSends: {
   (rowId: string): (book: Book) => Side["seen"]
 } = dual(2, (book: Book, rowId: string): Side["seen"] => R.get(book.sentBefore, rowId).pipe(O.toArray, A.flatten))
 
-/** The person decided one row: it waits, or it is this tab's side of the row's line where a closed tab's still asks. */
+/**
+ * The person decided one row: it waits, or it is this tab's side of the row's line where a closed tab's still asks.
+ *
+ * @category combinators
+ */
 export const deciding: {
   (draft: State, book: Book, rowId: string, decision: O.Option<RowDecision>): void
   (book: Book, rowId: string, decision: O.Option<RowDecision>): (draft: State) => void
@@ -112,6 +116,8 @@ export const deciding: {
  * and what the line showed the server to hold. A refused side is never sent: it stays, alone, until it is dismissed or
  * the row is decided again. A pick the line does not have changes nothing, nor one made while this tab's decision of the
  * row is on its way.
+ *
+ * @category combinators
  */
 export const picking: {
   (draft: State, book: Book, pick: LinePick): void
@@ -200,7 +206,11 @@ const takingUp: {
   }
 )
 
-/** What a tab kept, taken up: never dropped without a word. */
+/**
+ * What a tab kept, taken up: never dropped without a word.
+ *
+ * @category combinators
+ */
 export const takingUpAll: {
   (draft: State, kept: Waiting, here: boolean): Stepped
   (kept: Waiting, here: boolean): (draft: State) => Stepped
