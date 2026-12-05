@@ -1,4 +1,9 @@
-/** Probe: which way of exporting an effect/ui component the dual-everywhere diagnostic accepts. */
+/**
+ * A small effect/ui component exported through a record.
+ *
+ * @packageDocumentation
+ */
+
 import * as S from "effect/Schema"
 import * as UiSchema from "effect/ui/UiSchema"
 import * as Html from "effect/ui/html/Html"

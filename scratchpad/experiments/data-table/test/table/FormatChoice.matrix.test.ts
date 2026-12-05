@@ -2,13 +2,18 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 
+import type { Internals } from "@alchemy.run/domain/Model"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
@@ -49,13 +54,7 @@ const reachedBy = (column: (typeof columns)[number]): ReadonlyArray<ValueFormat>
   )
 
 const choicesOf = (type: PropertyTypeKind): ReadonlyArray<ValueFormat> =>
-  O.getOrElse(
-    O.map(
-      A.findFirst(columns, (column) => column.property.definition.dataType.type === type),
-      reachedBy
-    ),
-    () => []
-  )
+  A.findFirst(columns, (column) => column.property.definition.dataType.type === type).pipe(O.getOrThrow, reachedBy)
 
 const numberKind = (rule: ValueFormat): O.Option<string> =>
   rule.type === "Number" ? O.some(rule.format.type) : O.none()
@@ -74,8 +73,12 @@ const numbers = [
   "Number.Ratio.BasisPoints"
 ]
 
-const sameMembers = (listed: ReadonlyArray<string>, expected: ReadonlyArray<string>) =>
+const sameMembers: {
+  (expected: ReadonlyArray<string>): (listed: ReadonlyArray<string>) => void
+  (listed: ReadonlyArray<string>, expected: ReadonlyArray<string>): void
+} = dual(2, (listed: ReadonlyArray<string>, expected: ReadonlyArray<string>) =>
   expect(A.sort(A.dedupe(listed), Str.Order)).toEqual(A.sort(A.dedupe(expected), Str.Order))
+)
 
 const withheld: Readonly<Record<string, Readonly<Record<string, string>>>> = withheldKinds
 const withheldOf = (type: PropertyTypeKind): ReadonlyArray<string> =>
@@ -142,20 +145,22 @@ describe("each data type's format choices on the Every type table", () => {
   })
 })
 
-// explorations/data-table/decisions/2026-12-04-a-column-that-reads-a-unit-lists-only-formats-that-keep-it.md: a column
-// whose own format reads a unit from a sibling lists only the choices that keep it; a plain number column lists every
-// rule its type admits.
+// A column whose format reads a unit from a sibling lists only the choices that keep that unit. A plain number
+// column lists every rule its type admits.
 describe("a column whose own format reads a unit lists only the choices that keep it", () => {
   const items = Result.getOrThrow(itemsTable).columns
-  const idsOf = <Row>(name: string, of: ReadonlyArray<ResolvedColumn<Row>>) =>
-    O.map(
-      A.findFirst(of, (column) => column.property.name === name),
-      (column) => A.map(column.formats, (found) => `${found.id}`)
+  const idsOf: {
+    (name: string): <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>) => O.Option<ReadonlyArray<string>>
+    <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>, name: string): O.Option<ReadonlyArray<string>>
+  } = dual(2, <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>, name: string) =>
+    A.findFirst(columns, (column) => column.property.name === name).pipe(
+      O.map((column) => A.map(column.formats, (found) => `${found.id}`))
     )
+  )
   const ratios = ["Number.Ratio.Percentage", "Number.Ratio.PerMille", "Number.Ratio.BasisPoints"]
 
   it.each(["quantityOnHand", "reorderPoint"])("%s on Items lists Number, Thousands, Millions and Billions", (name) => {
-    expect(idsOf(name, items)).toEqual(
+    expect(idsOf(items, name)).toEqual(
       O.some(["Number.Standard", "Number.Scale.Thousands", "Number.Scale.Millions", "Number.Scale.Billions"])
     )
   })
@@ -163,7 +168,7 @@ describe("a column whose own format reads a unit lists only the choices that kee
   it.each(["byte", "short", "integer", "long", "float", "double", "decimal"])(
     "%s on Every type, which reads no unit of its own, still lists Percent, Per mille and Basis points",
     (name) => {
-      expect(O.map(idsOf(name, columns), (ids) => A.filter(ids, (id) => A.contains(ratios, id)))).toEqual(
+      expect(O.map(idsOf(columns, name), (ids) => A.filter(ids, (id) => A.contains(ratios, id)))).toEqual(
         O.some(ratios)
       )
     }
@@ -198,52 +203,52 @@ describe("a column whose own format reads a unit lists only the choices that kee
 const textOf = (element: React.ReactElement): string =>
   Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
 
-const twinsOf = <Row>(column: ResolvedColumn<Row>, rows: ReadonlyArray<Row>): ReadonlyArray<string> => {
-  const joined = (read: (row: Row) => string) => A.join(A.map(rows, read), "\u001f")
+const twinsOf: {
+  <Row>(rows: ReadonlyArray<Row>): (column: ResolvedColumn<Row>) => ReadonlyArray<string>
+  <Row>(column: ResolvedColumn<Row>, rows: ReadonlyArray<Row>): ReadonlyArray<string>
+} = dual(2, <Row>(column: ResolvedColumn<Row>, rows: ReadonlyArray<Row>): ReadonlyArray<string> => {
   const readings = A.prepend(
     A.map(column.formats, (found) => ({
       id: `${found.id}`,
-      read: joined((row) => O.getOrElse(column.previewAs(row, found.rule), () => ""))
+      read: A.map(rows, (row) => O.filter(column.previewAs(row, found.rule), Str.isNonEmpty))
     })),
     {
       id: "Default",
-      read: joined((row) =>
+      read: A.map(rows, (row) =>
         Drawn.$match(column.draw(row), {
-          Shown: ({ element }) => textOf(element),
-          Blank: () => "",
-          Missing: () => "",
-          Mismatch: ({ expected }) => `MISMATCH ${expected}`,
-          Refused: ({ text }) => `REFUSED ${text}`
+          Shown: ({ element }) => O.liftPredicate(textOf(element), Str.isNonEmpty),
+          Blank: () => O.none(),
+          Missing: () => O.none(),
+          Mismatch: ({ expected }) => O.some(`MISMATCH ${expected}`),
+          Refused: ({ text }) => O.some(`REFUSED ${text}`)
         })
       )
     }
   )
   return A.flatMap(readings, (one, at) =>
     A.filterMap(A.drop(readings, at + 1), (other) =>
-      other.read === one.read ? Result.succeed(`${one.id} = ${other.id}`) : Result.failVoid
+      Eq.equals(other.read, one.read) ? Result.succeed(`${one.id} = ${other.id}`) : Result.failVoid
     )
   )
-}
+})
 
 // The fixture's rows, and one more at the moment the test runs, since "Relative to today, within a day" reads a day
 // near today differently from the day written out.
-describe("each column's format choices on the Every type table", () => {
-  const fixture = Result.getOrElse(everyTypeRows, () => [])
-  const now = DateTime.nowUnsafe()
-  const rows = A.appendAll(
-    fixture,
-    A.filterMap(A.take(fixture, 1), (first) =>
-      Result.flatMap(S.encodeResult(EveryTypeRow)(first), (encoded) =>
-        S.decodeResult(EveryTypeRow)({ ...encoded, day: todayOf(now), instant: DateTime.formatIso(now) })
-      )
-    )
-  )
+const now = Effect.runSync(DateTime.now)
 
-  it.each(A.map(columns, (column) => [column.property.name, column] as const))(
+describe("each column's format choices on the Every type table", () => {
+  const fixture = Result.getOrThrow(everyTypeRows)
+  it.effect.each(A.map(columns, (column) => [column.property.name, column] as const))(
     "%s lists no two choices, Default among them, that read the same for every row",
-    (_, column) => {
-      expect(twinsOf(column, rows)).toEqual([])
-    }
+    Effect.fnUntraced(function* ([, column]): Effect.fn.Return<void, S.SchemaError> {
+      const first = yield* A.head(fixture).pipe(O.getOrThrow, S.encodeEffect(EveryTypeRow))
+      const today = yield* S.decodeEffect(EveryTypeRow)({
+        ...first,
+        day: todayOf(now),
+        instant: DateTime.formatIso(now)
+      })
+      expect(twinsOf(column, A.append(fixture, today))).toEqual([])
+    })
   )
 })
 
@@ -257,9 +262,12 @@ layer(scratchItemsLayer)("each column's format choices on the Items table", (it)
   const table = Result.getOrThrow(itemsTable)
   it.effect(
     "lists no two choices, Default among them, that read the same for every row of the messy sample",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | RpcClientError.RpcClientError,
+      Internals | Scope.Scope
+    > {
       const stored = yield* storedRows
-      const now = DateTime.nowUnsafe()
       const today = yield* A.head(stored).pipe(O.getOrThrow, S.encodeEffect(StoredItem))
       const received = yield* S.decodeEffect(StoredItem)({
         ...today,

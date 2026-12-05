@@ -3,11 +3,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { formatWhole } from "./CellFormat.rules.ts"
 import { columnWords } from "./ColumnWords.data.ts"
+import { countWithNoun } from "./CountPhrase.catalog.ts"
 
 const sentence = (parts: ReadonlyArray<string>): string => A.join(A.filter(parts, Str.isNonEmpty), " ")
 
@@ -25,7 +28,7 @@ export const resizeSentence = (label: string): string =>
  * @category rules
  */
 export const widthSentence = (pixels: number): string =>
-  `${formatWhole(pixels)} ${pixels === 1 ? columnWords.pixels.one : columnWords.pixels.many}`
+  countWithNoun({ count: pixels, text: formatWhole(pixels), ...columnWords.pixels })
 
 /**
  * The View list's reorder handle's name: "Reorder Tags column".
@@ -51,13 +54,12 @@ export const movingSentence = (options: {
   const said = sentence([
     options.label,
     columnWords.moving[options.step],
-    columnWords.moving.position(options.place, options.of)
+    `position ${options.place} of ${options.of} columns`
   ])
-  return options.why === undefined
-    ? options.step === "lifted"
-      ? `${said}. ${columnWords.moving.keys}`
-      : `${said}.`
-    : `${said}: ${columnWords.moving.within[options.why]}.`
+  return O.match(O.fromUndefinedOr(options.why), {
+    onNone: () => (options.step === "lifted" ? `${said}. ${columnWords.moving.keys}` : `${said}.`),
+    onSome: (why) => `${said}: ${columnWords.moving.within[why]}.`
+  })
 }
 
 /**
@@ -67,9 +69,10 @@ export const movingSentence = (options: {
  * @category rules
  */
 export const heldLetGoSentence = (labels: ReadonlyArray<string>): string => {
-  const named =
-    labels.length <= 1
-      ? A.join(labels, "")
-      : `${A.join(A.dropRight(labels, 1), ", ")} and ${labels[labels.length - 1]!}`
-  return `${named} ${labels.length === 1 ? columnWords.letGo.one : columnWords.letGo.many}`
+  const named = A.join(labels, "")
+  if (labels.length === 1) return `${named} ${columnWords.letGo.one}`
+  return O.match(A.last(labels), {
+    onNone: () => `${named} ${columnWords.letGo.many}`,
+    onSome: (last) => `${A.join(A.dropRight(labels, 1), ", ")} and ${last} ${columnWords.letGo.many}`
+  })
 }

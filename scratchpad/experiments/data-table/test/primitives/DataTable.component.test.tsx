@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -10,12 +11,21 @@ import {
   DataTableCell,
   DataTableEmpty,
   DataTableHead,
-  DataTableRow,
-  scrollPadding
+  DataTableRow
 } from "../../primitives/DataTable.component.tsx"
 import { DataTableColumnHeader } from "../../primitives/DataTableColumnHeader.component.tsx"
+import { scrollPadding } from "../../primitives/DataTableFrame.rules.ts"
+import { GridLine } from "../../primitives/GridMove.ts"
 
-const header = (sorted: "Asc" | "Desc" | "None", canSort = true, canHide = true) =>
+const header = ({
+  sorted,
+  canSort,
+  canHide
+}: {
+  readonly sorted: "Asc" | "Desc" | "None"
+  readonly canSort: boolean
+  readonly canHide: boolean
+}) =>
   ReactDOMServer.renderToStaticMarkup(
     <DataTableColumnHeader
       label="Qty on hand"
@@ -113,13 +123,15 @@ describe("today's frame, carried", () => {
 
 describe("today's heading, carried", () => {
   it("marks the column's direction, or both when it is not sorted", () => {
-    expect(header("Asc")).toContain("lucide-chevron-up")
-    expect(header("Desc")).toContain("lucide-chevron-down")
-    expect(header("None")).toContain("lucide-chevrons-up-down")
+    expect(header({ sorted: "Asc", canSort: true, canHide: true })).toContain("lucide-chevron-up")
+    expect(header({ sorted: "Desc", canSort: true, canHide: true })).toContain("lucide-chevron-down")
+    expect(header({ sorted: "None", canSort: true, canHide: true })).toContain("lucide-chevrons-up-down")
   })
 
   it("is its label alone when it can neither sort nor hide", () => {
-    expect(header("None", false, false)).toBe('<div class="truncate justify-end">Qty on hand</div>')
+    expect(header({ sorted: "None", canSort: false, canHide: false })).toBe(
+      '<div class="truncate justify-end">Qty on hand</div>'
+    )
   })
 
   it("gains its menu when it can change its format, even if it can neither sort nor hide", () => {
@@ -145,7 +157,10 @@ describe("today's heading, carried", () => {
   })
 
   it("gives a plain heading the others' arrow when Format or Group by applies, and keeps it a label when neither does", () => {
-    const plain = (grouping: boolean, options: ReadonlyArray<{ readonly id: string; readonly words: string }>) =>
+    const plain: {
+      (options: ReadonlyArray<{ readonly id: string; readonly words: string }>): (grouping: boolean) => string
+      (grouping: boolean, options: ReadonlyArray<{ readonly id: string; readonly words: string }>): string
+    } = dual(2, (grouping: boolean, options: ReadonlyArray<{ readonly id: string; readonly words: string }>) =>
       ReactDOMServer.renderToStaticMarkup(
         <DataTableColumnHeader
           label="Active"
@@ -164,6 +179,7 @@ describe("today's heading, carried", () => {
           {...(grouping ? { grouping: { grouped: false, onToggle: () => undefined } } : {})}
         />
       )
+    )
     const sortable = ReactDOMServer.renderToStaticMarkup(
       <DataTableColumnHeader
         label="Active"
@@ -242,11 +258,8 @@ describe("a long body", () => {
           </DataTableCell>
         }
         lines={{
-          count,
-          kindOf: () => "Item",
-          keyOf: (index) => `item:${index}`,
-          openOf: () => false,
-          draw: (index, rowIndex) => (
+          outline: A.makeBy(count, (index) => GridLine.cases.Item.make({ key: `item:${index}` })),
+          draw: ({ index, rowIndex }) => (
             <DataTableRow key={index} line={`item:${index}`} rowIndex={rowIndex}>
               <DataTableCell column={nameColumn} refused={false}>{`row ${index}`}</DataTableCell>
             </DataTableRow>
@@ -254,7 +267,10 @@ describe("a long body", () => {
         }}
       />
     )
-  const count = (html: string, text: string) => Str.split(html, text).length - 1
+  const count: {
+    (text: string): (html: string) => number
+    (html: string, text: string): number
+  } = dual(2, (html: string, text: string) => Str.split(html, text).length - 1)
 
   it("draws every row of 500 or fewer, with no spacer, row count or row index", () => {
     const html = body(155)

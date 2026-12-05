@@ -2,13 +2,16 @@
  * A day picked against Every type's Timestamp column. The oracle reads each row's instant in the reader's zone with the
  * platform's own clock, apart from these rules and the interpreter: is it on the day, before its start, after its end.
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+
+import { readerTags } from "@beep/locale/LocaleTag"
 
 import { everyTypeRows, everyTypeTable } from "../../EveryType.data.tsx"
 import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
@@ -30,13 +33,21 @@ const localDay = (row: (typeof rows)[number]): O.Option<string> =>
     return `${local.getFullYear()}-${two(local.getMonth() + 1)}-${two(local.getDate())}`
   })
 
-const shown = (operator: ConditionOperator, days: ReadonlyArray<string>) => {
+const shown: {
+  (
+    days: ReadonlyArray<string>
+  ): (operator: ConditionOperator) => { readonly row: FilterMenuRow; readonly count: number }
+  (operator: ConditionOperator, days: ReadonlyArray<string>): { readonly row: FilterMenuRow; readonly count: number }
+} = dual(2, (operator: ConditionOperator, days: ReadonlyArray<string>) => {
   const row = rowFrom(instant, "row-0", { property: PropertyApiName.make("instant"), operator, texts: days })
-  expect(row._tag).toBe("Applied")
+  expect(FilterMenuRow.guards.Applied(row)).toBe(true)
   const filter = FilterMenuRow.guards.Applied(row) ? O.some(row.filter) : O.none()
-  const found = interpret(TableQuery.make({ where: filter }), rows, table.metadata, { locale: "en", search: [] })
+  const found = interpret(TableQuery.make({ where: filter }), rows, table.metadata, {
+    locale: readerTags.english,
+    search: []
+  })
   return { row, count: Result.getOrThrow(found).matching }
-}
+})
 
 const count = (keep: (day: string) => boolean) => A.filter(rows, (row) => O.exists(localDay(row), keep)).length
 
@@ -61,12 +72,18 @@ describe("a day picked against a column of instants", () => {
   })
 
   it("waits for a day it can read, and a range in order", () => {
-    const pending = (operator: ConditionOperator, texts: ReadonlyArray<string>) =>
-      rowFrom(instant, "row-0", { property: PropertyApiName.make("instant"), operator, texts })._tag
+    const pending: {
+      (texts: ReadonlyArray<string>): (operator: ConditionOperator) => boolean
+      (operator: ConditionOperator, texts: ReadonlyArray<string>): boolean
+    } = dual(2, (operator: ConditionOperator, texts: ReadonlyArray<string>) =>
+      FilterMenuRow.guards.Pending(
+        rowFrom(instant, "row-0", { property: PropertyApiName.make("instant"), operator, texts })
+      )
+    )
     expect([
       pending("Is", []),
       pending("Is", ["2024-02-30"]),
       pending("Between", ["2024-03-01", "2024-02-01"])
-    ]).toEqual(["Pending", "Pending", "Pending"])
+    ]).toEqual([true, true, true])
   })
 })

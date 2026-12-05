@@ -2,6 +2,7 @@
  * Every identifier the experiment's composer gives, read from the source: the table matches a value type by its
  * schema's identifier and the adapter knows the calendar day by it, so no two declarations may share one.
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
@@ -28,7 +29,7 @@ const calls = A.flatMap(R.toEntries(sources), ([file, text]) =>
     Str.replace(/^\s*\/\/.*$/gm, ""),
     Str.matchAll(/\$I\.(?:id|annotate|named)\(\s*("[^"]*"|[^,)]+)/g),
     A.fromIterable,
-    A.map((match) => ({ file, argument: match[1] ?? "" }))
+    A.map((match) => ({ file, argument: A.get(match, 1).pipe(O.getOrThrow) }))
   )
 )
 
@@ -95,7 +96,7 @@ describe("the experiment's composer", () => {
         Str.replace(/^\s*\/\/.*$/gm, ""),
         Str.matchAll(/Context\.Service<[\s\S]*?>\(\)\(\s*([^\s)]+)/g),
         A.fromIterable,
-        A.map((match) => ({ file, key: match[1] ?? "" }))
+        A.map((match) => ({ file, key: A.get(match, 1).pipe(O.getOrThrow) }))
       )
     )
     expect(A.length(keys)).toBeGreaterThan(1)

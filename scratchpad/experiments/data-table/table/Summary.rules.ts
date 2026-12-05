@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -16,7 +17,12 @@ import * as Str from "effect/String"
 import { avg, exactDistinct, filled, max, median, min, sum } from "../core/Aggregation/Aggregation.behavior.ts"
 import type { Aggregation, PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
 import { AggregateRequest } from "../core/Aggregation/Aggregation.model.ts"
-import { MetricNotAllowed, allowedMetrics, checkAggregation } from "../core/Aggregation/Aggregation.policy.ts"
+import {
+  AggregationViolation,
+  MetricNotAllowed,
+  allowedMetrics,
+  checkAggregation
+} from "../core/Aggregation/Aggregation.policy.ts"
 import { UnknownProperty } from "../core/Filter/Filter.policy.ts"
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyByName } from "../core/Property/Property.model.ts"
@@ -28,45 +34,46 @@ import { interpret } from "./Interpret.rules.ts"
 import type { PropertyReader } from "./Metadata.ts"
 import type { Refusal } from "./QueryRefused.ts"
 import { TableQuery } from "./TableQuery.ts"
-import type { Calculation } from "./Totals.ts"
 import type { SummaryRequest, TotalRequest } from "./Totals.ts"
-import { ColumnCoverage, ColumnTotal, TableSummary } from "./Totals.ts"
+import { Calculation, ColumnCoverage, ColumnTotal, TableSummary } from "./Totals.ts"
 
 type Summed<A> = Result.Result<A, A.NonEmptyReadonlyArray<Refusal>>
 
-const readerOf = <Row>(held: Held<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
+const readerOf: {
+  (name: string): <Row>(held: Held<Row>) => O.Option<PropertyReader<Row, unknown>>
+  <Row>(held: Held<Row>, name: string): O.Option<PropertyReader<Row, unknown>>
+} = dual(2, <Row>(held: Held<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
   A.findFirst(held.metadata.ordered, (reader) => reader.name === name)
+)
 
 const unknownProperty = (property: PropertyApiName): A.NonEmptyReadonlyArray<Refusal> =>
   A.of(UnknownProperty.make({ property: PropertyByName.make({ apiName: property }), operator: "IsNull" }))
 
 // The port's metric a calculation is held to; Count reads no property and is always offered.
-const metricOf = (calculation: Calculation, property: PropertyApiName): O.Option<Aggregation> => {
-  switch (calculation) {
-    case "Count":
-      return O.none()
-    case "Sum":
-      return O.some(sum(property))
-    case "Avg":
-      return O.some(avg(property))
-    case "Min":
-      return O.some(min(property))
-    case "Max":
-      return O.some(max(property))
-    case "ExactDistinct":
-      return O.some(exactDistinct(property))
-    case "Filled":
-      return O.some(filled(property))
-    case "Median":
-      return O.some(median(property))
-  }
-}
+const metricOf: {
+  (property: PropertyApiName): (calculation: Calculation) => O.Option<Aggregation>
+  (calculation: Calculation, property: PropertyApiName): O.Option<Aggregation>
+} = dual(2, (calculation: Calculation, property: PropertyApiName): O.Option<Aggregation> =>
+  Calculation.match(calculation, {
+    Count: O.none,
+    Sum: () => O.some(sum(property)),
+    Avg: () => O.some(avg(property)),
+    Min: () => O.some(min(property)),
+    Max: () => O.some(max(property)),
+    ExactDistinct: () => O.some(exactDistinct(property)),
+    Filled: () => O.some(filled(property)),
+    Median: () => O.some(median(property))
+  })
+)
 
 // A sibling's text, as a format reads a unit: a present text that is not empty.
 const textOf = (value: O.Option<unknown>): O.Option<string> =>
   O.flatMap(value, (found) => (P.isString(found) ? O.liftPredicate(found, Str.isNonEmpty) : O.none()))
 
-const totalOf = <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, request: TotalRequest): Summed<ColumnTotal> =>
+const totalOf: {
+  <Row>(rows: ReadonlyArray<Row>, request: TotalRequest): (held: Held<Row>) => Summed<ColumnTotal>
+  <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, request: TotalRequest): Summed<ColumnTotal>
+} = dual(3, <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, request: TotalRequest): Summed<ColumnTotal> =>
   O.match(readerOf(held, request.property), {
     onNone: () => Result.fail(unknownProperty(request.property)),
     onSome: (reader) => {
@@ -77,7 +84,7 @@ const totalOf = <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, request: TotalR
           const checked = A.map(
             checkAggregation(AggregateRequest.make({ aggregations: [metric] }), held.metadata.objectType.properties),
             (violation): Refusal =>
-              violation.type === "MetricNotAllowed" ? violation : unknownProperty(request.property)[0]
+              AggregationViolation.guards.MetricNotAllowed(violation) ? violation : unknownProperty(request.property)[0]
           )
           // The port's check reads a list by its element (a list of numbers admits Sum); a column's calculation is
           // held to the policy row of the column's own type, as a grouping is, so a list admits Filled and Distinct.
@@ -110,12 +117,12 @@ const totalOf = <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, request: TotalR
       return Result.succeed(ColumnTotal.make({ property: request.property, calculation: request.calculation, result }))
     }
   })
+)
 
-const coverageFor = <Row>(
-  held: Held<Row>,
-  rows: ReadonlyArray<Row>,
-  property: PropertyApiName
-): Summed<ColumnCoverage> =>
+const coverageFor: {
+  <Row>(rows: ReadonlyArray<Row>, property: PropertyApiName): (held: Held<Row>) => Summed<ColumnCoverage>
+  <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, property: PropertyApiName): Summed<ColumnCoverage>
+} = dual(3, <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, property: PropertyApiName): Summed<ColumnCoverage> =>
   O.match(readerOf(held, property), {
     onNone: () => Result.fail(unknownProperty(property)),
     onSome: (reader) =>
@@ -129,6 +136,7 @@ const coverageFor = <Row>(
         })
       )
   })
+)
 
 const collect = <A>(results: ReadonlyArray<Summed<A>>): Summed<ReadonlyArray<A>> => {
   const refused = A.flatten(A.getFailures(results))
@@ -165,12 +173,12 @@ export const summarize: {
       const coverage = collect(A.map(request.coverage, (property) => coverageFor(held, rows, property)))
       const key = readerOf(held, held.metadata.objectType.primaryKey)
       const keyOfRow = (row: Row): string =>
-        O.getOrElse(
-          O.map(
-            O.flatMap(key, (reader) => reader.value(row)),
-            (value) => (P.isString(value) ? value : String(value))
-          ),
-          () => ""
+        O.match(
+          O.flatMap(key, (reader) => reader.value(row)),
+          {
+            onNone: () => "",
+            onSome: (value) => (P.isString(value) ? value : String(value))
+          }
         )
       const groups = Result.flatMap(collect(A.map(request.groupBy, (level) => levelReader(held, level))), (levels) =>
         groupTree(
@@ -188,13 +196,8 @@ export const summarize: {
       )
       return A.isReadonlyArrayNonEmpty(refused)
         ? Result.fail(refused)
-        : Result.succeed(
-            TableSummary.make({
-              rows: rows.length,
-              totals: Result.getOrElse(totals, A.empty),
-              coverage: Result.getOrElse(coverage, A.empty),
-              groups: Result.getOrElse(groups, A.empty)
-            })
+        : Result.map(Result.all({ totals, coverage, groups }), (parts) =>
+            TableSummary.make({ rows: rows.length, ...parts })
           )
     }
   })

@@ -1,5 +1,3 @@
-import * as S from "effect/Schema"
-
 /**
  * Relative date ranges as data: the quick choices of a calendar filter ("Last 7 days", "Last 30 days", "This month",
  * "This year"), and one column kept within one of them. The query holds the range, never the days it covers: they are
@@ -8,6 +6,9 @@ import * as S from "effect/Schema"
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
@@ -40,7 +41,7 @@ export declare namespace RelativeRange {
    *
    * @category type-level
    */
-  export type Encoded = typeof RelativeRange.Encoded
+  export type Encoded = "Last7Days" | "Last30Days" | "ThisMonth" | "ThisYear"
 }
 
 /**

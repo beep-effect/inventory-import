@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
+import * as MutableList from "effect/MutableList"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -14,6 +14,7 @@ import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { Facet } from "../table/Facet.ts"
 import { addCondition } from "../table/QueryEdit.rules.ts"
+import { TableKeep } from "../table/TableAddress.ts"
 import { keptQuery, keptView } from "../table/TableKeep.atoms.ts"
 import { facetRequestsOf } from "../table/TableOpening.rules.ts"
 import { TableQuery } from "../table/TableQuery.ts"
@@ -25,7 +26,7 @@ describe("the Every type table", () => {
     const table = Result.getOrThrow(everyTypeTable)
     const binding = openingOf(table)
     const row = everyTypeRows.pipe(Result.getOrThrow, A.head, O.getOrThrow)
-    expect(registry.get(everyTypeKeep)).toEqual({ _tag: "Local" })
+    expect(registry.get(everyTypeKeep)).toEqual(TableKeep.cases.Local.make({}))
     registry.dispose()
     expect([binding.titleOf(row), binding.rowKey(row)]).toEqual([row.name, row.id])
     expect(binding.defaultOrder).toEqual([])
@@ -70,7 +71,7 @@ describe("the Every type table", () => {
   })
 
   it("holds 40 rows, every optional column blank on some", () => {
-    const rows = Result.getOrElse(everyTypeRows, () => [])
+    const rows = Result.getOrThrow(everyTypeRows)
     const blanks = A.map(
       ["flag", "byte", "short", "integer", "long", "float", "double", "decimal", "day", "instant", "size"] as const,
       (name) =>
@@ -83,38 +84,42 @@ describe("the Every type table", () => {
   })
 
   // Its tab unmounts the table: what the person set there is still there when they come back.
-  it.live(
-    "keeps its query and its view in its own atoms while nothing reads them",
-    Effect.fnUntraced(function* () {
-      const registry = AtomRegistry.make()
-      // The table's own atoms, made as the page makes them (the page's view also reads the window's width).
-      const everyTypeQuery = keptQuery(everyTypeKeep, { columns: [] }).query
-      const layout = Result.getOrThrow(everyTypeLayout)
-      const opened = Atom.make(initialView(layout, 1440, everyTypeAround))
-      const everyTypeView = keptView(everyTypeKeep, opened, {
-        formats: [],
-        totals: [],
-        groupable: []
-      }).view
-      const filtered = addCondition(TableQuery.empty, Filter.isNull("flag"))
-      const unmountQuery = registry.mount(everyTypeQuery)
-      const unmountView = registry.mount(everyTypeView)
-      registry.set(everyTypeQuery, filtered)
-      const hidden = hideColumn(registry.get(everyTypeView), PropertyApiName.make("byte"))
-      registry.set(everyTypeView, hidden)
-      unmountQuery()
-      unmountView()
-      // The registry lets go of an atom nothing reads once the page's other work has run.
-      yield* Effect.sleep("20 millis")
-      expect([registry.get(everyTypeQuery), registry.get(everyTypeView)]).toEqual([filtered, hidden])
+  it("keeps its query and its view in its own atoms while nothing reads them", () => {
+    const pending = MutableList.make<() => void>()
+    const registry = AtomRegistry.make({
+      scheduleTask: (task) => {
+        MutableList.append(pending, task)
+        return () => MutableList.remove(pending, task)
+      }
     })
-  )
+    // The table's own atoms, made as the page makes them (the page's view also reads the window's width).
+    const everyTypeQuery = keptQuery(everyTypeKeep, { columns: [] }).query
+    const layout = Result.getOrThrow(everyTypeLayout)
+    const opened = Atom.make(initialView(layout, 1440, everyTypeAround))
+    const everyTypeView = keptView(everyTypeKeep, opened, {
+      formats: [],
+      totals: [],
+      groupable: []
+    }).view
+    const filtered = addCondition(TableQuery.empty, Filter.isNull("flag"))
+    const unmountQuery = registry.mount(everyTypeQuery)
+    const unmountView = registry.mount(everyTypeView)
+    registry.set(everyTypeQuery, filtered)
+    const hidden = hideColumn(registry.get(everyTypeView), PropertyApiName.make("byte"))
+    registry.set(everyTypeView, hidden)
+    unmountQuery()
+    unmountView()
+    // The registry lets go of an atom nothing reads once the page's other work has run.
+    A.forEach(MutableList.takeAll(pending), (task) => task())
+    expect([registry.get(everyTypeQuery), registry.get(everyTypeView)]).toEqual([filtered, hidden])
+    registry.dispose()
+  })
 
   it("lists the Array's elements for its filter's values, with the rows holding each", () => {
     const registry = AtomRegistry.make()
-    const facets = AsyncResult.getOrElse(registry.get(everyTypeFacets), (): ReadonlyArray<Facet> => [])
+    const facets = registry.get(everyTypeFacets).pipe(AsyncResult.value, O.getOrThrow)
     const tags = A.findFirst(A.filter(facets, Facet.guards.Values), (facet) => facet.property === "tags")
-    const rows = Result.getOrElse(everyTypeRows, () => [])
+    const rows = Result.getOrThrow(everyTypeRows)
     const holding = (tag: string) => A.filter(rows, (row) => A.contains(row.tags, tag)).length
     expect(O.map(tags, (facet) => A.map(facet.values, (entry) => [entry.value, entry.count]))).toEqual(
       O.some(A.map(["cold", "fragile", "hazmat", "heavy"], (tag) => [tag, holding(tag)]))

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Eq from "effect/Equal"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
@@ -73,7 +75,7 @@ describe("moving, pinning and sizing in the address", () => {
         "unitCost,sku,name,category,uom,quantityOnHand,reorderPoint,isActive,lotTracked,tags,firstReceivedOn,discontinuedOn,dimensions,vendors,createdAt"
       ]
     ])
-    expect(order(readView(writeView(view, options), options).value).slice(0, 3)).toEqual(["unitCost", "sku", "name"])
+    expect(A.take(order(readView(writeView(view, options), options).value), 3)).toEqual(["unitCost", "sku", "name"])
     // Pinned in the definition's order, the pins alone give it: no order key.
     const inOrder = pinColumn(base, base, name("sku"), room).pipe(
       O.flatMap(pinColumn(base, name("unitCost"), room)),
@@ -93,9 +95,8 @@ describe("moving, pinning and sizing in the address", () => {
     expect(read.refused).toEqual([])
     expect(A.take(order(read.value), 2)).toEqual(["name", "sku"])
     expect(
-      A.every(
-        read.value.columns,
-        (column, index) => O.getOrUndefined(column.width) === O.getOrUndefined(base.columns[index]!.width)
+      A.every(read.value.columns, (column, index) =>
+        Eq.equals(column.width, A.get(base.columns, index).pipe(O.getOrThrow).width)
       )
     ).toBe(true)
   })
@@ -300,7 +301,7 @@ describe("moving, pinning and sizing in the address", () => {
       'width: "vendors.310" is a second width of vendors'
     ])
     const widthOf = (property: string) =>
-      O.getOrUndefined(
+      O.getOrThrow(
         O.flatMap(
           A.findFirst(read.value.columns, (column) => column.property === property),
           (c) => c.width
@@ -321,7 +322,7 @@ describe("moving, pinning and sizing in the address", () => {
     )
     expect(read.refused).toEqual(['pin: "sku.start" is a second pin key', 'width: "name.200" is a second width key'])
     const widthOf = (property: string) =>
-      O.getOrUndefined(
+      O.getOrThrow(
         O.flatMap(
           A.findFirst(read.value.columns, (column) => column.property === property),
           (c) => c.width
@@ -343,7 +344,6 @@ describe("moving, pinning and sizing in the address", () => {
     expect(A.map(query.value.orderBy, (key) => key.property)).toEqual(["name"])
   })
 
-  // decisions/2026-12-04-a-link-cannot-pin-a-column-to-the-end.md
   it("refuses a pin to the end with a note naming it, and still reads the address's other keys", () => {
     const read = readView(
       [
@@ -374,11 +374,15 @@ describe("moving, pinning and sizing in the address", () => {
       )
     })
     const heldOptions = { prefix: "", base: held }
-    const pinOf = (view: TableView, property: string) =>
+    const pinOf: {
+      (property: string): (view: TableView) => O.Option<"None" | "End" | "Start">
+      (view: TableView, property: string): O.Option<"None" | "End" | "Start">
+    } = dual(2, (view: TableView, property: string) =>
       O.map(
         A.findFirst(view.columns, (column) => column.property === property),
         (column) => column.pin
       )
+    )
     const repeated = readView([["pin", "unitCost.start,createdAt.end"]], heldOptions)
     expect([repeated.refused, pinOf(repeated.value, "createdAt"), pinOf(repeated.value, "unitCost")]).toEqual([
       [],

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -19,6 +20,7 @@ import {
   rowFrom,
   textsFor
 } from "../../table/FilterMenu.rules.ts"
+import type { RowDraft } from "../../table/FilterMenu.ts"
 import { FilterMenuRow, RowKey } from "../../table/FilterMenu.ts"
 import { conditionKindOf, conditionsOf, joinOf, setFacet } from "../../table/QueryEdit.rules.ts"
 import { TableQuery } from "../../table/TableQuery.ts"
@@ -28,14 +30,21 @@ const name = (text: string) => PropertyApiName.make(text)
 const column = (property: string) =>
   O.getOrThrow(A.findFirst(table.columns, (found) => found.property.name === property))
 
-const draft = (property: string, operator: ConditionOperator, texts: ReadonlyArray<string>) => ({
+const draft: {
+  (operator: ConditionOperator, texts: ReadonlyArray<string>): (property: string) => RowDraft
+  (property: string, operator: ConditionOperator, texts: ReadonlyArray<string>): RowDraft
+} = dual(3, (property: string, operator: ConditionOperator, texts: ReadonlyArray<string>) => ({
   property: name(property),
   operator,
   texts
-})
+}))
 
-const row = (key: string, property: string, operator: ConditionOperator, texts: ReadonlyArray<string>) =>
+const row: {
+  (property: string, operator: ConditionOperator, texts: ReadonlyArray<string>): (key: string) => FilterMenuRow
+  (key: string, property: string, operator: ConditionOperator, texts: ReadonlyArray<string>): FilterMenuRow
+} = dual(4, (key: string, property: string, operator: ConditionOperator, texts: ReadonlyArray<string>) =>
   rowFrom(column(property), key, draft(property, operator, texts))
+)
 
 describe("a filter menu row as a schema", () => {
   it.each([
@@ -53,30 +62,18 @@ describe("a filter menu row as a schema", () => {
 describe("a row made from what the person chose", () => {
   it("is applied once its value is read, and still being written before", () => {
     expect([
-      row("a", "name", "Contains", [])._tag,
-      row("a", "name", "Contains", ["  "])._tag,
-      row("a", "name", "Contains", ["steel"])._tag,
-      row("a", "quantityOnHand", "Lte", ["21.5"])._tag,
-      row("a", "quantityOnHand", "Between", ["10", ""])._tag,
-      row("a", "quantityOnHand", "Between", ["10", "500"])._tag,
-      row("a", "category", "IsAnyOf", [])._tag,
-      row("a", "category", "IsAnyOf", ["Supplies"])._tag,
-      row("a", "firstReceivedOn", "IsNotSet", [])._tag,
-      row("a", "lotTracked", "Is", ["true"])._tag,
-      row("a", "firstReceivedOn", "Is", ["2024-01-03"])._tag
-    ]).toEqual([
-      "Pending",
-      "Pending",
-      "Applied",
-      "Pending",
-      "Pending",
-      "Applied",
-      "Pending",
-      "Applied",
-      "Applied",
-      "Applied",
-      "Applied"
-    ])
+      FilterMenuRow.guards.Applied(row("a", "name", "Contains", [])),
+      FilterMenuRow.guards.Applied(row("a", "name", "Contains", ["  "])),
+      FilterMenuRow.guards.Applied(row("a", "name", "Contains", ["steel"])),
+      FilterMenuRow.guards.Applied(row("a", "quantityOnHand", "Lte", ["21.5"])),
+      FilterMenuRow.guards.Applied(row("a", "quantityOnHand", "Between", ["10", ""])),
+      FilterMenuRow.guards.Applied(row("a", "quantityOnHand", "Between", ["10", "500"])),
+      FilterMenuRow.guards.Applied(row("a", "category", "IsAnyOf", [])),
+      FilterMenuRow.guards.Applied(row("a", "category", "IsAnyOf", ["Supplies"])),
+      FilterMenuRow.guards.Applied(row("a", "firstReceivedOn", "IsNotSet", [])),
+      FilterMenuRow.guards.Applied(row("a", "lotTracked", "Is", ["true"])),
+      FilterMenuRow.guards.Applied(row("a", "firstReceivedOn", "Is", ["2024-01-03"]))
+    ]).toEqual([false, false, true, false, false, true, false, true, true, true, true])
   })
 
   it("reads back as the field, the comparison and the text it was made from", () => {
@@ -132,7 +129,7 @@ describe("the rows over the query", () => {
       FacetChoice.make({ values: ["EA"], blank: false })
     )
     const shown = menuRows(held, query)
-    expect(A.map(shown, (each) => each._tag)).toEqual(["Applied", "Applied", "Pending"])
+    expect(A.map(shown, FilterMenuRow.guards.Applied)).toEqual([true, true, false])
     expect(A.map(shown, (each) => O.map(draftOf(each), (read) => read.property))).toEqual([
       O.some("name"),
       O.some("uom"),
@@ -161,7 +158,7 @@ describe("the rows over the query", () => {
 
   it("replaces one row by its key", () => {
     const changed = row("b", "quantityOnHand", "Lte", ["499"])
-    expect(A.map(replaceRow([steel, pending], changed), (each) => each._tag)).toEqual(["Applied", "Applied"])
+    expect(A.map(replaceRow([steel, pending], changed), FilterMenuRow.guards.Applied)).toEqual([true, true])
   })
 })
 
@@ -189,6 +186,8 @@ describe("the fields the menu offers", () => {
       (field) => field.column.property.name
     )
     expect(fields).toEqual(A.filter(names, (found) => A.contains(fields, found)))
-    expect(fields.indexOf("reorderPoint")).toBeLessThan(fields.indexOf("lotTracked"))
+    const reorderPoint = A.findFirstIndex(fields, (field) => field === "reorderPoint").pipe(O.getOrThrow)
+    const lotTracked = A.findFirstIndex(fields, (field) => field === "lotTracked").pipe(O.getOrThrow)
+    expect(reorderPoint).toBeLessThan(lotTracked)
   })
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -29,7 +30,7 @@ const moneyOf = (digits: string) => Effect.map(S.decodeEffect(UnitCost)(digits),
 describe("formatMoney", () => {
   it.effect(
     "reads a unit cost from its digits, keeping every one",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const shown = yield* Effect.forEach(["874.07", "1.005", "12.3300", "999999999999.9999"], moneyOf, {
         concurrency: 1
       })
@@ -85,7 +86,10 @@ describe("untypedFieldSentence", () => {
   ]
 
   it("covers every reason", () => {
-    expect(A.dedupe(A.map(reasons, (reason) => reason._tag))).toEqual(R.keys(UntypedReason.cases))
+    const firstOccurrences = A.map(R.values(UntypedReason.guards), (guard) =>
+      A.findFirstIndex(reasons, guard).pipe(O.getOrThrow)
+    )
+    expect(firstOccurrences).toEqual(A.sort(firstOccurrences, Num.Order))
   })
 
   it("names the field in every sentence, and says something after it", () => {

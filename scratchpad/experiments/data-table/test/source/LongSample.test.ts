@@ -7,11 +7,18 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
+
+import type { Internals } from "@alchemy.run/domain/Model"
 
 import { skuPattern } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import type { FileMoved } from "@inventory/client/File.browser"
 
 import { longCopies, repeatSample } from "../../source/LongSample.rules.ts"
 import { loadSampleItems } from "../../source/SampleItems.layer.ts"
@@ -31,7 +38,7 @@ const prefix = (item: StoredItem): string => Str.takeLeft(item.sku, 3)
 
 it.effect(
   "repeats the messy sample 97 times: 15,035 items whose ids and SKUs are all distinct and whose copies share no name",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | FileProblem | FileMoved | ChunkNotLoaded> {
     const { Messy } = yield* loadSampleItems()
     const long = repeatSample(Messy, longCopies)
     expect(long).toHaveLength(155 * 97)
@@ -48,7 +55,7 @@ it.effect(
     for (const copy of R.values(byCopy)) expect(repeats(A.map(copy, (item) => item.name))).toBe(heldRepeats)
     expect(repeats(A.map(long, (item) => item.name))).toBe(heldRepeats * 97)
     const owner = HashMap.fromIterable(A.map(long, (item) => [item.name, copyOf(item)] as const))
-    expect(A.every(long, (item) => O.getOrUndefined(HashMap.get(owner, item.name)) === copyOf(item))).toBe(true)
+    expect(A.every(long, (item) => HashMap.get(owner, item.name).pipe(O.getOrThrow) === copyOf(item))).toBe(true)
     // Every row decodes as a stored item, and the sums are 97 times the messy sample's.
     const items = S.Array(StoredItem)
     const encoded = yield* S.encodeEffect(items)(long)
@@ -72,7 +79,7 @@ it("repeats nothing from no rows", () => {
 layer(scratchItemsLayer)("the long sample through the query", (it) => {
   it.effect(
     "reads all 15,035 items, page by page",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const api = yield* ScratchItemsApi.clientInProcess
       const all = yield* Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Long }))
       expect(all).toHaveLength(15_035)

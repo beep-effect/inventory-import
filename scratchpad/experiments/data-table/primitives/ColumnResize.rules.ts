@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
@@ -29,13 +30,20 @@ export const ResizeKey = LiteralKit(["Narrow", "Widen", "Reset", "Enter", "Leave
  * @category models
  */
 export type ResizeKey = typeof ResizeKey.Type
+export declare namespace ResizeKey {
+  export type Encoded = "Narrow" | "Widen" | "Reset" | "Enter" | "Leave"
+}
 
 /**
  * Where the key was pressed: on the resize handle, or on its heading's menu button.
  *
  * @category models
  */
-export type ResizeKeyAt = "Handle" | "Heading"
+export const ResizeKeyAt = LiteralKit(["Handle", "Heading"])
+export type ResizeKeyAt = typeof ResizeKeyAt.Type
+export declare namespace ResizeKeyAt {
+  export type Encoded = "Handle" | "Heading"
+}
 
 /**
  * What `key` does where it was pressed; none where the handle leaves it alone (Home, End, Tab and the rest), so the

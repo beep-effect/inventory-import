@@ -1,8 +1,11 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -11,18 +14,26 @@ import * as ReactDOMServer from "react-dom/server"
 import { itemsMetadata } from "../../DataTable.data.tsx"
 import { everyTypeKit, everyTypeMetadata } from "../../EveryType.data.tsx"
 import { itemsDerived } from "../../ItemsDerived.data.ts"
-import { ObjectTypeApiName } from "../../core/Identifier/Identifier.model.ts"
+import { ObjectTypeApiName, PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
+import { $I } from "../../internal/identity.ts"
 import { experimentKit } from "../../kit/ExperimentKit.data.ts"
 import { ScratchItems } from "../../source/ScratchItems.query.ts"
+import type { Checked, RowFacts } from "../../table/Definition.rules.ts"
 import { checkDefinition, decodeDefinition } from "../../table/Definition.rules.ts"
 import { Drawn, Kit } from "../../table/Kit.ts"
 import { Metadata } from "../../table/Metadata.ts"
 import { NamedCell } from "../../table/NamedCell.ts"
 import { Table, TableProblem } from "../../table/Table.ts"
-import type { DefinitionProblem } from "../../table/TableDefinition.ts"
-import { TableDefinition } from "../../table/TableDefinition.ts"
+import {
+  CellName,
+  ColumnDrawing,
+  DefinitionNote,
+  DefinitionProblem,
+  DerivationName,
+  TableDefinition
+} from "../../table/TableDefinition.ts"
 import { Text } from "./Table.fixture.ts"
-import { itemsDefinitionJson } from "./TableDefinition.fixture.ts"
+import { EncodedFormatDrawing, itemsDefinitionJson } from "./TableDefinition.fixture.ts"
 
 const sameNames = S.toEquivalence(S.Array(S.String))
 const everyType = Result.getOrThrow(everyTypeMetadata)
@@ -36,28 +47,36 @@ const readKit = Kit.withCells(everyTypeKit, {
   ReadOptional: NamedCell.reading({ flag: S.OptionFromOptionalKey(S.Boolean) }, S.String, Text),
   NumberList: NamedCell.of(S.Array(S.Int), () => null)
 })
-const every = (columns: ReadonlyArray<unknown>, opening?: unknown) => ({
+const every = (parts: { readonly columns: ReadonlyArray<unknown>; readonly opening?: unknown }) => ({
   objectType: everyType.objectType.apiName,
-  columns,
-  ...(opening === undefined ? {} : { opening })
+  ...parts
 })
 
 const readProblems = (input: unknown) =>
   decodeDefinition(input, everyType, readKit).pipe(Result.flip, Result.getOrThrow)
 
+const problemLike = (kind: keyof typeof DefinitionProblem.guards) => (fields: object) =>
+  expect.toSatisfy((value: unknown) => {
+    if (!DefinitionProblem.guards[kind](value)) return false
+    expect(value).toMatchObject(fields)
+    return true
+  })
+
 describe("a definition held against its row and kit", () => {
   it("collects every decoding issue, including excess keys", () => {
-    const [problem] = readProblems(every([{ property: "name", opening: { widht: 10, listed: "yes" } }]))
-    expect(problem).toMatchObject({ _tag: "NotADefinition" })
-    if (problem?._tag === "NotADefinition") {
-      expect(problem.issue).toContain("widht")
-      expect(problem.issue).toContain("listed")
-    }
+    const problem = A.headNonEmpty(
+      readProblems(every({ columns: [{ property: "name", opening: { widht: 10, listed: "yes" } }] }))
+    )
+    expect(DefinitionProblem.guards.NotADefinition(problem) && problem.issue).toContain("widht")
+    expect(DefinitionProblem.guards.NotADefinition(problem) && problem.issue).toContain("listed")
   })
 
   it("names the definition's intended row and the row it was held against", () => {
-    expect(readProblems({ ...every([{ property: "name" }]), objectType: "AnotherRow" })).toEqual([
-      { _tag: "ForAnotherRow", objectType: "AnotherRow", row: everyType.objectType.apiName }
+    expect(readProblems({ ...every({ columns: [{ property: "name" }] }), objectType: "AnotherRow" })).toEqual([
+      DefinitionProblem.cases.ForAnotherRow.make({
+        objectType: ObjectTypeApiName.make("AnotherRow"),
+        row: everyType.objectType.apiName
+      })
     ])
   })
 
@@ -71,9 +90,21 @@ describe("a definition held against its row and kit", () => {
       ]
     }
     expect(Result.getOrThrow(Result.flip(decodeDefinition(changed, items, experimentKit)))).toEqual([
-      { _tag: "DerivedDiffers", property: "isActive", said: O.some("Another"), applied: O.some("ItemIsActive") },
-      { _tag: "DerivedDiffers", property: "newProperty", said: O.some("Unknown"), applied: O.none() },
-      { _tag: "DerivedDiffers", property: "discontinuedOn", said: O.none(), applied: O.some("ItemDiscontinuedOn") }
+      DefinitionProblem.cases.DerivedDiffers.make({
+        property: PropertyApiName.make("isActive"),
+        said: O.some(DerivationName.make("Another")),
+        applied: O.some(DerivationName.make("ItemIsActive"))
+      }),
+      DefinitionProblem.cases.DerivedDiffers.make({
+        property: PropertyApiName.make("newProperty"),
+        said: O.some(DerivationName.make("Unknown")),
+        applied: O.none()
+      }),
+      DefinitionProblem.cases.DerivedDiffers.make({
+        property: PropertyApiName.make("discontinuedOn"),
+        said: O.none(),
+        applied: O.some(DerivationName.make("ItemDiscontinuedOn"))
+      })
     ])
   })
 
@@ -95,19 +126,23 @@ describe("a definition held against its row and kit", () => {
   it("names a missing property, an incompatible format and an unregistered cell in the same definition", () => {
     expect(
       readProblems(
-        every([
-          { property: "absent" },
-          {
-            property: "name",
-            drawing: { _tag: "Format", rule: { type: "Number", format: { type: "Standard", baseFormatOptions: {} } } }
-          },
-          { property: "flag", drawing: { _tag: "Cell", name: "NotRegistered" } }
-        ])
+        every({
+          columns: [
+            { property: "absent" },
+            {
+              property: "name",
+              drawing: EncodedFormatDrawing.make({
+                rule: { type: "Number", format: { type: "Standard", baseFormatOptions: {} } }
+              })
+            },
+            { property: "flag", drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("NotRegistered") }) }
+          ]
+        })
       )
     ).toMatchObject([
-      { _tag: "ColumnNotInRow", column: "absent" },
-      { _tag: "FormatRefused", column: "name", violation: { type: "FormatNotAllowed" } },
-      { _tag: "CellNotRegistered", column: "flag", cell: "NotRegistered" }
+      problemLike("ColumnNotInRow")({ column: "absent" }),
+      problemLike("FormatRefused")({ column: "name", violation: { type: "FormatNotAllowed" } }),
+      problemLike("CellNotRegistered")({ column: "flag", cell: "NotRegistered" })
     ])
   })
 
@@ -115,77 +150,90 @@ describe("a definition held against its row and kit", () => {
     const sibling = (propertyApiName: string) => ({ type: "PropertyType", propertyApiName })
     expect(
       readProblems(
-        every([
-          {
-            property: "byte",
-            parameters: {
-              currency: sibling("currency"),
-              zone: sibling("byte"),
-              affix: { postfix: sibling("unit") },
-              unit: sibling("name")
+        every({
+          columns: [
+            {
+              property: "byte",
+              parameters: {
+                currency: sibling("currency"),
+                zone: sibling("byte"),
+                affix: { postfix: sibling("unit") },
+                unit: sibling("name")
+              }
             }
-          }
-        ])
+          ]
+        })
       )
     ).toMatchObject([
-      { _tag: "ParameterRefused", column: "byte", violation: { type: "SiblingMissing", sibling: "currency" } },
-      { _tag: "ParameterRefused", column: "byte", violation: { type: "SiblingNotText", sibling: "byte" } },
-      { _tag: "ParameterRefused", column: "byte", violation: { type: "SiblingMissing", sibling: "unit" } }
+      problemLike("ParameterRefused")({ column: "byte", violation: { type: "SiblingMissing", sibling: "currency" } }),
+      problemLike("ParameterRefused")({ column: "byte", violation: { type: "SiblingNotText", sibling: "byte" } }),
+      problemLike("ParameterRefused")({ column: "byte", violation: { type: "SiblingMissing", sibling: "unit" } })
     ])
   })
 
   it("checks cell value types down to list elements and all declared sibling fields", () => {
     expect(
       readProblems(
-        every([
-          { property: "tags", drawing: { _tag: "Cell", name: "NumberList" } },
-          { property: "name", drawing: { _tag: "Cell", name: "WithUnit" } },
-          { property: "id", drawing: { _tag: "Cell", name: "WithFlag" } },
-          { property: "byte", drawing: { _tag: "Cell", name: "WithByte" } }
-        ])
+        every({
+          columns: [
+            { property: "tags", drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("NumberList") }) },
+            { property: "name", drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("WithUnit") }) },
+            { property: "id", drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("WithFlag") }) },
+            { property: "byte", drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("WithByte") }) }
+          ]
+        })
       )
     ).toMatchObject([
-      {
-        _tag: "CellForAnotherType",
+      problemLike("CellForAnotherType")({
         column: "tags",
         registered: { elementType: { type: "Integer" } },
         property: { elementType: { type: "String" } }
-      },
-      { _tag: "CellReadsMissing", column: "name", field: "unit" },
-      {
-        _tag: "CellReadIncompatible",
+      }),
+      problemLike("CellReadsMissing")({ column: "name", field: "unit" }),
+      problemLike("CellReadIncompatible")({
         column: "id",
         field: "flag",
         expectedPresence: "Required",
         actualPresence: "Nullable"
-      },
-      { _tag: "CellForAnotherType", column: "byte" },
-      {
-        _tag: "CellReadIncompatible",
+      }),
+      problemLike("CellForAnotherType")({ column: "byte" }),
+      problemLike("CellReadIncompatible")({
         column: "byte",
         field: "byte",
         expected: { type: "String" },
         actual: { type: "Byte" }
-      }
+      })
     ])
-    expect(
-      Result.isSuccess(
-        decodeDefinition(
-          every([
-            { property: "id", drawing: { _tag: "Cell", name: "ReadRequired" } },
-            { property: "name", drawing: { _tag: "Cell", name: "ReadOptional" } }
-          ]),
-          everyType,
-          readKit
-        )
-      )
-    ).toBe(true)
+    assertDefined(
+      decodeDefinition(
+        every({
+          columns: [
+            { property: "id", drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("ReadRequired") }) },
+            { property: "name", drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("ReadOptional") }) }
+          ]
+        }),
+        everyType,
+        readKit
+      ).pipe(Result.getOrThrow)
+    )
   })
 
   it("draws Option, plain and nullable sibling fields in their declared decoded representations", () => {
-    const FlagAsOption = S.Struct({ id: S.String, flag: S.OptionFromOptionalKey(S.Boolean) })
-    const PlainFlag = S.Struct({ id: S.String, flag: S.Boolean })
-    const NullableFlag = S.Struct({ id: S.String, flag: S.NullOr(S.Boolean) })
+    class FlagAsOption extends S.Opaque<FlagAsOption, { readonly brand: unique symbol }>()(
+      S.Struct({ id: S.String, flag: S.OptionFromOptionalKey(S.Boolean) }).pipe(
+        $I.annotate("FlagAsOption", { description: "A row with an optional Boolean field represented by Option" })
+      )
+    ) {}
+    class PlainFlag extends S.Opaque<PlainFlag, { readonly brand: unique symbol }>()(
+      S.Struct({ id: S.String, flag: S.Boolean }).pipe(
+        $I.annotate("PlainFlag", { description: "A row with a required Boolean field" })
+      )
+    ) {}
+    class NullableFlag extends S.Opaque<NullableFlag, { readonly brand: unique symbol }>()(
+      S.Struct({ id: S.String, flag: S.NullOr(S.Boolean) }).pipe(
+        $I.annotate("NullableFlag", { description: "A row with a nullable Boolean field" })
+      )
+    ) {}
     const pick = { primaryKey: "id", titleProperty: "id" } as const
     const kit = Kit.withCells(everyTypeKit, {
       OptionFlag: NamedCell.reading({ flag: FlagAsOption.fields.flag }, S.String, ({ fields }) =>
@@ -195,57 +243,89 @@ describe("a definition held against its row and kit", () => {
         fields.flag ? "yes" : "no"
       ),
       NullableFlag: NamedCell.reading({ flag: NullableFlag.fields.flag }, S.String, ({ fields }) =>
-        fields.flag === null ? "null" : fields.flag ? "yes" : "no"
+        P.isNull(fields.flag) ? "null" : fields.flag ? "yes" : "no"
       )
     })
     const optional = Result.getOrThrow(Metadata.fromSchema(FlagAsOption, kit.valueTypes, pick))
     const plain = Result.getOrThrow(Metadata.fromSchema(PlainFlag, kit.valueTypes, pick))
     const nullable = Result.getOrThrow(Metadata.fromSchema(NullableFlag, kit.valueTypes, pick))
     const column = (name: string) => ({
-      objectType: "Row",
-      columns: [{ property: "id", drawing: { _tag: "Cell", name } }]
+      columns: [{ property: "id", drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make(name) }) }]
     })
-    const checked = (name: string, row: Parameters<typeof decodeDefinition>[1]) =>
-      Result.getOrThrow(decodeDefinition(column(name), row, kit))
-    const optionTable = Result.getOrThrow(Table.fromDefinition(optional, kit, checked("OptionFlag", optional)))
-    const plainTable = Result.getOrThrow(Table.fromDefinition(plain, kit, checked("PlainFlag", plain)))
-    const nullableTable = Result.getOrThrow(Table.fromDefinition(nullable, kit, checked("NullableFlag", nullable)))
+    const checked: {
+      (name: string): (row: RowFacts) => Checked
+      (row: RowFacts, name: string): Checked
+    } = dual(2, (row: RowFacts, name: string) =>
+      Result.getOrThrow(decodeDefinition({ ...column(name), objectType: row.objectType.apiName }, row, kit))
+    )
+    const optionTable = Result.getOrThrow(Table.fromDefinition(optional, kit, checked(optional, "OptionFlag")))
+    const plainTable = Result.getOrThrow(Table.fromDefinition(plain, kit, checked(plain, "PlainFlag")))
+    const nullableTable = Result.getOrThrow(Table.fromDefinition(nullable, kit, checked(nullable, "NullableFlag")))
     const text = (drawn: Drawn | undefined) =>
-      drawn?._tag === "Shown" ? ReactDOMServer.renderToStaticMarkup(drawn.element) : drawn?._tag
+      Drawn.$is("Shown")(drawn) ? ReactDOMServer.renderToStaticMarkup(drawn.element) : undefined
     const optionalRow = S.decodeResult(FlagAsOption)
     expect(
       A.map([{ id: "a", flag: true }, { id: "b" }], (input) =>
         text(optionTable.columns[0]?.draw(Result.getOrThrow(optionalRow(input))))
       )
     ).toEqual(["yes", "missing"])
-    expect(text(plainTable.columns[0]?.draw({ id: "c", flag: false }))).toBe("no")
-    expect(text(nullableTable.columns[0]?.draw({ id: "d", flag: true }))).toBe("yes")
-    expect(text(nullableTable.columns[0]?.draw({ id: "e", flag: null }))).toBe("null")
+    expect(text(plainTable.columns[0]?.draw(PlainFlag.make({ id: "c", flag: false })))).toBe("no")
+    expect(text(nullableTable.columns[0]?.draw(NullableFlag.make({ id: "d", flag: true })))).toBe("yes")
+    expect(text(nullableTable.columns[0]?.draw(NullableFlag.make({ id: "e", flag: null })))).toBe("null")
     expect(
       A.map([plain, nullable], (row) =>
-        decodeDefinition(column("OptionFlag"), row, kit).pipe(Result.flip, Result.getOrThrow)
+        decodeDefinition({ ...column("OptionFlag"), objectType: row.objectType.apiName }, row, kit).pipe(
+          Result.flip,
+          Result.getOrThrow
+        )
       )
     ).toMatchObject([
-      [{ _tag: "CellReadIncompatible", column: "id", field: "flag", expectedHeld: "Option", actualHeld: "Plain" }],
-      [{ _tag: "CellReadIncompatible", column: "id", field: "flag", expectedHeld: "Option", actualHeld: "Nullable" }]
+      [
+        problemLike("CellReadIncompatible")({
+          column: "id",
+          field: "flag",
+          expectedHeld: "Option",
+          actualHeld: "Plain"
+        })
+      ],
+      [
+        problemLike("CellReadIncompatible")({
+          column: "id",
+          field: "flag",
+          expectedHeld: "Option",
+          actualHeld: "Nullable"
+        })
+      ]
     ])
   })
 
   it("checks the decoded representation through struct siblings and arrays of structs", () => {
-    const WithOption = S.Struct({ flag: S.OptionFromOptionalKey(S.Boolean) })
-    const WithNull = S.Struct({ flag: S.NullOr(S.Boolean) })
-    const OptionalRow = S.Struct({
-      id: S.String,
-      name: S.String,
-      settings: WithOption,
-      history: S.Array(WithOption)
-    })
-    const NullableRow = S.Struct({
-      id: S.String,
-      name: S.String,
-      settings: WithNull,
-      history: S.Array(WithNull)
-    })
+    class WithOption extends S.Opaque<WithOption, { readonly brand: unique symbol }>()(
+      S.Struct({ flag: S.OptionFromOptionalKey(S.Boolean) }).pipe(
+        $I.annotate("WithOption", { description: "A sibling holding an optional Boolean" })
+      )
+    ) {}
+    class WithNull extends S.Opaque<WithNull, { readonly brand: unique symbol }>()(
+      S.Struct({ flag: S.NullOr(S.Boolean) }).pipe(
+        $I.annotate("WithNull", { description: "A sibling holding a nullable Boolean" })
+      )
+    ) {}
+    class OptionalRow extends S.Opaque<OptionalRow, { readonly brand: unique symbol }>()(
+      S.Struct({
+        id: S.String,
+        name: S.String,
+        settings: WithOption,
+        history: S.Array(WithOption)
+      }).pipe($I.annotate("OptionalRow", { description: "A row holding Option across nested fields" }))
+    ) {}
+    class NullableRow extends S.Opaque<NullableRow, { readonly brand: unique symbol }>()(
+      S.Struct({
+        id: S.String,
+        name: S.String,
+        settings: WithNull,
+        history: S.Array(WithNull)
+      }).pipe($I.annotate("NullableRow", { description: "A row holding null across nested fields" }))
+    ) {}
     const flagWord = (flag: O.Option<boolean>) =>
       O.match(flag, { onNone: () => "missing", onSome: (yes) => (yes ? "yes" : "no") })
     const kit = Kit.withCells(everyTypeKit, {
@@ -263,10 +343,10 @@ describe("a definition held against its row and kit", () => {
     const optionMetadata = Result.getOrThrow(Metadata.fromSchema(OptionalRow, kit.valueTypes, pick))
     const nullableMetadata = Result.getOrThrow(Metadata.fromSchema(NullableRow, kit.valueTypes, pick))
     const input = {
-      objectType: "Row",
+      objectType: optionMetadata.objectType.apiName,
       columns: [
-        { property: "id", drawing: { _tag: "Cell", name: "SettingsFlag" } },
-        { property: "name", drawing: { _tag: "Cell", name: "HistoryFlags" } }
+        { property: "id", drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("SettingsFlag") }) },
+        { property: "name", drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("HistoryFlags") }) }
       ]
     }
     const proof = Result.getOrThrow(decodeDefinition(input, optionMetadata, kit))
@@ -274,69 +354,72 @@ describe("a definition held against its row and kit", () => {
     const row = OptionalRow.make({
       id: "a",
       name: "a",
-      settings: { flag: O.some(true) },
-      history: [{ flag: O.none() }, { flag: O.some(false) }]
+      settings: WithOption.make({ flag: O.some(true) }),
+      history: [WithOption.make({ flag: O.none() }), WithOption.make({ flag: O.some(false) })]
     })
     expect(
       A.map(table.columns, (column) => {
         const drawn = column.draw(row)
-        return drawn._tag === "Shown" ? ReactDOMServer.renderToStaticMarkup(drawn.element) : drawn._tag
+        return Drawn.$is("Shown")(drawn) ? ReactDOMServer.renderToStaticMarkup(drawn.element) : undefined
       })
     ).toEqual(["yes", "missing, no"])
-    expect(decodeDefinition(input, nullableMetadata, kit).pipe(Result.flip, Result.getOrThrow)).toMatchObject([
-      {
-        _tag: "CellReadIncompatible",
+    expect(
+      decodeDefinition({ ...input, objectType: nullableMetadata.objectType.apiName }, nullableMetadata, kit).pipe(
+        Result.flip,
+        Result.getOrThrow
+      )
+    ).toMatchObject([
+      problemLike("CellReadIncompatible")({
         column: "id",
         field: "settings",
         path: ["flag"],
         expectedHeld: "Option",
         actualHeld: "Nullable"
-      },
-      {
-        _tag: "CellReadIncompatible",
+      }),
+      problemLike("CellReadIncompatible")({
         column: "name",
         field: "history",
         path: ["[]", "flag"],
         expectedHeld: "Option",
         actualHeld: "Nullable"
-      }
+      })
     ])
   })
 
   it("checks the opening and removals against each property's actual policy", () => {
     expect(
       readProblems(
-        every(
-          [
+        every({
+          columns: [
             { property: "name", opening: { filterKind: "Date" } },
             { property: "size", opening: { listed: true }, without: { filters: ["Range"] } },
             { property: "tags", opening: { plainHeading: true } }
           ],
-          {
+          opening: {
             rangeFilters: ["name"],
             order: [{ property: "tags", direction: "Asc" }]
           }
-        )
+        })
       )
     ).toMatchObject([
-      { _tag: "FilterKindNotFor", column: "name", kind: "Date" },
-      { _tag: "RangeFilterNotFor", column: "name", dataType: "String" },
-      { _tag: "ListedNotFor", column: "size", dataType: "Struct" },
-      { _tag: "RemovalNotOffered", column: "size", offer: "Range" },
-      { _tag: "OrderUnsortable", column: "tags" }
+      problemLike("FilterKindNotFor")({ column: "name", kind: "Date" }),
+      problemLike("RangeFilterNotFor")({ column: "name", dataType: "String" }),
+      problemLike("ListedNotFor")({ column: "size", dataType: "Struct" }),
+      problemLike("RemovalNotOffered")({ column: "size", offer: "Range" }),
+      problemLike("OrderUnsortable")({ column: "tags" })
     ])
     const allowed = Result.getOrThrow(
       decodeDefinition(
-        every(
-          [
+        every({
+          columns: [
             { property: "name", opening: { filterKind: "Select" }, without: { filters: ["Blank"] } },
             { property: "tags", opening: { listed: true } },
             { property: "byte", opening: { listed: true } },
             { property: "day", opening: { listed: true } },
             { property: "flag", opening: { listed: true } }
           ],
-          { rangeFilters: ["byte", "day"] }
-        ),
+          opening: { rangeFilters: ["byte", "day"] }
+        }),
         everyType,
         readKit
       )
@@ -349,30 +432,32 @@ describe("a definition held against its row and kit", () => {
   it("refuses opening controls whose required offers were removed", () => {
     expect(
       readProblems(
-        every(
-          [
+        every({
+          columns: [
             { property: "byte", without: { filters: ["Range"] } },
             { property: "day", without: { filters: ["DateRange"] } },
             { property: "flag", without: { filters: ["Facet"] } }
           ],
-          { rangeFilters: ["byte", "day"], quickFacets: ["flag"] }
-        )
+          opening: { rangeFilters: ["byte", "day"], quickFacets: ["flag"] }
+        })
       )
     ).toMatchObject([
-      { _tag: "RangeFilterNotFor", column: "byte" },
-      { _tag: "RangeFilterNotFor", column: "day" },
-      { _tag: "QuickFacetNotFor", column: "flag" }
+      problemLike("RangeFilterNotFor")({ column: "byte" }),
+      problemLike("RangeFilterNotFor")({ column: "day" }),
+      problemLike("QuickFacetNotFor")({ column: "flag" })
     ])
   })
 
   it("lists primitive array elements through Contains and refuses arrays of structs", () => {
-    const row = S.Struct({
-      id: S.String,
-      tags: S.Array(S.String),
-      sizes: S.Array(S.Struct({ width: S.Int }))
-    })
+    class ListedRow extends S.Opaque<ListedRow, { readonly brand: unique symbol }>()(
+      S.Struct({
+        id: S.String,
+        tags: S.Array(S.String),
+        sizes: S.Array(S.Struct({ width: S.Int }))
+      }).pipe($I.annotate("ListedRow", { description: "Arrays of scalar values and nested fields" }))
+    ) {}
     const metadata = Result.getOrThrow(
-      Metadata.fromSchema(row, everyTypeKit.valueTypes, {
+      Metadata.fromSchema(ListedRow, everyTypeKit.valueTypes, {
         primaryKey: "id",
         titleProperty: "id"
       })
@@ -381,10 +466,10 @@ describe("a definition held against its row and kit", () => {
       objectType: metadata.objectType.apiName,
       columns: [{ property, opening: { listed: true } }]
     })
-    expect(Result.isSuccess(decodeDefinition(listed("tags"), metadata, everyTypeKit))).toBe(true)
+    assertDefined(decodeDefinition(listed("tags"), metadata, everyTypeKit).pipe(Result.getOrThrow))
     expect(
       decodeDefinition(listed("sizes"), metadata, everyTypeKit).pipe(Result.flip, Result.getOrThrow)
-    ).toMatchObject([{ _tag: "ListedNotFor", column: "sizes", dataType: "Array" }])
+    ).toMatchObject([problemLike("ListedNotFor")({ column: "sizes", dataType: "Array" })])
   })
 
   it("makes a column named as an address key and records the note", () => {
@@ -404,7 +489,7 @@ describe("a definition held against its row and kit", () => {
         readKit
       )
     )
-    expect(checked.notes).toEqual([{ _tag: "NameIsAKey", column: "sort" }])
+    expect(checked.notes).toEqual([DefinitionNote.cases.NameIsAKey.make({ column: PropertyApiName.make("sort") })])
     const table = Result.getOrThrow(Table.fromDefinition(readKit, checked)(metadata))
     expect(table.shows("sort")).toBe(true)
     expect(table.problems).toEqual([TableProblem.NameIsAKey({ name: "sort" })])
@@ -418,54 +503,57 @@ describe("a definition held against its row and kit", () => {
     )
     expect(A.flatMap(table.columns, (column) => column.problems)).toEqual([])
     expect(checked.definition.opening.rangeFilters).toEqual(["quantityOnHand", "unitCost", "firstReceivedOn"])
-    expect(Result.getOrThrow(Result.flip(Table.fromDefinition(everyType, experimentKit, checked)))).toContainEqual({
-      _tag: "ForAnotherRow",
-      objectType: items.objectType.apiName,
-      row: everyType.objectType.apiName
-    })
-    expect(Result.getOrThrow(Result.flip(Table.fromDefinition(items, everyTypeKit, checked)))).toContainEqual({
-      _tag: "CellNotRegistered",
-      column: "sku",
-      cell: "Code"
-    })
+    expect(Result.getOrThrow(Result.flip(Table.fromDefinition(everyType, experimentKit, checked)))).toContainEqual(
+      DefinitionProblem.cases.ForAnotherRow.make({
+        objectType: items.objectType.apiName,
+        row: everyType.objectType.apiName
+      })
+    )
+    expect(Result.getOrThrow(Result.flip(Table.fromDefinition(items, everyTypeKit, checked)))).toContainEqual(
+      DefinitionProblem.cases.CellNotRegistered.make({
+        column: PropertyApiName.make("sku"),
+        cell: CellName.make("Code")
+      })
+    )
   })
 
   it.effect(
     "resolves every generated Every type definition, in order",
-    Effect.fnUntraced(function* () {
-      const names = S.NonEmptyArray(S.Literals(["name", "byte", "day", "flag", "tags", "size"])).check(S.isUnique())
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const names = S.NonEmptyArray(
+        S.Enum({ Name: "name", Byte: "byte", Day: "day", Flag: "flag", Tags: "tags", Size: "size" })
+      ).check(S.isUnique())
       const result = yield* Arbitrary.checkEffect(
         Arbitrary.schema(names),
         (properties) => {
           const checked = decodeDefinition(
-            every(
-              A.map(properties, (property) =>
+            every({
+              columns: A.map(properties, (property) =>
                 property === "name"
-                  ? { property, drawing: { _tag: "Cell", name: "Code" } }
+                  ? { property, drawing: ColumnDrawing.cases.Cell.make({ name: CellName.make("Code") }) }
                   : property === "byte"
                     ? {
                         property,
-                        drawing: {
-                          _tag: "Format",
+                        drawing: EncodedFormatDrawing.make({
                           rule: { type: "Number", format: { type: "Standard", baseFormatOptions: {} } }
-                        }
+                        })
                       }
                     : { property }
               )
-            ),
+            }),
             everyType,
             codeKit
           )
-          return Result.getOrElse(
-            Result.map(
-              Result.flatMap(checked, (proof) => Table.fromDefinition(everyType, codeKit, proof)),
-              (table) =>
+          return Result.match(
+            Result.flatMap(checked, (proof) => Table.fromDefinition(everyType, codeKit, proof)),
+            {
+              onFailure: () => false,
+              onSuccess: (table) =>
                 sameNames(
                   A.map(table.columns, ({ property }) => property.name),
                   properties
                 )
-            ),
-            () => false
+            }
           )
         },
         { runs: 50 }
@@ -476,7 +564,7 @@ describe("a definition held against its row and kit", () => {
 
   it.effect(
     "never throws and names the affected input columns",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const result = yield* Arbitrary.checkEffect(
         Arbitrary.schema(TableDefinition.fields.columns),
         (columns) => {
@@ -499,7 +587,7 @@ describe("a definition held against its row and kit", () => {
   )
 
   it("does not assume a row has only the columns shown", () => {
-    const checked = Result.getOrThrow(decodeDefinition(every([{ property: "name" }]), everyType, readKit))
+    const checked = Result.getOrThrow(decodeDefinition(every({ columns: [{ property: "name" }] }), everyType, readKit))
     expect(Result.getOrThrow(Table.fromDefinition(everyType, readKit, checked)).shows("byte")).toBe(false)
   })
 })

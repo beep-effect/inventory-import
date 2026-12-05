@@ -1,6 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Story from "effect/ui/testing/Story"
 
@@ -19,8 +22,9 @@ describe("documentation-site", () => {
     expect(update(PageMessage.ClickedTheme())({ dark: true })).toEqual({ dark: false })
   })
 
-  it.effect("the page flips its theme in a story", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the page flips its theme in a story",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const story = yield* Story.make(ReferenceComponents.ReferencePage, {
         reference,
         moduleName: "Staging/values/FileProblem.value",
@@ -42,8 +46,8 @@ describe("documentation-site", () => {
   it("prints a Markdown twin for every page and lists each in llms.txt", () => {
     const all = pages(reference)
     expect(all.length).toBe(4)
-    const twin = toMarkdown(all[0]!.api, reference.package)
-    expect(Str.includes("## Overloads")(twin)).toBe(true)
+    const first = A.head(all)
+    expect(O.exists(first, (page) => Str.includes(toMarkdown(page.api, reference.package), "## Overloads"))).toBe(true)
     expect(Str.includes("fileProblemTitle.md")(llmsTxt(reference))).toBe(true)
   })
 })

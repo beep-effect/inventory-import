@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -41,7 +42,7 @@ export declare namespace FormatChoiceId {
    *
    * @category type-level
    */
-  export type Encoded = typeof FormatChoiceId.Encoded
+  export type Encoded = string
 }
 
 /**

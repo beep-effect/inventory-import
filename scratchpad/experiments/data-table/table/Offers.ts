@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -48,7 +49,7 @@ export declare namespace FilterInput {
    *
    * @category type-level
    */
-  export type Encoded = typeof FilterInput.Encoded
+  export type Encoded = "Facet" | "Range" | "DateRange" | "Toggle" | "Blank" | "Contains" | "Text" | "Exact"
 }
 
 /**

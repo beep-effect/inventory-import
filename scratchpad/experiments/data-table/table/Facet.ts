@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
@@ -26,6 +28,9 @@ export const RowCount = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
  * @category models
  */
 export type RowCount = typeof RowCount.Type
+export declare namespace RowCount {
+  export type Encoded = number
+}
 
 /**
  * How many values a facet lists at most: a whole number from 1.
@@ -42,6 +47,9 @@ export const FacetLimit = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
  * @category models
  */
 export type FacetLimit = typeof FacetLimit.Type
+export declare namespace FacetLimit {
+  export type Encoded = number
+}
 
 const property = PropertyApiName.annotateKey({ description: "The property the facet counts." })
 
@@ -68,6 +76,12 @@ export const FacetRequest = S.TaggedUnion({
  * @category models
  */
 export type FacetRequest = typeof FacetRequest.Type
+export declare namespace FacetRequest {
+  export type Values = Extract<FacetRequest, { readonly _tag: "Values" }>
+  export type Encoded =
+    | { readonly _tag: "Values"; readonly property: PropertyApiName.Encoded; readonly limit: FacetLimit.Encoded }
+    | { readonly _tag: "Bounds"; readonly property: PropertyApiName.Encoded }
+}
 
 /**
  * One value of a facet and how many rows it would show: the same encoded scalar a condition holds, so ticking it
@@ -136,6 +150,25 @@ export const Facet = S.TaggedUnion({
  * @category models
  */
 export type Facet = typeof Facet.Type
+export declare namespace Facet {
+  export type Encoded =
+    | {
+        readonly _tag: "Values"
+        readonly property: PropertyApiName.Encoded
+        readonly values: ReadonlyArray<FacetValue.Encoded>
+        readonly blank: RowCount.Encoded
+        readonly held: RowCount.Encoded
+        readonly distinct: RowCount.Encoded
+        readonly truncated: boolean
+      }
+    | {
+        readonly _tag: "Bounds"
+        readonly property: PropertyApiName.Encoded
+        readonly min: O.Option<ScalarValue.Encoded>
+        readonly max: O.Option<ScalarValue.Encoded>
+        readonly blank: RowCount.Encoded
+      }
+}
 
 /**
  * What a quick facet has ticked on one property: the values, and whether "Not set" is ticked.

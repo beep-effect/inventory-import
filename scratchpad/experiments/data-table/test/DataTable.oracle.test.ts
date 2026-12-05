@@ -4,14 +4,23 @@
  * collator, blanks after values both ways, ties in file order). Each query reads its count, its first three SKUs and
  * its last SKU.
  */
+
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 
-import { itemsMetadata, itemsSearch, itemsWords } from "../DataTable.data.tsx"
+import type { Internals } from "@alchemy.run/domain/Model"
+
+import { readerTags } from "@beep/locale/LocaleTag"
+
+import { itemsMetadata, itemsSearch, readableItemCodes } from "../DataTable.data.tsx"
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
@@ -24,14 +33,17 @@ import { TableQuery } from "../table/TableQuery.ts"
 const metadata = Result.getOrThrow(itemsMetadata)
 
 // The search reads the items table's text columns as shown (the name, the SKU, the category in the catalog's words, the
-// unit and the tags), as decisions/2026-12-04-search-reads-the-text-columns-as-shown.md says.
-const options = { locale: "en", search: itemsSearch, words: itemsWords }
+// unit and the tags).
+const options = { locale: readerTags.english, search: itemsSearch, words: readableItemCodes }
 
-const key = (property: string, direction: "Asc" | "Desc") =>
+const key: {
+  (direction: "Asc" | "Desc"): (property: string) => PropertyOrdering
+  (property: string, direction: "Asc" | "Desc"): PropertyOrdering
+} = dual(2, (property: string, direction: "Asc" | "Desc") =>
   PropertyOrdering.make({ property: PropertyApiName.make(property), direction: O.some(direction) })
+)
 
-const where = (filter: Filter.ObjectFilter, orderBy: ReadonlyArray<PropertyOrdering> = []) =>
-  TableQuery.make({ where: O.some(filter), orderBy })
+const where = (filter: Filter.ObjectFilter) => TableQuery.make({ where: O.some(filter) })
 
 interface Expected {
   readonly count: number
@@ -95,7 +107,7 @@ const oracle: ReadonlyArray<readonly [string, TableQuery, Expected]> = [
   ],
   [
     "Q5b names starting with steel, sorted",
-    where(Filter.startsWith("name", "steel"), [key("name", "Asc")]),
+    TableQuery.make({ ...where(Filter.startsWith("name", "steel")), orderBy: [key("name", "Asc")] }),
     { count: 11, first: ["MAS-4587", "NNW-7155", "CHM-1251"], last: "GCV-0767" }
   ],
   [
@@ -110,7 +122,7 @@ const oracle: ReadonlyArray<readonly [string, TableQuery, Expected]> = [
   ],
   [
     "Q7s Supplies and under 500, by quantity",
-    where(Filter.every([supplies, underFiveHundred]), [key("quantityOnHand", "Asc")]),
+    TableQuery.make({ ...where(Filter.every([supplies, underFiveHundred])), orderBy: [key("quantityOnHand", "Asc")] }),
     { count: 13, first: ["RTN-7687", "KVV-6957", "APR-9544"], last: "TFT-7337" }
   ],
   [
@@ -184,7 +196,7 @@ layer(scratchItemsLayer)("the interpreter against the messy sample's oracle", (i
   A.forEach(oracle, ([name, query, expected]) => {
     it.effect(
       name,
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
         const rows = yield* messyRows
         const found = Result.getOrThrow(interpret(query, rows, metadata, options))
         const skus = A.map(found.rows, (row) => row.sku)
@@ -192,15 +204,15 @@ layer(scratchItemsLayer)("the interpreter against the messy sample's oracle", (i
           held: found.held,
           count: found.matching,
           first: A.take(skus, 3),
-          last: O.getOrElse(A.last(skus), () => "")
-        }).toEqual({ held: 155, ...expected })
+          last: A.last(skus)
+        }).toEqual({ held: 155, ...expected, last: O.liftPredicate(expected.last, Str.isNonEmpty) })
       })
     )
   })
 
   it.effect(
     "puts the 22 blank days last both ways, in file order",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const rows = yield* messyRows
       const tail = (direction: "Asc" | "Desc") =>
         A.map(
@@ -221,7 +233,7 @@ layer(scratchItemsLayer)("the interpreter against the messy sample's oracle", (i
 
   it.effect(
     "keeps the zeros of a descending quantity sort in file order, and 'is at most 499' equals 'under 500'",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const rows = yield* messyRows
       const skusOf = (query: TableQuery) =>
         A.map(Result.getOrThrow(interpret(query, rows, metadata, options)).rows, (row) => row.sku)
@@ -235,10 +247,10 @@ layer(scratchItemsLayer)("the interpreter against the messy sample's oracle", (i
 
   it.effect(
     "refuses a quantity of 21.5, which is a number and still not a whole one",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const rows = yield* messyRows
       const result = interpret(where(Filter.eq("quantityOnHand", 21.5)), rows, metadata, options)
-      expect(Result.isFailure(result) ? A.map(result.failure.reasons, (reason) => reason.type) : []).toEqual([
+      expect(A.map(result.pipe(Result.flip, Result.getOrThrow).reasons, (reason) => reason.type)).toEqual([
         "OperandUnreadable"
       ])
     })

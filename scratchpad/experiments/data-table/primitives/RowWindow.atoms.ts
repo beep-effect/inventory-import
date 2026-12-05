@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as Atom from "effect/reactivity/Atom"
 

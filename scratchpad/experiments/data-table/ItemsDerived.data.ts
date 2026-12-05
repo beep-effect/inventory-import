@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
 
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"

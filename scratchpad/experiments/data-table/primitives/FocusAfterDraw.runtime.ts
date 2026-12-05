@@ -5,9 +5,11 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
 /**
  * After the next draw, focuses the first element the selectors find inside `scope`, in their order; nothing when none
@@ -38,7 +40,7 @@ export const focusAfterDraw: {
  */
 export const returnFocusInPlace = (event: Event): void => {
   event.preventDefault()
-  const lost = document.activeElement === null || document.activeElement === document.body
+  const lost = P.isNull(document.activeElement) || document.activeElement === document.body
   O.map(
     O.flatMap(
       O.flatMap(

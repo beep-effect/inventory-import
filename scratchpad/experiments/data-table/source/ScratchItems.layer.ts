@@ -1,9 +1,17 @@
+/**
+ * The local item source that reads rows held by the scratch table.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
 import * as Domain from "@alchemy.run/domain"
+
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
 import { longCopies, repeatSample } from "./LongSample.rules.ts"
 import { sampleItemsLayer } from "./SampleItems.layer.ts"
@@ -21,18 +29,24 @@ const handlers = ScratchItems.toLayer(
         Clean: () => Effect.succeed(samples.Clean),
         Long: () => long
       })
-    return Effect.fn("ScratchItems.read")(function* ({ sample }, { after, take }) {
+    return Effect.fn("ScratchItems.read")(function* (
+      { sample },
+      { after, take }
+    ): Effect.fn.Return<{ readonly entries: ReadonlyArray<StoredItem>; readonly cursor: string | null }> {
       const rows = yield* rowsOf(sample)
-      const start =
-        after === undefined
-          ? 0
-          : A.findFirstIndex(rows, (row) => row.id === after).pipe(
-              O.map((index) => index + 1),
-              O.getOrElse(() => rows.length)
-            )
-      const entries = A.take(A.drop(rows, start), take)
+      const remaining = O.match(O.fromUndefinedOr(after), {
+        onNone: () => rows,
+        onSome: (cursor) =>
+          A.findFirstIndex(rows, (row) => row.id === cursor).pipe(
+            O.match({
+              onNone: A.empty<(typeof rows)[number]>,
+              onSome: (index) => A.drop(rows, index + 1)
+            })
+          )
+      })
+      const entries = A.take(remaining, take)
       const cursor =
-        start + entries.length < rows.length && A.isReadonlyArrayNonEmpty(entries) ? A.lastNonEmpty(entries).id : null
+        entries.length < remaining.length && A.isReadonlyArrayNonEmpty(entries) ? A.lastNonEmpty(entries).id : null
       return { entries, cursor }
     })
   })

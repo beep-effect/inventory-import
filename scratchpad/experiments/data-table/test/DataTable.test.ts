@@ -1,14 +1,21 @@
 import { describe, expect, it, layer } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import type * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 
+import type { Internals } from "@alchemy.run/domain/Model"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
@@ -41,6 +48,7 @@ import { Table } from "../table/Table.ts"
 import { TableKeep } from "../table/TableAddress.ts"
 import { facetRequestsOf } from "../table/TableOpening.rules.ts"
 import { TableQuery } from "../table/TableQuery.ts"
+import { UntypedReason } from "../table/UntypedField.schema.ts"
 import { itemsDefinitionJson } from "./table/TableDefinition.fixture.ts"
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
@@ -67,7 +75,7 @@ describe("data-table", () => {
     const table = Result.getOrThrow(itemsTable)
     const { definition } = table
     const binding = openingOf(table)
-    expect(registry.get(itemsKeep)).toEqual({ _tag: "Address", prefix: "" })
+    expect(registry.get(itemsKeep)).toEqual(TableKeep.cases.Address.make({ prefix: "" }))
     registry.dispose()
     const fromJson = Result.getOrThrow(decodeDefinition(itemsDefinitionJson, table.metadata, experimentKit))
     expect(definition).toEqual(fromJson.definition)
@@ -94,7 +102,7 @@ describe("data-table", () => {
 
   it.effect(
     "shows every row of the sample, then the rows a changed query leaves",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Atom.Failure<typeof shownRows>> {
       const registry = AtomRegistry.make({ initialValues: [[itemsKeep, TableKeep.cases.Local.make({})]] })
       const all = yield* AtomRegistry.getResult(registry, shownRows)
       registry.set(
@@ -134,7 +142,7 @@ describe("the experiment's table", () => {
   })
 
   it("derives today's Items columns that the row can name, in today's order and words", () => {
-    expect(Result.isSuccess(itemsTable)).toBe(true)
+    assertDefined(itemsTable.pipe(Result.getOrThrow))
     expect(A.map(columns, (column) => column.label)).toEqual([
       "Name",
       "SKU",
@@ -155,18 +163,18 @@ describe("the experiment's table", () => {
     expect(A.flatMap(columns, (column) => column.problems)).toEqual([])
   })
 
-  // decisions/2026-12-04-a-column-widens-for-its-headings-arrow.md
   it("lays Active and Lot tracked out at today's width plus the heading arrow's, every other column at today's", () => {
     expect(headingArrowWidth).toBe(22)
+    const catalogWidths: Readonly<Record<string, (typeof widths)[keyof typeof widths]>> = widths
     const laid = A.map(
       Result.getOrThrow(itemsLayout),
-      (column) => [column.property, O.getOrElse(column.width, () => 0)] as const
+      (column) => [column.property, O.getOrThrow(column.width)] as const
     )
     expect(laid).toEqual(
       A.map(Result.getOrThrow(itemsLayout), (column) => {
-        const id = column.property as keyof typeof widths
-        const today = widths[id][0]
-        return [column.property, id === "isActive" || id === "lotTracked" ? today + headingArrowWidth : today] as const
+        const today = R.get(catalogWidths, column.property).pipe(O.getOrThrow)[0]
+        const widens = column.property === "isActive" || column.property === "lotTracked"
+        return [column.property, widens ? today + headingArrowWidth : today] as const
       })
     )
     expect(A.filter(laid, ([property]) => property === "isActive" || property === "lotTracked")).toEqual([
@@ -221,7 +229,10 @@ describe("the experiment's table", () => {
         (column) => column.property.name
       )
     ).toEqual(["tags", "dimensions", "vendors"])
-    const wordsOf = (name: string, value: unknown) =>
+    const wordsOf: {
+      (value: unknown): (name: string) => O.Option<string>
+      (name: string, value: unknown): O.Option<string>
+    } = dual(2, (name: string, value: unknown) =>
       O.flatMap(
         O.flatMap(
           A.findFirst(columns, (column) => column.property.name === name),
@@ -229,6 +240,7 @@ describe("the experiment's table", () => {
         ),
         (say) => say(value)
       )
+    )
     // A text that is not one of the category's codes has no owner's words: it is said as typed, never "undefined".
     expect([
       wordsOf("category", "RawMaterials"),
@@ -242,7 +254,7 @@ describe("the experiment's table", () => {
   it("refuses stocking with why, and leaves nothing out that is not shown: Active and Discontinued read it", () => {
     expect(refusedFields).toHaveLength(1)
     expect(refusedFields[0]?.path).toEqual(["stocking"])
-    expect(refusedFields[0]?.reason).toMatchObject({ _tag: "MixedUnion", members: 3 })
+    expect(refusedFields[0]?.reason).toEqual(UntypedReason.cases.MixedUnion.make({ members: 3 }))
     expect(leftOut).toEqual([])
   })
 })
@@ -253,7 +265,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
     // (SKU, category, quantity) too, so "none a mismatch" covers every named column.
     // The blank columns are today's card rule (`ItemsPage.screen.tsx`): an absent Option or an empty list.
     "draws through the derived table: every cell shown or blank, none missing, none a mismatch",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const api = yield* ScratchItemsApi.clientInProcess
       const counts = yield* Effect.forEach(
         fileSamples,
@@ -305,7 +317,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
 
   it.effect(
     "draws the first messy row's category in the catalog's words and its quantity with its unit",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const api = yield* ScratchItemsApi.clientInProcess
       const stored = yield* Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
       const rows = A.map(stored, itemsDerived.row)
@@ -315,7 +327,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
             A.findFirst(columns, (column) => column.property.name === name),
             (column) => {
               const drawn = column.draw(row)
-              return drawn._tag === "Shown" ? O.some(textOf(drawn.element)) : O.none()
+              return Drawn.$is("Shown")(drawn) ? O.some(textOf(drawn.element)) : O.none()
             }
           )
         )
@@ -331,7 +343,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
             A.findFirst(columns, (column) => column.property.name === name),
             (column) => {
               const drawn = column.draw(row)
-              return drawn._tag === "Shown" ? O.some(ReactDOMServer.renderToStaticMarkup(drawn.element)) : O.none()
+              return Drawn.$is("Shown")(drawn) ? O.some(ReactDOMServer.renderToStaticMarkup(drawn.element)) : O.none()
             }
           )
         )
@@ -349,7 +361,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
   )
   it.effect(
     "draws a column through the format chosen for it, each choice's preview its first value, and Default as before",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const api = yield* ScratchItemsApi.clientInProcess
       const stored = yield* Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
       const row = O.getOrThrow(A.head(A.map(stored, itemsDerived.row)))
@@ -362,8 +374,12 @@ layer(scratchItemsLayer)("every sample row", (it) => {
           Refused: ({ reason, text }) => `Refused ${reason} ${text}`,
           Shown: ({ element }) => textOf(element)
         })
-      const chosen = (name: string, id: string) =>
+      const chosen: {
+        (id: string): (name: string) => string
+        (name: string, id: string): string
+      } = dual(2, (name: string, id: string) =>
         text(withFormat(named(name), O.some(FormatChoiceId.make(id))).draw(row))
+      )
       expect([
         chosen("quantityOnHand", "Number.Scale.Thousands"),
         chosen("quantityOnHand", "Number.Standard"),
@@ -378,7 +394,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
       expect(
         A.map(A.take(quantity.formats, 4), (choice) => [
           choice.words,
-          O.getOrElse(quantity.previewAs(row, choice.rule), () => "")
+          quantity.previewAs(row, choice.rule).pipe(O.getOrThrow)
         ])
       ).toEqual([
         ["Number", "3,911"],
@@ -402,20 +418,20 @@ layer(scratchItemsLayer)("every sample row", (it) => {
     })
   )
 
-  // decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md
   it.effect(
     "offers Active and Lot tracked their table's own pair of words, said alike by the cell, the words and a group's value",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const api = yield* ScratchItemsApi.clientInProcess
       const stored = yield* Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
       const rows = A.map(stored, itemsDerived.row)
       const named = (name: string) => O.getOrThrow(A.findFirst(columns, (column) => column.property.name === name))
-      const shown = (drawn: Drawn) => (drawn._tag === "Shown" ? textOf(drawn.element) : drawn._tag)
-      const said = (column: ResolvedColumn<ItemRow>, value: boolean) =>
-        O.getOrElse(
-          O.flatMap(column.words, (say) => say(value)),
-          () => "no words"
-        )
+      const shown = (drawn: Drawn) => (Drawn.$is("Shown")(drawn) ? textOf(drawn.element) : undefined)
+      const said: {
+        (value: boolean): (column: ResolvedColumn<ItemRow>) => string
+        (column: ResolvedColumn<ItemRow>, value: boolean): string
+      } = dual(2, (column: ResolvedColumn<ItemRow>, value: boolean) =>
+        O.flatMap(column.words, (say) => say(value)).pipe(O.getOrThrow)
+      )
       const words = FormatChoiceId.make("Boolean.Words")
       const read = (name: string) => {
         const column = named(name)
@@ -452,12 +468,15 @@ layer(scratchItemsLayer)("every sample row", (it) => {
 
   it.effect(
     "draws Active, Discontinued and quantities through a checked definition, as today reads every sample row",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const api = yield* ScratchItemsApi.clientInProcess
       const metadata = Result.getOrThrow(itemsMetadata)
       const checked = Result.getOrThrow(decodeDefinition(itemsDefinitionJson, metadata, experimentKit))
       const fromDefinition = Result.getOrThrow(Table.fromDefinition(metadata, experimentKit, checked))
-      const text = (name: string, row: ItemRow): string =>
+      const text: {
+        (row: ItemRow): (name: string) => string
+        (name: string, row: ItemRow): string
+      } = dual(2, (name: string, row: ItemRow): string =>
         O.match(
           A.findFirst(fromDefinition.columns, (column) => column.property.name === name),
           {
@@ -472,6 +491,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
               })
           }
         )
+      )
       const compared = yield* Effect.forEach(
         fileSamples,
         (sample) =>
@@ -483,7 +503,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
                 // As today's ItemCellDiscontinued: the held instant written as its UTC day.
                 discontinued: [
                   text("discontinuedOn", row),
-                  O.getOrElse(O.map(discontinuedOn(item.stocking), DateTime.formatIsoDateUtc), () => "Not set")
+                  O.match(discontinuedOn(item.stocking), { onNone: () => "Not set", onSome: DateTime.formatIsoDateUtc })
                 ],
                 // The override this build removed, recomputed: `${formatWhole(value)} ${row.uom}`, Not set when blank.
                 quantity: [text("quantityOnHand", row), `${formatWhole(item.quantityOnHand)} ${item.uom}`],

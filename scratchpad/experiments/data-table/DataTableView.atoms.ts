@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -35,12 +37,16 @@ const choicesOf = <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>): ViewChoice
   groupable: groupableColumns(columns)
 })
 
-const opensAt = (layout: A.NonEmptyReadonlyArray<ColumnLayout>, around: number) =>
+const opensAt: {
+  (around: number): (layout: A.NonEmptyReadonlyArray<ColumnLayout>) => Atom.Atom<TableView>
+  (layout: A.NonEmptyReadonlyArray<ColumnLayout>, around: number): Atom.Atom<TableView>
+} = dual(2, (layout: A.NonEmptyReadonlyArray<ColumnLayout>, around: number): Atom.Atom<TableView> =>
   Atom.keepAlive(
     Atom.make((get): TableView =>
       initialView(layout, get.once(isNarrow) ? Number.POSITIVE_INFINITY : get.once(contentWidth), around)
     )
   )
+)
 
 /** The Items view and its reset point, opened at the page's width. */
 export const itemsViewBinding = Result.map(itemsTable, (table) => {

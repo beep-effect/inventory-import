@@ -1,6 +1,8 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -27,18 +29,21 @@ import {
   SiblingNotText,
   ValueFormat
 } from "../../core/ValueFormat/index.ts"
+import { $I } from "../../internal/identity.ts"
 import { receivedDayType, unitCostType } from "../../kit/CatalogValueTypes.data.ts"
 import { cellValue } from "../../table/CellValue.ts"
-import type { CellProps, Drawn, Entry } from "../../table/Kit.ts"
-import { Kit } from "../../table/Kit.ts"
+import type { CellProps, Entry } from "../../table/Kit.ts"
+import { Drawn, Kit } from "../../table/Kit.ts"
 import { Metadata } from "../../table/Metadata.ts"
 import { filterInputsFor } from "../../table/Offers.ts"
 import type { ResolvedColumn } from "../../table/Resolve.ts"
-import { Table } from "../../table/Table.ts"
+import { ColumnProblem } from "../../table/Resolve.ts"
+import { Table, TableProblem } from "../../table/Table.ts"
 import type { UntypedField } from "../../table/UntypedField.schema.ts"
-import { ValueType, ValueTypes } from "../../table/ValueType.ts"
+import { UntypedReason } from "../../table/UntypedField.schema.ts"
+import { ValueType, ValueTypeProblem, ValueTypes } from "../../table/ValueType.ts"
 import type { Sku } from "./Table.fixture.ts"
-import { CentsType, ItemRow, Money, SkuType, Text, catalogKit, testFloor } from "./Table.fixture.ts"
+import { CentsType, ItemRow, Money, Retired, SkuType, Text, catalogKit, testFloor } from "./Table.fixture.ts"
 import { TablePreview } from "./TablePreview.fixture.ts"
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
@@ -54,10 +59,10 @@ const succeeded = <A>(result: Result.Result<A, A.NonEmptyReadonlyArray<UntypedFi
 const refusals = <A>(
   result: Result.Result<A, A.NonEmptyReadonlyArray<UntypedField>>
 ): ReadonlyArray<{ readonly path: ReadonlyArray<string>; readonly reason: unknown }> =>
-  O.getOrElse(Result.getFailure(result), (): ReadonlyArray<UntypedField> => [])
+  result.pipe(Result.flip, Result.getOrThrow)
 
 const shown = (drawn: Drawn): O.Option<React.ReactElement> =>
-  drawn._tag === "Shown" ? O.some(drawn.element) : O.none()
+  Drawn.$is("Shown")(drawn) ? O.some(drawn.element) : O.none()
 
 /** The value a drawn cell received, read from its element's props. */
 const received = (drawn: Drawn): O.Option<unknown> =>
@@ -72,8 +77,12 @@ const cellOf = (drawn: Drawn): O.Option<unknown> => O.map(shown(drawn), (element
 
 const skuIdentity = O.getOrThrow(SkuType.identity)
 
-const columnOf = <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>, name: string): ResolvedColumn<Row> =>
-  O.getOrThrow(A.findFirst(columns, (column) => column.property.name === name))
+const columnOf: {
+  (name: string): <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>) => ResolvedColumn<Row>
+  <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>, name: string): ResolvedColumn<Row>
+} = dual(2, <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>, name: string): ResolvedColumn<Row> =>
+  A.findFirst(columns, (column) => column.property.name === name).pipe(O.getOrThrow)
+)
 
 // -----------------------------------------------------------------------------
 // (a) Resolution at each level, on a known row
@@ -93,7 +102,7 @@ const row = O.getOrThrow(
     quantityOnHand: 12,
     unitCost: 1299,
     updatedAt: "2026-11-30T09:00:00Z",
-    stocking: { _tag: "Retired", reason: "Superseded" }
+    stocking: Retired.make({ reason: "Superseded" })
   })
 )
 
@@ -152,8 +161,8 @@ describe("resolution, most specific first", () => {
   })
 
   it("draws an absent optional key and an absent Option as Blank", () => {
-    expect(columnOf(items.columns, "reorderPoint").draw(row)).toEqual({ _tag: "Blank" })
-    expect(columnOf(items.columns, "firstReceivedOn").draw(row)).toEqual({ _tag: "Blank" })
+    expect(columnOf(items.columns, "reorderPoint").draw(row)).toEqual(Drawn.Blank())
+    expect(columnOf(items.columns, "firstReceivedOn").draw(row)).toEqual(Drawn.Blank())
     expect(columnOf(items.columns, "firstReceivedOn").label).toBe("First received on")
   })
 
@@ -205,17 +214,17 @@ describe("a run-time table", () => {
 
   it("shows a raw value its guard admits, and a Mismatch for one it refuses", () => {
     expect(received(columnOf(preview.columns, "sku").draw(raw))).toEqual(O.some("ABC-1234"))
-    expect(columnOf(preview.columns, "quantity").draw(raw)).toEqual({ _tag: "Mismatch", expected: "Integer" })
+    expect(columnOf(preview.columns, "quantity").draw(raw)).toEqual(Drawn.Mismatch({ expected: "Integer" }))
   })
 
   it("refuses a raw value the value type's schema refuses, named by the value type", () => {
-    expect(columnOf(preview.columns, "sku").draw({ sku: "abc" })).toEqual({ _tag: "Mismatch", expected: skuIdentity })
+    expect(columnOf(preview.columns, "sku").draw({ sku: "abc" })).toEqual(Drawn.Mismatch({ expected: skuIdentity }))
   })
 
   it("draws an absent required value as Missing, and an absent optional one as Blank", () => {
-    expect(columnOf(preview.columns, "sku").draw({})).toEqual({ _tag: "Missing" })
-    expect(columnOf(preview.columns, "sku").draw({ sku: null })).toEqual({ _tag: "Missing" })
-    expect(columnOf(preview.columns, "quantity").draw({ sku: "ABC-1234" })).toEqual({ _tag: "Blank" })
+    expect(columnOf(preview.columns, "sku").draw({})).toEqual(Drawn.Missing())
+    expect(columnOf(preview.columns, "sku").draw({ sku: null })).toEqual(Drawn.Missing())
+    expect(columnOf(preview.columns, "quantity").draw({ sku: "ABC-1234" })).toEqual(Drawn.Blank())
   })
 
   it("draws a present empty text or empty list as Blank, an override's column too, so a card leaves the line off", () => {
@@ -238,57 +247,71 @@ describe("a run-time table", () => {
     })
     const table = TablePreview.fromMetadata(listed, catalogKit).column("tags", { cell: () => "listed" })
     const empty = { sku: "ABC-1234", note: "", tags: [] }
-    expect(columnOf(table.columns, "note").draw(empty)).toEqual({ _tag: "Blank" })
-    expect(columnOf(table.columns, "tags").draw(empty)).toEqual({ _tag: "Blank" })
-    expect(columnOf(table.columns, "tags").draw({ sku: "ABC-1234", tags: ["red"] })._tag).toBe("Shown")
+    expect(columnOf(table.columns, "note").draw(empty)).toEqual(Drawn.Blank())
+    expect(columnOf(table.columns, "tags").draw(empty)).toEqual(Drawn.Blank())
+    expect(Drawn.$is("Shown")(columnOf(table.columns, "tags").draw({ sku: "ABC-1234", tags: ["red"] }))).toBe(true)
   })
 
   it("holds an override's value to the column's data type before its cell receives it", () => {
     const counted = TablePreview.fromMetadata(previewType, catalogKit).column("quantity", { cell: () => "counted" })
-    expect(columnOf(counted.columns, "quantity").draw(raw)).toEqual({ _tag: "Mismatch", expected: "Integer" })
-    expect(O.isSome(cellOf(columnOf(counted.columns, "quantity").draw({ sku: "ABC-1234", quantity: 12 })))).toBe(true)
+    expect(columnOf(counted.columns, "quantity").draw(raw)).toEqual(Drawn.Mismatch({ expected: "Integer" }))
+    assertDefined(
+      cellOf(columnOf(counted.columns, "quantity").draw({ sku: "ABC-1234", quantity: 12 })).pipe(O.getOrThrow)
+    )
   })
 
   it("says a name the metadata lacks, and makes no column of it", () => {
     const table = TablePreview.of(Metadata.fromObjectType(previewType), catalogKit).columns("sku", "quantty")
     expect(A.map(table.columns, (column) => column.property.name)).toEqual(["sku"])
-    expect(table.problems).toEqual([{ _tag: "NotAProperty", name: "quantty" }])
+    expect(table.problems).toEqual([TableProblem.NotAProperty({ name: "quantty" })])
   })
 
   it("says a column named as one of the address's keys, and still makes it", () => {
-    const Grouped = S.Struct({ key: S.String, group: S.String, total: S.Int })
+    class Grouped extends S.Opaque<Grouped, { readonly brand: unique symbol }>()(
+      S.Struct({ key: S.String, group: S.String, total: S.Int }).pipe(
+        $I.annotate("Grouped", { description: "A row using column names reserved by the address" })
+      )
+    ) {}
     const metadata = Result.getOrThrow(
       Metadata.fromSchema(Grouped, ValueTypes.empty, { primaryKey: "key", titleProperty: "key" })
     )
     const table = TablePreview.of(metadata, catalogKit).columns("key", "group", "total")
     expect(A.map(table.columns, (column) => column.property.name)).toEqual(["key", "group", "total"])
     expect(table.problems).toEqual([
-      { _tag: "NameIsAKey", name: "group" },
-      { _tag: "NameIsAKey", name: "total" }
+      TableProblem.NameIsAKey({ name: "group" }),
+      TableProblem.NameIsAKey({ name: "total" })
     ])
   })
 
   it("says a name given twice, keeping the first, when the checker could not count the names", () => {
-    // The checker refuses a repeat, and a list it cannot count; this cast stands in for names it never saw.
-    const twice = ["sku", "sku"] as unknown as readonly ["sku"]
+    // Append a duplicate as a JavaScript caller could after the tuple was checked.
+    const twice: ["sku"] = ["sku"]
+    expect(Reflect.set(twice, 1, "sku")).toBe(true)
     const table = TablePreview.of(Metadata.fromObjectType(previewType), catalogKit).columns(...twice)
     expect(A.map(table.columns, (column) => column.property.name)).toEqual(["sku"])
-    expect(table.problems).toEqual([{ _tag: "NamedTwice", name: "sku" }])
+    expect(table.problems).toEqual([TableProblem.NamedTwice({ name: "sku" })])
   })
 
   it("says an override of a name the table does not show, and changes nothing", () => {
     const table = TablePreview.of(Metadata.fromObjectType(previewType), catalogKit).columns("sku")
-    // The checker refuses this name (Table.types.ts, F8); the cast stands in for a name it never saw.
-    const column = table.column as (name: string, override: { readonly label: string }) => typeof table
-    const overridden = column("quantity", { label: "Quantity!" })
+    // Change the checked address before passing it to the table at runtime.
+    const column: ["sku"] = ["sku"]
+    expect(Reflect.set(column, 0, "quantity")).toBe(true)
+    const overridden = table.column(...column, { label: "Quantity!" })
     expect(A.map(overridden.columns, (column) => column.label)).toEqual(["SKU"])
-    expect(overridden.problems).toEqual([{ _tag: "NotAColumn", name: "quantity" }])
+    expect(overridden.problems).toEqual([TableProblem.NotAColumn({ name: "quantity" })])
   })
 
   it("reads a raw value by its data type, or None", () => {
     expect(cellValue(quantity, "12 pcs")).toEqual(O.none())
-    expect(cellValue(quantity, 12)).toEqual(O.some({ _tag: "Integer", value: 12 }))
-    expect(cellValue(12)(quantity)).toEqual(O.some({ _tag: "Integer", value: 12 }))
+    class IntegerCellFixture extends S.Opaque<IntegerCellFixture, { readonly brand: unique symbol }>()(
+      S.TaggedStruct("Integer", { value: S.Int }).pipe(
+        $I.annotate("IntegerCellFixture", { description: "The integer case of a read cell" })
+      )
+    ) {}
+    const expected = IntegerCellFixture.make({ value: 12 })
+    expect(cellValue(quantity, 12)).toEqual(O.some(expected))
+    expect(cellValue(12)(quantity)).toEqual(O.some(expected))
   })
 })
 
@@ -298,16 +321,22 @@ describe("a run-time table", () => {
 
 describe("what only the run time refuses", () => {
   it("F1: drops an entry's offers outside its data type's policy row, and lists them as a kit problem", () => {
-    // The checker refuses this entry (Table.types.ts, F1b); the cast stands in for one built where it cannot see.
-    const smuggled = {
+    // Add offers a JavaScript caller can supply even though the typed entry forbids them.
+    const smuggled: Entry<Sku, "String"> = {
       cell: Text,
-      filters: ["Range", "Contains", "Facet"],
-      metrics: ["Sum", "ExactDistinct"],
+      filters: ["Facet"],
+      metrics: ["ExactDistinct"],
       groupings: ["Exact"]
-    } as unknown as Entry<Sku, "String">
+    }
+    expect(Reflect.set(smuggled, "filters", ["Range", "Contains", "Facet"])).toBe(true)
+    expect(Reflect.set(smuggled, "metrics", ["Sum", "ExactDistinct"])).toBe(true)
     const kit = Kit.byValueType(testFloor, [Kit.valueType(SkuType, smuggled)])
     expect(kit.problems).toEqual([
-      { _tag: "OffersOutsidePolicy", identity: SkuType.identity, dataType: "String", offers: ["Contains", "Sum"] }
+      ValueTypeProblem.cases.OffersOutsidePolicy.make({
+        identity: SkuType.identity,
+        dataType: "String",
+        offers: ["Contains", "Sum"]
+      })
     ])
     const metadata = succeeded(
       Metadata.fromSchema(ItemRow, kit.valueTypes, { primaryKey: "id", titleProperty: "name", omit: ["stocking"] })
@@ -317,32 +346,31 @@ describe("what only the run time refuses", () => {
   })
 
   describe("F10: a list or a group of fields held to its own type all the way down", () => {
-    const Listed = S.Struct({
-      id: S.String,
-      tags: S.Array(S.Finite),
-      box: S.Struct({ length: S.Finite, width: S.optionalKey(S.Finite) })
-    })
+    class Listed extends S.Opaque<Listed, { readonly brand: unique symbol }>()(
+      S.Struct({
+        id: S.String,
+        tags: S.Array(S.Finite),
+        box: S.Struct({ length: S.Finite, width: S.optionalKey(S.Finite) })
+      }).pipe($I.annotate("Listed", { description: "A row with a list and a struct" }))
+    ) {}
     const listed = succeeded(Metadata.fromSchema(Listed, ValueTypes.empty, { primaryKey: "id", titleProperty: "id" }))
     const table = Table.fromMetadata(listed.objectType, testFloor)
     const tags = columnOf(table.columns, "tags")
     const box = columnOf(table.columns, "box")
 
     it("draws a list of its elements, and a group of its fields", () => {
-      expect(tags.draw({ tags: [1, 2] })._tag).toBe("Shown")
-      expect(box.draw({ box: { length: 2 } })._tag).toBe("Shown")
+      expect(Drawn.$is("Shown")(tags.draw({ tags: [1, 2] }))).toBe(true)
+      expect(Drawn.$is("Shown")(box.draw({ box: { length: 2 } }))).toBe(true)
     })
 
     it("draws a list holding a wrong element as a Mismatch, never as a count", () => {
-      expect(tags.draw({ tags: [null, 1] })).toEqual({ _tag: "Mismatch", expected: "Array" })
-      expect(tags.draw({ tags: ["x", { a: 1 }] })).toEqual({ _tag: "Mismatch", expected: "Array" })
+      expect(tags.draw({ tags: [null, 1] })).toEqual(Drawn.Mismatch({ expected: "Array" }))
+      expect(tags.draw({ tags: ["x", { a: 1 }] })).toEqual(Drawn.Mismatch({ expected: "Array" }))
     })
 
     it("draws a group holding a wrong field, or missing a required one, as a Mismatch", () => {
-      expect(box.draw({ box: { length: "not a number", width: null } })).toEqual({
-        _tag: "Mismatch",
-        expected: "Struct"
-      })
-      expect(box.draw({ box: { width: 2 } })).toEqual({ _tag: "Mismatch", expected: "Struct" })
+      expect(box.draw({ box: { length: "not a number", width: null } })).toEqual(Drawn.Mismatch({ expected: "Struct" }))
+      expect(box.draw({ box: { width: 2 } })).toEqual(Drawn.Mismatch({ expected: "Struct" }))
     })
   })
 
@@ -358,7 +386,7 @@ describe("what only the run time refuses", () => {
   ])
 
   it("V6: keeps the first entry of an identity and lists the second as DuplicateIdentity", () => {
-    expect(withFake.problems).toEqual([{ _tag: "DuplicateIdentity", identity: skuIdentity }])
+    expect(withFake.problems).toEqual([ValueTypeProblem.cases.DuplicateIdentity.make({ identity: skuIdentity })])
   })
 
   it("V6: refuses a field of the fake on the kit's String Sku as ValueTypeDisagrees", () => {
@@ -369,14 +397,18 @@ describe("what only the run time refuses", () => {
     expect(refusals(result)).toEqual([
       {
         path: ["code"],
-        reason: { _tag: "ValueTypeDisagrees", identity: skuIdentity, declared: "String", found: "Integer" }
+        reason: UntypedReason.cases.ValueTypeDisagrees.make({
+          identity: skuIdentity,
+          declared: "String",
+          found: "Integer"
+        })
       }
     ])
   })
 
   it("T9: lists a value type with no identifier as Unidentified", () => {
     const kit = Kit.byValueType(testFloor, [Kit.valueType(ValueType.of(S.String, { dataType: "String" }))])
-    expect(kit.problems).toEqual([{ _tag: "Unidentified", dataType: "String" }])
+    expect(kit.problems).toEqual([ValueTypeProblem.cases.Unidentified.make({ dataType: "String" })])
   })
 
   // OPEN E6: removal lists are not checked against the column's data type. Harmless: removing an offer a column
@@ -405,7 +437,7 @@ describe("what only the run time refuses", () => {
     })
     const column = columnOf(Table.fromMetadata(pretender, catalogKit).columns, "code")
     expect(column.problems).toEqual([
-      { _tag: "ValueTypeOnOtherDataType", identity, entry: "Integer", property: "String" }
+      ColumnProblem.ValueTypeOnOtherDataType({ identity, entry: "Integer", property: "String" })
     ])
     expect(column.from.cell).toBe("DataType")
   })
@@ -453,7 +485,7 @@ describe("F18: a value inside a list or a group of fields", () => {
   )
 
   it("keeps a nested value type's identity in the metadata: a vendor's unit cost is still a unit cost", () => {
-    const vendors = metadata.properties.vendors.definition.dataType
+    const vendors = metadata.property("vendors").definition.dataType
     const element = vendors.type === "Array" ? O.some(vendors.elementType) : O.none()
     const unitCost = O.flatMap(element, (type) =>
       type.type === "Struct" ? A.findFirst(type.fields, (field) => field.apiName === "unitCost") : O.none()
@@ -464,7 +496,7 @@ describe("F18: a value inside a list or a group of fields", () => {
   it("says a column whose nested values the floor cannot draw as their own, and none for one it can", () => {
     const table = TablePreview.of(metadata, kit).columns("vendors", "tags", "dimensions")
     expect(A.map(table.columns, (column) => [column.property.name, column.problems])).toEqual([
-      ["vendors", [{ _tag: "NestedNotDrawn", path: ["vendors", "[]"] }]],
+      ["vendors", [ColumnProblem.NestedNotDrawn({ path: ["vendors", "[]"] })]],
       ["tags", []],
       ["dimensions", []]
     ])
@@ -545,7 +577,7 @@ describe("a column's own format", () => {
 
   it("says absence as the column says it, whatever the format", () => {
     const table = quantities.column("reorderPoint", { format: unitFrom("uom") })
-    expect(columnOf(table.columns, "reorderPoint").draw(row)).toEqual({ _tag: "Blank" })
+    expect(columnOf(table.columns, "reorderPoint").draw(row)).toEqual(Drawn.Blank())
   })
 
   it("refuses a sibling that is missing or not text, naming both fields", () => {
@@ -553,35 +585,33 @@ describe("a column's own format", () => {
     const notText = quantities.column("reorderPoint", { format: unitFrom("quantityOnHand") })
     expect([missing.problems, notText.problems]).toEqual([
       [
-        {
-          _tag: "FormatRefused",
+        TableProblem.FormatRefused({
           name: "quantityOnHand",
           violation: SiblingMissing.make({
             property: PropertyApiName.make("quantityOnHand"),
             sibling: PropertyApiName.make("unit")
           })
-        }
+        })
       ],
       [
-        {
-          _tag: "FormatRefused",
+        TableProblem.FormatRefused({
           name: "reorderPoint",
           violation: SiblingNotText.make({
             property: PropertyApiName.make("reorderPoint"),
             sibling: PropertyApiName.make("quantityOnHand"),
             siblingType: "Integer"
           })
-        }
+        })
       ]
     ])
   })
 
   it("refuses an override that gives a cell and a format, and a format the data type does not admit", () => {
     const both = quantities.column("quantityOnHand", { cell: onHand, format: unitFrom("uom") })
-    expect(A.map(both.problems, (problem) => problem._tag)).toEqual(["CellAndFormat"])
+    expect(A.map(both.problems, TableProblem.$is("CellAndFormat"))).toEqual([true])
     const words = ValueFormat.cases.Boolean.make({ valueIfTrue: "On", valueIfFalse: "Off" })
     const wrong = quantities.column("quantityOnHand", { format: words })
-    expect(A.map(wrong.problems, (problem) => problem._tag)).toEqual(["FormatRefused"])
+    expect(A.map(wrong.problems, TableProblem.$is("FormatRefused"))).toEqual([true])
   })
 
   it("draws a chosen format over the column's own drawing, and says a value the format cannot print with why", () => {
@@ -594,7 +624,7 @@ describe("a column's own format", () => {
         currencyCode: PropertyOrConstant.cases.Constant.make({ value: "US$" })
       })
     )
-    expect(quantity.drawAs(row, bogus)).toEqual({ _tag: "Refused", reason: "NotACurrencyCode", text: "US$" })
+    expect(quantity.drawAs(row, bogus)).toEqual(Drawn.Refused({ reason: "NotACurrencyCode", text: "US$" }))
     expect(text(quantity.draw(row))).toBe("12 pcs")
   })
 })

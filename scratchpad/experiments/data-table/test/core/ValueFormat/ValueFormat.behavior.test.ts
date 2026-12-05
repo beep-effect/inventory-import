@@ -2,10 +2,13 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
+
+import { englishUnitedStates } from "@beep/locale/Formatters"
 
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
@@ -35,26 +38,36 @@ import { formatMoney } from "../../../primitives/CellFormat.rules.ts"
 const uom = PropertyApiName.make("uom")
 const zone = PropertyApiName.make("zone")
 
-const contextWith = (
-  siblings: Readonly<Record<string, string>>,
-  readerZone = "UTC",
-  now = "2024-01-04T10:00:00.000Z"
-): FormatContext => ({
-  locale: "en-US",
+const contextWith: {
+  (readerZone: string): (siblings: Readonly<Record<string, string>>) => FormatContext
+  (siblings: Readonly<Record<string, string>>, readerZone: string): FormatContext
+} = dual(2, (siblings: Readonly<Record<string, string>>, readerZone: string): FormatContext => ({
+  locale: englishUnitedStates,
   zone: readerZone,
-  now: DateTime.makeUnsafe(now),
+  now: DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"),
   sibling: (name) => O.fromUndefinedOr(siblings[name])
-})
+}))
 
-const context = contextWith({ uom: "BX", zone: "Asia/Tokyo", none: "" })
+const context = contextWith({ uom: "BX", zone: "Asia/Tokyo", none: "" }, "UTC")
 
 const number = (text: string): FormatInputType =>
   FormatInput.cases.Number.make({ value: BigDecimal.fromStringUnsafe(text) })
 const asNumber = (format: NumberFormatType) => ValueFormat.cases.Number.make({ format })
 const constant = (value: string) => PropertyOrConstant.cases.Constant.make({ value })
 const lookup = (name: PropertyApiName) => PropertyOrConstant.cases.PropertyType.make({ propertyApiName: name })
-const printed = (input: FormatInputType, rule: ValueFormat, at: FormatContext = context) =>
-  Result.getOrElse(formatValue(input, rule, at), (refusal) => `refused ${refusal.reason} ${refusal.text}`)
+const printedAt = (at: FormatContext) => {
+  const print: {
+    (rule: ValueFormat): (input: FormatInputType) => string
+    (input: FormatInputType, rule: ValueFormat): string
+  } = dual(2, (input: FormatInputType, rule: ValueFormat) =>
+    Result.match(formatValue(input, rule, at), {
+      onFailure: (refusal) => `refused ${refusal.reason} ${refusal.text}`,
+      onSuccess: (text) => text
+    })
+  )
+  return print
+}
+const printed = printedAt(context)
 
 const day = (text: string): FormatInputType =>
   FormatInput.cases.Day.make({ value: O.getOrThrow(S.decodeOption(Day)(text)) })
@@ -62,8 +75,12 @@ const instant = (text: string): FormatInputType => FormatInput.cases.Instant.mak
 const onDay = (format: DatetimeFormat) => ValueFormat.cases.Date.make({ format })
 const preset = (name: Parameters<typeof DatetimeFormat.cases.LocalizedFormat.make>[0]["preset"]) =>
   DatetimeFormat.cases.LocalizedFormat.make({ preset: name })
-const onInstant = (format: DatetimeFormat, timezone: DatetimeTimezone = DatetimeTimezone.cases.User.make({})) =>
+const onInstant: {
+  (timezone: DatetimeTimezone): (format: DatetimeFormat) => ValueFormat
+  (format: DatetimeFormat, timezone: DatetimeTimezone): ValueFormat
+} = dual(2, (format: DatetimeFormat, timezone: DatetimeTimezone) =>
   ValueFormat.cases.Timestamp.make({ format, displayTimezone: timezone })
+)
 
 describe("printing a number", () => {
   it("writes a unit read from its sibling, and the number alone when the sibling is blank (PF1)", () => {
@@ -122,17 +139,26 @@ describe("printing a number", () => {
   })
 
   it("writes a duration by hand", () => {
-    const duration = (formatStyle: DurationFormatStyle, inputUnit: "Seconds" | "Milliseconds" = "Seconds") =>
+    const duration: {
+      (inputUnit: "Seconds" | "Milliseconds"): (formatStyle: DurationFormatStyle) => ValueFormat
+      (formatStyle: DurationFormatStyle, inputUnit: "Seconds" | "Milliseconds"): ValueFormat
+    } = dual(2, (formatStyle: DurationFormatStyle, inputUnit: "Seconds" | "Milliseconds") =>
       asNumber(NumberFormat.cases.Duration.make({ formatStyle, inputUnit }))
-    expect(printed(number("3661"), duration(DurationFormatStyle.cases.HumanReadable.make({})))).toBe("1h 1m 1s")
+    )
+    expect(printed(number("3661"), duration(DurationFormatStyle.cases.HumanReadable.make({}), "Seconds"))).toBe(
+      "1h 1m 1s"
+    )
     expect(
-      printed(number("3661"), duration(DurationFormatStyle.cases.HumanReadable.make({ showFullUnits: O.some(true) })))
+      printed(
+        number("3661"),
+        duration(DurationFormatStyle.cases.HumanReadable.make({ showFullUnits: O.some(true) }), "Seconds")
+      )
     ).toBe("1 hour 1 minute 1 second")
-    expect(printed(number("3661"), duration(DurationFormatStyle.cases.Timecode.make({})))).toBe("01:01:01")
+    expect(printed(number("3661"), duration(DurationFormatStyle.cases.Timecode.make({}), "Seconds"))).toBe("01:01:01")
     expect(
       printed(number("90061000"), duration(DurationFormatStyle.cases.HumanReadable.make({}), "Milliseconds"))
     ).toBe("1d 1h 1m 1s")
-    expect(printed(number("0"), duration(DurationFormatStyle.cases.HumanReadable.make({})))).toBe("0s")
+    expect(printed(number("0"), duration(DurationFormatStyle.cases.HumanReadable.make({}), "Seconds"))).toBe("0s")
   })
 
   it("labels a whole number, and refuses a fraction or a number with no label", () => {
@@ -177,8 +203,8 @@ describe("printing a number", () => {
 describe("printing a day and an instant", () => {
   it("prints a day from its own parts, the same in every zone", () => {
     const date = onDay(preset("DateFormatDate"))
-    expect(printed(day("2024-01-03"), date, contextWith({}, "Pacific/Kiritimati"))).toBe("Wed, Jan 3, 2024")
-    expect(printed(day("2024-01-03"), date, contextWith({}, "America/Adak"))).toBe("Wed, Jan 3, 2024")
+    expect(printedAt(contextWith({}, "Pacific/Kiritimati"))(day("2024-01-03"), date)).toBe("Wed, Jan 3, 2024")
+    expect(printedAt(contextWith({}, "America/Adak"))(day("2024-01-03"), date)).toBe("Wed, Jan 3, 2024")
     expect(printed(day("2024-01-03"), onDay(preset("DateFormatYearAndMonth")))).toBe("January 2024")
     expect(printed(day("2024-01-03"), onDay(DatetimeFormat.cases.StringFormat.make({ pattern: "dd/MM/yyyy" })))).toBe(
       "03/01/2024"
@@ -194,18 +220,25 @@ describe("printing a day and an instant", () => {
 
   it("prints an instant in the reader's zone or in the zone its sibling names", () => {
     const at = instant("2024-02-01T19:30:00.000Z")
-    expect(printed(at, onInstant(preset("DateFormatDateTimeShort")))).toBe("Feb 1, 2024, 7:30 PM")
+    expect(printed(at, onInstant(preset("DateFormatDateTimeShort"), DatetimeTimezone.cases.User.make({})))).toBe(
+      "Feb 1, 2024, 7:30 PM"
+    )
     const tokyo = DatetimeTimezone.cases.Static.make({ zoneId: lookup(zone) })
     expect(printed(at, onInstant(preset("DateFormatTime"), tokyo))).toBe("4:30:00 AM")
-    expect(printed(at, onInstant(preset("DateFormatIsoInstant")))).toBe("2024-02-01T19:30:00.000Z")
+    expect(printed(at, onInstant(preset("DateFormatIsoInstant"), DatetimeTimezone.cases.User.make({})))).toBe(
+      "2024-02-01T19:30:00.000Z"
+    )
     expect(printed(at, onInstant(DatetimeFormat.cases.StringFormat.make({ pattern: "yyyy-MM-dd HH:mm" }), tokyo))).toBe(
       "2024-02-02 04:30"
     )
     const nowhere = DatetimeTimezone.cases.Static.make({ zoneId: constant("Mars/Olympus") })
     expect(printed(at, onInstant(preset("DateFormatTime"), nowhere))).toBe("refused NotAZone Mars/Olympus")
-    expect(printed(instant("2024-01-04T09:55:00.000Z"), onInstant(preset("DateFormatRelativeToNow")))).toBe(
-      "5 minutes ago"
-    )
+    expect(
+      printed(
+        instant("2024-01-04T09:55:00.000Z"),
+        onInstant(preset("DateFormatRelativeToNow"), DatetimeTimezone.cases.User.make({}))
+      )
+    ).toBe("5 minutes ago")
   })
 })
 

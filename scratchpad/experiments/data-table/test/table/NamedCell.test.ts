@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as HashMap from "effect/HashMap"
@@ -11,13 +12,16 @@ import * as S from "effect/Schema"
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import { $I } from "../../internal/identity.ts"
 import * as Cell from "../../primitives/Cell.component.tsx"
 import { asANumber } from "../../table/FormatChoice.rules.ts"
 import type { CellEntry, CellProps } from "../../table/Kit.ts"
 import { Drawn, Kit } from "../../table/Kit.ts"
 import { Metadata } from "../../table/Metadata.ts"
 import type { CellReadingProps } from "../../table/NamedCell.ts"
-import { NamedCell } from "../../table/NamedCell.ts"
+import { CellProblem, NamedCell } from "../../table/NamedCell.ts"
+import { ColumnProblem } from "../../table/Resolve.ts"
+import { TableProblem } from "../../table/Table.ts"
 import { CellName } from "../../table/TableDefinition.ts"
 import { Cents, CentsType, Money, Sku, catalogKit, testFloor } from "./Table.fixture.ts"
 import { TablePreview } from "./TablePreview.fixture.ts"
@@ -49,15 +53,16 @@ const kit = Kit.withCells(catalogKit, cells)
 
 // A row with a plain text, a stock code, a list of groups holding a value type with its own entry, and a time with
 // who set it.
-const Line = S.Struct({
-  code: S.String,
-  sku: Sku,
-  groups: S.Array(S.Struct({ cost: Cents })),
-  at: S.DateTimeUtc,
-  by: S.String,
-  count: S.Int
-})
-type Line = typeof Line.Type
+class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
+  S.Struct({
+    code: S.String,
+    sku: Sku,
+    groups: S.Array(S.Struct({ cost: Cents })),
+    at: S.DateTimeUtc,
+    by: S.String,
+    count: S.Int
+  }).pipe($I.annotate("Line", { description: "A row used to resolve a named cell and its siblings" }))
+) {}
 
 const metadata = Result.getOrThrow(
   Metadata.fromSchema(Line, kit.valueTypes, { primaryKey: "code", titleProperty: "code" })
@@ -65,14 +70,14 @@ const metadata = Result.getOrThrow(
 
 const named = (name: string): CellEntry => kit.cells.pipe(HashMap.get(CellName.make(name)), O.getOrThrow)
 
-const line: Line = {
+const line = Line.make({
   code: "not a sku",
   sku: Sku.make("ABC-1234"),
   groups: [{ cost: Cents.make(250) }],
   at: DateTime.makeUnsafe("2024-06-19T10:00:00.000Z"),
   by: "Sample import",
   count: 3
-}
+})
 
 describe("Kit.withCells", () => {
   it("registers each cell under its name, classified against the kit's value types, with no problems", () => {
@@ -96,7 +101,7 @@ describe("Kit.withCells", () => {
 
   it("keeps the first cell of a name and says the second", () => {
     const twice = Kit.withCells(kit, { Code: NamedCell.of(S.String, () => "second") })
-    expect(twice.problems).toEqual([{ _tag: "CellNamedTwice", cell: "Code" }])
+    expect(twice.problems).toEqual([CellProblem.cases.CellNamedTwice.make({ cell: CellName.make("Code") })])
     const first = O.getOrThrow(HashMap.get(twice.cells, CellName.make("Code")))
     const table = TablePreview.of(metadata, twice).columns("code").column("code", { named: first })
     expect(markup(O.getOrThrow(A.head(table.columns)).draw(line))).toBe("code not a sku")
@@ -108,10 +113,10 @@ describe("Kit.withCells", () => {
       Either: NamedCell.of(S.Union([S.String, S.Finite]), () => "either"),
       Reads: NamedCell.reading({ odd: S.Unknown, "": S.String, [symbol]: S.String }, S.String, () => "reads")
     })
-    expect(A.map(refused.problems, (problem) => problem._tag)).toEqual(["CellShapeRefused", "CellShapeRefused"])
+    expect(A.map(refused.problems, CellProblem.guards.CellShapeRefused)).toEqual([true, true])
     expect(
       A.flatMap(refused.problems, (problem) =>
-        problem._tag === "CellShapeRefused" ? A.map(problem.fields, (field) => field.path) : []
+        CellProblem.guards.CellShapeRefused(problem) ? A.map(problem.fields, (field) => field.path) : []
       )
     ).toEqual([["Either"], ["Reads", "odd"], ["Reads", ""], ["Reads", "Symbol(unnameable)"]])
     expect(HashMap.size(refused.cells)).toBe(0)
@@ -119,7 +124,7 @@ describe("Kit.withCells", () => {
 
   it("refuses a name that is not a cell's name", () => {
     const lower = Kit.withCells(testFloor, { code: NamedCell.of(S.String, AsCode) })
-    expect(lower.problems).toEqual([{ _tag: "NotACellName", name: "code" }])
+    expect(lower.problems).toEqual([CellProblem.cases.NotACellName.make({ name: "code" })])
     expect(HashMap.size(lower.cells)).toBe(0)
   })
 
@@ -145,7 +150,7 @@ describe("a named cell in a column", () => {
     const drawn = column("code").draw(line)
     expect(drawn).toEqual(Drawn.Mismatch({ expected: "@inventory/scratchpad/Sku" }))
     const screenWords = Drawn.$is("Mismatch")(drawn)
-      ? ReactDOMServer.renderToStaticMarkup(React.createElement(Cell.Mismatch, { expected: drawn.expected }))
+      ? ReactDOMServer.renderToStaticMarkup(React.createElement(Cell.CellMismatch, { expected: drawn.expected }))
       : ""
     expect(screenWords).toContain(">Not a valid sku</span>")
     expect(markup(column("sku").draw(line))).toBe("sku ABC-1234")
@@ -159,10 +164,10 @@ describe("a named cell in a column", () => {
       ["at", "Property"],
       ["count", "DataType"]
     ])
-    expect(O.isNone(column("at").writes)).toBe(true)
+    assertNone(column("at").writes)
     expect(A.flatMap(table.columns, (found) => found.problems)).toEqual([])
     const floorGroups = O.getOrThrow(A.head(TablePreview.of(metadata, kit).columns("groups").columns))
-    expect(A.map(floorGroups.problems, (problem) => problem._tag)).toEqual(["NestedNotDrawn"])
+    expect(A.map(floorGroups.problems, ColumnProblem.$is("NestedNotDrawn"))).toEqual([true])
   })
 
   it("receives the fields it declares from the row, and nothing else of it", () => {
@@ -182,8 +187,8 @@ describe("a named cell in a column", () => {
     )
       .columns("at")
       .column("at", { named: named("AtBy") })
-    expect(O.getOrThrow(A.head(lacking.columns)).draw(without)._tag).toBe("Mismatch")
-    expect(O.getOrThrow(A.head(lacking.columns)).draw(line)._tag).toBe("Shown")
+    expect(Drawn.$is("Mismatch")(O.getOrThrow(A.head(lacking.columns)).draw(without))).toBe(true)
+    expect(Drawn.$is("Shown")(O.getOrThrow(A.head(lacking.columns)).draw(line))).toBe(true)
     const mistyped = TablePreview.of(
       Result.getOrThrow(
         Metadata.fromSchema(S.Struct({ code: S.String, at: S.DateTimeUtc, by: S.Int }), kit.valueTypes, {
@@ -195,7 +200,7 @@ describe("a named cell in a column", () => {
     )
       .columns("at")
       .column("at", { named: named("AtBy") })
-    expect(O.getOrThrow(A.head(mistyped.columns)).draw({ ...without, by: 3 })._tag).toBe("Mismatch")
+    expect(Drawn.$is("Mismatch")(O.getOrThrow(A.head(mistyped.columns)).draw({ ...without, by: 3 }))).toBe(true)
   })
 
   it("never calls its cell for a value with no row: its words stand in, else the column's type draws it", () => {
@@ -224,7 +229,7 @@ describe("a named cell in a column", () => {
     const both = TablePreview.of(metadata, kit)
       .columns("count")
       .column("count", { named: named("Code"), format: asANumber })
-    expect(both.problems).toEqual([{ _tag: "CellAndFormat", name: "count" }])
+    expect(both.problems).toEqual([TableProblem.CellAndFormat({ name: "count" })])
   })
 })
 
@@ -239,6 +244,6 @@ describe("a value type's words", () => {
     })
     const say = O.getOrThrow(entry.words)
     expect([say(250), say(-1), say("250")]).toEqual([O.some("250 cents"), O.none(), O.none()])
-    expect(O.isNone(Kit.valueType(CentsType).words)).toBe(true)
+    assertNone(Kit.valueType(CentsType).words)
   })
 })

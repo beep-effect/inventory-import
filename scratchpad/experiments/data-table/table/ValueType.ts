@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import { dual } from "effect/Function"
@@ -53,14 +54,17 @@ const decodeIdentity = S.decodeOption(ValueTypeApiName)
 // at which a value (2, 1.1, 1.01, ...) is still one of its values. None when it admits a value at the table's bound on a
 // decimal's scale (it bounds none), when it refuses 2 (its guard says nothing of decimals this way), or for any other
 // data type.
-const decimalsOf = (dataType: PropertyTypeKind, schema: S.Schema<unknown>): O.Option<number> => {
+const decimalsOf: {
+  (schema: S.Schema<unknown>): (dataType: PropertyTypeKind) => O.Option<number>
+  (dataType: PropertyTypeKind, schema: S.Schema<unknown>): O.Option<number>
+} = dual(2, (dataType: PropertyTypeKind, schema: S.Schema<unknown>): O.Option<number> => {
   if (dataType !== "Decimal") return O.none()
   const is = S.is(schema)
   const admits = (decimals: number): boolean => is(BigDecimal.make(10n ** BigInt(decimals) + 1n, decimals))
   return admits(maximumDecimalScale) || !admits(0)
     ? O.none()
     : A.findFirst(A.range(0, maximumDecimalScale), (decimals) => !admits(decimals + 1))
-}
+})
 
 /**
  * A named value type: a schema, the data type it rests on, and its identity, read from the schema's `identifier`
@@ -232,7 +236,7 @@ export declare namespace ValueTypeProblem {
       readonly _tag: "OffersOutsidePolicy"
       readonly identity?: ValueTypeApiName.Encoded
       readonly dataType: PropertyTypeKind.Encoded
-      readonly offers: readonly [string, ...Array<string>]
+      readonly offers: readonly [string, ...ReadonlyArray<string>]
     }
   }
   export type Encoded = Unidentified.Encoded | DuplicateIdentity.Encoded | OffersOutsidePolicy.Encoded
@@ -263,7 +267,7 @@ export class ValueTypes {
   static readonly empty: ValueTypes = new ValueTypes(HashMap.empty(), [])
 
   // The first value type of an identity wins, and a later one of that identity, or one with none, is listed as a problem
-  // at run time, as explorations/data-table/decisions/2026-12-04-a-value-types-identity-is-checked-at-run-time.md says.
+  // at run time.
   /** Adds one value type; `taken` says whether it was added or listed as a problem. */
   static readonly add: {
     (

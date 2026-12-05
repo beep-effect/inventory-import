@@ -4,24 +4,33 @@
  * rule 9 oracle (Python over the same stored rows, the days counted as written); and the range kept in the address,
  * never its days.
  */
+
 import { describe, expect, it, layer } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 import * as TestClock from "effect/testing/TestClock"
 
-import { itemsMetadata, itemsSearch, itemsTable, itemsWords } from "../DataTable.data.tsx"
+import type { Internals } from "@alchemy.run/domain/Model"
+
+import { readerTags } from "@beep/locale/LocaleTag"
+
+import { itemsMetadata, itemsSearch, itemsTable, readableItemCodes } from "../DataTable.data.tsx"
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { ItemSample } from "../source/ScratchItems.query.ts"
-import type { Facet } from "../table/Facet.ts"
-import { FacetRequest } from "../table/Facet.ts"
+import { Facet, FacetRequest } from "../table/Facet.ts"
 import { addCondition, setDays, setJoin, setWithin, withinChosen } from "../table/QueryEdit.rules.ts"
+import type { QueryRefused } from "../table/QueryRefused.ts"
 import { daysOf } from "../table/RelativeRange.rules.ts"
 import type { RelativeRange } from "../table/RelativeRange.ts"
 import { readQuery, writeQuery } from "../table/TableAddress.rules.ts"
@@ -31,15 +40,19 @@ import { SummaryRequest } from "../table/Totals.ts"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 const table = Result.getOrThrow(itemsTable)
-const options = { locale: "en", search: itemsSearch, words: itemsWords }
+const options = { locale: readerTags.english, search: itemsSearch, words: readableItemCodes }
 const addressOptions = { prefix: "", columns: table.columns }
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
   Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy })), A.map(itemsDerived.row))
 )
 
-const within = (property: string, range: RelativeRange) =>
+const within: {
+  (range: RelativeRange): (property: string) => TableQuery
+  (property: string, range: RelativeRange): TableQuery
+} = dual(2, (property: string, range: RelativeRange) =>
   setWithin(TableQuery.empty, PropertyApiName.make(property), O.some(range))
+)
 
 // Noon in UTC, so the reader's day is the same day in any zone within eleven hours of it.
 const noonOf = (day: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(`${day}T12:00:00.000Z`))
@@ -63,7 +76,11 @@ describe("the days a relative range covers", () => {
 layer(scratchItemsLayer)("the rows a relative range keeps against the oracle", (it) => {
   it.effect(
     "keeps the first received days in each range, today read from the clock when the query runs",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RpcClientError.RpcClientError | QueryRefused,
+      Internals | Scope.Scope
+    > {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
       yield* TestClock.setTime(noonOf("2025-12-06"))
@@ -85,7 +102,11 @@ layer(scratchItemsLayer)("the rows a relative range keeps against the oracle", (
 
   it.effect(
     "keeps a derived day and an instant within a range too, and counts the summary over the same rows",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RpcClientError.RpcClientError | QueryRefused,
+      Internals | Scope.Scope
+    > {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
       yield* TestClock.setTime(noonOf("2026-03-01"))
@@ -101,13 +122,17 @@ layer(scratchItemsLayer)("the rows a relative range keeps against the oracle", (
 
 layer(scratchItemsLayer)("the facets under a relative range", (it) => {
   const countsOf = (facet: Facet): ReadonlyArray<readonly [unknown, number]> =>
-    facet._tag === "Values"
+    Facet.guards.Values(facet)
       ? [...A.map(facet.values, (found) => [found.value, found.count] as const), ["", facet.blank] as const]
       : []
 
   it.effect.each(["And", "Or"] as const)(
     "count, under %s, what the same chips count over the rows the range keeps, with two chips on two columns",
-    Effect.fnUntraced(function* (join) {
+    Effect.fnUntraced(function* (join): Effect.fn.Return<
+      void,
+      RpcClientError.RpcClientError | QueryRefused,
+      Internals | Scope.Scope
+    > {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
       yield* TestClock.setTime(noonOf("2025-12-06"))
@@ -128,13 +153,19 @@ layer(scratchItemsLayer)("the facets under a relative range", (it) => {
       const expected = yield* TableSource.held(kept, metadata, options).facets(chips, requests)
       expect(A.map(found, countsOf)).toEqual(A.map(expected, countsOf))
       // The range is kept on the outside: under "all" the category facet still leaves its own chip out.
-      expect(A.reduce(A.map(found, countsOf)[0] ?? [], 0, (sum, [, count]) => sum + count)).toBeGreaterThan(0)
+      expect(A.reduce(A.head(found).pipe(O.getOrThrow, countsOf), 0, (sum, [, count]) => sum + count)).toBeGreaterThan(
+        0
+      )
     })
   )
 
   it.effect(
     "leaves a column's own range out of its own bounds, as its own chips are",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RpcClientError.RpcClientError | QueryRefused,
+      Internals | Scope.Scope
+    > {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
       yield* TestClock.setTime(noonOf("2025-12-06"))
@@ -152,7 +183,7 @@ describe("a relative range as the query keeps it", () => {
   it("replaces the days picked on the column, and goes with none", () => {
     const picked = setDays(TableQuery.empty, firstReceived, O.some({ from: "2024-01-01", to: O.none() }))
     const ranged = setWithin(picked, firstReceived, O.some("Last30Days"))
-    expect(O.isNone(ranged.where)).toBe(true)
+    assertNone(ranged.where)
     expect(withinChosen(ranged, firstReceived)).toEqual(O.some("Last30Days"))
     expect(withinChosen(setWithin(ranged, firstReceived, O.none()), firstReceived)).toEqual(O.none())
   })

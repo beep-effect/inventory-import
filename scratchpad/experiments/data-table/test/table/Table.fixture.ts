@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
@@ -33,6 +34,10 @@ export const Sku = S.String.check(S.isPattern(/^[A-Z]{3}-[0-9]{4}$/)).pipe(
  * @category fixtures
  */
 export type Sku = typeof Sku.Type
+export declare namespace Sku {
+  /** The stock code as written. */
+  export type Encoded = string
+}
 
 /**
  * Money as whole cents, owned by its package: a named value type on `Integer`.
@@ -50,6 +55,10 @@ export const Cents = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
  * @category fixtures
  */
 export type Cents = typeof Cents.Type
+export declare namespace Cents {
+  /** The monetary amount stored as whole cents. */
+  export type Encoded = number
+}
 
 const Category = LiteralKit(["RawMaterials", "Components", "FinishedGoods", "Packaging", "Supplies"]).pipe(
   $I.annotate("Category", { description: "What kind of item it is" })
@@ -61,12 +70,21 @@ const Uom = LiteralKit(["EA", "BX", "KG", "M", "L"]).pipe(
 )
 
 class Active extends S.Opaque<Active, { readonly brand: unique symbol }>()(
-  S.Struct({ _tag: S.tag("Active"), since: DaySchema }).pipe($I.annotate("Active", { description: "Stocked" }))
+  S.TaggedStruct("Active", { since: DaySchema }).pipe($I.annotate("Active", { description: "Stocked" }))
 ) {}
 
-class Retired extends S.Opaque<Retired, { readonly brand: unique symbol }>()(
-  S.Struct({ _tag: S.tag("Retired"), reason: S.String }).pipe($I.annotate("Retired", { description: "Not stocked" }))
+/** A row whose stocking ended for the given reason. */
+export class Retired extends S.Opaque<Retired, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Retired", { reason: S.String }).pipe($I.annotate("Retired", { description: "Not stocked" }))
 ) {}
+
+export declare namespace Retired {
+  /** How the retirement reason is stored. */
+  export interface Encoded {
+    readonly _tag: "Retired"
+    readonly reason: string
+  }
+}
 
 /**
  * The row: an Opaque class over a struct, as the catalog writes its rows.
@@ -91,6 +109,23 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
     stocking: S.Union([Active, Retired]).pipe(S.annotateKey({ description: "Whether it is stocked" }))
   }).pipe($I.annotate("ItemRow", { description: "An item as a list shows it" }))
 ) {}
+
+export declare namespace ItemRow {
+  /** The catalog row before decoding its dates, codes and amounts. */
+  export interface Encoded {
+    readonly id: string
+    readonly sku: Sku.Encoded
+    readonly name: string
+    readonly category: "RawMaterials" | "Components" | "FinishedGoods" | "Packaging" | "Supplies"
+    readonly uom: "EA" | "BX" | "KG" | "M" | "L"
+    readonly quantityOnHand: number
+    readonly unitCost: Cents.Encoded
+    readonly updatedAt: string
+    readonly reorderPoint?: number
+    readonly firstReceivedOn?: Day.Encoded
+    readonly stocking: { readonly _tag: "Active"; readonly since: Day.Encoded } | Retired.Encoded
+  }
+}
 
 /**
  * A text cell.

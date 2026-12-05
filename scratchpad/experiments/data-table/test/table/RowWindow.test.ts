@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import {
@@ -19,8 +20,10 @@ import { LinePitch, WindowInput } from "../../table/RowWindow.ts"
 // The long sample's 15,035 rows, each 37 pixels.
 const long = lineTops(A.replicate(37, 15_035))
 const total = 15_035 * 37
-const input = (offset: number, keep: O.Option<number> = O.none()) =>
-  WindowInput.make({ offset, viewport: 630, overscan: 10, keep })
+const input: {
+  (keep: O.Option<number>): (offset: number) => WindowInput
+  (offset: number, keep: O.Option<number>): WindowInput
+} = dual(2, (offset: number, keep: O.Option<number>) => WindowInput.make({ offset, viewport: 630, overscan: 10, keep }))
 
 describe("which lines a long body draws", () => {
   it("draws every line of 500 or fewer, and a window of more", () => {
@@ -37,21 +40,21 @@ describe("which lines a long body draws", () => {
   })
 
   it("at the top: the lines the view meets and ten more, no room above", () => {
-    const window = rowWindow(long, input(0))
+    const window = rowWindow(long, input(0, O.none()))
     // 630 pixels meet lines 0 to 17 (17 starts at 629); ten more is 27.
     expect(window.segments).toEqual([{ first: 0, last: 27, spacer: 0 }])
     expect(window.tail).toBe(total - 28 * 37)
   })
 
   it("in the middle: ten lines each side of the view, the room above and below held", () => {
-    const window = rowWindow(long, input(300_000))
+    const window = rowWindow(long, input(300_000, O.none()))
     // 300,000 is in line 8,108 (from 299,996); 300,630 in line 8,125.
     expect(window.segments).toEqual([{ first: 8_098, last: 8_135, spacer: 8_098 * 37 }])
     expect(window.tail).toBe(total - 8_136 * 37)
   })
 
   it("past the end: held at the last lines, no room below", () => {
-    const window = rowWindow(long, input(total + 5_000))
+    const window = rowWindow(long, input(total + 5_000, O.none()))
     expect(window.segments).toEqual([{ first: 15_024, last: 15_034, spacer: 15_024 * 37 }])
     expect(window.tail).toBe(0)
   })
@@ -71,11 +74,11 @@ describe("which lines a long body draws", () => {
     // Beside the run, it joins it.
     expect(rowWindow(long, input(0, O.some(28))).segments).toEqual([{ first: 0, last: 28, spacer: 0 }])
     // Inside it, nothing changes.
-    expect(rowWindow(long, input(0, O.some(5)))).toEqual(rowWindow(long, input(0)))
+    expect(rowWindow(long, input(0, O.some(5)))).toEqual(rowWindow(long, input(0, O.none())))
   })
 
   it("draws nothing of no lines", () => {
-    expect(rowWindow(lineTops([]), input(0))).toEqual({ segments: [], tail: 0 })
+    expect(rowWindow(lineTops([]), input(0, O.none()))).toEqual({ segments: [], tail: 0 })
   })
 
   it("lists the lines a window draws", () => {
@@ -83,8 +86,8 @@ describe("which lines a long body draws", () => {
   })
 
   it("compares windows by their runs and rooms", () => {
-    expect(sameWindow(rowWindow(long, input(0)), rowWindow(long, input(10)))).toBe(true)
-    expect(sameWindow(rowWindow(long, input(0)), rowWindow(long, input(40)))).toBe(false)
+    expect(sameWindow(rowWindow(long, input(0, O.none())), rowWindow(long, input(10, O.none())))).toBe(true)
+    expect(sameWindow(rowWindow(long, input(0, O.none())), rowWindow(long, input(40, O.none())))).toBe(false)
   })
 })
 

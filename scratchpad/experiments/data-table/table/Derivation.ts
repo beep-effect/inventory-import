@@ -3,12 +3,16 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { isValue } from "../core/Value/Value.behavior.ts"
 import type { Derived } from "./Derived.ts"
 import type { PropertySpec, RowOf } from "./Metadata.ts"
 import { DerivationName, DerivedProperty } from "./TableDefinition.ts"
@@ -23,17 +27,42 @@ export interface Derivation<Source, Spec extends PropertySpec> {
   readonly spec: Spec
   readonly reads: ReadonlyArray<Extract<keyof Source, string>>
   readonly get: (row: Source) => RowOf<{ readonly value: Spec }>["value"]
+  readonly project: (row: unknown) => unknown
 }
 
-/** Constructs a computation held to its declared source, data type and presence. */
-export const Derivation = {
-  of: <Source, const Spec extends PropertySpec>(
+const of: {
+  <Source, const Spec extends PropertySpec>(
     source: S.Codec<Source, unknown>,
     spec: Spec,
     reads: ReadonlyArray<Extract<keyof NoInfer<Source>, string>>,
     get: (row: NoInfer<Source>) => RowOf<{ readonly value: NoInfer<Spec> }>["value"]
-  ): Derivation<Source, Spec> => ({ source, spec, reads, get })
-}
+  ): Derivation<Source, Spec>
+  <Source, const Spec extends PropertySpec>(
+    spec: Spec,
+    reads: ReadonlyArray<Extract<keyof NoInfer<Source>, string>>,
+    get: (row: Source) => RowOf<{ readonly value: NoInfer<Spec> }>["value"]
+  ): (source: S.Codec<Source, unknown>) => Derivation<Source, Spec>
+} = dual(
+  4,
+  <Source, const Spec extends PropertySpec>(
+    source: S.Codec<Source, unknown>,
+    spec: Spec,
+    reads: ReadonlyArray<Extract<keyof NoInfer<Source>, string>>,
+    get: (row: NoInfer<Source>) => RowOf<{ readonly value: NoInfer<Spec> }>["value"]
+  ): Derivation<Source, Spec> => ({
+    source,
+    spec,
+    reads,
+    get,
+    project: (row) => {
+      S.asserts(source, row)
+      return get(row)
+    }
+  })
+)
+
+/** Constructs a computation held to its declared source, data type and presence. */
+export const Derivation = { of }
 
 type Registrations = Readonly<
   Record<
@@ -43,6 +72,7 @@ type Registrations = Readonly<
       readonly reads: ReadonlyArray<string>
       readonly spec: PropertySpec
       readonly get: (row: never) => unknown
+      readonly project: (row: unknown) => unknown
     }
   >
 >
@@ -78,13 +108,24 @@ const pick: {
     const registered = <Name extends keyof Entries>(name: Name): Entries[Name] => entries[name]
     const named = R.toEntries(names)
     const selected = R.map(names, registered)
-    // The pick joins each output key to its registration once. Record iteration erases the per-key relation in
-    // Properties and the contravariant Source, which is the intersection of the selected get inputs.
-    const properties = R.map(selected, (entry) => entry.spec) as Properties
-    const getters = R.map(selected, (entry) => entry.get) as Readonly<Record<string, (row: Source) => unknown>>
-    const reads = A.dedupe(A.flatMap(named, ([, name]) => registered(name).reads)) as unknown as ReadonlyArray<
-      Extract<keyof Source, string>
-    >
+    const propertiesSchema = S.declare<Properties>(
+      (input): input is Properties =>
+        P.isReadonlyObject(input) && A.every(named, ([key, name]) => input[key] === registered(name).spec)
+    )
+    const properties = R.map(selected, (entry) => entry.spec)
+    S.asserts(propertiesSchema, properties)
+    const definitions = R.toEntries(properties)
+    const additionsSchema = S.declare<RowOf<Properties>>(
+      (input): input is RowOf<Properties> =>
+        P.isReadonlyObject(input) &&
+        A.every(definitions, ([key, spec]) => {
+          const value = input[key]
+          return spec.presence === "Required"
+            ? isValue[spec.dataType](value)
+            : O.isOption(value) && (O.isNone(value) || isValue[spec.dataType](value.value))
+        })
+    )
+    const reads = A.dedupe(A.flatMap(named, ([, name]) => registered(name).reads))
     return {
       properties,
       reads,
@@ -94,8 +135,11 @@ const pick: {
           derivation: DerivationName.make(derivation)
         })
       ),
-      row: <Row extends Source>(source: Row): Row & RowOf<Properties> =>
-        ({ ...source, ...R.map(getters, (get) => get(source)) }) as Row & RowOf<Properties>
+      row: <Row extends Source>(source: Row): Row & RowOf<Properties> => {
+        const additions = R.map(selected, (entry) => entry.project(source))
+        S.asserts(additionsSchema, additions)
+        return { ...source, ...additions }
+      }
     }
   }
 )

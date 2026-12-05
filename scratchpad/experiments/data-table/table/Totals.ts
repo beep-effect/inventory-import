@@ -5,6 +5,9 @@
  *
  * @packageDocumentation
  */
+
+import type * as BigDecimal from "effect/BigDecimal"
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -50,7 +53,7 @@ export declare namespace Calculation {
    *
    * @category type-level
    */
-  export type Encoded = typeof Calculation.Encoded
+  export type Encoded = Exclude<AggregationKind.Encoded, "Percentile"> | "Median"
 }
 
 /**
@@ -69,6 +72,9 @@ export const TotalScalar = S.Union([S.Finite, S.BigInt, S.BigDecimal, Day, S.Dat
  * @category models
  */
 export type TotalScalar = typeof TotalScalar.Type
+export declare namespace TotalScalar {
+  export type Encoded = number | bigint | BigDecimal.BigDecimal | Day.Encoded | DateTime.Utc
+}
 
 const counted = RowCount.annotateKey({ description: "How many." })
 
@@ -120,6 +126,21 @@ export const TotalValue = S.TaggedUnion({
  * @category models
  */
 export type TotalValue = typeof TotalValue.Type
+export declare namespace TotalValue {
+  export type MixedUnits = Extract<TotalValue, { readonly _tag: "MixedUnits" }>
+  export type Encoded =
+    | { readonly _tag: "Counted"; readonly count: number; readonly of?: number }
+    | {
+        readonly _tag: "Value"
+        readonly value: TotalScalar.Encoded
+        readonly as: PropertyTypeKind.Encoded
+        readonly unit?: string
+      }
+    | { readonly _tag: "NotSet" }
+    | { readonly _tag: "MixedUnits"; readonly units: ReadonlyArray<string>; readonly withoutUnit: boolean }
+    | { readonly _tag: "OutOfRange"; readonly calculation: Calculation.Encoded; readonly as: PropertyTypeKind.Encoded }
+    | { readonly _tag: "NotNumbers"; readonly calculation: Calculation.Encoded }
+}
 
 /**
  * One calculation a screen asks for: the column, the calculation, and the sibling whose text is the column's unit
@@ -224,7 +245,7 @@ export declare namespace ColumnTotal {
   export interface Encoded {
     readonly property: string
     readonly calculation: Calculation.Encoded
-    readonly result: typeof TotalValue.Encoded
+    readonly result: TotalValue.Encoded
   }
 }
 

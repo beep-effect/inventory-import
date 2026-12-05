@@ -1,11 +1,14 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined, assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { readerTags } from "@beep/locale/LocaleTag"
 
 import { itemsMetadata, itemsSearch, itemsTable } from "../../DataTable.data.tsx"
 import { everyTypeRows, everyTypeTable } from "../../EveryType.data.tsx"
@@ -76,14 +79,33 @@ const name = (text: string) => PropertyApiName.make(text)
 const column = (property: string) =>
   O.getOrThrow(A.findFirst(table.columns, (found) => found.property.name === property))
 
-const none = (property: string, operator: NoValueOperator) =>
+const none: {
+  (operator: NoValueOperator): (property: string) => Condition.None
+  (property: string, operator: NoValueOperator): Condition.None
+} = dual(2, (property: string, operator: NoValueOperator) =>
   Condition.cases.None.make({ property: name(property), operator })
-const one = (property: string, operator: OneValueOperator, value: ScalarValue) =>
+)
+const one: {
+  (operator: OneValueOperator, value: ScalarValue): (property: string) => Condition.One
+  (property: string, operator: OneValueOperator, value: ScalarValue): Condition.One
+} = dual(3, (property: string, operator: OneValueOperator, value: ScalarValue) =>
   Condition.cases.One.make({ property: name(property), operator, value })
-const two = (property: string, operator: TwoValueOperator, from: ScalarValue, to: ScalarValue) =>
+)
+const two: {
+  (operator: TwoValueOperator, from: ScalarValue, to: ScalarValue): (property: string) => Condition.Two
+  (property: string, operator: TwoValueOperator, from: ScalarValue, to: ScalarValue): Condition.Two
+} = dual(4, (property: string, operator: TwoValueOperator, from: ScalarValue, to: ScalarValue) =>
   Condition.cases.Two.make({ property: name(property), operator, from, to })
-const several = (property: string, operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<ScalarValue>) =>
+)
+const several: {
+  (
+    operator: SeveralValueOperator,
+    values: A.NonEmptyReadonlyArray<ScalarValue>
+  ): (property: string) => Condition.Several
+  (property: string, operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<ScalarValue>): Condition.Several
+} = dual(3, (property: string, operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<ScalarValue>) =>
   Condition.cases.Several.make({ property: name(property), operator, values })
+)
 
 // One condition of every operator, each on a column of the items table that offers it.
 const everyOperator: ReadonlyArray<Condition> = [
@@ -129,7 +151,11 @@ describe("a condition and the port's tree", () => {
     A.forEach(everyOperator, (written) => {
       const filter = toFilter(written)
       expect(fromFilter(filter, properties)).toEqual(O.some(written))
-      expect(Result.isSuccess(interpret(query(filter), [], metadata, { locale: "en", search: itemsSearch }))).toBe(true)
+      assertDefined(
+        interpret(query(filter), [], metadata, { locale: readerTags.english, search: itemsSearch }).pipe(
+          Result.getOrThrow
+        )
+      )
     })
   })
 
@@ -167,14 +193,29 @@ describe("a condition and the port's tree", () => {
   // with one end, two values for "contains" or a value for "is set" cannot be decoded, so none reaches `toFilter`.
   it("cannot hold values its operator does not take, an empty 'is any of' first", () => {
     const decode = S.decodeUnknownResult(Condition)
+    const property = PropertyApiName.make
+    const several = Condition.cases.Several.make({
+      property: property("category"),
+      operator: "IsAnyOf",
+      values: ["Supplies"]
+    })
+    const { to: _to, ...rangeWithoutEnd } = Condition.cases.Two.make({
+      property: property("quantityOnHand"),
+      operator: "Between",
+      from: 10,
+      to: 20
+    })
+    const contains = Condition.cases.One.make({ property: property("name"), operator: "Contains", value: "a" })
+    const isSet = Condition.cases.None.make({ property: property("firstReceivedOn"), operator: "IsSet" })
+    const upperBound = Condition.cases.One.make({ property: property("quantityOnHand"), operator: "Lte", value: 10 })
     expect(
       A.map(
         [
-          { _tag: "Several", property: "category", operator: "IsAnyOf", values: [] },
-          { _tag: "Two", property: "quantityOnHand", operator: "Between", from: 10 },
-          { _tag: "One", property: "name", operator: "Contains", value: ["a", "b"] },
-          { _tag: "None", property: "firstReceivedOn", operator: "IsSet", value: "x" },
-          { _tag: "One", property: "quantityOnHand", operator: "Between", value: 10 }
+          { ...several, values: [] },
+          rangeWithoutEnd,
+          { ...contains, value: ["a", "b"] },
+          { ...isSet, value: "x" },
+          { ...upperBound, operator: "Between" }
         ],
         (input) => Result.isFailure(decode(input, { onExcessProperty: "error" }))
       )
@@ -264,7 +305,7 @@ describe("the chips", () => {
 
 describe("the sort", () => {
   const directions = (found: TableQuery) =>
-    A.map(found.orderBy, (ordering) => [ordering.property, O.getOrElse(ordering.direction, () => "Asc")])
+    A.map(found.orderBy, (ordering) => [ordering.property, PropertyOrdering.directionOf(ordering)])
 
   it("sorts from a heading as today's does: the column first, the other keys kept, its own direction again clears it", () => {
     const two = pipe(TableQuery.empty, sortFirst(name("category"), "Asc"), addSortKey(name("unitCost")))
@@ -382,8 +423,15 @@ describe("what a column offers", () => {
 
 describe("the filter popup's draft", () => {
   it("writes each case with exactly its values, and refuses a range whose start is after its end", () => {
-    const written = (operator: ConditionOperator, property: string, typed: ReadonlyArray<string>) =>
+    const written: {
+      (
+        property: string,
+        typed: ReadonlyArray<string>
+      ): (operator: ConditionOperator) => ReturnType<typeof conditionOfDraft>
+      (operator: ConditionOperator, property: string, typed: ReadonlyArray<string>): ReturnType<typeof conditionOfDraft>
+    } = dual(3, (operator: ConditionOperator, property: string, typed: ReadonlyArray<string>) =>
       conditionOfDraft(column(property), operator, typed)
+    )
     expect([
       written("IsSet", "firstReceivedOn", ["stray"]),
       written("Lte", "quantityOnHand", [" 499 "]),
@@ -521,7 +569,7 @@ describe("the slider and the calendar", () => {
     expect(conditionsOf(setDays(range, day, O.some({ from: "2024-01-03", to: O.some("2024-01-03") })))).toEqual([
       toFilter(one("firstReceivedOn", "Is", "2024-01-03"))
     ])
-    expect(O.isNone(setDays(range, day, O.none()).where)).toBe(true)
+    assertNone(setDays(range, day, O.none()).where)
   })
 
   // A column of instants: the calendar's days are written as the filter menu's row writes them (`rowFrom`, then
@@ -532,15 +580,25 @@ describe("the slider and the calendar", () => {
     const instant = O.getOrThrow(A.findFirst(everyType.columns, (found) => found.property.name === "instant"))
     const at = name("instant")
     const kept = (asked: TableQuery) =>
-      Result.map(interpret(asked, everyRows, everyType.metadata, { locale: "en", search: [] }), (found) => found.rows)
-    const throughTheMenu = (operator: ConditionOperator, texts: ReadonlyArray<string>) =>
+      Result.map(
+        interpret(asked, everyRows, everyType.metadata, { locale: readerTags.english, search: [] }),
+        (found) => found.rows
+      )
+    const throughTheMenu: {
+      (texts: ReadonlyArray<string>): (operator: ConditionOperator) => TableQuery
+      (operator: ConditionOperator, texts: ReadonlyArray<string>): TableQuery
+    } = dual(2, (operator: ConditionOperator, texts: ReadonlyArray<string>) =>
       queryOfRows(TableQuery.empty, [rowFrom(instant, "row-0", { property: at, operator, texts })], "And")
-    const sameAsTheMenu = (picked: TableQuery, operator: ConditionOperator, texts: ReadonlyArray<string>) => {
+    )
+    const sameAsTheMenu: {
+      (operator: ConditionOperator, texts: ReadonlyArray<string>): (picked: TableQuery) => void
+      (picked: TableQuery, operator: ConditionOperator, texts: ReadonlyArray<string>): void
+    } = dual(3, (picked: TableQuery, operator: ConditionOperator, texts: ReadonlyArray<string>) => {
       const menu = throughTheMenu(operator, texts)
       expect(conditionsOf(picked)).toEqual(conditionsOf(menu))
       expect(A.isReadonlyArrayNonEmpty(conditionsOf(menu))).toBe(true)
       expect(kept(picked)).toEqual(kept(menu))
-    }
+    })
     // Each row's instant as the reader's own day, worked out by the platform's clock apart from both paths.
     const twoDigits = (value: number) => pipe(`${value}`, Str.padStart(2, "0"))
     const localDay = (row: (typeof everyRows)[number]): O.Option<string> =>
@@ -560,15 +618,19 @@ describe("the slider and the calendar", () => {
     expect(Result.map(kept(range), A.isReadonlyArrayNonEmpty)).toEqual(Result.succeed(true))
     expect(instantDaysChosen(range, at)).toEqual(O.some({ from: "2024-01-15", to: O.some("2024-02-15") }))
     sameAsTheMenu(setInstantDays(range, at, O.some({ from: picked, to: O.some(picked) })), "Is", [picked])
-    expect(O.isNone(setInstantDays(range, at, O.none()).where)).toBe(true)
+    assertNone(setInstantDays(range, at, O.none()).where)
     // A quick choice replaces the days picked.
-    expect(O.isNone(setWithin(range, at, O.some("Last7Days")).where)).toBe(true)
+    assertNone(setWithin(range, at, O.some("Last7Days")).where)
   })
 })
 
 describe("the sort menu", () => {
-  const key = (property: string, direction: "Asc" | "Desc") =>
+  const key: {
+    (direction: "Asc" | "Desc"): (property: string) => PropertyOrdering
+    (property: string, direction: "Asc" | "Desc"): PropertyOrdering
+  } = dual(2, (property: string, direction: "Asc" | "Desc") =>
     PropertyOrdering.make({ property: name(property), direction: O.some(direction) })
+  )
 
   it("changes a key's field or direction in its place, and never sorts one field twice", () => {
     const sorted = setOrderBy(TableQuery.empty, [key("category", "Asc"), key("unitCost", "Desc")])
@@ -613,6 +675,6 @@ describe("the filter menu's conditions", () => {
     const b = Filter.lt("quantityOnHand", 500)
     expect(withConditions(TableQuery.empty, "Or", [a, b]).where).toEqual(O.some(Filter.some([a, b])))
     expect(withConditions(TableQuery.empty, "And", [a]).where).toEqual(O.some(Filter.every([a])))
-    expect(O.isNone(withConditions(TableQuery.make({ where: O.some(a) }), "And", []).where)).toBe(true)
+    assertNone(withConditions(TableQuery.make({ where: O.some(a) }), "And", []).where)
   })
 })

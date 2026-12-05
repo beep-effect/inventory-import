@@ -1,11 +1,10 @@
-import * as S from "effect/Schema"
-
 /**
  * Arbitrary-only size hint for arrays that sit on a recursive schema cycle.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
+
+import * as S from "effect/Schema"
 
 /**
  * Caps derived arbitraries of a recursive child array at two elements without constraining decoding.

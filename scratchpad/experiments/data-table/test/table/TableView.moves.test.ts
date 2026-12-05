@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined, assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -52,8 +53,8 @@ describe("moving a column", () => {
   })
 
   it("has no Move left on the first column and no Move right on the last", () => {
-    expect(O.isNone(moveColumn(items, items, name("name"), "Left"))).toBe(true)
-    expect(O.isNone(moveColumn(items, items, name("createdAt"), "Right"))).toBe(true)
+    assertNone(moveColumn(items, items, name("name"), "Left"))
+    assertNone(moveColumn(items, items, name("createdAt"), "Right"))
   })
 
   it("steps over a hidden column, which keeps its slot", () => {
@@ -64,15 +65,15 @@ describe("moving a column", () => {
 
   it("never moves a column the definition holds, nor a column past it", () => {
     expect(heldByDefinition(everyType, name("name"))).toBe(true)
-    expect(O.isNone(moveColumn(everyType, everyType, name("name"), "Right"))).toBe(true)
+    assertNone(moveColumn(everyType, everyType, name("name"), "Right"))
     const pinned = sure(pinColumn(everyType, everyType, name("flag"), room))
-    expect(O.isNone(moveColumn(pinned, everyType, name("flag"), "Left"))).toBe(true)
+    assertNone(moveColumn(pinned, everyType, name("flag"), "Left"))
   })
 
   it("never moves a column across a held boundary", () => {
     const pinned = sure(pinColumn(items, items, name("unitCost"), room))
-    expect(O.isNone(moveColumn(pinned, items, name("unitCost"), "Right"))).toBe(true)
-    expect(O.isNone(moveColumn(pinned, items, name("name"), "Left"))).toBe(true)
+    assertNone(moveColumn(pinned, items, name("unitCost"), "Right"))
+    assertNone(moveColumn(pinned, items, name("name"), "Left"))
   })
 })
 
@@ -93,12 +94,12 @@ describe("reordering from the View list", () => {
   })
 
   it("refuses a list that is not a permutation, or that carries a column across a held boundary", () => {
-    expect(O.isNone(reorderColumns(items, items, [name("sku"), name("sku")]))).toBe(true)
+    assertNone(reorderColumns(items, items, [name("sku"), name("sku")]))
     const pinned = sure(pinColumn(items, items, name("unitCost"), room))
     const across = A.map(order(pinned), (column) =>
       column === "unitCost" ? name("sku") : column === "sku" ? name("unitCost") : column
     )
-    expect(O.isNone(reorderColumns(pinned, items, across))).toBe(true)
+    assertNone(reorderColumns(pinned, items, across))
   })
 })
 
@@ -115,19 +116,19 @@ describe("pinning a column", () => {
   it("puts a column pinned beside the definition's after it, and never pins, unpins or moves the definition's", () => {
     const pinned = sure(pinColumn(everyType, everyType, name("decimal"), room))
     expect(A.take(order(pinned), 2)).toEqual(["name", "decimal"])
-    expect(O.isNone(unpinColumn(everyType, everyType, name("name")))).toBe(true)
-    expect(O.isNone(pinColumn(everyType, everyType, name("name"), room))).toBe(true)
+    assertNone(unpinColumn(everyType, everyType, name("name")))
+    assertNone(pinColumn(everyType, everyType, name("name"), room))
   })
 
   it("does not pin a hidden column, a pinned one, or one that would leave no value room to be seen", () => {
-    expect(O.isNone(pinColumn(opened, opened, name("reorderPoint"), room))).toBe(true)
+    assertNone(pinColumn(opened, opened, name("reorderPoint"), room))
     const pinned = sure(pinColumn(items, items, name("unitCost"), room))
-    expect(O.isNone(pinColumn(pinned, items, name("unitCost"), room))).toBe(true)
+    assertNone(pinColumn(pinned, items, name("unitCost"), room))
     // In 500 px, Vendors (232) held leaves room for the widest left, Name (200); Name held too leaves none for
     // Dimensions (176): 432 + 176 > 500.
     const one = sure(pinColumn(items, items, name("vendors"), 500))
     expect(leavesRoom(one, 500)).toBe(true)
-    expect(O.isNone(pinColumn(one, items, name("name"), 500))).toBe(true)
+    assertNone(pinColumn(one, items, name("name"), 500))
   })
 
   it("keeps a view grouped by where its columns are held", () => {
@@ -208,9 +209,9 @@ describe("a step in the View list", () => {
       O.flatMap(pinColumn(items, name("uom"), room)),
       sure
     )
-    expect(order(steps).slice(0, 3)).toEqual(["unitCost", "uom", "name"])
+    expect(A.take(order(steps), 3)).toEqual(["unitCost", "uom", "name"])
     const down = O.getOrThrow(stepInList(listed(steps), "sku", 1))
-    expect(down.slice(0, 5)).toEqual(["unitCost", "uom", "name", "category", "sku"])
+    expect(A.take(down, 5)).toEqual(["unitCost", "uom", "name", "category", "sku"])
     expect(
       order(
         sure(
@@ -222,7 +223,7 @@ describe("a step in the View list", () => {
         )
       )
     ).toEqual(down)
-    expect(O.getOrThrow(stepInList(listed(steps), "uom", -1)).slice(0, 2)).toEqual(["uom", "unitCost"])
+    expect(stepInList(listed(steps), "uom", -1).pipe(O.getOrThrow, A.take(2))).toEqual(["uom", "unitCost"])
   })
 
   it("refuses a step out of the column's run and at the list's ends", () => {
@@ -251,15 +252,13 @@ describe("a step in the View list", () => {
     A.forEach(run, (column) =>
       A.forEach([-1, 1] as const, (by) =>
         O.map(stepInList(run, column.id, by), (next) =>
-          expect(
-            O.isSome(
-              reorderColumns(
-                everyType,
-                everyType,
-                A.map(next, (id) => name(id))
-              )
-            )
-          ).toBe(true)
+          assertDefined(
+            reorderColumns(
+              everyType,
+              everyType,
+              A.map(next, (id) => name(id))
+            ).pipe(O.getOrThrow)
+          )
         )
       )
     )
@@ -280,7 +279,7 @@ describe("held columns in a narrower frame", () => {
     // go, 300 are left.
     const drawn = heldInRoom(both, items, 1100)
     expect(drawn.released).toEqual(["name"])
-    expect(pins(drawn.view).slice(0, 2)).toEqual(["uom.Start", "name.None"])
+    expect(A.take(pins(drawn.view), 2)).toEqual(["uom.Start", "name.None"])
     expect(leavesRoom(drawn.view, 1100)).toBe(true)
     // At 1024 by 768 the room is about 950: both go; the view's order is unchanged.
     const narrower = heldInRoom(both, items, 950)
@@ -288,12 +287,11 @@ describe("held columns in a narrower frame", () => {
     expect(order(narrower.view)).toEqual(order(both))
   })
 
-  // decisions/2026-12-04-a-column-the-definition-pins-scrolls-too-where-a-screen-cannot-hold-it.md
   it("lets a column the definition holds go too where it would cover the rest, and holds it again on a wider frame", () => {
     // Every type's String, held by the definition, sized to 800 where the room was 1366, then drawn in 600: held, it
     // covered every other column (the review's finding).
     const wideString = resizeColumn(everyType, name("name"), 800, room)
-    expect(O.getOrUndefined(wideString.columns[0]!.width)).toBe(800)
+    expect(A.get(wideString.columns, 0).pipe(O.getOrThrow).width).toEqual(O.some(800))
     expect(leavesRoom(wideString, 600)).toBe(false)
     const drawn = heldInRoom(wideString, everyType, 600)
     expect(drawn.released).toEqual(["name"])
@@ -302,9 +300,9 @@ describe("held columns in a narrower frame", () => {
     expect(leavesRoom(drawn.view, 600)).toBe(true)
     // The view is unchanged, so the heading still offers no Pin, Unpin or Move on it.
     expect(heldByDefinition(everyType, name("name"))).toBe(true)
-    expect(O.isNone(pinColumn(wideString, everyType, name("name"), 600))).toBe(true)
-    expect(O.isNone(unpinColumn(wideString, everyType, name("name")))).toBe(true)
-    expect(O.isNone(moveColumn(wideString, everyType, name("name"), "Right"))).toBe(true)
+    assertNone(pinColumn(wideString, everyType, name("name"), 600))
+    assertNone(unpinColumn(wideString, everyType, name("name")))
+    assertNone(moveColumn(wideString, everyType, name("name"), "Right"))
     expect(runOf(wideString, everyType, name("name"))).toBe("Held")
     // On the frame it was sized in, it holds again.
     expect(heldInRoom(wideString, everyType, room)).toEqual({ view: wideString, released: [] })
@@ -328,7 +326,6 @@ describe("held columns in a narrower frame", () => {
   })
 })
 
-// decisions/2026-12-04-view-offers-reset-columns-after-a-change.md
 describe("Reset columns", () => {
   it("is not offered at rest, nor after a hide, a format or a grouping alone", () => {
     expect(laidOutApart(items, items)).toBe(false)

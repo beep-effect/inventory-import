@@ -4,13 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { EveryTypeRow } from "./EveryType.data.tsx"
-import { everyTypeRows, everyTypeSearch, everyTypeTable, everyTypeWords } from "./EveryType.data.tsx"
+import { everyTypeRows, everyTypeSearch, everyTypeTable, readableEveryTypeCodes } from "./EveryType.data.tsx"
 import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
 import type { Facet } from "./table/Facet.ts"
 import type { TableRows } from "./table/Interpret.rules.ts"
@@ -66,7 +67,11 @@ const heldSource = Atom.make((get) =>
     onFailure: () => Result.failVoid,
     onSuccess: ([rows, { metadata }]) =>
       Result.succeed(
-        TableSource.held(rows, metadata, { locale: get(readerLocale), search: everyTypeSearch, words: everyTypeWords })
+        TableSource.held(rows, metadata, {
+          locale: get(readerLocale),
+          search: everyTypeSearch,
+          words: readableEveryTypeCodes
+        })
       )
   })
 )

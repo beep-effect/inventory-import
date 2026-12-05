@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -54,7 +55,7 @@ describe("a table's view as a schema", () => {
         closed: []
       })
     )
-    expect(Result.isFailure(decode({ columns: [{ property: "sku", format: "" }] }))).toBe(true)
+    assertDefined(decode({ columns: [{ property: "sku", format: "" }] }).pipe(Result.flip, Result.getOrThrow))
   })
 
   it("keeps a column's chosen calculation and the coverage switch, nothing chosen and off when not said", () => {
@@ -80,7 +81,7 @@ describe("a table's view as a schema", () => {
         closed: []
       })
     )
-    expect(Result.isFailure(decode({ columns: [{ property: "sku", total: "Percentile" }] }))).toBe(true)
+    assertDefined(decode({ columns: [{ property: "sku", total: "Percentile" }] }).pipe(Result.flip, Result.getOrThrow))
   })
 
   it("keeps the type icons' switch, off when not said", () => {
@@ -95,7 +96,7 @@ describe("a table's view as a schema", () => {
         closed: []
       })
     )
-    expect(Result.isFailure(decode({ columns: [{ property: "sku" }], typeIcons: "on" }))).toBe(true)
+    assertDefined(decode({ columns: [{ property: "sku" }], typeIcons: "on" }).pipe(Result.flip, Result.getOrThrow))
   })
 
   it("keeps the columns the rows are grouped by and the closed groups, none when not said", () => {

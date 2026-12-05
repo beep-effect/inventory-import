@@ -5,7 +5,10 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import { PlusCircle, XCircle } from "lucide-react"
@@ -29,6 +32,8 @@ import {
   FacetedValue
 } from "@inventory/ui/components/faceted"
 import { Separator } from "@inventory/ui/components/separator"
+
+import { formatFacetCount } from "./CellFormat.rules.ts"
 
 /**
  * One entry of the list: the words shown, the key it is ticked by, and how many rows it would show (none while the
@@ -64,6 +69,14 @@ export interface DataTableFacetedFilterProps {
   }
 }
 
+const englishLabels = (title: string): NonNullable<DataTableFacetedFilterProps["labels"]> => ({
+  dialog: `${title} filter`,
+  empty: "No results found.",
+  clear: "Clear filters",
+  selected: (count) => `${count} selected`,
+  count: formatFacetCount
+})
+
 /**
  * A column's quick filter.
  *
@@ -71,10 +84,10 @@ export interface DataTableFacetedFilterProps {
  */
 export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
   const dir = useDirection()
-  const labels = props.labels
+  const { labels = englishLabels(props.title) } = props
   const hasSelection = A.isReadonlyArrayNonEmpty(props.selected)
   const onValueChange = (value: string | string[] | undefined) =>
-    props.onChange(A.isArray(value) ? value : value !== undefined && Str.isNonEmpty(value) ? [value] : [])
+    props.onChange(A.isArray(value) ? value : P.isString(value) && Str.isNonEmpty(value) ? [value] : [])
   const onReset = (event: React.MouseEvent) => {
     event.stopPropagation()
     props.onChange([])
@@ -108,7 +121,7 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
                   <FacetedBadgeList className="min-w-0 flex-nowrap">
                     {selected.length > 2 ? (
                       <FacetedBadge>
-                        <bdi>{labels?.selected(selected.length) ?? `${selected.length} selected`}</bdi>
+                        <bdi>{labels.selected(selected.length)}</bdi>
                       </FacetedBadge>
                     ) : (
                       A.map(selected, (item) => (
@@ -124,14 +137,10 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
           )}
         </Button>
       </FacetedTrigger>
-      <FacetedContent
-        aria-label={labels?.dialog ?? `${props.title} filter`}
-        dir={dir}
-        className="w-auto max-w-80 min-w-50"
-      >
+      <FacetedContent aria-label={labels.dialog} dir={dir} className="w-auto max-w-80 min-w-50">
         <FacetedInput placeholder={props.title} />
         <FacetedList className="max-h-full">
-          <FacetedEmpty>{labels?.empty ?? "No results found."}</FacetedEmpty>
+          <FacetedEmpty>{labels.empty}</FacetedEmpty>
           <FacetedGroup className="max-h-75 scroll-py-1 overflow-x-hidden overflow-y-auto">
             {A.map(props.options, (option) => (
               <FacetedItem key={option.value} value={option.value}>
@@ -139,14 +148,12 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
                   {option.label}
                 </bdi>
                 <FacetedItemIndicator>
-                  {option.count === undefined
-                    ? undefined
-                    : (labels?.count(option.count) ?? option.count.toLocaleString())}
+                  {O.match(O.fromNullishOr(option.count), { onNone: () => null, onSome: labels.count })}
                 </FacetedItemIndicator>
               </FacetedItem>
             ))}
           </FacetedGroup>
-          <FacetedClear>{labels?.clear ?? "Clear filters"}</FacetedClear>
+          <FacetedClear>{labels.clear}</FacetedClear>
         </FacetedList>
       </FacetedContent>
     </Faceted>

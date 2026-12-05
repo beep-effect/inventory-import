@@ -1,3 +1,9 @@
+/**
+ * The data type of a table property or a member of a structured value.
+ *
+ * @packageDocumentation
+ */
+
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
@@ -262,8 +268,7 @@ export class DecimalType extends S.Opaque<DecimalType, { readonly brand: unique 
           ),
         {
           title: "Scale within precision",
-          description: "When both are stated, the scale does not exceed the precision.",
-          message: "Expected the decimal scale to be at most its precision"
+          description: "When both are stated, the scale does not exceed the precision."
         }
       )
     ),

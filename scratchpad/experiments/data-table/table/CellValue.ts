@@ -4,9 +4,10 @@
  *
  * @packageDocumentation
  */
+
+import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import type * as P from "effect/Predicate"
 
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import type { PropertyDefinition } from "../core/Property/Property.model.ts"
@@ -22,27 +23,33 @@ export type CellValue = {
   readonly [T in PropertyTypeKind]: { readonly _tag: T; readonly value: DecodedValue[T] }
 }[PropertyTypeKind]
 
+const CellCase = Data.taggedEnum<CellValue>()
+
 const tagged =
-  <T extends PropertyTypeKind>(tag: T) =>
-  (value: unknown): O.Option<{ readonly _tag: T; readonly value: DecodedValue[T] }> => {
-    const guard: P.Refinement<unknown, DecodedValue[T]> = isValue[tag]
-    return guard(value) ? O.some({ _tag: tag, value }) : O.none()
-  }
+  <T extends PropertyTypeKind>({
+    tag,
+    construct
+  }: {
+    readonly tag: T
+    readonly construct: (fields: { readonly value: DecodedValue[T] }) => CellValue
+  }) =>
+  (value: unknown): O.Option<CellValue> =>
+    isValue[tag](value) ? O.some(construct({ value })) : O.none()
 
 const toCellValue: { readonly [T in PropertyTypeKind]: (value: unknown) => O.Option<CellValue> } = {
-  Boolean: tagged("Boolean"),
-  Byte: tagged("Byte"),
-  Short: tagged("Short"),
-  Integer: tagged("Integer"),
-  Long: tagged("Long"),
-  Float: tagged("Float"),
-  Double: tagged("Double"),
-  Decimal: tagged("Decimal"),
-  String: tagged("String"),
-  Date: tagged("Date"),
-  Timestamp: tagged("Timestamp"),
-  Array: tagged("Array"),
-  Struct: tagged("Struct")
+  Boolean: tagged({ tag: "Boolean", construct: CellCase.Boolean }),
+  Byte: tagged({ tag: "Byte", construct: CellCase.Byte }),
+  Short: tagged({ tag: "Short", construct: CellCase.Short }),
+  Integer: tagged({ tag: "Integer", construct: CellCase.Integer }),
+  Long: tagged({ tag: "Long", construct: CellCase.Long }),
+  Float: tagged({ tag: "Float", construct: CellCase.Float }),
+  Double: tagged({ tag: "Double", construct: CellCase.Double }),
+  Decimal: tagged({ tag: "Decimal", construct: CellCase.Decimal }),
+  String: tagged({ tag: "String", construct: CellCase.String }),
+  Date: tagged({ tag: "Date", construct: CellCase.Date }),
+  Timestamp: tagged({ tag: "Timestamp", construct: CellCase.Timestamp }),
+  Array: tagged({ tag: "Array", construct: CellCase.Array }),
+  Struct: tagged({ tag: "Struct", construct: CellCase.Struct })
 }
 
 /**

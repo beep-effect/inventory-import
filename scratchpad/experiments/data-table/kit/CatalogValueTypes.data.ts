@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -25,8 +26,7 @@ import { ValueType, ValueTypes } from "../table/ValueType.ts"
  */
 export const unitCostType = ValueType.of(UnitCost, { dataType: "Decimal" })
 
-// This bridge rests on the Day brand in `core/Value/Value.model.ts`, local to the experiment until graduation
-// (explorations/data-table/decisions/2026-12-04-the-day-brand-stays-local-until-graduation.md): the catalog's
+// This bridge reads the catalog’s
 // IsoDate decodes to midnight UTC on the written day (a `DateTime.Utc`), and the table's Date is the branded Day. So
 // the catalog's day is read as a Day here, under IsoDate's own identifier read from its decoded side: a field of
 // IsoDate derives as Date, and the table reads each value it holds through this codec. It goes when the brand is in

@@ -20,6 +20,6 @@ Build: `node_modules/.bin/vite build --config experiments/documentation-site/vit
 
 ## What was found
 
-It builds and prerenders four pages. `scratch:check` leaves one error: `missingPipeableSignature` on the exported
-component; exporting it inside a record (`ComponentExport.probe.ts`) passes. Report:
+It builds and prerenders four pages. The site exports its effect/ui component through a record, as demonstrated in
+`ComponentExport.probe.ts`. Report:
 `explorations/documentation/research/09-a-trial-page-on-effect-ui.md`.

@@ -1,11 +1,16 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 
+import type { Internals } from "@alchemy.run/domain/Model"
 import * as ReactDOMServer from "react-dom/server"
 
 import { itemsTable } from "../../DataTable.data.tsx"
@@ -19,34 +24,47 @@ import { itemsTableKeep } from "../../source/ItemTableSettings.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../../source/ScratchItems.layer.ts"
 import { fileSamples } from "../../source/ScratchItems.query.ts"
 import { checkDefinition } from "../../table/Definition.rules.ts"
-import type { Drawn, Kit } from "../../table/Kit.ts"
+import type { Kit } from "../../table/Kit.ts"
+import { Drawn } from "../../table/Kit.ts"
 import { Metadata } from "../../table/Metadata.ts"
 import type { DefinedTable } from "../../table/Table.ts"
 import { Table } from "../../table/Table.ts"
 import { TableKeep } from "../../table/TableAddress.ts"
-import { ColumnAnnotation, definitionFromAnnotations, tableAnnotationFor } from "../../table/TableAnnotations.ts"
+import {
+  AnnotationProblem,
+  ColumnAnnotation,
+  definitionFromAnnotations,
+  tableAnnotationFor
+} from "../../table/TableAnnotations.ts"
 import type { TableDefinition } from "../../table/TableDefinition.ts"
 import { ColumnOpening, TableOpening } from "../../table/TableDefinition.ts"
 import { layoutOf } from "../../table/TableOpening.rules.ts"
 
 const keep = TableKeep.cases.Local.make({})
+const unannotatedRow = () => S.Struct(NamedRow.fields)
+
 const opening = TableOpening.make({})
 const column = ColumnAnnotation.make({ opening: ColumnOpening.make({ width: O.some(123) }) })
-const named = S.Struct({
-  id: S.String,
-  name: S.String.annotateKey({
-    title: "Title as Written",
-    dataTableColumn: column
-  })
-})
+class NamedRow extends S.Opaque<NamedRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String,
+    name: S.String.annotateKey({
+      title: "Title as Written",
+      dataTableColumn: column
+    })
+  }).pipe($I.annotate("NamedRow", { description: "A row with title and column annotations" }))
+) {}
 
 const refusal = (row: Parameters<typeof definitionFromAnnotations>[0]) =>
   definitionFromAnnotations(row, keep).pipe(Result.flip, Result.getOrThrow)
 
-const materialize = <Row>(definition: TableDefinition, metadata: Metadata<Row>, kit: Kit) => {
+const materialize: {
+  <Row>(metadata: Metadata<Row>, kit: Kit): (definition: TableDefinition) => DefinedTable<Row>
+  <Row>(definition: TableDefinition, metadata: Metadata<Row>, kit: Kit): DefinedTable<Row>
+} = dual(3, <Row>(definition: TableDefinition, metadata: Metadata<Row>, kit: Kit) => {
   const checked = Result.getOrThrow(checkDefinition(definition, metadata, kit))
   return Result.getOrThrow(Table.fromDefinition(metadata, kit, checked))
-}
+})
 
 const shape = ({ keep, opening, columns }: TableDefinition) => ({
   keep,
@@ -67,18 +85,28 @@ const resolved = <Row>(table: DefinedTable<Row>) =>
     problems: column.problems
   }))
 
-const drawn = <Row>(table: DefinedTable<Row>, row: Row) =>
+const drawn: {
+  <Row>(row: Row): (table: DefinedTable<Row>) => ReadonlyArray<string>
+  <Row>(table: DefinedTable<Row>, row: Row): ReadonlyArray<string>
+} = dual(2, <Row>(table: DefinedTable<Row>, row: Row) =>
   A.map(table.columns, (column) => {
     const draw: Drawn = column.draw(row)
-    return draw._tag === "Shown" ? ReactDOMServer.renderToStaticMarkup(draw.element) : draw._tag
+    return Drawn.$match(draw, {
+      Shown: ({ element }) => ReactDOMServer.renderToStaticMarkup(element),
+      Blank: () => "Blank",
+      Missing: () => "Missing",
+      Mismatch: () => "Mismatch",
+      Refused: () => "Refused"
+    })
   })
+)
 
 describe("a row's default table annotations", () => {
   it("uses the order and a decoded Option width from key annotations", () => {
-    const row = named.pipe(
+    const row = unannotatedRow().pipe(
       $I.annotate("Names", {
         description: "A named row",
-        dataTable: tableAnnotationFor(named)({ columns: ["name", "id"], opening })
+        dataTable: tableAnnotationFor(NamedRow)({ columns: ["name", "id"], opening })
       })
     )
     const definition = row.pipe(definitionFromAnnotations(keep), Result.getOrThrow)
@@ -89,25 +117,25 @@ describe("a row's default table annotations", () => {
   })
 
   it("says a default is absent without reading the field annotations", () => {
-    expect(refusal(named)).toEqual([{ _tag: "TableAnnotationMissing" }])
+    expect(refusal(NamedRow)).toEqual([AnnotationProblem.cases.TableAnnotationMissing.make({})])
   })
 
   it("distinguishes a table annotation hidden by a later check", () => {
-    const row = named.pipe(
+    const row = unannotatedRow().pipe(
       $I.annotate("HiddenNames", {
         description: "Names with a later row check",
-        dataTable: tableAnnotationFor(named)({ columns: ["name"], opening })
+        dataTable: tableAnnotationFor(NamedRow)({ columns: ["name"], opening })
       }),
-      S.check(S.makeFilter((row: typeof named.Type) => row.id.length > 0, { message: "A row needs an id" }))
+      S.check(S.makeFilter((row: { readonly id: string }) => Str.isNonEmpty(row.id)))
     )
-    expect(refusal(row)).toEqual([{ _tag: "TableAnnotationHidden" }])
+    expect(refusal(row)).toEqual([AnnotationProblem.cases.TableAnnotationHidden.make({})])
   })
 
   it("names the listed field the row lacks and the annotated field the table excludes", () => {
-    const row = named.annotate({ dataTable: { columns: ["unknown", "id"], opening } })
+    const row = unannotatedRow().annotate({ dataTable: { columns: ["unknown", "id"], opening } })
     expect(refusal(row)).toEqual([
-      { _tag: "ListedFieldMissing", field: "unknown" },
-      { _tag: "AnnotatedNotListed", field: "name" }
+      AnnotationProblem.cases.ListedFieldMissing.make({ field: PropertyApiName.make("unknown") }),
+      AnnotationProblem.cases.AnnotatedNotListed.make({ field: PropertyApiName.make("name") })
     ])
   })
 
@@ -116,25 +144,32 @@ describe("a row's default table annotations", () => {
       // @ts-expect-error The annotation is decoded ColumnAnnotation data, including an Option width.
       dataTableColumn: { opening: { width: 123 } }
     })
-    const row = S.Struct({ name: invalid }).annotate({ dataTable: { columns: ["name"], opening } })
-    expect(refusal(row)).toEqual([{ _tag: "AnnotationNotRead", field: "name" }])
+    class MalformedRow extends S.Opaque<MalformedRow, { readonly brand: unique symbol }>()(
+      S.Struct({ name: invalid })
+        .annotate({ dataTable: { columns: ["name"], opening } })
+        .pipe($I.annotate("MalformedRow", { description: "A row with a malformed table column annotation" }))
+    ) {}
+    expect(refusal(MalformedRow)).toEqual([
+      AnnotationProblem.cases.AnnotationNotRead.make({ field: PropertyApiName.make("name") })
+    ])
   })
 
   it("refuses a malformed table annotation and an invalid assembled opening separately", () => {
-    const malformed = named.annotate({
+    const malformed = unannotatedRow().annotate({
       // @ts-expect-error The default table requires at least one named field.
       dataTable: { columns: [], opening }
     })
-    const invalidOpening = named.annotate({
+    const invalidOpening = unannotatedRow().annotate({
       dataTable: {
         columns: ["name"],
         opening: TableOpening.make({ alwaysShown: [PropertyApiName.make("id")] })
       }
     })
-    expect(refusal(malformed)).toEqual([{ _tag: "TableAnnotationNotRead" }])
-    expect(refusal(invalidOpening)).toMatchObject([
-      { _tag: "DefinitionNotRead", issue: expect.stringContaining("does not show") }
-    ])
+    expect(refusal(malformed)).toEqual([AnnotationProblem.cases.TableAnnotationNotRead.make({})])
+    const problems = refusal(invalidOpening)
+    expect(problems).toHaveLength(1)
+    const problem = A.headNonEmpty(problems)
+    expect(AnnotationProblem.guards.DefinitionNotRead(problem) && problem.issue).toContain("does not show")
   })
 
   it("keeps field annotations off value nodes and row annotations off keys at compile time", () => {
@@ -149,7 +184,7 @@ describe("a row's default table annotations", () => {
       // @ts-expect-error A row's default table belongs on its struct, rather than its keys.
       dataTable: { columns: ["name"], opening }
     })
-    const wrongName = tableAnnotationFor(named)({
+    const wrongName = tableAnnotationFor(NamedRow)({
       // @ts-expect-error Authoring against the struct rejects column names absent from the row.
       columns: ["misspelled"],
       opening
@@ -179,7 +214,7 @@ describe("a row's default table annotations", () => {
 layer(scratchItemsLayer)("the annotated Items view", (it) => {
   it.effect(
     "draws both sample files with the builder's headings, format rules and offers",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const definition = Result.getOrThrow(definitionFromAnnotations(AnnotatedItemRow, itemsTableKeep))
       const metadata = Result.getOrThrow(
         Metadata.fromSchema(AnnotatedItemRow, experimentKit.valueTypes, {

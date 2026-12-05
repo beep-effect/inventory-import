@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -47,10 +48,18 @@ const page = { prefix: "", columns }
 const beside = { prefix: "audit", columns }
 const name = PropertyApiName.make
 
-const one = (property: string, operator: OneValueOperator, value: string | number | boolean) =>
+const one: {
+  (operator: OneValueOperator, value: string | number | boolean): (property: string) => Filter.ObjectFilter
+  (property: string, operator: OneValueOperator, value: string | number | boolean): Filter.ObjectFilter
+} = dual(3, (property: string, operator: OneValueOperator, value: string | number | boolean) =>
   toFilter(ConditionSchema.cases.One.make({ property: name(property), operator, value }))
-const several = (property: string, operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<string>) =>
+)
+const several: {
+  (operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<string>): (property: string) => Filter.ObjectFilter
+  (property: string, operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<string>): Filter.ObjectFilter
+} = dual(3, (property: string, operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<string>) =>
   toFilter(ConditionSchema.cases.Several.make({ property: name(property), operator, values }))
+)
 
 const anyCategory = several("category", "IsAnyOf", ["Supplies", "Packaging"])
 const containsName = one("name", "Contains", "steel")
@@ -81,24 +90,33 @@ const pool: A.NonEmptyReadonlyArray<Filter.ObjectFilter> = [
 
 const sortable = A.filter(columns, (column) => column.sortable)
 
-const query = (parts: {
+const query = ({
+  chips,
+  or,
+  ...parts
+}: {
   readonly chips?: ReadonlyArray<Filter.ObjectFilter>
   readonly or?: boolean
   readonly orderBy?: ReadonlyArray<PropertyOrdering>
   readonly search?: string
 }) =>
   TableQuery.make({
-    where: A.isReadonlyArrayNonEmpty(parts.chips ?? [])
-      ? O.some(parts.or === true ? Filter.some(parts.chips ?? []) : Filter.every(parts.chips ?? []))
-      : O.none(),
-    orderBy: parts.orderBy ?? [],
-    search: parts.search ?? ""
+    ...parts,
+    where: O.fromUndefinedOr(chips).pipe(
+      O.filter(A.isReadonlyArrayNonEmpty),
+      O.map((filters) => (or === true ? Filter.some(filters) : Filter.every(filters)))
+    )
   })
 
 // A query as JSON text, to compare two by what they say.
 const queryJson = S.encodeResult(TableQuery.pipe(S.fromJsonString))
-const sameQuery = (a: TableQuery, b: TableQuery): boolean =>
-  queryJson(a).pipe(Result.getSuccess, O.getOrUndefined) === queryJson(b).pipe(Result.getSuccess, O.getOrUndefined)
+const sameQuery: {
+  (b: TableQuery): (a: TableQuery) => boolean
+  (a: TableQuery, b: TableQuery): boolean
+} = dual(
+  2,
+  (a: TableQuery, b: TableQuery): boolean => Result.getOrThrow(queryJson(a)) === Result.getOrThrow(queryJson(b))
+)
 
 const passed = <A, E>(result: Arbitrary.CheckResult<A, E>) => {
   expect(Arbitrary.formatCheckFailure(result)).toBeUndefined()
@@ -169,7 +187,7 @@ describe("a table's query in the address", () => {
 
   it.effect(
     "reads back every query of the menu's conditions it wrote, in compact keys",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const indexOf = (count: number) => S.Int.check(S.isBetween({ minimum: 0, maximum: count - 1 }))
       const indexes = Arbitrary.schema(indexOf(pool.length).pipe(S.Array))
       const sortKeys = Arbitrary.schema(
@@ -180,17 +198,17 @@ describe("a table's query in the address", () => {
           indexes,
           Arbitrary.schema(S.Boolean),
           sortKeys,
-          Arbitrary.schema(S.Literals(["", "steel", "a,b"]))
+          Arbitrary.schema(S.Enum({ Blank: "", Steel: "steel", Comma: "a,b" }))
         ]),
         ([picked, or, keys, search]) =>
           query({
-            chips: A.map(picked, (index) => pool[index] ?? pool[0]),
+            chips: A.map(picked, (index) => A.get(pool, index).pipe(O.getOrThrow)),
             or,
             orderBy: A.map(
               A.dedupeWith(keys, (a, b) => a[0] === b[0]),
               ([index, direction]) =>
                 PropertyOrdering.make({
-                  property: name(sortable[index]?.property.name ?? "name"),
+                  property: name(A.get(sortable, index).pipe(O.getOrThrow).property.name),
                   direction: direction === "None" ? O.none() : O.some(direction)
                 })
             ),
@@ -216,7 +234,7 @@ describe("a table's query in the address", () => {
 
   it.effect(
     "reads back any query at all it wrote, or refuses by name what the table does not hold",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const notHeld = ["is not a column of this table", "cannot be sorted", "is not one of its values", "is after"]
       const result = yield* Arbitrary.checkEffect(
         Arbitrary.schema(TableQuery),
@@ -256,7 +274,10 @@ describe("a table's query in the address", () => {
     expect(readQuery(where, page).refused).toEqual(['where: "instant" is not a column of this table'])
     const both = readQuery(A.append(where, ["category", "in.Supplies"] as const), {
       ...page,
-      columns: A.append(columns, { ...columns[0]!, property: { ...columns[0]!.property, name: "instant" } })
+      columns: A.append(columns, {
+        ...A.get(columns, 0).pipe(O.getOrThrow),
+        property: { ...A.get(columns, 0).pipe(O.getOrThrow).property, name: "instant" }
+      })
     })
     expect(both.refused).toEqual(["category: left out, the address holds the whole filter in where"])
   })
@@ -289,12 +310,16 @@ describe("a table's view in the address", () => {
   const base = initialView(Result.getOrThrow(itemsLayout), 1440 - 255, 74)
   const formats = columnFormats(columns)
   const options = { prefix: "", base, formats }
-  const choose = (view: TableView, property: string, id: O.Option<string>) =>
+  const choose: {
+    (property: string, id: O.Option<string>): (view: TableView) => TableView
+    (view: TableView, property: string, id: O.Option<string>): TableView
+  } = dual(3, (view: TableView, property: string, id: O.Option<string>) =>
     TableView.make({
       columns: A.map(view.columns, (column) =>
         column.property === property ? ColumnView.make({ ...column, format: O.map(id, FormatChoiceId.make) }) : column
       )
     })
+  )
 
   it("writes nothing for the view the table opened with, and the hidden and held columns when they differ", () => {
     const hidden = hideColumn(base, name("sku"))
@@ -374,7 +399,6 @@ describe("a table's view in the address", () => {
     expect(read.value).toEqual(choose(base, "unitCost", O.some("Number.Currency.Compact")))
   })
 
-  // explorations/data-table/decisions/2026-12-04-a-column-that-reads-a-unit-lists-only-formats-that-keep-it.md
   it("refuses a choice a column that reads a unit no longer lists, as any choice it does not offer", () => {
     const read = readView(
       [["format", "quantityOnHand.Number.Ratio.Percentage,reorderPoint.Number.Ratio.BasisPoints"]],
@@ -387,7 +411,6 @@ describe("a table's view in the address", () => {
     expect(read.value).toEqual(base)
   })
 
-  // decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md
   it("keeps Active's and Lot tracked's declared words in the address and reads them back", () => {
     const chosen = choose(choose(base, "isActive", O.some("Boolean.Words")), "lotTracked", O.some("Boolean.Words"))
     expect(writeView(chosen, options)).toEqual([["format", "isActive.Boolean.Words,lotTracked.Boolean.Words"]])
@@ -404,7 +427,7 @@ describe("a table's view in the address", () => {
 
   it.effect(
     "reads back every view it wrote",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const at = S.Int.check(S.isBetween({ minimum: 0, maximum: base.columns.length - 1 }))
       const changes = Arbitrary.schema(
         S.Tuple([
@@ -413,11 +436,15 @@ describe("a table's view in the address", () => {
         ]).pipe(S.Array)
       )
       // The column's k-th choice, if its catalogue has one.
-      const nth = (property: string, k: number) =>
+      const nth: {
+        (k: number): (property: string) => O.Option<FormatChoiceId>
+        (property: string, k: number): O.Option<FormatChoiceId>
+      } = dual(2, (property: string, k: number) =>
         O.flatMap(
           A.findFirst(formats, (column) => column.property === property),
           (column) => A.get(column.choices, k)
         )
+      )
       const views = Arbitrary.map(changes, (list) =>
         TableView.make({
           columns: A.map(base.columns, (column, index) =>
@@ -445,7 +472,7 @@ describe("a table's view in the address", () => {
         })
       )
       const json = S.encodeResult(TableView.pipe(S.fromJsonString))
-      const encode = (view: TableView) => json(view).pipe(Result.getSuccess, O.getOrUndefined)
+      const encode = (view: TableView) => Result.getOrThrow(json(view))
       // No held column writes no key, so it reads back as the opened view's held columns (`listKey`); a view comes
       // back grouped by where its columns are held, as it is drawn.
       const expected = (view: TableView) =>
@@ -456,7 +483,7 @@ describe("a table's view in the address", () => {
                 ...column,
                 pin: A.some(view.columns, (found) => found.pin !== "None")
                   ? column.pin
-                  : O.getOrElse(A.get(base.columns, index), () => column).pin
+                  : A.get(base.columns, index).pipe(O.getOrThrow).pin
               })
             )
           })

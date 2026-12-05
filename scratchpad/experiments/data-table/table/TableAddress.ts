@@ -1,5 +1,3 @@
-import * as S from "effect/Schema"
-
 /**
  * Where a table keeps what the person asked of it and how they look at it: in the page's address (so a reload or a
  * copied link shows the same rows), or in atoms of its own (a table beside another on its page, which would write the
@@ -7,6 +5,9 @@ import * as S from "effect/Schema"
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../internal/identity.ts"
@@ -56,7 +57,7 @@ export declare namespace TableKeep {
    *
    * @category type-level
    */
-  export type Encoded = typeof TableKeep.Encoded
+  export type Encoded = { readonly _tag: "Address"; readonly prefix: string } | { readonly _tag: "Local" }
 }
 
 /**
@@ -88,7 +89,7 @@ export declare namespace AddressEntry {
    *
    * @category type-level
    */
-  export type Encoded = typeof AddressEntry.Encoded
+  export type Encoded = readonly [string, string]
 }
 
 /**
@@ -97,6 +98,7 @@ export declare namespace AddressEntry {
  *
  * @category models
  */
+// literal-case: existing query parameter names in table URLs
 export const QueryKey = LiteralKit(["sort", "joinOperator", "search", "where", "within"]).pipe(
   $I.annotate("QueryKey", { description: "A key of the address a table's query writes, other than a column's." })
 )
@@ -119,7 +121,7 @@ export declare namespace QueryKey {
    *
    * @category type-level
    */
-  export type Encoded = typeof QueryKey.Encoded
+  export type Encoded = "sort" | "joinOperator" | "search" | "where" | "within"
 }
 
 /**
@@ -129,6 +131,7 @@ export declare namespace QueryKey {
  *
  * @category models
  */
+// literal-case: existing view parameter names in table URLs
 export const ViewKey = LiteralKit([
   "hide",
   "show",
@@ -161,7 +164,18 @@ export declare namespace ViewKey {
    *
    * @category type-level
    */
-  export type Encoded = typeof ViewKey.Encoded
+  export type Encoded =
+    | "hide"
+    | "show"
+    | "pin"
+    | "format"
+    | "total"
+    | "coverage"
+    | "icons"
+    | "group"
+    | "closed"
+    | "order"
+    | "width"
 }
 
 /**

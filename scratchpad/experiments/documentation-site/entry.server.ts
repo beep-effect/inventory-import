@@ -1,7 +1,10 @@
 /// <reference types="effect/ui/html/HtmlServerViteDocument" />
 /**
  * The server entry: one route per API page, rendered in dev and prerendered in `vite build`.
+ *
+ * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"

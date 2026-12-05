@@ -5,8 +5,10 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import type * as Equivalence from "effect/Equivalence"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -101,13 +103,17 @@ export interface LevelReader<Row> {
   readonly property: PropertyApiName
   readonly valueOf: (row: Row) => O.Option<unknown>
   readonly unitOf: (row: Row) => O.Option<string>
-  readonly equals: (self: unknown, that: unknown) => boolean
+  readonly equals: Equivalence.Equivalence<unknown>
   readonly order: Order.Order<unknown>
   readonly encode: (value: unknown) => O.Option<GroupedValue>
 }
 
-const readerOf = <Row>(held: Held<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
+const readerOf: {
+  (name: string): <Row>(held: Held<Row>) => O.Option<PropertyReader<Row, unknown>>
+  <Row>(held: Held<Row>, name: string): O.Option<PropertyReader<Row, unknown>>
+} = dual(2, <Row>(held: Held<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
   A.findFirst(held.metadata.ordered, (reader) => reader.name === name)
+)
 
 const unknownProperty = (property: PropertyApiName): A.NonEmptyReadonlyArray<Refusal> =>
   A.of(UnknownProperty.make({ property: PropertyByName.make({ apiName: property }), operator: "IsNull" }))
@@ -179,23 +185,23 @@ interface Bucket<Row> {
   readonly rows: ReadonlyArray<Row>
 }
 
-// Grouping by a column whose own format reads a unit from a sibling keys on the value and its unit together
-// (decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md, `sameInItsUnit` in `Calculate.rules.ts`, which
-// Distinct reads too), so 10 EA and 10 BX are two groups, each a quantity in one unit, and their subtotals add like
-// with like.
-const sameBucket = <Row>(
-  level: LevelReader<Row>,
-  bucket: Bucket<Row>,
-  value: O.Option<unknown>,
-  unit: O.Option<string>
-) =>
+// Grouping uses the same equality as Distinct. For a column that reads a sibling’s unit, 10 EA and 10 BX are separate
+// groups and their subtotals each add values in one unit.
+const sameBucket: {
+  <Row>(bucket: Bucket<Row>, value: O.Option<unknown>, unit: O.Option<string>): (level: LevelReader<Row>) => boolean
+  <Row>(level: LevelReader<Row>, bucket: Bucket<Row>, value: O.Option<unknown>, unit: O.Option<string>): boolean
+} = dual(4, <Row>(level: LevelReader<Row>, bucket: Bucket<Row>, value: O.Option<unknown>, unit: O.Option<string>) =>
   O.isNone(bucket.value)
     ? O.isNone(value)
     : O.isSome(value) &&
       sameInItsUnit(level.equals)({ value: bucket.value.value, unit: bucket.unit }, { value: value.value, unit })
+)
 
 // The rows of one level in buckets, each row in exactly one, the rows of a bucket in the order given.
-const bucketsOf = <Row>(level: LevelReader<Row>, rows: ReadonlyArray<Row>): ReadonlyArray<Bucket<Row>> =>
+const bucketsOf: {
+  <Row>(rows: ReadonlyArray<Row>): (level: LevelReader<Row>) => ReadonlyArray<Bucket<Row>>
+  <Row>(level: LevelReader<Row>, rows: ReadonlyArray<Row>): ReadonlyArray<Bucket<Row>>
+} = dual(2, <Row>(level: LevelReader<Row>, rows: ReadonlyArray<Row>): ReadonlyArray<Bucket<Row>> =>
   A.reduce(rows, A.empty<Bucket<Row>>(), (buckets: ReadonlyArray<Bucket<Row>>, row): ReadonlyArray<Bucket<Row>> => {
     const value = level.valueOf(row)
     const unit = O.isSome(value) ? level.unitOf(row) : O.none<string>()
@@ -204,13 +210,13 @@ const bucketsOf = <Row>(level: LevelReader<Row>, rows: ReadonlyArray<Row>): Read
       {
         onNone: (): ReadonlyArray<Bucket<Row>> => A.append(buckets, { value, unit, rows: A.of(row) }),
         onSome: (at) =>
-          O.getOrElse(
-            A.modify(buckets, at, (bucket): Bucket<Row> => ({ ...bucket, rows: A.append(bucket.rows, row) })),
-            () => buckets
+          A.map(buckets, (bucket, index): Bucket<Row> =>
+            index === at ? { ...bucket, rows: A.append(bucket.rows, row) } : bucket
           )
       }
     )
   })
+)
 
 // The column's order, then the unit's text; Not set after every value.
 const bucketOrder = <Row>(level: LevelReader<Row>): Order.Order<Bucket<Row>> =>
@@ -225,7 +231,10 @@ const notSetLast = <Row>(level: LevelReader<Row>): Order.Order<Bucket<Row>> =>
     bucketOrder(level)
   )
 
-const keyOf = <Row>(level: LevelReader<Row>, bucket: Bucket<Row>): GroupedValue =>
+const keyOf: {
+  <Row>(bucket: Bucket<Row>): (level: LevelReader<Row>) => GroupedValue
+  <Row>(level: LevelReader<Row>, bucket: Bucket<Row>): GroupedValue
+} = dual(2, <Row>(level: LevelReader<Row>, bucket: Bucket<Row>): GroupedValue =>
   O.match(bucket.value, {
     onNone: () => GroupedValue.cases.NotSet.make({}),
     onSome: (value) =>
@@ -235,6 +244,7 @@ const keyOf = <Row>(level: LevelReader<Row>, bucket: Bucket<Row>): GroupedValue 
           GroupedValue.guards.Value(key) ? GroupedValue.cases.Value.make({ ...key, unit: bucket.unit }) : key
       })
   })
+)
 
 const collect = <A>(results: ReadonlyArray<Grouped<A>>): Grouped<ReadonlyArray<A>> => {
   const refused = A.flatten(A.getFailures(results))
@@ -269,8 +279,8 @@ export const groupTree: {
     subtotalsOf: (rows: ReadonlyArray<Row>) => Grouped<ReadonlyArray<ColumnTotal>>,
     keyOfRow: (row: Row) => string
   ): Grouped<ReadonlyArray<GroupNode>> => {
+    if (!A.isReadonlyArrayNonEmpty(levels)) return Result.succeed(A.empty<GroupNode>())
     const [level, ...inner] = levels
-    if (level === undefined) return Result.succeed([])
     const buckets = A.sort(bucketsOf(level, rows), notSetLast(level))
     return collect(
       A.map(buckets, (bucket) =>

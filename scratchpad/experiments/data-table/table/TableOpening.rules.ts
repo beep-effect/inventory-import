@@ -1,3 +1,9 @@
+/**
+ * The opening view and request derived from a table definition.
+ *
+ * @packageDocumentation
+ */
+
 /** The layout and facet requests read from a checked table's opening. */
 import * as A from "effect/Array"
 

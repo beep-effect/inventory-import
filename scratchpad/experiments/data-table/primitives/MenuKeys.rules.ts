@@ -4,14 +4,25 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as Str from "effect/String"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 const DATA_TABLE_SELECTOR = '[data-slot="data-table"]'
 
 const REMOVE_SHORTCUTS = ["backspace", "delete"]
+
+/** Read the invariant spelling of a shortcut, independent of Shift or keyboard layout case. */
+const lowerCaseText = S.decodeOption(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
+
+export const shortcutKey = (key: string): string => {
+  const decoded = lowerCaseText(key)
+  return O.isSome(decoded) ? decoded.value : key
+}
 
 /**
  * Whether a key press lands in a box being typed in, where a menu's shortcut must not act.
@@ -43,7 +54,7 @@ export const getIsTableShortcutTarget: {
   if (P.isNullish(root)) return true
 
   const targetRoot = target instanceof Element ? target.closest(DATA_TABLE_SELECTOR) : null
-  if (targetRoot !== null) return targetRoot === root
+  if (P.isNotNull(targetRoot)) return targetRoot === root
 
   return document.querySelector(DATA_TABLE_SELECTOR) === root
 })
@@ -54,4 +65,4 @@ export const getIsTableShortcutTarget: {
  * @category predicates
  */
 export const getIsRemoveKey = (event: { readonly key: string }): boolean =>
-  A.contains(REMOVE_SHORTCUTS, Str.toLowerCase(event.key))
+  A.contains(REMOVE_SHORTCUTS, shortcutKey(event.key))

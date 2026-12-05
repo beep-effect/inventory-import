@@ -5,8 +5,12 @@
  * columns" after any of them gives the definition's layout with the columns shown as they were. The View list's "Type
  * icons" is one of the gestures: written only while on, read back, and kept by a reset.
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Eq from "effect/Equal"
+import { dual } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -15,6 +19,7 @@ import * as Str from "effect/String"
 
 import { itemsAround, itemsLayout } from "../../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout } from "../../EveryType.data.tsx"
+import { $I } from "../../internal/identity.ts"
 import { readView, writeView } from "../../table/TableAddress.rules.ts"
 import {
   groupByPin,
@@ -40,13 +45,14 @@ import {
 import type { TableView } from "../../table/TableView.ts"
 import { ColumnPin, ColumnView } from "../../table/TableView.ts"
 
-const Gesture = S.Struct({
-  kind: S.Literals(["Left", "Right", "Pin", "Unpin", "Hide", "Toggle", "Resize", "Reset", "Reorder", "Icons"]),
-  column: S.Int.check(S.isBetween({ minimum: 0, maximum: 14 })),
-  pixels: S.Int.check(S.isBetween({ minimum: -100, maximum: 1200 })),
-  room: S.Int.check(S.isBetween({ minimum: 300, maximum: 2600 }))
-})
-type Gesture = typeof Gesture.Type
+class Gesture extends S.Opaque<Gesture, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.Literals(["Left", "Right", "Pin", "Unpin", "Hide", "Toggle", "Resize", "Reset", "Reorder", "Icons"]),
+    column: S.Int.check(S.isBetween({ minimum: 0, maximum: 14 })),
+    pixels: S.Int.check(S.isBetween({ minimum: -100, maximum: 1200 })),
+    room: S.Int.check(S.isBetween({ minimum: 300, maximum: 2600 }))
+  }).pipe($I.annotate("Gesture", { description: "A generated change to a table view" }))
+) {}
 
 const Gestures = S.Array(Gesture).check(S.isMaxLength(14))
 
@@ -56,36 +62,31 @@ const names = (view: TableView) => A.map(view.columns, (column) => column.proper
 const apply =
   (base: TableView) =>
   (view: TableView, gesture: Gesture): TableView => {
-    const column = view.columns[gesture.column % view.columns.length]!.property
-    const kept = (next: O.Option<TableView>) => O.getOrElse(next, () => view)
-    switch (gesture.kind) {
-      case "Left":
-      case "Right":
-        return kept(moveColumn(view, base, column, gesture.kind))
-      case "Pin":
-        return kept(pinColumn(view, base, column, gesture.room))
-      case "Unpin":
-        return kept(unpinColumn(view, base, column))
-      case "Hide":
-        return hideColumn(view, column)
-      case "Toggle":
-        return toggleColumn(view, column)
-      case "Resize":
-        return resizeColumn(view, column, gesture.pixels, gesture.room)
-      case "Reset":
-        return resetWidth(view, base, column)
-      case "Icons":
-        // The View list's "Type icons": not the layout, so it is kept by a reset and written as `icons=on`.
-        return switchTypeIcons(view)
-      case "Reorder": {
-        // The View list's drag: the column taken to another column's place, the rest closing up behind it.
+    const column = O.getOrThrow(A.get(view.columns, gesture.column % view.columns.length)).property
+    const kept = (next: O.Option<TableView>) =>
+      next.pipe(
+        O.orElse(() => O.some(view)),
+        O.getOrThrow
+      )
+    return Match.value(gesture.kind).pipe(
+      Match.when("Left", () => kept(moveColumn(view, base, column, "Left"))),
+      Match.when("Right", () => kept(moveColumn(view, base, column, "Right"))),
+      Match.when("Pin", () => kept(pinColumn(view, base, column, gesture.room))),
+      Match.when("Unpin", () => kept(unpinColumn(view, base, column))),
+      Match.when("Hide", () => hideColumn(view, column)),
+      Match.when("Toggle", () => toggleColumn(view, column)),
+      Match.when("Resize", () => resizeColumn(view, column, gesture.pixels, gesture.room)),
+      Match.when("Reset", () => resetWidth(view, base, column)),
+      Match.when("Icons", () => switchTypeIcons(view)),
+      Match.when("Reorder", () => {
         const listed = names(view)
         const from = gesture.column % listed.length
         const to = Math.abs(gesture.pixels) % listed.length
-        const order = O.getOrElse(A.insertAt(A.remove(listed, from), to, listed[from]!), () => listed)
+        const order = O.getOrThrow(A.insertAt(A.remove(listed, from), to, O.getOrThrow(A.get(listed, from))))
         return kept(reorderColumns(view, base, order))
-      }
-    }
+      }),
+      Match.exhaustive
+    )
   }
 
 const bases = {
@@ -105,8 +106,8 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
       expect(groupByPin(view)).toEqual(view)
       A.forEach(base.columns, (column, index) => {
         if (heldByDefinition(base, column.property)) {
-          expect(view.columns[index]!.property).toBe(column.property)
-          expect(view.columns[index]!.pin).toBe(column.pin)
+          expect(O.getOrThrow(A.get(view.columns, index)).property).toBe(column.property)
+          expect(O.getOrThrow(A.get(view.columns, index)).pin).toBe(column.pin)
         }
       })
       A.forEach(view.columns, (column) =>
@@ -123,7 +124,7 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
     [Gestures, S.Int.check(S.isBetween({ minimum: 0, maximum: 14 }))],
     ([gestures, at]) => {
       const view = A.reduce(gestures, base, apply(base))
-      const column = view.columns[at % view.columns.length]!.property
+      const column = O.getOrThrow(A.get(view.columns, at % view.columns.length)).property
       O.map(moveColumn(view, base, column, "Left"), (left) =>
         O.map(moveColumn(left, base, column, "Right"), (back) => {
           expect(back).toEqual(view)
@@ -138,7 +139,7 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
     [Gestures, S.Int.check(S.isBetween({ minimum: 0, maximum: 14 }))],
     ([gestures, at]) => {
       const view = A.reduce(gestures, base, apply(base))
-      const column = view.columns[at % view.columns.length]!.property
+      const column = O.getOrThrow(A.get(view.columns, at % view.columns.length)).property
       const without = (some: TableView) => A.filter(some.columns, (other) => other.property !== column)
       const own = (some: TableView) => A.findFirst(some.columns, (other) => other.property === column)
       O.map(pinColumn(view, base, column, Number.POSITIVE_INFINITY), (pinned) => {
@@ -157,11 +158,15 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
     ([gestures]) => {
       const view = A.reduce(gestures, base, apply(base))
       const reset = resetColumns(view, base)
-      const shown = (some: TableView, property: string) =>
+      const shown: {
+        (property: string): (some: TableView) => O.Option<boolean>
+        (some: TableView, property: string): O.Option<boolean>
+      } = dual(2, (some: TableView, property: string) =>
         O.map(
           A.findFirst(some.columns, (column) => column.property === property),
           (column) => column.hidden
         )
+      )
       expect(A.map(reset.columns, (column) => [column.property, column.pin, column.width])).toEqual(
         A.map(base.columns, (column) => [column.property, column.pin, column.width])
       )
@@ -178,11 +183,9 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
       const same =
         view.columns.length === base.columns.length &&
         A.every(view.columns, (column, index) => {
-          const defined = base.columns[index]!
+          const defined = O.getOrThrow(A.get(base.columns, index))
           return (
-            column.property === defined.property &&
-            column.pin === defined.pin &&
-            O.getOrUndefined(column.width) === O.getOrUndefined(defined.width)
+            column.property === defined.property && column.pin === defined.pin && Eq.equals(column.width, defined.width)
           )
         })
       expect(laidOutApart(view, base)).toBe(!same)
@@ -202,14 +205,16 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
       expect(leavesRoom(drawn.view, room) || !A.some(drawn.view.columns, held)).toBe(true)
       // Released: exactly the columns the view holds that are drawn as not held, each once.
       const letGo = A.filterMap(view.columns, (column, index) =>
-        held(column) && !held(drawn.view.columns[index]!) ? Result.succeed(column.property) : Result.failVoid
+        held(column) && !A.get(drawn.view.columns, index).pipe(O.getOrThrow, held)
+          ? Result.succeed(column.property)
+          : Result.failVoid
       )
       expect(A.dedupe(drawn.released)).toEqual(drawn.released)
       expect(A.sort(drawn.released, Str.Order)).toEqual(A.sort(letGo, Str.Order))
       // The view drawn differs from the one given only in those pins.
       expect(drawn.view.columns.length).toBe(view.columns.length)
       A.forEach(view.columns, (column, index) => {
-        const shown = drawn.view.columns[index]!
+        const shown = O.getOrThrow(A.get(drawn.view.columns, index))
         expect(shown).toEqual(
           A.contains(drawn.released, column.property) ? ColumnView.make({ ...column, pin: "None" }) : column
         )
@@ -241,29 +246,34 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
 
 // A table as the screen draws one: the set widths of the columns before the dragged one, after it, and the display
 // columns the screen draws beside the view's (Every type's Blanks), in a frame of some width; and where the pointer is.
-const Row = S.Struct({
-  before: S.Array(S.Int.check(S.isBetween({ minimum: 48, maximum: 800 }))).check(S.isMaxLength(8)),
-  after: S.Array(S.Int.check(S.isBetween({ minimum: 48, maximum: 800 }))).check(S.isMaxLength(12)),
-  display: S.Array(S.Int.check(S.isBetween({ minimum: 48, maximum: 200 }))).check(S.isMaxLength(2)),
-  frame: S.Int.check(S.isBetween({ minimum: 300, maximum: 2600 })),
-  pointer: S.Int.check(S.isBetween({ minimum: 0, maximum: 3200 }))
-})
+class DragRow extends S.Opaque<DragRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    before: S.Array(S.Int.check(S.isBetween({ minimum: 48, maximum: 800 }))).check(S.isMaxLength(8)),
+    after: S.Array(S.Int.check(S.isBetween({ minimum: 48, maximum: 800 }))).check(S.isMaxLength(12)),
+    display: S.Array(S.Int.check(S.isBetween({ minimum: 48, maximum: 200 }))).check(S.isMaxLength(2)),
+    frame: S.Int.check(S.isBetween({ minimum: 300, maximum: 2600 })),
+    pointer: S.Int.check(S.isBetween({ minimum: 0, maximum: 3200 }))
+  }).pipe($I.annotate("DragRow", { description: "Generated widths and pointer coordinates for a column drag" }))
+) {}
 
 // The browser's fixed table layout at the table's full width, written apart from the rules: each column is drawn at
 // its set width, and a table whose set widths add up to less than its frame is spread to fill it, each column widened
 // in proportion to its set width. Returns each column's drawn trailing edge from the table's start. The browser
 // measure (an edge within 0.2 px of the pointer at 30, 60 and -20 px) is the proof that Chrome draws it so.
-const drawnEdges = (widths: ReadonlyArray<number>, frame: number): ReadonlyArray<number> => {
+const drawnEdges: {
+  (frame: number): (widths: ReadonlyArray<number>) => ReadonlyArray<number>
+  (widths: ReadonlyArray<number>, frame: number): ReadonlyArray<number>
+} = dual(2, (widths: ReadonlyArray<number>, frame: number): ReadonlyArray<number> => {
   const total = A.reduce(widths, 0, (sum, width) => sum + width)
   const scale = total < frame ? frame / total : 1
   return A.map(widths, (_, index) => A.reduce(A.take(widths, index + 1), 0, (sum, width) => sum + width * scale))
-}
+})
 
 // What a drag must set for a row: a whole width in range whose edge is drawn nearest the pointer among the widths
 // in range. The layout draws a column's edge further along as its width grows, so the nearest is the one no
 // neighbour in range beats; at an end of the range that also holds when the nearest whole width is the end itself,
 // not only when the pointer is past it.
-const dragSets = (row: typeof Row.Type) => {
+const dragSets = (row: DragRow) => {
   const sum = (widths: ReadonlyArray<number>) => A.reduce(widths, 0, (total, width) => total + width)
   const own = widthForEdge(
     row.pointer,
@@ -273,9 +283,12 @@ const dragSets = (row: typeof Row.Type) => {
   expect(Number.isInteger(own) && own >= widthLeast && own <= widthMost).toBe(true)
   // The dragged column's edge as the layout draws the table with that width.
   const edgeAt = (width: number) =>
-    drawnEdges(A.appendAll(A.append(row.before, width), A.appendAll(row.after, row.display)), row.frame)[
-      row.before.length
-    ]!
+    O.getOrThrow(
+      A.get(
+        drawnEdges(A.appendAll(A.append(row.before, width), A.appendAll(row.after, row.display)), row.frame),
+        row.before.length
+      )
+    )
   const missBy = (width: number) => Math.abs(edgeAt(width) - row.pointer)
   const neighbours = A.filter([own - 1, own + 1], (width) => width >= widthLeast && width <= widthMost)
   // A width is whole, so a table spread k times draws its edge in steps of k px: the width is the whole one nearest
@@ -291,22 +304,22 @@ const dragSets = (row: typeof Row.Type) => {
 describe("a drag on a heading's edge", () => {
   it.prop(
     "sets the whole width the browser's layout draws nearest the pointer, or the nearest end of the range",
-    [Row],
-    ([row]) => dragSets(row),
+    [DragRow],
+    ([row]) => dragSets(DragRow.make(row)),
     { arbitrary: { runs: 600 } }
   )
 
   // A case the property once failed on: the solved width, 48.26, is whole at the least, and the pointer (285) is past
   // the least's edge (283.66) by more than a pixel; 48 is still the nearest, as 49 draws at 288.88.
   it("sets the least where the least is the nearest whole width, though the pointer is past its edge", () => {
-    dragSets({ before: [], after: [169], display: [73, 130], frame: 2482, pointer: 285 })
+    dragSets(DragRow.make({ before: [], after: [169], display: [73, 130], frame: 2482, pointer: 285 }))
   })
 
   // A case the property once failed on: the solved width, 48.50, rounds to the least, whose edge (1255.5) misses the
   // pointer (1262) by 6.5 px, while 49 draws at 1268.44 and misses by 6.44: the edge does not move in step with the
   // width, so the nearer of the two whole widths either side is chosen by its drawn edge, not by rounding.
   it("sets the width either side of the solved one whose drawn edge is the nearer, not the rounded one", () => {
-    dragSets({ before: [], after: [48], display: [], frame: 2511, pointer: 1262 })
+    dragSets(DragRow.make({ before: [], after: [48], display: [], frame: 2511, pointer: 1262 }))
     expect(widthForEdge(1262, { before: 0, after: 48, frame: 2511 }, [widthLeast, widthMost])).toBe(49)
   })
 })

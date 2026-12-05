@@ -4,6 +4,8 @@
  *
  * @packageDocumentation
  */
+
+import type * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -105,6 +107,18 @@ export const Refusal = RefusalKind.mapMembers(() =>
  * @category models
  */
 export type Refusal = typeof Refusal.Type
+export declare namespace Refusal {
+  export type Encoded =
+    | UnknownProperty.Encoded
+    | OperatorNotAllowed.Encoded
+    | OperandMismatch.Encoded
+    | EmptyCombinator.Encoded
+    | UnknownSortProperty.Encoded
+    | NotOrderable.Encoded
+    | OperandUnreadable.Encoded
+    | MetricNotAllowed.Encoded
+    | GroupingNotAllowed.Encoded
+}
 
 /**
  * A table's query that was not run, with every reason; nothing of it is skipped silently.
@@ -116,3 +130,10 @@ export class QueryRefused extends S.TaggedError<QueryRefused, { readonly brand: 
   { reasons: S.NonEmptyArray(Refusal) },
   { description: "A table's query that was not run, with every reason." }
 ) {}
+
+export declare namespace QueryRefused {
+  export interface Encoded {
+    readonly _tag: "QueryRefused"
+    readonly reasons: A.NonEmptyReadonlyArray<Refusal.Encoded>
+  }
+}

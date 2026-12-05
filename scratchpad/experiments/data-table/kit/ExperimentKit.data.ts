@@ -8,6 +8,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
@@ -20,7 +21,13 @@ import { cellWords } from "../primitives/CellWords.data.ts"
 import { asANumber, asMoney, inReadersZone } from "../table/FormatChoice.rules.ts"
 import { Kit } from "../table/Kit.ts"
 import { NamedCell } from "../table/NamedCell.ts"
-import { AddedByCell, CategoryCell, CommaListCell, DimensionsCell, VendorNamesCell } from "./CatalogCells.component.tsx"
+import {
+  CatalogCellsAddedBy,
+  CatalogCellsCategory,
+  CatalogCellsCommaList,
+  CatalogCellsDimensions,
+  CatalogCellsVendorNames
+} from "./CatalogCells.component.tsx"
 import { categoryType, dimensionsType, receivedDayType, unitCostType } from "./CatalogValueTypes.data.ts"
 
 // A text's offers, the floor's and a category's alike: a category filters, totals and groups as any text does.
@@ -39,7 +46,7 @@ const fielded = {
 
 // Every number cell writes the number with thousands separators and every digit it holds, as the Number choice does.
 const numeric = {
-  cell: Cell.Number,
+  cell: Cell.CellNumber,
   filters: ["Exact", "Range", "Facet", "Blank"],
   metrics: allowedMetrics.Integer,
   groupings: allowedGroupings.Integer,
@@ -55,7 +62,7 @@ const numeric = {
  */
 export const floorKit = Kit.byDataType({
   Boolean: {
-    cell: Cell.Boolean,
+    cell: Cell.CellBoolean,
     filters: ["Toggle", "Exact", "Facet", "Blank"],
     metrics: allowedMetrics.Boolean,
     groupings: allowedGroupings.Boolean,
@@ -66,18 +73,18 @@ export const floorKit = Kit.byDataType({
   Short: { ...numeric, metrics: allowedMetrics.Short, groupings: allowedGroupings.Short },
   Integer: numeric,
   Long: { ...numeric, metrics: allowedMetrics.Long, groupings: allowedGroupings.Long },
-  Float: { ...numeric, cell: Cell.Float, metrics: allowedMetrics.Float, groupings: allowedGroupings.Float },
+  Float: { ...numeric, cell: Cell.CellFloat, metrics: allowedMetrics.Float, groupings: allowedGroupings.Float },
   Double: { ...numeric, metrics: allowedMetrics.Double, groupings: allowedGroupings.Double },
-  Decimal: { ...numeric, cell: Cell.Decimal, metrics: allowedMetrics.Decimal, groupings: allowedGroupings.Decimal },
-  String: { cell: Cell.Text, ...textual },
+  Decimal: { ...numeric, cell: Cell.CellDecimal, metrics: allowedMetrics.Decimal, groupings: allowedGroupings.Decimal },
+  String: { cell: Cell.CellText, ...textual },
   Date: {
-    cell: Cell.Date,
+    cell: Cell.CellDate,
     filters: ["Exact", "DateRange", "Facet", "Blank"],
     metrics: allowedMetrics.Date,
     groupings: allowedGroupings.Date
   },
   Timestamp: {
-    cell: Cell.Timestamp,
+    cell: Cell.CellTimestamp,
     // Today's `when`: the medium date and the short time, in the reader's zone.
     writes: inReadersZone(DatetimeFormat.cases.LocalizedFormat.make({ preset: "DateFormatDateTimeShort" })),
     filters: ["Exact", "DateRange", "Blank"],
@@ -85,12 +92,12 @@ export const floorKit = Kit.byDataType({
     groupings: allowedGroupings.Timestamp
   },
   Array: {
-    cell: Cell.Tag,
+    cell: Cell.CellTag,
     filters: ["Contains", "Blank"],
     metrics: allowedMetrics.Array,
     groupings: allowedGroupings.Array
   },
-  Struct: { cell: Cell.Fields, ...fielded }
+  Struct: { cell: Cell.CellFields, ...fielded }
 })
 
 /**
@@ -106,26 +113,25 @@ export const floorKit = Kit.byDataType({
 export const experimentKit = Kit.withCells(
   Kit.byValueType(floorKit, [
     Kit.valueType(unitCostType, {
-      cell: Cell.Money,
+      cell: Cell.CellMoney,
       // US dollars, two decimals at least and every decimal a cost holds, as the Currency (USD) choice writes them.
       writes: asMoney(PropertyOrConstant.cases.Constant.make({ value: "USD" })),
-      // An average is rounded to a cost's own decimals and drawn by the cell above, as money
-      // (decisions/2026-12-04-an-average-of-money-keeps-the-columns-decimals.md). This cell draws a total no cost holds,
+      // An average uses a cost’s own decimal precision. This total cell also draws values beyond the cost’s range,
       // a median between two costs with a fifth decimal or a sum past twelve whole digits, in dollars with every digit.
-      total: Cell.MoneyTotal,
+      total: Cell.CellMoneyTotal,
       filters: ["Exact", "Range", "Facet", "Blank"],
       metrics: allowedMetrics.Decimal,
       groupings: allowedGroupings.Decimal
     }),
     Kit.valueType(receivedDayType),
     // decisions a-code-reads-in-its-owners-words and categories-and-dimensions-read-as-the-catalog-says.
-    Kit.valueType(categoryType, { cell: CategoryCell, words: (value) => categoryWords[value], ...textual }),
-    Kit.valueType(dimensionsType, { cell: DimensionsCell, ...fielded })
+    Kit.valueType(categoryType, { cell: CatalogCellsCategory, words: (value) => categoryWords[value], ...textual }),
+    Kit.valueType(dimensionsType, { cell: CatalogCellsDimensions, ...fielded })
   ]),
   {
-    Code: NamedCell.of(S.String, Cell.Code),
-    CommaList: NamedCell.of(S.Array(S.String), CommaListCell),
-    VendorNames: NamedCell.of(S.Array(Vendor), VendorNamesCell),
-    AddedBy: NamedCell.reading({ createdBy: S.String }, S.DateTimeUtc, AddedByCell)
+    Code: NamedCell.of(S.String, Cell.CellCode),
+    CommaList: NamedCell.of(S.Array(S.String), CatalogCellsCommaList),
+    VendorNames: NamedCell.of(S.Array(Vendor), CatalogCellsVendorNames),
+    AddedBy: NamedCell.reading({ createdBy: S.String }, S.DateTimeUtc, CatalogCellsAddedBy)
   }
 )

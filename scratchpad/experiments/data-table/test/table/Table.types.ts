@@ -8,6 +8,7 @@
  *
  * @packageDocumentation
  */
+
 import type * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -24,6 +25,7 @@ import type { DecodedValue } from "../../core/Value/Value.behavior.ts"
 import { isValue } from "../../core/Value/Value.behavior.ts"
 import type { Day } from "../../core/Value/Value.model.ts"
 import { Day as CalendarDay } from "../../core/Value/Value.model.ts"
+import { $I } from "../../internal/identity.ts"
 import { catalogValueTypes } from "../../kit/CatalogValueTypes.data.ts"
 import { experimentKit } from "../../kit/ExperimentKit.data.ts"
 import type { CellValue } from "../../table/CellValue.ts"
@@ -151,7 +153,7 @@ export const attacks = () => {
   // HOLDS V2/T2/E2: an optional key's cell gets a number only when the row has one; an absent one draws Blank.
   const v2 = Table.of(metadata, cellKit).columns("reorderPoint").column("reorderPoint", { cell: "Whole" })
   // @ts-expect-error V2b: the accessor admits absence: it gives Option<number>, never a bare number
-  const v2b = (row: ItemRow): number => metadata.properties.reorderPoint.get(row)
+  const v2b = (row: ItemRow): number => metadata.property("reorderPoint").get(row)
 
   // --- Offers an override or an entry cannot have ------------------------------------------------------------------
 
@@ -195,7 +197,7 @@ export const attacks = () => {
   // type. At run time it cannot take over the SKU column: the kit keeps the first value type of an identity and lists
   // the second as DuplicateIdentity in kit.problems, and the adapter refuses a field of it as ValueTypeDisagrees
   // (run: Table.test.ts, "V6").
-  const FakeSku = S.Int.annotate({ identifier: O.getOrElse(SkuType.identity, () => "Sku") })
+  const FakeSku = S.Int.annotate({ identifier: O.getOrThrow(SkuType.identity) })
   const v6 = Kit.byValueType(catalogKit, [
     Kit.valueType(ValueType.of(FakeSku, { dataType: "Integer" }), {
       cell: ({ value }) => value.toFixed(0),
@@ -271,10 +273,14 @@ export const attacks = () => {
 
   // --- The adapter's input -----------------------------------------------------------------------------------------
 
-  const Row = S.Struct({ sku: Sku, qty: S.Int })
+  class AdapterRow extends S.Opaque<AdapterRow, { readonly brand: unique symbol }>()(
+    S.Struct({ sku: Sku, qty: S.Int }).pipe(
+      $I.annotate("AdapterRow", { description: "A row of named fields used in the static adapter checks" })
+    )
+  ) {}
   const v10 =
     Metadata.fromSchema<// @ts-expect-error V10: the adapter's type argument is a schema, never a row type declared beside it
-    { readonly sku: unknown; readonly ghost: number }>(Row, ValueTypes.empty, {
+    { readonly sku: unknown; readonly ghost: number }>(AdapterRow, ValueTypes.empty, {
       primaryKey: "sku",
       titleProperty: "sku"
     })
@@ -321,13 +327,19 @@ export const attacks = () => {
 
   // --- Run-time values ---------------------------------------------------------------------------------------------
 
+  class IntegerWithText extends S.Opaque<IntegerWithText, { readonly brand: unique symbol }>()(
+    S.TaggedStruct("Integer", { value: S.String }).pipe(
+      $I.annotate("IntegerWithText", { description: "An integer case supplied as text" })
+    )
+  ) {}
+
   // @ts-expect-error T12/E7: a run-time value is a correlated union: an Integer cannot hold a string
-  const t12: CellValue = { _tag: "Integer", value: "3845" }
+  const t12: CellValue = IntegerWithText.make({ value: "3845" })
 
   // OPEN T12b: a run-time row's values are raw (`unknown`), so any value compiles. Nothing trusts it: every floor cell
   // is drawn through its data type's guard and every value type's cell through its schema's S.is, and a value of the
   // wrong type draws as Mismatch (run: Table.test.ts, "a run-time table").
-  const t12b: DynamicRow = { quantity: { _tag: "String", value: "not a number" } }
+  const t12b: DynamicRow = { quantity: S.TaggedStruct("String", { value: S.String }).make({ value: "not a number" }) }
 
   // @ts-expect-error E8: a run-time column's override cell receives `unknown`, so it must check before reading
   const e8 = resolve(catalogKit, dynamic, "quantity", { cell: ({ value }) => value.toFixed(0) })
@@ -406,14 +418,9 @@ export const attacks = () => {
     (props: CellReadingProps<string, { readonly who: string }>) => props.fields.who
   )
 
+  const { schema, isValue: isText, reads, element, words } = NamedCell.of(S.String, Text)
   // @ts-expect-error N8: a named cell cannot be written by hand (a #private brand), so its guard is always its schema's
-  const n8: NamedCell<string> = {
-    schema: S.String,
-    isValue: P.isString,
-    reads: S.Struct({}).ast,
-    element: () => O.none(),
-    words: O.none()
-  }
+  const n8: NamedCell<string> = { schema, isValue: isText, reads, element, words }
 
   const named = Table.of(catalogMetadata, cellKit).columns("name", "sku", "vendors")
   // @ts-expect-error N9: a builder rejects an unknown registry name at the real call

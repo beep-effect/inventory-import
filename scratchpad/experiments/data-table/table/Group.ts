@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -50,7 +51,9 @@ export declare namespace GroupedValue {
    *
    * @category type-level
    */
-  export type Encoded = typeof GroupedValue.Encoded
+  export type Encoded =
+    | { readonly _tag: "Value"; readonly value: ScalarValue.Encoded; readonly unit?: string }
+    | { readonly _tag: "NotSet" }
 }
 
 /**
@@ -82,7 +85,7 @@ export declare namespace GroupPath {
    *
    * @category type-level
    */
-  export type Encoded = typeof GroupPath.Encoded
+  export type Encoded = readonly [string, ...ReadonlyArray<string>]
 }
 
 /**

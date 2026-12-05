@@ -1,11 +1,15 @@
 import { describe, expect, it } from "@effect/vitest"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import * as ReactDOMServer from "react-dom/server"
 
 import { DataTableDateFilter } from "../../primitives/DataTableDateFilter.component.tsx"
 
-const filter = (chosen: O.Option<string>, days: O.Option<{ readonly from: string; readonly to: O.Option<string> }>) =>
+const filter: {
+  (days: O.Option<{ readonly from: string; readonly to: O.Option<string> }>): (chosen: O.Option<string>) => string
+  (chosen: O.Option<string>, days: O.Option<{ readonly from: string; readonly to: O.Option<string> }>): string
+} = dual(2, (chosen: O.Option<string>, days: O.Option<{ readonly from: string; readonly to: O.Option<string> }>) =>
   ReactDOMServer.renderToStaticMarkup(
     <DataTableDateFilter
       title="First received"
@@ -23,6 +27,7 @@ const filter = (chosen: O.Option<string>, days: O.Option<{ readonly from: string
       }}
     />
   )
+)
 
 describe("the calendar filter's quick ranges", () => {
   it("names the range chosen on its button, never its days", () => {

@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -28,17 +30,26 @@ import {
   laidOut
 } from "./ItemTableSettings.data.ts"
 
-const itemColumn = (
-  column: ColumnId,
-  opening: NonNullable<Parameters<typeof ColumnOpening.make>[0]> = {},
-  settings: Omit<NonNullable<Parameters<typeof ColumnAnnotation.make>[0]>, "opening"> = {}
-) => ({
+interface ItemColumnOptions {
+  readonly opening?: NonNullable<Parameters<typeof ColumnOpening.make>[0]>
+  readonly annotation?: Omit<NonNullable<Parameters<typeof ColumnAnnotation.make>[0]>, "opening">
+}
+
+type ItemColumnAnnotation = {
+  readonly title: string
+  readonly dataTableColumn: ColumnAnnotation
+}
+
+const itemColumn: {
+  (options: ItemColumnOptions): (column: ColumnId) => ItemColumnAnnotation
+  (column: ColumnId, options: ItemColumnOptions): ItemColumnAnnotation
+} = dual(2, (column: ColumnId, options: ItemColumnOptions): ItemColumnAnnotation => ({
   title: labels[column],
   dataTableColumn: ColumnAnnotation.make({
-    ...settings,
-    opening: ColumnOpening.make({ ...laidOut(column), ...opening })
+    ...options.annotation,
+    opening: ColumnOpening.make({ ...laidOut(column), ...options.opening })
   })
-})
+}))
 
 const cell = (name: string): ColumnDrawing => ColumnDrawing.cases.Cell.make({ name: CellName.make(name) })
 const quantity = {
@@ -46,32 +57,39 @@ const quantity = {
   parameters: inItsUnit
 }
 const activeFlag = { plainHeading: true, filterKind: O.some("Select" as const), listed: true }
-const fields = S.Struct({
+const fields = {
   ...StoredItem.fields,
-  name: StoredItem.fields.name.annotateKey(itemColumn("name")),
-  sku: StoredItem.fields.sku.annotateKey(itemColumn("sku", {}, { drawing: cell("Code") })),
-  category: StoredItem.fields.category.annotateKey(itemColumn("category", { listed: true })),
-  uom: StoredItem.fields.uom.annotateKey(itemColumn("uom", { filterKind: O.some("Select"), listed: true })),
-  unitCost: StoredItem.fields.unitCost.annotateKey(itemColumn("unitCost", {}, { parameters: inDollars })),
-  quantityOnHand: StoredItem.fields.quantityOnHand.annotateKey(itemColumn("quantityOnHand", {}, quantity)),
-  reorderPoint: StoredItem.fields.reorderPoint.annotateKey(itemColumn("reorderPoint", {}, quantity)),
-  isActive: S.Boolean.annotateKey(itemColumn("isActive", activeFlag, { parameters: itemsFlagParameters.isActive })),
+  name: StoredItem.fields.name.annotateKey(itemColumn("name", {})),
+  sku: StoredItem.fields.sku.annotateKey(itemColumn("sku", { annotation: { drawing: cell("Code") } })),
+  category: StoredItem.fields.category.annotateKey(itemColumn("category", { opening: { listed: true } })),
+  uom: StoredItem.fields.uom.annotateKey(
+    itemColumn("uom", { opening: { filterKind: O.some("Select"), listed: true } })
+  ),
+  unitCost: StoredItem.fields.unitCost.annotateKey(itemColumn("unitCost", { annotation: { parameters: inDollars } })),
+  quantityOnHand: StoredItem.fields.quantityOnHand.annotateKey(itemColumn("quantityOnHand", { annotation: quantity })),
+  reorderPoint: StoredItem.fields.reorderPoint.annotateKey(itemColumn("reorderPoint", { annotation: quantity })),
+  isActive: S.Boolean.annotateKey(
+    itemColumn("isActive", { opening: activeFlag, annotation: { parameters: itemsFlagParameters.isActive } })
+  ),
   lotTracked: StoredItem.fields.lotTracked.annotateKey(
-    itemColumn("lotTracked", activeFlag, {
-      parameters: itemsFlagParameters.lotTracked
+    itemColumn("lotTracked", {
+      opening: activeFlag,
+      annotation: { parameters: itemsFlagParameters.lotTracked }
     })
   ),
   tags: StoredItem.fields.tags.annotateKey(
-    itemColumn("tags", { plainHeading: true, listed: true }, { drawing: cell("CommaList") })
+    itemColumn("tags", { opening: { plainHeading: true, listed: true }, annotation: { drawing: cell("CommaList") } })
   ),
-  firstReceivedOn: StoredItem.fields.firstReceivedOn.annotateKey(itemColumn("firstReceivedOn")),
-  discontinuedOn: Day.pipe(annotateOptionalColumn(itemColumn("discontinuedOn", { plainHeading: true }))),
-  dimensions: StoredItem.fields.dimensions.annotateKey(itemColumn("dimensions", { plainHeading: true })),
+  firstReceivedOn: StoredItem.fields.firstReceivedOn.annotateKey(itemColumn("firstReceivedOn", {})),
+  discontinuedOn: Day.pipe(annotateOptionalColumn(itemColumn("discontinuedOn", { opening: { plainHeading: true } }))),
+  dimensions: StoredItem.fields.dimensions.annotateKey(itemColumn("dimensions", { opening: { plainHeading: true } })),
   vendors: StoredItem.fields.vendors.annotateKey(
-    itemColumn("vendors", { plainHeading: true }, { drawing: cell("VendorNames") })
+    itemColumn("vendors", { opening: { plainHeading: true }, annotation: { drawing: cell("VendorNames") } })
   ),
-  createdAt: StoredItem.fields.createdAt.annotateKey(itemColumn("createdAt", {}, { drawing: cell("AddedBy") }))
-})
+  createdAt: StoredItem.fields.createdAt.annotateKey(
+    itemColumn("createdAt", { annotation: { drawing: cell("AddedBy") } })
+  )
+}
 
 /**
  * The annotated Items view, with Active and Discontinued already present in a decoded row.
@@ -79,7 +97,7 @@ const fields = S.Struct({
  * @category models
  */
 export class AnnotatedItemRow extends S.Opaque<AnnotatedItemRow, { readonly brand: unique symbol }>()(
-  fields.pipe(
+  S.Struct(fields).pipe(
     $I.annotate("AnnotatedItemRow", {
       description: "A stored item with the scratch view's Active and Discontinued fields.",
       dataTable: tableAnnotationFor(fields)({

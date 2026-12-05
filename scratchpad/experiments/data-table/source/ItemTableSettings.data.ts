@@ -3,6 +3,8 @@
  *
  * @packageDocumentation
  */
+
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import type { ColumnId } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
@@ -26,15 +28,18 @@ export const inItsUnit = FormatParameters.make({ unit: O.some(uomText) })
 export const inDollars = FormatParameters.make({
   currency: O.some(PropertyOrConstant.cases.Constant.make({ value: "USD" }))
 })
-// decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md: each yes-or-no column declares one more
-// pair of words of its own; Default stays today's Yes and No.
-const inWords = (valueIfTrue: string, valueIfFalse: string) =>
+// Each yes-or-no column can add its own pair of words. The default is Yes and No.
+const flagLabels: {
+  (valueIfFalse: string): (valueIfTrue: string) => FormatParameters
+  (valueIfTrue: string, valueIfFalse: string): FormatParameters
+} = dual(2, (valueIfTrue: string, valueIfFalse: string) =>
   FormatParameters.make({ flagWords: O.some(FlagWords.make({ valueIfTrue, valueIfFalse })) })
+)
 
 /** The additional words on the two Items flag columns. */
 export const itemsFlagParameters = {
-  isActive: inWords("Active", "Inactive"),
-  lotTracked: inWords("Lot tracked", "Not tracked")
+  isActive: flagLabels("Active", "Inactive"),
+  lotTracked: flagLabels("Lot tracked", "Not tracked")
 }
 
 /**

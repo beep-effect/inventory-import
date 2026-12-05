@@ -5,11 +5,13 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import type { ObjectFilter } from "../core/Filter/Filter.model.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
@@ -68,8 +70,8 @@ export const menuRows: {
   const taken = A.map(pending, (row) => row.key)
   const freeKeys = A.mapAccum(conditions, 0, (next): readonly [number, string] => {
     const free = A.findFirst(A.range(next, next + taken.length), (at) => !A.contains(taken, `applied-${at}`))
-    const at = O.getOrElse(free, () => next + taken.length)
-    return [at + 1, `applied-${at}`]
+    const reserve = (at: number): readonly [number, string] => [at + 1, `applied-${at}`]
+    return O.match(free, { onNone: () => reserve(next + taken.length), onSome: reserve })
   })[1]
   return A.appendAll(
     A.map(A.zip(conditions, freeKeys), ([filter, key]) => FilterMenuRow.cases.Applied.make({ key, filter })),
@@ -107,12 +109,9 @@ export const textsFor: {
   (texts: ReadonlyArray<string>, operator: ConditionOperator): ReadonlyArray<string>
 } = dual(2, (texts: ReadonlyArray<string>, operator: ConditionOperator): ReadonlyArray<string> => {
   if (isNoValue(operator)) return A.empty()
-  if (isSeveral(operator)) return A.filter(texts, (text) => text !== "")
-  if (isTwo(operator)) return [O.getOrElse(A.get(texts, 0), () => ""), O.getOrElse(A.get(texts, 1), () => "")]
-  return O.match(
-    A.findFirst(texts, (text) => text !== ""),
-    { onNone: A.empty<string>, onSome: A.of }
-  )
+  if (isSeveral(operator)) return A.filter(texts, Str.isNonEmpty)
+  if (isTwo(operator)) return A.pad(A.take(texts, 2), 2, "")
+  return O.match(A.findFirst(texts, Str.isNonEmpty), { onNone: A.empty<string>, onSome: A.of })
 })
 
 /**

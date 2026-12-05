@@ -3,6 +3,7 @@
  * then its policy row (`allowedMetrics`, read from the port's core) with the percentile as the median; and each of
  * them worked out over the table's rows by the held source and drawn, never refused and never drawn as a mismatch.
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -10,16 +11,20 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
+import { readerTags } from "@beep/locale/LocaleTag"
+
 import {
   everyTypeMetadata,
   everyTypeRows,
   everyTypeSearch,
   everyTypeTable,
-  everyTypeWords
+  readableEveryTypeCodes
 } from "../../EveryType.data.tsx"
 import { allowedMetrics } from "../../core/Aggregation/Aggregation.policy.ts"
 import type { PropertyTypeKind } from "../../core/DataType/DataType.values.ts"
 import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
+import { Drawn } from "../../table/Kit.ts"
+import type { QueryRefused } from "../../table/QueryRefused.ts"
 import { TableQuery } from "../../table/TableQuery.ts"
 import { TableSource } from "../../table/TableSource.ts"
 import { calculationsOf, unitSiblingOf } from "../../table/TotalChoice.rules.ts"
@@ -28,9 +33,9 @@ import { SummaryRequest, TotalRequest, TotalValue } from "../../table/Totals.ts"
 
 const table = Result.getOrThrow(everyTypeTable)
 const source = TableSource.held(Result.getOrThrow(everyTypeRows), Result.getOrThrow(everyTypeMetadata), {
-  locale: "en",
+  locale: readerTags.english,
   search: everyTypeSearch,
-  words: everyTypeWords
+  words: readableEveryTypeCodes
 })
 
 const columnOf = (type: PropertyTypeKind) =>
@@ -69,7 +74,7 @@ describe("each data type's calculations in the totals row of the Every type tabl
 
   it.effect.each(matrix)(
     "%s works out every calculation it offers and draws each value",
-    Effect.fnUntraced(function* ([type, listed]) {
+    Effect.fnUntraced(function* ([type, listed]): Effect.fn.Return<void, QueryRefused> {
       const column = columnOf(type)
       const property = PropertyApiName.make(column.property.name)
       const unit = O.flatMap(column.format, unitSiblingOf)
@@ -84,11 +89,13 @@ describe("each data type's calculations in the totals row of the Every type tabl
       const drawn = A.getSomes(
         A.map(summary.totals, (total) =>
           TotalValue.guards.Value(total.result)
-            ? O.some(column.drawTotal(total.result.value, total.result.as, O.none(), total.result.unit)._tag)
+            ? O.some(
+                Drawn.$is("Shown")(column.drawTotal(total.result.value, total.result.as, O.none(), total.result.unit))
+              )
             : O.none()
         )
       )
-      expect([type, drawn]).toEqual([type, A.map(drawn, () => "Shown")])
+      expect([type, drawn]).toEqual([type, A.map(drawn, () => true)])
       expect(A.every(summary.totals, (total) => !TotalValue.guards.OutOfRange(total.result))).toBe(true)
       expect(summary.coverage[0]?.filled).toBeLessThanOrEqual(summary.rows)
     })

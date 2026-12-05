@@ -1,10 +1,3 @@
-import * as A from "effect/Array"
-import * as Eq from "effect/Equal"
-import { dual, flow, pipe } from "effect/Function"
-import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
-import type * as SchemaAST from "effect/SchemaAST"
 /**
  * Projection from a value type's constraints to schema checks.
  *
@@ -18,8 +11,15 @@ import type * as SchemaAST from "effect/SchemaAST"
  * runtime projection.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
+
+import * as A from "effect/Array"
+import * as Eq from "effect/Equal"
+import { dual, flow, pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
+import type * as SchemaAST from "effect/SchemaAST"
 
 import { ValueTypeKind } from "../DataType/DataType.values.ts"
 import type { ScalarValue } from "../Value/Value.model.ts"
@@ -34,29 +34,33 @@ const isJsonNativeKind = S.is(ValueTypeKind.pick(["Boolean", "Byte", "Short", "I
 
 // Widens a typed built-in check to `unknown` by confirming the value's runtime type first. The built-in's own
 // annotations travel with it, so derived arbitraries and JSON Schema still see the pattern or the bounds.
-const lift =
-  <T>(belongs: P.Refinement<unknown, T>) =>
-  (filter: SchemaAST.Filter<T>): SchemaAST.Filter<unknown> =>
-    S.makeFilter<unknown>(
-      (input, ast, options) => (belongs(input) ? filter.run(input, ast, options) : false),
-      filter.annotations
-    )
+const lift: {
+  <T>(belongs: P.Refinement<unknown, T>): (filter: SchemaAST.Filter<T>) => SchemaAST.Filter<unknown>
+  <T>(filter: SchemaAST.Filter<T>, belongs: P.Refinement<unknown, T>): SchemaAST.Filter<unknown>
+} = dual(2, <T>(filter: SchemaAST.Filter<T>, belongs: P.Refinement<unknown, T>): SchemaAST.Filter<unknown> =>
+  S.makeFilter<unknown>(
+    (input, ast, options) => (belongs(input) ? filter.run(input, ast, options) : false),
+    filter.annotations
+  )
+)
+
+interface BoundChecks<Check> {
+  readonly atLeast: (minimum: number) => Check
+  readonly atMost: (maximum: number) => Check
+  readonly between: (bounds: readonly [number, number]) => Check
+}
 
 // One or two inclusive bounds select one of three built-in checks; no bound selects none.
-const bounded = <Check>(
-  minimum: O.Option<number>,
-  maximum: O.Option<number>,
-  build: {
-    readonly atLeast: (minimum: number) => Check
-    readonly atMost: (maximum: number) => Check
-    readonly between: (minimum: number, maximum: number) => Check
-  }
-): O.Option<Check> =>
+const bounded: {
+  <Check>(maximum: O.Option<number>, build: BoundChecks<Check>): (minimum: O.Option<number>) => O.Option<Check>
+  <Check>(minimum: O.Option<number>, maximum: O.Option<number>, build: BoundChecks<Check>): O.Option<Check>
+} = dual(3, <Check>(minimum: O.Option<number>, maximum: O.Option<number>, build: BoundChecks<Check>): O.Option<Check> =>
   pipe(
-    O.zipWith(minimum, maximum, build.between),
+    O.map(O.all([minimum, maximum]), build.between),
     O.orElse(() => O.map(minimum, build.atLeast)),
     O.orElse(() => O.map(maximum, build.atMost))
   )
+)
 
 const compilePattern = O.liftThrowable((source: string) => new RegExp(source))
 
@@ -66,8 +70,7 @@ const regexFilter = ({ pattern, partialMatch }: RegexConstraint): O.Option<Schem
       title: "Regex Constraint",
       description: partialMatch
         ? `Text that contains a match for the pattern ${pattern}.`
-        : `Text that matches the pattern ${pattern} from start to end.`,
-      message: `Expected text matching the pattern ${pattern}`
+        : `Text that matches the pattern ${pattern} from start to end.`
     })
   )
 
@@ -76,20 +79,17 @@ const lengthFilter = ({ minimumLength, maximumLength }: LengthConstraint): O.Opt
     atLeast: (shortest) =>
       S.isMinLength(shortest, {
         title: "Length Constraint",
-        description: `Text at least ${shortest} long.`,
-        message: `Expected text with a length of at least ${shortest}`
+        description: `Text at least ${shortest} long.`
       }),
     atMost: (longest) =>
       S.isMaxLength(longest, {
         title: "Length Constraint",
-        description: `Text at most ${longest} long.`,
-        message: `Expected text with a length of at most ${longest}`
+        description: `Text at most ${longest} long.`
       }),
-    between: (shortest, longest) =>
+    between: ([shortest, longest]) =>
       S.isBetweenLength(shortest, longest, {
         title: "Length Constraint",
-        description: `Text between ${shortest} and ${longest} long, both inclusive.`,
-        message: `Expected text with a length between ${shortest} and ${longest}`
+        description: `Text between ${shortest} and ${longest} long, both inclusive.`
       })
   })
 
@@ -105,22 +105,19 @@ const rangeFilter = ({ minimumValue, maximumValue }: ValueRangeConstraint): O.Op
       atLeast: (least) =>
         S.isGreaterThanOrEqualTo(least, {
           title: "Value Range Constraint",
-          description: `A number of ${least} or more.`,
-          message: `Expected a number of ${least} or more`
+          description: `A number of ${least} or more.`
         }),
       atMost: (most) =>
         S.isLessThanOrEqualTo(most, {
           title: "Value Range Constraint",
-          description: `A number of ${most} or less.`,
-          message: `Expected a number of ${most} or less`
+          description: `A number of ${most} or less.`
         }),
-      between: (least, most) =>
+      between: ([least, most]) =>
         S.isBetween(
           { minimum: least, maximum: most },
           {
             title: "Value Range Constraint",
-            description: `A number from ${least} to ${most}, both inclusive.`,
-            message: `Expected a number from ${least} to ${most}`
+            description: `A number from ${least} to ${most}, both inclusive.`
           }
         )
     })
@@ -130,8 +127,7 @@ const enumFilter = ({ options }: EnumConstraint): SchemaAST.Filter<unknown> => {
   const allowed = A.getSomes(options)
   return S.makeFilter<unknown>((input) => A.some(allowed, Eq.equals(input)), {
     title: "Enum Constraint",
-    description: `One of ${A.length(allowed)} allowed values.`,
-    message: `Expected one of the ${A.length(allowed)} allowed values`
+    description: `One of ${A.length(allowed)} allowed values.`
   })
 }
 

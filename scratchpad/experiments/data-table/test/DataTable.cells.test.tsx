@@ -3,16 +3,21 @@
  * cells written inline: every sample row draws the same markup, a value with no row reads the same, and the category's
  * words, sort and search are unchanged. The materialized table is the one the Derived screen reads.
  */
+
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 
+import type { Internals } from "@alchemy.run/domain/Model"
 import * as ReactDOMServer from "react-dom/server"
 
 import { categories, categoryWords } from "@inventory/catalog-contract/values/Category.value"
@@ -20,7 +25,7 @@ import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
 import { day, when } from "@inventory/ui/Dates.rules"
 
-import { inUom, itemsMetadata, itemsSearch, itemsTable, itemsWords } from "../DataTable.data.tsx"
+import { inUom, itemsMetadata, itemsSearch, itemsTable, readableItemCodes } from "../DataTable.data.tsx"
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import { PropertyOrConstant } from "../core/ValueFormat/index.ts"
 import { experimentKit, floorKit } from "../kit/ExperimentKit.data.ts"
@@ -68,10 +73,10 @@ const today = TablePreview.of(Result.getOrThrow(itemsMetadata), experimentKit)
     "createdAt"
   )
   .column("name", { label: labels.name })
-  .column("sku", { label: labels.sku, cell: Cell.Code })
+  .column("sku", { label: labels.sku, cell: Cell.CellCode })
   .column("category", {
     label: labels.category,
-    cell: ({ value }) => <Cell.TitledText text={categoryWords[value]} />,
+    cell: ({ value }) => <Cell.CellTitledText text={categoryWords[value]} />,
     words: (value) => categoryWords[value]
   })
   .column("uom", { label: labels.uom })
@@ -122,8 +127,12 @@ const today = TablePreview.of(Result.getOrThrow(itemsMetadata), experimentKit)
     )
   })
 
-const columnOf = (columns: ReadonlyArray<ResolvedColumn<ItemRow>>, name: string): ResolvedColumn<ItemRow> =>
+const columnOf: {
+  (name: string): (columns: ReadonlyArray<ResolvedColumn<ItemRow>>) => ResolvedColumn<ItemRow>
+  (columns: ReadonlyArray<ResolvedColumn<ItemRow>>, name: string): ResolvedColumn<ItemRow>
+} = dual(2, (columns: ReadonlyArray<ResolvedColumn<ItemRow>>, name: string): ResolvedColumn<ItemRow> =>
   O.getOrThrow(A.findFirst(columns, (column) => column.property.name === name))
+)
 
 const changed = ["sku", "category", "tags", "dimensions", "vendors", "createdAt"] as const
 
@@ -142,11 +151,11 @@ describe("the experiment's kit", () => {
   it("reads an item's category and dimensions as the catalog's value types, the category keeping its codes", () => {
     const metadata = Result.getOrThrow(itemsMetadata)
     expect([
-      metadata.properties.category.definition.valueTypeApiName,
-      metadata.properties.dimensions.definition.valueTypeApiName,
-      metadata.properties.category.definition.dataType.type,
-      metadata.properties.dimensions.definition.dataType.type,
-      metadata.properties.category.definition.options
+      metadata.property("category").definition.valueTypeApiName,
+      metadata.property("dimensions").definition.valueTypeApiName,
+      metadata.property("category").definition.dataType.type,
+      metadata.property("dimensions").definition.dataType.type,
+      metadata.property("category").definition.options
     ]).toEqual([
       O.some("@inventory/catalog-contract/Category"),
       O.some("@inventory/catalog-contract/Dimensions"),
@@ -185,18 +194,20 @@ describe("the Items table by name", () => {
   })
 
   it("says a category in the catalog's words for the sort, as today's table does, and nothing for another text", () => {
-    const sayOf = (words: typeof itemsWords) =>
+    const sayOf = (words: typeof readableItemCodes) =>
       O.getOrThrow(A.findFirst(words, (entry) => entry.property === "category")).say
-    const said = (words: typeof itemsWords) => A.map([...categories, "Foo", "raw-materials"], sayOf(words))
-    expect(said(itemsWords)).toEqual(said(codeWordsOf(today)))
-    expect(A.map(itemsWords, (entry) => entry.property)).toEqual(A.map(codeWordsOf(today), (entry) => entry.property))
+    const said = (words: typeof readableItemCodes) => A.map([...categories, "Foo", "raw-materials"], sayOf(words))
+    expect(said(readableItemCodes)).toEqual(said(codeWordsOf(today)))
+    expect(A.map(readableItemCodes, (entry) => entry.property)).toEqual(
+      A.map(codeWordsOf(today), (entry) => entry.property)
+    )
   })
 })
 
 layer(scratchItemsLayer)("every sample row, by name", (it) => {
   it.effect(
     "draws the same markup in every column as today's table, and the search reads the same texts",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const api = yield* ScratchItemsApi.clientInProcess
       const samples = yield* Effect.forEach(
         fileSamples,
@@ -220,7 +231,7 @@ layer(scratchItemsLayer)("every sample row, by name", (it) => {
 
   it.effect(
     "reads a value with no row as today's group heading does: Category's words now in its value type's cell",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const api = yield* ScratchItemsApi.clientInProcess
       const samples = yield* Effect.forEach(
         fileSamples,
@@ -229,13 +240,17 @@ layer(scratchItemsLayer)("every sample row, by name", (it) => {
       )
       const rows = A.flatten(samples)
       // Each value the table reads of a row, drawn with no row, as a group's heading draws it.
-      const headings = (columns: ReadonlyArray<ResolvedColumn<ItemRow>>, name: (typeof changed)[number]) =>
+      const headings: {
+        (name: (typeof changed)[number]): (columns: ReadonlyArray<ResolvedColumn<ItemRow>>) => string[]
+        (columns: ReadonlyArray<ResolvedColumn<ItemRow>>, name: (typeof changed)[number]): string[]
+      } = dual(2, (columns: ReadonlyArray<ResolvedColumn<ItemRow>>, name: (typeof changed)[number]) =>
         A.map(rows, (row) =>
-          O.match(byName.metadata.properties[name].value(row), {
+          O.match(byName.metadata.property(name).value(row), {
             onNone: () => "None",
             onSome: (value) => markup(columnOf(columns, name).drawValue(value, O.none(), O.none()))
           })
         )
+      )
       expect(
         A.map(["sku", "tags", "dimensions", "vendors", "createdAt"] as const, (name) => headings(byName.columns, name))
       ).toEqual(

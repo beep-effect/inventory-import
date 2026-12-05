@@ -3,6 +3,7 @@
  * oracle: numbers worked out apart from the engine (Python's Decimal over the same stored rows, with no filter, Category
  * Supplies, Category Finished goods and UoM BX), written here as they came out.
  */
+
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
@@ -12,24 +13,30 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 
+import type { Internals } from "@alchemy.run/domain/Model"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
-import { itemsMetadata, itemsSearch, itemsTable, itemsWords } from "../DataTable.data.tsx"
+import { readerTags } from "@beep/locale/LocaleTag"
+
+import { itemsMetadata, itemsSearch, itemsTable, readableItemCodes } from "../DataTable.data.tsx"
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { ItemSample } from "../source/ScratchItems.query.ts"
 import { Drawn } from "../table/Kit.ts"
+import type { QueryRefused } from "../table/QueryRefused.ts"
 import { TableQuery } from "../table/TableQuery.ts"
 import { TableSource } from "../table/TableSource.ts"
 import { ColumnView, TableView } from "../table/TableView.ts"
 import { summaryRequestOf } from "../table/TotalChoice.rules.ts"
-import type { Calculation } from "../table/Totals.ts"
+import type { Calculation, TableSummary } from "../table/Totals.ts"
 import { SummaryRequest, TotalRequest, TotalValue } from "../table/Totals.ts"
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
@@ -38,7 +45,7 @@ const textOf = (element: React.ReactElement): string =>
 
 const metadata = Result.getOrThrow(itemsMetadata)
 const table = Result.getOrThrow(itemsTable)
-const options = { locale: "en", search: itemsSearch, words: itemsWords }
+const options = { locale: readerTags.english, search: itemsSearch, words: readableItemCodes }
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
   Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy })), A.map(itemsDerived.row))
@@ -325,7 +332,11 @@ const everyColumnWith = (calculation: Calculation) =>
 layer(scratchItemsLayer)("the totals against the oracle", (it) => {
   it.effect(
     "works out every calculation every column offers as the oracle does, in four slices of the rows",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RpcClientError.RpcClientError | QueryRefused,
+      Internals | Scope.Scope
+    > {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
       for (const [slice, where] of R.toEntries(filters)) {
@@ -337,7 +348,7 @@ layer(scratchItemsLayer)("the totals against the oracle", (it) => {
           const found = R.fromEntries(
             A.map(summary.totals, (total) => [total.property, written(total.result)] as const)
           )
-          const expected = R.filterMap(oracle[slice] ?? {}, (column) =>
+          const expected = R.filterMap(R.get(oracle, slice).pipe(O.getOrThrow), (column) =>
             P.isString(column[calculation]) ? Result.succeed(column[calculation]) : Result.failVoid
           )
           expect([slice, calculation, found]).toEqual([slice, calculation, expected])
@@ -348,7 +359,11 @@ layer(scratchItemsLayer)("the totals against the oracle", (it) => {
 
   it.effect(
     "counts the rows and each column's coverage over the rows the query leaves",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RpcClientError.RpcClientError | QueryRefused,
+      Internals | Scope.Scope
+    > {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
       const view = TableView.make({ ...everyColumnWith("Count"), coverage: true })
@@ -357,13 +372,17 @@ layer(scratchItemsLayer)("the totals against the oracle", (it) => {
         A.map(summary.coverage, (found) => [found.property, `${found.filled} of 155`] as const)
       )
       expect(summary.rows).toBe(155)
-      expect(coverage).toEqual(R.map(oracle.all ?? {}, (column) => column.Filled))
+      expect(coverage).toEqual(R.map(R.get(oracle, "all").pipe(O.getOrThrow), (column) => column.Filled))
     })
   )
 
   it.effect(
     "refuses a calculation the column's type does not admit, with why",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RpcClientError.RpcClientError | TableSummary,
+      Internals | Scope.Scope
+    > {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
       const name = PropertyApiName.make("name")
@@ -404,7 +423,11 @@ describe("a total drawn in its column's money", () => {
   layer(scratchItemsLayer)("over the messy sample", (it) => {
     it.effect(
       "draws the average of every row and of Supplies through the column, as money",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        RpcClientError.RpcClientError | QueryRefused,
+        Internals | Scope.Scope
+      > {
         const rows = yield* messyRows
         const source = TableSource.held(rows, metadata, options)
         const view = TableView.make({
@@ -415,7 +438,7 @@ describe("a total drawn in its column's money", () => {
             A.map(summary.totals, (total) =>
               TotalValue.guards.Value(total.result) && BigDecimal.isBigDecimal(total.result.value)
                 ? drawnText(total.result.value)
-                : total.result._tag
+                : undefined
             )
           )
         expect([yield* averageOf(filters.all), yield* averageOf(filters.supplies)]).toEqual([

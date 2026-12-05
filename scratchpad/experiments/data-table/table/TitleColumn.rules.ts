@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -20,9 +21,7 @@ import * as O from "effect/Option"
 export const titleAt: {
   (title: string): (drawn: ReadonlyArray<O.Option<string>>) => number
   (drawn: ReadonlyArray<O.Option<string>>, title: string): number
-} = dual(2, (drawn: ReadonlyArray<O.Option<string>>, title: string): number =>
-  O.getOrElse(
-    A.findFirstIndex(drawn, (property) => O.exists(property, (name) => name === title)),
-    () => 0
-  )
-)
+} = dual(2, (drawn: ReadonlyArray<O.Option<string>>, title: string): number => {
+  const position = A.findFirstIndex(drawn, (property) => O.exists(property, (name) => name === title))
+  return O.isSome(position) ? position.value : 0
+})

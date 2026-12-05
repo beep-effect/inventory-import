@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
@@ -7,6 +8,7 @@ import * as Str from "effect/String"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import { Table, TableBody } from "@inventory/ui/components/table"
 import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
 import { itemsTable } from "../../DataTable.data.tsx"
@@ -32,7 +34,10 @@ const toggle = (open: boolean) => (
 
 const columns = Result.getOrThrow(itemsTable).columns
 const columnNamed = (name: string) => O.getOrThrow(A.findFirst(columns, (column) => column.property.name === name))
-const keyText = (name: string, key: GroupedValue) =>
+const keyText: {
+  (key: GroupedValue): (name: string) => string
+  (name: string, key: GroupedValue): string
+} = dual(2, (name: string, key: GroupedValue) =>
   Drawn.$match(drawKey(columnNamed(name), key), {
     Blank: () => "BLANK",
     Missing: () => "MISSING",
@@ -40,6 +45,7 @@ const keyText = (name: string, key: GroupedValue) =>
     Mismatch: () => "MISMATCH",
     Refused: () => "REFUSED"
   })
+)
 
 describe("a group's row, its button and its heading", () => {
   it("is a button that says whether the group is open, with its column, value and count", () => {
@@ -53,8 +59,8 @@ describe("a group's row, its button and its heading", () => {
 
   it("puts the button in the first column, a step in a level, and each subtotal under its column", () => {
     const html = ReactDOMServer.renderToStaticMarkup(
-      <table>
-        <tbody>
+      <Table>
+        <TableBody>
           <DataTableGroupRow
             line="group:packaging"
             open
@@ -65,8 +71,8 @@ describe("a group's row, its button and its heading", () => {
             cells={[null, "$205.67"]}
             end={[false, true]}
           />
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     )
     expect(html).toContain("padding-inline-start:1rem")
     // One stop for the keys: the row names its line and whether it is open, and its button is what focus goes to.
@@ -78,8 +84,8 @@ describe("a group's row, its button and its heading", () => {
 
   it("lets the button's value give way before the first column's subtotal is cut", () => {
     const html = ReactDOMServer.renderToStaticMarkup(
-      <table>
-        <tbody>
+      <Table>
+        <TableBody>
           <DataTableGroupRow
             line="group:packaging"
             open
@@ -90,8 +96,8 @@ describe("a group's row, its button and its heading", () => {
             cells={["155 items", null]}
             end={[false, true]}
           />
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     )
     // The button may shrink (its value truncates); the subtotal may not.
     expect(html).not.toContain("inline-flex shrink-0")
@@ -101,8 +107,8 @@ describe("a group's row, its button and its heading", () => {
   it("puts the button under the title column wherever it is drawn, the cells before it holding their subtotals", () => {
     const activeColumn = { id: "isActive", width: 122, pin: "None", offset: 0 } as const
     const html = ReactDOMServer.renderToStaticMarkup(
-      <table>
-        <tbody>
+      <Table>
+        <TableBody>
           <DataTableGroupRow
             line="group:packaging"
             open
@@ -113,8 +119,8 @@ describe("a group's row, its button and its heading", () => {
             cells={[null, null, "$205.67"]}
             end={[false, false, true]}
           />
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     )
     const cells = A.drop(Str.split(html, "<td"), 1)
     expect(A.map(cells, Str.includes("aria-expanded"))).toEqual([false, true, false])
@@ -124,11 +130,12 @@ describe("a group's row, its button and its heading", () => {
   })
 
   it("draws the value with no row, as the column's cell draws it", () => {
-    const value = (operand: string | number, unit?: string) =>
-      GroupedValue.cases.Value.make({ value: operand, unit: O.fromUndefinedOr(unit) })
+    const value = (operand: string) => GroupedValue.cases.Value.make({ value: operand, unit: O.none() })
     // A code in its owner's words, a quantity in its group's unit, a day as written, Not set blank.
     expect(keyText("category", value("RawMaterials"))).toBe("raw-materials")
-    expect(keyText("quantityOnHand", value(3911, "BX"))).toContain("3,911 BX")
+    expect(keyText("quantityOnHand", GroupedValue.cases.Value.make({ value: 3911, unit: O.some("BX") }))).toContain(
+      "3,911 BX"
+    )
     expect(keyText("firstReceivedOn", value("2019-01-02"))).toContain("2019-01-02")
     expect(keyText("firstReceivedOn", GroupedValue.cases.NotSet.make({}))).toBe("BLANK")
     expect(keyText("category", value("Foo"))).toBe("MISMATCH")
@@ -172,7 +179,7 @@ describe("a group's row, its button and its heading", () => {
         <DataTableGroupMenu columns={[{ id: "category", label: "Category" }]} keys={[]} onChange={() => undefined} />
       </TooltipProvider>
     )
-    // Ungrouped, Group is its icon alone, as decisions/2026-12-04-group-is-an-icon-until-rows-are-grouped.md says.
+    // The Group control shows only its icon while the rows are ungrouped.
     expect(html).toContain('aria-label="Group"')
     expect(html).toContain("size-9")
     expect(html).not.toContain("</svg>Group")

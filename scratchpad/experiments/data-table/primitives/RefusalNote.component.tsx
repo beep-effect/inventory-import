@@ -1,10 +1,10 @@
-import type { NonEmptyReadonlyArray } from "effect/Array"
 /**
  * A refused query's reasons beside the table, each in words. Today's table has no such note (the server refuses before
  * the table draws); the experiment keeps it, so a query its interpreter refuses is never shown as rows.
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 
 import type { Metadata } from "../table/Metadata.ts"
@@ -19,7 +19,7 @@ import { refusalSentence, selectorLabel } from "./QueryWords.rules.ts"
  * @category models
  */
 export interface RefusalNoteProps {
-  readonly reasons: NonEmptyReadonlyArray<Refusal>
+  readonly reasons: A.NonEmptyReadonlyArray<Refusal>
   readonly table: {
     readonly metadata: Pick<Metadata<never>, "objectType">
     readonly columns: ReadonlyArray<NamedColumn>
@@ -38,7 +38,7 @@ export const RefusalNote = (props: RefusalNoteProps) => {
   return (
     <div role="alert" className="flex flex-col gap-1 text-sm text-destructive">
       <p>{queryWords.refused}</p>
-      <ul className="flex list-disc flex-col gap-1 pl-5">
+      <ul className="flex list-disc flex-col gap-1 ps-5">
         {A.map(props.reasons, (reason, index) => (
           <li key={index}>{refusalSentence(reason, labelOf)}</li>
         ))}

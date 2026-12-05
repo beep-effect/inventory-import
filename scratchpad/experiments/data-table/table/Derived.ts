@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -26,7 +27,7 @@ export interface Derived<Source, Properties extends { readonly [name: string]: P
   /** The registry names used to compute the properties. */
   readonly entries: ReadonlyArray<DerivedProperty>
   /** The stored fields the derived values are computed from. */
-  readonly reads: ReadonlyArray<Extract<keyof Source, string>>
+  readonly reads: ReadonlyArray<string>
   /** The stored row with each derived value added, computed once. */
   readonly row: <Row extends Source>(source: Row) => Row & RowOf<Properties>
 }

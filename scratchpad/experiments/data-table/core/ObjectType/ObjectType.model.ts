@@ -1,3 +1,9 @@
+/**
+ * The named object and property definitions that describe a table’s rows.
+ *
+ * @packageDocumentation
+ */
+
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
@@ -5,7 +11,6 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaGetter from "effect/SchemaGetter"
-/** Object type metadata and its declared property lookups. */
 
 import { $I } from "../../internal/identity.ts"
 import {
@@ -23,7 +28,7 @@ import { PrimaryKeyKind } from "../DataType/DataType.values.ts"
 import { ObjectTypeApiName, PropertyApiName } from "../Identifier/Identifier.model.ts"
 import { PropertyDefinition } from "../Property/Property.model.ts"
 
-const ObjectTypeRecord = S.Struct({
+const objectTypeFields = {
   apiName: ObjectTypeApiName.annotateKey({ description: "Name under which clients address the object type." }),
   displayName: S.String.annotateKey({ description: "Human-readable name of one object of the type." }),
   description: S.OptionFromOptionalKey(S.String).pipe(
@@ -35,9 +40,9 @@ const ObjectTypeRecord = S.Struct({
   properties: S.Record(PropertyApiName, PropertyDefinition).annotateKey({
     description: "Every property the object type declares, by API name."
   })
-})
+}
 
-type ObjectTypeRecord = typeof ObjectTypeRecord.Type
+type ObjectTypeRecord = S.Struct<typeof objectTypeFields>["Type"]
 
 const isPrimaryKeyKind = S.is(PrimaryKeyKind)
 
@@ -45,26 +50,18 @@ const ObjectTypeKeyChecks = S.makeFilterGroup(
   [
     S.makeFilter(({ primaryKey, properties }: ObjectTypeRecord) => R.has(properties, primaryKey), {
       title: "Primary Key Declared",
-      description: "An object type whose primary key names one of its declared properties.",
-      message: "The primary key must name a declared property"
+      description: "An object type whose primary key names one of its declared properties."
     }),
     S.makeFilter(({ titleProperty, properties }: ObjectTypeRecord) => R.has(properties, titleProperty), {
       title: "Title Property Declared",
-      description: "An object type whose title property names one of its declared properties.",
-      message: "The title property must name a declared property"
+      description: "An object type whose title property names one of its declared properties."
     }),
     S.makeFilter(
       ({ primaryKey, properties }: ObjectTypeRecord) =>
-        pipe(
-          R.get(properties, primaryKey),
-          O.map((definition) => isPrimaryKeyKind(definition.dataType.type)),
-          O.getOrElse(() => true)
-        ),
+        !O.exists(R.get(properties, primaryKey), (definition) => !isPrimaryKeyKind(definition.dataType.type)),
       {
         title: "Primary Key Type",
-        description: "An object type whose primary key holds a value that can identify an object.",
-        message:
-          "The primary key must be a string, integer, long, short, byte, double, boolean, date or timestamp property"
+        description: "An object type whose primary key holds a value that can identify an object."
       }
     )
   ],
@@ -87,12 +84,14 @@ const primaryKeyType = PrimaryKeyKind.match({
 })
 
 // What a generator needs to build a valid object type: free fields, plus the two definitions the key checks ask for.
-const ObjectTypeSeed = S.Struct({
-  record: ObjectTypeRecord,
-  primaryKeyKind: PrimaryKeyKind,
-  primaryKeyDefinition: PropertyDefinition,
-  titleDefinition: PropertyDefinition
-})
+class ObjectTypeSeed extends S.Opaque<ObjectTypeSeed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    record: S.Struct(objectTypeFields),
+    primaryKeyKind: PrimaryKeyKind,
+    primaryKeyDefinition: PropertyDefinition,
+    titleDefinition: PropertyDefinition
+  }).pipe($I.annotate("ObjectTypeSeed", { description: "Inputs for generating an object type with a key and title." }))
+) {}
 
 /**
  * A kind of object: its names, its declared properties, which of them identifies and which names an object,
@@ -112,7 +111,7 @@ const ObjectTypeSeed = S.Struct({
  * @since 0.0.0
  */
 export class ObjectType extends S.Class<ObjectType, { readonly brand: unique symbol }>($I.id("ObjectType"))(
-  ObjectTypeRecord.check(ObjectTypeKeyChecks),
+  S.Struct(objectTypeFields).check(ObjectTypeKeyChecks),
   {
     toCodecArbitrary: (): SchemaAST.Link =>
       S.link<ObjectType>()(ObjectTypeSeed, {

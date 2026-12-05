@@ -16,39 +16,39 @@
           "description": {
             "short": "The heading the screen gives each kind of file problem, with what a row of the file is called on that screen.",
             "whenToUse": "Use when a screen that asks for a file shows a `FileProblem` and needs its heading in that screen's own word for a row.",
-            "details": "`noun` is the screen's word for one row of the file, plural: `\"items\"` on the item import, `\"invoices\"` on an invoice import. Only the `empty` kind uses it; every other kind takes its heading from `fileProblemTitles`.\n\nThe sentences under the heading are the problem's own (`problem` and `todo`), never this function's.",
+            "details": "`noun` is the screen's word for one row of the file, plural: `\"items\"` on the item import, `\"invoices\"` on an invoice import. Only the `Empty` kind uses it; every other kind takes its heading from `fileProblemTitles`.\n\nThe sentences under the heading are the problem's own (`problem` and `todo`), never this function's.",
             "gotchas": "The word belongs to the screen, never to the file: passing the file's name as `noun` gives \"This file has no stock.xlsx\"."
           },
           "examples": [
             {
               "title": "Heading an empty file on the item import",
               "body": null,
-              "code": "import { fileProblemTitle } from \"@inventory/catalog-contract/Staging/values/FileProblem.value\"\n\nfileProblemTitle(\"empty\", \"items\") // \"This file has no items\"\nfileProblemTitle(\"tooLarge\", \"items\") // \"This file is too large\""
+              "code": "import { fileProblemTitle } from \"@inventory/catalog-contract/Staging/values/FileProblem.value\"\n\nfileProblemTitle(\"Empty\", \"items\") // \"This file has no items\"\nfileProblemTitle(\"TooLarge\", \"items\") // \"This file is too large\""
             }
           ],
           "overloads": [
             {
-              "form": "data-last",
+              "form": "DataLast",
               "signature": "(noun: string): (kind: FileProblemKind) => string",
               "short": "Takes the screen's word first and returns the heading for any kind, for a `pipe`.",
               "example": {
                 "title": "In a pipe",
                 "body": null,
-                "code": "import { pipe } from \"effect/Function\"\n\npipe(\"empty\", fileProblemTitle(\"invoices\")) // \"This file has no invoices\""
+                "code": "import { pipe } from \"effect/Function\"\n\npipe(\"Empty\", fileProblemTitle(\"invoices\")) // \"This file has no invoices\""
               }
             },
             {
-              "form": "data-first",
+              "form": "DataFirst",
               "signature": "(kind: FileProblemKind, noun: string): string",
               "short": "Takes the kind and the screen's word together.",
               "example": {
                 "title": "Called directly",
                 "body": null,
-                "code": "fileProblemTitle(\"noHeaderRow\", \"items\") // \"No column names found\""
+                "code": "fileProblemTitle(\"NoHeaderRow\", \"items\") // \"No column names found\""
               }
             }
           ],
-          "tags": { "category": "rules", "since": null, "stability": "stable", "deprecated": null, "default": null },
+          "tags": { "category": "rules", "since": null, "stability": "Stable", "deprecated": null, "default": null },
           "see": [
             {
               "text": "{@link fileProblemTitles} the headings that need no noun",
@@ -95,7 +95,7 @@
           },
           "examples": [],
           "overloads": [],
-          "tags": { "category": "rules", "since": null, "stability": "stable", "deprecated": null, "default": null },
+          "tags": { "category": "rules", "since": null, "stability": "Stable", "deprecated": null, "default": null },
           "see": []
         },
         {
@@ -103,17 +103,17 @@
           "kind": "const",
           "moduleName": "Staging/values/FileProblem.value",
           "apiName": "FileProblemKind",
-          "signature": "export const FileProblemKind: LiteralKit<[\"wrongType\", \"empty\", \"noHeaderRow\", \"tooLarge\", \"unreadable\", \"incomplete\"]>",
+          "signature": "export const FileProblemKind: LiteralKit<[\"WrongType\", \"Empty\", \"NoHeaderRow\", \"TooLarge\", \"Unreadable\", \"Incomplete\"]>",
           "source": { "file": "packages/catalog/contract/src/Staging/values/FileProblem.value.ts", "range": [22, 29] },
           "description": {
             "short": "The ways a file can be wrong as a whole.",
             "whenToUse": null,
-            "details": "`wrongType`: not a .csv or .xlsx, whatever its name says. `empty`: no values, or column names with no rows under them. `noHeaderRow`: no row reads as column names. `tooLarge`: over a limit. `unreadable`: damaged, cut short, or locked with a password. `incomplete`: part of it did not reach the server whole.",
+            "details": "`WrongType`: not a .csv or .xlsx, whatever its name says. `Empty`: no values, or column names with no rows under them. `NoHeaderRow`: no row reads as column names. `TooLarge`: over a limit. `Unreadable`: damaged, cut short, or locked with a password. `Incomplete`: part of it did not reach the server whole.",
             "gotchas": null
           },
           "examples": [],
           "overloads": [],
-          "tags": { "category": "schemas", "since": null, "stability": "stable", "deprecated": null, "default": null },
+          "tags": { "category": "schemas", "since": null, "stability": "Stable", "deprecated": null, "default": null },
           "see": []
         }
       ]
@@ -140,7 +140,7 @@
           },
           "examples": [],
           "overloads": [],
-          "tags": { "category": "rules", "since": null, "stability": "stable", "deprecated": null, "default": null },
+          "tags": { "category": "rules", "since": null, "stability": "Stable", "deprecated": null, "default": null },
           "see": []
         }
       ]

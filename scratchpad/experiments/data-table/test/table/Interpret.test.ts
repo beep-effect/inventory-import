@@ -1,12 +1,16 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { readerTags } from "@beep/locale/LocaleTag"
 
 import * as DataType from "../../core/DataType/DataType.model.ts"
 import { PropertyTypeKind } from "../../core/DataType/DataType.values.ts"
@@ -90,14 +94,18 @@ const everyRow: DynamicRow = R.fromEntries(
 const decodeFilter = (input: unknown) => Result.getOrThrow(S.decodeUnknownResult(Filter.ObjectFilter)(input))
 
 // A leaf of any operator, written as the wire writes it.
-const leaf = (operator: Filter.PropertyOperator, property: string, operand: unknown): Filter.ObjectFilter =>
+const leaf: {
+  (property: string, operand: unknown): (operator: Filter.PropertyOperator) => Filter.ObjectFilter
+  (operator: Filter.PropertyOperator, property: string, operand: unknown): Filter.ObjectFilter
+} = dual(3, (operator: Filter.PropertyOperator, property: string, operand: unknown): Filter.ObjectFilter =>
   decodeFilter({
     type: operator,
     property: { type: "Property", apiName: property },
     value: operator === "In" ? [operand] : operator === "IsNull" ? true : operand
   })
+)
 
-const options: HeldOptions<DynamicRow> = { locale: "en", search: [] }
+const options: HeldOptions<DynamicRow> = { locale: readerTags.english, search: [] }
 
 const where = (filter: Filter.ObjectFilter) => TableQuery.make({ where: O.some(filter) })
 
@@ -287,7 +295,7 @@ const items = Metadata.fromSpec({
 type Item = typeof items extends Metadata<infer Row> ? Row : never
 
 const item = (fields: Partial<Item>): Item => ({
-  sku: fields.name ?? "S",
+  ...O.match(O.fromUndefinedOr(fields.name), { onNone: () => ({ sku: "S" }), onSome: (sku) => ({ sku }) }),
   name: "Thing",
   note: O.none(),
   cost: BigDecimal.fromStringUnsafe("1"),
@@ -302,24 +310,34 @@ const day = S.decodeOption(DateValue)
 
 const itemOptions = (locale: string): HeldOptions<Item> => ({
   locale,
-  search: [searchColumn({ reader: items.properties.name }), searchColumn({ reader: items.properties.note })]
+  search: [searchColumn({ reader: items.property("name") }), searchColumn({ reader: items.property("note") })]
 })
 
-const run = (query: TableQuery, rows: ReadonlyArray<Item>, locale = "en"): ReadonlyArray<Item> =>
-  Result.getOrThrow(interpret(query, rows, items, itemOptions(locale))).rows
+const run: {
+  (rows: ReadonlyArray<Item>, locale: string): (query: TableQuery) => ReadonlyArray<Item>
+  (query: TableQuery, rows: ReadonlyArray<Item>, locale: string): ReadonlyArray<Item>
+} = dual(
+  3,
+  (query: TableQuery, rows: ReadonlyArray<Item>, locale: string): ReadonlyArray<Item> =>
+    Result.getOrThrow(interpret(query, rows, items, itemOptions(locale))).rows
+)
 
 const names = (rows: ReadonlyArray<Item>) => A.map(rows, (row) => row.name)
 const skus = (rows: ReadonlyArray<Item>) => A.map(rows, (row) => row.sku)
-const sortedBy = (property: string, direction: "Asc" | "Desc" = "Asc") =>
+const sortedBy: {
+  (direction: "Asc" | "Desc"): (property: string) => TableQuery
+  (property: string, direction: "Asc" | "Desc"): TableQuery
+} = dual(2, (property: string, direction: "Asc" | "Desc") =>
   TableQuery.make({
     orderBy: [PropertyOrdering.make({ property: PropertyApiName.make(property), direction: O.some(direction) })]
   })
+)
 
 describe("text in the person's language", () => {
   it("sorts accents beside their letter, digits as numbers, capitals among lowercase", () => {
     const rows = A.map(["Zeta", "Item 10", "arbol", "Banana", "Árbol", "Item 2", "apple"], (name) => item({ name }))
     // Plain code-unit order would put every capital first and "Item 10" before "Item 2".
-    expect(names(run(sortedBy("name"), rows))).toEqual([
+    expect(names(run(sortedBy("name", "Asc"), rows, readerTags.english))).toEqual([
       "apple",
       "arbol",
       "Árbol",
@@ -332,7 +350,10 @@ describe("text in the person's language", () => {
 
   it("sorts ñ after n in Spanish, and as an n in English", () => {
     const rows = A.map(["ñandu", "nube", "oso"], (name) => item({ name }))
-    expect([names(run(sortedBy("name"), rows, "es")), names(run(sortedBy("name"), rows, "en"))]).toEqual([
+    expect([
+      names(run(sortedBy("name", "Asc"), rows, readerTags.spanish)),
+      names(run(sortedBy("name", "Asc"), rows, readerTags.english))
+    ]).toEqual([
       ["nube", "ñandu", "oso"],
       ["ñandu", "nube", "oso"]
     ])
@@ -340,7 +361,7 @@ describe("text in the person's language", () => {
 
   it("matches the text leaves without case or accents, but ß is not ss", () => {
     const rows = A.map(["Árbol Grande", "Steel Towels — Ø12 µm Größe", "Washer"], (name) => item({ name }))
-    const find = (filter: Filter.ObjectFilter) => names(run(where(filter), rows))
+    const find = (filter: Filter.ObjectFilter) => names(run(where(filter), rows, readerTags.english))
     expect(find(Filter.containsText("name", "ARBOL"))).toEqual(["Árbol Grande"])
     expect(find(Filter.startsWith("name", "árbol g"))).toEqual(["Árbol Grande"])
     expect(find(Filter.endsWith("name", "GROSSE"))).toEqual([])
@@ -350,7 +371,7 @@ describe("text in the person's language", () => {
 
   it("is equal only when it is the same text", () => {
     const rows = A.map(["Supplies", "supplies"], (name) => item({ name }))
-    expect(names(run(where(Filter.eq("name", "Supplies")), rows))).toEqual(["Supplies"])
+    expect(names(run(where(Filter.eq("name", "Supplies")), rows, readerTags.english))).toEqual(["Supplies"])
   })
 })
 
@@ -362,15 +383,19 @@ describe("a column of codes", () => {
     ...itemOptions(locale),
     words: [{ property: "note", say }]
   })
-  const notes = (rows: ReadonlyArray<Item>) => A.map(rows, (row) => O.getOrElse(row.note, () => ""))
+  const notes = (rows: ReadonlyArray<Item>) => A.map(rows, (row) => O.getOrThrow(row.note))
   const rows = A.map(["Apple", "Zinc", "Kiwi", "Mango"], (code) => item({ name: code, note: O.some(code) }))
-  const sortNotes = (direction: "Asc" | "Desc", options: HeldOptions<Item>) =>
+  const sortNotes: {
+    (options: HeldOptions<Item>): (direction: "Asc" | "Desc") => string[]
+    (direction: "Asc" | "Desc", options: HeldOptions<Item>): string[]
+  } = dual(2, (direction: "Asc" | "Desc", options: HeldOptions<Item>) =>
     notes(Result.getOrThrow(interpret(sortedBy("note", direction), rows, items, options)).rows)
+  )
 
   it("sorts by the words shown, a code with no words by its stored value, compared as other text", () => {
     // anode (Zinc), drupe (Mango), Kiwi (no words), pome (Apple): the words and the bare code in one text order.
-    expect(sortNotes("Asc", withWords("en"))).toEqual(["Zinc", "Mango", "Kiwi", "Apple"])
-    expect(sortNotes("Desc", withWords("en"))).toEqual(["Apple", "Kiwi", "Mango", "Zinc"])
+    expect(sortNotes("Asc", withWords(readerTags.english))).toEqual(["Zinc", "Mango", "Kiwi", "Apple"])
+    expect(sortNotes("Desc", withWords(readerTags.english))).toEqual(["Apple", "Kiwi", "Mango", "Zinc"])
   })
 
   // A code is text: words given for a column of numbers ("two", "ten") never reorder it.
@@ -378,22 +403,22 @@ describe("a column of codes", () => {
     const numberWords: Readonly<Record<string, string>> = { "2": "two", "10": "ten" }
     const sayNumber = (value: unknown) => O.fromUndefinedOr(numberWords[String(value)])
     const counts = A.map(["10", "2"], (count) => item({ name: count, big: BigInt(count) }))
-    const sorted = interpret(sortedBy("big"), counts, items, {
-      ...itemOptions("en"),
+    const sorted = interpret(sortedBy("big", "Asc"), counts, items, {
+      ...itemOptions(readerTags.english),
       words: [{ property: "big", say: sayNumber }]
     })
     expect(names(Result.getOrThrow(sorted).rows)).toEqual(["2", "10"])
   })
 
   it("sorts by the stored code when the column gives no words", () => {
-    expect(sortNotes("Asc", itemOptions("en"))).toEqual(["Apple", "Kiwi", "Mango", "Zinc"])
+    expect(sortNotes("Asc", itemOptions(readerTags.english))).toEqual(["Apple", "Kiwi", "Mango", "Zinc"])
   })
 
   it("keeps a blank last both ways with words", () => {
     const withBlank = A.append(rows, item({ name: "none" }))
     const sorted = (direction: "Asc" | "Desc") =>
       A.map(
-        Result.getOrThrow(interpret(sortedBy("note", direction), withBlank, items, withWords("en"))).rows,
+        Result.getOrThrow(interpret(sortedBy("note", direction), withBlank, items, withWords(readerTags.english))).rows,
         (row) => row.name
       )
     expect([A.last(sorted("Asc")), A.last(sorted("Desc"))]).toEqual([O.some("none"), O.some("none")])
@@ -408,7 +433,7 @@ describe("numbers and days", () => {
       item({ name: "four and a half", cost: BigDecimal.fromStringUnsafe("4.5") }),
       item({ name: "a hair over", cost: BigDecimal.fromStringUnsafe("0.30000000000000001") })
     ]
-    const find = (filter: Filter.ObjectFilter) => names(run(where(filter), rows))
+    const find = (filter: Filter.ObjectFilter) => names(run(where(filter), rows, readerTags.english))
     expect(find(Filter.eq("cost", "4.50"))).toEqual(["four and a half"])
     expect(find(Filter.eq("cost", "0.3"))).toEqual(["sum"])
     expect(find(Filter.gt("cost", "0.3"))).toEqual(["four and a half", "a hair over"])
@@ -419,8 +444,8 @@ describe("numbers and days", () => {
       item({ name: "plus one", big: BigInt("9007199254740993") }),
       item({ name: "two to the 53", big: BigInt("9007199254740992") })
     ]
-    expect(names(run(sortedBy("big"), rows))).toEqual(["two to the 53", "plus one"])
-    expect(names(run(where(Filter.eq("big", "9007199254740993")), rows))).toEqual(["plus one"])
+    expect(names(run(sortedBy("big", "Asc"), rows, readerTags.english))).toEqual(["two to the 53", "plus one"])
+    expect(names(run(where(Filter.eq("big", "9007199254740993")), rows, readerTags.english))).toEqual(["plus one"])
   })
 })
 
@@ -435,7 +460,10 @@ describe("instants and yes or no", () => {
       item({ name: "seven utc", at: at("2024-06-19T09:00:00.000+02:00") }),
       item({ name: "next day", at: at("2024-06-20T00:00:00.000Z") })
     ]
-    expect([names(run(sortedBy("at", "Asc"), rows)), names(run(sortedBy("at", "Desc"), rows))]).toEqual([
+    expect([
+      names(run(sortedBy("at", "Asc"), rows, readerTags.english)),
+      names(run(sortedBy("at", "Desc"), rows, readerTags.english))
+    ]).toEqual([
       ["seven utc", "eight utc", "next day", "none"],
       ["next day", "eight utc", "seven utc", "none"]
     ])
@@ -443,7 +471,10 @@ describe("instants and yes or no", () => {
 
   it("puts No before Yes, and Yes before No when reversed", () => {
     const rows = [item({ name: "yes", lot: true }), item({ name: "no", lot: false })]
-    expect([names(run(sortedBy("lot", "Asc"), rows)), names(run(sortedBy("lot", "Desc"), rows))]).toEqual([
+    expect([
+      names(run(sortedBy("lot", "Asc"), rows, readerTags.english)),
+      names(run(sortedBy("lot", "Desc"), rows, readerTags.english))
+    ]).toEqual([
       ["no", "yes"],
       ["yes", "no"]
     ])
@@ -451,13 +482,14 @@ describe("instants and yes or no", () => {
 
   it("puts the Yes group before the No group, though its sort puts No first", () => {
     const type = DataType.BooleanType.make({})
-    const own = O.getOrThrow(valueOrder(type, "en"))
-    expect([A.sort([false, true], own), A.sort([false, true], groupOrder(own, "lot", type, { locale: "en" }))]).toEqual(
-      [
-        [false, true],
-        [true, false]
-      ]
-    )
+    const own = O.getOrThrow(valueOrder(type, readerTags.english))
+    expect([
+      A.sort([false, true], own),
+      A.sort([false, true], groupOrder(own, "lot", type, { locale: readerTags.english }))
+    ]).toEqual([
+      [false, true],
+      [true, false]
+    ])
   })
 })
 
@@ -470,14 +502,17 @@ describe("blanks", () => {
   ]
 
   it("sort last both ways, in the order they had", () => {
-    expect([names(run(sortedBy("day", "Asc"), rows)), names(run(sortedBy("day", "Desc"), rows))]).toEqual([
+    expect([
+      names(run(sortedBy("day", "Asc"), rows, readerTags.english)),
+      names(run(sortedBy("day", "Desc"), rows, readerTags.english))
+    ]).toEqual([
       ["early", "late", "none", "also none"],
       ["late", "early", "none", "also none"]
     ])
   })
 
   it("never match a comparison, and Not keeps them", () => {
-    const find = (filter: Filter.ObjectFilter) => names(run(where(filter), rows))
+    const find = (filter: Filter.ObjectFilter) => names(run(where(filter), rows, readerTags.english))
     expect(find(Filter.lt("day", "2030-01-01"))).toEqual(["late", "early"])
     expect(find(Filter.not(Filter.lt("day", "2030-01-01")))).toEqual(["none", "also none"])
     expect(find(Filter.isNull("day"))).toEqual(["none", "also none"])
@@ -490,7 +525,7 @@ describe("blanks", () => {
       item({ name: "empty", note: O.some("") }),
       item({ name: "none" })
     ]
-    const find = (filter: Filter.ObjectFilter) => names(run(where(filter), notes))
+    const find = (filter: Filter.ObjectFilter) => names(run(where(filter), notes, readerTags.english))
     expect(find(Filter.isNull("note"))).toEqual(["empty", "none"])
     expect(find(Filter.ne("note", "x"))).toEqual(["empty", "none"])
   })
@@ -499,7 +534,7 @@ describe("blanks", () => {
 describe("combinators, lists and ties", () => {
   it("lets an empty In match every row, as the port says", () => {
     const rows = [item({ name: "a" }), item({ name: "b" })]
-    expect(names(run(where(Filter.oneOf("name", [])), rows))).toEqual(["a", "b"])
+    expect(names(run(where(Filter.oneOf("name", [])), rows, readerTags.english))).toEqual(["a", "b"])
   })
 
   it("keeps tied rows in the order they were held", () => {
@@ -510,8 +545,8 @@ describe("combinators, lists and ties", () => {
       item({ sku: "D", lot: false })
     ]
     const held = skus(rows)
-    expect(skus(run(sortedBy("lot"), rows))).toEqual([held[1], held[3], held[0], held[2]])
-    expect(skus(run(sortedBy("lot", "Desc"), rows))).toEqual([held[0], held[2], held[1], held[3]])
+    expect(skus(run(sortedBy("lot", "Asc"), rows, readerTags.english))).toEqual([held[1], held[3], held[0], held[2]])
+    expect(skus(run(sortedBy("lot", "Desc"), rows, readerTags.english))).toEqual([held[0], held[2], held[1], held[3]])
   })
 
   it("matches an element operator on a list when some element matches", () => {
@@ -549,16 +584,16 @@ describe("search", () => {
       item({ name: "Steel Box" }),
       item({ name: "Tube Clamp" })
     ]
-    const search = (text: string) => names(run(TableQuery.make({ search: text }), rows))
+    const search = (text: string) => names(run(TableQuery.make({ search: text }), rows, readerTags.english))
     expect(search("steel tube")).toEqual(["Steel Tube"])
     expect(search("  ARBOL ")).toEqual(["Steel Tube"])
     expect(search("   ")).toEqual(["Steel Tube", "Steel Box", "Tube Clamp"])
-    expect(wordsOf("  Größe  Árbol ", "en")).toEqual(["große", "arbol"])
+    expect(wordsOf("  Größe  Árbol ", readerTags.english)).toEqual(["große", "arbol"])
   })
 
   it("counts what matched against what was held", () => {
     const rows = [item({ name: "Steel" }), item({ name: "Brass" })]
-    const result = interpret(TableQuery.make({ search: "steel" }), rows, items, itemOptions("en"))
+    const result = interpret(TableQuery.make({ search: "steel" }), rows, items, itemOptions(readerTags.english))
     expect(Result.map(result, ({ matching, held }) => [matching, held])).toEqual(Result.succeed([1, 2]))
   })
 })
@@ -587,6 +622,6 @@ describe("the query as data", () => {
       within: []
     })
     expect(Result.getOrThrow(S.decodeResult(TableQuery)(encoded))).toEqual(query)
-    expect(Result.isFailure(S.decodeResult(TableQuery)({ search: Str.repeat(201)("x") }))).toBe(true)
+    assertDefined(S.decodeResult(TableQuery)({ search: Str.repeat(201)("x") }).pipe(Result.flip, Result.getOrThrow))
   })
 })

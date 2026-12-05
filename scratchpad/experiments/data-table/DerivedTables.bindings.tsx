@@ -4,16 +4,17 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as Atom from "effect/reactivity/Atom"
 
 import { facetsShown, itemRows, shownRows, tableQuery, tableQueryRefused } from "./DataTable.atoms.ts"
 import { itemsAround } from "./DataTable.data.tsx"
 import { everyTypeViewBinding, itemsViewBinding } from "./DataTableView.atoms.ts"
 import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
 import { openingOf } from "./DerivedTable.binding.ts"
+import { bindingRefused } from "./DerivedTables.atoms.ts"
 import { everyTypeAll, everyTypeFacets, everyTypeQuery, everyTypeRefused, everyTypeShown } from "./EveryType.atoms.ts"
 import type { EveryTypeRow } from "./EveryType.data.tsx"
 import { everyTypeAround } from "./EveryType.data.tsx"
@@ -36,7 +37,7 @@ export const itemsBinding = Result.map(
     query: tableQuery,
     view,
     opened,
-    refused: Atom.make((get) => A.appendAll(get(tableQueryRefused), get(refused))),
+    refused: bindingRefused({ query: tableQueryRefused, view: refused }),
     shown: shownRows,
     all: itemRows,
     summary,
@@ -101,7 +102,7 @@ export const everyTypeBinding = Result.map(
     query: everyTypeQuery,
     view,
     opened,
-    refused: Atom.make((get) => A.appendAll(get(everyTypeRefused), get(refused))),
+    refused: bindingRefused({ query: everyTypeRefused, view: refused }),
     shown: everyTypeShown,
     all: everyTypeAll,
     summary,

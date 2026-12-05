@@ -4,17 +4,21 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
+import type * as Equivalence from "effect/Equivalence"
 import { dual } from "effect/Function"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as Str from "effect/String"
+
+import * as Formatters from "@beep/locale/Formatters"
 
 import type { SharedValueKind } from "../core/DataType/DataType.values.ts"
-import type { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
+import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import { orderable } from "../core/Ordering/Ordering.policy.ts"
 import { PropertyType } from "../core/Property/Property.model.ts"
 import { isValue } from "../core/Value/Value.behavior.ts"
@@ -37,10 +41,8 @@ import type { ResolvedColumn } from "./Resolve.ts"
  *
  * @category rules
  */
-export const textOrder = (locale: string): Order.Order<string> => {
-  const collator = new Intl.Collator(locale, { sensitivity: "base", numeric: true })
-  return Order.make((self, that) => Num.sign(collator.compare(self, that)))
-}
+export const textOrder = (locale: string): Order.Order<string> =>
+  Formatters.forLanguageTag(locale).wordOrder({ sensitivity: "base", numeric: true })
 
 // A sort puts No before Yes ascending, as a spreadsheet sorts FALSE before TRUE, and Yes first descending
 // (decision a-yes-group-comes-first-and-a-sort-puts-no-first). Groups take the other order: `groupOrder`.
@@ -54,21 +56,23 @@ const booleanOrder: Order.Order<boolean> = Order.Boolean
 export interface Scalar {
   readonly is: P.Predicate<unknown>
   readonly order: Order.Order<unknown>
-  readonly equals: (self: unknown, that: unknown) => boolean
+  readonly equals: Equivalence.Equivalence<unknown>
 }
 
 // A value that is not the data type's own never reaches `order` or `equals`: the interpreter reads it as a blank.
-const scalar = <A>(
-  is: P.Refinement<unknown, A>,
-  order: Order.Order<A>,
-  equals: (self: A, that: A) => boolean
-): Scalar => ({
+const scalar: {
+  <A>(order: Order.Order<A>, equals: Equivalence.Equivalence<A>): (is: P.Refinement<unknown, A>) => Scalar
+  <A>(is: P.Refinement<unknown, A>, order: Order.Order<A>, equals: Equivalence.Equivalence<A>): Scalar
+} = dual(3, <A>(is: P.Refinement<unknown, A>, order: Order.Order<A>, equals: Equivalence.Equivalence<A>): Scalar => ({
   is,
   order: Order.make((self, that) => (is(self) && is(that) ? order(self, that) : 0)),
   equals: (self, that) => is(self) && is(that) && equals(self, that)
-})
+}))
 
-const same = <A>(self: A, that: A): boolean => self === that
+const same: {
+  <A>(that: A): (self: A) => boolean
+  <A>(self: A, that: A): boolean
+} = dual(2, <A>(self: A, that: A): boolean => self === that)
 
 // The order and equality of each scalar data type over its decoded values. A decimal is never read as a float, a long
 // is a bigint, a day compares as its `YYYY-MM-DD` text, an instant by its time; text orders in the person's language
@@ -126,7 +130,8 @@ export const valueOrder: {
 export const isBlank = (value: O.Option<unknown>): boolean =>
   O.match(value, {
     onNone: () => true,
-    onSome: (present) => (P.isString(present) && present === "") || (A.isArray(present) && present.length === 0)
+    onSome: (present) =>
+      (P.isString(present) && Str.isEmpty(present)) || (A.isArray(present) && A.isReadonlyArrayEmpty(present))
   })
 
 // A value that is not its column's own (it fails the data type's guard: 21.5 in a whole-number column, a decimal held
@@ -146,24 +151,26 @@ export const isBlankFor =
 
 // One sort key over rows: its value read and held to the data type (anything else reads as a blank), a blank after
 // every value in both directions (decision a-blank-sorts-last-both-ways), the value order flipped for `Desc` only.
-const keyOrder = <Row>(
-  read: (row: Row) => O.Option<unknown>,
-  order: Order.Order<unknown>,
-  descending: boolean
-): Order.Order<Row> =>
-  Order.make((self, that) => {
-    const left = read(self)
-    const right = read(that)
-    return O.isNone(left)
-      ? O.isNone(right)
-        ? 0
-        : 1
-      : O.isNone(right)
-        ? -1
-        : descending
-          ? order(right.value, left.value)
-          : order(left.value, right.value)
-  })
+const keyOrder: {
+  (order: Order.Order<unknown>, descending: boolean): <Row>(read: (row: Row) => O.Option<unknown>) => Order.Order<Row>
+  <Row>(read: (row: Row) => O.Option<unknown>, order: Order.Order<unknown>, descending: boolean): Order.Order<Row>
+} = dual(
+  3,
+  <Row>(read: (row: Row) => O.Option<unknown>, order: Order.Order<unknown>, descending: boolean): Order.Order<Row> =>
+    Order.make((self, that) => {
+      const left = read(self)
+      const right = read(that)
+      return O.isNone(left)
+        ? O.isNone(right)
+          ? 0
+          : 1
+        : O.isNone(right)
+          ? -1
+          : descending
+            ? order(right.value, left.value)
+            : order(left.value, right.value)
+    })
+)
 
 /**
  * The owner's words for a column of codes, as the sort reads them: the property, and the words of one of its values
@@ -209,20 +216,27 @@ export const codeWordsOf = <Row>(table: {
  *
  * @category rules
  */
-export const byWords: {
+export const orderByCodeLabel: {
   (name: string, type: PropertyType, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
   (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown>
 } = dual(
   4,
   (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown> =>
     O.match(
-      A.findFirst(PropertyType.guards.String(type) ? (reading.words ?? []) : [], (entry) => entry.property === name),
+      PropertyType.guards.String(type)
+        ? O.flatMap(
+            O.fromUndefinedOr(reading.words),
+            A.findFirst((entry: NonNullable<OrderReading["words"]>[number]) => entry.property === name)
+          )
+        : O.none(),
       {
         onNone: () => own,
         onSome: (entry) =>
-          Order.mapInput(textOrder(reading.locale), (value: unknown) =>
-            O.getOrElse(entry.say(value), () => (P.isString(value) ? value : String(value)))
-          )
+          Order.mapInput(textOrder(reading.locale), (value: unknown) => {
+            const words = entry.say(value)
+            if (O.isSome(words)) return words.value
+            return P.isString(value) ? value : String(value)
+          })
       }
     )
 )
@@ -230,7 +244,7 @@ export const byWords: {
 /**
  * The order of one column's groups: a yes or no puts the Yes group first (decision
  * a-yes-group-comes-first-and-a-sort-puts-no-first), though its sort puts No first; any other column's groups come in
- * the order the column sorts by ({@link byWords}). Not set follows every group whatever the order.
+ * the order the column sorts by ({@link orderByCodeLabel}). Not set follows every group whatever the order.
  *
  * **Example** (Group a yes or no with Yes first)
  *
@@ -253,11 +267,15 @@ export const groupOrder: {
 } = dual(
   4,
   (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown> =>
-    PropertyType.guards.Boolean(type) ? Order.flip(own) : byWords(own, name, type, reading)
+    PropertyType.guards.Boolean(type) ? Order.flip(own) : orderByCodeLabel(own, name, type, reading)
 )
 
-const readerOf = <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
+const readerOf: {
+  (name: string): <Row>(metadata: Metadata<Row>) => O.Option<PropertyReader<Row, unknown>>
+  <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>>
+} = dual(2, <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
   A.findFirst(metadata.ordered, (reader) => reader.name === name)
+)
 
 /**
  * The order of rows by a list of sort keys, the first deciding and each later one breaking ties. A column of codes is
@@ -284,8 +302,8 @@ export const orderFor: {
                 return A.of(
                   keyOrder(
                     read,
-                    byWords(found.order, key.property, reader.definition.dataType, reading),
-                    O.getOrElse(key.direction, () => "Asc") === "Desc"
+                    orderByCodeLabel(found.order, key.property, reader.definition.dataType, reading),
+                    PropertyOrdering.directionOf(key) === "Desc"
                   )
                 )
               }

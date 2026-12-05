@@ -3,30 +3,38 @@
  * the interpreter: a throwaway script, kept outside the repository, counted the same rows' category, unit and tags in
  * plain Python, alone, under a quantity bound, and under an "any" join with Lot tracked.
  */
+
 import { describe, expect, it, layer } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 
-import { itemsMetadata, itemsSearch, itemsWords } from "../../DataTable.data.tsx"
+import type { Internals } from "@alchemy.run/domain/Model"
+
+import { readerTags } from "@beep/locale/LocaleTag"
+
+import { itemsMetadata, itemsSearch, readableItemCodes } from "../../DataTable.data.tsx"
 import { itemsDerived } from "../../ItemsDerived.data.ts"
 import * as Filter from "../../core/Filter/index.ts"
 import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../../source/ScratchItems.layer.ts"
 import { ItemSample } from "../../source/ScratchItems.query.ts"
 import { facetBounds, facetScope, facetValues, withoutProperty } from "../../table/Facet.rules.ts"
-import type { Facet } from "../../table/Facet.ts"
-import { FacetRequest } from "../../table/Facet.ts"
+import { Facet, FacetRequest } from "../../table/Facet.ts"
 import { addCondition, setJoin, setSearch } from "../../table/QueryEdit.rules.ts"
+import type { QueryRefused } from "../../table/QueryRefused.ts"
 import { TableQuery } from "../../table/TableQuery.ts"
 import { TableSource } from "../../table/TableSource.ts"
 
 const metadata = Result.getOrThrow(itemsMetadata)
-const options = { locale: "en", search: itemsSearch, words: itemsWords }
+const options = { locale: readerTags.english, search: itemsSearch, words: readableItemCodes }
 const name = PropertyApiName.make
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
@@ -34,7 +42,7 @@ const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
 )
 
 const counts = (facet: Facet): Readonly<Record<string, number>> =>
-  facet._tag === "Values"
+  Facet.guards.Values(facet)
     ? { ...R.fromEntries(A.map(facet.values, (found) => [String(found.value), found.count] as const)), "": facet.blank }
     : {}
 
@@ -47,7 +55,7 @@ const lotTracked = Filter.eq("lotTracked", true)
 layer(scratchItemsLayer)("the facets of held rows", (it) => {
   it.effect(
     "counts each category and unit of every row, with Not set at 0, as the script counted them",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const rows = yield* messyRows
       const held = { rows, metadata, options }
       const category = Result.getOrThrow(facetValues(held, TableQuery.empty, values("category")))
@@ -66,13 +74,13 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
 
   it.effect(
     "lists a column's values in the order it sorts by: a code by the words shown, not as its property declares them",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const rows = yield* messyRows
       const held = { rows, metadata, options }
       const order = (property: string) =>
         Result.getOrThrow(
           Result.map(facetValues(held, TableQuery.empty, values(property)), (facet) =>
-            facet._tag === "Values" ? A.map(facet.values, (found) => found.value) : []
+            Facet.guards.Values(facet) ? A.map(facet.values, (found) => found.value) : []
           )
         )
       // Declared RawMaterials first; the words shown read components, finished-goods, packaging, raw-materials, supplies.
@@ -84,7 +92,7 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
 
   it.effect(
     "counts a column's values in the rows the other filters leave, never its own",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const rows = yield* messyRows
       const held = { rows, metadata, options }
       const query = pipe(TableQuery.empty, addCondition(lowStock), addCondition(supplies))
@@ -104,7 +112,7 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
 
   it.effect(
     "under the any join, counts the rows that ticking the value would show, the facet's own ticks kept",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const rows = yield* messyRows
       const held = { rows, metadata, options }
       // The oracle, read off the rows without the interpreter: a row shows when it is lot tracked, a supply, or holds
@@ -133,13 +141,13 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
 
   it.effect(
     "says how many held rows are blank whatever the query, so Not set is offered only where a row is blank",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const rows = yield* messyRows
       const held = { rows, metadata, options }
       const query = pipe(TableQuery.empty, addCondition(lowStock))
       const heldBlank = (property: string) => {
         const facet = Result.getOrThrow(facetValues(held, query, values(property)))
-        return facet._tag === "Values" ? facet.held : -1
+        return Facet.guards.Values(facet) ? facet.held : -1
       }
       expect([heldBlank("category"), heldBlank("uom"), heldBlank("tags")]).toEqual([
         0,
@@ -152,7 +160,7 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
 
   it.effect(
     "counts a list by its elements, and its blank rows",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const rows = yield* messyRows
       const tags = Result.getOrThrow(facetValues({ rows, metadata, options }, TableQuery.empty, values("tags")))
       expect(counts(tags)).toEqual({
@@ -174,7 +182,7 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
 
   it.effect(
     "keeps the search in every count, and lists at most the limit asked",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const rows = yield* messyRows
       const held = { rows, metadata, options }
       const searched = Result.getOrThrow(facetValues(held, setSearch(TableQuery.empty, "tape"), values("category")))
@@ -182,13 +190,13 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
       const cut = Result.getOrThrow(
         facetValues(held, TableQuery.empty, FacetRequest.cases.Values.make({ property: name("uom"), limit: 2 }))
       )
-      expect(cut._tag === "Values" ? [cut.values.length, cut.distinct, cut.truncated] : []).toEqual([2, 5, true])
+      expect(Facet.guards.Values(cut) ? [cut.values.length, cut.distinct, cut.truncated] : []).toEqual([2, 5, true])
     })
   )
 
   it.effect(
     "finds a column's lowest and highest value in the rows the other filters leave",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const rows = yield* messyRows
       const held = { rows, metadata, options }
       const all = Result.getOrThrow(facetBounds(held, TableQuery.empty, name("quantityOnHand")))
@@ -209,7 +217,7 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
       )
       expect(
         A.map([all, ofSupplies, underAny], (facet) =>
-          facet._tag === "Bounds" ? [facet.min, facet.max, facet.blank] : []
+          Facet.guards.Bounds(facet) ? [facet.min, facet.max, facet.blank] : []
         )
       ).toEqual([
         [O.some(0), O.some(4869), 0],
@@ -221,16 +229,21 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
 
   it.effect(
     "refuses a column that is not there, and answers the held source's facets in one call",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RpcClientError.RpcClientError | QueryRefused,
+      Internals | Scope.Scope
+    > {
       const rows = yield* messyRows
       const held = { rows, metadata, options }
-      expect(Result.isFailure(facetValues(held, TableQuery.empty, values("colour")))).toBe(true)
+      assertDefined(facetValues(held, TableQuery.empty, values("colour")).pipe(Result.flip, Result.getOrThrow))
       const source = TableSource.held(rows, metadata, options)
       const facets = yield* source.facets(TableQuery.empty, [
         values("category"),
         FacetRequest.cases.Bounds.make({ property: name("quantityOnHand") })
       ])
-      expect(A.map(facets, (facet) => facet._tag)).toEqual(["Values", "Bounds"])
+      expect(A.map(facets, Facet.guards.Values)).toEqual([true, false])
+      expect(A.map(facets, Facet.guards.Bounds)).toEqual([false, true])
     })
   )
 })

@@ -4,17 +4,25 @@
  * over the same stored rows), written here as they came out; and the group counts of First received, Qty on hand and
  * Active.
  */
+
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 
-import { itemsMetadata, itemsSearch, itemsTable, itemsWords } from "../DataTable.data.tsx"
+import type { Internals } from "@alchemy.run/domain/Model"
+
+import { readerTags } from "@beep/locale/LocaleTag"
+
+import { itemsMetadata, itemsSearch, itemsTable, readableItemCodes } from "../DataTable.data.tsx"
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
@@ -22,16 +30,17 @@ import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer
 import { ItemSample } from "../source/ScratchItems.query.ts"
 import { groupedValueText } from "../table/Group.rules.ts"
 import { GroupLevel } from "../table/Group.ts"
+import type { QueryRefused } from "../table/QueryRefused.ts"
 import { TableQuery } from "../table/TableQuery.ts"
 import { TableSource } from "../table/TableSource.ts"
 import { ColumnView, TableView } from "../table/TableView.ts"
 import { summaryRequestOf } from "../table/TotalChoice.rules.ts"
-import type { Calculation, GroupNode } from "../table/Totals.ts"
+import type { Calculation, GroupNode, TableSummary } from "../table/Totals.ts"
 import { SummaryRequest, TotalValue } from "../table/Totals.ts"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 const table = Result.getOrThrow(itemsTable)
-const options = { locale: "en", search: itemsSearch, words: itemsWords }
+const options = { locale: readerTags.english, search: itemsSearch, words: readableItemCodes }
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
   Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy })), A.map(itemsDerived.row))
@@ -70,12 +79,15 @@ const writtenGroup = (group: GroupNode): Written => ({
   groups: A.map(group.groups, writtenGroup)
 })
 
-const leaf = (key: string, count: number, subtotals: ReadonlyArray<string>): Written => ({
+const leaf: {
+  (count: number, subtotals: ReadonlyArray<string>): (key: string) => Written
+  (key: string, count: number, subtotals: ReadonlyArray<string>): Written
+} = dual(3, (key: string, count: number, subtotals: ReadonlyArray<string>): Written => ({
   key,
   count,
   subtotals,
   groups: []
-})
+}))
 
 // The oracle's Category then UoM: Unit cost Sum, Qty on hand Sum (in the row's unit), First received Filled.
 const oracleSums: ReadonlyArray<Written> = [
@@ -192,11 +204,19 @@ const oracleAverages: ReadonlyArray<readonly [string, string, ReadonlyArray<read
   ]
 ]
 
-const column = (property: string, total: O.Option<Calculation>) =>
+const column: {
+  (total: O.Option<Calculation>): (property: string) => ColumnView
+  (property: string, total: O.Option<Calculation>): ColumnView
+} = dual(2, (property: string, total: O.Option<Calculation>) =>
   ColumnView.make({ property: PropertyApiName.make(property), total })
+)
 
-const groupedBy = (groupBy: ReadonlyArray<string>, columns: TableView["columns"]) =>
+const groupedBy: {
+  (columns: TableView["columns"]): (groupBy: ReadonlyArray<string>) => TableView
+  (groupBy: ReadonlyArray<string>, columns: TableView["columns"]): TableView
+} = dual(2, (groupBy: ReadonlyArray<string>, columns: TableView["columns"]) =>
   TableView.make({ columns, groupBy: A.map(groupBy, (property) => PropertyApiName.make(property)) })
+)
 
 const allLeaves = (groups: ReadonlyArray<GroupNode>): ReadonlyArray<GroupNode> =>
   A.flatMap(groups, (group) => (A.isReadonlyArrayNonEmpty(group.groups) ? allLeaves(group.groups) : [group]))
@@ -204,7 +224,11 @@ const allLeaves = (groups: ReadonlyArray<GroupNode>): ReadonlyArray<GroupNode> =
 layer(scratchItemsLayer)("the groups against the oracle", (it) => {
   it.effect(
     "groups Category then UoM with each group's count and subtotals as the oracle does, a code in the order its words read",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RpcClientError.RpcClientError | QueryRefused,
+      Internals | Scope.Scope
+    > {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
       const view = groupedBy(
@@ -229,17 +253,21 @@ layer(scratchItemsLayer)("the groups against the oracle", (it) => {
     ["average", "Avg", oracleAverages]
   ] as const)(
     "works out the %s of each group as the oracle does",
-    Effect.fnUntraced(function* ([, calculation, oracle]) {
+    Effect.fnUntraced(function* ([, calculation, oracle]): Effect.fn.Return<
+      void,
+      RpcClientError.RpcClientError | QueryRefused,
+      Internals | Scope.Scope
+    > {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
       const view = groupedBy(["category", "uom"], [column("unitCost", O.some(calculation))])
       const summary = yield* source.summary(TableQuery.make({}), summaryRequestOf(view, table.columns))
       const found = A.map(summary.groups, (group) => [
         groupedValueText(group.key),
-        written(group.subtotals[0]?.result ?? TotalValue.cases.NotSet.make({})),
+        written(A.head(group.subtotals).pipe(O.getOrThrow).result),
         A.map(group.groups, (inner) => [
           groupedValueText(inner.key),
-          written(inner.subtotals[0]?.result ?? TotalValue.cases.NotSet.make({}))
+          written(A.head(inner.subtotals).pipe(O.getOrThrow).result)
         ])
       ])
       expect(found).toEqual(oracle)
@@ -248,7 +276,11 @@ layer(scratchItemsLayer)("the groups against the oracle", (it) => {
 
   it.effect(
     "puts the blank days in Not set, last, and every other day in a group of its own",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RpcClientError.RpcClientError | QueryRefused,
+      Internals | Scope.Scope
+    > {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
       const summary = yield* source.summary(
@@ -264,7 +296,11 @@ layer(scratchItemsLayer)("the groups against the oracle", (it) => {
 
   it.effect(
     "keys a quantity on its value and its unit together, and Active on yes or no",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RpcClientError.RpcClientError | QueryRefused,
+      Internals | Scope.Scope
+    > {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
       const byQuantity = yield* source.summary(
@@ -301,7 +337,11 @@ layer(scratchItemsLayer)("the groups against the oracle", (it) => {
 
   it.effect(
     "refuses grouping by a list of text and by a group of fields, naming the column",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RpcClientError.RpcClientError | TableSummary,
+      Internals | Scope.Scope
+    > {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
       for (const property of ["tags", "dimensions", "vendors"]) {
@@ -324,7 +364,11 @@ layer(scratchItemsLayer)("the groups against the oracle", (it) => {
 
   it.effect(
     "grouped and sorted by Active, the Yes group comes first and a sort ascending puts No first inside a group",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RpcClientError.RpcClientError | QueryRefused,
+      Internals | Scope.Scope
+    > {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
       const sortedBy = (direction: "Asc" | "Desc") =>
@@ -343,8 +387,12 @@ layer(scratchItemsLayer)("the groups against the oracle", (it) => {
           )
         )
       // Whether a list reads in an order: each one not before the one ahead of it.
-      const inOrder = (values: ReadonlyArray<unknown>, order: Order.Order<boolean>) =>
+      const inOrder: {
+        (order: Order.Order<boolean>): (values: ReadonlyArray<unknown>) => boolean
+        (values: ReadonlyArray<unknown>, order: Order.Order<boolean>): boolean
+      } = dual(2, (values: ReadonlyArray<unknown>, order: Order.Order<boolean>) =>
         A.every(A.zip(values, A.drop(values, 1)), ([self, that]) => order(self === true, that === true) <= 0)
+      )
       for (const direction of ["Asc", "Desc"] as const) {
         // The groups' order is the group rule's whichever way the rows sort.
         const byActive = yield* source.summary(
@@ -355,7 +403,9 @@ layer(scratchItemsLayer)("the groups against the oracle", (it) => {
       }
       // Grouped by Category and sorted by Active, each group's rows read in the query's order, as the screen draws
       // them: No first ascending, Yes first descending.
-      const inGroups = Effect.fnUntraced(function* (direction: "Asc" | "Desc") {
+      const inGroups = Effect.fnUntraced(function* (
+        direction: "Asc" | "Desc"
+      ): Effect.fn.Return<unknown[][], QueryRefused> {
         const sorted = yield* source.rows(sortedBy(direction))
         const keys = A.map(sorted.rows, keyOf)
         const summary = yield* source.summary(
@@ -367,10 +417,7 @@ layer(scratchItemsLayer)("the groups against the oracle", (it) => {
             A.sort(
               group.rows,
               Order.mapInput(Order.Number, (key: string) =>
-                O.getOrElse(
-                  A.findFirstIndex(keys, (found) => found === key),
-                  () => -1
-                )
+                A.findFirstIndex(keys, (found) => found === key).pipe(O.getOrThrow)
               )
             ),
             activeOf

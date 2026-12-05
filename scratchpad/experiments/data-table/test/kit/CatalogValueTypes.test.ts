@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -9,11 +12,14 @@ import * as Str from "effect/String"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import { readerTags } from "@beep/locale/LocaleTag"
+
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 
 import * as Filter from "../../core/Filter/index.ts"
 import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "../../core/Ordering/Ordering.model.ts"
+import { $I } from "../../internal/identity.ts"
 import { catalogDayOf, catalogValueTypes } from "../../kit/CatalogValueTypes.data.ts"
 import { experimentKit } from "../../kit/ExperimentKit.data.ts"
 import { interpret } from "../../table/Interpret.rules.ts"
@@ -23,11 +29,13 @@ import { TableQuery } from "../../table/TableQuery.ts"
 import { TablePreview } from "../table/TablePreview.fixture.ts"
 
 // A row of the catalog's days under names no catalog field has: the day is found by IsoDate's identity, never by a name.
-const Delivery = S.Struct({
-  code: S.String,
-  arrived: IsoDate,
-  returned: S.OptionFromNullOr(IsoDate)
-})
+class Delivery extends S.Opaque<Delivery, { readonly brand: unique symbol }>()(
+  S.Struct({
+    code: S.String,
+    arrived: IsoDate,
+    returned: S.OptionFromNullOr(IsoDate)
+  }).pipe($I.annotate("Delivery", { description: "A delivery and the days the catalog reads" }))
+) {}
 
 const decodeDeliveries = (input: unknown) => Result.getOrThrow(S.decodeUnknownResult(S.Array(Delivery))(input))
 const deliveries = decodeDeliveries([
@@ -55,7 +63,7 @@ const said = (drawn: Drawn): string =>
     Shown: ({ element }) => textOf(element)
   })
 
-const options = { locale: "en", search: [] }
+const options = { locale: readerTags.english, search: [] }
 const codesOf = (query: TableQuery) =>
   A.map(Result.getOrThrow(interpret(query, deliveries, metadata, options)).rows, (row) => row.code)
 const byArrival = TableQuery.make({
@@ -63,14 +71,18 @@ const byArrival = TableQuery.make({
 })
 
 // The reader's zone, set for the length of one reading: what a browser west or east of UTC would hold.
-const inZone = <A>(zone: string, read: () => A): A => {
-  vi.stubEnv("TZ", zone)
-  try {
-    return read()
-  } finally {
-    vi.unstubAllEnvs()
-  }
-}
+const inZone: {
+  <Value>(read: () => Value): (zone: string) => Value
+  <Value>(zone: string, read: () => Value): Value
+} = dual(2, <Value>(zone: string, read: () => Value): Value =>
+  Effect.runSync(
+    Effect.acquireUseRelease(
+      Effect.sync(() => vi.stubEnv("TZ", zone)),
+      () => Effect.sync(read),
+      () => Effect.sync(() => vi.unstubAllEnvs())
+    )
+  )
+)
 
 // What the table makes of the held days in the zone set: the instant's local clock, the values it reads, the cells it
 // draws, an "is" filter on one day and the order by day.
@@ -80,7 +92,7 @@ const readIn = (zone: string) =>
     const local = DateTime.toDate(held)
     return {
       localClock: `${local.getDate()} ${local.getHours()}:00`,
-      values: A.map(deliveries, (row) => O.getOrNull(metadata.properties.arrived.value(row))),
+      values: A.map(deliveries, (row) => O.getOrThrow(metadata.property("arrived").value(row))),
       cells: A.map(deliveries, (row) => [said(columnOf("arrived").draw(row)), said(columnOf("returned").draw(row))]),
       onTheNineteenth: codesOf(TableQuery.make({ where: O.some(Filter.eq("arrived", "2024-06-19")), orderBy: [] })),
       ordered: codesOf(byArrival)
@@ -101,13 +113,13 @@ const asWritten = {
 describe("the catalog's day in the table", () => {
   it("finds a field of IsoDate by its identity, whatever the field is called, and reads it as a Date", () => {
     expect([
-      metadata.properties.arrived.definition.dataType.type,
-      metadata.properties.returned.definition.dataType.type
+      metadata.property("arrived").definition.dataType.type,
+      metadata.property("returned").definition.dataType.type
     ]).toEqual(["Date", "Date"])
     expect([
-      metadata.properties.arrived.reads,
-      metadata.properties.returned.reads,
-      metadata.properties.code.reads
+      metadata.property("arrived").reads,
+      metadata.property("returned").reads,
+      metadata.property("code").reads
     ]).toEqual([true, true, false])
   })
 
@@ -132,16 +144,20 @@ describe("the catalog's day in the table", () => {
 
   it("keeps an instant that is not midnight UTC as held, so its cell says Mismatch, never a day beside it", () => {
     const late = { ...first, arrived: DateTime.makeUnsafe("2024-06-19T22:00:00.000Z") }
-    expect(O.getOrNull(metadata.properties.arrived.value(late))).toBe(late.arrived)
+    const held = metadata.property("arrived").value(late)
+    assertSome(held, late.arrived)
+    expect(held.value).toBe(late.arrived)
     expect(said(columnOf("arrived").draw(late))).toBe("Mismatch")
-    expect(O.isNone(catalogDayOf(late.arrived))).toBe(true)
+    late.arrived.pipe(catalogDayOf, assertNone)
   })
 
   it("refuses, by its name, a field of instants that carries no day's identity", () => {
-    const Stamped = S.Struct({
-      code: S.String,
-      at: S.declare((input: unknown): input is DateTime.Utc => DateTime.isDateTime(input))
-    })
+    class Stamped extends S.Opaque<Stamped, { readonly brand: unique symbol }>()(
+      S.Struct({
+        code: S.String,
+        at: S.declare((input: unknown): input is DateTime.Utc => DateTime.isDateTime(input))
+      }).pipe($I.annotate("Stamped", { description: "An unrecognized timestamp field" }))
+    ) {}
     expect(
       Result.match(Metadata.fromSchema(Stamped, catalogValueTypes, { primaryKey: "code", titleProperty: "code" }), {
         onFailure: (refused) => A.map(refused, (field) => [field.path, field.reason._tag]),

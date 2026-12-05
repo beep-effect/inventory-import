@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -63,7 +64,7 @@ const leavesOf = (filter: Filter.ObjectFilter): ReadonlyArray<string> =>
 
 /**
  * One row a data type: what the menu offers, and each leaf of the port's row the menu does not write, with why. The
- * menu's comparisons are today's (rule 1), so a leaf today's never offers stays withheld until Benjamin says.
+ * menu's comparisons are today's (rule 1), so the menu withholds comparisons that today's table cannot offer.
  */
 interface MatrixRow {
   readonly type: PropertyTypeKind
@@ -98,13 +99,16 @@ const dateOffered: ReadonlyArray<ConditionOperator> = [
 ]
 const noAnyOfOnDays = { leaf: "In", why: "today's date filter offers no 'is any of'" }
 
-const numberRow = (type: PropertyTypeKind, dataType: PropertyType): MatrixRow => ({
+const numberRow: {
+  (dataType: PropertyType): (type: PropertyTypeKind) => MatrixRow
+  (type: PropertyTypeKind, dataType: PropertyType): MatrixRow
+} = dual(2, (type: PropertyTypeKind, dataType: PropertyType): MatrixRow => ({
   type,
   dataType,
   offered: numberOffered,
   withheld: [noAnyOfOnNumbers],
   orderable: true
-})
+}))
 
 const matrix: ReadonlyArray<MatrixRow> = [
   {
