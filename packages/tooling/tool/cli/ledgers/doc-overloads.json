@@ -1,7 +1,0 @@
-{
-  "packages/tooling/tool/cli/src/commands/ConfigSync/ConfigSync.task.ts": 2,
-  "packages/tooling/tool/cli/src/commands/CreatePackage/CreatePackage.task.ts": 2,
-  "packages/tooling/tool/cli/src/commands/IdiomHook/IdiomHook.rules.ts": 2,
-  "packages/tooling/tool/cli/src/commands/IdiomHook/IdiomHook.task.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Pr/Provenance.rules.ts": 2
-}
