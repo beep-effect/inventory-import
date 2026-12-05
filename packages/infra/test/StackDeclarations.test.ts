@@ -284,13 +284,14 @@ layer(
         target: "branch",
         enforcement: "active",
         conditions: { include: ["~DEFAULT_BRANCH"] },
-        bypassActors: adminBypass,
         pullRequest: { requiredApprovingReviewCount: 0 },
         mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 5, groupingStrategy: "ALLGREEN" },
         requiredStatusChecks: { checks: [{ context: checkName }, { context: proofsName }, { context: holdName }] },
         deletion: true,
         nonFastForward: true
       })
+      // No one bypasses the rule on main, an admin neither (decision 2026-12-05-main-has-no-bypass).
+      expect(resourceProps(stack, "Main")).not.toHaveProperty("bypassActors")
       expect(resourceProps(stack, "ReleaseTags")).toMatchObject({
         target: "tag",
         enforcement: "active",
