@@ -48,7 +48,23 @@ them; the incident does.
 
 ## Baseline
 
-Step 1 writes it here: the table of runs, each with the host's load when it was taken.
+Taken on 2026-12-04 under the pinned Node, label `baseline-20261205-node22`;
+[the baseline](history/2026-12-05-the-baseline.md) says what each number rests on. Medians, with the range or the
+most seen; the load is the host's when the case started.
+
+| Case | Runs | Wall | CPU | Private memory | Host load |
+| --- | --- | --- | --- | --- | --- |
+| `check:changed`, one file changed | 10 | 2m 36s (2m 34s to 3m 52s) | 1,281 s | 9.4 GiB (most 9.8 GiB) | 3.4 |
+| `bun run check`, warm: ten alone, four at once | 14 | 1m 50s (1m 26s to 3m 19s) | 701 s | 6.4 GiB (most 8.1 GiB) | 4.8 alone, 13.7 at once |
+| `promises:check` alone | 3 | 56s | 264 s | 5 GiB (most 5.4 GiB) | 7.7 |
+| The tooling CLI's type check alone | 3 | 2s | 8.2 s | mostly unseen (most 1.4 GiB) | 8.3 |
+| The tooling CLI's tests alone | 3, one failed | 55s | 318 s | 1.8 GiB (most 1.9 GiB) | 10.8 |
+| A push of one Markdown file | 3 | 12m 9s (11m 35s to 12m 9s) | 2,542 s | 8.5 GiB (most 9.2 GiB) | 7.9 |
+| A push of a code change | none | not measured | | | |
+| Two pushes at once | none | not measured | | | |
+
+The two push cases without a number were not run before Benjamin released the goal's held pull requests on
+2026-12-05; step 13 measures them without a "before".
 
 ## Choices made along the way
 

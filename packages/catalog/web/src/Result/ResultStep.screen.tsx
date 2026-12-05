@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
@@ -48,12 +48,10 @@ import { Button } from "@inventory/ui/components/button"
 import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
 
 import { catalogKeys } from "../Catalog.data.ts"
-import { leftOverLines } from "../Draft/LeftOver.rules.ts"
 import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { importWords } from "../Import/ImportWords.data.ts"
 import { importRefusalFor, notImportedColumn } from "../Import/ImportWords.rules.ts"
 import { reopenImport, takeBackImport } from "../Import/Imports.atoms.ts"
-import { followDraftOf, namingLeftOverOf, rowsLeftOverOf } from "../Review/ReviewDraft.atoms.ts"
 import { ChangedList } from "./ChangedList.component.tsx"
 import { chosenFilterOf, saveNotImported, shownRowsOf } from "./ResultStep.atoms.ts"
 import { eventLine, filterOf, items } from "./ResultStep.rules.ts"
@@ -135,12 +133,6 @@ export function ResultStep(props: ResultStepProps) {
     ["Already", importWords.Already, result.already],
     ["All", importWords.all, result.rows.length]
   ]
-
-  // The draft is followed here too: rows this browser kept, waiting, for an import somebody else then confirmed are
-  // found by it, named below, and let go when this screen leaves.
-  useAtomMount(followDraftOf(view.id))
-  useAtomMount(namingLeftOverOf(view.id))
-  const leftOver = useAtomValue(rowsLeftOverOf(view.id))
 
   const { removable, restorable, changed, changedCount, kept, keptCount, confirms } = view.takeBack
   const takenBack = ImportStatus.is.TakenBack(view.status)
@@ -253,33 +245,6 @@ export function ResultStep(props: ResultStepProps) {
           )}
         </PageHeaderActions>
       </PageHeader>
-      {O.match(O.map(leftOver, leftOverLines), {
-        onNone: () => null,
-        onSome: (lines) => (
-          <div className="px-4 pb-3 sm:px-9">
-            <Alert role="alert">
-              <AlertTitle>
-                {lines.length === 1
-                  ? "1 decision of yours was not part of this import"
-                  : `${lines.length} decisions of yours were not part of this import`}
-              </AlertTitle>
-              <AlertDescription>
-                <p>
-                  The import was confirmed before {lines.length === 1 ? "it was" : "they were"} saved, so the rows were
-                  imported as the review stood without {lines.length === 1 ? "it" : "them"}:
-                </p>
-                <ul className="list-disc ps-4">
-                  {A.map(lines, (line) => (
-                    <li key={line.id}>
-                      {line.row}: you {line.decided}
-                    </li>
-                  ))}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          </div>
-        )
-      })}
       {changedCount > 0 && !takenBack ? (
         <div className="px-4 pb-3 sm:px-9">
           <Alert>
