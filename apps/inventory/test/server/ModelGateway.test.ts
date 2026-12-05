@@ -46,6 +46,7 @@ import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { addressedMemberHeader } from "@inventory/model-app/HostedModel"
 import { modelsOn, modelsWorker } from "@inventory/model-app/Models"
 import {
   ModelAllowanceGateway,
@@ -236,6 +237,37 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
   )
 
   it.effect(
+    "forwards both socket address forms on the canonical binding path with only the internal member assertion",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const seen = MutableRef.make<ReadonlyArray<{ readonly path: string; readonly member: O.Option<string> }>>([])
+      const binding = answeredBy(
+        Effect.gen(function* () {
+          const { headers, url } = yield* HttpServerRequest.HttpServerRequest
+          MutableRef.update(seen, A.append({ path: url, member: Headers.get(headers, addressedMemberHeader) }))
+          return HttpServerResponse.empty({ status: 204 })
+        })
+      )
+      const context = yield* Layer.build(Models.overBinding(binding))
+      const models = Context.get(context, Models)
+      const headers = { [addressedMemberHeader]: "mem_supplied" }
+      const path = `http://localhost${modelRoutePrefix}/usage/member`
+      const post = HttpServerRequest.fromWeb(new Request(`${path}?member=${ana.id}`, { method: "POST", headers }))
+      yield* models.member({ model: "usage", request: post, addressedMember: O.none() })
+      for (const suffix of [`/${ana.id}?read=fixture%2Bframe`, `?member=${ana.id}&read=fixture%2Bframe`]) {
+        const upgrade = HttpServerRequest.fromWeb(
+          new Request(`${path}${suffix}`, { headers: { ...headers, upgrade: "websocket" } })
+        )
+        yield* models.member({ model: "usage", request: upgrade, addressedMember: O.some(ana.id) })
+      }
+      expect(MutableRef.get(seen)).toEqual([
+        { path: "/usage/member", member: O.none() },
+        { path: "/usage/member?read=fixture%2Bframe", member: O.some(ana.id) },
+        { path: "/usage/member?read=fixture%2Bframe", member: O.some(ana.id) }
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "answers a failed model call with 502 and logs its tag without request values",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const marker = "model-request-marker@example.test"
@@ -260,7 +292,7 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
         ])
       )
       const answer = yield* models
-        .member({ model: "usage", request, pageMember: O.none() })
+        .member({ model: "usage", request, addressedMember: O.none() })
         .pipe(Effect.provideContext(logging))
       expect(answer.status).toBe(502)
       const logged = A.join(lines, "\n")

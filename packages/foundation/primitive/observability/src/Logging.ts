@@ -197,9 +197,24 @@ const requestOf = (context: Context.Context<never>) =>
   context.pipe(
     Context.getOption(HttpServerRequest.HttpServerRequest),
     O.flatMap((request) =>
-      O.map(HttpServerRequest.toURL(request), (url) => ({ method: request.method, path: url.pathname }))
+      O.map(HttpServerRequest.toURL(request), (url) =>
+        O.match(Context.get(context, RequestLogPath)(url.pathname), {
+          onNone: () => ({ method: request.method, path: url.pathname }),
+          onSome: (path) => ({ method: request.method, path })
+        })
+      )
     )
   )
+
+/**
+ * The diagnostic pathname for a request's structured refusal line. With no replacement, the line shows the
+ * request's ordinary pathname.
+ *
+ * @category services
+ */
+export const RequestLogPath = Context.Reference<(path: string) => O.Option<string>>($I.id("RequestLogPath"), {
+  defaultValue: () => O.none
+})
 
 /** A trace id as OpenTelemetry writes one: 32 small hex digits. */
 const TraceId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/, { expected: "a trace id of 32 small hex digits" })).pipe(

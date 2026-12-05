@@ -26,11 +26,14 @@ import { signInCodes } from "./AuthOptions.config.ts"
  * @category constants
  */
 export const authPlugins = (input: {
+  /** The browser challenge configured for this website. */
+  readonly challenge: O.Option<AuthPluginDeclaration>
   /** Where sign-in codes go; none offers no sign-in by code. */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
   /** The configured directory declaration for the directory adapter. */
   readonly directory: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
+  ...O.toArray(input.challenge),
   ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
   ...O.toArray(input.directory)
 ]

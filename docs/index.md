@@ -36,9 +36,9 @@ Paths here that start `src/`, `test/`, `migrations/`, `public/` or `scripts/` ar
 * [The map](map.md) - Generated from the structure: every module kind with what it holds, the layers that hold it, the one file to copy and the laws that hold it; and every standard with its numbered rules counted.
 * [The reference point](reference.md) - Where an agent from another project reads this repository: the branch `reference`, the last commit whose push run of main passed, which CI advances after a passing run and which a ruleset protects from deletion and rewrites.
 * [Publishing and diagnosing CI](publication.md) - The local checks on a proposed merge, their receipts, and the draft exception.
-* [Releasing and deploying](releasing.md) - How a change reaches people: work lands on main, which deploys staging; a release is a branch cut from main and a tag on its head, pushed together, which deploys production once CI passed on the branch and Benjamin approves; a fix to a released version is cherry-picked from main and tagged with the next patch.
+* [Releasing and deploying](releasing.md) - How changes reach staging after cutover and how an approved release branch and tag reach production.
+* [Looking at a deployed stage](operations.md) - How to select the Cloudflare account, inspect a stage, check a deploy plan and export a database.
 * [Diagnose an import in local Grafana](observability-queries.md) - Trace a Confirm or refusal, read the matching logs, and reconcile row counts and request latency.
-* [Looking at a deployed stage](operations.md) - For one stage: how to read its plan, its drift, its logs and its state, each with the exact command; which of the two Cloudflare accounts Alchemy, cf and the dashboard reach; what the deploy workflow's plan step and its guard do; and what none of these commands may be run by.
 * [Trying an idea in the scratchpad](scratchpad.md) - How to try an idea against the repository's own packages without touching them: one folder for each experiment, from a template whose test already runs, apart from the check, the build and a deploy, and ended by graduating its code into a package or dropping it.
 
 # Evidence written while building

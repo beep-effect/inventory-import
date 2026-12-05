@@ -22,6 +22,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import type * as Xml from "effect/encoding/Xml"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -148,29 +149,33 @@ const letters: { readonly [letter: string]: number } = R.fromEntries(
   A.map(A.fromIterable("ABCDEFGHIJKLMNOPQRSTUVWXYZ"), (letter, index) => [letter, index + 1] as const)
 )
 
+const hasRowDigits: {
+  (offset: number): (reference: string) => boolean
+  (reference: string, offset: number): boolean
+} = dual(2, (reference: string, offset: number): boolean => {
+  const start = reference[offset] === "$" ? offset + 1 : offset
+  for (let index = start; index < reference.length; index += 1) {
+    const digit = reference[index] ?? ""
+    if (digit < "0" || digit > "9") return false
+  }
+  return start < reference.length
+})
+
 /**
  * The 0-based column of a cell reference such as `B7`, or -1 when it is not one. Read for every cell of every
  * sheet, so it is a loop over the letters with no pattern and no allocation; the row comes from the row element.
  */
 const columnOf = (reference: string): number => {
   let column = 0
-  let i = 0
-  if (reference[0] === "$") i = 1
-  const start = i
-  while (i < reference.length) {
-    const value = letters[reference[i] ?? ""]
-    if (value === undefined) break
-    column = column * 26 + value
-    i += 1
+  let index = reference[0] === "$" ? 1 : 0
+  while (index < reference.length) {
+    const letter = letters[reference[index] ?? ""]
+    if (letter === undefined) break
+    column = column * 26 + letter
+    if (column > MAX_COLUMN + 1) return -1
+    index += 1
   }
-  if (i === start || i - start > 3 || column > MAX_COLUMN + 1) return -1
-  if (reference[i] === "$") i += 1
-  if (i >= reference.length) return -1
-  for (let k = i; k < reference.length; k += 1) {
-    const digit = reference[k] ?? ""
-    if (digit < "0" || digit > "9") return -1
-  }
-  return column - 1
+  return hasRowDigits(reference, index) ? column - 1 : -1
 }
 
 /**
@@ -266,7 +271,7 @@ export class SheetReader {
    */
   private readonly step = Match.typeTags<XmlEvent>()({
     Text: (event): ReadonlyArray<ReadRow> => this.text(event.text),
-    StartElement: (event): ReadonlyArray<ReadRow> => this.opened(event.name, event.attributes),
+    StartElement: (event): ReadonlyArray<ReadRow> => this.opened(event),
     EndElement: (): ReadonlyArray<ReadRow> => this.closed(),
     Declaration: () => none,
     Doctype: () => none,
@@ -286,27 +291,16 @@ export class SheetReader {
     return none
   }
 
-  private readonly opened: {
-    (attributes: Readonly<Record<string, string>>): (name: string) => ReadonlyArray<ReadRow>
-    (name: string, attributes: Readonly<Record<string, string>>): ReadonlyArray<ReadRow>
-  } = dual(2, (name: string, attributes: Readonly<Record<string, string>>): ReadonlyArray<ReadRow> => {
+  private opened(event: Xml.StartElement): ReadonlyArray<ReadRow> {
     this.depth.current += 1
-    this.start(localName(name), attributes)
+    this.start(event)
     return none
-  })
+  }
 
   private closed(): ReadonlyArray<ReadRow> {
     const depth = this.depth.current
     this.depth.current -= 1
-    if (depth === this.targetDepth.current) {
-      this.target.current = ""
-      this.targetDepth.current = -1
-      return none
-    }
-    if (depth === this.skipDepth.current) {
-      this.skipDepth.current = -1
-      return none
-    }
+    if (this.closeText(depth)) return none
     if (this.inCell.current && depth === 4) {
       this.endCell()
       return none
@@ -316,11 +310,38 @@ export class SheetReader {
     return none
   }
 
+  private closeText(depth: number): boolean {
+    if (depth === this.targetDepth.current) {
+      this.target.current = ""
+      this.targetDepth.current = -1
+      return true
+    }
+    if (depth === this.skipDepth.current) {
+      this.skipDepth.current = -1
+      return true
+    }
+    return false
+  }
+
   /** What the sheet's XML said beside its rows, once every event has been pushed. Adds the sheet's own findings. */
   finish(): SheetLayout {
     for (const [code, cells] of this.notShown) {
       this.warn(FormatNotShown.make({ sheet: this.sheet, code: Str.slice(0, 255)(code), cells }))
     }
+    this.checkDeclaredExtent()
+    return SheetLayout.make({
+      declared: this.declared.current,
+      merges: MutableList.toArray(this.merges),
+      hiddenColumns: A.fromIterable(this.hiddenColumns),
+      rows: this.rowCount.current,
+      rowsWithValues: this.rowsWithValues.current,
+      cellsWithValues: this.cellsWithValues.current,
+      lastRow: this.lastRowWithValues.current === 0 ? O.none() : O.some(this.lastRowWithValues.current),
+      unordered: this.unordered.current
+    })
+  }
+
+  private checkDeclaredExtent(): void {
     const found =
       this.lastRowWithValues.current === 0
         ? O.none()
@@ -336,16 +357,6 @@ export class SheetReader {
         this.warn(DeclaredExtentWrong.make({ sheet: this.sheet, declared, found }))
       }
     }
-    return SheetLayout.make({
-      declared: this.declared.current,
-      merges: MutableList.toArray(this.merges),
-      hiddenColumns: A.fromIterable(this.hiddenColumns),
-      rows: this.rowCount.current,
-      rowsWithValues: this.rowsWithValues.current,
-      cellsWithValues: this.cellsWithValues.current,
-      lastRow: this.lastRowWithValues.current === 0 ? O.none() : O.some(this.lastRowWithValues.current),
-      unordered: this.unordered.current
-    })
   }
 
   private warn(finding: XlsxWarning["finding"]): void {
@@ -361,64 +372,84 @@ export class SheetReader {
     this.failedRef.current = O.some(stop(MalformedPart.make({ path: Str.slice(0, 1024)(this.path), problem })))
   }
 
-  private readonly start: {
-    (attributes: Readonly<Record<string, string>>): (name: string) => void
-    (name: string, attributes: Readonly<Record<string, string>>): void
-  } = dual(2, (name: string, attributes: Readonly<Record<string, string>>): void => {
+  private start(event: Xml.StartElement): void {
     const depth = this.depth.current
     // The part a workbook names as a sheet opens with <worksheet>, in any prefix; anything else is not a sheet, and
     // reading it as an empty one would show a sheet the file does not have. Every reader of a sheet comes here.
     if (depth === 1) {
-      if (name !== "worksheet") this.refuse("NotAWorksheet")
+      if (localName(event.name) !== "worksheet") this.refuse("NotAWorksheet")
       return
     }
     if (this.skipDepth.current !== -1) return
-    if (depth === 2) {
-      this.section.current = name
-      if (name === "dimension") this.declared.current = XlsxRange.parse(attributes["ref"] ?? "")
-      return
-    }
-    if (depth === 3) {
-      if (this.section.current === "sheetData" && name === "row") this.startRow(attributes)
-      else if (this.section.current === "mergeCells" && name === "mergeCell") {
-        const range = XlsxRange.parse(attributes["ref"] ?? "")
-        if (O.isSome(range)) MutableList.append(this.merges, range.value)
-      } else if (this.section.current === "cols" && name === "col" && isTrue(attributes["hidden"])) {
-        const first = Number(attributes["min"])
-        const last = Math.min(Number(attributes["max"]), this.limits.maxColumns)
-        if (Number.isInteger(first) && Number.isInteger(last)) {
-          for (let column = Math.max(first, 1); column <= last; column += 1)
-            MutableHashSet.add(this.hiddenColumns, column - 1)
-        }
-      }
-      return
-    }
-    if (depth === 4 && this.inRow.current && name === "c") {
-      this.startCell(attributes)
-      return
-    }
+    if (depth === 2) return this.openSection(event)
+    if (depth === 3) return this.openSectionEntry(event)
+    if (depth === 4) return this.openRowEntry(event)
+    this.openCellContent(event)
+  }
+
+  private openRowEntry(event: Xml.StartElement): void {
+    if (this.inRow.current && localName(event.name) === "c") this.startCell(event.attributes)
+    else this.openCellContent(event)
+  }
+
+  private openSection(event: Xml.StartElement): void {
+    const name = localName(event.name)
+    this.section.current = name
+    if (name === "dimension") this.declared.current = XlsxRange.parse(event.attributes["ref"] ?? "")
+  }
+
+  private openSectionEntry(event: Xml.StartElement): void {
+    const name = localName(event.name)
+    if (this.section.current === "sheetData" && name === "row") this.startRow(event.attributes)
+    if (this.section.current === "mergeCells" && name === "mergeCell") this.addMerge(event.attributes)
+    if (this.section.current === "cols" && name === "col") this.addHiddenColumns(event.attributes)
+  }
+
+  private addMerge(attributes: Readonly<Record<string, string>>): void {
+    const range = XlsxRange.parse(attributes["ref"] ?? "")
+    if (O.isSome(range)) MutableList.append(this.merges, range.value)
+  }
+
+  private addHiddenColumns(attributes: Readonly<Record<string, string>>): void {
+    if (!isTrue(attributes["hidden"])) return
+    const first = Number(attributes["min"])
+    const last = Math.min(Number(attributes["max"]), this.limits.maxColumns)
+    if (!Number.isInteger(first) || !Number.isInteger(last)) return
+    for (let column = Math.max(first, 1); column <= last; column += 1)
+      MutableHashSet.add(this.hiddenColumns, column - 1)
+  }
+
+  private openCellContent(event: Xml.StartElement): void {
     if (!this.inCell.current) return
-    if (depth === 5) {
-      if (name === "v") {
-        this.hasValue.current = true
-        this.target.current = "v"
-        this.targetDepth.current = depth
-      } else if (name === "f") {
-        this.hasFormula.current = true
-        this.formulaShared.current = attributes["t"] === "shared" ? (attributes["si"] ?? "") : ""
-        this.target.current = "f"
-        this.targetDepth.current = depth
-      } else if (name === "is") this.hasInline.current = true
+    const name = localName(event.name)
+    if (this.depth.current !== 5) {
+      this.openInlineText(name)
       return
     }
-    if (this.hasInline.current && Str.isEmpty(this.target.current)) {
-      if (name === "rPh") this.skipDepth.current = depth
-      else if (name === "t") {
-        this.target.current = "t"
-        this.targetDepth.current = depth
-      }
+    if (name === "is") this.hasInline.current = true
+    if (name === "v") {
+      this.hasValue.current = true
+      this.captureText("v")
     }
-  })
+    if (name === "f") this.openFormula(event.attributes)
+  }
+
+  private openFormula(attributes: Readonly<Record<string, string>>): void {
+    this.hasFormula.current = true
+    this.formulaShared.current = attributes["t"] === "shared" ? (attributes["si"] ?? "") : ""
+    this.captureText("f")
+  }
+
+  private openInlineText(name: string): void {
+    if (!this.hasInline.current || Str.isNonEmpty(this.target.current)) return
+    if (name === "rPh") this.skipDepth.current = this.depth.current
+    if (name === "t") this.captureText(name)
+  }
+
+  private captureText(target: typeof this.target.current): void {
+    this.target.current = target
+    this.targetDepth.current = this.depth.current
+  }
 
   private startRow(attributes: Readonly<Record<string, string>>): void {
     const written = attributes["r"]
@@ -511,11 +542,19 @@ export class SheetReader {
     const whole = Number.isSafeInteger(index) && index >= 0
     const style = whole ? this.styles[index] : undefined
     if (style !== undefined) return style
-    if (A.isReadonlyArrayNonEmpty(this.styles) || index !== 0) {
-      this.warn(UnknownStyle.make({ sheet: this.sheet, address: address(), style: whole ? index : 0 }))
-    }
+    this.warnUnknownStyle(index, whole, address)
     return generalStyle
   }
+
+  private readonly warnUnknownStyle: {
+    (whole: boolean, address: () => XlsxAddress): (index: number) => void
+    (index: number, whole: boolean, address: () => XlsxAddress): void
+  } = dual(3, (index: number, whole: boolean, address: () => XlsxAddress): void => {
+    if (A.isReadonlyArrayNonEmpty(this.styles) || index !== 0) {
+      const style = whole ? index : 0
+      this.warn(UnknownStyle.make({ sheet: this.sheet, address: address(), style }))
+    }
+  })
 
   private endCell(): void {
     this.inCell.current = false
@@ -523,35 +562,66 @@ export class SheetReader {
     const column = this.cellColumn.current
     const row = this.rowNumber.current
     const address = (): XlsxAddress => XlsxAddress.make({ column, row })
-    let formula: O.Option<string> = O.none()
-    if (this.hasFormula.current) {
-      let text = this.formulaText.current
-      if (Str.isNonEmpty(this.formulaShared.current)) {
-        if (Str.isNonEmpty(text)) MutableHashMap.set(this.masters, this.formulaShared.current, { text, column, row })
-        else {
-          const master = MutableHashMap.get(this.masters, this.formulaShared.current)
-          if (O.isSome(master)) {
-            text = shifted({
-              formula: master.value.text,
-              columns: column - master.value.column,
-              rows: row - master.value.row
-            })
-          }
-        }
-      }
-      if (text.length > MAX_FORMULA_CHARS * 4) {
-        this.fail("CellChars")
-        return
-      }
-      formula = O.some(XlsxCell.isFormulaText(text) ? text : "")
-    }
-    let style = this.styleFormat(address)
-    let value: XlsxValue = blank
-    const raw = this.hasInline.current ? this.inlineText.current : this.valueText.current
-    if (raw.length > writtenCellChars(this.limits.maxCellChars) || unescaped(raw).length > this.limits.maxCellChars) {
+    const formula = this.readFormula()
+    if (O.isSome(this.failed)) return
+    const writtenStyle = this.styleFormat(address)
+    const raw = this.rawCellText
+    if (!this.fitsCell(raw)) {
       this.fail("CellChars")
       return
     }
+    const value = this.readValue(raw, writtenStyle, address)
+    if (XlsxValue.guards.Blank(value) && O.isNone(formula)) return
+    const style = this.displayStyle(value, writtenStyle)
+    this.warnAboutValue(value, style, address)
+    if (!this.acceptColumn(column)) return
+    this.appendCell({ column, value, formula, format: style.format })
+  }
+
+  private get rawCellText(): string {
+    return this.hasInline.current ? this.inlineText.current : this.valueText.current
+  }
+
+  private fitsCell(raw: string): boolean {
+    return raw.length <= writtenCellChars(this.limits.maxCellChars) && unescaped(raw).length <= this.limits.maxCellChars
+  }
+
+  private readFormula(): O.Option<string> {
+    if (!this.hasFormula.current) return O.none()
+    const text = this.sharedFormulaText()
+    if (text.length > MAX_FORMULA_CHARS * 4) {
+      this.fail("CellChars")
+      return O.none()
+    }
+    return O.some(XlsxCell.isFormulaText(text) ? text : "")
+  }
+
+  private sharedFormulaText(): string {
+    const text = this.formulaText.current
+    const shared = this.formulaShared.current
+    if (Str.isEmpty(shared)) return text
+    const column = this.cellColumn.current
+    const row = this.rowNumber.current
+    if (Str.isNonEmpty(text)) {
+      MutableHashMap.set(this.masters, shared, { text, column, row })
+      return text
+    }
+    const master = MutableHashMap.get(this.masters, shared)
+    if (O.isNone(master)) return text
+    return shifted({ formula: master.value.text, columns: column - master.value.column, rows: row - master.value.row })
+  }
+
+  private readonly displayStyle: {
+    (style: StyleFormat): (value: XlsxValue) => StyleFormat
+    (value: XlsxValue, style: StyleFormat): StyleFormat
+  } = dual(2, (value: XlsxValue, style: StyleFormat): StyleFormat =>
+    this.cellType.current === "d" && XlsxValue.guards.Date(value) && !style.dated ? shortDate : style
+  )
+
+  private readonly readValue: {
+    (style: StyleFormat, address: () => XlsxAddress): (raw: string) => XlsxValue
+    (raw: string, style: StyleFormat, address: () => XlsxAddress): XlsxValue
+  } = dual(3, (raw: string, style: StyleFormat, address: () => XlsxAddress): XlsxValue => {
     const unreadable = (reason: UnreadableCell["reason"]): XlsxValue => {
       this.warn(UnreadableCell.make({ sheet: this.sheet, address: address(), reason }))
       const written = unescaped(raw)
@@ -561,66 +631,67 @@ export class SheetReader {
       })
     }
     if (this.cellType.current === "inlineStr") {
-      if (this.hasInline.current) value = XlsxText.make({ kind: "Text", text: detached(unescaped(raw)) })
-    } else if (this.hasValue.current || this.hasInline.current) {
-      value = CellType.matchOrElse(
-        this.cellType.current,
-        {
-          s: () => {
-            const written = Str.trim(raw)
-            const text = sharedIndex.test(written) ? this.strings[Number(written)] : undefined
-            return text === undefined ? unreadable("SharedString") : XlsxText.make({ kind: "Text", text })
-          },
-          str: () => XlsxText.make({ kind: "Text", text: detached(unescaped(raw)) }),
-          b: () => {
-            const decoded = decodeBoolean(raw)
-            return O.match(decoded, { onNone: () => unreadable("Boolean"), onSome: (value) => (value ? yes : no) })
-          },
-          e: (): XlsxValue => (S.is(XlsxErrorCode)(raw) ? XlsxError.make({ code: raw }) : unreadable("ErrorCode")),
-          d: () => {
-            // A clock past 23:59:59 is no time of day: it would roll into another valid-looking date, so it is
-            // unreadable. The fraction of a second is kept: rounding it is the format's to do, when it renders.
-            const serial = Str.match(isoDate)(Str.trim(raw)).pipe(
-              O.filter(
-                (found) =>
-                  Number(found[4] ?? "0") <= 23 && Number(found[5] ?? "0") <= 59 && Number(found[6] ?? "0") <= 59
-              ),
-              O.flatMap((found) =>
-                serialOf({
-                  parts: {
-                    year: Number(found[1]),
-                    month: Number(found[2]),
-                    day: Number(found[3]),
-                    hour: Number(found[4] ?? "0"),
-                    minute: Number(found[5] ?? "0"),
-                    second: Number(found[6] ?? "0") + Number(`0${found[7] ?? ""}`)
-                  },
-                  date1904: this.date1904
-                })
-              )
-            )
-            if (O.isNone(serial) || serial.value > maxSerialOf(this.date1904 ? "Date1904" : "Date1900"))
-              return unreadable("Date")
-            if (!style.dated) style = shortDate
-            return XlsxDate.make({ kind: "Date", serial: serial.value })
-          }
-        },
-        // A number, which is also what a cell of no type or of a type nobody knows holds.
-        () => {
-          const text = Str.trim(raw)
-          if (Str.isEmpty(text)) return blank
-          const decoded = decodeNumber(raw)
-          if (O.isNone(decoded)) return unreadable("Number")
-          const number = decoded.value
-          return style.dated &&
-            S.is(XlsxSerial)(number) &&
-            number <= maxSerialOf(this.date1904 ? "Date1904" : "Date1900")
-            ? XlsxDate.make({ kind: "Date", serial: number })
-            : XlsxNumber.make({ kind: "Number", value: number })
-        }
-      )
+      return this.hasInline.current ? XlsxText.make({ kind: "Text", text: detached(unescaped(raw)) }) : blank
     }
-    if (XlsxValue.guards.Blank(value) && O.isNone(formula)) return
+    if (!this.hasValue.current && !this.hasInline.current) return blank
+    return CellType.matchOrElse(
+      this.cellType.current,
+      {
+        s: () => {
+          const written = Str.trim(raw)
+          const text = sharedIndex.test(written) ? this.strings[Number(written)] : undefined
+          return text === undefined ? unreadable("SharedString") : XlsxText.make({ kind: "Text", text })
+        },
+        str: () => XlsxText.make({ kind: "Text", text: detached(unescaped(raw)) }),
+        b: () => {
+          const decoded = decodeBoolean(raw)
+          return O.match(decoded, { onNone: () => unreadable("Boolean"), onSome: (value) => (value ? yes : no) })
+        },
+        e: (): XlsxValue => (S.is(XlsxErrorCode)(raw) ? XlsxError.make({ code: raw }) : unreadable("ErrorCode")),
+        d: () => {
+          // A clock past 23:59:59 is no time of day: it would roll into another valid-looking date, so it is
+          // unreadable. The fraction of a second is kept: rounding it is the format's to do, when it renders.
+          const serial = Str.match(isoDate)(Str.trim(raw)).pipe(
+            O.filter(
+              (found) => Number(found[4] ?? "0") <= 23 && Number(found[5] ?? "0") <= 59 && Number(found[6] ?? "0") <= 59
+            ),
+            O.flatMap((found) =>
+              serialOf({
+                parts: {
+                  year: Number(found[1]),
+                  month: Number(found[2]),
+                  day: Number(found[3]),
+                  hour: Number(found[4] ?? "0"),
+                  minute: Number(found[5] ?? "0"),
+                  second: Number(found[6] ?? "0") + Number(`0${found[7] ?? ""}`)
+                },
+                date1904: this.date1904
+              })
+            )
+          )
+          if (O.isNone(serial) || serial.value > maxSerialOf(this.date1904 ? "Date1904" : "Date1900"))
+            return unreadable("Date")
+          return XlsxDate.make({ kind: "Date", serial: serial.value })
+        }
+      },
+      // A number, which is also what a cell of no type or of a type nobody knows holds.
+      () => {
+        const text = Str.trim(raw)
+        if (Str.isEmpty(text)) return blank
+        const decoded = decodeNumber(raw)
+        if (O.isNone(decoded)) return unreadable("Number")
+        const number = decoded.value
+        return style.dated && S.is(XlsxSerial)(number) && number <= maxSerialOf(this.date1904 ? "Date1904" : "Date1900")
+          ? XlsxDate.make({ kind: "Date", serial: number })
+          : XlsxNumber.make({ kind: "Number", value: number })
+      }
+    )
+  })
+
+  private readonly warnAboutValue: {
+    (style: StyleFormat, address: () => XlsxAddress): (value: XlsxValue) => void
+    (value: XlsxValue, style: StyleFormat, address: () => XlsxAddress): void
+  } = dual(3, (value: XlsxValue, style: StyleFormat, address: () => XlsxAddress): void => {
     XlsxValue.matchOrElse(
       value,
       {
@@ -637,21 +708,35 @@ export class SheetReader {
       },
       () => undefined
     )
+  })
+
+  private acceptColumn(column: number): boolean {
     if (column <= this.lastCellColumn.current) {
       for (const cell of MutableList.toArray(this.cells)) {
         if (cell.column === column) {
-          this.warn(BadAddress.make({ sheet: this.sheet, row, raw: Str.slice(0, 255)(this.cellReference.current) }))
-          return
+          this.warn(
+            BadAddress.make({
+              sheet: this.sheet,
+              row: this.rowNumber.current,
+              raw: Str.slice(0, 255)(this.cellReference.current)
+            })
+          )
+          return false
         }
       }
       this.cellsSorted.current = false
     } else this.lastCellColumn.current = column
-    if (holdsSomething(value)) {
+    return true
+  }
+
+  private appendCell(cell: ReadCell): void {
+    const column = cell.column
+    if (holdsSomething(cell.value)) {
       this.held.current += 1
       if (column < this.firstColumn.current) this.firstColumn.current = column
       if (column > this.lastColumn.current) this.lastColumn.current = column
     }
-    MutableList.append(this.cells, { column, value, formula, format: style.format })
+    MutableList.append(this.cells, cell)
   }
 
   private countNotShown(code: string): void {

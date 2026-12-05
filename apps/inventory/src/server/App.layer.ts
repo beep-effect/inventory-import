@@ -156,7 +156,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   readonly production: boolean
   /** Where the app's models run (`Models.ts`): over the service binding, or in this Worker's memory. */
   readonly models: Layer.Layer<Models, ME, MR>
-  /** The one session lookup: what the forwarding route checks a live read's address by, and the memory host reads. */
+  /** The session lookup shared by the app and the in-memory model host. */
   readonly sessions: Layer.Layer<SessionLookup, SE, SR>
 }) => {
   // The access context (its ports on D1 and the session answer) and the model.
@@ -282,7 +282,11 @@ const servedIn: {
  */
 export const toServe = <E>(app: Layer.Layer<never, E, HttpRouter.HttpRouter>): Served => {
   const memoMap = Layer.makeMemoMapUnsafe()
-  const { dispose, handler } = HttpRouter.toWebHandler(app, { memoMap })
+  const { dispose, handler } = HttpRouter.toWebHandler(app, {
+    memoMap,
+    disableLogger: true,
+    middleware: Observability.requestLogging
+  })
   const edge = ManagedRuntime.make(Digest.layerWebCrypto, { memoMap })
   return servedIn(
     edge,
@@ -302,7 +306,11 @@ export const toTracedServe = <E, TE>(options: {
   readonly afterAnswer: (work: Effect.Effect<void>) => Effect.Effect<void>
 }): Served & { readonly ready: Effect.Effect<void, TE> } => {
   const memoMap = Layer.makeMemoMapUnsafe()
-  const { dispose, handler, ready } = HttpRouter.toWebHandler(options.app, { memoMap })
+  const { dispose, handler, ready } = HttpRouter.toWebHandler(options.app, {
+    memoMap,
+    disableLogger: true,
+    middleware: Observability.requestLogging
+  })
   const edge = ManagedRuntime.make(Layer.merge(options.telemetry, Digest.layerWebCrypto), { memoMap })
   const answer = Effect.fnUntraced(function* (request: Request): Effect.fn.Return<Response, never, RequestTelemetry> {
     const telemetry = yield* RequestTelemetry

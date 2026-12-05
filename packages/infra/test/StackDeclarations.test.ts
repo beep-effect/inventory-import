@@ -51,6 +51,7 @@ import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
 import ciWorkflow from "../../../.github/workflows/ci.yml?raw"
 import holdWorkflow from "../../../.github/workflows/hold.yml?raw"
 import { refusalsAsConfig } from "../src/internal/deployment.ts"
+import { StagingIsolationRefused } from "../src/internal/staging.ts"
 import { assertRefusedAsConfig } from "./assertRefused.ts"
 
 const collections = {
@@ -102,6 +103,9 @@ const repoSettings = {
   PRODUCTION_CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
   PREVIEW_CLOUDFLARE_ACCOUNT_ID: "fedcba9876543210fedcba9876543210",
   PREVIEW_CLOUDFLARE_API_TOKEN: "synthetic-preview-token",
+  STAGING_CLOUDFLARE_ACCOUNT_ID: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  STAGING_CLOUDFLARE_API_TOKEN: "synthetic-staging-token",
+  STAGING_TEST_ACCOUNT_PASSWORD: "synthetic-staging-password",
   PRODUCTION_APPROVER: "release-reviewer",
   SIGN_UP: signUpList,
   PREVIEW_TEST_ACCOUNT_PASSWORD: "synthetic-preview-password",
@@ -188,20 +192,20 @@ layer(
         ["CLOUDFLARE_API_TOKEN", "Preview"],
         ["PREVIEW_TEST_ACCOUNT_PASSWORD", "Preview"],
         ["PREVIEW_ACCESS", "Preview"],
-        ["CLOUDFLARE_API_TOKEN", "Staging"],
-        ["PREVIEW_TEST_ACCOUNT_PASSWORD", "Staging"],
+        ["STAGING_CLOUDFLARE_API_TOKEN", "Staging"],
+        ["STAGING_TEST_ACCOUNT_PASSWORD", "Staging"],
         ["TURBO_CACHE_READ_TOKEN", undefined],
         ["TURBO_CACHE_WRITE_TOKEN", "TurboCacheWrite"]
       ])
       const supplied = [
         ["ProductionCloudflareToken", productionToken],
         ["PreviewCloudflareToken", repoSettings.PREVIEW_CLOUDFLARE_API_TOKEN],
-        ["StagingCloudflareToken", repoSettings.PREVIEW_CLOUDFLARE_API_TOKEN],
+        ["StagingCloudflareToken", repoSettings.STAGING_CLOUDFLARE_API_TOKEN],
         ["ProductionModelKey", modelKeyValue],
         ["ProductionSignUpList", repoSettings.SIGN_UP],
         ["PreviewAccess", repoSettings.PREVIEW_ACCESS],
         ["PreviewTestAccountPassword", repoSettings.PREVIEW_TEST_ACCOUNT_PASSWORD],
-        ["StagingTestAccountPassword", repoSettings.PREVIEW_TEST_ACCOUNT_PASSWORD],
+        ["StagingTestAccountPassword", repoSettings.STAGING_TEST_ACCOUNT_PASSWORD],
         ["TurboCacheReadToken", cacheSettings.TURBO_CACHE_READ_TOKEN],
         ["TurboCacheWriteToken", cacheSettings.TURBO_CACHE_WRITE_TOKEN]
       ] as const
@@ -224,7 +228,9 @@ layer(
         ["CLOUDFLARE_ACCOUNT_ID", "Production", "0123456789abcdef0123456789abcdef"],
         ["DEPLOY_WITHOUT_MODEL_KEY", "Production", "false"],
         ["CLOUDFLARE_ACCOUNT_ID", "Preview", "fedcba9876543210fedcba9876543210"],
-        ["CLOUDFLARE_ACCOUNT_ID", "Staging", "fedcba9876543210fedcba9876543210"],
+        ["STAGING_CLOUDFLARE_ACCOUNT_ID", "Staging", repoSettings.STAGING_CLOUDFLARE_ACCOUNT_ID],
+        ["PREVIEW_CLOUDFLARE_ACCOUNT_ID", "Staging", repoSettings.PREVIEW_CLOUDFLARE_ACCOUNT_ID],
+        ["PRODUCTION_CLOUDFLARE_ACCOUNT_ID", "Staging", repoSettings.PRODUCTION_CLOUDFLARE_ACCOUNT_ID],
         ["TURBO_CACHE_API", undefined, cacheSettings.TURBO_CACHE_API],
         ["TURBO_CACHE_TEAM", undefined, "inventory"]
       ])
@@ -280,7 +286,7 @@ layer(
         conditions: { include: ["~DEFAULT_BRANCH"] },
         bypassActors: adminBypass,
         pullRequest: { requiredApprovingReviewCount: 0 },
-        mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 2, groupingStrategy: "ALLGREEN" },
+        mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 5, groupingStrategy: "ALLGREEN" },
         requiredStatusChecks: { checks: [{ context: checkName }, { context: proofsName }, { context: holdName }] },
         deletion: true,
         nonFastForward: true
@@ -346,8 +352,8 @@ layer(declarationLayer({ stage: "prod", env: { ...repoSettings, DEPLOY_WITHOUT_M
           ["CLOUDFLARE_API_TOKEN", "Preview"],
           ["PREVIEW_TEST_ACCOUNT_PASSWORD", "Preview"],
           ["PREVIEW_ACCESS", "Preview"],
-          ["CLOUDFLARE_API_TOKEN", "Staging"],
-          ["PREVIEW_TEST_ACCOUNT_PASSWORD", "Staging"]
+          ["STAGING_CLOUDFLARE_API_TOKEN", "Staging"],
+          ["STAGING_TEST_ACCOUNT_PASSWORD", "Staging"]
         ])
         expect(A.filter(R.keys(stack.resources), Str.startsWith("TurboCache"))).toEqual([])
       })
@@ -437,6 +443,41 @@ for (const { name, env, defect } of [
   })
 }
 
+for (const { name, env, message } of [
+  {
+    name: "a blank staging token",
+    env: { STAGING_CLOUDFLARE_API_TOKEN: " \t " },
+    message:
+      "Set STAGING_CLOUDFLARE_API_TOKEN to an account-owned token for the isolated staging account. On a workstation, add its 1Password reference to packages/infra/env/op.env.local."
+  },
+  {
+    name: "the preview token reused for staging",
+    env: { STAGING_CLOUDFLARE_API_TOKEN: repoSettings.PREVIEW_CLOUDFLARE_API_TOKEN },
+    message:
+      "Set STAGING_CLOUDFLARE_API_TOKEN to the isolated account's token and PREVIEW_CLOUDFLARE_API_TOKEN to the preview account's token."
+  },
+  {
+    name: "the preview password reused for staging",
+    env: { STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.PREVIEW_TEST_ACCOUNT_PASSWORD },
+    message: "Set STAGING_TEST_ACCOUNT_PASSWORD and PREVIEW_TEST_ACCOUNT_PASSWORD to different passwords."
+  }
+]) {
+  layer(declarationLayer({ stage: "prod", env: { ...repoSettings, ...env, DEPLOY_WITHOUT_MODEL_KEY: "true" } }))(
+    `GitHub declarations with ${name}`,
+    (it) => {
+      it.effect(
+        "refuses before declaring any resources",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof declarations>> {
+          const exit = yield* Effect.exit(githubForStage)
+          const stack = yield* Alchemy.Stack
+          assertRefusedAsConfig(exit, StagingIsolationRefused.make({ message }))
+          expect(R.keys(stack.resources)).toEqual([])
+        })
+      )
+    }
+  )
+}
+
 // A setting that is there and cannot be what it names stops the stack where it is read, in words naming the variable,
 // before it goes into a token's policy, a reviewer list or a GitHub variable (settings are decoded at start-up).
 for (const { name, env, variable } of [
@@ -449,6 +490,11 @@ for (const { name, env, variable } of [
     name: "a preview account id that is no account id",
     env: { ...repoSettings, DEPLOY_WITHOUT_MODEL_KEY: "true", PREVIEW_CLOUDFLARE_ACCOUNT_ID: "preview-account" },
     variable: "PREVIEW_CLOUDFLARE_ACCOUNT_ID"
+  },
+  {
+    name: "a staging account id that is no account id",
+    env: { ...repoSettings, STAGING_CLOUDFLARE_ACCOUNT_ID: "staging-account", DEPLOY_WITHOUT_MODEL_KEY: "true" },
+    variable: "STAGING_CLOUDFLARE_ACCOUNT_ID"
   },
   {
     name: "a blank approver",
@@ -839,6 +885,8 @@ layer(
       expect(resourceProps(stack, "Database")).toMatchObject({
         importFiles: [path.join(seeds, "organizations.sql"), path.join(seeds, "accounts.sql")]
       })
+      expect(stack.resources.Database).toHaveProperty("RemovalPolicy", "destroy")
+      expect(stack.resources.ModelWorker).toHaveProperty("RemovalPolicy", "destroy")
       expect(stack.resources).not.toHaveProperty("AuthTrialProject")
       expect(stack.resources).not.toHaveProperty("AuthDatabase")
       expect(stack.resources).not.toHaveProperty("AuthSender")
@@ -948,7 +996,10 @@ const collectorSettings = {
 }
 
 layer(
-  declarationLayer({ stage: "staging", env: { PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword, ...collectorSettings } })
+  declarationLayer({
+    stage: "staging",
+    env: { STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD, ...collectorSettings }
+  })
 )("staging inventory with a collector", (it) => {
   it.effect(
     "sends Cloudflare's traces and logs and the Worker's own to the collector, with its header encoded",
@@ -1004,43 +1055,63 @@ layer(
   )
 })
 
-layer(declarationLayer({ stage: "staging", env: { PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword } }))(
-  "staging inventory without a collector",
-  (it) => {
-    it.effect(
-      "ignores local collector settings, declares no destination and hands the Workers no collector",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        RenderError,
-        Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
-      > {
-        const result = yield* inventoryForStage.pipe(
-          Effect.provideService(GivenLocalSettings, {
-            OTEL_EXPORTER_OTLP_ENDPOINT: Redacted.make("http://localhost:4318"),
-            OTEL_EXPORTER_OTLP_HEADERS: Redacted.make("authorization=Bearer%20synthetic")
-          })
-        )
-        const stack = yield* Alchemy.Stack
-        expect(A.filter(R.keys(stack.resources), Str.startsWith("Telemetry"))).toEqual([])
-        expect(A.filter(R.keys(websiteEnv(stack)), Str.startsWith("OTEL_"))).toEqual([])
-        const model = stack.resources.ModelWorker
-        assertDefined(model)
-        expect(A.filter(R.keys(model.Props.env), Str.startsWith("OTEL_"))).toEqual([])
-        const website = resourceProps(stack, "Website")
-        expect(website).toMatchObject({ observability: { enabled: true, redactQueryString: true } })
-        expect(website).not.toHaveProperty("observability.traces")
-        expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
-        yield* expectWebsitePassword(sharedPassword)(stack)
-        const shown = yield* Output.evaluate(result.testAccountPassword, upstream)
-        expect(shown).toBe("the one every preview shares; never shown")
-        expect(result).toMatchObject({ telemetry: "kept in Cloudflare", signUp: "closed" })
-      })
-    )
-  }
-)
+layer(
+  declarationLayer({
+    stage: "staging",
+    env: { STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD }
+  })
+)("staging inventory without a collector", (it) => {
+  it.effect(
+    "protects the database and model Worker from removal",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Config.ConfigError,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
+      yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      expect(stack.resources.Database).toHaveProperty("RemovalPolicy", "protect")
+      expect(stack.resources.ModelWorker).toHaveProperty("RemovalPolicy", "protect")
+      expect(stack.resources.Website).toHaveProperty("RemovalPolicy", "destroy")
+    })
+  )
+
+  it.effect(
+    "ignores local collector settings, declares no destination and hands the Workers no collector",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
+    > {
+      const result = yield* inventoryForStage.pipe(
+        Effect.provideService(GivenLocalSettings, {
+          OTEL_EXPORTER_OTLP_ENDPOINT: Redacted.make("http://localhost:4318"),
+          OTEL_EXPORTER_OTLP_HEADERS: Redacted.make("authorization=Bearer%20synthetic")
+        })
+      )
+      const stack = yield* Alchemy.Stack
+      expect(A.filter(R.keys(stack.resources), Str.startsWith("Telemetry"))).toEqual([])
+      expect(A.filter(R.keys(websiteEnv(stack)), Str.startsWith("OTEL_"))).toEqual([])
+      const model = stack.resources.ModelWorker
+      assertDefined(model)
+      expect(A.filter(R.keys(model.Props.env), Str.startsWith("OTEL_"))).toEqual([])
+      const website = resourceProps(stack, "Website")
+      expect(website).toMatchObject({ observability: { enabled: true, redactQueryString: true } })
+      expect(website).not.toHaveProperty("observability.traces")
+      expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
+      yield* expectWebsitePassword(repoSettings.STAGING_TEST_ACCOUNT_PASSWORD)(stack)
+      const shown = yield* Output.evaluate(result.testAccountPassword, upstream)
+      expect(shown).toBe("the staging password; never shown")
+      expect(result).toMatchObject({ telemetry: "kept in Cloudflare", signUp: "closed" })
+    })
+  )
+})
 
 layer(
-  declarationLayer({ stage: "staging", env: { PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword, SIGN_UP: signUpList } })
+  declarationLayer({
+    stage: "staging",
+    env: { STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD, SIGN_UP: signUpList }
+  })
 )("staging inventory with a sign-up list", (it) => {
   it.effect(
     "hands the Worker the named emails",
@@ -1064,6 +1135,11 @@ for (const { stage, env, defect } of [
     stage: "pr-42",
     env: { PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword },
     defect: MissingPreviewAccess.make({ stage: "pr-42", variable: "PREVIEW_ACCESS", reason: "Unset" })
+  },
+  {
+    stage: "staging",
+    env: { PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword },
+    defect: MissingPreviewPassword.make({ stage: "staging", variable: "STAGING_TEST_ACCOUNT_PASSWORD" })
   },
   { stage: "prod", env: {}, defect: MissingModelKey.make({ stage: "prod", variable: "OPENROUTER_API_KEY" }) }
 ]) {

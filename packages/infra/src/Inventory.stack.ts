@@ -54,12 +54,13 @@ import {
 } from "./Stage.schema.ts"
 import {
   accessEmailsFor,
+  givenPasswordSource,
   givenTestPassword,
   localWorkerName,
   modelCollectorFor,
   modelKeyFor,
   planFor,
-  previewPasswordVariable,
+  previewAccountVariable,
   telemetryFor,
   testPasswordOf,
   withoutModelKeyFlag
@@ -67,6 +68,12 @@ import {
 import { authIntegration, trialEmail, trialResend, trialTurnstile } from "./internal/authIntegration.ts"
 import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
 import { $I } from "./internal/identity.ts"
+import {
+  productionAccountVariable,
+  stagingAccountVariable,
+  stagingCloudflareConfigLayer,
+  stagingTokenVariable
+} from "./internal/staging.ts"
 
 /**
  * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,
@@ -85,6 +92,14 @@ const settingFrom =
 
 const signUpFrom = settingFrom(signUpListOf)
 const secretFrom = settingFrom(secretOf)
+
+const configuredTestPassword = (stage: string) => {
+  const source = givenPasswordSource(stage)
+  return secretOf(source.variable).pipe(
+    Effect.flatMap((given) => Effect.fromResult(givenTestPassword({ stage, given }))),
+    Effect.map((password) => ({ secret: O.some(password), shown: source.shown }))
+  )
+}
 
 /**
  * The sign-in secret a personal stage is given in place of minting one: the local stack (`InventoryDev.stack.ts`)
@@ -201,6 +216,7 @@ const workerSettings = Effect.gen(function* () {
  */
 export const inventory = Effect.gen(function* () {
   const plan = yield* InfraStage
+  const staging = StagePlan.guards.Staging(plan)
   const path = yield* Path.Path
   const app = path.resolve(import.meta.dirname, "../../../apps/inventory")
 
@@ -209,7 +225,7 @@ export const inventory = Effect.gen(function* () {
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
     importFiles: A.map(plan.seeds, (seed) => path.join(app, "seeds", `${seed}.sql`))
-  })
+  }).pipe(Alchemy.RemovalPolicy.protect(staging))
 
   const signInSecret = yield* workerSignInSecret
   // Decision "infra, a missing model key": a stage whose plan names a key stops without one, unless the flag
@@ -268,7 +284,7 @@ export const inventory = Effect.gen(function* () {
   const headSamplingRate = yield* traceSamplingRate
 
   // The test accounts of a deployed stage never take the password written in the repository. A test stage mints
-  // its own, kept in state. A preview is given the one every preview shares and stops without it.
+  // its own, kept in state. Previews use their shared password and staging uses its own password.
   // A workflow's log is public, so a minted password is shown only to a person deploying from their own machine.
   const workflow = yield* inWorkflow
   // The setup command hands its terminal to the deploy, and a terminal is not proof of a person: it asks for the
@@ -290,11 +306,7 @@ export const inventory = Effect.gen(function* () {
               : Output.map(minted.text, Redacted.value)
         }))
       ),
-    Given: () =>
-      secretOf(previewPasswordVariable).pipe(
-        Effect.flatMap((given) => Effect.fromResult(givenTestPassword({ stage: plan.stage, given }))),
-        Effect.map((password) => ({ secret: O.some(password), shown: "the one every preview shares; never shown" }))
-      )
+    Given: () => configuredTestPassword(plan.stage)
   })
 
   // The model's Worker: no `workers.dev` address and no domain on any stage, so the binding below is the only way
@@ -309,6 +321,8 @@ export const inventory = Effect.gen(function* () {
   // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
   const { dev, previewBuild, localSettings, localCollector, named, local } = yield* workerSettings
   const models = yield* ModelWorker.pipe(
+    // The Worker provider also uses this policy to refuse in-place deletion of a Durable Object class.
+    Alchemy.RemovalPolicy.protect(staging),
     Effect.provideService(ModelWorkerName, named("model")),
     Effect.provideService(
       ModelWorkerEnv,
@@ -439,6 +453,7 @@ export const inventory = Effect.gen(function* () {
       onNone: () => ({}),
       onSome: ({ branch, project, connection }) => ({
         authSiteWorker: website.workerName,
+        authModelWorker: models.workerName,
         authProjectId: project.projectId,
         authBranchId: branch.branchId,
         authParentBranchId: project.defaultBranchId,
@@ -498,13 +513,27 @@ export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloud
 export default Alchemy.Stack(
   "inventory",
   {
-    providers: stackProviders,
-    state: Cloudflare.state(),
+    providers: stackProviders.pipe(Layer.provide(stagingCloudflareConfigLayer)),
+    state: Cloudflare.state().pipe(Layer.provide(stagingCloudflareConfigLayer)),
     // What a stage's plan names as a secret is asked of 1Password from a workstation; a workflow's job is given
     // its own. A `.env` at the root is still read first, as before this option was set.
     secrets: [
       Secrets.DotEnv(),
-      opEnvReferences((stage) => Result.match(planFor(stage), { onFailure: () => [], onSuccess: secretNamesOf }))
+      opEnvReferences((stage) =>
+        Result.match(planFor(stage), {
+          onFailure: () => [],
+          onSuccess: (plan) =>
+            StagePlan.guards.Staging(plan)
+              ? [
+                  ...secretNamesOf(plan),
+                  stagingAccountVariable,
+                  stagingTokenVariable,
+                  previewAccountVariable,
+                  productionAccountVariable
+                ]
+              : secretNamesOf(plan)
+        })
+      )
     ]
   },
   // The stack is the entry point the CLI runs: this is where the plan of its stage is given.

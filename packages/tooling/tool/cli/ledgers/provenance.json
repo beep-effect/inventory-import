@@ -46,7 +46,7 @@
   "packages/tooling/tool/cli/src/commands/Infra/DatabaseDump.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/Infra/InfraSetup.rules.ts": 2,
   "packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts": 3,
-  "packages/tooling/tool/cli/src/commands/Infra/InfraSetupSteps.rules.ts": 4,
+  "packages/tooling/tool/cli/src/commands/Infra/InfraSetupSteps.rules.ts": 3,
   "packages/tooling/tool/cli/src/commands/Laws/BlockFiles.check.ts": 7,
   "packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts": 15,
   "packages/tooling/tool/cli/src/commands/Laws/Collections.check.ts": 1,

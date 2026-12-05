@@ -42,6 +42,27 @@ export const previewTokenName = "PREVIEW_CLOUDFLARE_API_TOKEN"
 export const previewAccountIdName = "PREVIEW_CLOUDFLARE_ACCOUNT_ID"
 
 /**
+ * The variable in `op.env.local` of the account-owned token for staging's Cloudflare account.
+ *
+ * @category constants
+ */
+export const stagingTokenName = "STAGING_CLOUDFLARE_API_TOKEN"
+
+/**
+ * The variable in `op.env.local` of staging's Cloudflare account id.
+ *
+ * @category constants
+ */
+export const stagingAccountIdName = "STAGING_CLOUDFLARE_ACCOUNT_ID"
+
+/**
+ * The variable in `op.env.local` of staging's own test account password.
+ *
+ * @category constants
+ */
+export const stagingPasswordName = "STAGING_TEST_ACCOUNT_PASSWORD"
+
+/**
  * What a token must be allowed in the previews' account for a deploy there: the same list the repository's stack
  * gives the token it makes (`account` in `packages/infra/src/GitHub.stack.ts`, itself unverified until a first
  * apply). Kept in step by hand: nothing in the tooling may import the stack.
@@ -97,6 +118,7 @@ export const outranking = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<strin
   "CLOUDFLARE_API_KEY",
   "CLOUDFLARE_EMAIL",
   "CLOUDFLARE_ACCOUNT_EMAIL",
+  ...(A.contains(sizes, "staging") ? [stagingTokenName, stagingAccountIdName, stagingPasswordName] : []),
   ...(A.contains(sizes, "staging") || A.contains(sizes, "production")
     ? [
         modelKeyName,
