@@ -1,6 +1,6 @@
 /**
  * `infra export`: a dump of a stage's database on the owner's workstation. Every tool is a stand-in that answers
- * from what the test gives it and writes down what was asked, run and handed the terminal; the "export" writes the
+ * from what the test gives it and writes down what was asked and run; the "export" writes the
  * file a real one would. No `alchemy` and no `wrangler` is started and no account is reached, so these show what
  * the command starts, with which words, and what it does to its file, never that the tools do what their help says.
  * The table list and the long rows are the ones a local database of this app gave (`goals/alchemy-uptake/PLAN.md`).
@@ -51,10 +51,12 @@ import { json } from "./support/tree.ts"
 
 const account = "0123456789abcdef0123456789abcdef"
 const legacyAccount = "fedcba9876543210fedcba9876543210"
+const databaseId = "01234567-89ab-4def-8012-3456789abcde"
 const record = json({
   status: "created",
-  attr: { databaseName: "inventory-staging-database-1a2b", accountId: account }
+  attr: { databaseId, accountId: account }
 })
+const privateLink = "https://download.example.test/export?signature=synthetic-secret"
 
 type MadeDump = { readonly name: string; readonly sql: string }
 
@@ -95,9 +97,11 @@ interface World {
   readonly yes: boolean
   readonly state: Answer
   readonly tables: Answer
+  readonly configReads: ReadonlyArray<{ readonly file: string; readonly body: string }>
   /** What the export does: its exit code, or never ending. */
   readonly ends: O.Option<number>
-  /** Run when the export has been handed the terminal and has written its file, given the file; it may fail as a tool
+  readonly contents: O.Option<string>
+  /** Run when the export has written its file, given the file; it may fail as a tool
    * that could not be started does. */
   readonly onExport: (file: string) => Effect.Effect<void, RepoError>
 }
@@ -108,7 +112,9 @@ const world = (over: Partial<World> = {}) =>
     yes: true,
     state: workstationAnswer({ stdout: record, stderr: "", code: 0 }),
     tables: workstationAnswer({ stdout: listedAsWrangler, stderr: "", code: 0 }),
+    configReads: [],
     ends: O.some(0),
+    contents: O.some(dumpText),
     onExport: () => Effect.void,
     ...over
   })
@@ -130,7 +136,7 @@ class NotAsked extends S.TaggedError<NotAsked, { readonly brand: unique symbol }
   message: S.String
 }) {}
 
-/** The workstation as a dump uses it; the handed export writes `dumpText` to the path after `--output`. */
+/** The workstation as a dump uses it; the export writes the fixture to the path after `--output`. */
 const standIn: {
   (fs: FileSystem.FileSystem): (w: MutableRef.MutableRef<World>) => WorkstationShape
   (w: MutableRef.MutableRef<World>, fs: FileSystem.FileSystem): WorkstationShape
@@ -140,25 +146,53 @@ const standIn: {
   ): Effect.fn.Return<MutableRef.MutableRef<World>, never> {
     return yield* Effect.sync(() => said(w, `say: ${text}`))
   })
-  const ask: WorkstationShape["ask"] = dual(2, (self: string, args: ReadonlyArray<string>) =>
-    Effect.sync(() => {
-      said(w, `ask: ${line(self, args)}`)
-      return A.contains(args, "alchemy") ? w.current.state : w.current.tables
+  const readConfig = Effect.fnUntraced(function* (args: ReadonlyArray<string>): Effect.fn.Return<void> {
+    const file = O.flatMap(
+      A.findFirstIndex(args, (arg) => arg === "--config"),
+      (index) => A.get(args, index + 1)
+    )
+    if (O.isNone(file)) return yield* Effect.die(NotAsked.make({ message: "Wrangler needs a pinned config" }))
+    const body = yield* fs.readFileString(file.value).pipe(Effect.orDie)
+    yield* Effect.sync(() =>
+      MutableRef.update(w, (now) => ({ ...now, configReads: [...now.configReads, { file: file.value, body }] }))
+    )
+  })
+  const ask: WorkstationShape["ask"] = dual(
+    2,
+    Effect.fnUntraced(function* (self: string, args: ReadonlyArray<string>): Effect.fn.Return<Answer> {
+      yield* Effect.sync(() => {
+        said(w, `ask: ${line(self, args)}`)
+      })
+      if (A.contains(args, "alchemy")) return w.current.state
+      yield* readConfig(args)
+      return w.current.tables
     })
   )
-  const quiet: WorkstationShape["quiet"] = dual(2, (_self: string, _args: ReadonlyArray<string>) =>
-    Effect.die(NotAsked.make({ message: "a dump runs no tool quietly" }))
+  const quiet: WorkstationShape["quiet"] = dual(
+    2,
+    Effect.fnUntraced(function* (
+      self: string,
+      args: ReadonlyArray<string>
+    ): Effect.fn.Return<Pick<Answer, "stderr" | "code">, RepoError> {
+      yield* Effect.sync(() => said(w, `quiet: ${line(self, args)}`))
+      yield* readConfig(args)
+      const file = A.last(args)
+      assertSome(file, A.lastNonEmpty(["", ...args]))
+      yield* O.match(w.current.contents, {
+        onNone: () => Effect.void,
+        onSome: (contents) => fs.writeFileString(file.value, contents).pipe(Effect.orDie)
+      })
+      yield* w.current.onExport(file.value)
+      return yield* O.match(w.current.ends, {
+        onNone: () => Effect.never,
+        onSome: (code) => Effect.succeed({ code, stderr: privateLink })
+      })
+    })
   )
   const hand: WorkstationShape["hand"] = dual(
     (args) => P.isString(args[0]),
-    Effect.fnUntraced(function* (self: string, args: ReadonlyArray<string>): Effect.fn.Return<number, RepoError> {
-      said(w, `hand: ${line(self, args)}`)
-      const file = A.last(args)
-      assertSome(file, A.lastNonEmpty(["", ...args]))
-      yield* fs.writeFileString(file.value, dumpText).pipe(Effect.orDie)
-      yield* w.current.onExport(file.value)
-      return yield* O.match(w.current.ends, { onNone: () => Effect.never, onSome: Effect.succeed })
-    })
+    (_self: string, _args: ReadonlyArray<string>) =>
+      Effect.die(NotAsked.make({ message: "a dump never hands over the terminal" }))
   )
   const confirm: WorkstationShape["confirm"] = Effect.fnUntraced(function* (
     question: string
@@ -267,7 +301,7 @@ const legacyShell =
   'sh -c export CLOUDFLARE_API_TOKEN="${PREVIEW_CLOUDFLARE_API_TOKEN:?}" CLOUDFLARE_ACCOUNT_ID="${PREVIEW_CLOUDFLARE_ACCOUNT_ID:?}"; exec "$@" staging-export'
 
 const started = (w: MutableRef.MutableRef<World>) =>
-  A.filter(w.current.log, (entry) => Str.startsWith("ask: ")(entry) || Str.startsWith("hand: ")(entry))
+  A.filter(w.current.log, (entry) => Str.startsWith("ask: ")(entry) || Str.startsWith("quiet: ")(entry))
 
 describe("the tables a dump names", () => {
   it("are the app's own: not the search index or its tables, SQLite's, Cloudflare's or the migrations' ledger", () => {
@@ -326,7 +360,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       expect(result.there).toBe(false)
       const text = A.join(w.current.log, "\n")
       assertTrue(Str.includes("bunx alchemy state read inventory/staging/Database --profile inventory-staging")(text))
-      assertTrue(Str.includes(`stopped after ${Duration.toMinutes(exportLimit)} minutes`)(text))
+      assertTrue(Str.includes(`stops after ${Duration.toMinutes(exportLimit)} minutes`)(text))
       assertTrue(Str.includes("Nothing is uploaded")(text))
     })
   )
@@ -393,7 +427,9 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const result = yield* run(w, { previewProfile: "inventory-staging" })
       assertNone(result.stopped)
       expect(A.head(started(w))).toEqual(
-        O.some(`ask: ${stagingShell} bunx alchemy state read inventory/staging/Database --profile inventory-staging`)
+        O.some(
+          `ask: ${stagingShell} env CI=true bunx alchemy state read inventory/staging/Database --profile inventory-staging`
+        )
       )
     })
   )
@@ -415,22 +451,30 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
   it.effect(
     "an explicitly selected legacy profile can read staging's source database",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
-      const legacyDatabase = "legacy-staging-database"
+      const legacyDatabase = "f0123456-89ab-4def-8012-3456789abcde"
       const w = world({
         state: workstationAnswer({
-          stdout: json({ status: "created", attr: { databaseName: legacyDatabase, accountId: legacyAccount } }),
+          stdout: json({ status: "created", attr: { databaseId: legacyDatabase, accountId: legacyAccount } }),
           stderr: "",
           code: 0
         })
       })
-      const result = yield* run(w, { legacyStaging: true })
+      const result = yield* run(w, {
+        legacyStaging: true,
+        dotenv: { "wrangler.toml": `account_id = "${account}"\n` }
+      })
       assertNone(result.stopped)
-      expect(A.take(started(w), 2)).toEqual([
-        `ask: ${legacyShell} bunx alchemy state read inventory/staging/Database --profile inventory-preview`,
-        `ask: ${legacyShell} env CLOUDFLARE_ACCOUNT_ID=${legacyAccount} bunx wrangler d1 execute ${legacyDatabase} --remote --json --command ${tablesQuery}`
-      ])
-      const exportPrefix = `hand: ${legacyShell} env CLOUDFLARE_ACCOUNT_ID=${legacyAccount} bunx wrangler d1 export ${legacyDatabase} --remote --no-schema --table item --table user --output `
-      expect(O.exists(A.last(started(w)), Str.startsWith(exportPrefix))).toBe(true)
+      expect(A.head(started(w))).toEqual(
+        O.some(
+          `ask: ${legacyShell} env CI=true bunx alchemy state read inventory/staging/Database --profile inventory-preview`
+        )
+      )
+      expect(A.head(w.current.log)).toEqual(O.some(expect.stringContaining("legacy staging in the preview account")))
+      expect(A.head(result.files)).toEqual(O.some("staging-legacy-1970-01-01T000000Z.sql"))
+      const reads = A.map(w.current.configReads, ({ body }) => body)
+      const pinned = `account_id = "${legacyAccount}"\n[[d1_databases]]\nbinding = "DUMP_DATABASE"\ndatabase_id = "${legacyDatabase}"\n`
+      expect(reads).toEqual([pinned, pinned])
+      expect(A.dedupe(A.map(w.current.configReads, ({ file }) => file))).toHaveLength(1)
     })
   )
 
@@ -440,7 +484,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const w = world()
       yield* run(w, { stage: "prod" })
       expect(A.head(started(w))).toEqual(
-        O.some("ask: bunx alchemy state read inventory/prod/Database --profile inventory-production")
+        O.some("ask: env CI=true bunx alchemy state read inventory/prod/Database --profile inventory-production")
       )
     })
   )
@@ -463,7 +507,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
           Effect.provideContext(context)
         )
         const folder = path.join(home, "inventory-dumps")
-        const file = path.join(folder, "staging-1970-01-01T000000Z.sql")
+        const file = path.join(folder, "staging-isolated-1970-01-01T000000Z.sql")
         return {
           file,
           files: yield* fs.readDirectory(folder),
@@ -475,20 +519,24 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
 
       expect(A.head(w.current.log)).toEqual(
         O.some(
-          "confirm: Take a dump of staging? The file will hold every person's email and password hash and every item, on this machine, readable by you alone."
+          "confirm: Take a dump of isolated staging? The database may be unavailable during export. The file will hold every person's email and password hash and every item, on this machine, readable by you alone."
         )
       )
+      const config = yield* Effect.fromOption(A.head(w.current.configReads)).pipe(Effect.orDie)
+      const configStillExists = yield* fs.exists(config.file)
+      expect(configStillExists).toBe(false)
+      const flags = `WRANGLER_WRITE_LOGS=false WRANGLER_OUTPUT_FILE_PATH= WRANGLER_OUTPUT_FILE_DIRECTORY= WRANGLER_SEND_METRICS=false bunx wrangler --cwd ${path.dirname(config.file)} --config ${config.file} d1`
       expect(started(w)).toEqual([
-        `ask: ${stagingShell} bunx alchemy state read inventory/staging/Database --profile inventory-staging`,
-        `ask: ${stagingShell} env CLOUDFLARE_ACCOUNT_ID=${account} bunx wrangler d1 execute inventory-staging-database-1a2b --remote --json --command ${tablesQuery}`,
-        `hand: ${stagingShell} env CLOUDFLARE_ACCOUNT_ID=${account} bunx wrangler d1 export inventory-staging-database-1a2b --remote --no-schema --table item --table user --output ${result.file}`
+        `ask: ${stagingShell} env CI=true bunx alchemy state read inventory/staging/Database --profile inventory-staging`,
+        `ask: ${stagingShell} env WRANGLER_LOG=log ${flags} execute DUMP_DATABASE --remote --json --command ${tablesQuery}`,
+        `quiet: ${stagingShell} env WRANGLER_LOG=none ${flags} export DUMP_DATABASE --remote --skip-confirmation --no-schema --table item --table user --output ${result.file}`
       ])
-      expect(result.files).toEqual(["staging-1970-01-01T000000Z.sql"])
+      expect(result.files).toEqual(["staging-isolated-1970-01-01T000000Z.sql"])
       expect(result.folderMode).toBe(0o700)
       expect(result.fileMode).toBe(0o600)
       expect(result.text).toBe(dumpText)
       expect(A.filter(w.current.log, Str.startsWith("say: "))).toEqual([
-        `say: A dump of staging is in ~/inventory-dumps/staging-1970-01-01T000000Z.sql: 3 rows of 2 tables, readable by you alone. Nothing was uploaded.`,
+        `say: A dump of isolated staging is in ~/inventory-dumps/staging-isolated-1970-01-01T000000Z.sql: 3 rows of 2 tables, readable by you alone. Nothing was uploaded.`,
         `say: 1 rows of importChunk are longer than D1 loads back (${longestStatement} bytes a statement): use a transfer that preserves these rows before cutover.`,
         "say: It holds no schema, no search index and no migrations' ledger: a new stage has those from its own deploy.",
         "say: It holds every person's email and password hash. Keep it private and retain it until transfer and recovery have been verified."
@@ -518,24 +566,29 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
   )
 
   it.effect(
-    "a state record that names no database, or one that cannot be read, stops before wrangler",
+    "a missing state store or a record without a valid database ID stops before Wrangler",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
-      const failed = world({ state: workstationAnswer({ stdout: "", stderr: "the profile was not found\n", code: 1 }) })
+      const failed = world({
+        state: workstationAnswer({ stdout: "", stderr: `State store not found. ${privateLink}`, code: 1 })
+      })
       const first = yield* run(failed, {})
       assertSome(
         first.stopped,
-        "The state store did not answer as expected. Nothing was written. It said: the profile was not found"
+        "Could not read the selected Alchemy state store. Check the profile, credentials and state-store version. Nothing was exported."
       )
       const odd = world({
         state: workstationAnswer({
-          stdout: json({ attr: { databaseName: "x; drop", accountId: account } }),
+          stdout: json({ attr: { databaseId: "not-a-uuid", accountId: account } }),
           stderr: "",
           code: 0
         })
       })
       const second = yield* run(odd, {})
-      assertTrue(O.exists(second.stopped, Str.includes("names no database and account this command can read")))
-      expect(A.length(started(failed))).toBe(1)
+      assertTrue(O.exists(second.stopped, Str.includes("has no database ID and account this command can read")))
+      const stateCalls = started(failed)
+      expect(A.length(stateCalls)).toBe(1)
+      assertTrue(O.exists(A.head(stateCalls), Str.includes("env CI=true bunx alchemy state read")))
+      expect(A.some(stateCalls, Str.includes("--yes"))).toBe(false)
       expect(A.length(started(odd))).toBe(1)
       expect(second.there).toBe(false)
     })
@@ -581,6 +634,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const result = yield* run(w, {})
       assertSome(result.stopped, "wrangler ended with 1 and the unfinished file was removed. No dump was taken.")
       expect(result.files).toEqual([])
+      expect(A.some(w.current.log, Str.includes(privateLink))).toBe(false)
     })
   )
 
@@ -609,11 +663,27 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
         onExport: () => Effect.fail(RepoError.make({ path: "env", message: "env could not be started: ENOENT" }))
       })
       const result = yield* run(w, {})
-      assertSome(
-        result.stopped,
-        "wrangler could not be run (env could not be started: ENOENT) and the unfinished file was removed. No dump was taken."
-      )
+      assertSome(result.stopped, "Wrangler could not be run and the unfinished file was removed. No dump was taken.")
       expect(result.files).toEqual([])
+    })
+  )
+
+  it.effect(
+    "zero exit without replacing the output is refused, and a written empty export succeeds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const skipped = world({ contents: O.none() })
+      const refused = yield* run(skipped, { stage: "pr-42" })
+      assertSome(
+        refused.stopped,
+        "Wrangler returned without writing an export. The unfinished file was removed. No dump was taken."
+      )
+      expect(refused.files).toEqual([])
+      const empty = world({ contents: O.some("") })
+      const exported = yield* run(empty, { stage: "pr-42" })
+      assertNone(exported.stopped)
+      expect(exported.files).toEqual([expect.stringMatching(/^pr-42-.*Z\.sql$/)])
+      expect(A.some(empty.current.log, Str.includes("0 rows of 2 tables"))).toBe(true)
+      expect(A.some(empty.current.log, Str.includes(privateLink))).toBe(false)
     })
   )
 

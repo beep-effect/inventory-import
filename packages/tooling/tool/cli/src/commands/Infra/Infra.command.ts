@@ -138,7 +138,7 @@ const planFile = Argument.String("file").pipe(
   Argument.withDescription("The file `alchemy deploy --dry-run` printed the stage's plan to")
 )
 
-/** `infra plan-check <file>`: refuses a printed plan that would leave the app on an empty database. */
+/** `infra plan-check <file>`: guards the app's database and the model Worker's Durable Object records. */
 export const infraPlanCheckCommand = Command.make(
   "plan-check",
   {
@@ -151,9 +151,12 @@ export const infraPlanCheckCommand = Command.make(
   (args) => Effect.flatMap(planCheck(args), emit(planSentence))
 ).pipe(
   Command.withDescription(
-    "Whether a printed plan keeps the database's rows: a plan that deletes or replaces the database, or that cannot be read, is refused"
+    "Check that a printed plan keeps the database and model Worker. Use `--require-existing-data` for staging to verify both resources remain managed by Alchemy."
   ),
-  example({ words: "plan.txt", does: "Refuses the plan in plan.txt when it deletes or replaces the database" })
+  example({
+    words: "plan.txt",
+    does: "Refuses the plan in plan.txt when it deletes or replaces the database or model Worker"
+  })
 )
 
 /**

@@ -172,7 +172,7 @@ jobs:
       STAGING_TEST_ACCOUNT_PASSWORD: ${{ secrets.STAGING_TEST_ACCOUNT_PASSWORD }}
       PREVIEW_CLOUDFLARE_ACCOUNT_ID: ${{ vars.PREVIEW_CLOUDFLARE_ACCOUNT_ID }}
       PRODUCTION_CLOUDFLARE_ACCOUNT_ID: ${{ vars.PRODUCTION_CLOUDFLARE_ACCOUNT_ID }}
-      # The staging environment leaves this unset until the migrated stage has been verified.
+      # Leave this unset at every scope until cutover. Set it only in the staging environment.
       STAGING_DEPLOY_ENABLED: ${{ vars.STAGING_DEPLOY_ENABLED }}
       # The emails that may make a real account on staging, from the staging environment's secret; unset, none. A
       # secret, not a variable: this repository's logs are public, and a variable's value is printed in them.
@@ -223,7 +223,7 @@ jobs:
           bunx alchemy deploy --stage staging --dry-run --yes > "$RUNNER_TEMP/plan.txt" 2>&1 && said=0 || said=$?
           cat "$RUNNER_TEMP/plan.txt"
           exit "$said"
-      - name: Stop a plan that loses the database
+      - name: Require the existing database and model Worker
         if: steps.head.outputs.deploy == 'true'
         run: bun run beep infra plan-check "$RUNNER_TEMP/plan.txt" --require-existing-data
       - name: Deploy staging

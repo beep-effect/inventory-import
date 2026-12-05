@@ -297,7 +297,7 @@ layer(here)("the deploy workflow", (it) => {
           "(Deploy unless a newer commit of main passed)",
           "(Require staging cutover)",
           "(Show the plan)",
-          "(Stop a plan that loses the database)",
+          "(Require the existing database and model Worker)",
           "(Deploy staging)"
         ],
         "release-tag": ["(Fetch the tags as pushed)", install, "(Refuse a release that is not one)"],
@@ -406,7 +406,7 @@ layer(here)("the deploy workflow", (it) => {
         "Deploy unless a newer commit of main passed: always",
         "Require staging cutover: steps.head.outputs.deploy == 'true'",
         "Show the plan: steps.head.outputs.deploy == 'true'",
-        "Stop a plan that loses the database: steps.head.outputs.deploy == 'true'",
+        "Require the existing database and model Worker: steps.head.outputs.deploy == 'true'",
         "Deploy staging: steps.head.outputs.deploy == 'true'"
       ])
       expect(
@@ -548,7 +548,7 @@ layer(here)("the deploy workflow", (it) => {
           }),
           runs("Require staging cutover", requireStagingCutover, { when: onHead }),
           runs("Show the plan", showThePlan("staging"), { when: onHead }),
-          runs("Stop a plan that loses the database", stagingPlanGuard, { when: onHead }),
+          runs("Require the existing database and model Worker", stagingPlanGuard, { when: onHead }),
           runs("Deploy staging", "bunx alchemy deploy --stage staging --yes", { when: onHead })
         ],
         "release-tag": [
