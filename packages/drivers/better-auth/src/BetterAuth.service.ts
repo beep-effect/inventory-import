@@ -15,6 +15,7 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
@@ -233,8 +234,11 @@ const liveKey = (row: StoredKey, now: number): O.Option<Record<string, unknown>>
   return publicJwk(row)
 }
 
-const storedKeys = (rows: ReadonlyArray<StoredKey>): ReadonlyArray<Record<string, unknown>> =>
-  A.filterMap(rows, (row) => liveKey(row, Date.now()))
+const storedKeys = (rows: ReadonlyArray<StoredKey>, now: number): ReadonlyArray<Record<string, unknown>> =>
+  A.flatMap(rows, (row) => {
+    const key = liveKey(row, now)
+    return O.isNone(key) ? A.empty<Record<string, unknown>>() : [key.value]
+  })
 
 const isAccessToken = (token: string): boolean => {
   try {
@@ -270,7 +274,11 @@ export const verifyMcpAccessToken = Effect.fn("BetterAuth.verifyMcpAccessToken")
     try: async () => (await auth.$context).adapter.findMany<StoredKey>({ model: "jwks" }),
     catch: failedAt("Handle")
   })
-  const keys = storedKeys(rows ?? [])
+  const now = DateTime.toEpochMillis(yield* DateTime.now)
+  const keys = storedKeys(
+    O.getOrElse(O.fromNullishOr(rows), () => A.empty<StoredKey>()),
+    now
+  )
   if (keys.length === 0) return rejected(401)
   const verified = yield* Effect.tryPromise({
     try: () =>

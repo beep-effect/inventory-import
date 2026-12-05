@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -151,6 +152,7 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
         usernames: O.none(),
         signInCodes: O.none(),
         directory: O.none(),
+        passkeySite: O.none(),
         operators: [operator.email]
       })
     })
@@ -229,8 +231,9 @@ describe("named operators", () => {
       if (O.isNone(session)) return
       const instant = (value: Date | string) =>
         DateTime.makeUnsafe(typeof value === "string" ? value : value.toISOString())
-      const lived = Duration.toMillis(
-        DateTime.distance(instant(session.value.createdAt), instant(session.value.expiresAt))
+      const lived = pipe(
+        DateTime.distance(instant(session.value.createdAt), instant(session.value.expiresAt)),
+        Duration.toMillis
       )
       expect(lived).toBeGreaterThan(hour - 5_000)
       expect(lived).toBeLessThanOrEqual(hour + 5_000)
