@@ -4,8 +4,8 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { describe, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 
@@ -31,14 +31,17 @@ const site = { hostname, mailbox, accessOnly: false, resendFrom: O.some(Redacted
 
 describe("the trial's observed Worker bindings", () => {
   it("accepts the configured Resend site and refuses incomplete or mixed senders", () => {
-    expect(O.isNone(trialMailProblem({ ...site, siteBindings: [from, key, recipient] }))).toBe(true)
+    assertNone(trialMailProblem({ ...site, siteBindings: [from, key, recipient] }))
     for (const siteBindings of [
       [from, key],
       [from, recipient],
       [from, key, recipient, native],
       [key, recipient, { ...from, text: "wrong@example.test" }]
     ]) {
-      expect(O.isSome(trialMailProblem({ ...site, siteBindings }))).toBe(true)
+      assertSome(
+        trialMailProblem({ ...site, siteBindings }),
+        "The Resend trial requires its site-only credential, recipient and expected sender."
+      )
     }
   })
 
@@ -61,17 +64,24 @@ describe("the trial's observed Worker bindings", () => {
 
   it("requires the access marker on the password-only site and the single allowed recipient on the native sender", () => {
     const access = { ...site, accessOnly: true, resendFrom: O.none() }
-    expect(O.isNone(trialMailProblem({ ...access, siteBindings: [marker] }))).toBe(true)
-    for (const siteBindings of [[], [marker, from], [marker, native]]) {
-      expect(O.isSome(trialMailProblem({ ...access, siteBindings }))).toBe(true)
+    assertNone(trialMailProblem({ ...access, siteBindings: [marker] }))
+    assertSome(
+      trialMailProblem({ ...access, siteBindings: [] }),
+      "The trial's password-only marker differs from the expected mode."
+    )
+    for (const siteBindings of [
+      [marker, from],
+      [marker, native]
+    ]) {
+      assertSome(trialMailProblem({ ...access, siteBindings }), "The access trial must have email disabled.")
     }
     const email = { ...site, resendFrom: O.none() }
-    expect(O.isNone(trialMailProblem({ ...email, siteBindings: [native] }))).toBe(true)
-    expect(O.isSome(trialMailProblem({ ...email, siteBindings: [native, key] }))).toBe(true)
-    expect(
-      O.isSome(
-        trialMailProblem({ ...email, siteBindings: [{ ...native, destinationAddress: "different@example.test" }] })
+    assertNone(trialMailProblem({ ...email, siteBindings: [native] }))
+    for (const siteBindings of [[native, key], [{ ...native, destinationAddress: "different@example.test" }]]) {
+      assertSome(
+        trialMailProblem({ ...email, siteBindings }),
+        "The send binding differs from the controlled inbox trial."
       )
-    ).toBe(true)
+    }
   })
 })

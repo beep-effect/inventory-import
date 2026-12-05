@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 
@@ -41,7 +42,10 @@ const hasTrialSender = ({
       binding.allowedSenderAddresses[0] === `noreply@mail.${hostname}`
   )
 
-const hasResendSender = (bindings: Bindings, from: Redacted.Redacted<string>) => {
+const hasResendSender: {
+  (from: Redacted.Redacted<string>): (bindings: Bindings) => boolean
+  (bindings: Bindings, from: Redacted.Redacted<string>): boolean
+} = dual(2, (bindings: Bindings, from: Redacted.Redacted<string>): boolean => {
   const siteSecret = (name: string) => A.some(bindings, (b) => b.type === "secret_text" && b.name === name)
   return (
     siteSecret("AUTH_RESEND_TO") &&
@@ -52,7 +56,7 @@ const hasResendSender = (bindings: Bindings, from: Redacted.Redacted<string>) =>
     ) &&
     !A.some(bindings, (b) => b.type === "send_email" || b.name === "AUTH_EMAIL")
   )
-}
+})
 
 /**
  * Reports the first mail or directory binding that would make preparation unsafe. Cloudflare exposes the
