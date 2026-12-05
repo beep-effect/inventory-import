@@ -1,4 +1,4 @@
-name: Trace Fallow ledger and syntax duplicates
+name: Measure the XLSX writer on both revisions
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -10,10 +10,14 @@ jobs:
   measure:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [4a96c84a87c60cbc9a633cf60d8d867a0190066f, 8206a66ab2299fdeb37444798264e91ef3b22b20]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4a96c84a87c60cbc9a633cf60d8d867a0190066f
+          ref: ${{ matrix.source }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -23,19 +27,14 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
-      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
-      - run: bunx fallow dupes --trace dup:7c28f8f6 --format json --quiet > "$RUNNER_TEMP/trace-7c28f8f6.json" || test "$?" -eq 1
-      - run: bunx fallow dupes --trace dup:acf5eab7 --format json --quiet > "$RUNNER_TEMP/trace-acf5eab7.json" || test "$?" -eq 1
-      - run: bunx fallow dupes --trace dup:d45bcfae --format json --quiet > "$RUNNER_TEMP/trace-d45bcfae.json" || test "$?" -eq 1
-      - run: bunx fallow dupes --trace dup:b3720c69 --format json --quiet > "$RUNNER_TEMP/trace-b3720c69.json" || test "$?" -eq 1
-      - run: bunx fallow dupes --trace dup:ae144b3e --format json --quiet > "$RUNNER_TEMP/trace-ae144b3e.json" || test "$?" -eq 1
-      - run: bunx fallow dupes --trace dup:d3c2ceeb --format json --quiet > "$RUNNER_TEMP/trace-d3c2ceeb.json" || test "$?" -eq 1
-      - run: bunx fallow dupes --trace dup:dcd33e32 --format json --quiet > "$RUNNER_TEMP/trace-dcd33e32.json" || test "$?" -eq 1
-      - run: bunx fallow dupes --trace dup:aeddcbab --format json --quiet > "$RUNNER_TEMP/trace-aeddcbab.json" || test "$?" -eq 1
+      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
+      - working-directory: packages/foundation/modeling/xlsx
+        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/internal/writer.ts --coverage.reportsDirectory="$RUNNER_TEMP/xlsx"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/xlsx" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: law-clone-traces
+          name: xlsx-${{ matrix.source }}
           path: |
-            ${{ runner.temp }}/dupes.json
-            ${{ runner.temp }}/trace-*.json
+            ${{ runner.temp }}/health.json
+            ${{ runner.temp }}/xlsx/coverage-final.json
