@@ -26,6 +26,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
+import { flow } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
@@ -461,7 +462,7 @@ const make = Effect.fnUntraced(function* (input: {
             })
           )
         ),
-        Effect.catchTag("PlatformError", (error) => Effect.fail(failed(tmp)(error)))
+        Effect.catchTag("PlatformError", flow(failed(tmp), Effect.fail))
       ),
       () => releaseTmp({ parent: tmpRoot, name: nonce })
     )
