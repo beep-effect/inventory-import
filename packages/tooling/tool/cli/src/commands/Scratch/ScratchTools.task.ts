@@ -126,6 +126,8 @@ export const programFiles = readerOf({ codec: ProgramFiles, name: "ProgramFiles"
  * --listFilesOnly`): what its `include` matches, following a linked folder, and every file those reach by an import,
  * whatever folder it is in. Walking the folder instead would guess at both.
  *
+ * **Details**
+ *
  * How the command ended is not read: with a syntax error in an experiment it prints the list and ends in failure,
  * and the error is the type-check's to report. A list that is not whole is known by what it lacks ({@link
  * scratchCheck} looks for the scratchpad's own two configuration files in it).

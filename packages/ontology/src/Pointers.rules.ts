@@ -296,6 +296,8 @@ export declare namespace Enrolment {
  *
  * The rules gate 5 runs, by their names in report 14 section 6.5, P14 for report 05's V14 (party slice, step 3) and P15
  * for an export enrolled as standing for no term (step 7).
+ *
+ * @category models
  */
 export const PointerRule = LiteralKit([
   "P1",
@@ -997,6 +999,8 @@ const noTermFindings: {
  *
  * Runtime type of a model variant name.
  * A model variant name on the wire.
+ *
+ * @category models
  */
 // literal-case: these names are members of Effect's Model.Class
 export const ModelVariant = LiteralKit(["select", "insert", "update", "json", "jsonCreate", "jsonUpdate"]).pipe(
@@ -1004,6 +1008,11 @@ export const ModelVariant = LiteralKit(["select", "insert", "update", "json", "j
 )
 export type ModelVariant = typeof ModelVariant.Type
 export declare namespace ModelVariant {
+  /**
+   * The model variant name used to select a schema.
+   *
+   * @category models
+   */
   // literal-case: these names are members of Effect's Model.Class
   export type Encoded = "select" | "insert" | "update" | "json" | "jsonCreate" | "jsonUpdate"
 }
@@ -1192,7 +1201,43 @@ type VariantSchemas = Readonly<Record<string, EnrolledSchemas>>
  * @category getters
  */
 export const pointerFindings: {
+  /**
+   * Data-last. Detecting a schema missing from the enrolment list.
+   *
+   * **Example** (Detecting a schema missing from the enrolment list)
+   *
+   * ```ts
+   * import { PointerInput, pointerFindings } from "./Pointers.rules.ts"
+   * import { Vocabulary } from "@beep/vocabulary/Model"
+   * import { vocabulary } from "@inventory/kernel/Terms"
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   *
+   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
+   * const input = PointerInput.make({ vocabulary: terms, prefix: "inv", tenant: "Tenant", slices: [], enrolment: [], placements: [] })
+   * const found = pointerFindings({ Unlisted: S.String }, {})(input)
+   * found.some((item) => item.entry === "Unlisted" && item.rule === "P1") // => true
+   * ```
+   */
   (enrolled: EnrolledSchemas, variants: VariantSchemas): (input: PointerInput) => ReadonlyArray<PointerFinding>
+  /**
+   * Data-first. Detecting a schema missing from the enrolment list.
+   *
+   * **Example** (Detecting a schema missing from the enrolment list)
+   *
+   * ```ts
+   * import { PointerInput, pointerFindings } from "./Pointers.rules.ts"
+   * import { Vocabulary } from "@beep/vocabulary/Model"
+   * import { vocabulary } from "@inventory/kernel/Terms"
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   *
+   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
+   * const input = PointerInput.make({ vocabulary: terms, prefix: "inv", tenant: "Tenant", slices: [], enrolment: [], placements: [] })
+   * const found = pointerFindings(input, { Unlisted: S.String }, {})
+   * found.some((item) => item.entry === "Unlisted" && item.rule === "P1") // => true
+   * ```
+   */
   (input: PointerInput, enrolled: EnrolledSchemas, variants: VariantSchemas): ReadonlyArray<PointerFinding>
 } = dual(
   3,

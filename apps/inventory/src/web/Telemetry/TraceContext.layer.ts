@@ -28,7 +28,11 @@ import { BrowserSettings, publicSettings } from "@/Runtime/Settings.config"
 
 let sending = false
 
-/** From now on the page's requests get spans and send their trace context. Called when exporters are plugged in. */
+/**
+ * From now on the page's requests get spans and send their trace context. Called when exporters are plugged in.
+ *
+ * @category programs
+ */
 export const sendTraceContext = () => {
   sending = true
 }
@@ -60,6 +64,8 @@ const withoutTrace = Match.type<RpcMessage.FromClientEncoded>().pipe(
  * from then on each carries the page's span, and the Worker's spans continue the page's trace. The span the page makes
  * for a call before then is the switching tracer's (./Telemetry.layer.ts), which sends nothing until exporters are plugged
  * in. With DevTools on in development the trace context is sent from the start, as the HTTP client's is.
+ *
+ * @category combinators
  */
 export const traceContextHeld = <E, R>(
   protocol: Layer.Layer<RpcClient.Protocol, E, R>

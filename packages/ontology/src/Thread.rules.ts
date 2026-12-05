@@ -38,6 +38,8 @@ const strict = { onExcessProperty: "error", errors: "all" } as const
  * What the thread's lifts are given: the kernel's vocabulary, decoded strictly, the prefix `inv` its marks carry,
  * `Tenant`, the class a record's organization is an instance of, and no organization beside the rows: each `Member`
  * names its own.
+ *
+ * @category programs
  */
 export const threadContext = Effect.map(S.decodeEffect(Vocabulary, strict)(vocabulary), (decoded) =>
   LiftContext.make({
@@ -52,21 +54,24 @@ export const threadContext = Effect.map(S.decodeEffect(Vocabulary, strict)(vocab
  * A graph from rows and a hand-written text: each row is decoded through `record` and lifted, and the text's triples
  * follow the lifted ones. It fails when a row does not decode, a mark cannot be followed, or the text is no graph.
  *
- * **Example** (Combining member rows with a Turtle fixture)
- *
- * ```ts
- * import * as Effect from "effect/Effect"
- * import { Member } from "@inventory/kernel/Member"
- * import { graphOf, threadContext, threadHandWritten, threadRows } from "./Thread.rules.ts"
- *
- * const context = await Effect.runPromise(threadContext)
- * const graph = await Effect.runPromise(graphOf(context, Member, threadRows, threadHandWritten))
- * graph.length // => 24
- * ```
- *
  * @category converting
  */
 export const graphOf: {
+  /**
+   * Data-last. Combining member rows with a Turtle fixture.
+   *
+   * **Example** (Combining member rows with a Turtle fixture)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { Member } from "@inventory/kernel/Member"
+   * import { graphOf, threadContext, threadHandWritten, threadRows } from "./Thread.rules.ts"
+   *
+   * const context = await Effect.runPromise(threadContext)
+   * const graph = await Effect.runPromise(graphOf(Member, threadRows, threadHandWritten)(context))
+   * graph.length // => 24
+   * ```
+   */
   <Record extends S.Top & { readonly EncodingServices: never }>(
     record: Record,
     rows: ReadonlyArray<unknown>,
@@ -74,6 +79,21 @@ export const graphOf: {
   ): (
     context: LiftContext
   ) => Effect.Effect<ReadonlyArray<Triple>, S.SchemaError | LiftRefused | TurtleRefused, Record["DecodingServices"]>
+  /**
+   * Data-first. Combining member rows with a Turtle fixture.
+   *
+   * **Example** (Combining member rows with a Turtle fixture)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { Member } from "@inventory/kernel/Member"
+   * import { graphOf, threadContext, threadHandWritten, threadRows } from "./Thread.rules.ts"
+   *
+   * const context = await Effect.runPromise(threadContext)
+   * const graph = await Effect.runPromise(graphOf(context, Member, threadRows, threadHandWritten))
+   * graph.length // => 24
+   * ```
+   */
   <Record extends S.Top & { readonly EncodingServices: never }>(
     context: LiftContext,
     record: Record,
@@ -99,10 +119,18 @@ export const graphOf: {
   })
 )
 
-/** The hand-written part of the thread's graph, as committed: what no record holds. */
+/**
+ * The hand-written part of the thread's graph, as committed: what no record holds.
+ *
+ * @category constants
+ */
 export const threadHandWritten: string = handWritten
 
-/** The thread's member rows, as committed and not yet decoded. */
+/**
+ * The thread's member rows, as committed and not yet decoded.
+ *
+ * @category constants
+ */
 export const threadRows: ReadonlyArray<unknown> = members
 
 /**

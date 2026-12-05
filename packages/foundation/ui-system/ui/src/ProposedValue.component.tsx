@@ -118,6 +118,8 @@ export type ProposedValueProps = {
  * `<del>` and `<ins>`, with hidden "was" and "now" because most screen readers do not announce those elements.
  * It only shows the change; accepting or rejecting happens in a row action or a group heading.
  *
+ * **Details**
+ *
  * `state` picks the look a review table uses: `Proposed` waits for the person (an outlined chip after an arrow),
  * `Applied` is in force (plain, with a check). With `state`, the value carries its source's mark (`ProposedValueSource`): a
  * sparkle only when the caller says a model made it.

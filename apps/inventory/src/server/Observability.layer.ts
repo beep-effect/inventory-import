@@ -28,6 +28,8 @@ export const RedactedParams = Layer.succeed(UrlParams.CurrentRedactedNames, [
 /**
  * Logging and error reporting for the API.
  *
+ * **Details**
+ *
  * Spans and log annotations come for free: every `Effect.fn("Name")` and every HTTP request is a span, and the
  * identity middleware stamps every span and log line inside a request with the actor and organization ids (never a
  * name). This layer decides the rest from two settings (src/server/Settings.config.ts):
@@ -56,5 +58,7 @@ export const RedactedParams = Layer.succeed(UrlParams.CurrentRedactedNames, [
  * OTLP and Effect DevTools. DevTools in development, with EFFECT_DEVTOOLS_URL, delivered every span of 8 requests
  * out of 8. The browser has its own client (src/web/Telemetry/DevTools.layer.ts, VITE_EFFECT_DEVTOOLS), and the Node
  * tests take one when EFFECT_DEVTOOLS_URL is set in the shell (test/server/support/app.ts).
+ *
+ * @category layers
  */
 export const layer = (options: { readonly production: boolean }) => Layer.merge(Logging.layer(options), RedactedParams)

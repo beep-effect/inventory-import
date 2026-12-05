@@ -191,20 +191,36 @@ const nodeOf = (term: N3.Quad["object"]): O.Option<ParsedNode.Encoded> => {
  * trailing slash. Each statement is decoded, so a language tag is lowered here. It fails when the text does not
  * parse, with the parser's message, and when a statement is none `ParsedTriple` decodes.
  *
- * **Example** (Parsing Turtle statements that may contain blank nodes)
- *
- * ```ts
- * import * as Effect from "effect/Effect"
- * import { parseTurtle } from "./Turtle.rules.ts"
- *
- * const statements = await Effect.runPromise(parseTurtle("https://example.org", "[] <p> <o> ."))
- * statements.length // => 1
- * ```
- *
  * @category converting
  */
 export const parseTurtle: {
+  /**
+   * Data-last. Parsing Turtle statements that may contain blank nodes.
+   *
+   * **Example** (Parsing Turtle statements that may contain blank nodes)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { parseTurtle } from "./Turtle.rules.ts"
+   *
+   * const statements = await Effect.runPromise(parseTurtle("[] <p> <o> .")("https://example.org"))
+   * statements.length // => 1
+   * ```
+   */
   (text: string): (base: string) => Effect.Effect<ReadonlyArray<ParsedTriple>, TurtleRefused>
+  /**
+   * Data-first. Parsing Turtle statements that may contain blank nodes.
+   *
+   * **Example** (Parsing Turtle statements that may contain blank nodes)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { parseTurtle } from "./Turtle.rules.ts"
+   *
+   * const statements = await Effect.runPromise(parseTurtle("https://example.org", "[] <p> <o> ."))
+   * statements.length // => 1
+   * ```
+   */
   (base: string, text: string): Effect.Effect<ReadonlyArray<ParsedTriple>, TurtleRefused>
 } = dual(
   2,
@@ -261,20 +277,36 @@ export const asGraph = (parsed: ReadonlyArray<ParsedTriple>): O.Option<ReadonlyA
 /**
  * The triples a Turtle text states, as a graph. It fails when the text does not parse or holds a blank node.
  *
- * **Example** (Reading one named triple)
- *
- * ```ts
- * import * as Effect from "effect/Effect"
- * import { readTurtle } from "./Turtle.rules.ts"
- *
- * const graph = await Effect.runPromise(readTurtle("https://example.org", "<s> <p> <o> ."))
- * graph.length // => 1
- * ```
- *
  * @category converting
  */
 export const readTurtle: {
+  /**
+   * Data-last. Reading one named triple.
+   *
+   * **Example** (Reading one named triple)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { readTurtle } from "./Turtle.rules.ts"
+   *
+   * const graph = await Effect.runPromise(readTurtle("<s> <p> <o> .")("https://example.org"))
+   * graph.length // => 1
+   * ```
+   */
   (text: string): (base: string) => Effect.Effect<ReadonlyArray<Triple>, TurtleRefused>
+  /**
+   * Data-first. Reading one named triple.
+   *
+   * **Example** (Reading one named triple)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { readTurtle } from "./Turtle.rules.ts"
+   *
+   * const graph = await Effect.runPromise(readTurtle("https://example.org", "<s> <p> <o> ."))
+   * graph.length // => 1
+   * ```
+   */
   (base: string, text: string): Effect.Effect<ReadonlyArray<Triple>, TurtleRefused>
 } = dual(
   2,

@@ -1092,6 +1092,8 @@ const contextMay: {
 /**
  * Whether a workspace of kind `a` may depend on one of kind `b`.
  *
+ * **Details**
+ *
  * Repository commands are run by the root. The documentation model is shared by the CLI and the reference app.
  * Nothing depends on `infra` either: it declares what is deployed, so nothing that is deployed may import it, the
  * app included; the app's stack test is the one exception, made outside this table (`localStackEntry`). An `infra`

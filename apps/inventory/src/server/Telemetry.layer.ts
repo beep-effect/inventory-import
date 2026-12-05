@@ -82,6 +82,8 @@ import { httpDuration, httpRequests } from "./Telemetry.metrics.ts"
  *
  * routeOf("/api/v1/activity/batches") // => "/api/v1/activity"
  * ```
+ *
+ * @category converting
  */
 export const routeOf = (path: string): string => {
   const parts = Str.split(A.headNonEmpty(Str.split(path, "?")), "/")
@@ -114,6 +116,8 @@ const collectorClient = (client: HttpClient.HttpClient): HttpClient.HttpClient =
  * The collector's exporters for one request, from the settings: traces, metrics and the log lines (the console keeps
  * getting them too). None while OTEL_EXPORTER_OTLP_ENDPOINT is unset. Exported only when the request is done, never on
  * a timer that would outlive it, through the `HttpClient` the Worker's entry provides (fetch; a stand-in in tests).
+ *
+ * @category layers
  */
 export const collector = (build: { readonly production: boolean }) =>
   Layer.effect(
@@ -179,7 +183,11 @@ export const collector = (build: { readonly production: boolean }) =>
     })
   ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
-/** Counts every answered request in `httpRequests` and `httpDuration`. */
+/**
+ * Counts every answered request in `httpRequests` and `httpDuration`.
+ *
+ * @category layers
+ */
 export const RequestMetrics = HttpRouter.middleware(
   Effect.fnUntraced(function* (
     httpEffect: Effect.Effect<HttpServerResponse.HttpServerResponse, Types.unhandled>
@@ -198,7 +206,11 @@ export const RequestMetrics = HttpRouter.middleware(
   { global: true }
 )
 
-/** The trace id of the request this fiber serves, and none where no span is there: never a made-up id. */
+/**
+ * The trace id of the request this fiber serves, and none where no span is there: never a made-up id.
+ *
+ * @category programs
+ */
 export const currentReference: Effect.Effect<O.Option<TraceId>> = Effect.currentParentSpan.pipe(
   Effect.map((span) => S.decodeOption(TraceId)(span.traceId)),
   Effect.orElseSucceed(O.none)
@@ -209,6 +221,8 @@ export const currentReference: Effect.Effect<O.Option<TraceId>> = Effect.current
  * included: the page shows it as the reference of "Something went wrong on our side" (decision "the reference is the
  * trace id"). A pre-response handler, because a defect never comes back through the middleware as a response
  * (node_modules/effect/src/http/HttpEffect.ts, `handleCause`). Any other answer is left as it is.
+ *
+ * @category layers
  */
 export const RequestReference = HttpRouter.middleware(
   (httpEffect) =>
@@ -350,6 +364,8 @@ const forwardBatch: {
  * no failed request). When a collector is configured, `POST /api/otlp/v1/{traces,logs,metrics}` forwards a batch
  * unchanged to it (`forwardBatch`), through the app's `HttpClient`: taken only from this app's own pages, at most 1
  * MiB. Not traced or logged itself.
+ *
+ * @category layers
  */
 export const OtlpProxyRoute = withRouter(
   Effect.fnUntraced(function* (router): Effect.fn.Return<void, Config.ConfigError, HttpClient.HttpClient> {

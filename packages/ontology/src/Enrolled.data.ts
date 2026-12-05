@@ -35,6 +35,8 @@ const membership = "packages/access/contract/src/Session/values/Membership.value
 
 /**
  * Each enrolled export by its `file#export`, the key `enrolment.json` gives it: the schema gate 5 reads the marks of.
+ *
+ * @category constants
  */
 export const enrolled: Readonly<Record<string, S.Top>> = {
   [member]: Member,
@@ -51,6 +53,8 @@ export const enrolled: Readonly<Record<string, S.Top>> = {
 /**
  * The six variants of each enrolled `Model.Class`, by the class's `file#export`. A collection's `of` names one as
  * `file#Export.variant`; rule P10 reads every one against the class's own fields.
+ *
+ * @category constants
  */
 export const variants: Readonly<Record<string, Readonly<Record<string, S.Top>>>> = {
   [activity]: {

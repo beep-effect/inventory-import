@@ -142,6 +142,11 @@ export const BooleanLexical = LiteralKit(["true", "false"]).pipe(
 )
 export type BooleanLexical = typeof BooleanLexical.Type
 export declare namespace BooleanLexical {
+  /**
+   * The XML Schema boolean spelling written to Turtle.
+   *
+   * @category models
+   */
   // literal-case: XML Schema lexical forms for xsd:boolean, written as Turtle
   export type Encoded = "true" | "false"
 }
@@ -235,20 +240,40 @@ export declare namespace DateTimeLexical {
  * lift asks the same before it states one, so the two refuse the same misreadings of a datatype. Whether the text is
  * NFC is the writer's check alone: a lifted literal that is not NFC is refused only when it is written.
  *
- * **Example** (Refusing an impossible February date)
- *
- * ```ts
- * import * as O from "effect/Option"
- * import { term } from "./Project.rules.ts"
- * import { misread } from "./Write.rules.ts"
- *
- * const dateTime = term("xsd", "dateTime")
- * const why = misread("2026-02-30T00:00:00Z", dateTime)
- * why // => O.some('is no xsd:dateTime: "2026-02-30T00:00:00Z"')
- * ```
+ * @category getters
  */
 export const misread: {
+  /**
+   * Data-last. Refusing an impossible February date.
+   *
+   * **Example** (Refusing an impossible February date)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { term } from "./Project.rules.ts"
+   * import { misread } from "./Write.rules.ts"
+   *
+   * const dateTime = term("xsd", "dateTime")
+   * const why = misread(dateTime)("2026-02-30T00:00:00Z")
+   * why // => O.some('is no xsd:dateTime: "2026-02-30T00:00:00Z"')
+   * ```
+   */
   (datatype: Iri): (value: string) => O.Option<string>
+  /**
+   * Data-first. Refusing an impossible February date.
+   *
+   * **Example** (Refusing an impossible February date)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { term } from "./Project.rules.ts"
+   * import { misread } from "./Write.rules.ts"
+   *
+   * const dateTime = term("xsd", "dateTime")
+   * const why = misread("2026-02-30T00:00:00Z", dateTime)
+   * why // => O.some('is no xsd:dateTime: "2026-02-30T00:00:00Z"')
+   * ```
+   */
   (value: string, datatype: Iri): O.Option<string>
 } = dual(2, (value: string, datatype: Iri): O.Option<string> => {
   if (datatype === term("xsd", "boolean") && !S.is(BooleanLexical)(value)) {
@@ -279,6 +304,8 @@ export const misread: {
  * const invalid = Projection.make({ ...projection, header: ["GENERATED", "extra\nline"] })
  * writeTurtle(invalid).pipe(Effect.flip, Effect.runSync).reason // => "a header line holds a line break"
  * ```
+ *
+ * @category programs
  */
 export const writeTurtle = Effect.fnUntraced(function* (
   projection: Projection

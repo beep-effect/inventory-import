@@ -145,6 +145,8 @@ const bound = "http://model"
  * The headers of the request being answered that a call to a model carries: the session cookie, which names the
  * member, and the page's member header, which can only refuse (`SessionLookup`). Nothing else of the browser's request
  * reaches the model's Worker on the site's own calls.
+ *
+ * @category constants
  */
 export const carried = A.make("cookie", pageMemberHeader)
 
@@ -397,6 +399,8 @@ const carriedNow: Effect.Effect<Headers.Headers> = Effect.map(
  * leads to), set to the id the send carries. The site never provides the library's flow, so the command's own id is
  * the flow's (`correlationFor`, Telemetry.ts of `@alchemy.run/domain`), and one search by it finds the person's request
  * and every write it led to. Written on the request's own span and the send's (`Span.onRequest`).
+ *
+ * @category programs
  */
 export const namesFlow = (commandId: string): Effect.Effect<void> =>
   Span.onRequest({ "domain.correlation_id": commandId })
@@ -413,11 +417,15 @@ const settleTick = Duration.millis(5)
  * The catalog's projections and queries write and read its two stores on this Worker's own D1 database, the one the
  * model's Worker is bound to when it runs.
  *
+ * **Details**
+ *
  * A commit forks the platform's deliveries from the request that made it (`enqueueWork` in
  * `@alchemy.run/domain/src/InMemory.ts`), and workerd drops a request's timers once it has answered, so a fork not yet
  * run never runs: the platform then holds itself busy for good (`draining`), every later read `atLeast` a commit
  * times out, and a group's accept never settles. The entry hands `settled` to `waitUntil` after every answer, so the
  * request that started a delivery lives until it is done.
+ *
+ * @category programs
  */
 export const inMemoryHost = () => {
   const made = InMemoryPlatform.make()

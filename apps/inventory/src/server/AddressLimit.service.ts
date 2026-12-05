@@ -37,7 +37,11 @@ import { $I } from "../internal/identity.ts"
  * @category constants
  */
 export const addressLimit = 30
-/** The window the binding counts over (its `period`, in seconds). */
+/**
+ * The window the binding counts over (its `period`, in seconds).
+ *
+ * @category constants
+ */
 export const addressWindow = Duration.seconds(60)
 
 /**
@@ -152,6 +156,8 @@ const refused = HttpServerResponse.schemaJson(TooManyRequests)(TooManyRequests.m
  * (`cf-connecting-ip`, which Cloudflare sets and a visitor cannot) is counted under this app's own host and that
  * address, so two stages in one account do not share a count. A request with no such header did not come through
  * Cloudflare (a test, a local script): it is not counted.
+ *
+ * @category layers
  */
 export const LimitedByAddress = HttpRouter.middleware(
   Effect.gen(function* () {

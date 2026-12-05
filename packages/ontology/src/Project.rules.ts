@@ -34,7 +34,11 @@ import { RdfVocab } from "@beep/vocabulary/Rdf"
 import { Iri, Triple, byCodePoint, link, literal, text } from "./Graph.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The namespaces of the W3C vocabularies a generated file may name, by prefix, from the one registry. */
+/**
+ * The namespaces of the W3C vocabularies a generated file may name, by prefix, from the one registry.
+ *
+ * @category constants
+ */
 export const w3 = {
   rdf: RdfVocab.rdf.iri,
   rdfs: RdfVocab.rdfs.iri,
@@ -47,18 +51,32 @@ export const w3 = {
 /**
  * The IRI of a W3C term the registry holds. A name the registry lacks does not compile.
  *
- * **Example** (The IRI of a W3C term the registry holds)
- *
- * ```ts
- * import { term } from "./Project.rules.ts"
- *
- * term("owl", "Class") // => "http://www.w3.org/2002/07/owl#Class"
- * ```
- *
  * @category getters
  */
 export const term: {
+  /**
+   * Data-last. The IRI of a W3C term the registry holds.
+   *
+   * **Example** (The IRI of a W3C term the registry holds)
+   *
+   * ```ts
+   * import { term } from "./Project.rules.ts"
+   *
+   * term("Class")("owl") // => "http://www.w3.org/2002/07/owl#Class"
+   * ```
+   */
   <P extends keyof typeof w3>(local: RdfVocab[P]["terms"][number]): (prefix: P) => Iri
+  /**
+   * Data-first. The IRI of a W3C term the registry holds.
+   *
+   * **Example** (The IRI of a W3C term the registry holds)
+   *
+   * ```ts
+   * import { term } from "./Project.rules.ts"
+   *
+   * term("owl", "Class") // => "http://www.w3.org/2002/07/owl#Class"
+   * ```
+   */
   <P extends keyof typeof w3>(prefix: P, local: RdfVocab[P]["terms"][number]): Iri
 } = dual(2, <P extends keyof typeof w3>(prefix: P, local: RdfVocab[P]["terms"][number]): Iri => `${w3[prefix]}${local}`)
 
@@ -149,7 +167,11 @@ export class ProjectContext extends S.Opaque<ProjectContext, { readonly brand: u
   })
 }
 
-/** The vocabulary and prefix fields shared by projections and the record lift. */
+/**
+ * The vocabulary and prefix fields shared by projections and the record lift.
+ *
+ * @category constants
+ */
 export const projectFields = ProjectContext.fields
 
 /** The language every label and definition is written in (decision 11). */
@@ -301,21 +323,38 @@ const owlDeprecationsOf = (vocabulary: Vocabulary): ReadonlyArray<Deprecation> =
 /**
  * A concept's IRI: the namespace, its scheme's key and its notation (decision 10).
  *
- * **Example** (Building the IRI for the admin role concept)
- *
- * ```ts
- * import * as Effect from "effect/Effect"
- * import { threadContext } from "./Thread.rules.ts"
- * import { conceptIri } from "./Project.rules.ts"
- *
- * const { vocabulary } = await Effect.runPromise(threadContext)
- * conceptIri(vocabulary, "MemberRoleScheme", "admin") // => `${vocabulary.namespace}MemberRoleScheme-admin`
- * ```
- *
  * @category constructors
  */
 export const conceptIri: {
+  /**
+   * Data-last. Building the IRI for the admin role concept.
+   *
+   * **Example** (Building the IRI for the admin role concept)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { conceptIri } from "./Project.rules.ts"
+   *
+   * const { vocabulary } = await Effect.runPromise(threadContext)
+   * conceptIri("MemberRoleScheme", "admin")(vocabulary) // => `${vocabulary.namespace}MemberRoleScheme-admin`
+   * ```
+   */
   (scheme: string, notation: string): (vocabulary: Vocabulary) => Iri
+  /**
+   * Data-first. Building the IRI for the admin role concept.
+   *
+   * **Example** (Building the IRI for the admin role concept)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { conceptIri } from "./Project.rules.ts"
+   *
+   * const { vocabulary } = await Effect.runPromise(threadContext)
+   * conceptIri(vocabulary, "MemberRoleScheme", "admin") // => `${vocabulary.namespace}MemberRoleScheme-admin`
+   * ```
+   */
   (vocabulary: Vocabulary, scheme: string, notation: string): Iri
 } = dual(
   3,
@@ -387,21 +426,38 @@ const skosPredicates: ReadonlyArray<Iri> = [
  * property among those of its kind, and every concept as a named individual, typed by its class where it is also an
  * instance of one and is live.
  *
- * **Example** (Projecting the vocabulary as OWL)
- *
- * ```ts
- * import * as Effect from "effect/Effect"
- * import { threadContext } from "./Thread.rules.ts"
- * import { ProjectContext, owlProjection } from "./Project.rules.ts"
- *
- * const context = ProjectContext.make(await Effect.runPromise(threadContext))
- * owlProjection(context, "packages/kernel/src/Terms.vocab.ts").sections.length // => 7
- * ```
- *
  * @category converting
  */
 export const owlProjection: {
+  /**
+   * Data-last. Projecting the vocabulary as OWL.
+   *
+   * **Example** (Projecting the vocabulary as OWL)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { ProjectContext, owlProjection } from "./Project.rules.ts"
+   *
+   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+   * owlProjection("packages/kernel/src/Terms.vocab.ts")(context).sections.length // => 7
+   * ```
+   */
   (source: string): (context: ProjectContext) => Projection
+  /**
+   * Data-first. Projecting the vocabulary as OWL.
+   *
+   * **Example** (Projecting the vocabulary as OWL)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { ProjectContext, owlProjection } from "./Project.rules.ts"
+   *
+   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+   * owlProjection(context, "packages/kernel/src/Terms.vocab.ts").sections.length // => 7
+   * ```
+   */
   (context: ProjectContext, source: string): Projection
 } = dual(2, (context: ProjectContext, source: string): Projection => {
   const { vocabulary } = context
@@ -544,21 +600,38 @@ export const owlProjection: {
  * The SKOS file (section 8): the document, the schemes, and each concept with its notation, its scheme and its words.
  * Every concept is a top concept of its scheme: the vocabulary states no broader one.
  *
- * **Example** (Projecting the vocabulary as SKOS)
- *
- * ```ts
- * import * as Effect from "effect/Effect"
- * import { threadContext } from "./Thread.rules.ts"
- * import { ProjectContext, skosProjection } from "./Project.rules.ts"
- *
- * const context = ProjectContext.make(await Effect.runPromise(threadContext))
- * skosProjection(context, "packages/kernel/src/Terms.vocab.ts").sections.length // => 3
- * ```
- *
  * @category converting
  */
 export const skosProjection: {
+  /**
+   * Data-last. Projecting the vocabulary as SKOS.
+   *
+   * **Example** (Projecting the vocabulary as SKOS)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { ProjectContext, skosProjection } from "./Project.rules.ts"
+   *
+   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+   * skosProjection("packages/kernel/src/Terms.vocab.ts")(context).sections.length // => 3
+   * ```
+   */
   (source: string): (context: ProjectContext) => Projection
+  /**
+   * Data-first. Projecting the vocabulary as SKOS.
+   *
+   * **Example** (Projecting the vocabulary as SKOS)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { ProjectContext, skosProjection } from "./Project.rules.ts"
+   *
+   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+   * skosProjection(context, "packages/kernel/src/Terms.vocab.ts").sections.length // => 3
+   * ```
+   */
   (context: ProjectContext, source: string): Projection
 } = dual(2, (context: ProjectContext, source: string): Projection => {
   const { vocabulary } = context
@@ -595,21 +668,38 @@ export const skosProjection: {
 /**
  * A graph as a file: one section, its predicates `rdf:type` and then the vocabulary's own properties by IRI.
  *
- * **Example** (Projecting a graph from fixture and member sources)
- *
- * ```ts
- * import * as Effect from "effect/Effect"
- * import { threadContext } from "./Thread.rules.ts"
- * import { ProjectContext, graphProjection } from "./Project.rules.ts"
- *
- * const context = ProjectContext.make(await Effect.runPromise(threadContext))
- * graphProjection(context, "fixture.ttl", []).sections.length // => 1
- * ```
- *
  * @category converting
  */
 export const graphProjection: {
+  /**
+   * Data-last. Projecting a graph from fixture and member sources.
+   *
+   * **Example** (Projecting a graph from fixture and member sources)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { ProjectContext, graphProjection } from "./Project.rules.ts"
+   *
+   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+   * graphProjection("fixture.ttl", [])(context).sections.length // => 1
+   * ```
+   */
   (sources: string, graph: ReadonlyArray<Triple>): (context: ProjectContext) => Projection
+  /**
+   * Data-first. Projecting a graph from fixture and member sources.
+   *
+   * **Example** (Projecting a graph from fixture and member sources)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { ProjectContext, graphProjection } from "./Project.rules.ts"
+   *
+   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+   * graphProjection(context, "fixture.ttl", []).sections.length // => 1
+   * ```
+   */
   (context: ProjectContext, sources: string, graph: ReadonlyArray<Triple>): Projection
 } = dual(3, (context: ProjectContext, sources: string, graph: ReadonlyArray<Triple>): Projection => {
   const { vocabulary } = context

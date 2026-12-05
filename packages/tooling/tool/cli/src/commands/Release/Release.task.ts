@@ -1795,6 +1795,8 @@ const judgedTag = Effect.fn("Release.judgedTag")(function* (
  * Whether a tag may deploy production. Every rule `release` holds when it makes a tag is held here again on the
  * tagged commit, against the remote's refs:
  *
+ * **Details**
+ *
  * - it is a version, and annotated;
  * - its commit is on the release branch of its major and minor (`origin/release/<major>.<minor>`) and is not one
  *   `origin/main` holds: a release branch is cut from main, so main's commits are on it too, and a release commit
@@ -1832,6 +1834,8 @@ export const verifyTag = Effect.fn("Release.verifyTag")(function* (
  * Whether the commit CI just passed on, on a release branch, may deploy production (Benjamin's decision of
  * 2026-11-22, "After CI on the release branch"). The deploy workflow runs this from `main`'s copy of the code, so a
  * release branch cannot bring its own guard:
+ *
+ * **Details**
  *
  * - the branch is `release/<major>.<minor>` and the commit is still its head as the remote holds it (an older
  *   commit's turn has passed: nothing deploys for it);

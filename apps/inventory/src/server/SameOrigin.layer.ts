@@ -28,6 +28,8 @@ import { RequestSource, SameOrigin } from "@inventory/kernel/SameOrigin"
 /**
  * What the cross-site rule reads from `request`. `asWrite` judges it as a write whatever its method: a WebSocket
  * upgrade is a GET, and it opens a live read that follows a person's data (Model.route.ts).
+ *
+ * @category getters
  */
 export const requestSourceOf = ({
   asWrite,
@@ -49,7 +51,11 @@ export const requestSourceOf = ({
     )
   })
 
-/** Logs a refused cross-site request with where the browser said it came from (`RequestSource.said`). */
+/**
+ * Logs a refused cross-site request with where the browser said it came from (`RequestSource.said`).
+ *
+ * @category programs
+ */
 export const logRefused = (source: RequestSource) =>
   Effect.logWarning("Refused a write from another site").pipe(Span.logAnnotations(RequestSource.said(source)))
 

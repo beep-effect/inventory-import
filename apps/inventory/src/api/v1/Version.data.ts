@@ -14,5 +14,9 @@
  */
 export const apiPrefix = "/api/v1"
 
-/** Where the browser asks who is signed in (`IdentityApi`'s `session` endpoint, `SessionState`). */
+/**
+ * Where the browser asks who is signed in (`IdentityApi`'s `session` endpoint, `SessionState`).
+ *
+ * @category constants
+ */
 export const sessionPath = `${apiPrefix}/identity/session`

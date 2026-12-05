@@ -1691,6 +1691,8 @@ export const testBodiesCommand = Command.make("test-bodies", {}, () =>
  * The `laws` group. Each law carries its reach, what another project can take of it, as the `LawReach` annotation
  * (`withReach`); the registry's test and `docs check` refuse one with none.
  *
+ * **Details**
+ *
  * decision: each-law-and-standard-names-its-reach-on-itself
  * decision: a-reach-is-kit-offered-to-the-kit-beep-effect-or-own
  *

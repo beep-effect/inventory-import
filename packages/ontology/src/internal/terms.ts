@@ -167,7 +167,41 @@ export const localOf =
  * @category getters
  */
 export const classOf: {
+  /**
+   * Data-last. Looking up a catalogued class.
+   *
+   * **Example** (Looking up a catalogued class)
+   *
+   * ```ts
+   * import { classOf } from "./terms.ts"
+   * import * as S from "effect/Schema"
+   * import * as Effect from "effect/Effect"
+   * import { Vocabulary } from "@beep/vocabulary/Model"
+   * import { vocabulary } from "@inventory/kernel/Terms"
+   * import * as O from "effect/Option"
+   *
+   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
+   * O.isNone(classOf("UnknownTerm")(terms)) // => true
+   * ```
+   */
   (local: string): (vocabulary: Vocabulary) => O.Option<string>
+  /**
+   * Data-first. Looking up a catalogued class.
+   *
+   * **Example** (Looking up a catalogued class)
+   *
+   * ```ts
+   * import { classOf } from "./terms.ts"
+   * import * as S from "effect/Schema"
+   * import * as Effect from "effect/Effect"
+   * import { Vocabulary } from "@beep/vocabulary/Model"
+   * import { vocabulary } from "@inventory/kernel/Terms"
+   * import * as O from "effect/Option"
+   *
+   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
+   * O.isSome(classOf(terms, "Person")) // => true
+   * ```
+   */
   (vocabulary: Vocabulary, local: string): O.Option<string>
 } = dual(2, (vocabulary: Vocabulary, local: string): O.Option<string> =>
   R.has(vocabulary.classes, local) ? O.some(local) : O.none()
@@ -180,7 +214,39 @@ export const classOf: {
  * @category predicates
  */
 export const storesNoId: {
+  /**
+   * Data-last. Identifying classes that carry no stored identifier.
+   *
+   * **Example** (Identifying classes that carry no stored identifier)
+   *
+   * ```ts
+   * import { storesNoId } from "./terms.ts"
+   * import * as S from "effect/Schema"
+   * import * as Effect from "effect/Effect"
+   * import { Vocabulary } from "@beep/vocabulary/Model"
+   * import { vocabulary } from "@inventory/kernel/Terms"
+   *
+   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
+   * storesNoId("UnknownClass")(terms) // => false
+   * ```
+   */
   (local: string): (vocabulary: Vocabulary) => boolean
+  /**
+   * Data-first. Identifying classes that carry no stored identifier.
+   *
+   * **Example** (Identifying classes that carry no stored identifier)
+   *
+   * ```ts
+   * import { storesNoId } from "./terms.ts"
+   * import * as S from "effect/Schema"
+   * import * as Effect from "effect/Effect"
+   * import { Vocabulary } from "@beep/vocabulary/Model"
+   * import { vocabulary } from "@inventory/kernel/Terms"
+   *
+   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
+   * storesNoId(terms, "Person") // => true
+   * ```
+   */
   (vocabulary: Vocabulary, local: string): boolean
 } = dual(2, (vocabulary: Vocabulary, local: string): boolean =>
   O.exists(R.get(vocabulary.classes, local), (term) => !term.storesId)
@@ -191,7 +257,41 @@ export const storesNoId: {
  * @category getters
  */
 export const schemeOf: {
+  /**
+   * Data-last. Finding a registered concept scheme.
+   *
+   * **Example** (Finding a registered concept scheme)
+   *
+   * ```ts
+   * import { schemeOf } from "./terms.ts"
+   * import * as S from "effect/Schema"
+   * import * as Effect from "effect/Effect"
+   * import { Vocabulary } from "@beep/vocabulary/Model"
+   * import { vocabulary } from "@inventory/kernel/Terms"
+   * import * as O from "effect/Option"
+   *
+   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
+   * O.isNone(schemeOf("UnknownTerm")(terms)) // => true
+   * ```
+   */
   (local: string): (vocabulary: Vocabulary) => O.Option<string>
+  /**
+   * Data-first. Finding a registered concept scheme.
+   *
+   * **Example** (Finding a registered concept scheme)
+   *
+   * ```ts
+   * import { schemeOf } from "./terms.ts"
+   * import * as S from "effect/Schema"
+   * import * as Effect from "effect/Effect"
+   * import { Vocabulary } from "@beep/vocabulary/Model"
+   * import { vocabulary } from "@inventory/kernel/Terms"
+   * import * as O from "effect/Option"
+   *
+   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
+   * O.isSome(schemeOf(terms, "MemberRoleScheme")) // => true
+   * ```
+   */
   (vocabulary: Vocabulary, local: string): O.Option<string>
 } = dual(2, (vocabulary: Vocabulary, local: string): O.Option<string> =>
   R.has(vocabulary.schemes, local) ? O.some(local) : O.none()
@@ -202,7 +302,32 @@ export const schemeOf: {
  * @category getters
  */
 export const notationOf: {
+  /**
+   * Data-last. Reading a concept notation or its literal spelling.
+   *
+   * **Example** (Reading a concept notation or its literal spelling)
+   *
+   * ```ts
+   * import { notationOf } from "./terms.ts"
+   * import * as S from "effect/Schema"
+   *
+   * notationOf(S.String.ast)("guest") // => "guest"
+   * ```
+   */
   (ast: SchemaAST.AST): (literal: string) => string
+  /**
+   * Data-first. Reading a concept notation or its literal spelling.
+   *
+   * **Example** (Reading a concept notation or its literal spelling)
+   *
+   * ```ts
+   * import { notationOf } from "./terms.ts"
+   * import * as S from "effect/Schema"
+   *
+   * const schema = S.String.annotate({ conceptNotations: { Admin: "admin" } })
+   * notationOf("Admin", schema.ast) // => "admin"
+   * ```
+   */
   (literal: string, ast: SchemaAST.AST): string
 } = dual(2, (literal: string, ast: SchemaAST.AST): string => {
   const notations = SchemaAST.resolve(ast)?.["conceptNotations"]
@@ -214,7 +339,41 @@ export const notationOf: {
  * @category getters
  */
 export const propertyOf: {
+  /**
+   * Data-last. Looking up the membership relation.
+   *
+   * **Example** (Looking up the membership relation)
+   *
+   * ```ts
+   * import { propertyOf } from "./terms.ts"
+   * import * as S from "effect/Schema"
+   * import * as Effect from "effect/Effect"
+   * import { Vocabulary } from "@beep/vocabulary/Model"
+   * import { vocabulary } from "@inventory/kernel/Terms"
+   * import * as O from "effect/Option"
+   *
+   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
+   * O.isNone(propertyOf("UnknownTerm")(terms)) // => true
+   * ```
+   */
   (local: string): (vocabulary: Vocabulary) => O.Option<Property>
+  /**
+   * Data-first. Looking up the membership relation.
+   *
+   * **Example** (Looking up the membership relation)
+   *
+   * ```ts
+   * import { propertyOf } from "./terms.ts"
+   * import * as S from "effect/Schema"
+   * import * as Effect from "effect/Effect"
+   * import { Vocabulary } from "@beep/vocabulary/Model"
+   * import { vocabulary } from "@inventory/kernel/Terms"
+   * import * as O from "effect/Option"
+   *
+   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
+   * O.isSome(propertyOf(terms, "membershipOf")) // => true
+   * ```
+   */
   (vocabulary: Vocabulary, local: string): O.Option<Property>
 } = dual(2, (vocabulary: Vocabulary, local: string): O.Option<Property> =>
   O.orElse(

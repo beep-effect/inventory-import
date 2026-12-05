@@ -1,9 +1,0 @@
-{
-  "packages/tooling/tool/cli/src/commands/Decisions/Choice.rules.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Hook/EditHook.task.ts": 3,
-  "packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts": 3,
-  "packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/promiseCode.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Release/Release.task.ts": 6,
-  "packages/tooling/tool/cli/src/commands/Scratch/ScratchTools.task.ts": 2
-}

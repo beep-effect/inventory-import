@@ -20,6 +20,8 @@ export const registryOf: Atom.Atom<AtomRegistry.AtomRegistry> = Atom.readable((g
  * itself: the read's `AsyncResult` is a new object every time it is asked again (waiting, then answered), and
  * everything built on it would be built again, twice per refresh, for an answer that did not change.
  *
+ * **Details**
+ *
  * Made once, beside the read, not inside another atom's read (each call makes a new atom).
  *
  * **Example** (Distinguishing a pending read from an empty answer)

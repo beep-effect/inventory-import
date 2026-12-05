@@ -30,6 +30,8 @@ import { MemberKey } from "@inventory/kernel/Member"
  * The member this page is for, as every call names it in `pageMemberHeader`: none where the page has no registry or
  * is for nobody (the sign-in page). The one owner of that rule, for the API's client here and the model calls
  * (./Models.runtime.ts).
+ *
+ * @category programs
  */
 export const pageMemberNow: Effect.Effect<O.Option<MemberKey>> = Effect.map(
   Effect.serviceOption(AtomRegistry.AtomRegistry),
@@ -46,7 +48,11 @@ const sentForOf = (request: HttpClientRequest.HttpClientRequest): Effect.Effect<
     onSome: (text) => Effect.option(S.decodeEffect(MemberKey)(text))
   })
 
-/** Adds the device zone and this registry's development preview to an outgoing HTTP request. */
+/**
+ * Adds the device zone and this registry's development preview to an outgoing HTTP request.
+ *
+ * @category combinators
+ */
 export const withReaderHeaders = (request: HttpClientRequest.HttpClientRequest) =>
   Effect.map(Effect.serviceOption(AtomRegistry.AtomRegistry), (registry) =>
     HttpClientRequest.setHeaders(
@@ -76,6 +82,8 @@ const named = (request: HttpClientRequest.HttpClientRequest) =>
  * the organization they left is never taken there, and is read again when they are back in it; a write's refusal is
  * handed on, and its atom fails it as `NotSentElsewhere`, a typed refusal (this client's failures are its own: it
  * cannot fail with another).
+ *
+ * @category combinators
  */
 export const ofThisPage = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
   client.pipe(

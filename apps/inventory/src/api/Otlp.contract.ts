@@ -19,7 +19,11 @@ import { $I } from "../internal/identity.ts"
  */
 export const otlpPrefix = "/api/otlp"
 
-/** Where the page asks whether its telemetry is forwarded (`OtlpStatus`). */
+/**
+ * Where the page asks whether its telemetry is forwarded (`OtlpStatus`).
+ *
+ * @category constants
+ */
 export const otlpStatusPath = `${otlpPrefix}/status`
 
 /**
@@ -41,11 +45,20 @@ export const OtlpSignal = LiteralKit(["traces", "logs", "metrics"]).pipe(
 export type OtlpSignal = typeof OtlpSignal.Type
 
 export declare namespace OtlpSignal {
+  /**
+   * The OTLP signal name used as the final segment of the collector URL.
+   *
+   * @category models
+   */
   // literal-case: OTLP signal path segments.
   export type Encoded = "traces" | "logs" | "metrics"
 }
 
-/** Where the page posts one signal's batches. */
+/**
+ * Where the page posts one signal's batches.
+ *
+ * @category converting
+ */
 export const otlpSignalPath = (signal: OtlpSignal) => `${otlpPrefix}/v1/${signal}` as const
 
 /**

@@ -89,6 +89,8 @@ const allKeys: ReadonlyArray<ChoiceKey> = ChoiceKey.literals
  * only then is a missing key refused. A decision whose frontmatter has no state it can read is left to the check that
  * refuses that.
  *
+ * **Details**
+ *
  * - Every key present is held to its shape (`Unread`).
  * - New and open: `options` and `recommended` are required; new and answered or superseded (a superseded decision was
  *   answered first): all five (`Missing`, at the line of `state:`, where they are written).

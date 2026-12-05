@@ -63,7 +63,11 @@ const pageHeaders = (headers: Headers.Headers): Effect.Effect<Headers.Headers> =
     })
   )
 
-/** The usage client's requests carry the page's member header. */
+/**
+ * The usage client's requests carry the page's member header.
+ *
+ * @category layers
+ */
 export const UsageSessionClient = RpcMiddleware.layerClient(Session, ({ next, request }) =>
   Effect.flatMap(pageHeaders(request.headers), (headers) => next({ ...request, headers }))
 )
@@ -88,6 +92,8 @@ const ModelHttp = Layer.effect(
  * session's half (`UsageSessionClient`), and the page's switch on its trace context (`traceContextHeld`: no call or
  * live read names the page's span until its exporters are plugged in). The page's are over the WebSocket protocol
  * (`usageAt`); its test gives it the protocol in process, so what it holds is the client the page builds.
+ *
+ * @category layers
  */
 export const usageClientOver = <E, R>(protocol: Layer.Layer<RpcClient.Protocol, E, R>) =>
   UsageMemberApi.layerClient.pipe(
@@ -101,7 +107,11 @@ const usageAt = (address: string) => usageClientOver(Domain.protocolWebSocket(ad
 /** Where the page reaches the usage model's member Api: `/usage/member` under the forwarding route. */
 const usageMemberPath = memberPathOf("usage")
 
-/** The usage model's member client for the page's calls, which the app's runtime holds (`appRuntime`, Api.runtime.ts). */
+/**
+ * The usage model's member client for the page's calls, which the app's runtime holds (`appRuntime`, Api.runtime.ts).
+ *
+ * @category layers
+ */
 export const UsageClientLive = usageAt(onOwnOrigin(usageMemberPath))
 
 /** A member's live reads: their own address, its last segment the member's id ("Member id in the socket's address"). */
@@ -118,12 +128,18 @@ const liveAddressOn =
 /**
  * The usage model's atoms (`@inventory/client/Model.runtime`), for a screen of the usage model: its commands and its
  * watched views, each live read on a client of its member's own.
+ *
+ * @category constants
  */
 export const usageAtoms = makeModelAtoms(UsageMemberApi.Client, {
   liveClient: (member) => member.pipe(liveAddressOn(usageMemberPath), usageAt)
 })
 
-/** Builds the Catalog client with the same browser transport services as Usage. */
+/**
+ * Builds the Catalog client with the same browser transport services as Usage.
+ *
+ * @category layers
+ */
 export const catalogClientOver = <E, R>(protocol: Layer.Layer<RpcClient.Protocol, E, R>) =>
   CatalogMemberApi.layerClient.pipe(
     Layer.provide(traceContextHeld(protocol)),
@@ -133,10 +149,18 @@ export const catalogClientOver = <E, R>(protocol: Layer.Layer<RpcClient.Protocol
 const catalogMemberPath = memberPathOf("catalog")
 const catalogAt = (address: string) => catalogClientOver(Domain.protocolWebSocket(address))
 
-/** The Catalog client for commands and one-shot reads on the app's runtime. */
+/**
+ * The Catalog client for commands and one-shot reads on the app's runtime.
+ *
+ * @category layers
+ */
 export const CatalogClientLive = catalogAt(onOwnOrigin(catalogMemberPath))
 
-/** A Catalog live read opens its own client at the current member's address. */
+/**
+ * A Catalog live read opens its own client at the current member's address.
+ *
+ * @category constants
+ */
 export const catalogLiveReads = {
   liveClient: (member: O.Option<Member>) => member.pipe(liveAddressOn(catalogMemberPath), catalogAt)
 }

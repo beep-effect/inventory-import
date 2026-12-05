@@ -129,6 +129,8 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
 /**
  * What a signed-in member sees: the sidebar with the organization, the pages and who is using it, and the current
  * page beside it. Its own chunk, with the API client and every page's skeleton: the sign-in screen loads without it.
+ *
+ * @category constructors
  */
 export default function Workspace() {
   const { path, params } = useAtomValue(location)

@@ -25,6 +25,8 @@ import { aiSettings } from "./Settings.config.ts"
  * The model from the settings (Settings.config.ts), over a given HTTP client: the Worker's is `fetch` (`ModelLive`); a test
  * passes a scripted one. A production build never logs the provider's own error text, which can quote a row of the
  * person's file (Benjamin, 2026-11-29, "the provider's text is logged in development only").
+ *
+ * @category layers
  */
 export const modelLayer = (options: {
   readonly production: boolean
@@ -45,11 +47,19 @@ export const modelLayer = (options: {
     })
   ).pipe(Layer.orDie)
 
-/** The model the Worker uses: `modelLayer` over `fetch`. */
+/**
+ * The model the Worker uses: `modelLayer` over `fetch`.
+ *
+ * @category layers
+ */
 export const ModelLive = (options: { readonly production: boolean }) =>
   modelLayer(options).pipe(Layer.provide(FetchHttpClient.layer))
 
-/** What will answer a model call, in the contract's words, for `/api/v1/system/status`. */
+/**
+ * What will answer a model call, in the contract's words, for `/api/v1/system/status`.
+ *
+ * @category getters
+ */
 export const aiStatusOf = (status: ModelStatus): AiStatus =>
   ModelStatus.match(status, {
     On: ({ model, fallbackModels }) =>

@@ -550,6 +550,8 @@ const pathTriples: {
  * what each path creates. A field that names the record's own class is its id and is in the IRI; a field that stands
  * for no term states nothing.
  *
+ * **Details**
+ *
  * It fails with `LiftRefused` when the record names no class or one that stores no id, when not exactly one field is
  * its id, when its tenant is not named by exactly one field or given beside it (and not both), when a field is
  * unmarked, when a mark cannot be followed, when a path's node or a link's object is of a class that stores no id, or
@@ -560,10 +562,52 @@ const pathTriples: {
  * @category converting
  */
 export const lift: {
+  /**
+   * Data-last. Reading membership triples from a decoded member.
+   *
+   * **Example** (Reading membership triples from a decoded member)
+   *
+   * ```ts
+   * import { lift } from "./Lift.rules.ts"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { Member } from "@inventory/kernel/Member"
+   * import * as S from "effect/Schema"
+   * import * as Effect from "effect/Effect"
+   *
+   * const context = await Effect.runPromise(threadContext)
+   * const member = await Effect.runPromise(S.decodeEffect(Member)({
+   *   id: "test_RaviWorks", name: "Ravi Example", role: "admin",
+   *   organizationId: "test_ExampleWorks", organizationName: "Example Works (test)"
+   * }))
+   * const triples = await Effect.runPromise(lift(Member, member)(context))
+   * triples.length // => 7
+   * ```
+   */
   <Record extends S.Top & { readonly EncodingServices: never }>(
     record: Record,
     value: Record["Type"]
   ): (context: LiftContext) => Effect.Effect<ReadonlyArray<Triple>, LiftRefused>
+  /**
+   * Data-first. Reading membership triples from a decoded member.
+   *
+   * **Example** (Reading membership triples from a decoded member)
+   *
+   * ```ts
+   * import { lift } from "./Lift.rules.ts"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { Member } from "@inventory/kernel/Member"
+   * import * as S from "effect/Schema"
+   * import * as Effect from "effect/Effect"
+   *
+   * const context = await Effect.runPromise(threadContext)
+   * const member = await Effect.runPromise(S.decodeEffect(Member)({
+   *   id: "test_RaviWorks", name: "Ravi Example", role: "admin",
+   *   organizationId: "test_ExampleWorks", organizationName: "Example Works (test)"
+   * }))
+   * const triples = await Effect.runPromise(lift(context, Member, member))
+   * triples.length // => 7
+   * ```
+   */
   <Record extends S.Top & { readonly EncodingServices: never }>(
     context: LiftContext,
     record: Record,

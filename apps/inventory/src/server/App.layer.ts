@@ -79,6 +79,8 @@ const scalarOptions = {
  * production build drops it and the 3 MB Scalar bundle with it: production serves the OpenAPI document and no page.
  * Its bundled script, not `HttpApiScalar.layerCdn`, which loads an unpinned script from a CDN with no integrity
  * check; the page's own content security policy is in Security.rules.ts.
+ *
+ * @category layers
  */
 export const DocsRoute = import.meta.env.DEV
   ? HttpApiScalar.layer(Api, { path: docsPath, scalar: scalarOptions })
@@ -90,6 +92,8 @@ export const DocsRoute = import.meta.env.DEV
  * through, needing the services and `BetterAuth`. `identity` is the `Identity` middleware's
  * implementation: the caller chooses it (worker.main.ts passes `SessionIdentityLive`, which reads the session; the tests
  * pass the header identity, `IdentityLive`), so this file never pulls one into a build.
+ *
+ * @category layers
  */
 export const makeRoutes = <E, R>(options: {
   readonly development: boolean
@@ -121,6 +125,8 @@ export const makeRoutes = <E, R>(options: {
  * passes `ModelLive` (its key), the models where they run (over the binding, or in memory under plain Vite) and
  * `SessionLookupLive`; the tests none or a scripted model, the models in memory and the header lookup. Built once and
  * shared by the Worker and the tests, so a service added here is added everywhere.
+ *
+ * @category layers
  */
 export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   readonly ai: Layer.Layer<OpenRouter, E, R>
@@ -148,6 +154,8 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
  * `production` picks the log format's default and the sign-in defaults; `docs` mounts the API reference page; `auth`
  * is Better Auth on the D1 binding (`signIn` in SignIn.layer.ts), which the identity, the session answer and /api/auth/* share;
  * `http` is how it reaches the collector, so a test can answer for it without the network.
+ *
+ * @category layers
  */
 export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
   readonly database: Layer.Layer<D1 | D1Client.D1Client | SqlClient.SqlClient, E, R>
@@ -243,6 +251,8 @@ const servedIn: {
 /**
  * The app served: every response leaves with the API's security headers. The router's web handler is a promise, the
  * library's edge, taken in here; it answers every request, failures included, so it never rejects.
+ *
+ * @category constructors
  */
 export const toServe = <E>(app: Layer.Layer<never, E, HttpRouter.HttpRouter>): Served => {
   const memoMap = Layer.makeMemoMapUnsafe()
@@ -259,6 +269,8 @@ export const toServe = <E>(app: Layer.Layer<never, E, HttpRouter.HttpRouter>): S
  * The Worker's app: `toServe`, and each request also runs with its own tracing (RequestTelemetry.service.ts: Effect DevTools
  * and OTLP), finished after the router has answered by `afterAnswer`. The entry hands that work to the platform's
  * `waitUntil`; the response does not wait for the flush.
+ *
+ * @category constructors
  */
 export const toTracedServe = <E, TE>(options: {
   readonly app: Layer.Layer<never, E, HttpRouter.HttpRouter>

@@ -27,20 +27,36 @@ import type { Triple } from "./Graph.schema.ts"
  * by hand a property the lift writes on other subjects. None when the hand-written part holds only what no record
  * holds.
  *
- * **Example** (Detecting a fixture that repeats a lifted statement)
- *
- * ```ts
- * import { overreach } from "./Fixture.rules.ts"
- * import { link } from "./Graph.schema.ts"
- *
- * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
- * overreach([triple], [triple]).length // => 1
- * ```
- *
  * @category getters
  */
 export const overreach: {
+  /**
+   * Data-last. Detecting a fixture that repeats a lifted statement.
+   *
+   * **Example** (Detecting a fixture that repeats a lifted statement)
+   *
+   * ```ts
+   * import { overreach } from "./Fixture.rules.ts"
+   * import { link } from "./Graph.schema.ts"
+   *
+   * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+   * overreach([triple])([triple]).length // => 1
+   * ```
+   */
   (lifted: ReadonlyArray<Triple>): (handWritten: ReadonlyArray<Triple>) => ReadonlyArray<Triple>
+  /**
+   * Data-first. Detecting a fixture that repeats a lifted statement.
+   *
+   * **Example** (Detecting a fixture that repeats a lifted statement)
+   *
+   * ```ts
+   * import { overreach } from "./Fixture.rules.ts"
+   * import { link } from "./Graph.schema.ts"
+   *
+   * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+   * overreach([triple], [triple]).length // => 1
+   * ```
+   */
   (handWritten: ReadonlyArray<Triple>, lifted: ReadonlyArray<Triple>): ReadonlyArray<Triple>
 } = dual(2, (handWritten: ReadonlyArray<Triple>, lifted: ReadonlyArray<Triple>): ReadonlyArray<Triple> => {
   const stated = (triple: Triple): boolean =>
@@ -53,25 +69,46 @@ export const overreach: {
  * triple. Gate 5's rule P11 lets such a property go unfilled by any record because the fixture uses it; a key here
  * is a property nothing uses.
  *
- * **Example** (Checking for missing fixture evidence)
- *
- * ```ts
- * import * as Effect from "effect/Effect"
- * import * as A from "effect/Array"
- * import { threadContext, threadHandWritten } from "./Thread.rules.ts"
- * import { readTurtle } from "./Turtle.rules.ts"
- * import { unshown } from "./Fixture.rules.ts"
- *
- * const { vocabulary } = await Effect.runPromise(threadContext)
- * const written = await Effect.runPromise(readTurtle(vocabulary.base, threadHandWritten))
- * A.contains(unshown(vocabulary, []), "membershipOf") // => true
- * A.contains(unshown(vocabulary, written), "membershipOf") // => false
- * ```
- *
  * @category getters
  */
 export const unshown: {
+  /**
+   * Data-last. Checking for missing fixture evidence.
+   *
+   * **Example** (Checking for missing fixture evidence)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as A from "effect/Array"
+   * import { threadContext, threadHandWritten } from "./Thread.rules.ts"
+   * import { readTurtle } from "./Turtle.rules.ts"
+   * import { unshown } from "./Fixture.rules.ts"
+   *
+   * const { vocabulary } = await Effect.runPromise(threadContext)
+   * const written = await Effect.runPromise(readTurtle(vocabulary.base, threadHandWritten))
+   * A.contains(unshown([])(vocabulary), "membershipOf") // => true
+   * A.contains(unshown(written)(vocabulary), "membershipOf") // => false
+   * ```
+   */
   (handWritten: ReadonlyArray<Triple>): (vocabulary: Vocabulary) => ReadonlyArray<string>
+  /**
+   * Data-first. Checking for missing fixture evidence.
+   *
+   * **Example** (Checking for missing fixture evidence)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as A from "effect/Array"
+   * import { threadContext, threadHandWritten } from "./Thread.rules.ts"
+   * import { readTurtle } from "./Turtle.rules.ts"
+   * import { unshown } from "./Fixture.rules.ts"
+   *
+   * const { vocabulary } = await Effect.runPromise(threadContext)
+   * const written = await Effect.runPromise(readTurtle(vocabulary.base, threadHandWritten))
+   * A.contains(unshown(vocabulary, []), "membershipOf") // => true
+   * A.contains(unshown(vocabulary, written), "membershipOf") // => false
+   * ```
+   */
   (vocabulary: Vocabulary, handWritten: ReadonlyArray<Triple>): ReadonlyArray<string>
 } = dual(2, (vocabulary: Vocabulary, handWritten: ReadonlyArray<Triple>): ReadonlyArray<string> => {
   const stated = A.map(handWritten, (triple) => triple.predicate)

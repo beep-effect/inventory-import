@@ -706,6 +706,8 @@ const giveStep: {
  * Whether a file is being dragged over the page, and the page's one way to take a dropped file. dragenter and
  * dragleave fire for every element the pointer crosses: the page is left when they balance.
  *
+ * **Details**
+ *
  * The whole page takes a dropped file, not only the dashed box: a file let go beside the box would otherwise make the
  * browser open it and leave the app. One `drop` listener cancels the drop, hands the files to the step and only then
  * lowers the flag, and it stays the same listener for as long as the step is on screen. Two listeners did this once:

@@ -97,19 +97,34 @@ export declare namespace Difference {
  * Gate 1: none when the committed text is the projected one byte for byte, else the first line that differs. A text
  * that ends without its final newline, or with one more, differs at that line.
  *
- * **Example** (Comparing identical texts)
- *
- * ```ts
- * import * as O from "effect/Option"
- * import { firstDifference } from "./Constructs.rules.ts"
- *
- * firstDifference("one\ntwo", "one\ntwo") // => O.none()
- * ```
- *
  * @category getters
  */
 export const firstDifference: {
+  /**
+   * Data-last. Comparing identical texts.
+   *
+   * **Example** (Comparing identical texts)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { firstDifference } from "./Constructs.rules.ts"
+   *
+   * firstDifference("one\ntwo")("one\ntwo") // => O.none()
+   * ```
+   */
   (committed: string): (projected: string) => O.Option<Difference>
+  /**
+   * Data-first. Comparing identical texts.
+   *
+   * **Example** (Comparing identical texts)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { firstDifference } from "./Constructs.rules.ts"
+   *
+   * firstDifference("one\ntwo", "one\ntwo") // => O.none()
+   * ```
+   */
   (projected: string, committed: string): O.Option<Difference>
 } = dual(2, (projected: string, committed: string): O.Option<Difference> => {
   if (projected === committed) {
@@ -137,21 +152,38 @@ export const firstDifference: {
  * What gate 1 tells the person who changed a term: the file, the first line that differs, and the command that
  * writes the files again.
  *
- * **Example** (Reporting the first differing line)
- *
- * ```ts
- * import * as Str from "effect/String"
- * import { Difference, differenceSentence } from "./Constructs.rules.ts"
- *
- * const difference = Difference.make({ line: 51, committed: "old", projected: "new" })
- * const report = differenceSentence("generated/inventory.owl.ttl", difference)
- * Str.includes("at line 51")(report) // => true
- * ```
- *
  * @category formatting
  */
 export const differenceSentence: {
+  /**
+   * Data-last. Reporting the first differing line.
+   *
+   * **Example** (Reporting the first differing line)
+   *
+   * ```ts
+   * import * as Str from "effect/String"
+   * import { Difference, differenceSentence } from "./Constructs.rules.ts"
+   *
+   * const difference = Difference.make({ line: 51, committed: "old", projected: "new" })
+   * const report = differenceSentence(difference)("generated/inventory.owl.ttl")
+   * Str.includes("at line 51")(report) // => true
+   * ```
+   */
   (difference: Difference): (path: string) => string
+  /**
+   * Data-first. Reporting the first differing line.
+   *
+   * **Example** (Reporting the first differing line)
+   *
+   * ```ts
+   * import * as Str from "effect/String"
+   * import { Difference, differenceSentence } from "./Constructs.rules.ts"
+   *
+   * const difference = Difference.make({ line: 51, committed: "old", projected: "new" })
+   * const report = differenceSentence("generated/inventory.owl.ttl", difference)
+   * Str.includes("at line 51")(report) // => true
+   * ```
+   */
   (path: string, difference: Difference): string
 } = dual(
   2,
@@ -198,21 +230,38 @@ export declare namespace Reparse {
  * Gate 2: the triples a text holds, read back, against the triples the writer was given. Both lists are empty when
  * the round trip holds.
  *
- * **Example** (Checking a successful round trip)
- *
- * ```ts
- * import { reparse } from "./Constructs.rules.ts"
- * import { link } from "./Graph.schema.ts"
- *
- * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
- * const result = reparse([triple], [triple])
- * result.missing.length + result.extra.length // => 0
- * ```
- *
  * @category getters
  */
 export const reparse: {
+  /**
+   * Data-last. Checking a successful round trip.
+   *
+   * **Example** (Checking a successful round trip)
+   *
+   * ```ts
+   * import { reparse } from "./Constructs.rules.ts"
+   * import { link } from "./Graph.schema.ts"
+   *
+   * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+   * const result = reparse([triple])([triple])
+   * result.missing.length + result.extra.length // => 0
+   * ```
+   */
   (readBack: ReadonlyArray<Triple>): (given: ReadonlyArray<Triple>) => Reparse
+  /**
+   * Data-first. Checking a successful round trip.
+   *
+   * **Example** (Checking a successful round trip)
+   *
+   * ```ts
+   * import { reparse } from "./Constructs.rules.ts"
+   * import { link } from "./Graph.schema.ts"
+   *
+   * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+   * const result = reparse([triple], [triple])
+   * result.missing.length + result.extra.length // => 0
+   * ```
+   */
   (given: ReadonlyArray<Triple>, readBack: ReadonlyArray<Triple>): Reparse
 } = dual(2, (given: ReadonlyArray<Triple>, readBack: ReadonlyArray<Triple>): Reparse => {
   const written = A.dedupe(A.map(given, Triple.lineOf))

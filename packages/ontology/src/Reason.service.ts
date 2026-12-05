@@ -156,6 +156,8 @@ export declare namespace RobotLock {
  * pin.release // => "v1.9.11"
  * pin.javaMajor // => 17
  * ```
+ *
+ * @category programs
  */
 export const robotPin = S.decodeUnknownEffect(RobotLock)(lock)
 
@@ -679,6 +681,11 @@ export const RobotCommand = LiteralKit(["validate-profile", "reason"]).pipe(
 )
 export type RobotCommand = typeof RobotCommand.Type
 export declare namespace RobotCommand {
+  /**
+   * The ROBOT subcommand passed to the reasoner process.
+   *
+   * @category models
+   */
   // literal-case: ROBOT subcommands passed as command-line arguments
   export type Encoded = "validate-profile" | "reason"
 }
@@ -894,6 +901,8 @@ export const packetFolder = "explorations/erp-ontology/assets/requirements/cq/"
  * file more. Then the party slice's eleven (PLAN step 13): each hand-written fixture with the generated ontology and
  * nothing else, the closure decision 28 names, CQ-P05's beside CQ-P04's as its question reads it; and decision 34's
  * refusal, a tenant's record also typed an organization, beside CQ-P01's fixture, whose own run is its near miss.
+ *
+ * @category constants
  */
 export const runs: ReadonlyArray<Run> = [
   Run.make({
@@ -1111,6 +1120,8 @@ export type ReasonRefusal =
  * Gate 9: reads the pin, holds Java and the jar to it, and makes every run. Answers the lines of its report, one for
  * the tools, naming the version the Java that ran said it is, and one for each run, each naming the forbidden
  * conclusion or the fixture it stands for.
+ *
+ * **Details**
  *
  * It fails with `JavaNotPinned`, `JarNotFetched`, `JarNotPinned`, `MachineNotRead`, `RunRefused` or
  * `WorkFileNotWritten`, and with the pin's own decoding error when `robot.lock.json` is not a pin.

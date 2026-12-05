@@ -61,6 +61,8 @@ export type RequestExports = {
 /**
  * Exporters to a collector, built into one request's scope (closing that scope sends what they hold). None by
  * default; a telemetry module provides them. Effect DevTools, when on, sees every span they see.
+ *
+ * @category services
  */
 export const Collector = Context.Reference<O.Option<(scope: Scope.Scope) => Effect.Effect<RequestExports>>>(
   $I.id("Collector"),

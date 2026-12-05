@@ -68,6 +68,8 @@ class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
  * O.getOrNull(tagOf({ name: "Access/Forbidden" }))
  * // => "Forbidden"
  * ```
+ *
+ * @category getters
  */
 export const tagOf = (error: unknown): O.Option<string> =>
   O.flatMap(S.decodeUnknownOption(Named)(error), ({ name }) => A.last(Str.split(name, "/")))
@@ -90,6 +92,8 @@ const referenceOf = (fiber: Fiber.Fiber<unknown, unknown>): O.Option<TraceId> =>
  * **Details**
  *
  * A warning inside a traced import ends with `Reference` and the trace ID. An untraced warning contains the message alone when the log has no failure.
+ *
+ * @category constants
  */
 export const quietConsole = Logger.make<unknown, void>((options) => {
   if (LogLevel.isLessThan(options.logLevel, "Warn")) return
@@ -113,6 +117,8 @@ export const quietConsole = Logger.make<unknown, void>((options) => {
  * Reports a defect, and nothing else: one Error line with the whole cause, on the reporting fiber's own services, so
  * it carries that fiber's trace id (as `reference`, the server's name for it) and goes to whatever the runtime logs to. A typed failure is a refusal the person
  * reads, and an interrupt is not a failure: neither is reported.
+ *
+ * @category constants
  */
 export const browserReporter: ErrorReporter.ErrorReporter = (() => {
   // One line per cause: Effect reports a cause once per reason. Weak, so a cause already written is let go with it;

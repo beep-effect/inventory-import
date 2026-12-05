@@ -270,6 +270,8 @@ const byLine: Order.Order<PromiseAt> = Order.mapInput(Order.Number, (found: Prom
 /**
  * Every use of a Promise in `source`, or where and why it was not read.
  *
+ * **Details**
+ *
  * For `export const f = async () => 1`, the read case holds one async occurrence on line 1.
  */
 export const readPromises = (input: { readonly file: string; readonly source: string }): PromiseRead => {

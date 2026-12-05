@@ -43,6 +43,8 @@ import { logRefused, requestSourceOf } from "./SameOrigin.layer.ts"
 /**
  * Where a page's calls go, and the start of every live read's address, for whichever hosted model `:model` names:
  * `/api/model/usage/member`.
+ *
+ * @category constants
  */
 export const memberRoute = `${modelRoutePrefix}/:model/member`
 
@@ -140,15 +142,17 @@ const forward = (reach: { readonly models: Models["Service"]; readonly sessions:
     return yield* reach.models.member({ model, request, pageMember })
   })
 
+// Named so the linter does not read it as a React hook (pattern 6 in docs/patterns.md).
+const withRouter = HttpRouter.use
+
 /**
  * The route on the app's router: `/api/model/:model/member` for calls, `/api/model/:model/member/:member` for a live
  * read (and the calls of the client a live read is opened on). Built on the models (`Models`) and the one session
  * lookup. The address usage had before (`/api/model/member`) matches neither, so it is not found, as any path is that
  * the app does not answer.
+ *
+ * @category layers
  */
-// Named so the linter does not read it as a React hook (pattern 6 in docs/patterns.md).
-const withRouter = HttpRouter.use
-
 export const ModelRoute = withRouter(
   Effect.fnUntraced(function* (router): Effect.fn.Return<void, never, Models | SessionLookup> {
     const answer = forward({ models: yield* Models, sessions: yield* SessionLookup })

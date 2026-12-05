@@ -238,19 +238,34 @@ export declare namespace Triple {
 /**
  * A triple whose object is a thing.
  *
- * **Example** (Linking a member to a tenant)
- *
- * ```ts
- * import { link, Triple } from "./Graph.schema.ts"
- *
- * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
- * Triple.lineOf(triple) // => "<https://example.org/member> <https://example.org/membershipIn> <https://example.org/tenant>"
- * ```
- *
  * @category constructors
  */
 export const link: {
+  /**
+   * Data-last. Linking a member to a tenant.
+   *
+   * **Example** (Linking a member to a tenant)
+   *
+   * ```ts
+   * import { link, Triple } from "./Graph.schema.ts"
+   *
+   * const triple = link("https://example.org/membershipIn", "https://example.org/tenant")("https://example.org/member")
+   * Triple.lineOf(triple) // => "<https://example.org/member> <https://example.org/membershipIn> <https://example.org/tenant>"
+   * ```
+   */
   (predicate: Iri, object: Iri): (subject: Iri) => Triple
+  /**
+   * Data-first. Linking a member to a tenant.
+   *
+   * **Example** (Linking a member to a tenant)
+   *
+   * ```ts
+   * import { link, Triple } from "./Graph.schema.ts"
+   *
+   * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+   * Triple.lineOf(triple) // => "<https://example.org/member> <https://example.org/membershipIn> <https://example.org/tenant>"
+   * ```
+   */
   (subject: Iri, predicate: Iri, object: Iri): Triple
 } = dual(3, (subject: Iri, predicate: Iri, object: Iri): Triple =>
   Triple.make({ subject, predicate, object: IriNode.make({ iri: object }) })
@@ -259,19 +274,34 @@ export const link: {
 /**
  * A triple whose object is a value of one datatype.
  *
- * **Example** (Stating an ontology version)
- *
- * ```ts
- * import { literal } from "./Graph.schema.ts"
- *
- * const version = literal("https://example.org/ontology", "https://example.org/version", "0.1.0", "http://www.w3.org/2001/XMLSchema#string")
- * version.object.kind // => "Literal"
- * ```
- *
  * @category constructors
  */
 export const literal: {
+  /**
+   * Data-last. Stating an ontology version.
+   *
+   * **Example** (Stating an ontology version)
+   *
+   * ```ts
+   * import { literal } from "./Graph.schema.ts"
+   *
+   * const version = literal("https://example.org/version", "0.1.0", "http://www.w3.org/2001/XMLSchema#string")("https://example.org/ontology")
+   * version.object.kind // => "Literal"
+   * ```
+   */
   (predicate: Iri, value: string, datatype: Iri): (subject: Iri) => Triple
+  /**
+   * Data-first. Stating an ontology version.
+   *
+   * **Example** (Stating an ontology version)
+   *
+   * ```ts
+   * import { literal } from "./Graph.schema.ts"
+   *
+   * const version = literal("https://example.org/ontology", "https://example.org/version", "0.1.0", "http://www.w3.org/2001/XMLSchema#string")
+   * version.object.kind // => "Literal"
+   * ```
+   */
   (subject: Iri, predicate: Iri, value: string, datatype: Iri): Triple
 } = dual(4, (subject: Iri, predicate: Iri, value: string, datatype: Iri): Triple =>
   Triple.make({ subject, predicate, object: LiteralNode.make({ value, datatype }) })
@@ -280,19 +310,34 @@ export const literal: {
 /**
  * A triple whose object is words in one language.
  *
- * **Example** (Giving a member an English label)
- *
- * ```ts
- * import { text, Triple } from "./Graph.schema.ts"
- *
- * const label = text("https://example.org/member", "https://example.org/label", "Member", "en")
- * Triple.lineOf(label) // => '<https://example.org/member> <https://example.org/label> "Member"@en'
- * ```
- *
  * @category constructors
  */
 export const text: {
+  /**
+   * Data-last. Giving a member an English label.
+   *
+   * **Example** (Giving a member an English label)
+   *
+   * ```ts
+   * import { text, Triple } from "./Graph.schema.ts"
+   *
+   * const label = text("https://example.org/label", "Member", "en")("https://example.org/member")
+   * Triple.lineOf(label) // => '<https://example.org/member> <https://example.org/label> "Member"@en'
+   * ```
+   */
   (predicate: Iri, value: string, language: string): (subject: Iri) => Triple
+  /**
+   * Data-first. Giving a member an English label.
+   *
+   * **Example** (Giving a member an English label)
+   *
+   * ```ts
+   * import { text, Triple } from "./Graph.schema.ts"
+   *
+   * const label = text("https://example.org/member", "https://example.org/label", "Member", "en")
+   * Triple.lineOf(label) // => '<https://example.org/member> <https://example.org/label> "Member"@en'
+   * ```
+   */
   (subject: Iri, predicate: Iri, value: string, language: string): Triple
 } = dual(4, (subject: Iri, predicate: Iri, value: string, language: string): Triple =>
   Triple.make({ subject, predicate, object: TextNode.make({ value, language }) })
@@ -312,7 +357,29 @@ const byPoints = A.makeOrder(Order.Number)
  * @category constants
  */
 export const byCodePoint: {
+  /**
+   * Data-last. Ordering supplementary characters by Unicode code point.
+   *
+   * **Example** (Ordering supplementary characters by Unicode code point)
+   *
+   * ```ts
+   * import { byCodePoint } from "./Graph.schema.ts"
+   *
+   * byCodePoint("\uE000")("😀") // => 1
+   * ```
+   */
   (that: string): (self: string) => Ordering.Ordering
+  /**
+   * Data-first. Ordering supplementary characters by Unicode code point.
+   *
+   * **Example** (Ordering supplementary characters by Unicode code point)
+   *
+   * ```ts
+   * import { byCodePoint } from "./Graph.schema.ts"
+   *
+   * byCodePoint("😀", "\uE000") // => 1
+   * ```
+   */
   (self: string, that: string): Ordering.Ordering
 } = dual(2, (self: string, that: string): Ordering.Ordering => byPoints(pointsOf(self), pointsOf(that)))
 
@@ -337,19 +404,34 @@ export const linesOf = (graph: ReadonlyArray<Triple>): ReadonlyArray<string> =>
 /**
  * The triples of `graph` that `other` does not hold.
  *
- * **Example** (Removing a triple already present in the other graph)
- *
- * ```ts
- * import { link, without } from "./Graph.schema.ts"
- *
- * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
- * without([triple], [triple]).length // => 0
- * ```
- *
  * @category getters
  */
 export const without: {
+  /**
+   * Data-last. Removing a triple already present in the other graph.
+   *
+   * **Example** (Removing a triple already present in the other graph)
+   *
+   * ```ts
+   * import { link, without } from "./Graph.schema.ts"
+   *
+   * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+   * without([triple])([triple]).length // => 0
+   * ```
+   */
   (other: ReadonlyArray<Triple>): (graph: ReadonlyArray<Triple>) => ReadonlyArray<Triple>
+  /**
+   * Data-first. Removing a triple already present in the other graph.
+   *
+   * **Example** (Removing a triple already present in the other graph)
+   *
+   * ```ts
+   * import { link, without } from "./Graph.schema.ts"
+   *
+   * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+   * without([triple], [triple]).length // => 0
+   * ```
+   */
   (graph: ReadonlyArray<Triple>, other: ReadonlyArray<Triple>): ReadonlyArray<Triple>
 } = dual(2, (graph: ReadonlyArray<Triple>, other: ReadonlyArray<Triple>): ReadonlyArray<Triple> => {
   const held = A.map(other, Triple.lineOf)

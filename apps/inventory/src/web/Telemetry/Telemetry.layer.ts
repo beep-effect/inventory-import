@@ -27,7 +27,11 @@ import { sendTraceContext, traceContextGate } from "./TraceContext.layer.ts"
 let tracer: Tracer.Tracer = Tracer.nativeTracer
 let loggers: ReadonlyArray<Logger.Logger<unknown, void>> = []
 
-/** Sends the browser's spans and log lines to `next` from now on. */
+/**
+ * Sends the browser's spans and log lines to `next` from now on.
+ *
+ * @category programs
+ */
 export const plugIn = (next: {
   readonly tracer: Tracer.Tracer
   readonly loggers: ReadonlyArray<Logger.Logger<unknown, void>>

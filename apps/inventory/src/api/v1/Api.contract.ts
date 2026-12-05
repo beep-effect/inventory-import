@@ -33,12 +33,25 @@ import { $I } from "../../internal/identity.ts"
 import { describeDocument } from "./Document.rules.ts"
 import { apiPrefix } from "./Version.data.ts"
 
+/**
+ * The shared URL prefix for the versioned inventory API.
+ *
+ * @category constants
+ */
 export { apiPrefix } from "./Version.data.ts"
 
-/** The OpenAPI document generated from this contract. Served in development and in production. */
+/**
+ * The OpenAPI document generated from this contract. Served in development and in production.
+ *
+ * @category constants
+ */
 export const openApiPath = `${apiPrefix}/openapi.json` as const
 
-/** The API reference page (Scalar). Served in development only: a production build has no such route. */
+/**
+ * The API reference page (Scalar). Served in development only: a production build has no such route.
+ *
+ * @category constants
+ */
 export const docsPath = `${apiPrefix}/docs` as const
 
 /**
@@ -206,7 +219,11 @@ export declare namespace AiCheck {
   }
 }
 
-/** Liveness and configuration. Both endpoints name the actor: the count is tenant data and the check spends the key. */
+/**
+ * Liveness and configuration. Both endpoints name the actor: the count is tenant data and the check spends the key.
+ *
+ * @category models
+ */
 export class SystemApi extends HttpApiGroup.make("system")
   .add(
     HttpApiEndpoint.get("status", "/status", { success: SystemStatus, error: StorageUnavailable })
@@ -234,6 +251,8 @@ export class SystemApi extends HttpApiGroup.make("system")
  * Everything the browser can call. A request that does not match its Schema gets a 400 with a bounded list of
  * validation issues (`errors: "all"`, `RequestValidation`); a write that did not come
  * from this app's own pages is refused first (`SameOrigin`).
+ *
+ * @category models
  */
 export class Api extends HttpApi.make("inventory")
   .add(SystemApi)

@@ -246,6 +246,8 @@ const declareSessionCookie = (spec: Json): void => {
 
 /**
  * The generated OpenAPI document with what only the document can say. Given to `OpenApi.Transform` on the `Api`.
+ *
+ * @category combinators
  */
 export const describeDocument = (spec: Json): Json => {
   nameComponents(spec)

@@ -1,6 +1,0 @@
-{
-  "apps/inventory/src/api/Otlp.contract.ts": 1,
-  "apps/inventory/src/api/v1/Api.contract.ts": 1,
-  "apps/inventory/src/server/Model.route.ts": 1,
-  "apps/inventory/src/web/Shell/ThemeToggle.component.tsx": 1
-}
