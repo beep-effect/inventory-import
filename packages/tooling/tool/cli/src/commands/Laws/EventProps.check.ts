@@ -13,7 +13,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -21,9 +20,9 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { atomBuildsRead } from "./AtomBuilds.check.ts"
 import { LawRead, Unread } from "./internal/budget.ts"
 import { EventPropKind, readEventProps } from "./internal/eventPropsCode.ts"
-import { isTest } from "./internal/idiomsCode.ts"
 import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import type { LedgerLawEncoded } from "./internal/listed.ts"
 import {
@@ -36,7 +35,7 @@ import {
   placeAtCase
 } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
-import { isScratchSource, isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
+import { uiPackages } from "./internal/uiPackages.ts"
 
 /**
  * The ledger's file, from the root.
@@ -49,7 +48,8 @@ export const eventPropsLedger = ledgerShard("event-props")
 const standard = "docs/standards/building-screens.md"
 
 /**
- * Selects owned UI source files and scratchpad experiment source while excluding tests.
+ * Selects owned UI source files and scratchpad experiment source while excluding tests and TypeScript declarations,
+ * as `atomBuildsRead` does.
  *
  * **Example** (Checking the event props of a review component)
  *
@@ -63,14 +63,7 @@ const standard = "docs/standards/building-screens.md"
  *
  * @category predicates
  */
-export const eventPropsRead =
-  (packages: ReadonlyArray<UiPackage>) =>
-  (file: string): boolean =>
-    isScratchSource(file) ||
-    (isUiFile(file, packages) &&
-      !isTest(file) &&
-      !Str.endsWith(".d.ts")(file) &&
-      A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file)))
+export const eventPropsRead: (packages: ReadonlyArray<UiPackage>) => (file: string) => boolean = atomBuildsRead
 
 /**
  * Every prop named on<X> is a function, or a refusal and each one that is not

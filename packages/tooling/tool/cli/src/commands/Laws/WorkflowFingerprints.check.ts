@@ -26,7 +26,7 @@ import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { plannedWorkflows } from "../Ci/PrePushWorkflows.data.ts"
 import type { WorkflowFingerprint } from "../Ci/PrePushWorkflows.schema.ts"
-import { Sha256Hex, WorkflowDrift, WorkflowFileName } from "../Ci/PrePushWorkflows.schema.ts"
+import { WorkflowDrift, WorkflowFileName, workflowDriftCases } from "../Ci/PrePushWorkflows.schema.ts"
 
 /** The folder of the workflow files, from the root. */
 const workflowsFolder = ".github/workflows"
@@ -91,17 +91,7 @@ export const WorkflowFingerprintsFinding = S.TaggedUnion({
     count: S.Int.pipe(S.annotateKey({ description: "How many workflow files match the fingerprints of the plan" }))
   },
   Refused: {},
-  Changed: {
-    file: WorkflowFileName.pipe(S.annotateKey({ description: "The file in .github/workflows" })),
-    planned: Sha256Hex.pipe(S.annotateKey({ description: "The fingerprint the plan holds" })),
-    actual: Sha256Hex.pipe(S.annotateKey({ description: "The SHA-256 of the file's bytes now" }))
-  },
-  Unplanned: {
-    file: WorkflowFileName.pipe(S.annotateKey({ description: "A workflow file the plan does not name" }))
-  },
-  Missing: {
-    file: WorkflowFileName.pipe(S.annotateKey({ description: "A file the plan names and the folder does not hold" }))
-  }
+  ...workflowDriftCases
 }).pipe(
   $I.annotate("WorkflowFingerprintsFinding", {
     description: "Every workflow file matching the fingerprint the pre-push plan was reviewed against, or each drift"

@@ -47,7 +47,7 @@ import { HookRefused } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out, render } from "../../Report.schema.ts"
-import { InsideCheckout, isCoveredBy, readLine } from "../../Text.schema.ts"
+import { InsideCheckout, isCoveredBy, readLine, splitByExceptions } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { KeptScript } from "../RootScripts/RootScripts.schema.ts"
 import { committedFiles, unlistedCase } from "./internal/listed.ts"
@@ -298,21 +298,19 @@ export const scripts = Effect.fn("Scripts.scripts")(function* (
       ScriptsFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }
-  const files = listed.success
-  const excepted = isExcepted(exceptions)
-  const stale = A.filterMap(exceptions, ({ path }) =>
-    A.some(files, (file) => isExcepted([{ path, why: "" }])(file))
-      ? Result.failVoid
-      : Result.succeed(
-          ScriptsFinding.cases.Unread.make({
-            place: path,
-            why: "is an exception of the law, but no file git would commit is there: take it off"
-          })
-        )
-  )
-  const read = A.filter(files, (file) => !excepted(file))
+  const { read, stale } = splitByExceptions(listed.success, exceptions)
   const found = yield* Effect.forEach(read, placesIn, { concurrency: 16 })
-  return answered(A.appendAll(stale, A.flatten(found)))
+  return answered(
+    A.appendAll(
+      A.map(stale, (place) =>
+        ScriptsFinding.cases.Unread.make({
+          place,
+          why: "is an exception of the law, but no file git would commit is there: take it off"
+        })
+      ),
+      A.flatten(found)
+    )
+  )
 })
 
 /**

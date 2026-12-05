@@ -8,7 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -700,6 +700,42 @@ export const isCoveredBy =
       CoverPath.decodeOption(written),
       PathCover.match({ Folder: ({ prefix }) => Str.startsWith(prefix)(file), File: ({ path }) => file === path })
     )
+
+/**
+ * The files a law reads and the exceptions that are stale: `files` with every file an exception's path covers taken
+ * out, and each exception's path that covers none of them, so the law can say to take it off.
+ *
+ * **Example** (Leaving out an excepted folder)
+ *
+ * ```ts
+ * import { splitByExceptions } from "./Text.schema.ts"
+ *
+ * splitByExceptions(["a/x.ts", "b.ts"], [{ path: "a/" }, { path: "c.ts" }])
+ * // => { read: ["b.ts"], stale: ["c.ts"] }
+ * ```
+ *
+ * @category getters
+ */
+export const splitByExceptions: {
+  (
+    exceptions: ReadonlyArray<{ readonly path: string }>
+  ): (files: ReadonlyArray<string>) => { readonly read: ReadonlyArray<string>; readonly stale: ReadonlyArray<string> }
+  (
+    files: ReadonlyArray<string>,
+    exceptions: ReadonlyArray<{ readonly path: string }>
+  ): { readonly read: ReadonlyArray<string>; readonly stale: ReadonlyArray<string> }
+} = dual(
+  2,
+  (
+    files: ReadonlyArray<string>,
+    exceptions: ReadonlyArray<{ readonly path: string }>
+  ): { readonly read: ReadonlyArray<string>; readonly stale: ReadonlyArray<string> } => ({
+    read: A.filter(files, (file) => !A.some(exceptions, ({ path }) => isCoveredBy(path)(file))),
+    stale: A.filterMap(exceptions, ({ path }) =>
+      A.some(files, (file) => isCoveredBy(path)(file)) ? Result.failVoid : Result.succeed(path)
+    )
+  })
+)
 
 /**
  * A schema read from JSON with comments and trailing commas (`tsconfig.json`, `turbo.json`, `.oxlintrc.*.jsonc`):

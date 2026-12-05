@@ -36,7 +36,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { isCoveredBy } from "../../Text.schema.ts"
+import { splitByExceptions } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { LawRead, Unread } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
@@ -86,12 +86,6 @@ export interface WaitsException {
  * @category constants
  */
 export const waitsExceptions: ReadonlyArray<WaitsException> = []
-
-/** Whether a path from the root is under an exception. */
-const isExcepted =
-  (exceptions: ReadonlyArray<WaitsException>) =>
-  (file: string): boolean =>
-    A.some(exceptions, ({ path }) => isCoveredBy(path)(file))
 
 /**
  * No test waits in real time and no source reads the wall clock, or a refusal and each place
@@ -213,19 +207,14 @@ export const waits = Effect.fn("Waits.waits")(function* (
   if (Result.isFailure(listed)) {
     return A.make(WaitsFinding.cases.Unheld.make({}), WaitsFinding.cases.Unlisted.make({ why: listed.failure }))
   }
-  const files = listed.success
-  const excepted = isExcepted(exceptions)
-  const stale = A.filterMap(exceptions, ({ path }) =>
-    A.some(files, (file) => isExcepted([{ path, why: "" }])(file))
-      ? Result.failVoid
-      : Result.succeed(
-          WaitsFinding.cases.Unread.make({
-            place: path,
-            why: "is an exception of the law, but no file it reads is there: take it off"
-          })
-        )
+  const split = splitByExceptions(listed.success, exceptions)
+  const read = split.read
+  const stale = A.map(split.stale, (place) =>
+    WaitsFinding.cases.Unread.make({
+      place,
+      why: "is an exception of the law, but no file it reads is there: take it off"
+    })
   )
-  const read = A.filter(files, (file) => !excepted(file))
   const held = yield* heldFindings({
     files: read,
     ledger: ledger.success,
