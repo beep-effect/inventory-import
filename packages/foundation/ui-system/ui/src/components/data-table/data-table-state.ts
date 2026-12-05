@@ -228,9 +228,35 @@ type LoaderOptions<P> = { readonly urlKeys?: Partial<Record<keyof P, string>> }
  * @category constructors
  */
 export const createLoader: {
+  /**
+   * Data-last. Reading a renamed page parameter.
+   *
+   * **Example** (Reading a renamed page parameter)
+   *
+   * ```ts
+   * import { createLoader, parseAsInteger } from "@inventory/ui/components/data-table/data-table-state"
+   *
+   * const parsers = { page: parseAsInteger.withDefault(1) }
+   * const load = createLoader<typeof parsers>({ urlKeys: { page: "p" } })(parsers)
+   * load("?p=3").page // => 3
+   * ```
+   */
   <P extends Record<string, AnyParser>>(
     options: LoaderOptions<P>
   ): (parsers: P) => (input: LoaderInput) => ParserValues<P>
+  /**
+   * Data-first. Collecting repeated status parameters.
+   *
+   * **Example** (Collecting repeated status parameters)
+   *
+   * ```ts
+   * import { createLoader, parseAsNativeArrayOf, parseAsString } from "@inventory/ui/components/data-table/data-table-state"
+   *
+   * const parsers = { status: parseAsNativeArrayOf(parseAsString) }
+   * const load = createLoader(parsers, {})
+   * load("?status=open&status=held").status // => ["open", "held"]
+   * ```
+   */
   <P extends Record<string, AnyParser>>(parsers: P, options: LoaderOptions<P>): (input: LoaderInput) => ParserValues<P>
 } = dual(
   2,
@@ -364,10 +390,34 @@ const fromAddress = new WeakMap<URLSearchParams, WeakMap<object, WeakMap<object,
  * @category converting
  */
 export const tableStateFromAddress: {
+  /**
+   * Data-last. Ignoring unrecognized query parameters.
+   *
+   * **Example** (Ignoring unrecognized query parameters)
+   *
+   * ```ts
+   * import { tableStateFromAddress, parseAsString } from "@inventory/ui/components/data-table/data-table-state"
+   *
+   * const read = tableStateFromAddress({ search: parseAsString }, { search: "q" })
+   * read(new URLSearchParams("q=steel&tab=stock")) // => { search: "steel" }
+   * ```
+   */
   (
     parsers: Record<string, AnyParser>,
     urlKeys: Partial<Record<string, string>>
   ): (params: URLSearchParams) => TableStateRecord
+  /**
+   * Data-first. Leaving an invalid page number unset.
+   *
+   * **Example** (Leaving an invalid page number unset)
+   *
+   * ```ts
+   * import { tableStateFromAddress, parseAsInteger } from "@inventory/ui/components/data-table/data-table-state"
+   *
+   * const params = new URLSearchParams("page=none")
+   * tableStateFromAddress(params, { page: parseAsInteger }, {}) // => {}
+   * ```
+   */
   (
     params: URLSearchParams,
     parsers: Record<string, AnyParser>,
@@ -410,7 +460,31 @@ const valuesKept = new WeakMap<TableStateRecord, WeakMap<object, unknown>>()
  * @category getters
  */
 export const tableStateValues: {
+  /**
+   * Data-last. Filling an absent page with its default.
+   *
+   * **Example** (Filling an absent page with its default)
+   *
+   * ```ts
+   * import { tableStateValues, parseAsInteger } from "@inventory/ui/components/data-table/data-table-state"
+   *
+   * const values = tableStateValues({ page: parseAsInteger.withDefault(1) })
+   * values({}).page // => 1
+   * ```
+   */
   <P extends Record<string, AnyParser>>(parsers: P): (state: TableStateRecord) => ParserValues<P>
+  /**
+   * Data-first. Reading a search while leaving an absent filter null.
+   *
+   * **Example** (Reading a search while leaving an absent filter null)
+   *
+   * ```ts
+   * import { tableStateValues, parseAsString } from "@inventory/ui/components/data-table/data-table-state"
+   *
+   * const parsers = { search: parseAsString, filter: parseAsString }
+   * tableStateValues({ search: "steel" }, parsers) // => { search: "steel", filter: null }
+   * ```
+   */
   <P extends Record<string, AnyParser>>(state: TableStateRecord, parsers: P): ParserValues<P>
 } = dual(2, <P extends Record<string, AnyParser>>(state: TableStateRecord, parsers: P): ParserValues<P> => {
   const byParsers = valuesKept.get(state) ?? new WeakMap<object, unknown>()
@@ -456,10 +530,36 @@ const isUnset: {
  * @category combinators
  */
 export const updateTableState: {
+  /**
+   * Data-last. Removing the page key when the page returns to its default.
+   *
+   * **Example** (Removing the page key when the page returns to its default)
+   *
+   * ```ts
+   * import { updateTableState, parseAsInteger } from "@inventory/ui/components/data-table/data-table-state"
+   *
+   * const reset = updateTableState({ page: parseAsInteger.withDefault(1) }, { page: 1 })
+   * reset({ page: 3, search: "steel" }) // => { search: "steel" }
+   * ```
+   */
   <P extends Record<string, AnyParser>>(
     parsers: P,
     update: ParserUpdate<P>
   ): (previous: TableStateRecord) => TableStateRecord
+  /**
+   * Data-first. Keeping the previous search snapshot when the query changes.
+   *
+   * **Example** (Keeping the previous search snapshot when the query changes)
+   *
+   * ```ts
+   * import { updateTableState, parseAsString } from "@inventory/ui/components/data-table/data-table-state"
+   *
+   * const previous = { search: "brass" }
+   * const next = updateTableState(previous, { search: parseAsString }, { search: "steel" })
+   * next // => { search: "steel" }
+   * previous // => { search: "brass" }
+   * ```
+   */
   <P extends Record<string, AnyParser>>(
     previous: TableStateRecord,
     parsers: P,
@@ -494,10 +594,44 @@ export const updateTableState: {
  * @category programs
  */
 export const writeTableState: {
+  /**
+   * Data-last. Replacing a search under its public query key.
+   *
+   * **Example** (Replacing a search under its public query key)
+   *
+   * ```ts
+   * import { writeTableState, parseAsString } from "@inventory/ui/components/data-table/data-table-state"
+   * import { onTestFinished, vi } from "vitest"
+   *
+   * const address = new URL("https://example.test/items?tab=stock&q=brass")
+   * const history = { replaceState: (_state: unknown, _title: string, to: string) => { address.href = new URL(to, address).href } }
+   * vi.stubGlobal("window", { location: address, history })
+   * onTestFinished(() => { vi.unstubAllGlobals() })
+   * writeTableState({ search: parseAsString }, { search: "q" })({ search: "steel" })
+   * address.search // => "?tab=stock&q=steel"
+   * ```
+   */
   <P extends Record<string, AnyParser>>(
     parsers: P,
     urlKeys: Partial<Record<string, string>>
   ): (update: ParserUpdate<P>) => void
+  /**
+   * Data-first. Removing the search while preserving the selected tab.
+   *
+   * **Example** (Removing the search while preserving the selected tab)
+   *
+   * ```ts
+   * import { writeTableState, parseAsString } from "@inventory/ui/components/data-table/data-table-state"
+   * import { onTestFinished, vi } from "vitest"
+   *
+   * const address = new URL("https://example.test/items?tab=stock&q=brass")
+   * const history = { replaceState: (_state: unknown, _title: string, to: string) => { address.href = new URL(to, address).href } }
+   * vi.stubGlobal("window", { location: address, history })
+   * onTestFinished(() => { vi.unstubAllGlobals() })
+   * writeTableState({ search: null }, { search: parseAsString }, { search: "q" })
+   * address.search // => "?tab=stock"
+   * ```
+   */
   <P extends Record<string, AnyParser>>(
     update: ParserUpdate<P>,
     parsers: P,

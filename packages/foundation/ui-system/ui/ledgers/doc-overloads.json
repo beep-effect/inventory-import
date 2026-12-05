@@ -2,7 +2,7 @@
   "packages/foundation/ui-system/ui/src/TableSearch.runtime.ts": 2,
   "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-state.ts": 4,
   "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-utils.ts": 14,
-  "packages/foundation/ui-system/ui/src/components/data-table/data-table-state.ts": 15,
+  "packages/foundation/ui-system/ui/src/components/data-table/data-table-state.ts": 5,
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-utils.ts": 10,
   "packages/foundation/ui-system/ui/src/hooks/use-debounced-callback.ts": 2
 }
