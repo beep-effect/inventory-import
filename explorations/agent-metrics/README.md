@@ -4,7 +4,7 @@ title: Agent metrics
 description: A coding-agent metrics and eval system designed from first principles for a team on many harnesses and providers; how agent behaviour is modelled, where the record lives, and how the evidence improves the harness.
 status: graduated
 stage: graduated
-next: The four goals are seeded and none is started; Benjamin says when agent-record begins, and its first step asks him the package layout.
+next: agent-record, agent-outcomes and agent-briefings are done; agent-loop waits on Benjamin's step 1.
 ---
 
 # Agent metrics

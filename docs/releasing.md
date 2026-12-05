@@ -193,11 +193,11 @@ for a release branch: no release has been cut.
 accounts, and has no model key. Sign-up is closed unless the `staging` environment's `SIGN_UP` secret names
 emails (decision "staging, invited sign-up"); an email named there may make a real account. The rules answer, since decision I5 gives a key to production
 only. Its test accounts take the one password the previews share. It runs on the previews' Cloudflare account, from
-the `staging` environment, which only `main` may deploy to. Nobody deploys it until Benjamin has deployed the
-repository's stack with the `staging` environment in it: `bun run beep infra setup --staging` on his workstation,
-which makes the previews' password in 1Password, finds the two Cloudflare accounts, shows the stack's plan and
-deploys it after his yes (`goals/infra/PLAN.md`, "What Benjamin does by hand"; `--dry-run` prints its steps). The
-browser logins, unlocking 1Password, reading the plan and, later, approving each production deploy stay his.
+the `staging` environment, which only `main` may deploy to. Staging needs the repository's stack to create its GitHub environment. Run `bun run beep infra setup --staging`
+from a workstation terminal. Setup uses the PATH `op` shim to find or generate the preview password and stores
+its `op://` reference. It checks the two Cloudflare accounts and shows the stack's plan for confirmation.
+Use `--dry-run` to print the steps. If a shim call fails, run `op-doctor` and address the failing line before
+retrying. Benjamin still approves production releases.
 
 Until then every push to `main` that passes CI is followed by a failed "Deploy" run: the `staging` job stops with
 `MissingPreviewPassword` ("Stage "staging" has no password for its test accounts"), because the environment that
@@ -230,7 +230,7 @@ That token is Benjamin's own (his choice of 2026-11-22: "Use my own token"). The
 it: production's login does not reach the previews' account, so he made an account-owned token there, and the stack
 asks 1Password for it and writes it to the `preview` and `staging` environments. Said plainly: it is broader than a
 token made for the purpose, since it allows whatever he gave it in the dashboard and not only the five permissions a
-deploy needs; every preview job and every staging job holds it; and nobody rotates it but him. To rotate: make a new
-token in the previews' account (Manage Account, Account API Tokens), put its value in the 1Password item, run
-`bun run beep infra setup --staging` and read the plan (the two token secrets change, nothing else), then revoke
-the old one. Production's token is still made by the stack, narrow, in production's account.
+deploy needs. Every preview and staging job holds it. To rotate it, mint the replacement in the previews' account
+and send its value directly to the existing 1Password item through the PATH `op` shim on stdin. Run
+`bun run beep infra setup --staging` and verify that the plan changes the two token secrets. Revoke the old token
+after the update. If the vault write fails, run `op-doctor` and address the failing line before retrying. Production's token is still made by the stack, narrow, in production's account.

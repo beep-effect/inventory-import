@@ -498,7 +498,7 @@ describe("a field matched to the column it already reads, or away and back", () 
   })
 
   it("the SKU and then the unit away and back: each part of each kind made before all four is taken back once", () => {
-    // `Rematch.slow.test.ts`, "a field matched to another column and back to the one it read", at the match.
+    // The retired D1 re-match test, "a field matched to another column and back to the one it read", at the match.
     const found = read({
       columnsAt: matchings(reviewed, [
         [to("sku", "Alt code")],

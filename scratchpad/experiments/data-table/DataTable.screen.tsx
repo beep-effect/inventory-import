@@ -39,7 +39,7 @@ import { Button } from "@inventory/ui/components/button"
 import { sampleRows, selectedSample, shownRows } from "./DataTable.atoms.ts"
 import { leftOut, sampleFileNames } from "./DataTable.data.tsx"
 import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
-import { HeadingMode, headingHasMenu } from "./DerivedTable.binding.ts"
+import { HeadingMode } from "./DerivedTable.binding.ts"
 import { everyTypeBinding, itemsBinding } from "./DerivedTables.bindings.tsx"
 import * as Cell from "./primitives/Cell.component.tsx"
 import { alignsRight, formatCount, formatWhole } from "./primitives/CellFormat.rules.ts"
@@ -80,7 +80,7 @@ import { ItemSample } from "./source/ScratchItems.query.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { Facet } from "./table/Facet.ts"
 import { FormatChoiceId } from "./table/FormatChoice.ts"
-import { withFormat } from "./table/FormatChoice.rules.ts"
+import { withFormat, withFormats } from "./table/FormatChoice.rules.ts"
 import type { GroupPath } from "./table/Group.ts"
 import { groups, pathOf } from "./table/Group.rules.ts"
 import { drawKey } from "./table/GroupHeading.rules.ts"
@@ -399,6 +399,9 @@ const DerivedTable = <Row,>(props: {
   const setView = useAtomSet(binding.view)
   const narrow = useAtomValue(isNarrow)
   const slots = useSlots(binding)
+  // What says a column's values outside its cells (the quick filters, the filter menu) reads them in the format the
+  // view chose, as the cells, the cards and a group's heading do.
+  const said: TableBinding<Row> = { ...binding, columns: withFormats(binding.columns, view) }
   // The last summary worked out, kept while the next is on its way so the totals row does not flicker.
   const summary: O.Option<TableSummary> = AsyncResult.value(useAtomValue(binding.summary))
   // The order shown: the one chosen, else the table's own (Items: SKU ascending), which its heading says.
@@ -457,36 +460,33 @@ const DerivedTable = <Row,>(props: {
     )
     return (
       <DataTableHead key={name} column={place(slot)} sort={ariaSort}>
-        {!headingHasMenu(kind) ? (
-          column.label
-        ) : (
-          <DataTableColumnHeader
-            label={column.label}
-            sorted={sortedBy(name)}
-            canSort={column.sortable}
-            canHide={!A.contains(binding.alwaysShown, name)}
-            onSort={(direction) =>
-              setQuery(
-                chooseOrder(
-                  query,
-                  sortFirst(withOrderShown(query, binding.defaultOrder), PropertyApiName.make(name), direction).orderBy,
-                  binding.defaultOrder
-                )
+        <DataTableColumnHeader
+          label={column.label}
+          plain={HeadingMode.is.Label(kind)}
+          sorted={sortedBy(name)}
+          canSort={column.sortable}
+          canHide={!A.contains(binding.alwaysShown, name)}
+          onSort={(direction) =>
+            setQuery(
+              chooseOrder(
+                query,
+                sortFirst(withOrderShown(query, binding.defaultOrder), PropertyApiName.make(name), direction).orderBy,
+                binding.defaultOrder
               )
-            }
-            onHide={() => setView(hideColumn(view, PropertyApiName.make(name)))}
-            formats={formats()}
-            {...(groups(column)
-              ? {
-                  grouping: {
-                    grouped: A.contains(view.groupBy, name),
-                    onToggle: () => setView(toggleGroupBy(view, PropertyApiName.make(name)))
-                  }
+            )
+          }
+          onHide={() => setView(hideColumn(view, PropertyApiName.make(name)))}
+          formats={formats()}
+          {...(groups(column)
+            ? {
+                grouping: {
+                  grouped: A.contains(view.groupBy, name),
+                  onToggle: () => setView(toggleGroupBy(view, PropertyApiName.make(name)))
                 }
-              : {})}
-            {...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})}
-          />
-        )}
+              }
+            : {})}
+          {...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})}
+        />
       </DataTableHead>
     )
   })
@@ -532,7 +532,7 @@ const DerivedTable = <Row,>(props: {
         }
       >
         {A.map(binding.quickFacets, (property) => (
-          <QuickFacet key={property} binding={binding} property={property} />
+          <QuickFacet key={property} binding={said} property={property} />
         ))}
         {/* Additions after today's quick filters: the slider and the calendar (today's Items has neither). */}
         <React.Suspense
@@ -552,12 +552,12 @@ const DerivedTable = <Row,>(props: {
           <LazySortMenu table={binding} />
         </React.Suspense>
         <React.Suspense fallback={<StandIn icon={<ListFilter className="text-muted-foreground" />} label="Filter" />}>
-          <LazyFilterMenu table={binding} />
+          <LazyFilterMenu table={said} />
         </React.Suspense>
         {/* An addition after today's Sort and Filter: the Group menu (View stays last, as today's). */}
         <React.Suspense
           fallback={
-            // Drawn as the menu draws it: its icon alone while nothing is grouped (PC1, `groupIconAlone`).
+            // Drawn as the menu draws it: its icon alone while nothing is grouped (`groupIconAlone`).
             groupIconAlone(view.groupBy) ? (
               <Button variant="outline" size="icon" disabled aria-label={groupWords.group}>
                 <ListTree className="text-muted-foreground" />
