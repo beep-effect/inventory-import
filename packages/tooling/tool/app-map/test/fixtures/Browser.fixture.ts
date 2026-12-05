@@ -11,19 +11,18 @@ import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { BrowserContext } from "playwright-core"
-import { chromium } from "playwright-core"
 
-import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
-
+import { openOwnedBrowser } from "../../src/OwnedBrowser.task.ts"
 import { makeRawFolder } from "../../src/RawFolder.task.ts"
 
 /** Close the trial browser before releasing its profile directory. */
 export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (): Effect.fn.Return<
   { readonly context: BrowserContext; readonly raw: string },
   string | ReadonlyArray<string> | PlatformError.PlatformError,
-  FileSystem.FileSystem | Path.Path | Scope.Scope
+  FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
 > {
   const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
@@ -31,18 +30,11 @@ export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (): Effect.
     makeRawFolder({ raw: "~/data-home/app-map/fixture", targetDirectory: homedir() }),
     (owned) => fs.remove(owned, { recursive: true }).pipe(Effect.orDie)
   )
-  const executablePath = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)))
-  const context = yield* Effect.acquireRelease(
-    Effect.promise(() =>
-      chromium.launchPersistentContext(paths.join(raw, "profile"), {
-        headless: true,
-        executablePath,
-        artifactsDir: raw,
-        tracesDir: raw,
-        serviceWorkers: "block"
-      })
-    ),
-    (opened) => Effect.promise(() => opened.close())
-  )
+  const context = yield* openOwnedBrowser({
+    lock: paths.join(raw, "session.lock"),
+    raw,
+    targetDirectory: homedir(),
+    offline: false
+  })
   return { context, raw }
 })
