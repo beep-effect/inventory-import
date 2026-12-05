@@ -135,13 +135,14 @@ export const asPush = <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, 
 
 /**
  * A step's environment: its own variables, its ceilings, the push's host variables, the recording that measures it,
- * and the clone's home last, so nothing replaces it.
+ * the lease's TMPDIR, and the clone's home last, so nothing replaces it.
  *
  * @category converting
  */
 export const prePushStepEnv = (input: {
   readonly step: PrePushStep
   readonly home: string
+  readonly tmp: string
   readonly push: O.Option<PushHost>
   readonly recordedBy: Readonly<Record<string, string>>
 }): Readonly<Record<string, string>> => ({
@@ -149,6 +150,7 @@ export const prePushStepEnv = (input: {
   ...O.match(O.fromNullishOr(input.step.ceilings), { onNone: () => ({}), onSome: ceilingsEnv }),
   ...O.match(input.push, { onNone: () => ({}), onSome: (push) => push.env }),
   ...input.recordedBy,
+  TMPDIR: input.tmp,
   HOME: input.home
 })
 
@@ -391,17 +393,20 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
 })
 
 /**
- * Runs a selected check. Capture mode retains the diagnostic for comparison on the draft path.
+ * Runs a selected check, its TMPDIR the lease's short `tmp` folder. Capture mode retains the diagnostic for comparison
+ * on the draft path.
  *
  * @category programs
  */
 export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
   cwd,
   step,
+  tmp,
   capture = false
 }: {
   readonly cwd: string
   readonly step: PrePushStep
+  readonly tmp: string
   readonly capture?: boolean
 }): Effect.fn.Return<
   PrePushProcessResult,
@@ -426,8 +431,10 @@ export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
     cwd: step.directory === undefined ? cwd : `${cwd}/${step.directory}`,
     command: "bun",
     args: step.args,
-    env: prePushStepEnv({ step, home, push, recordedBy }),
-    live: !capture
+    env: prePushStepEnv({ step, home, tmp, push, recordedBy }),
+    live: !capture,
+    // A step's work outlives a person's patience: a guard ends it if the push is killed outright.
+    guarded: true
   })
   if (capture && Str.isNonEmpty(answer.stdout)) yield* Console.log(answer.stdout)
   if (capture && Str.isNonEmpty(answer.stderr)) yield* Console.error(answer.stderr)

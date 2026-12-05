@@ -16,6 +16,8 @@
  * - `ci security <base> [<pr>]` (fallow.yml, `audit`): fallow's security candidates, in the summary and a sticky
  *   comment.
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, five jobs): the issue a failed night opens or comments on.
+ * - `ci pre-push` and `ci preflight`: the publication check of a push, in a lease folder on disk.
+ * - `ci leftovers [--remove] [--legacy-in <folder>]…`: what the publication check left, and its removal.
  *
  * @packageDocumentation
  */
@@ -23,6 +25,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Argument from "effect/cli/Argument"
@@ -30,6 +33,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { example } from "../../Door.data.ts"
+import { ProcessTable } from "../Check/ProcessTable.service.ts"
 import {
   ledgerBaseStep,
   maskDeployEmails,
@@ -46,6 +50,7 @@ import { CiGitHubLive } from "./CiGitHub.service.ts"
 import { fallowTestsStep } from "./FallowTests.task.ts"
 import { ciNotHeldCommand } from "./Hold.command.ts"
 import { prePush, preflight } from "./PrePush.task.ts"
+import { PrePushLeases, ciLeftovers } from "./PrePushLeases.service.ts"
 import { RunnerLive } from "./Runner.service.ts"
 
 const commit = Argument.String("commit").pipe(Argument.withDescription("The commit CI checked, its full hash"))
@@ -208,6 +213,9 @@ export const ciNightlyFailedCommand = Command.make(
   })
 )
 
+/** The hook's leases, over the host's process table: the commands that check a push or list its leftovers use them. */
+const leasesLive = PrePushLeases.layer.pipe(Layer.provide(ProcessTable.layer))
+
 /** The Lefthook adapter for Git's pre-push protocol. */
 const ciPrePushCommand = Command.make(
   "pre-push",
@@ -220,9 +228,10 @@ const ciPrePushCommand = Command.make(
       Effect.flatMap((input) => prePush({ input, remote: location }))
     )
 ).pipe(
+  Command.provide(leasesLive),
   Command.withShortDescription("Check Git's feature-branch updates from pre-push stdin against freshly fetched main"),
   Command.withDescription(
-    "Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main."
+    "Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main, in clones in one lease folder on disk (`~/.cache/beep/pre-push/<repository>/<lease>`, never on a tmpfs); its steps' TMPDIR is a short folder of the lease's own, `~/.cache/beep/t/<nonce>`, so a socket bound under it fits a Unix socket's path. It first removes the leases whose process is gone, and its own lease is removed when it ends."
   ),
   example({ words: "origin <push-url>", does: "Reads Git's pre-push records and checks the named branch updates" })
 )
@@ -236,11 +245,45 @@ const ciPreflightCommand = Command.make(
   },
   ({ head, remote }) => preflight({ ref: head, remote })
 ).pipe(
+  Command.provide(leasesLive),
   Command.withShortDescription("Check a commit merged with freshly fetched main using the publication checks"),
   Command.withDescription(
-    "Run the same offline checks as the pre-push hook in a temporary clone. Prints the tested commit, base, tree, job selections and steps that require Actions or Cloudflare."
+    "Run the same offline checks as the pre-push hook in a clone in its lease folder on disk. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, and how many minutes it took."
   ),
   example({ words: "HEAD", does: "Checks the checked-out commit against freshly fetched origin/main" })
+)
+
+/** What the publication check left: listed, and removed with `--remove` where that is proved safe. */
+const ciLeftoversCommand = Command.make(
+  "leftovers",
+  {
+    remove: Flag.Boolean("remove").pipe(
+      Flag.withDescription(
+        "Remove the leases whose process is gone, and the hook's old folders and refs of this repository that no process has open and that were not touched for two hours"
+      ),
+      Flag.withDefault(false)
+    ),
+    legacyIn: Flag.String("legacy-in").pipe(
+      Flag.withDescription(
+        "A temporary folder to look in for the hook's old folders, besides TMPDIR and /tmp. Repeat for each folder"
+      ),
+      Flag.atLeast(1),
+      Flag.optional
+    )
+  },
+  ({ remove, legacyIn }) => ciLeftovers({ remove, legacyIn: O.getOrElse(legacyIn, A.empty<string>) })
+).pipe(
+  Command.provide(leasesLive),
+  Command.withShortDescription(
+    "List what the publication check left: leases live and dead, and its old folders and refs; --remove removes what is proved safe"
+  ),
+  Command.withDescription(
+    "Lists the publication check's leases in `~/.cache/beep/pre-push/<repository>/` and under `refs/beep/pre-push/` (LIVE, DEAD, or DOUBT when the owner cannot be proved gone), names that are no lease (STRAY, never removed), the steps' TMPDIR folders in `~/.cache/beep/t/` that no lease of this repository holds (TEMP, with the lease their `.beep-lease` names, size and age; a running push of another repository shows there as LIVE), and the hook's old unmarked leftovers: `beep-pre-push-*`, `beep-base-*` and `beep-baseline-*` folders in TMPDIR, /tmp and each `--legacy-in` folder, with size and age, and `refs/beep/pre-push/beep-base-*` refs. Exits 0 whenever git can read the repository, a lease folder on a tmpfs included. With `--remove` it runs the sweep a push runs at its start, which also removes a TEMP folder whose `.beep-lease` names a lease of its own name whose owner is proved gone, then removes the old folders and refs that prove they are this repository's hook's, that no process has open, while no other pre-push hook (`pr ready` included) runs, and in which nothing was touched for two hours. Nothing is deleted without the flag, and nothing is removed where /proc or its processes cannot be read or from inside a PID namespace of its own."
+  ),
+  example({
+    words: "--remove --legacy-in ~/.cache/agent-tmp",
+    does: "Lists the leftovers, then removes the dead leases and the old ones that may go"
+  })
 )
 
 /** The group's steps, which a test runs with a runner and a GitHub of its own. */
@@ -258,7 +301,8 @@ export const ciSteps = A.make(
   ciFallowTestsCommand,
   ciNightlyFailedCommand,
   ciPrePushCommand,
-  ciPreflightCommand
+  ciPreflightCommand,
+  ciLeftoversCommand
 )
 
 /** The `ci` group, with the runner's files and GitHub through `gh`. */

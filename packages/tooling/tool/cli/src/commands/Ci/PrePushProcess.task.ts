@@ -4,7 +4,9 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Config from "effect/Config"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
@@ -14,6 +16,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { RunGuard } from "../Guard/RunGuard.service.ts"
 
 const toolEnvironment = Config.all({
   PATH: Config.option(Config.String("PATH")),
@@ -25,6 +28,13 @@ const toolEnvironment = Config.all({
   JAVA_HOME: Config.option(Config.String("JAVA_HOME")),
   CHROME_PATH: Config.option(Config.String("CHROME_PATH"))
 })
+
+/**
+ * How long a step has to stop after SIGTERM before its whole process group gets SIGKILL. A step that runs a check
+ * gives its own turbo 20 seconds and then SIGKILL (`CheckRunner.task.ts`), so this is longer than that, with room for
+ * the step's own finalizers after turbo's.
+ */
+const stepGrace = Duration.seconds(40)
 
 /**
  * The terminal output and exit status of a local publication process.
@@ -40,6 +50,12 @@ export interface PrePushProcessResult {
 /**
  * A command that captures its output or streams it to the push terminal.
  *
+ * **Details**
+ *
+ * A call that says `guarded` is a step's work (turbo, Vitest, a browser journey, wrangler, fallow): where `RunGuard` is
+ * given, a guard ends it if the push is killed outright. A short helper whose answer the hook reads at once (`git`,
+ * `du`, `find`, `--version`) is not guarded.
+ *
  * @category programs
  */
 export const prePushProcess = Effect.fn("PrePush.process")(function* (call: {
@@ -48,6 +64,7 @@ export const prePushProcess = Effect.fn("PrePush.process")(function* (call: {
   readonly args: ReadonlyArray<string>
   readonly env?: Readonly<Record<string, string | undefined>> | undefined
   readonly live?: boolean
+  readonly guarded?: boolean
 }): Effect.fn.Return<PrePushProcessResult, RepoError | Config.ConfigError, ChildProcessSpawner.ChildProcessSpawner> {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const environment = yield* toolEnvironment
@@ -72,16 +89,27 @@ export const prePushProcess = Effect.fn("PrePush.process")(function* (call: {
   }
   return yield* Effect.scoped(
     Effect.gen(function* () {
-      const handle = yield* spawner.spawn(
-        ChildProcess.make(call.command, call.args, {
-          cwd: call.cwd,
-          env: { ...workstation, ...call.env },
-          extendEnv: false,
-          stdin: "ignore",
-          stdout: live ? "inherit" : "pipe",
-          stderr: live ? "inherit" : "pipe"
-        })
-      )
+      const child = ChildProcess.make(call.command, call.args, {
+        cwd: call.cwd,
+        env: { ...workstation, ...call.env },
+        extendEnv: false,
+        stdin: "ignore",
+        stdout: live ? "inherit" : "pipe",
+        stderr: live ? "inherit" : "pipe",
+        killSignal: "SIGTERM",
+        forceKillAfter: stepGrace
+      })
+      const guard = call.guarded === true ? yield* Effect.serviceOption(RunGuard) : O.none()
+      const handle = yield* O.match(guard, {
+        onNone: () => spawner.spawn(child),
+        onSome: (owner) =>
+          owner.spawn({
+            child,
+            command: A.join([call.command, ...call.args], " "),
+            signal: "SIGTERM",
+            grace: stepGrace
+          })
+      })
       const [code, stdout, stderr] = yield* Effect.all(
         [
           handle.exitCode,
