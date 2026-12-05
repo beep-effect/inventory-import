@@ -130,6 +130,21 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
       )
     }).pipe(S.annotateKey({ description: "Independent request and action limits" })),
     capture: S.Struct({
+      session: S.optionalKey(
+        S.Struct({
+          startUrl: text.pipe(S.annotateKey({ description: "Allowed entry URL for the sign-in browser" })),
+          landingUrl: text.pipe(S.annotateKey({ description: "Allowed landing URL checked again after restart" })),
+          signedInSelector: text.pipe(
+            S.annotateKey({ description: "Visible element identifying the signed-in landing surface" })
+          ),
+          landingSurface: text.pipe(
+            S.annotateKey({ description: "Fixed non-sensitive label written to the verification receipt" })
+          ),
+          schemaFile: S.optionalKey(text).pipe(
+            S.annotateKey({ description: "Previously saved GraphQL SDL or introspection result" })
+          )
+        })
+      ).pipe(S.annotateKey({ description: "Browser entry and signed-in landing check" })),
       recordHosts: text.pipe(
         S.Array,
         S.optionalKey,
@@ -260,6 +275,13 @@ export declare namespace Target {
     readonly prefix?: string
     readonly pace: { readonly requestsPerMinute: number; readonly actionIntervalMs: number }
     readonly capture: {
+      readonly session?: {
+        readonly startUrl: string
+        readonly landingUrl: string
+        readonly signedInSelector: string
+        readonly landingSurface: string
+        readonly schemaFile?: string
+      }
       readonly recordHosts?: ReadonlyArray<string>
       readonly denyRoutes: ReadonlyArray<string>
       readonly denyDialogs: ReadonlyArray<string>

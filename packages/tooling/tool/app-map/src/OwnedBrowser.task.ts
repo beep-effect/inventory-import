@@ -19,7 +19,7 @@ import { chromium } from "playwright-core"
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
 import { externalDirectory } from "./RawFolder.task.ts"
-import { sessionLock } from "./SessionLock.task.ts"
+import { type SessionLease, sessionLock } from "./SessionLock.task.ts"
 
 /** Register the browser identity before handing its context to the capture owner.
  * @category programs
@@ -28,6 +28,7 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   readonly lock: string
   readonly raw: string
   readonly targetDirectory: string
+  readonly lease?: SessionLease
   readonly offline: boolean
   readonly headless?: boolean
 }): Effect.fn.Return<
@@ -39,7 +40,8 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   const paths = yield* Path.Path
   const executablePath = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)))
   const raw = yield* externalDirectory(input)
-  const lease = yield* sessionLock(input)
+  const lease = input.lease ?? (yield* sessionLock(input))
+  yield* lease.beforeLaunch
   const context = yield* Effect.acquireRelease(
     Effect.tryPromise({
       try: () =>

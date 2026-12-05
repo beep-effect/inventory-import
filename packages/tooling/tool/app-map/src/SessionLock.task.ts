@@ -56,6 +56,14 @@ const identify = Effect.fn("Map.identifyProcess")(function* (
   return { pid, startTicks }
 })
 
+/** A kernel lease held across the owner's sequential browser launches.
+ * @category models
+ */
+export interface SessionLease {
+  readonly beforeLaunch: Effect.Effect<void, Failure, FileSystem.FileSystem | Scope.Scope>
+  readonly registerBrowser: (pid: number) => Effect.Effect<void, Failure, FileSystem.FileSystem | Scope.Scope>
+}
+
 /**
  * Acquire the target's Linux kernel lock before starting Chrome. Register Chrome before permitting navigation.
  * An interrupted startup with no known browser identity requires inspection of the saved profile.
@@ -65,13 +73,7 @@ const identify = Effect.fn("Map.identifyProcess")(function* (
 export const sessionLock = Effect.fn("Map.sessionLock")(function* (input: {
   readonly lock: string
   readonly targetDirectory: string
-}): Effect.fn.Return<
-  {
-    readonly registerBrowser: (pid: number) => Effect.Effect<void, Failure, FileSystem.FileSystem | Scope.Scope>
-  },
-  Failure,
-  Services
-> {
+}): Effect.fn.Return<SessionLease, Failure, Services> {
   const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -131,6 +133,14 @@ export const sessionLock = Effect.fn("Map.sessionLock")(function* (input: {
     }).pipe(Effect.orDie)
   )
   return {
+    beforeLaunch: Effect.gen(function* () {
+      if (registered === undefined) return
+      if ((yield* processStart(registered.pid)) === registered.startTicks)
+        return yield* Effect.fail("The previous browser is still running under this lease.")
+      // An interruption during the next launch must leave an unknown browser, even though the old PID is dead.
+      yield* save()
+      registered = undefined
+    }).pipe(Effect.uninterruptible),
     registerBrowser: Effect.fn("Map.registerSessionBrowser")(function* (
       pid: number
     ): Effect.fn.Return<void, Failure, FileSystem.FileSystem | Scope.Scope> {

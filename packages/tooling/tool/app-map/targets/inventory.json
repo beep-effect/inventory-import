@@ -24,8 +24,14 @@
     "actionIntervalMs": 1000
   },
   "capture": {
+    "session": {
+      "startUrl": "http://localhost:5173/",
+      "landingUrl": "http://localhost:5173/",
+      "signedInSelector": "button[aria-label$='. Theme and sign out']",
+      "landingSurface": "Inventory workspace"
+    },
     "recordHosts": ["localhost:5173"],
-    "denyRoutes": ["/sign-in"],
+    "denyRoutes": ["/sign-in", "/api/v1/identity/session"],
     "denyDialogs": [],
     "maskFields": ["input[type=password]", "input[autocomplete=one-time-code]"]
   },

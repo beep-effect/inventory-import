@@ -19,6 +19,7 @@ import { cleanupHttpRecords } from "./HttpCleanup.task.ts"
 import { openOwnedBrowser } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
 import { RecordJournal, type RecordJournalError, type RecordJournalShape } from "./RecordJournal.service.ts"
+import { sessionLock } from "./SessionLock.task.ts"
 import type { SessionPace } from "./SessionPace.task.ts"
 import { makeSessionPace } from "./SessionPace.task.ts"
 import type { Target } from "./Target.schema.ts"
@@ -38,8 +39,8 @@ interface Landing {
 }
 
 /**
- * Install the caller's request policy while offline on both launches. The first scope releases its
- * browser and lock before the second launch reuses the same private profile. The raw directory retains
+ * Install the caller's request policy while offline on both launches. Keep the target lease as the
+ * first browser closes and the second launch reuses its private profile. The raw directory retains
  * the small verification receipt even when the signed-in state was lost.
  *
  * @category programs
@@ -48,6 +49,7 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   readonly target: Target
   readonly targetDirectory: string
   readonly headless: boolean
+  readonly onDirectory?: (directory: string) => void
   readonly installGuard: (
     context: BrowserContext,
     pace: SessionPace,
@@ -69,11 +71,14 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
   const directory = yield* makeRawFolder({ raw: input.target.folders.raw, targetDirectory: input.targetDirectory })
+  input.onDirectory?.(directory)
   const pace = yield* makeSessionPace(input.target)
+  const lease = yield* sessionLock({ lock: input.target.folders.lock, targetDirectory: input.targetDirectory })
   const open = Effect.gen(function* () {
     const context = yield* openOwnedBrowser({
       raw: directory,
       targetDirectory: input.targetDirectory,
+      lease,
       lock: input.target.folders.lock,
       offline: true,
       headless: input.headless
@@ -120,4 +125,4 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
       return { receipt, result }
     })
   )
-})
+}, Effect.scoped)

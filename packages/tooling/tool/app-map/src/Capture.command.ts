@@ -1,5 +1,5 @@
 /**
- * Check session ownership with the same browser and target lock used by the capture fixtures.
+ * Sign in, verify the reopened session and record the target through its guards.
  *
  * @packageDocumentation
  */
@@ -19,6 +19,9 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { examplesAt } from "@beep/cli-help/Mount"
 
+import { installCaptureHttp } from "./CaptureHttp.task.ts"
+import { captureSession } from "./CaptureSession.task.ts"
+import { installCaptureSocket } from "./CaptureSocket.task.ts"
 import { openOwnedBrowser } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
 import { Target } from "./Target.schema.ts"
@@ -61,11 +64,34 @@ const checkOwner = Command.make(
   })
 )
 
-/** Commands for the owned capture session.
+/** Record the verified browser session under the target owner.
  * @category programs
  */
-export const captureCommand = Command.make("capture").pipe(
-  Command.withDescription("Own the mapping browser and its target lock"),
+export const captureCommand = Command.make("capture", {
+  target: Flag.String("target").pipe(Flag.withDescription("Path to the target JSON file")),
+  headless: Flag.Boolean("headless").pipe(Flag.withDescription("Run a preconfigured fixture without a visible browser"))
+}, Effect.fn("Map.captureCommand")(function* ({target,headless}) {
+  const fs = yield* FileSystem.FileSystem
+  const paths = yield* Path.Path
+  const stdio = yield* Stdio.Stdio
+  const config = yield* fs.readFileString(target)
+  const policy = yield* S.decodeEffect(S.fromJsonString(Target))(config).pipe(Effect.mapError(() => "Invalid target file."))
+  const run = yield* captureSession({
+    target:policy, targetDirectory:paths.dirname(paths.resolve(target)),headless,
+    install: (input) => installCaptureHttp(input).pipe(Effect.andThen(installCaptureSocket(input))),
+    finish:stdio.stdin.pipe(Stream.decodeText(),Stream.splitLines,Stream.runHead,Effect.asVoid)
+  })
+  const [archive] = run.result.files
+  if (archive === undefined) return yield* Effect.fail("The capture produced no archive")
+  yield* Console.log(yield* S.encodeEffect(S.fromJsonString(S.Struct({
+    sessionCheck:S.NonEmptyString, refusals:S.NonEmptyString, manifest:S.NonEmptyString
+  })))({
+    sessionCheck:run.receipt, refusals:paths.join(paths.dirname(run.receipt),"refusals.json"),
+    manifest:paths.join(paths.dirname(archive.path),"manifest.json")
+  }))
+})).pipe(
+  Command.withDescription("Verify the signed-in landing after restart and record the guarded browser until Enter or EOF"),
+  example({words:"--target <file>",does:"Starts a headed sign-in and records after the saved session passes its landing check"}),
   example({ words: "check-owner --help", does: "Explains the offline session ownership check" }),
   Command.withSubcommands([checkOwner])
 )
