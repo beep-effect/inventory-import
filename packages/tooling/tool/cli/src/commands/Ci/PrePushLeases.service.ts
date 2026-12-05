@@ -18,6 +18,7 @@
 import * as Process from "node:process"
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
@@ -62,7 +63,9 @@ import {
   legacyKeptFor,
   legacyKindOf,
   legacyRefKeptFor,
-  sweepLines
+  sweepLines,
+  tmpFolderOf,
+  tmpRootOf
 } from "./PrePushLeases.schema.ts"
 import { prePushProcess } from "./PrePushProcess.task.ts"
 
@@ -71,6 +74,9 @@ const refFolder = "refs/beep/pre-push/"
 
 /** The file in a steps' TMPDIR that holds its lease's name, and nothing else. */
 const leaseFile = ".beep-lease"
+
+/** The most a `.beep-lease` holds: a lease's name is about fifty bytes, so a larger file is read as none. */
+const leaseFileMost = ByteSize.bytes(64)
 
 /**
  * What the hook and `ci leftovers` ask of the leases.
@@ -90,7 +96,7 @@ export interface PrePushLeasesShape {
    * Opens this run's lease, before anything else of the run: its steps' TMPDIR `<cache>/beep/t/<nonce>`, made where no
    * folder of that name is (one there fails the open, naming it) with a `.beep-lease` holding the lease's name; then
    * `<home>/<name>/`; and the name of its ref, which the fetch of main makes. The TMPDIR is refused on a tmpfs or a
-   * ramfs as the home is. When the scope closes, on success, failure and interruption alike, the ref is deleted, the
+   * ramfs as the home is, before anything is made. When the scope closes, on success, failure and interruption alike, the ref is deleted, the
    * folder removed and then the TMPDIR. Without `/proc` the name is `nolease-<pid>-<nonce>`, which never decodes as a
    * lease, so only this release ever removes them.
    */
@@ -256,11 +262,11 @@ const make = Effect.fnUntraced(function* (input: {
       Effect.catch((error) => Effect.succeed<Seen>({ there: error.reason._tag !== "NotFound", folder: false }))
     )
 
-  /** What `<folder>/.beep-lease` holds, none when it is not a file itself or cannot be read. */
+  /** What `<folder>/.beep-lease` holds, none when it is not a small file itself or cannot be read. */
   const leaseFileIn = Effect.fnUntraced(function* (folder: string): Effect.fn.Return<O.Option<string>> {
     const file = path.join(folder, leaseFile)
     const plain = yield* fs.lstat(file).pipe(
-      Effect.map((info) => info.type === "File"),
+      Effect.map((info) => info.type === "File" && ByteSize.isLessThanOrEqualTo(info.size, leaseFileMost)),
       Effect.orElseSucceed(() => false)
     )
     if (!plain) return O.none()
@@ -314,7 +320,7 @@ const make = Effect.fnUntraced(function* (input: {
     const there = yield* isFolder(folder)
     const real = there ? yield* fs.realPath(folder).pipe(Effect.mapError(failed(folder))) : folder
     // The steps' TMPDIR is outside the home, so the file system it is on is read on its own: a mount may lie between.
-    const tmpRoot = path.join(cache.value, "beep", "t")
+    const tmpRoot = path.normalize(tmpRootOf(cache.value))
     const tmpAbove = yield* nearestExisting(tmpRoot)
     const tmpFileSystem = O.flatMap(mounts, (each) => fileSystemAt({ mounts: each, path: tmpAbove }))
     const tmpThere = yield* isFolder(tmpRoot)
@@ -422,17 +428,18 @@ const make = Effect.fnUntraced(function* (input: {
 
   const open: PrePushLeasesShape["open"] = Effect.gen(function* () {
     const located = yield* locate
-    const where = yield* settled(located.home)
+    // Refused before anything is made, so a refused open leaves no folder behind.
     if (O.exists(located.tmpFileSystem, isMemoryFileSystem))
       return yield* RepoError.make({
         path: located.tmpRoot,
         message: `${located.tmpRoot} is on a ${O.getOrElse(located.tmpFileSystem, () => "tmpfs")}, where the steps' temporary files are held in memory. Set XDG_CACHE_HOME to a folder on disk.`
       })
+    const where = yield* settled(located.home)
     yield* fs.makeDirectory(located.tmpRoot, { recursive: true }).pipe(Effect.mapError(failed(located.tmpRoot)))
     const tmpRoot = yield* fs.realPath(located.tmpRoot).pipe(Effect.mapError(failed(located.tmpRoot)))
     const { name, nonce } = yield* ownName
     const folder = path.join(where.folder, name)
-    const tmp = path.join(tmpRoot, nonce)
+    const tmp = tmpFolderOf({ root: tmpRoot, nonce })
     const ref = `${refFolder}${name}`
     // Made not recursively, so a folder already there is never taken over. Made first, so that its release runs last.
     yield* Effect.acquireRelease(
@@ -589,7 +596,7 @@ const make = Effect.fnUntraced(function* (input: {
       return {
         temporary: A.empty<TmpFolder>(),
         strays: root.there
-          ? [Stray.make({ place: input.tmpRoot, reason: "not a folder (a link or a file)" })]
+          ? [Stray.make({ place: input.tmpRoot, reason: "not a folder itself (a link, a file, or unread)" })]
           : A.empty<Stray>()
       }
     const names = yield* fs.readDirectory(input.tmpRoot).pipe(Effect.orElseSucceed(() => A.empty<string>()))
@@ -601,7 +608,7 @@ const make = Effect.fnUntraced(function* (input: {
         if (!seen.folder)
           return {
             temporary: O.none<TmpFolder>(),
-            stray: O.some(Stray.make({ place: folder, reason: "not a folder (a link or a file)" }))
+            stray: O.some(Stray.make({ place: folder, reason: "not a folder itself (a link, a file, or unread)" }))
           }
         const lease = yield* leaseFileIn(folder)
         const heldHere = A.some(
@@ -638,9 +645,18 @@ const make = Effect.fnUntraced(function* (input: {
     readonly leftover: LeaseLeftover
   }): Effect.fn.Return<TmpOutcome> {
     const { leftover } = input
-    const folder = path.join(input.tmpRoot, leftover.lease.nonce)
+    const folder = tmpFolderOf({ root: input.tmpRoot, nonce: leftover.lease.nonce })
     const seen = yield* seenAt(folder)
     if (!seen.there) return { removed: false, kept: O.none<string>() }
+    // A link at the root would lead the checks and the removal below through it, where the listing refuses it.
+    const rootItself = yield* isFolder(input.tmpRoot)
+    if (!rootItself)
+      return {
+        removed: false,
+        kept: O.some(
+          `${input.tmpRoot} is not a folder itself (a link, a file, or unread), so ${folder} is not removed with lease ${leftover.name}`
+        )
+      }
     if (!seen.folder)
       return {
         removed: false,

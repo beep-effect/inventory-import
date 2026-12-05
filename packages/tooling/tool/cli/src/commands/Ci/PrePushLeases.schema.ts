@@ -641,12 +641,16 @@ export declare namespace HeldLease {
 export const checkoutOf = (input: { readonly lease: HeldLease; readonly head: string }): string =>
   `${input.lease.folder}/checkout-${Str.slice(0, 12)(input.head)}`
 
-/** The folder the steps' temporary folders are made in, beside the lease homes and shared by every repository. */
-const tmpRootOf = (cache: string): string => `${cache}/beep/t`
+/**
+ * The folder the steps' TMPDIRs are made in, `<cache>/beep/t`: beside the lease homes and shared by every repository.
+ *
+ * @category getters
+ */
+export const tmpRootOf = (cache: string): string => `${cache}/beep/t`
 
 /**
- * A lease's TMPDIR: `<cache>/beep/t/<nonce>`, a folder of its own outside the lease folder, named by the lease's nonce
- * of at most six base-36 digits.
+ * A lease's TMPDIR: `<root>/<nonce>`, `root` being `tmpRootOf` the cache, a folder of its own outside the lease folder
+ * named by the lease's nonce of at most six base-36 digits.
  *
  * **Details**
  *
@@ -655,8 +659,8 @@ const tmpRootOf = (cache: string): string => `${cache}/beep/t`
  *
  * @category getters
  */
-export const tmpFolderOf = (input: { readonly cache: string; readonly nonce: string }): string =>
-  `${tmpRootOf(input.cache)}/${input.nonce}`
+export const tmpFolderOf = (input: { readonly root: string; readonly nonce: string }): string =>
+  `${input.root}/${input.nonce}`
 
 /** The bytes of a Unix socket's path, its ending NUL included: `sun_path` holds 108. */
 const socketPathBytes = 108

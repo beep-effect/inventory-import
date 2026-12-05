@@ -351,13 +351,13 @@ describe("a step's environment", () => {
       prePushStepEnv({
         step,
         home: "/clone/.scratch/preflight-home",
-        tmp: "/cache/beep/pre-push/0123456789abcdef/a9c2f0cf-4026531836-1234-98765-k3/tmp",
+        tmp: "/cache/beep/t/k3",
         push: O.some(push),
         recordedBy: { BEEP_CHECK_RECORD: "0" }
       })
     ).toEqual({
       HOME: "/clone/.scratch/preflight-home",
-      TMPDIR: "/cache/beep/pre-push/0123456789abcdef/a9c2f0cf-4026531836-1234-98765-k3/tmp",
+      TMPDIR: "/cache/beep/t/k3",
       SLOW_SHARD: "1/2",
       BEEP_TURBO_CEILING: "10",
       BEEP_VITEST_CEILING: "1",

@@ -27,6 +27,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
+import * as Random from "effect/Random"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
@@ -46,7 +47,7 @@ import {
 } from "../src/commands/Check/ProcessTable.schema.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { passLine } from "../src/commands/Ci/PrePush.task.ts"
-import type { LeaseHome } from "../src/commands/Ci/PrePushLeases.schema.ts"
+import type { HeldLease, LeaseHome } from "../src/commands/Ci/PrePushLeases.schema.ts"
 import {
   LegacyFolder,
   LegacyRef,
@@ -60,7 +61,8 @@ import {
   legacyKeptFor,
   legacyKindOf,
   legacyRefKeptFor,
-  tmpFolderOf
+  tmpFolderOf,
+  tmpRootOf
 } from "../src/commands/Ci/PrePushLeases.schema.ts"
 import { PrePushLeases } from "../src/commands/Ci/PrePushLeases.service.ts"
 import type { FixtureProcess } from "./support/proc.ts"
@@ -145,7 +147,7 @@ describe("a lease's TMPDIR", () => {
     const lease = leaseNameOf(PrePushLease.make({ boot, namespace, pid: 4194304, startTicks: 123456789, nonce }))
     // As the PostgreSQL of a slow test names it: a folder made under TMPDIR, and the socket in it.
     const socketUnder = (tmp: string) => `${tmp}/inventory-scim-AbC123/.s.PGSQL.5432`
-    const tmp = tmpFolderOf({ cache, nonce })
+    const tmp = tmpFolderOf({ root: tmpRootOf(cache), nonce })
     strictEqual(tmp, "/people/someone/.cache/beep/t/k3x9q2")
     assertTrue(fitsUnixSocket(socketUnder(tmp)))
     assertFalse(fitsUnixSocket(socketUnder(`${cache}/beep/pre-push/0123456789abcdef/${lease}/tmp`)))
@@ -360,11 +362,12 @@ interface Fixture {
 /**
  * Runs `body` in a git repository of its own with a fixture `/proc` (with no boot id when `blind`, in `namespace` when
  * given), a machine id, a
- * cache in the fixture (on a tmpfs when `memoryCache`, on one disk with everything else otherwise), and the leases
- * over them; nothing of the host is read.
+ * cache in the fixture (on a tmpfs when `memoryCache`, only its `beep/t` on a tmpfs when `memoryTmp`, on one disk with
+ * everything else otherwise), and the leases over them; nothing of the host is read.
  */
 const withLeases = <A, E>(input: {
   readonly memoryCache: boolean
+  readonly memoryTmp?: boolean
   readonly blind?: boolean
   readonly namespace?: number
   readonly body: (fixture: Fixture) => Effect.Effect<A, E, Needs>
@@ -383,10 +386,10 @@ const withLeases = <A, E>(input: {
       const machineId = path.join(root, ".fixture-machine-id")
       yield* fs.makeDirectory(cache, { recursive: true })
       yield* fs.writeFileString(machineId, "0123456789abcdef0123456789abcdef\n")
-      const mountinfo: readonly [string, string] = [
-        "self/mountinfo",
-        input.memoryCache ? `${onDisk}40 22 0:40 / ${cache} rw - tmpfs tmpfs rw\n` : onDisk
-      ]
+      const cacheInMemory = input.memoryCache ? `40 22 0:40 / ${cache} rw - tmpfs tmpfs rw\n` : ""
+      const tmpInMemory =
+        input.memoryTmp === true ? `41 22 0:41 / ${path.join(cache, "beep", "t")} rw - tmpfs tmpfs rw\n` : ""
+      const mountinfo: readonly [string, string] = ["self/mountinfo", `${onDisk}${cacheInMemory}${tmpInMemory}`]
       const bootId: readonly [string, string] = ["sys/kernel/random/boot_id", `${boot}-1111-2222-3333-444455556666\n`]
       const ofHost: ReadonlyArray<readonly [string, string]> = input.blind === true ? [mountinfo] : [mountinfo, bootId]
       yield* writeProc({
@@ -524,6 +527,54 @@ describe("a lease's folder", () => {
         })
       })
   )
+
+  it.effect("is not opened when its TMPDIR would be on a tmpfs, and the refused open makes nothing", () =>
+    withLeases({
+      memoryCache: false,
+      memoryTmp: true,
+      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, Failure | HeldLease, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const tmpRoot = path.join(cache, "beep", "t")
+        // The mount point is there, as a mounted folder is.
+        yield* fs.makeDirectory(tmpRoot, { recursive: true })
+        const refused = yield* Effect.flip(Effect.scoped(leases.open))
+        assertTrue(Str.includes(`${tmpRoot} is on a tmpfs`)(refused.message))
+        assertTrue(Str.includes("Set XDG_CACHE_HOME to a folder on disk")(refused.message))
+        const homeMade = yield* fs.exists(path.join(cache, "beep", "pre-push"))
+        const inTmp = yield* fs.readDirectory(tmpRoot)
+        assertFalse(homeMade)
+        deepStrictEqual(inTmp, [])
+      })
+    })
+  )
+
+  it.effect("is not opened where its TMPDIR's name is taken, and the folder there is left as it is", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, Failure | HeldLease, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const home = yield* leases.home
+        // One seed draws one nonce: a first open learns it, and its TMPDIR is gone once its scope closes.
+        const first = yield* Effect.scoped(leases.open).pipe(Random.withSeed("taken"))
+        const nonce = O.getOrThrow(decodeName(first.name)).nonce
+        const taken = path.join(cache, "beep", "t", nonce)
+        yield* fs.makeDirectory(taken)
+        yield* fs.writeFileString(path.join(taken, "work"), "another session's\n")
+        const refused = yield* Effect.flip(Effect.scoped(leases.open)).pipe(Random.withSeed("taken"))
+        assertTrue(Str.includes(`${taken} is already there`)(refused.message))
+        const work = yield* fs.readFileString(path.join(taken, "work"))
+        const leaseFileMade = yield* fs.exists(path.join(taken, ".beep-lease"))
+        const leaseFolders = yield* fs.readDirectory(home.folder)
+        strictEqual(work, "another session's\n")
+        assertFalse(leaseFileMade)
+        deepStrictEqual(leaseFolders, [])
+      })
+    })
+  )
 })
 
 describe("the steps' temporary folders", () => {
@@ -577,11 +628,14 @@ describe("the steps' temporary folders", () => {
         const dead = `${boot}-${namespace}-300-5555-dd`
         const running = `${boot}-${namespace}-200-7000-ee`
         const otherNonce = `${boot}-${namespace}-300-5555-ff`
+        // Another boot: with no lease folder here it may be another machine's sharing the home, so it is doubted.
+        const otherBoot = `0badbeef-${namespace}-300-5555-zz`
         const written = [
           { folder: "dd", lease: O.some(dead) },
           { folder: "ee", lease: O.some(running) },
           { folder: "gg", lease: O.some(otherNonce) },
-          { folder: "hh", lease: O.none<string>() }
+          { folder: "hh", lease: O.none<string>() },
+          { folder: "zz", lease: O.some(otherBoot) }
         ]
         yield* Effect.forEach(
           written,
@@ -605,14 +659,20 @@ describe("the steps' temporary folders", () => {
               () => "none"
             )}`
         )
-        deepStrictEqual(A.sort(judged, Order.String), ["dd:Dead", "ee:Live", "gg:none", "hh:none"])
+        deepStrictEqual(A.sort(judged, Order.String), ["dd:Dead", "ee:Live", "gg:none", "hh:none", "zz:Unknown"])
         const now = yield* DateTime.now
         const lines = leftoverLines({ found, now })
         assertTrue(A.some(lines, (line) => Str.startsWith("TEMP")(line) && Str.includes(`DEAD lease ${dead}`)(line)))
         const report = yield* leases.sweep
         const left = yield* fs.readDirectory(tmpRoot)
-        deepStrictEqual(A.sort(left, Order.String), ["ee", "gg", "hh"])
-        deepStrictEqual([report.leftovers, report.folders, report.kept], [1, 1, []])
+        deepStrictEqual(A.sort(left, Order.String), ["ee", "gg", "hh", "zz"])
+        deepStrictEqual([report.leftovers, report.folders, report.kept.length], [1, 1, 1])
+        assertTrue(
+          A.every(
+            report.kept,
+            (line) => Str.includes(path.join(tmpRoot, "zz"))(line) && Str.includes("another boot")(line)
+          )
+        )
       })
     })
   )
