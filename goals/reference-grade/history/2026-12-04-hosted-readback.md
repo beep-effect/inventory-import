@@ -351,8 +351,9 @@ passed at `023f98914`, including the required build and test aggregate.
 After [#1148](https://github.com/beep-effect/inventory-import/pull/1148) merged at `43fd1e54`, the draft
 integrated `main` and added the migration audit hint at `938cae48`. The failure now prints the original
 command error and tells the reader how to add a missing column to the historical fixture while keeping
-enforcement migrations unapplied. Hosted CI for this head was running at readback, and the draft remained held.
-[Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47469020973)
+enforcement migrations unapplied. Hosted CI passed on the first attempt at `938cae48`, including both
+required checks. Fallow and Preview passed, and no unresolved review threads remained. The exact head went
+to the orchestrator for queue submission. [Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47469020973)
 
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
 Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
