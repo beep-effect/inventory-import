@@ -90,8 +90,6 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
   "apps/inventory/vite.config.ts": "Vite's plugin hooks, which it calls and awaits",
   "apps/inventory/src/server/worker.main.ts": "the Worker's exported fetch, which Cloudflare calls and awaits",
   "apps/inventory/src/web/web.main.tsx": "the browser's root, which starts the app",
-  "packages/catalog/web/test/support/webLocks.adapter.ts":
-    "the test's Web Locks stand-in, whose request and query the app's Web Locks edge calls and awaits",
   "packages/client/src/Locks.browser.ts":
     "Web Locks' granted callback, which the browser calls and holds the lock until the Promise it returns settles",
   "packages/client/test/support/Fetch.fixture.ts":

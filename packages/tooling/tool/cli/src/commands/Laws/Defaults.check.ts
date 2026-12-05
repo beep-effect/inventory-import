@@ -133,12 +133,6 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "The vendored table hook requires numeric pageCount zero until the server supplies its first answer (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/catalog/web/test/support/webLocks.adapter.ts",
-    kinds: ["Fallback"],
-    why: "The browser Web Locks API specifies exclusive mode when request options omit mode (Benjamin, 2026-11-26)"
-  },
-
-  {
     file: "packages/foundation/ui-system/ui/test/support/Storage.twin.ts",
     kinds: ["Fallback"],
     why: "Browser Storage.getItem returns null for any missing key; this test twin shares that browser API boundary across all test pages (Benjamin, 2026-11-26)"

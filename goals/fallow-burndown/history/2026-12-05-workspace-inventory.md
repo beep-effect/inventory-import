@@ -90,6 +90,10 @@ Fallow could not trace `EditBody` as an export because it is private. Source ins
 `EditForm` consumes `value` to initialize its provider, and the body reads the editing atom. Passing only
 `label`, `size` and `onSave` into the body keeps the public prop and removes the unused private one.
 
+The next scan, on `b1a0e9fa2`, counted 150 findings against 155 on `4a96c84a8`. Unused exports fell from six to two, and the unused component prop disappeared. The catalog contract, usage, ontology CLI command and review test commands passed. [Dead-code report, native traces and consumer tests](https://github.com/beep-effect/inventory-import/actions/runs/47504147634)
+
+The two remaining unused exports were `runsOf` and `removePress` in catalog domain test support. The two unreachable modules were the catalog web tests' `TabIdentity` schema and Web Locks adapter. All four native traces found no consumers or re-exports. Neither package publishes its test directory. The adapter appeared by path in the defaults and Promise laws as an allowed exception, so its two exceptions were removed with it. The public `EditForm` trace found three live consumers. [Four removal traces and live form consumers](https://github.com/beep-effect/inventory-import/actions/runs/47504147634/artifacts/15926710901)
+
 ## CSV byte decoding
 
 [PR 1249](https://github.com/beep-effect/inventory-import/pull/1249) changed the CSV decoder at `e517e3834`.
