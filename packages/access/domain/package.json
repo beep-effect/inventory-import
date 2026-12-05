@@ -10,6 +10,7 @@
     "./package.json": "./package.json",
     "./*.handler": "./src/*.handler.ts",
     "./*.handlers": "./src/*.handlers.ts",
+    "./*.model": "./src/*.model.ts",
     "./*.memory": "./src/*.memory.ts",
     "./*.port": "./src/*.port.ts",
     "./*.ports": "./src/*.ports.ts",
@@ -30,6 +31,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@alchemy.run/domain": "catalog:",
     "@beep/identity": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",
