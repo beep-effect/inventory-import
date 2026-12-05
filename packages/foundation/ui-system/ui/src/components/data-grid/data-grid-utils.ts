@@ -155,7 +155,37 @@ export declare namespace GridActionFailed {
  * @category programs
  */
 export const saidInstead: {
+  /**
+   * Data-last. Using the same notice for a failed paste.
+   *
+   * **Example** (Using the same notice for a failed paste)
+   *
+   * ```ts
+   * import { saidInstead } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { GridActionFailed } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import * as Effect from "effect/Effect"
+   *
+   * const refusal = GridActionFailed.make({ cause: new Error("Clipboard unavailable") })
+   * const result = saidInstead("Paste could not finish")(refusal)
+   * Effect.runSync(Effect.flip(result)) // => "Paste could not finish"
+   * ```
+   */
   (sentence: string): (failed: GridActionFailed) => Effect.Effect<never, string>
+  /**
+   * Data-first. Substituting the screen notice for a low-level failure.
+   *
+   * **Example** (Substituting the screen notice for a low-level failure)
+   *
+   * ```ts
+   * import { saidInstead } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { GridActionFailed } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import * as Effect from "effect/Effect"
+   *
+   * const refusal = GridActionFailed.make({ cause: new Error("Write rejected") })
+   * const result = saidInstead(refusal, "Save the row again")
+   * Effect.runSync(Effect.flip(result)) // => "Save the row again"
+   * ```
+   */
   (failed: GridActionFailed, sentence: string): Effect.Effect<never, string>
 } = dual(2, (failed: GridActionFailed, sentence: string): Effect.Effect<never, string> =>
   Effect.logWarning(sentence).pipe(
@@ -756,7 +786,31 @@ export function parseCellKey(cellKey: string): CellPosition {
  * @category converting
  */
 export const getRowCellSelectionKey: {
+  /**
+   * Data-last. Ignoring a selection that excludes the row.
+   *
+   * **Example** (Ignoring a selection that excludes the row)
+   *
+   * ```ts
+   * import { getRowCellSelectionKey } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const bounds = [{ minRowIndex: 2, maxRowIndex: 4, minColumnIndex: 1, maxColumnIndex: 3 }]
+   * getRowCellSelectionKey(5)(bounds) // => ""
+   * ```
+   */
   (rowIndex: number): (bounds: CellSelectionBounds[]) => string
+  /**
+   * Data-first. Including the last row of a selected rectangle.
+   *
+   * **Example** (Including the last row of a selected rectangle)
+   *
+   * ```ts
+   * import { getRowCellSelectionKey } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const bounds = [{ minRowIndex: 2, maxRowIndex: 4, minColumnIndex: 1, maxColumnIndex: 3 }]
+   * getRowCellSelectionKey(bounds, 4) // => "1:3,"
+   * ```
+   */
   (bounds: CellSelectionBounds[], rowIndex: number): string
 } = dual(2, (bounds: CellSelectionBounds[], rowIndex: number): string => {
   let key = ""
@@ -874,9 +928,41 @@ export function getColumnLabel<TData extends RowData, TValue = unknown>(
  * @category getters
  */
 export const getColumnVariantOptions: {
+  /**
+   * Data-last. Ignoring number settings for a file editor.
+   *
+   * **Example** (Ignoring number settings for a file editor)
+   *
+   * ```ts
+   * import { getColumnVariantOptions } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import * as O from "effect/Option"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [{ qty: 1 }, { qty: 2 }], columns: [{ id: "qty", accessorKey: "qty", meta: { variant: "number", min: 0 } }] })
+   * const column = O.getOrThrow(O.fromUndefinedOr(table.getColumn("qty")))
+   * getColumnVariantOptions("file")(column) // => null
+   * ```
+   */
   <TVariant extends keyof ColumnVariantOptions>(
     variant: TVariant
   ): <TData extends RowData>(column: Column<DataGridFeatures, TData>) => ColumnVariantOptions[TVariant] | null
+  /**
+   * Data-first. Reading the lower bound of a number editor.
+   *
+   * **Example** (Reading the lower bound of a number editor)
+   *
+   * ```ts
+   * import { getColumnVariantOptions } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import * as O from "effect/Option"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [{ qty: 1 }, { qty: 2 }], columns: [{ id: "qty", accessorKey: "qty", meta: { variant: "number", min: 0 } }] })
+   * const column = O.getOrThrow(O.fromUndefinedOr(table.getColumn("qty")))
+   * getColumnVariantOptions(column, "number")?.min // => 0
+   * ```
+   */
   <TData extends RowData, TVariant extends keyof ColumnVariantOptions>(
     column: Column<DataGridFeatures, TData>,
     variant: TVariant
@@ -1208,7 +1294,35 @@ export function getColumnFitSize({
  * @category getters
  */
 export const getRowDisplayIndex: {
+  /**
+   * Data-last. Reporting a row absent from the grid.
+   *
+   * **Example** (Reporting a row absent from the grid)
+   *
+   * ```ts
+   * import { getRowDisplayIndex } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [{ qty: 1 }, { qty: 2 }], columns: [{ id: "qty", accessorKey: "qty", meta: { variant: "number", min: 0 } }] })
+   * getRowDisplayIndex("missing")(table) // => -1
+   * ```
+   */
   (rowId: string): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => number
+  /**
+   * Data-first. Finding the second visible row.
+   *
+   * **Example** (Finding the second visible row)
+   *
+   * ```ts
+   * import { getRowDisplayIndex } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [{ qty: 1 }, { qty: 2 }], columns: [{ id: "qty", accessorKey: "qty", meta: { variant: "number", min: 0 } }] })
+   * getRowDisplayIndex(table, "1") // => 1
+   * ```
+   */
   <TData extends RowData>(table: Table<DataGridFeatures, TData>, rowId: string): number
 } = dual(
   2,
