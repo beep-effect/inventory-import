@@ -275,7 +275,17 @@ export const uiPackages = Effect.fn("uiPackages.uiPackages")(function* (): Effec
 /**
  * Whether a file, from the root, is UI: inside a UI package's folder and outside the vendored folders.
  *
- * @example isUiFile("packages/catalog/web/src/Notices/Notices.rules.ts", packages) // true
+ * **Example** (Including a registered web package and excluding another package)
+ *
+ * ```ts
+ * import { isUiFile, UiPackage } from "./uiPackages.ts"
+ *
+ * const ui = UiPackage.make({ dir: "packages/catalog/web/", folder: "packages/catalog/web/", layer: "web" })
+ * isUiFile("packages/catalog/web/src/Notices/Notices.rules.ts", [ui]) // => true
+ * isUiFile("packages/catalog/domain/src/Models.ts", [ui]) // => false
+ * ```
+ *
+ * @category predicates
  */
 export const isUiFile: {
   (packages: ReadonlyArray<UiPackage>): (file: string) => boolean

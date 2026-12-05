@@ -1143,7 +1143,18 @@ interface RootRuntime {
  * has no row, or whose layer does not hold its kind (refused for its ending already), is not read; one the parser
  * could not read is said so.
  *
- * @example holdsIn({ file: "packages/x/web/src/Items.rules.ts", source: "export const limit = 3\n", layer: "web", root: O.none() }) // [Unheld limit]
+ * **Example** (Finding a constant held in a rules file)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+import * as O from "effect/Option"
+ * import { holdsIn } from "./BlockFiles.check.ts"
+ *
+ * const file = "packages/x/web/src/Items.rules.ts"
+ * const hits = holdsIn({ file, source: "export const limit = 3", layer: "web", root: O.none() })
+ * A.map(hits, (hit) => hit._tag === "Unheld" ? hit.name : "") // => ["limit"]
+ * ```
+ *
  * @category getters
  */
 export const holdsIn = ({
@@ -1518,7 +1529,20 @@ const counted: (finding: BlockFilesFinding) => O.Option<string> = BlockFilesFind
  * How many of `findings` name each file, as the ledger counts them (`counted`): the places a rule finds in a file,
  * handed to the ledger so it may rise by a new rule's places alone.
  *
- * @example placesIn([Unkind for a.ts, Unshaped for a.ts, Held]) // { "a.ts": 2 }
+ * **Example** (Counting two findings for one source file)
+ *
+ * ```ts
+ * import { BlockFilesFinding, placesIn } from "./BlockFiles.check.ts"
+ *
+ * const file = "a.ts"
+ * const findings = [
+ *   BlockFilesFinding.cases.Unkind.make({ file, says: "unknown ending", write: "pick a kind" }),
+ *   BlockFilesFinding.cases.Unshaped.make({ file, line: 1, says: "wrong shape", write: "use the declared form" }),
+ *   BlockFilesFinding.cases.Held.make({ files: 1, packages: 1, listed: 0 })
+ * ]
+ * placesIn(findings) // => { "a.ts": 2 }
+ * ```
+ *
  * @category getters
  */
 export const placesIn = (findings: ReadonlyArray<BlockFilesFinding>): Readonly<Record<string, number>> =>

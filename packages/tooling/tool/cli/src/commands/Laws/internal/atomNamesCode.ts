@@ -246,7 +246,26 @@ const heldBy = (statement: Node): O.Option<Node> =>
  * The names a binding pattern binds: an identifier's, or each of a destructuring's, defaults and rests included. Also
  * read by block-files' rule `holds` (`uiHoldsCode.ts`), for the names a UI file exports.
  *
- * @example boundBy(pattern of "{ a, b: [c] }") // [a, c]
+ * **Example** (Reading the binding names from nested destructuring)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { child, nodes } from "./tryCode.ts"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { boundBy } from "./atomNamesCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "const { a, b: [c] } = pair"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * const declaration = O.getOrThrow(A.head(nodes(program["body"])))
+ * const entry = O.getOrThrow(A.head(nodes(declaration["declarations"])))
+ * const pattern = O.getOrThrow(child(entry, "id"))
+ * A.map(boundBy(pattern), (node) => node["name"]) // => ["a", "c"]
+ * ```
+ *
+ * @category getters
  */
 export const boundBy = (pattern: Node): ReadonlyArray<Node> => {
   if (pattern.type === syntaxNodeTypes.Identifier) return [pattern]
@@ -377,7 +396,23 @@ const byLine: Order.Order<AtomNameAt> = Order.mapInput(Order.Number, (found: Ato
 /**
  * Every exported name of an atoms file's tree that breaks the rule, in the order of their lines.
  *
- * @example atomNamesOf({ program, source: "export const rowsAtom = Atom.make(1)" }) // [rowsAtom, suffix, line 1, rows]
+ * **Example** (Suggesting the unsuffixed name for an exported atom)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { atomNamesOf } from "./atomNamesCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "export const rowsAtom = Atom.make(1)"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * const places = atomNamesOf({ program, source })
+ * A.map(places, (p) => [p.name, p.instead]) // => [["rowsAtom", "rows"]]
+ * ```
+ *
+ * @category getters
  */
 export const atomNamesOf = ({
   program,
@@ -497,7 +532,18 @@ const idOf = (node: Node): string => O.match(child(node, "id"), { onNone: () => 
 /**
  * Every exported name of an atoms file that breaks the rule, or where and why it was not read.
  *
- * @example readAtomNames({ file: "a.atoms.ts", source: "export const rowsAtom = 1" }).found // [rowsAtom, suffix]
+ * **Example** (Finding an Atom suffix even on an ordinary exported value)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readAtomNames } from "./atomNamesCode.ts"
+ *
+ * const report = readAtomNames({ file: "sample.atoms.ts", source: "export const rowsAtom = 1" })
+ * const places = report._tag === "Read" ? report.found : []
+ * A.map(places, (p) => [p.line, p.name, p.fault]) // => [[1, "rowsAtom", "Suffix"]]
+ * ```
+ *
+ * @category getters
  */
 export const readAtomNames = (input: { readonly file: string; readonly source: string }): AtomNamesRead => {
   const { file, source } = input

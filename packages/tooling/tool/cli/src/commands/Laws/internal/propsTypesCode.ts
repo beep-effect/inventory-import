@@ -119,7 +119,21 @@ const typeDeclaredBy = (statement: Node): O.Option<string> => {
 /**
  * The names of the types a module declares at its top, exported or not: type aliases and interfaces.
  *
- * @example typesDeclaredIn(program) // ["PanelProps", "Row"]
+ * **Example** (Listing a local interface and a type alias)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { typesDeclaredIn } from "./propsTypesCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "interface PanelProps {}\ntype Row = string"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * typesDeclaredIn(program) // => ["PanelProps", "Row"]
+ * ```
+ *
+ * @category getters
  */
 export const typesDeclaredIn = (program: Node): ReadonlyArray<string> =>
   A.filterMap(nodes(program["body"]), Filter.fromPredicateOption(typeDeclaredBy))
@@ -128,7 +142,20 @@ export const typesDeclaredIn = (program: Node): ReadonlyArray<string> =>
  * What an exported component's props type breaks, given the types its file declares; none when it holds or the
  * component is not exported.
  *
- * @example faultOf({ component, declared: ["PanelProps"] }) // O.none() for Panel(props: PanelProps)
+ * **Example** (Accepting a component with its own named props type)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { uiComponentsIn } from "./uiComponentsCode.ts"
+ * import { faultOf } from "./propsTypesCode.ts"
+ *
+ * const items = Result.getOrThrow(uiComponentsIn({ file: "Panel.tsx", source: "export function Panel(props: PanelProps) { return <p /> }" }))
+ * A.map(items, (component) => faultOf({ component, declared: ["PanelProps"] })) // => [O.none()]
+ * ```
+ *
+ * @category getters
  */
 export const faultOf = ({
   component,
@@ -167,7 +194,18 @@ export const faultOf = ({
 /**
  * Every exported component in `source` whose props type breaks the rule, or where and why the file was not read.
  *
- * @example readPropsTypes({ file: "a.tsx", source: "export const A = (p: { a: number }) => <b />" }).found // [{ line: 1, component: "A", fault: "Inline", … }]
+ * **Example** (Finding an anonymous props type on a named component)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readPropsTypes } from "./propsTypesCode.ts"
+ *
+ * const report = readPropsTypes({ file: "sample.tsx", source: "export const A = (p: { a: number }) => <b />" })
+ * const places = report._tag === "Read" ? report.found : []
+ * A.map(places, (p) => [p.line, p.component, p.fault]) // => [[1, "A", "Inline"]]
+ * ```
+ *
+ * @category getters
  */
 export const readPropsTypes = (input: { readonly file: string; readonly source: string }): PropsTypesRead => {
   const { file, source } = input

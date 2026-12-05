@@ -1069,7 +1069,19 @@ export type { Handed }
  * `hookModules` names, each by its exact specifier, the modules of the repository whose `use…` exports are hooks
  * besides React's and the atoms' (`@inventory/ui/hooks/use-data-table`).
  *
- * @example readScreen({ file: "List.tsx", source: "const List = () => <p ref={(node) => node?.focus()} />" }) // Read { refs: [{ as: "ref", verdict: { kind: "Refused", ... } }], ... }
+ * **Example** (Locating a callback ref that focuses its element)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readScreen } from "./refCallbacksCode.ts"
+ *
+ * const source = "const List = () => <p ref={(node) => node?.focus()} />"
+ * const report = readScreen({ file: "List.tsx", source })
+ * const refs = report._tag === "Read" ? report.refs : []
+ * A.map(refs, (ref) => [ref.as, ref.verdict.kind]) // => [["ref", "Refused"]]
+ * ```
+ *
+ * @category getters
  */
 export const readScreen = (input: {
   readonly file: string

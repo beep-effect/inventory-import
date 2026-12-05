@@ -531,7 +531,21 @@ const byLine: Order.Order<UiExport> = Order.mapInput(Order.Number, (found: UiExp
  * Every value a UI file's tree exports, in the order of their lines, each with what its syntax tells it is. `file`
  * says whether components are read: only a `.tsx` declares one.
  *
- * @example uiExportsOf({ file: "a.rules.ts", program, source: "export const limit = 3" }) // [limit, line 1, constant]
+ * **Example** (Locating an exported constant in a rules module)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { uiExportsOf } from "./uiHoldsCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "export const limit = 3"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * A.map(uiExportsOf({ file, program, source }), (item) => [item.name, item.line]) // => [["limit", 1]]
+ * ```
+ *
  * @category getters
  */
 export const uiExportsOf = ({
@@ -708,7 +722,17 @@ const refusedForms: (holds: UiHolds) => ReadonlyArray<ExportForm> = UiHolds.matc
 /**
  * Whether a file whose row says `holds`, and whose ending is `ending`, refuses one of its exports: see the header.
  *
- * @example refusedIn({ holds: "Functions", ending: "rules" })(UiExport limit, constant) // true
+ * **Example** (Refusing a constant in a module reserved for functions)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as Result from "effect/Result"
+ * import { refusedIn, uiExportsIn } from "./uiHoldsCode.ts"
+ *
+ * const items = Result.getOrThrow(uiExportsIn({ file: "a.rules.ts", source: "export const limit = 3" }))
+ * A.map(items, refusedIn({ holds: "Functions", ending: "rules" })) // => [true]
+ * ```
+ *
  * @category predicates
  */
 export const refusedIn: {
@@ -735,7 +759,17 @@ export const refusedIn: {
  * Every value a UI file exports, or where and why it was not read: one the scan before parsing refuses or the parser
  * cannot read is never passed as a file that exports nothing.
  *
- * @example uiExportsIn({ file: "a.rules.ts", source: "export const limit = 3" }) // Result.succeed([limit])
+ * **Example** (Reading an exported constant from source text)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as A from "effect/Array"
+ * import { uiExportsIn } from "./uiHoldsCode.ts"
+ *
+ * const items = Result.getOrThrow(uiExportsIn({ file: "a.rules.ts", source: "export const limit = 3" }))
+ * A.map(items, (item) => item.name) // => ["limit"]
+ * ```
+ *
  * @category getters
  */
 export const uiExportsIn = ({

@@ -497,7 +497,20 @@ const exportedBy = (statement: Node): ReadonlyArray<string> =>
 /**
  * Every block `source` declares, in the order written, or why it could not be read.
  *
- * @example readBlocks({ file: "a.ts", source: 'import * as Domain from "@alchemy.run/domain"\nexport class V extends Domain.View("V", {}) {}' }) // Read { found: [{ kind: "view", name: Some("V"), line: 2 }], ... }
+ * **Example** (Reading the name and line of a domain view)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { readBlocks } from "./blocksCode.ts"
+ *
+ * const source = 'import * as Domain from "@alchemy.run/domain"\nexport class V extends Domain.View("V", {}) {}'
+ * const report = readBlocks({ file: "V.ts", source })
+ * const found = report._tag === "Read" ? report.found : []
+ * A.map(found, (at) => [at.kind, at.name, at.line]) // => [["view", O.some("V"), 2]]
+ * ```
+ *
+ * @category getters
  */
 export const readBlocks = (input: { readonly file: string; readonly source: string }): BlocksRead => {
   const parsed = parseSync(input.file, input.source)

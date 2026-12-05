@@ -305,9 +305,18 @@ export declare namespace PatchText {
  * Reads a patch file's text. A field is a line `Name: value`; a line that starts with a space continues the field
  * above it, so a reason can be more than one line.
  *
- * @example
- * yield* readPatch("Package: effect\nApplies-to: 4.1.5\nUpstream: not yet reported\nWhy: a\n  b\nRemove-when: c\nTest: test/x.test.ts\n\ndiff --git a/lib/a.js b/lib/a.js\n")
- * // { _tag: "Complete", header: { package: "effect", ..., why: "a b" }, touched: ["lib/a.js"] }
+ * **Example** (Joining a continued patch header and identifying the touched file)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { readPatch } from "./Patches.schema.ts"
+ *
+ * const text = "Package: effect\nApplies-to: 4.1.5\nUpstream: not yet reported\nWhy: a\n  b\nRemove-when: c\nTest: test/x.test.ts\n\ndiff --git a/lib/a.js b/lib/a.js\n"
+ * const read = await Effect.runPromise(readPatch(text))
+ * read._tag // => "Complete"
+ * read._tag === "Complete" ? read.header.why : "" // => "a b"
+ * read.touched // => ["lib/a.js"]
+ * ```
  *
  * @category converting
  */

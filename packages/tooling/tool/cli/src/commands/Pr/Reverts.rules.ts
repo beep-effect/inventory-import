@@ -16,8 +16,19 @@ import { RevertedFile } from "./Reverts.schema.ts"
 /**
  * Each file whose head copy is the copy before one of the base's recent changes to it, with the newest such change.
  *
- * @example revertedFiles([FileHistory { file: "a.md", head: O.some("x"), base: O.some("y"), earlier: [{ commit: "c", before: "x" }] }])
- * // [RevertedFile { file: "a.md", commit: "c" }]
+ * **Example** (Identifying the base commit whose previous blob the branch restores)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+import * as O from "effect/Option"
+import { EarlierCopy, FileHistory } from "./Reverts.schema.ts"
+ * import { revertedFiles } from "./Reverts.rules.ts"
+ *
+ * const earlier = EarlierCopy.make({ commit: "c", subject: "Change wording", before: "x" })
+ * const history = FileHistory.make({ file: "a.md", head: O.some("x"), base: O.some("y"), earlier: [earlier] })
+ * A.map(revertedFiles([history]), (entry) => [entry.file, entry.commit, entry.subject]) // => [["a.md", "c", "Change wording"]]
+ * ```
+ *
  * @category getters
  */
 export const revertedFiles = (histories: ReadonlyArray<FileHistory>): ReadonlyArray<RevertedFile> =>

@@ -253,7 +253,18 @@ const readOf = (
 /**
  * Every module `source` reads at its top by a name, in the order written; none when the parser could not read it.
  *
- * @example readModuleImports({ file: "a.ts", source: 'import * as DraftState from "./Draft.state.ts"\n' }) // O.some([{ from: "./Draft.state.ts", line: 1, typeOnly: false, read: Whole("DraftState") }])
+ * **Example** (Reading a state module as a whole namespace)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as A from "effect/Array"
+ * import { readModuleImports, ModuleRead } from "./stateFilesCode.ts"
+ *
+ * const source = 'import * as DraftState from "./Draft.state.ts"'
+ * const entries = O.getOrThrow(readModuleImports({ file: "a.ts", source }))
+ * A.map(entries, (entry) => [entry.from, entry.line, entry.typeOnly, entry.read]) // => [["./Draft.state.ts", 1, false, ModuleRead.cases.Whole.make({ name: "DraftState" })]]
+ * ```
+ *
  * @category getters
  */
 export const readModuleImports = (input: {

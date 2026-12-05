@@ -161,7 +161,17 @@ const namedPartsOf = (file: string): NamedFile.Encoded => {
  * A path the component-names law reads, by its ending (`.screen.tsx` or `.component.tsx`, after a name of its own),
  * decoded into its kind and stem. Read one way: a file is not written back from its stem.
  *
- * @example S.decodeOption(NamedFilePath)("packages/catalog/web/src/ItemsPage.screen.tsx") // Some({ kind: "screen", stem: "ItemsPage" })
+ * **Example** (Reading a screen stem from its source path)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { NamedFilePath } from "./componentNamesCode.ts"
+ *
+ * const file = S.decodeSync(NamedFilePath)("packages/catalog/web/src/ItemsPage.screen.tsx")
+ * file.kind // => "screen"
+ * file.stem // => "ItemsPage"
+ * ```
+ *
  * @category models
  */
 export const NamedFilePath = S.String.check(
@@ -323,7 +333,21 @@ export interface WrappedAt {
  * Every constant a tree binds to `memo(…)` or `forwardRef(…)`, whatever it wraps, by line and name: the finder gives
  * one around a component declared elsewhere (`memo(Inner)`) as a drawn `Value`, and this tells it from an alias.
  *
- * @example wrappedIn({ program, source: "function A() { const Kept = memo(Inner); return <Kept /> }" }) // [{ line: 1, name: "Kept" }]
+ * **Example** (Locating a component wrapped inside another function)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { wrappedIn } from "./componentNamesCode.ts"
+ *
+ * const file = "sample.tsx"
+ * const source = "function A() { const Kept = memo(Inner); return <Kept /> }"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * wrappedIn({ program, source }) // => [{ line: 1, name: "Kept" }]
+ * ```
+ *
+ * @category getters
  */
 export const wrappedIn = ({
   program,
@@ -349,7 +373,25 @@ export const wrappedIn = ({
  * of the module is ruled a component, 2026-11-30, "a lazyScreen constant is a second component"), except one bound to
  * `memo(…)` or `forwardRef(…)` (`wrapped`): `memo(Inner)` made inside a draw is a new component on every draw.
  *
- * @example nestedIn({ top: [Items], all: [Items, Row], wrapped: [] }) // [Row]
+ * **Example** (Distinguishing a nested component from the component that draws it)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { uiComponentsOf } from "./uiComponentsCode.ts"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { nestedIn } from "./componentNamesCode.ts"
+ *
+ * const file = "sample.tsx"
+ * const source = "function Items() { function Row() { return <p /> } return <Row /> }"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * const top = uiComponentsOf({ program, source })
+ * const all = uiComponentsOf({ program, source, depth: "Any" })
+ * A.map(nestedIn({ top, all, wrapped: [] }), (item) => item.name) // => ["Row"]
+ * ```
+ *
+ * @category getters
  */
 export const nestedIn = ({
   top,
@@ -372,7 +414,25 @@ export const nestedIn = ({
  * What the components of one file break, given its kind and stem, by line: `nested` holds the function components a
  * screen declares inside its functions (`nestedIn`), each a second component; a component file's are not read.
  *
- * @example namesFaultsOf({ kind: "screen", stem: "Items", components: [Items, Row], nested: [] }) // [{ line: …, component: "Row", fault: "Second" }]
+ * **Example** (Finding a second exported component in a screen)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { uiComponentsOf } from "./uiComponentsCode.ts"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { namesFaultsOf } from "./componentNamesCode.ts"
+ *
+ * const file = "sample.tsx"
+ * const source = "export function Items() { return <p /> }\nexport function Row() { return <i /> }"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * const components = uiComponentsOf({ program, source })
+ * const faults = namesFaultsOf({ kind: "screen", stem: "Items", components, nested: [] })
+ * A.map(faults, (item) => item._tag === "Named" ? item.component : "") // => ["Row"]
+ * ```
+ *
+ * @category getters
  */
 export const namesFaultsOf = (input: {
   readonly kind: NamedFileKind

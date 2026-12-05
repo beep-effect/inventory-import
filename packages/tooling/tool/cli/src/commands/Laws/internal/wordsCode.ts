@@ -132,7 +132,14 @@ const callsEffectFn = (call: Node): boolean => {
  * Whether a value is a function by its syntax: an arrow, a function expression, `dual(…)`, or `Effect.fn(…)` and
  * `Effect.fnUntraced(…)`.
  *
- * @example isFunctionValue(arrow) // true
+ * **Example** (Recognizing an arrow and rejecting a number literal)
+ *
+ * ```ts
+ * import { isFunctionValue } from "./wordsCode.ts"
+ *
+ * isFunctionValue({ type: "ArrowFunctionExpression", start: 0, end: 7 }) // => true
+ * isFunctionValue({ type: "Literal", value: 1, start: 0, end: 1 }) // => false
+ * ```
  *
  * @category predicates
  */
@@ -293,7 +300,21 @@ const byLine: Order.Order<WordsAt> = Order.mapInput(Order.Number, (found: WordsA
  * Every place in a module's tree: each name it declares at the top that ends `Words` or `Sentence` and breaks the
  * rule, in the order of their lines.
  *
- * @example wordsOf({ file: "a.screen.tsx", program, source: "const aWords = { a: 'A' }" }) // [{ line: 1, name: "aWords", kind: "TableOutsideData" }]
+ * **Example** (Finding a word table declared in a screen)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { wordsOf } from "./wordsCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "const aWords = { a: 'A' }"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * wordsOf({ file: "a.screen.tsx", program, source }) // => [{ line: 1, name: "aWords", kind: "TableOutsideData" }]
+ * ```
+ *
+ * @category getters
  */
 export const wordsOf = (input: {
   readonly file: string

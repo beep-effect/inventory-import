@@ -505,7 +505,23 @@ const bindsOnly = (node: Node): boolean => node.type === "ImportDeclaration" || 
  * build (an atoms or a runtime file), and `family` whether it may call `Atom.family` (it is in the package that
  * declares `perKey`).
  *
- * @example atomBuildsOf({ program, source: "import * as Atom from \"effect/reactivity/Atom\"\nconst a = Atom.make(1)", builds: false, family: false }) // [line 2, Atom.make, outside]
+ * **Example** (Locating an atom constructed outside a build file)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { atomBuildsOf } from "./atomBuildsCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "import * as Atom from \"effect/reactivity/Atom\"\nconst a = Atom.make(1)"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * const places = atomBuildsOf({ program, source, builds: false, family: false })
+ * A.map(places, (p) => [p.line, p.built, p.fault]) // => [[2, "Atom.make", "Outside"]]
+ * ```
+ *
+ * @category getters
  */
 export const atomBuildsOf = (input: {
   readonly program: Node
@@ -581,7 +597,19 @@ export const atomBuildsOf = (input: {
  * Whether a module's own statements export a value named `perKey` (`export const perKey`, `export function perKey`,
  * or `export { perKey }` of its own declaration): what makes its package the one where `Atom.family` may be called.
  *
- * @example declaresPerKey(program of "export const perKey = (make) => make") // true
+ * **Example** (Recognizing the exported per-key builder declaration)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { declaresPerKey } from "./atomBuildsCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "export const perKey = (make) => make"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * declaresPerKey(program) // => true
+ * ```
  *
  * @category predicates
  */
@@ -645,7 +673,18 @@ export const sourceDeclaresPerKey = (input: { readonly file: string; readonly so
  * Every build of a file that breaks the rule, or where and why it was not read. `home` is the folder (from the root,
  * with its closing slash) of the package that declares `perKey`.
  *
- * @example readAtomBuilds({ file: "a.screen.tsx", source: "import * as Atom from \"effect/reactivity/Atom\"\nconst a = Atom.make(1)", home: "packages/foundation/browser/browser/" }).found // [line 2, Atom.make, outside]
+ * **Example** (Reporting a screen that constructs its own atom)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readAtomBuilds } from "./atomBuildsCode.ts"
+ *
+ * const report = readAtomBuilds({ file: "sample.screen.tsx", source: "import * as Atom from \"effect/reactivity/Atom\"\nconst a = Atom.make(1)", home: "packages/foundation/browser/browser/" })
+ * const places = report._tag === "Read" ? report.found : []
+ * A.map(places, (p) => [p.line, p.built, p.fault]) // => [[2, "Atom.make", "Outside"]]
+ * ```
+ *
+ * @category getters
  */
 export const readAtomBuilds = (input: {
   readonly file: string

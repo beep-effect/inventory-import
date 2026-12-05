@@ -204,7 +204,17 @@ const exportedAs: {
 /**
  * The name a consumer imports a package's file by, when the package exports it (IM-4).
  *
- * @example exportName({ owner, file: "packages/review/src/Kept/Kept.atoms.ts" }) // O.some("@inventory/review/Kept/Kept.atoms")
+ * **Example** (Resolving the published name of a review atom)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { exportName } from "./importPathsCode.ts"
+ *
+ * const owner = { name: "@inventory/review", dir: "packages/review", exports: { "./*.atoms": "./src/*.atoms.ts" } }
+ * exportName({ owner, file: "packages/review/src/Kept/Kept.atoms.ts" }) // => O.some("@inventory/review/Kept/Kept.atoms")
+ * ```
+ *
+ * @category getters
  */
 export const exportName = (input: { readonly owner: Owner; readonly file: string }): O.Option<string> =>
   exportedAs(input.owner, input.file)
@@ -391,7 +401,18 @@ const reactFaults = (program: Node): ReadonlyArray<Hit> =>
 /**
  * What is wrong with the paths and the React imports of one file (`file` from the root).
  *
- * @example judgePaths(layout)("packages/review/test/Kept.test.ts", source) // the test-relative and React faults
+ * **Example** (Detecting a named React import in a test file)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
+ * import { judgePaths } from "./importPathsCode.ts"
+ *
+ * const layout = { packages: [], files: HashSet.empty<string>(), web: "apps/sample/src/web", aliased: [] }
+ * const source = 'import { Fragment } from "react"'
+ * const hits = judgePaths(layout)("packages/review/test/Kept.test.ts", source)
+ * A.map(hits, (hit) => hit.fault._tag) // => ["ReactNamed"]
+ * ```
  */
 export const judgePaths =
   (layout: Layout) =>

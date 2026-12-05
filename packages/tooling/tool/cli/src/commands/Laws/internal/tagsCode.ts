@@ -963,7 +963,18 @@ export type { ByHand }
 /**
  * Every place `source` tells a `_tag` apart or builds one by hand, and the steps it took to say so.
  *
- * @example readTags({ file: "Step.tsx", source: 'if (state._tag === "Idle") stop()' }) // Read { found: [{ line: 1, how: "===" }], ... }
+ * **Example** (Finding a hand-written tag comparison)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readTags } from "./tagsCode.ts"
+ *
+ * const report = readTags({ file: "Step.tsx", source: 'if (state._tag === "Idle") stop()' })
+ * const found = report._tag === "Read" ? report.found : []
+ * A.map(found, (at) => [at.line, at.how]) // => [[1, "==="]]
+ * ```
+ *
+ * @category getters
  */
 export const readTags = (input: { readonly file: string; readonly source: string }): TagsRead => {
   const lineAt = linesOf(input.source)

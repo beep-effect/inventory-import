@@ -199,8 +199,17 @@ export const accountOf: {
  * one (for the previews' account by its token, its workers.dev subdomain) and the id its profile deploys into. Every
  * question that makes something says this, so a yes is always about an account he can tell from his others.
  *
- * @example
- * accountSaid(found, "Preview") // "the previews' account (elpresidank.workers.dev, 29979135c6a99c5286187fac6a73f005)"
+ * **Example** (Identifying the preview account by its worker subdomain)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+import { PreviewAccount, initialFound } from "./InfraSetup.schema.ts"
+ * import { accountSaid } from "./InfraSetupSteps.rules.ts"
+ *
+ * const preview = PreviewAccount.cases.ByToken.make({ subdomain: O.some("sample.workers.dev") })
+ * const found = initialFound({ preview })
+ * accountSaid(found, "Preview") // => "the previews' account (sample.workers.dev)"
+ * ```
  */
 export const accountSaid: {
   (role: Role): (found: Found) => string

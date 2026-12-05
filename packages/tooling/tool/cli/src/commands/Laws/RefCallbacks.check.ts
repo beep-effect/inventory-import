@@ -228,7 +228,17 @@ const isHookTarget = S.is(HookTarget)
  * `src/hooks` folder, where the vendored kit keeps its hooks (`@inventory/ui/hooks/use-data-table`). Nothing else is
  * taken for a hook because of where it lives or what it is named.
  *
- * @example hookModulesOf([{ manifest: Manifest.make({ name: O.some("@inventory/ui"), exports: { "./hooks/use-mobile": "./src/hooks/use-mobile.ts" } }) }]) // ["@inventory/ui/hooks/use-mobile"]
+ * **Example** (Mapping a published UI hook to its import name)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+import { Manifest } from "../../Repo.schema.ts"
+ * import { hookModulesOf } from "./RefCallbacks.check.ts"
+ *
+ * const manifest = Manifest.make({ name: O.some("@inventory/ui"), exports: { "./hooks/use-mobile": "./src/hooks/use-mobile.ts" } })
+ * hookModulesOf([{ manifest }]) // => ["@inventory/ui/hooks/use-mobile"]
+ * ```
+ *
  * @category getters
  */
 export const hookModulesOf = (workspaces: ReadonlyArray<Pick<Workspace, "manifest">>): ReadonlyArray<string> =>

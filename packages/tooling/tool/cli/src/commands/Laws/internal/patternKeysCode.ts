@@ -525,7 +525,16 @@ export const openedBy = (layer: Layer): ReadonlyArray<string> =>
 /**
  * The package's own row of kinds (`libraryOpens`), if it has one.
  *
- * @example ownRow("packages/foundation/ui-system/form/") // O.some(the form package's row)
+ * **Example** (Resolving the form package’s own export kinds)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { ownRow } from "./patternKeysCode.ts"
+ *
+ * ownRow("packages/foundation/ui-system/form/") // => O.some(["rules", "value", "runtime", "atoms", "browser"])
+ * ```
+ *
+ * @category getters
  */
 export const ownRow = (dir: string): O.Option<ReadonlyArray<string>> =>
   O.map(

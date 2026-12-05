@@ -607,7 +607,23 @@ export interface UiComponentWithProps {
  * Every component a module's tree declares, as `uiComponentsOf` gives them, each with its first parameter's type node,
  * for a law that reads the members of that type (event-props).
  *
- * @example uiComponentsWithPropsOf({ program, source: "function Panel(props: { a: string }) { return <div /> }" }) // [{ component: Panel, propsNode: O.some(TSTypeLiteral) }]
+ * **Example** (Keeping the type node for inline props)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { uiComponentsWithPropsOf } from "./uiComponentsCode.ts"
+ *
+ * const file = "sample.tsx"
+ * const source = "function Panel(props: { a: string }) { return <div /> }"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * const items = uiComponentsWithPropsOf({ program, source })
+ * A.map(items, (item) => [item.component.name, O.map(item.propsNode, (node) => node.type)]) // => [["Panel", O.some("TSTypeLiteral")]]
+ * ```
+ *
+ * @category getters
  */
 export const uiComponentsWithPropsOf = ({
   program,
@@ -654,7 +670,22 @@ export const uiComponentsWithPropsOf = ({
  * Every component a module's tree declares, in the order they are declared: at the top of the module (`depth: "Top"`,
  * the default), or at any depth (`"Any"`), a component declared inside a function then included, with no export.
  *
- * @example uiComponentsOf({ program, source: "export function Panel(props: PanelProps) { return <div /> }" }) // [Panel, named, line 1, PanelProps]
+ * **Example** (Reading the name and line of an exported component)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { uiComponentsOf } from "./uiComponentsCode.ts"
+ *
+ * const file = "sample.tsx"
+ * const source = "export function Panel(props: PanelProps) { return <div /> }"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * A.map(uiComponentsOf({ program, source }), (item) => [item.name, item.line]) // => [["Panel", 1]]
+ * ```
+ *
+ * @category getters
  */
 export const uiComponentsOf = (input: {
   readonly program: Node
@@ -666,7 +697,19 @@ export const uiComponentsOf = (input: {
  * Every component a `.tsx` file declares, or where and why it was not read: one the scan before parsing refuses or
  * the parser cannot read is never passed as a file with no component.
  *
- * @example uiComponentsIn({ file: "Panel.component.tsx", source }) // Result.succeed([Panel, PanelSkeleton])
+ * **Example** (Listing the main component and its loading skeleton)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as A from "effect/Array"
+ * import { uiComponentsIn } from "./uiComponentsCode.ts"
+ *
+ * const source = "export function Panel() { return <p /> }\nexport function PanelSkeleton() { return <i /> }"
+ * const items = Result.getOrThrow(uiComponentsIn({ file: "Panel.component.tsx", source }))
+ * A.map(items, (item) => item.name) // => ["Panel", "PanelSkeleton"]
+ * ```
+ *
+ * @category getters
  */
 export const uiComponentsIn = ({
   file,

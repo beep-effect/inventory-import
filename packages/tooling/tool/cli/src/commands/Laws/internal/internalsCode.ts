@@ -338,7 +338,17 @@ const namesOf = (
 /**
  * Every import and re-export of a file with a written-out module name, in the order written, each with its line.
  *
- * @example readLinks({ file: "a.ts", source: 'export * from "./internal/b.ts"' }) // one link: reexport, all, line 1
+ * **Example** (Finding a wildcard re-export of an internal module)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readLinks } from "./internalsCode.ts"
+ *
+ * const links = readLinks({ file: "main.ts", source: 'export * from "./internal/b.ts"' })
+ * A.map(links, (link) => [link.specifier, link.line, link.reexport]) // => [["./internal/b.ts", 1, true]]
+ * ```
+ *
+ * @category getters
  */
 export const readLinks = (input: { readonly file: string; readonly source: string }): ReadonlyArray<Link> => {
   const { program } = parseSync(input.file, input.source)

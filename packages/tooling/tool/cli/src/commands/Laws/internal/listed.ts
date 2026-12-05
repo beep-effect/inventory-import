@@ -378,7 +378,18 @@ const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSom
 /**
  * The lines of one file that break the rule `offsets` reads, or where and why it was not read.
  *
- * @example foundIn(readListed({ file: "a.ts", source: "export const a = 1" }, () => [])) // []
+ * **Example** (Converting an offending source offset to its line)
+ *
+ * ```ts
+ * import { foundIn } from "./budget.ts"
+ * import { readListed } from "./listed.ts"
+ *
+ * const source = "export const a = 1\nexport const b = 2"
+ * const report = readListed({ file: "a.ts", source }, () => [source.indexOf("b =")])
+ * foundIn(report) // => [2]
+ * ```
+ *
+ * @category getters
  */
 export const readListed: {
   (
