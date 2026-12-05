@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -30,6 +31,39 @@ it("builds scanner cases with only the evidence each case carries", () => {
   for (const field of ["uses", "declarations", "handKeys", "imports"]) {
     expect(stopped).not.toHaveProperty(field)
   }
+})
+
+it("keeps helper findings in source order with their declaration and skips type queries and counted callees", () => {
+  const read = readOntologyTerms({
+    file: "marks.ts",
+    source: A.join(
+      [
+        'import * as T from "./marks"',
+        'export { aboutProperty as property } from "./other"',
+        'import Q = require("./legacy")',
+        "type Shape = typeof T.aboutScheme",
+        "const pair = [",
+        '  T.aboutClass("inv:First"),',
+        '  T["aboutProperty"]("inv:second")',
+        "]",
+        "const held = T.aboutPath"
+      ],
+      "\n"
+    )
+  })
+  expect(read).toMatchObject({
+    imports: [
+      { line: 1, specifier: "./marks", typeOnly: false },
+      { line: 2, specifier: "./other", typeOnly: false },
+      { line: 3, specifier: "./legacy", typeOnly: false }
+    ],
+    uses: [
+      { line: 2, from: "./other", helper: "aboutProperty", literal: false, owner: O.none() },
+      { line: 6, from: "./marks", helper: "aboutClass", literal: true, owner: O.some("pair") },
+      { line: 7, from: "./marks", helper: "aboutProperty", literal: true, owner: O.some("pair") },
+      { line: 9, from: "./marks", helper: "aboutPath", literal: false, owner: O.some("held") }
+    ]
+  })
 })
 
 // git answers "every file git would commit", so the folder is made a repository first.

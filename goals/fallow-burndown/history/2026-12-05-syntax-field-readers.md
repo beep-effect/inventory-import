@@ -22,3 +22,20 @@ arguments and keeps the existing one-argument checks for paths and strings.
 The paired hosted run exercises the ontology and idiom law suites on both revisions,
 scans the workspace for duplicate groups, and measures both changed source files with
 their revision's Istanbul map.
+
+## Traversal of marks and imports
+
+The full CLI report on `976d51b54` measured the ontology reader's inner `read` function at 13 cyclomatic,
+24 cognitive and 13.0 CRAP with 100% Istanbul coverage. Its body was byte-identical at `1684ae64d`.
+The workspace limits are 7 cyclomatic and 10 cognitive.
+[Measured CLI artifact](https://github.com/beep-effect/inventory-import/actions/runs/47521210336/artifacts/15934885616)
+
+The traversal keeps an explicit stack. For each node, the reader handles imports and re-exports, emits
+findings about helper uses, names and annotations, and returns the children that still need inspection.
+A counted helper call excludes its callee from those children. The regression case checks the ordered
+import and helper records, including source lines, literal status and the owning declaration. It combines
+a renamed re-export, a TypeScript import assignment, a type query, two sibling calls and a namespace
+member passed as a value. [Reader fixtures](../../../packages/tooling/tool/cli/test/OntologyTerms.test.ts)
+
+The earlier paired run measures the field-reader change. The updated PR's hosted CLI suite exercises the new
+ordering case. The next merged-source complexity scan will measure the traversal and its two node readers.

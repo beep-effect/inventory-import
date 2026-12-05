@@ -591,12 +591,8 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
     readonly owner: O.Option<string>
   }): Generator<ReadFinding> {
     for (const specifier of nodes(node["specifiers"])) {
-      const local = O.flatMap(nodeAt(specifier, "local"), (id) =>
-        id.type === syntaxNodeTypes.Identifier ? textAt(id, "name") : stringOf(id)
-      )
-      const exported = O.flatMap(nodeAt(specifier, "exported"), (id) =>
-        id.type === syntaxNodeTypes.Identifier ? textAt(id, "name") : stringOf(id)
-      )
+      const local = O.flatMap(nodeAt(specifier, "local"), nameOrString)
+      const exported = O.flatMap(nodeAt(specifier, "exported"), nameOrString)
       if (O.isSome(local) && A.contains(tracked, local.value) && !O.contains(exported, local.value)) {
         yield Finding.Use({
           value: {
@@ -638,15 +634,13 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
   }
 
   function* requiredImport(node: Node): Generator<ReadFinding> {
-    if (node.type === "TSImportEqualsDeclaration") {
-      const required = O.flatMap(nodeAt(node, "moduleReference"), (reference) =>
-        reference.type === "TSExternalModuleReference" ? O.flatMap(nodeAt(reference, "expression"), stringOf) : O.none()
-      )
-      if (O.isSome(required)) {
-        yield Finding.Import({
-          value: { line: lineOf(node.start), specifier: required.value, typeOnly: node["importKind"] === "type" }
-        })
-      }
+    const required = O.flatMap(nodeAt(node, "moduleReference"), (reference) =>
+      reference.type === "TSExternalModuleReference" ? O.flatMap(nodeAt(reference, "expression"), stringOf) : O.none()
+    )
+    if (O.isSome(required)) {
+      yield Finding.Import({
+        value: { line: lineOf(node.start), specifier: required.value, typeOnly: node["importKind"] === "type" }
+      })
     }
   }
 
@@ -753,37 +747,51 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
     )
   }
 
+  type Visit = { readonly node: Node; readonly owner: O.Option<string> }
+
+  /** Count each helper once and record names and annotations before visiting the remaining children. */
+  function* markFindings(visit: Visit): Generator<ReadFinding, ReadonlyArray<Node>> {
+    const { node } = visit
+    const helper = helperUse(visit)
+    if (O.isSome(helper)) {
+      yield helper.value
+      if (node.type === "MemberExpression") return []
+    }
+    if (node.type === syntaxNodeTypes.Identifier) {
+      const name = textAt(node, "name")
+      if (O.isSome(name)) yield Finding.Name({ value: name.value })
+    }
+    yield* namedAnnotations(node)
+    yield* objectAnnotations(node)
+    return visitedChildren({ node, countsCallee: O.isSome(helper) })
+  }
+
+  /** Imports and re-exports supply their own findings. Other nodes can carry marks or declarations. */
+  function* nodeFindings(visit: Visit): Generator<ReadFinding, ReadonlyArray<Node>> {
+    const { node, owner } = visit
+    // A type's `typeof aboutClass` names the helper and hands nothing on.
+    if (node.type === "TSTypeQuery") return []
+    yield* importsAt(node)
+    if (node.type === "ImportDeclaration") return []
+    const exportedFrom = node.type === "ExportNamedDeclaration" ? O.flatMap(nodeAt(node, "source"), stringOf) : O.none()
+    if (O.isSome(exportedFrom) && node["exportKind"] !== "type") {
+      yield* renamedExports({ node, from: exportedFrom.value, owner })
+      return []
+    }
+    if (node.type === "TSImportEqualsDeclaration") {
+      yield* requiredImport(node)
+      return []
+    }
+    yield* destructuredHelpers(visit)
+    return yield* markFindings(visit)
+  }
+
   /** Findings under one root, in the order the AST is read. */
   function* read({ root, owner }: { readonly root: Node; readonly owner: O.Option<string> }): Generator<ReadFinding> {
     const left: Array<Node> = [root]
     for (let node = left.pop(); node !== undefined; node = left.pop()) {
-      // A type's `typeof aboutClass` names the helper and hands nothing on.
-      if (node.type === "TSTypeQuery") continue
-      yield* importsAt(node)
-      if (node.type === "ImportDeclaration") continue
-      const exportedFrom =
-        node.type === "ExportNamedDeclaration" ? O.flatMap(nodeAt(node, "source"), stringOf) : O.none()
-      if (O.isSome(exportedFrom) && node["exportKind"] !== "type") {
-        yield* renamedExports({ node, from: exportedFrom.value, owner })
-        continue
-      }
-      yield* destructuredHelpers({ node, owner })
-      if (node.type === "TSImportEqualsDeclaration") {
-        yield* requiredImport(node)
-        continue
-      }
-      const helper = helperUse({ node, owner })
-      if (O.isSome(helper)) {
-        yield helper.value
-        if (node.type === "MemberExpression") continue
-      }
-      if (node.type === syntaxNodeTypes.Identifier) {
-        const name = textAt(node, "name")
-        if (O.isSome(name)) yield Finding.Name({ value: name.value })
-      }
-      yield* namedAnnotations(node)
-      yield* objectAnnotations(node)
-      for (const child of visitedChildren({ node, countsCallee: O.isSome(helper) })) left.push(child)
+      const children = yield* nodeFindings({ node, owner })
+      for (const child of children) left.push(child)
     }
   }
 
