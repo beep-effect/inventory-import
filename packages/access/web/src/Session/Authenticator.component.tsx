@@ -14,6 +14,7 @@ import { useState } from "react"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { Button } from "@inventory/ui/components/button"
+import { Checkbox } from "@inventory/ui/components/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
@@ -186,14 +187,14 @@ export function AuthenticatorSignIn() {
     <main className="mx-auto grid w-full max-w-sm gap-4 p-6">
       <h1 className="text-xl font-semibold">Confirm your sign-in</h1>
       {recovery ? null : (
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="authenticator-trust-browser"
             checked={trustBrowser}
-            onChange={(event) => setTrustBrowser(event.currentTarget.checked)}
+            onCheckedChange={(checked) => setTrustBrowser(checked === true)}
           />
-          Trust this browser
-        </label>
+          <FieldLabel htmlFor="authenticator-trust-browser">Trust this browser</FieldLabel>
+        </div>
       )}
       <ConfirmSecret
         label={recovery ? "Recovery code" : "Code from your authenticator"}

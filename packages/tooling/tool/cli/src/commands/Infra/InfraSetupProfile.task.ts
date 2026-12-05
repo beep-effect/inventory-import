@@ -29,7 +29,7 @@ import {
   stateStoreFailed,
   stop
 } from "./InfraSetup.rules.ts"
-import type { Account, SetupOptions, SetupStopped, Step } from "./InfraSetup.schema.ts"
+import type { SetupOptions, SetupStopped, Step } from "./InfraSetup.schema.ts"
 import { Found, PreviewAccount, Provider, Role } from "./InfraSetup.schema.ts"
 import { accountOf, accountSaid, profileOf } from "./InfraSetupSteps.rules.ts"
 import { Workstation } from "./Workstation.service.ts"

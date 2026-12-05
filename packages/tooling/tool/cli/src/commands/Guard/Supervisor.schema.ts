@@ -87,7 +87,7 @@ export const WorkStatus = S.fromJsonString(S.Union([S.Int, S.Literals(R.keys(Os.
     decodeEffect: S.decodeEffect(schema),
     decodeOption: S.decodeOption(schema),
     encodeUnknownEffect: S.encodeUnknownEffect(schema),
-    exitStatus: (status: S.Schema.Type<typeof schema>): ChildProcessSpawner.ExitStatus =>
+    exitStatus: (status: number | keyof typeof Os.constants.signals): ChildProcessSpawner.ExitStatus =>
       P.isNumber(status) ? Exited({ code: ChildProcessSpawner.ExitCode(status) }) : Signaled({ signal: status })
   }))
 )

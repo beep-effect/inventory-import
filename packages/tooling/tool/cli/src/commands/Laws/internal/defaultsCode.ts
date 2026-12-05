@@ -156,13 +156,6 @@ export declare namespace DefaultsRead {
  */
 export type { DefaultsPlace }
 
-/**
- * What a source file holds for the defaults law
- *
- * @category models
- */
-export type { DefaultsRead }
-
 const text: {
   (key: string): (node: Node) => O.Option<string>
   (node: Node, key: string): O.Option<string>

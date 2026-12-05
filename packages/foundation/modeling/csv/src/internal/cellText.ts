@@ -27,3 +27,14 @@ export const CsvText = S.Trim.pipe(
     }
   })
 )
+
+export type CsvText = typeof CsvText.Type
+
+export declare namespace CsvText {
+  /**
+   * Cell text before the reader applies trimming.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
