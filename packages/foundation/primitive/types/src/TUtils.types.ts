@@ -1,4 +1,4 @@
-// Vendored from beep-effect aad74bf165be:packages/foundation/primitive/types/src/TUtils.types.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aeeca4c81468:packages/foundation/primitive/types/src/TUtils.types.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * General-purpose type utilities for `@beep/types`.
  *

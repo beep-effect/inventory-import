@@ -1,4 +1,4 @@
-// Vendored from beep-effect aad74bf165be:packages/foundation/modeling/utils/src/Schema.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aeeca4c81468:packages/foundation/modeling/utils/src/Schema.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Shared utilities for Effect Schema adapters.
  *

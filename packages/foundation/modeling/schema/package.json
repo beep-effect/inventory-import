@@ -12,9 +12,15 @@
   },
   "exports": {
     "./package.json": "./package.json",
+    "./CanonicalHashSet": "./src/CanonicalHashSet.ts",
+    "./Conformance": "./src/Conformance/index.ts",
+    "./ContentHash": "./src/ContentHash.ts",
     "./Email": "./src/Email.ts",
+    "./IeeeNumber": "./src/IeeeNumber.ts",
     "./LiteralKit": "./src/LiteralKit/index.ts",
     "./LocalDate": "./src/LocalDate/index.ts",
+    "./PatternOntology": "./src/PatternOntology/index.ts",
+    "./PosixPath": "./src/PosixPath.ts",
     "./SchemaUtils": "./src/SchemaUtils/index.ts",
     "./SchemaUtils/collectAnnotationsAt": "./src/SchemaUtils/collectAnnotationsAt.ts",
     "./SchemaUtils/defectDiagnostics": "./src/SchemaUtils/defectDiagnostics.ts",
@@ -25,6 +31,9 @@
     "./SchemaUtils/withKeyDefaults": "./src/SchemaUtils/withKeyDefaults.ts",
     "./SchemaUtils/withLiteralKitStatics": "./src/SchemaUtils/withLiteralKitStatics.ts",
     "./SchemaUtils/withStatics": "./src/SchemaUtils/withStatics.ts",
+    "./Sha256": "./src/Sha256.ts",
+    "./URL": "./src/URL.ts",
+    "./WellFormedText": "./src/WellFormedText.ts",
     "./Wire": "./src/Wire.schema.ts"
   },
   "scripts": {

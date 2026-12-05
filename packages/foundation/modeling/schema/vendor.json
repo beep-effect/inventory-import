@@ -2,15 +2,21 @@
   "$comment": "Written by bun run beep vendor sync; checked by bun run beep vendor check. sha256 is of each file without its first (provenance) line; it equals sourceSha256 unless the file lists rewrites (tests) or patches (deliberate source patches, each with its reason, against source.commit). local files are written here, not copied.",
   "source": {
     "repository": "beep-effect",
-    "commit": "aad74bf165beb46cf6039d5a4b9797cd85338849",
+    "commit": "aeeca4c8146837c5145ba403505a5d5f7b066cbd",
     "path": "packages/foundation/modeling/schema",
     "license": "MIT"
   },
   "exports": {
     "./package.json": "./package.json",
+    "./CanonicalHashSet": "./src/CanonicalHashSet.ts",
+    "./Conformance": "./src/Conformance/index.ts",
+    "./ContentHash": "./src/ContentHash.ts",
     "./Email": "./src/Email.ts",
+    "./IeeeNumber": "./src/IeeeNumber.ts",
     "./LiteralKit": "./src/LiteralKit/index.ts",
     "./LocalDate": "./src/LocalDate/index.ts",
+    "./PatternOntology": "./src/PatternOntology/index.ts",
+    "./PosixPath": "./src/PosixPath.ts",
     "./SchemaUtils": "./src/SchemaUtils/index.ts",
     "./SchemaUtils/collectAnnotationsAt": "./src/SchemaUtils/collectAnnotationsAt.ts",
     "./SchemaUtils/defectDiagnostics": "./src/SchemaUtils/defectDiagnostics.ts",
@@ -21,14 +27,445 @@
     "./SchemaUtils/withKeyDefaults": "./src/SchemaUtils/withKeyDefaults.ts",
     "./SchemaUtils/withLiteralKitStatics": "./src/SchemaUtils/withLiteralKitStatics.ts",
     "./SchemaUtils/withStatics": "./src/SchemaUtils/withStatics.ts",
+    "./Sha256": "./src/Sha256.ts",
+    "./URL": "./src/URL.ts",
+    "./WellFormedText": "./src/WellFormedText.ts",
     "./Wire": "./src/Wire.schema.ts"
   },
   "files": [
+    {
+      "path": "src/CanonicalHashSet.ts",
+      "sourceSha256": "67627871e64ca2232c2f493a3afaabfd05573d5e0beb331c77788fe38d2fc09a",
+      "sha256": "d0279e8ceeb778795c483d4a5afb0448c88d72819ca24fcbbaf35e85fd9c8f86",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"CanonicalHashSet\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"CanonicalHashSet\", {\n ->     $I.annotate(\"CanonicalHashSet\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "A.sort(A.fromIterable(members), Order.String) -> members.pipe(A.fromIterable, A.sort(Order.String))",
+          "reason": "This repository's Effect diagnostics hold the vendored kit to every rule, and missedPipeableOpportunity refuses the nested call. The pipe is the same two steps. Unnecessary once beep-effect's CanonicalHashSet.ts writes the pipe itself."
+        }
+      ]
+    },
+    {
+      "path": "src/Conformance/Conformance.annotations.ts",
+      "sourceSha256": "082fc19f450ceec5f7215106c3acc4f6e66ce57d00acfd2178835c686f0d1546",
+      "sha256": "280d50180b1228ae3f19b35a8da08d32cd1b8db8cacb3ce13bfba9a911cf4638",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Conformance/annotations\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"AnnotationFields\", {\n ->   $I.annotate(\"AnnotationFields\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annote(\"AnnotationConsistency\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "      \"Expected unique source, profile, and invariant identifiers with every reference resolved globally and within each selecting profile\",\n  })\n ->       \"Expected unique source, profile, and invariant identifiers with every reference resolved globally and within each selecting profile\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"Annotation\", {\n ->   $I.annotate(\"Annotation\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Conformance/Conformance.collector.ts",
+      "sourceSha256": "fa299e460a5b52b4d2dc3471ce0ec56b030e3e1552dc1991953cc506d856a4de",
+      "sha256": "fa299e460a5b52b4d2dc3471ce0ec56b030e3e1552dc1991953cc506d856a4de",
+      "rewrites": []
+    },
+    {
+      "path": "src/Conformance/Conformance.invariant.schema.ts",
+      "sourceSha256": "110a11e604a648e0279419d3c45ef2367356eb7336aa834205e064965cfd2275",
+      "sha256": "3c80964cf299069fed6229cf9a7dcdad1f10cfbe65a545c93840ddc1d670a1c7",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Conformance/invariant\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"RequirementStrength\", {\n ->   $I.annotate(\"RequirementStrength\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"InvariantScope\", {\n ->   $I.annotate(\"InvariantScope\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"InvariantDecidability\", {\n ->   $I.annotate(\"InvariantDecidability\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"TypeLevelEnforcement\", {\n ->     $I.annotate(\"TypeLevelEnforcement\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annote(\"RuntimeValidatorIdentifierPattern\", {\n ->     {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "      message: \"Expected one executable validator identifier such as inspectConformance or Heading.validateOutline\",\n    })\n ->       message: \"Expected one executable validator identifier such as inspectConformance or Heading.validateOutline\",\n    }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"RuntimeValidatorIdentifier\", {\n ->   $I.annotate(\"RuntimeValidatorIdentifier\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"RuntimeEnforcement\", {\n ->     $I.annotate(\"RuntimeEnforcement\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"StaticAnalysisEnforcement\", {\n ->     $I.annotate(\"StaticAnalysisEnforcement\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"TestEnforcement\", {\n ->     $I.annotate(\"TestEnforcement\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"DocumentedEnforcement\", {\n ->     $I.annotate(\"DocumentedEnforcement\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"NotEnforced\", {\n ->     $I.annotate(\"NotEnforced\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"InvariantEnforcement\", {\n ->   $I.annotate(\"InvariantEnforcement\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"InvariantDescriptorFields\", {\n ->   $I.annotate(\"InvariantDescriptorFields\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annote(\"InvariantDescriptorConsistency\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    message: \"Expected unique testIds, references, and enforcement evidence coherent with decidability\",\n  })\n ->     message: \"Expected unique testIds, references, and enforcement evidence coherent with decidability\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"InvariantDescriptor\", {\n ->     $I.annotate(\"InvariantDescriptor\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Conformance/Conformance.policy.schema.ts",
+      "sourceSha256": "31063d8d3ec9e627f418236b00e5417bf0066e2ec1442fda807a87091b3a3eef",
+      "sha256": "c09a5893cab22682aa1e186361b8629fcea08e2188b75cd92d9c0757918d524a",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Conformance/policy\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"StrictPolicy\", {\n ->     $I.annotate(\"StrictPolicy\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"DiagnosticPolicy\", {\n ->     $I.annotate(\"DiagnosticPolicy\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"LosslessPolicy\", {\n ->     $I.annotate(\"LosslessPolicy\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ConformancePolicy\", {\n ->   $I.annotate(\"ConformancePolicy\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Conformance/Conformance.profile.schema.ts",
+      "sourceSha256": "b7d29f2519d9ee75bdb26d649724af59fcf820c2e3b90c3686f5437dae05ea5d",
+      "sha256": "033739ee29e709af7e2f1310661f8e568e921525ca3d6f4d00acd5b7d7237f31",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Conformance/profile\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ConformanceProfileFields\", {\n ->   $I.annotate(\"ConformanceProfileFields\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annote(\"ConformanceProfileConsistency\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    message: \"Expected unique sourceIds and invariantIds within the conformance profile\",\n  })\n ->     message: \"Expected unique sourceIds and invariantIds within the conformance profile\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"ConformanceProfile\", {\n ->     $I.annotate(\"ConformanceProfile\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Conformance/Conformance.report.schema.ts",
+      "sourceSha256": "e35fcb41a56dbd170a3cf2004ada62b133d423a4f34b3999c80e7f0c6bfe7bd1",
+      "sha256": "25dd55832800d6e47b9395160881544c34f2e8ed51109b510c0b36d8085b4857",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Conformance/report\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ConformancePathSegment\", {\n ->   $I.annotate(\"ConformancePathSegment\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"ViolationIssue\", {\n ->     $I.annotate(\"ViolationIssue\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"IndeterminateIssue\", {\n ->     $I.annotate(\"IndeterminateIssue\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ConformanceIssue\", {\n ->   $I.annotate(\"ConformanceIssue\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annote(\"ConformingReportConsistency\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    message: \"Expected unique profileIds and checkedInvariantIds\",\n  })\n ->     message: \"Expected unique profileIds and checkedInvariantIds\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"ConformingReport\", {\n ->     $I.annotate(\"ConformingReport\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annote(\"NonConformingReportConsistency\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    title: \"Non-conforming report identifier consistency\",\n    description: \"Profile and invariant identifiers are unique and every issue names a checked invariant.\",\n    message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  })\n ->     title: \"Non-conforming report identifier consistency\",\n    description: \"Profile and invariant identifiers are unique and every issue names a checked invariant.\",\n    message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"NonConformingReport\", {\n ->     $I.annotate(\"NonConformingReport\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annote(\"IndeterminateReportConsistency\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  })\n ->     message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"IndeterminateReport\", {\n ->     $I.annotate(\"IndeterminateReport\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ConformanceReport\", {\n ->   $I.annotate(\"ConformanceReport\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Conformance/Conformance.source.schema.ts",
+      "sourceSha256": "cb365571757db42e7ed9194dbcf67a23e0b281903103870b0b0605fa2ec9469c",
+      "sha256": "2d42dd298d8050a274f3800d7c536e29c55010a8ae298df325e3860f9dd02fcf",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Conformance/source\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annote(\"GitObjectIdPattern\", {\n ->     {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "      description: \"A full lowercase hexadecimal Git object identifier with SHA-1 or SHA-256 width.\",\n    })\n ->       description: \"A full lowercase hexadecimal Git object identifier with SHA-1 or SHA-256 width.\",\n    }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"GitObjectId\", {\n ->   $I.annotate(\"GitObjectId\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annote(\"ValidCalendarDate\", {\n ->   {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    message: \"Expected a valid ISO calendar date in YYYY-MM-DD form\",\n  })\n ->     message: \"Expected a valid ISO calendar date in YYYY-MM-DD form\",\n  }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"SpecificationDate\", {\n ->   $I.annotate(\"SpecificationDate\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"SpecificationSourceRole\", {\n ->   $I.annotate(\"SpecificationSourceRole\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"GitCommitRevision\", {\n ->     $I.annotate(\"GitCommitRevision\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"ReleaseRevision\", {\n ->     $I.annotate(\"ReleaseRevision\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"DatedSnapshotRevision\", {\n ->     $I.annotate(\"DatedSnapshotRevision\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"RegistryVersionRevision\", {\n ->     $I.annotate(\"RegistryVersionRevision\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"RetrievedSnapshotRevision\", {\n ->     $I.annotate(\"RetrievedSnapshotRevision\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"PackageRevision\", {\n ->     $I.annotate(\"PackageRevision\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"SpecificationRevision\", {\n ->   $I.annotate(\"SpecificationRevision\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"SpecificationSource\", {\n ->     $I.annotate(\"SpecificationSource\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"SpecificationReference\", {\n ->     $I.annotate(\"SpecificationReference\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/Conformance/index.ts",
+      "sourceSha256": "36aa1ce562b895f17acec5d6c9e7f7dba2e768be3285ead73ecb18a63a8baa57",
+      "sha256": "36aa1ce562b895f17acec5d6c9e7f7dba2e768be3285ead73ecb18a63a8baa57",
+      "rewrites": []
+    },
+    {
+      "path": "src/ContentHash.ts",
+      "sourceSha256": "ef680ceb19bb38f7ce3067888c1a2da01af281a7c7e53b44d374acfde2f2b8fc",
+      "sha256": "9e375f260a2091eeef795998906a88a09a65c7d75536169fdc012bf12c9bcf71",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"ContentHash\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ContentHash\", {\n ->   $I.annotate(\"ContentHash\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annote(\"DomainTagPattern\", {\n ->     {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    })\n ->     }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"DomainTag\", {\n ->   $I.annotate(\"DomainTag\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"ActivityId\", {\n ->   $I.annotate(\"ActivityId\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
     {
       "path": "src/Email.ts",
       "sourceSha256": "0c1f7fd218e5b2505200936d6b5cca63d76507ec35f671f149dbafebc4f4a71f",
       "sha256": "0c1f7fd218e5b2505200936d6b5cca63d76507ec35f671f149dbafebc4f4a71f",
       "rewrites": []
+    },
+    {
+      "path": "src/IeeeNumber.ts",
+      "sourceSha256": "af80c1d4975d5c5d83ed4d4b04183703b3abe519ec3c43374ebf28531348be6f",
+      "sha256": "9adb2bdf56da2bfda35d8cdeda3224dd94fe3ec46d0c4452b5e3dd5ae88f8006",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"IeeeNumber\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"NonFiniteSpelling\", {\n ->   $I.annotate(\"NonFiniteSpelling\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"IeeeNumber\", {\n ->   $I.annotate(\"IeeeNumber\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
     },
     {
       "path": "src/LiteralKit/LiteralKit.errors.ts",
@@ -211,6 +648,76 @@
       "rewrites": []
     },
     {
+      "path": "src/PatternOntology/PatternOntology.schema.ts",
+      "sourceSha256": "4e61f30a60742c77118a6588166c07a9f2b28dd3ed8a13bdb166eb35b31b9168",
+      "sha256": "2fca79fa7c08d79b91dd45b77045294221abe33585645eee95ecc81b46d73ca2",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n -> import { $I } from \"../internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"PatternOntology\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"PoPattern\", {\n ->   $I.annotate(\"PoPattern\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"PoContainment\", {\n ->   $I.annotate(\"PoContainment\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"PoPatternAxes\", {\n ->     $I.annotate(\"PoPatternAxes\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annoteSchema(\"PoTaggedConstructor\", {\n ->     $I.annotate(\"PoTaggedConstructor\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"PoConservation\", {\n ->   $I.annotate(\"PoConservation\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/PatternOntology/index.ts",
+      "sourceSha256": "25cc6bd20462e982bd1ed200ca63e840ab8cfb773ee9373276cc1327b196b1f1",
+      "sha256": "25cc6bd20462e982bd1ed200ca63e840ab8cfb773ee9373276cc1327b196b1f1",
+      "rewrites": []
+    },
+    {
+      "path": "src/PosixPath.ts",
+      "sourceSha256": "357c2afb08bb90f5e2e70518be0863f0a20b7c2b539a7fee2b84240d626f2569",
+      "sha256": "7de06db9459344264b158e83c0112c76e2efea8aaad8968f771d4d5020cab84b",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"PosixPath\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"PosixPath\", {\n ->   $I.annotate(\"PosixPath\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"NativePathToPosixPath\", {\n ->   $I.annotate(\"NativePathToPosixPath\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "import { Str } from \"@beep/utils\"; -> import * as Str from \"@beep/utils/Str\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's PosixPath.ts imports @beep/utils/Str itself."
+        }
+      ]
+    },
+    {
       "path": "src/SchemaUtils/collectAnnotationsAt.ts",
       "sourceSha256": "cb475cf90304ad112a25d5269c204269d7a666fac0c34529913adfcecbe86daa",
       "sha256": "cb475cf90304ad112a25d5269c204269d7a666fac0c34529913adfcecbe86daa",
@@ -349,6 +856,98 @@
         {
           "change": " *   $I.annoteSchema(\"MySchema\", {\n ->  *   $I.annotate(\"MySchema\", {\n",
           "reason": "Show a package-local composer in the companion-statics example."
+        }
+      ]
+    },
+    {
+      "path": "src/Sha256.ts",
+      "sourceSha256": "c90a20a3b2a4a1b69aff99b9c05bb0d18db3a7a98898268274c1b41eaf42da11",
+      "sha256": "316181cbaff916a44f6d49dd4552745cd3d8fafeb89b690953ad491e6bd1ef4a",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"Sha256\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"Sha256Hex\", {\n ->   $I.annotate(\"Sha256Hex\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"Sha256PrefixedDigest\", {\n ->   $I.annotate(\"Sha256PrefixedDigest\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"Sha256PrefixedDigestFromHex\", {\n ->   $I.annotate(\"Sha256PrefixedDigestFromHex\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"Sha256HexFromBytes\", {\n ->   $I.annotate(\"Sha256HexFromBytes\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"Sha256HexFromHexBytes\", {\n ->   $I.annotate(\"Sha256HexFromHexBytes\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        }
+      ]
+    },
+    {
+      "path": "src/URL.ts",
+      "sourceSha256": "a2b1eae5df76ecfa91ee50058969e9ea6aaa7eaf3b04185436f6c1458578e57c",
+      "sha256": "e9203819dee1d577311f6035cf61456b9f71f48821569349881290722e5592a3",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"URL\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"URLStr\", {\n ->   $I.annotate(\"URLStr\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"HttpsUrl\", {\n ->   $I.annotate(\"HttpsUrl\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "import { O } from \"@beep/utils\"; -> import * as O from \"@beep/utils/Option\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's URL.ts imports @beep/utils/Option itself."
+        }
+      ]
+    },
+    {
+      "path": "src/WellFormedText.ts",
+      "sourceSha256": "23400f7960a705f7ba6cb8e44f88b95468f20ce667adc4a8db8a10c8e1e9e38a",
+      "sha256": "2b3801afcfd90bedf6ca495cf55d0f508dcce6d3cad51c65f86761e8b0ef2079",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n -> import { $I } from \"./internal/identity.ts\";\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "const $I = $SchemaId.create(\"WellFormedText\");\n -> ",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    $I.annote(\"WellFormedTextPattern\", {\n ->     {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "    })\n ->     }\n",
+          "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  $I.annoteSchema(\"WellFormedText\", {\n ->   $I.annotate(\"WellFormedText\", {\n",
+          "reason": "Use the package composer for this module’s schema and service names."
         }
       ]
     },
