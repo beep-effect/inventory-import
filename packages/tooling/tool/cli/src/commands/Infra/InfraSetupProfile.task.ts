@@ -333,10 +333,60 @@ const profileAccountChecked: {
  * @category programs
  */
 export const profile: {
+  /**
+   * Data-last. Stopping when Alchemy cannot list profiles.
+   *
+   * **Example** (Stopping when Alchemy cannot list profiles)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { dual } from "effect/Function"
+   * import * as Layer from "effect/Layer"
+   * import { options } from "../../../test/support/infraOptions.ts"
+   * import { profile } from "./InfraSetupProfile.task.ts"
+   * import { initialFound, PreviewAccount, Step } from "./InfraSetup.schema.ts"
+   * import { Workstation, workstationAnswer } from "./Workstation.service.ts"
+   *
+   * const found = initialFound({ preview: PreviewAccount.cases.Unchosen.make({}) })
+   * const step = Step.cases.Profile.make({ role: "Preview", github: false, onePassword: false })
+   * const response = workstationAnswer({ code: 1, stdout: "", stderr: "offline" })
+   * const host = Layer.mock(Workstation)({
+   *   ask: dual(2, (_tool: string, _args: ReadonlyArray<string>) => Effect.succeed(response))
+   * })
+   * const failure = await Effect.runPromise(profile(options(), found)(step).pipe(Effect.flip, Effect.provide(host)))
+   * failure.message // => "`bunx alchemy profile list` failed: offline."
+   * ```
+   */
   (
     options: SetupOptions,
     found: Found
   ): (step: Step.Profile) => Effect.Effect<Found, SetupStopped | RepoError, Workstation>
+  /**
+   * Data-first. Rejecting a connected profile whose account is unknown.
+   *
+   * **Example** (Rejecting a connected profile whose account is unknown)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { dual } from "effect/Function"
+   * import * as Layer from "effect/Layer"
+   * import { options } from "../../../test/support/infraOptions.ts"
+   * import { profile } from "./InfraSetupProfile.task.ts"
+   * import { initialFound, PreviewAccount, Step } from "./InfraSetup.schema.ts"
+   * import { Workstation, workstationAnswer } from "./Workstation.service.ts"
+   *
+   * const found = initialFound({ preview: PreviewAccount.cases.Unchosen.make({}) })
+   * const step = Step.cases.Profile.make({ role: "Preview", github: false, onePassword: false })
+   * const host = Layer.mock(Workstation)({
+   *   say: () => Effect.void,
+   *   ask: dual(2, (_tool: string, args: ReadonlyArray<string>) => Effect.succeed(workstationAnswer({
+   *     code: 0, stderr: "", stdout: args[2] === "list" ? "Profiles (1)\n- inventory-preview: Cloudflare (oauth)" : ""
+   *   })))
+   * })
+   * const failure = await Effect.runPromise(profile(step, options(), found).pipe(Effect.flip, Effect.provide(host)))
+   * failure.message.startsWith('Could not read which Cloudflare account profile "inventory-preview" deploys into') // => true
+   * ```
+   */
   (step: Step.Profile, options: SetupOptions, found: Found): Effect.Effect<Found, SetupStopped | RepoError, Workstation>
 } = dual(
   3,
@@ -356,7 +406,51 @@ export const profile: {
  * @category programs
  */
 export const stateStore: {
+  /**
+   * Data-last. Declining the state bootstrap before running a command.
+   *
+   * **Example** (Declining the state bootstrap before running a command)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
+   * import { options } from "../../../test/support/infraOptions.ts"
+   * import { stateStore } from "./InfraSetupProfile.task.ts"
+   * import { initialFound, PreviewAccount } from "./InfraSetup.schema.ts"
+   * import { Workstation } from "./Workstation.service.ts"
+   *
+   * const found = initialFound({ preview: PreviewAccount.cases.Unchosen.make({}) })
+   * const host = Layer.mock(Workstation)({ say: () => Effect.void, confirm: () => Effect.succeed(false) })
+   * const failure = await Effect.runPromise(stateStore(options(), found)("Preview").pipe(Effect.flip, Effect.provide(host)))
+   * failure._tag // => "SetupStopped"
+   * ```
+   */
   (options: SetupOptions, found: Found): (role: Role) => Effect.Effect<Found, SetupStopped | RepoError, Workstation>
+  /**
+   * Data-first. Keeping the discovered accounts after a successful bootstrap.
+   *
+   * **Example** (Keeping the discovered accounts after a successful bootstrap)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { dual } from "effect/Function"
+   * import * as Layer from "effect/Layer"
+   * import * as P from "effect/Predicate"
+   * import { options } from "../../../test/support/infraOptions.ts"
+   * import { stateStore } from "./InfraSetupProfile.task.ts"
+   * import { initialFound, PreviewAccount } from "./InfraSetup.schema.ts"
+   * import { Workstation } from "./Workstation.service.ts"
+   *
+   * const found = initialFound({ preview: PreviewAccount.cases.Unchosen.make({}) })
+   * const host = Layer.mock(Workstation)({
+   *   say: () => Effect.void, confirm: () => Effect.succeed(true),
+   *   hand: dual((args) => P.isString(args[0]), (tool: string, args: ReadonlyArray<string>) =>
+   *     Effect.succeed(tool === "bunx" && args[1] === "state" && args[2] === "bootstrap" && args[4] === "inventory-preview" ? 0 : 1))
+   * })
+   * const result = await Effect.runPromise(stateStore("Preview", options(), found).pipe(Effect.provide(host)))
+   * Object.is(result, found) // => true
+   * ```
+   */
   (role: Role, options: SetupOptions, found: Found): Effect.Effect<Found, SetupStopped | RepoError, Workstation>
 } = dual(
   3,
