@@ -26,7 +26,13 @@ import type { Calculation } from "@beep/table-schema/Totals"
 import { leastFlexible, typeIconRoom, widthLeast, widthMost } from "./TableView.data.ts"
 import type { MoveSide } from "./values/MoveSide.value.ts"
 
-const widthOf = (layout: ColumnLayout): number => O.getOrElse(layout.width, () => leastFlexible)
+// A column's width added to `sum`: its own, else the least a flexible column gets.
+const plusWidth = (sum: number, layout: ColumnLayout): number =>
+  O.match(layout.width, { onNone: () => sum + leastFlexible, onSome: (width) => sum + width })
+
+// A column's width taken from `sum`: its own, else the least a flexible column gets.
+const lessWidth = (sum: number, layout: ColumnLayout): number =>
+  O.match(layout.width, { onNone: () => sum - leastFlexible, onSome: (width) => sum - width })
 
 /**
  * Which columns step aside when a table opens in `room` pixels, as today's Items table decides it (`fitting`): none
@@ -39,14 +45,14 @@ export const steppedAside: {
   (room: number, around: number): (layout: ReadonlyArray<ColumnLayout>) => ReadonlyArray<PropertyApiName>
   (layout: ReadonlyArray<ColumnLayout>, room: number, around: number): ReadonlyArray<PropertyApiName>
 } = dual(3, (layout: ReadonlyArray<ColumnLayout>, room: number, around: number): ReadonlyArray<PropertyApiName> => {
-  const all = around + A.reduce(layout, 0, (sum, column) => sum + widthOf(column))
+  const all = around + A.reduce(layout, 0, plusWidth)
   const queue = A.sort(
     A.filter(layout, (column) => O.isSome(column.stepsAside)),
     Order.mapInput(O.makeOrder(Num.Order), (column: ColumnLayout) => column.stepsAside)
   )
   // Each column in the queue shows while what is still needed fits; one that does not steps aside and frees its width.
   const [, aside] = A.mapAccum(queue, all, (needed, column) =>
-    needed > room ? [needed - widthOf(column), O.some(column.property)] : [needed, O.none<PropertyApiName>()]
+    needed > room ? [lessWidth(needed, column), O.some(column.property)] : [needed, O.none<PropertyApiName>()]
   )
   return A.getSomes(aside)
 })
@@ -470,8 +476,7 @@ export const runOf: {
   heldByDefinition(base, property)
     ? "Held"
     : A.findFirst(view.columns, (column) => column.property === property).pipe(
-        O.map((column): ColumnRun => column.pin),
-        O.getOrElse((): ColumnRun => "None")
+        O.match({ onNone: (): ColumnRun => "None", onSome: (column): ColumnRun => column.pin })
       )
 )
 
@@ -508,7 +513,10 @@ export const stepInList: {
 // The width a column is drawn at in the rules below: its own, else the least a flexible column gets, with the view's
 // icon room.
 const setWidth = (view: TableView, column: ColumnView): number =>
-  O.getOrElse(column.width, () => leastFlexible) + iconRoom(view)
+  O.match(column.width, {
+    onNone: () => leastFlexible + iconRoom(view),
+    onSome: (width) => width + iconRoom(view)
+  })
 
 const heldTotal = (view: TableView): number =>
   A.reduce(
@@ -741,7 +749,11 @@ export const resetWidth: {
 )
 
 // One column's place, width and pin, compared by value: what "Reset columns" puts back.
-const layoutOf = (column: ColumnView) => `${column.property}|${column.pin}|${O.getOrElse(column.width, () => 0)}`
+const layoutOf = (column: ColumnView): string =>
+  O.match(column.width, {
+    onNone: () => `${column.property}|${column.pin}|0`,
+    onSome: (width) => `${column.property}|${column.pin}|${width}`
+  })
 
 /**
  * Whether the view's columns are laid out apart from the definition's: a column moved, pinned or unpinned, or sized,
@@ -842,6 +854,14 @@ export const widthForEdge: {
   return missBy(narrower) < missBy(wider) ? narrower : wider
 })
 
+// A place in the view's order, an item the view does not name after every one it does.
+const placeLast = Order.make<O.Option<number>>((self, that) =>
+  O.match(self, {
+    onNone: () => (O.isNone(that) ? 0 : 1),
+    onSome: (place) => O.match(that, { onNone: () => -1, onSome: (other) => Num.Order(place, other) })
+  })
+)
+
 /**
  * Things named by a column, in the view's order of their columns: the View list's entries and the field pickers of the
  * Sort, Filter and Group menus, so each reads the columns as the table draws them. A thing whose column the view does
@@ -857,11 +877,8 @@ export const inViewOrder: {
     A.sort(
       A.map(items, (item, index) => [item, index] as const),
       Order.combine(
-        Order.mapInput(Num.Order, ([item]: readonly [A, number]) =>
-          O.getOrElse(
-            A.findFirstIndex(view.columns, (column) => column.property === nameOf(item)),
-            () => view.columns.length
-          )
+        Order.mapInput(placeLast, ([item]: readonly [A, number]) =>
+          A.findFirstIndex(view.columns, (column) => column.property === nameOf(item))
         ),
         Order.mapInput(Num.Order, ([, index]: readonly [A, number]) => index)
       )
