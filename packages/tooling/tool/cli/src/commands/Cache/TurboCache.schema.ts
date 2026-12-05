@@ -12,6 +12,8 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { $I } from "../../internal/identity.ts"
 import { CacheEnrollment } from "./CacheEnrollment.schema.ts"
 
@@ -163,6 +165,25 @@ export declare namespace MachineFile {
 }
 
 /**
+ * A runtime the tasks run on, whose version is pinned
+ *
+ * @category models
+ */
+export const Runtime = LiteralKit(["Node", "Bun"]).pipe(
+  $I.annotate("Runtime", { description: "A runtime the tasks run on, whose version is pinned" })
+)
+
+export type Runtime = typeof Runtime.Type
+export declare namespace Runtime {
+  /**
+   * The value as it is written, encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "Node" | "Bun"
+}
+
+/**
  * One runtime's pin and the version found on PATH
  *
  * **Details**
@@ -174,7 +195,7 @@ export declare namespace MachineFile {
  */
 export class RuntimePin extends S.Opaque<RuntimePin, { readonly brand: unique symbol }>()(
   S.Struct({
-    runtime: S.Literals(["Node", "Bun"]).pipe(S.annotateKey({ description: "The runtime" })),
+    runtime: Runtime.pipe(S.annotateKey({ description: "The runtime" })),
     pinned: S.Option(S.String).pipe(S.annotateKey({ description: "The version its pin file names" })),
     found: S.Option(S.String).pipe(S.annotateKey({ description: "The version on PATH" }))
   }).pipe($I.annotate("RuntimePin", { description: "One runtime's pin and the version found on PATH" }))
@@ -187,7 +208,7 @@ export declare namespace RuntimePin {
    * @category models
    */
   export interface Encoded {
-    readonly runtime: "Node" | "Bun"
+    readonly runtime: Runtime.Encoded
     readonly pinned: O.Option<string>
     readonly found: O.Option<string>
   }
@@ -778,7 +799,7 @@ export const planEnv: (plan: CachePlan) => Readonly<Record<string, string | Reda
   })
 
 /** The folder of a plan, none on CI. */
-const folderOf: (plan: CachePlan) => O.Option<LocalFolder> = CachePlan.match({
+const planFolderOf: (plan: CachePlan) => O.Option<LocalFolder> = CachePlan.match({
   Workflow: () => O.none(),
   ReadWrite: ({ folder }) => O.some(folder),
   ReadOnly: ({ folder }) => O.some(folder),
@@ -792,7 +813,7 @@ const folderOf: (plan: CachePlan) => O.Option<LocalFolder> = CachePlan.match({
  * @category converting
  */
 export const planArgs = (plan: CachePlan): ReadonlyArray<string> =>
-  O.match(folderOf(plan), {
+  O.match(planFolderOf(plan), {
     onNone: () => A.empty<string>(),
     onSome: LocalFolder.match({
       Named: () => A.empty<string>(),

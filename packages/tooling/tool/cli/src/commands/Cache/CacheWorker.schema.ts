@@ -1,14 +1,45 @@
 /**
- * What the cache Worker answers, as schemas: an answer's status and bytes, the code of a refusal's JSON body, and the
+ * What the cache Worker is asked and answers, as schemas: where and as whom it is asked, an answer's status and bytes, the code of a refusal's JSON body, and the
  * hash `cache probe` stores its bytes under.
  *
  * @packageDocumentation
  */
 
 import * as O from "effect/Option"
+import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
+
+/**
+ * Where and as whom the cache Worker is asked
+ *
+ * **Details**
+ *
+ * The token is redacted, so a call printed or formatted never shows it.
+ *
+ * @category models
+ */
+export class WorkerCall extends S.Opaque<WorkerCall, { readonly brand: unique symbol }>()(
+  S.Struct({
+    api: S.String.pipe(S.annotateKey({ description: "The cache Worker's address" })),
+    team: S.String.pipe(S.annotateKey({ description: "The team the artifacts are kept under" })),
+    token: S.Redacted(S.String).pipe(S.annotateKey({ description: "The cache token, sent as a bearer" }))
+  }).pipe($I.annotate("WorkerCall", { description: "Where and as whom the cache Worker is asked" }))
+) {}
+
+export declare namespace WorkerCall {
+  /**
+   * The value as it is written, encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly api: string
+    readonly team: string
+    readonly token: Redacted.Redacted<string>
+  }
+}
 
 /**
  * One answer of the cache Worker

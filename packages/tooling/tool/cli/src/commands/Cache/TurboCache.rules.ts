@@ -23,7 +23,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
-import { localFolderOf } from "./CacheEnrollment.schema.ts"
+import { given, localFolderOf } from "./CacheEnrollment.schema.ts"
 import type { CacheInputs } from "./TurboCache.schema.ts"
 import {
   CachePlan,
@@ -31,6 +31,7 @@ import {
   LocalWhy,
   MachineFile,
   RemoteSettings,
+  Runtime,
   RuntimePin,
   TokenReading,
   onPin
@@ -70,10 +71,6 @@ const accessUse = (access: string): RemoteUse =>
     : Str.includes("r")(access)
       ? RemoteUse.Enum.Read
       : RemoteUse.Enum.None
-
-/** A variable's value when it holds something but blanks. */
-const given = (value: O.Option<string>): O.Option<string> =>
-  value.pipe(O.filter((text) => Str.isNonEmpty(Str.trim(text))))
 
 /** The words before turbo's `--`: after it, every word is a task's. */
 const turboOwn = (args: ReadonlyArray<string>): ReadonlyArray<string> => A.takeWhile(args, (arg) => arg !== "--")
@@ -216,7 +213,7 @@ export const referenceOf: (choice: SettingsChoice) => O.Option<string> = Setting
  *
  * @category getters
  */
-export const folderOf = (input: {
+export const runFolderOf = (input: {
   readonly environment: CacheInputs["environment"]
   readonly args: ReadonlyArray<string>
 }): LocalFolder => {
@@ -260,7 +257,7 @@ export const folderOf = (input: {
 export const cachePlanOf = (inputs: CacheInputs): CachePlan => {
   const { environment, args } = inputs
   if (environment.ci) return CachePlan.cases.Workflow.make({})
-  const folder = folderOf({ environment, args })
+  const folder = runFolderOf({ environment, args })
   const caller = callerModeOf({ turboCache: environment.turboCache, args })
   const callerWords = O.map(caller, (mode) => mode.words)
   const local = (why: LocalWhy) => CachePlan.cases.Local.make({ why, caller: callerWords, folder })
@@ -337,12 +334,12 @@ export const runtimePinsOf = (input: {
   readonly bun: O.Option<string>
 }): ReadonlyArray<RuntimePin> => [
   RuntimePin.make({
-    runtime: "Node",
+    runtime: Runtime.Enum.Node,
     pinned: O.flatMap(input.toolVersions, nodePinOf),
     found: O.flatMap(input.node, versionOf)
   }),
   RuntimePin.make({
-    runtime: "Bun",
+    runtime: Runtime.Enum.Bun,
     pinned: O.flatMap(input.bunVersion, versionOf),
     found: O.flatMap(input.bun, versionOf)
   })

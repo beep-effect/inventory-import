@@ -18,9 +18,10 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Repo } from "../../Repo.service.ts"
+import { onCi } from "../../internal/ci.ts"
 import { $I } from "../../internal/identity.ts"
-import { CacheEnrollmentJson, machineFileOf } from "./CacheEnrollment.schema.ts"
-import { cachePlanOf, referenceOf, runtimePinsOf, settingsOf } from "./TurboCache.rules.ts"
+import { CacheEnrollmentJson, enrollmentTextFaultOf, machineFileOf } from "./CacheEnrollment.schema.ts"
+import { RemoteUse, cachePlanOf, callerModeOf, referenceOf, runtimePinsOf, settingsOf } from "./TurboCache.rules.ts"
 import { CacheEnvironment, CacheInputs, CachePlan, MachineFile, TokenReading } from "./TurboCache.schema.ts"
 
 /**
@@ -33,8 +34,18 @@ export interface TurboCacheShape {
   readonly read: (
     args: ReadonlyArray<string>
   ) => Effect.Effect<{ readonly inputs: CacheInputs; readonly plan: CachePlan }>
+  /**
+   * The same as `read`, with the token's reading already known: for `cache enroll`, which has just read it, so it is
+   * read once.
+   */
+  readonly readKnowing: (input: {
+    readonly args: ReadonlyArray<string>
+    readonly reading: TokenReading
+  }) => Effect.Effect<{ readonly inputs: CacheInputs; readonly plan: CachePlan }>
   /** Reads a 1Password reference with `op read --no-newline`; a failure is `Unread`, with why. */
   readonly readToken: (reference: string) => Effect.Effect<TokenReading>
+  /** Where this machine's file is or would be, from `XDG_CONFIG_HOME` and `HOME` alone, on CI as anywhere. */
+  readonly machineFile: Effect.Effect<O.Option<string>>
 }
 
 /** A variable of the environment, none when unset or unreadable. */
@@ -56,7 +67,7 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
       Effect.orElseSucceed(() => O.none<Redacted.Redacted<string>>())
     )
     return CacheEnvironment.make({
-      ci: O.exists(ci, (value) => Str.trim(value) === "true"),
+      ci: onCi(ci),
       turboCache: yield* variable("TURBO_CACHE"),
       turboCacheDir: yield* variable("TURBO_CACHE_DIR"),
       api: yield* variable("TURBO_API"),
@@ -77,12 +88,19 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
       Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
       Effect.result
     )
-    if (Result.isFailure(text))
-      return MachineFile.cases.Malformed.make({ file, fault: `it could not be read: ${text.failure.message}` })
+    // The faults are fixed words naming what failed, never the schema's or the platform's text, which may quote a
+    // value written where a reference belongs.
+    if (Result.isFailure(text)) return MachineFile.cases.Malformed.make({ file, fault: "it could not be read" })
     if (O.isNone(text.success)) return MachineFile.cases.Absent.make({ file: where })
-    return yield* S.decodeEffect(CacheEnrollmentJson)(text.success.value).pipe(
+    const content = text.success.value
+    return yield* S.decodeEffect(CacheEnrollmentJson)(content).pipe(
       Effect.map((enrollment) => MachineFile.cases.Enrolled.make({ file, enrollment })),
-      Effect.catch((error) => Effect.succeed(MachineFile.cases.Malformed.make({ file, fault: error.message })))
+      Effect.orElseSucceed(() =>
+        MachineFile.cases.Malformed.make({
+          file,
+          fault: O.getOrElse(enrollmentTextFaultOf(content), () => "it does not hold an enrollment")
+        })
+      )
     )
   })
 
@@ -112,15 +130,23 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
       Effect.orElseSucceed(() => TokenReading.cases.Unread.make({ why: "op could not be run" }))
     )
 
-  const read: TurboCacheShape["read"] = Effect.fnUntraced(function* (
-    args: ReadonlyArray<string>
-  ): Effect.fn.Return<{ readonly inputs: CacheInputs; readonly plan: CachePlan }> {
+  /**
+   * The inputs of a run and its plan; the token is read only when the plan could use it: never on CI, nor for a run
+   * whose caller's mode uses no remote cache, nor when its reading is already known.
+   */
+  const gather = Effect.fnUntraced(function* (input: {
+    readonly args: ReadonlyArray<string>
+    readonly known: O.Option<TokenReading>
+  }): Effect.fn.Return<{ readonly inputs: CacheInputs; readonly plan: CachePlan }> {
+    const { args } = input
     const env = yield* environment
-    // On CI the workflow owns the cache: nothing more is read.
-    if (env.ci) {
+    const caller = callerModeOf({ turboCache: env.turboCache, args })
+    const callerLocal = O.exists(caller, (mode) => mode.use === RemoteUse.Enum.None)
+    // On CI the workflow owns the cache, and a caller's local mode uses no remote one: nothing more is read.
+    if (env.ci || callerLocal) {
       const inputs = CacheInputs.make({
         environment: env,
-        machine: MachineFile.cases.Absent.make({ file: O.none() }),
+        machine: env.ci ? MachineFile.cases.Absent.make({ file: O.none() }) : yield* machineOf(env),
         args,
         pins: [],
         reading: TokenReading.cases.NotAsked.make({})
@@ -129,13 +155,17 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
     }
     const machine = yield* machineOf(env)
     const reference = referenceOf(settingsOf({ environment: env, machine }))
+    const tokenReading = O.match(reference, {
+      onNone: () => Effect.succeed(TokenReading.cases.NotAsked.make({})),
+      onSome: (where) => O.match(input.known, { onNone: () => readToken(where), onSome: Effect.succeed })
+    })
     const [toolVersions, bunVersion, node, bun, reading] = yield* Effect.all(
       [
         rootFile(".tool-versions"),
         rootFile(".bun-version"),
         answer({ command: "node", args: ["--version"] }),
         answer({ command: "bun", args: ["--version"] }),
-        O.match(reference, { onNone: () => Effect.succeed(TokenReading.cases.NotAsked.make({})), onSome: readToken })
+        tokenReading
       ],
       { concurrency: 5 }
     )
@@ -149,7 +179,15 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
     return { inputs, plan: cachePlanOf(inputs) }
   })
 
-  return { read, readToken }
+  const read: TurboCacheShape["read"] = (args) => gather({ args, known: O.none() })
+
+  const readKnowing: TurboCacheShape["readKnowing"] = ({ args, reading }) => gather({ args, known: O.some(reading) })
+
+  const machineFile: TurboCacheShape["machineFile"] = Effect.map(environment, (env) =>
+    machineFileOf({ configHome: env.configHome, home: env.home })
+  )
+
+  return { read, readKnowing, readToken, machineFile }
 })
 
 /**
@@ -183,8 +221,15 @@ export class TurboCache extends Context.Service<TurboCache, TurboCacheShape>()($
       const inputs = CacheInputs.make({ ...input.inputs, args })
       return Effect.succeed({ inputs, plan: cachePlanOf(inputs) })
     }
+    const readKnowing: TurboCacheShape["readKnowing"] = ({ args, reading }) => {
+      const inputs = CacheInputs.make({ ...input.inputs, args, reading })
+      return Effect.succeed({ inputs, plan: cachePlanOf(inputs) })
+    }
     const readToken: TurboCacheShape["readToken"] = () => Effect.succeed(input.reading)
-    return { read, readToken }
+    const machineFile: TurboCacheShape["machineFile"] = Effect.succeed(
+      machineFileOf({ configHome: input.inputs.environment.configHome, home: input.inputs.environment.home })
+    )
+    return { read, readKnowing, readToken, machineFile }
   }
 
   /**
@@ -199,7 +244,9 @@ export class TurboCache extends Context.Service<TurboCache, TurboCacheShape>()($
     Layer.sync(TurboCache, () => {
       const host = TurboCache.inMemory(input)
       const read: TurboCacheShape["read"] = host.read
+      const readKnowing: TurboCacheShape["readKnowing"] = host.readKnowing
       const readToken: TurboCacheShape["readToken"] = host.readToken
-      return TurboCache.of({ read, readToken })
+      const machineFile: TurboCacheShape["machineFile"] = host.machineFile
+      return TurboCache.of({ read, readKnowing, readToken, machineFile })
     })
 }

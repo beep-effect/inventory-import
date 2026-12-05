@@ -240,6 +240,43 @@ describe("the rule that decides a turbo run's cache", () => {
     expect(planArgs(homeless)).toEqual([])
   })
 
+  it("sets the mode itself when TURBO_CACHE is set but empty", () => {
+    const run = given(planOf({ environment: environmentOf({ turboCache: O.some("") }) }))
+    expect(run).toMatchObject({ tag: "ReadWrite", cache: "local:rw,remote:rw" })
+  })
+
+  it("falls to the machine's file when TURBO_API is blank beside the other two", () => {
+    const plan = planOf({
+      environment: environmentOf({
+        api: O.some("  "),
+        team: O.some("other"),
+        token: O.some(Redacted.make("plain-value"))
+      })
+    })
+    expect(CachePlan.guards.ReadWrite(plan) && plan.settings.file).toEqual(O.some(file))
+    expect(given(plan)).toMatchObject({ team: "inventory", token: secret })
+  })
+
+  it("reads --cache-dir written as two words as a named folder", () => {
+    const run = given(planOf({ args: ["run", "check", "--cache-dir", ".turbo/mine"] }))
+    expect(run.args).toEqual([])
+    expect(run.line).toContain("local .turbo/mine")
+  })
+
+  it("never gives the token among turbo's words", () => {
+    const plans = [
+      planOf({}),
+      planOf({ environment: environmentOf({ turboCache: O.some("local:rw,remote:r") }) }),
+      planOf({ pins: [RuntimePin.make({ runtime: "Node", pinned: O.some("22.23.4"), found: O.none() })] }),
+      planOf({ reading: TokenReading.cases.Unread.make({ why: "op read failed" }) })
+    ]
+    for (const plan of plans)
+      for (const word of planArgs(plan)) {
+        expect(word).not.toContain(secret)
+        expect(word).not.toContain("TURBO_TOKEN")
+      }
+  })
+
   it("never prints the token", () => {
     const plans = [
       planOf({}),

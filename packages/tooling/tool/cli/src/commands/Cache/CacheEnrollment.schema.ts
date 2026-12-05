@@ -6,7 +6,9 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -168,9 +170,75 @@ export const defaultCacheApi: CacheApi = "https://beep-turbo-cache.beep-effect.w
  */
 export const defaultCacheTeam: CacheTeam = "inventory"
 
-/** A variable's value when it holds something but blanks. */
-const given = (value: O.Option<string>): O.Option<string> =>
+/**
+ * A variable's value when it holds something but blanks: an unset variable and a blank one read alike.
+ *
+ * @category getters
+ */
+export const given = (value: O.Option<string>): O.Option<string> =>
   value.pipe(O.filter((text) => Str.isNonEmpty(Str.trim(text))))
+
+/**
+ * Each key of an enrollment, with the words that say what it must hold.
+ *
+ * @category constants
+ */
+export const enrollmentKeys = [
+  { key: "api", expected: "an https:// address with no query and no trailing slash", valid: S.is(CacheApi) },
+  { key: "team", expected: "a team slug of lower-case letters, digits, - and _", valid: S.is(CacheTeam) },
+  { key: "principal", expected: "a principal's name of letters, digits, ., - and _", valid: S.is(CachePrincipal) },
+  { key: "reference", expected: "a 1Password reference, op://<vault>/<item>/<field>", valid: S.is(OpReference) }
+] as const
+
+/**
+ * What is wrong with what claims to be an enrollment, in fixed words that never repeat a value: each key that is
+ * missing, and each that does not hold what it must; none when it is an enrollment.
+ *
+ * **Details**
+ *
+ * The words name the key and what it must hold, never what it holds, so a token written where a reference belongs is
+ * not printed back.
+ *
+ * @category getters
+ */
+export const enrollmentFaultsOf = (
+  fields: Readonly<Record<string, unknown>>
+): ReadonlyArray<{ readonly key: string; readonly words: string }> =>
+  A.flatMap(enrollmentKeys, ({ key, expected, valid }) =>
+    !R.has(fields, key)
+      ? [{ key, words: "is missing" }]
+      : valid(fields[key])
+        ? []
+        : [{ key, words: `is not ${expected}` }]
+  )
+
+/** Whether a JSON value is an object of keys, not an array. */
+const isFields = S.is(S.Record(S.String, S.Unknown))
+
+/**
+ * What is wrong with the text of a machine's file, in fixed words that never repeat a value: not JSON, not an object,
+ * or its faulty keys; none when it holds an enrollment.
+ *
+ * @category getters
+ */
+export const enrollmentTextFaultOf = (text: string): O.Option<string> =>
+  S.decodeOption(S.fromJsonString(S.Unknown))(text).pipe(
+    O.match({
+      onNone: () => O.some("it is not valid JSON"),
+      onSome: (value) =>
+        isFields(value)
+          ? O.some(enrollmentFaultsOf(value)).pipe(
+              O.filter(A.isReadonlyArrayNonEmpty),
+              O.map((faults) =>
+                A.join(
+                  A.map(faults, ({ key, words }) => `the key \`${key}\` ${words}`),
+                  "; "
+                )
+              )
+            )
+          : O.some("it is not a JSON object")
+    })
+  )
 
 /**
  * Where this machine's enrollment is kept: the file `turbo-cache.json` in the folder `beep/inventory-import` of

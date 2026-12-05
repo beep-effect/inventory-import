@@ -21,21 +21,19 @@ import * as Flag from "effect/cli/Flag"
 import { RepoError } from "../../Cli.errors.ts"
 import { examples } from "../../Door.data.ts"
 import { Repo } from "../../Repo.service.ts"
-import { CacheEnrollment, CacheEnrollmentJson, defaultCacheApi, defaultCacheTeam } from "./CacheEnrollment.schema.ts"
-import { refusalCodeOf } from "./CacheWorker.schema.ts"
-import type { WorkerCall } from "./CacheWorker.service.ts"
+import {
+  CacheEnrollment,
+  CacheEnrollmentJson,
+  defaultCacheApi,
+  defaultCacheTeam,
+  enrollmentFaultsOf
+} from "./CacheEnrollment.schema.ts"
+import { WorkerCall, refusalCodeOf } from "./CacheWorker.schema.ts"
 import { CacheWorker } from "./CacheWorker.service.ts"
 import { SettingsChoice, settingsOf } from "./TurboCache.rules.ts"
 import type { CacheInputs, RuntimePin } from "./TurboCache.schema.ts"
-import { CachePlan, MachineFile, TokenReading, cacheLine, onPin } from "./TurboCache.schema.ts"
+import { CachePlan, MachineFile, TokenReading, cacheLine, driftWords, onPin } from "./TurboCache.schema.ts"
 import { TurboCache } from "./TurboCache.service.ts"
-
-/** Where the machine's file is, or is to be, from what a run read. */
-const machinePathOf: (machine: MachineFile) => O.Option<string> = MachineFile.match({
-  Absent: ({ file }) => file,
-  Malformed: ({ file }) => O.some(file),
-  Enrolled: ({ file }) => O.some(file)
-})
 
 /** A refusal of `enroll`, which writes nothing. */
 const refused = (input: { readonly path: string; readonly why: string }) =>
@@ -53,15 +51,29 @@ export const cacheEnroll = Effect.fn("Cache.enroll")(function* (flags: {
   readonly api: string
   readonly team: string
 }): Effect.fn.Return<void, RepoError | S.SchemaError, TurboCache | CacheWorker | FileSystem.FileSystem | Path.Path> {
-  const enrollment = yield* S.decodeEffect(CacheEnrollment)({
-    api: flags.api,
-    team: flags.team,
-    principal: flags.principal,
-    reference: flags.token
-  }).pipe(
-    Effect.mapError((cause) => refused({ path: "cache enroll", why: `The enrollment was refused: ${cause.message}.` }))
+  const fields = { api: flags.api, team: flags.team, principal: flags.principal, reference: flags.token }
+  // Fixed words naming each flag and what it must hold, never what it holds: a token given in place of its
+  // reference is not printed back.
+  const faults = enrollmentFaultsOf(fields)
+  if (A.isReadonlyArrayNonEmpty(faults))
+    return yield* refused({
+      path: "cache enroll",
+      why: `The enrollment was refused: ${A.join(
+        A.map(faults, ({ key, words }) => `--${key === "reference" ? "token" : key} ${words}`),
+        "; "
+      )}.`
+    })
+  const enrollment = yield* S.decodeEffect(CacheEnrollment)(fields).pipe(
+    Effect.mapError(() => refused({ path: "cache enroll", why: "The enrollment was refused." }))
   )
   const cache = yield* TurboCache
+  // The file's place comes from the environment alone, so enrolling works whatever CI says.
+  const where = yield* cache.machineFile
+  if (O.isNone(where))
+    return yield* refused({
+      path: "HOME",
+      why: "Neither XDG_CONFIG_HOME nor HOME is set, so the machine's file has no place."
+    })
   const reading = yield* cache.readToken(enrollment.reference)
   if (!TokenReading.guards.Read(reading))
     return yield* refused({
@@ -69,18 +81,13 @@ export const cacheEnroll = Effect.fn("Cache.enroll")(function* (flags: {
       why: `The token could not be read from ${enrollment.reference} (${TokenReading.guards.Unread(reading) ? reading.why : "it was not read"}).`
     })
   const worker = yield* CacheWorker
-  const answer = yield* worker.status({ api: enrollment.api, team: enrollment.team, token: reading.token })
+  const answer = yield* worker.status(
+    WorkerCall.make({ api: enrollment.api, team: enrollment.team, token: reading.token })
+  )
   if (answer.status !== 200)
     return yield* refused({
       path: enrollment.api,
       why: `The cache Worker refused the token for team ${enrollment.team}: GET /v8/artifacts/status answered ${answer.status}.`
-    })
-  const { inputs } = yield* cache.read([])
-  const where = machinePathOf(inputs.machine)
-  if (O.isNone(where))
-    return yield* refused({
-      path: "HOME",
-      why: "Neither XDG_CONFIG_HOME nor HOME is set, so the machine's file has no place."
     })
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -96,7 +103,7 @@ export const cacheEnroll = Effect.fn("Cache.enroll")(function* (flags: {
   yield* Console.log(
     `Enrolled this machine as ${enrollment.principal} on team ${enrollment.team} (the Worker answered 200): wrote ${where.value}.`
   )
-  const after = yield* cache.read([])
+  const after = yield* cache.readKnowing({ args: [], reading })
   yield* Console.log(cacheLine({ plan: after.plan, home: after.inputs.environment.home }))
 })
 
@@ -156,14 +163,26 @@ export const cacheStatus = Effect.fn("Cache.status")(function* (): Effect.fn.Ret
   yield* Effect.forEach(statusLines(read), (line) => Console.log(line), { concurrency: 1, discard: true })
 })
 
-/** The remote settings a plan uses, and whether it writes; none for a plan with no remote cache. */
-const remoteOf: (plan: CachePlan) => O.Option<{ readonly call: WorkerCall; readonly writes: boolean }> =
+/**
+ * The remote settings a plan uses, and whether it writes, with why not when it does not; none for a plan with no
+ * remote cache.
+ */
+const remoteOf: (plan: CachePlan) => O.Option<{ readonly call: WorkerCall; readonly publishesNot: O.Option<string> }> =
   CachePlan.match({
     Workflow: () => O.none(),
     ReadWrite: ({ settings }) =>
-      O.some({ call: { api: settings.api, team: settings.team, token: settings.token }, writes: true }),
-    ReadOnly: ({ settings }) =>
-      O.some({ call: { api: settings.api, team: settings.team, token: settings.token }, writes: false }),
+      O.some({
+        call: WorkerCall.make({ api: settings.api, team: settings.team, token: settings.token }),
+        publishesNot: O.none()
+      }),
+    ReadOnly: ({ settings, drift, caller }) =>
+      O.some({
+        call: WorkerCall.make({ api: settings.api, team: settings.team, token: settings.token }),
+        publishesNot: caller.pipe(
+          O.getOrElse(() => driftWords(drift)),
+          O.some
+        )
+      }),
     Local: () => O.none()
   })
 
@@ -202,17 +221,31 @@ export const cacheProbe = Effect.fn("Cache.probe")(function* (): Effect.fn.Retur
       path: "cache probe",
       message: "Nothing to probe: the plan above uses no remote cache."
     })
-  const { call, writes } = remote.value
+  const { call, publishesNot } = remote.value
   const worker = yield* CacheWorker
   const hash = yield* probeHash()
   const bytes = new TextEncoder().encode(`beep cache probe ${hash}`)
-  const put = yield* worker.put({ ...call, hash, bytes })
+  // A plan that publishes nothing is not made to publish by its probe: the write is skipped, and the read asks for an
+  // address nothing was stored under.
+  if (O.isSome(publishesNot)) {
+    yield* Console.log(`Write: skipped, this run publishes nothing (${publishesNot.value}).`)
+    const got = yield* worker.get({ call, hash })
+    // With nothing stored, a 404 says the token may read: a token that may not is refused with 401 or 403.
+    const mayRead = got.status === 404 || got.status === 200
+    yield* Console.log(
+      `Read: GET /v8/artifacts/${hash} answered ${got.status}: ${mayRead ? "the token may read" : "the token may not read"}.`
+    )
+    if (!mayRead)
+      return yield* RepoError.make({ path: call.api, message: `The read failed: GET answered ${got.status}.` })
+    return yield* Console.log("Probe passed: this machine reads the remote cache, and this run publishes nothing.")
+  }
+  const put = yield* worker.put({ call, hash, bytes })
   const stored = put.status === 200
   const readOnly = put.status === 403 && O.contains(refusalCodeOf(new TextDecoder().decode(put.body)), "read_only")
   yield* Console.log(
     `Write: PUT /v8/artifacts/${hash} answered ${put.status}: ${stored ? "stored" : readOnly ? "reads, cannot write" : "refused"}.`
   )
-  const got = yield* worker.get({ ...call, hash })
+  const got = yield* worker.get({ call, hash })
   // With nothing stored, a 404 still says the token may read: a token that may not is refused with 401 or 403.
   const read = stored ? got.status === 200 && Bytes.Equivalence(got.body, bytes) : got.status === 404
   const readWords = stored
@@ -226,16 +259,12 @@ export const cacheProbe = Effect.fn("Cache.probe")(function* (): Effect.fn.Retur
       : "the token may not read"
   yield* Console.log(`Read: GET /v8/artifacts/${hash} answered ${got.status}: ${readWords}.`)
   if (!read) return yield* RepoError.make({ path: call.api, message: `The read failed: GET answered ${got.status}.` })
-  if (writes && !stored)
+  if (!stored)
     return yield* RepoError.make({
       path: call.api,
       message: `The plan writes the remote cache, and the Worker refused the write with ${put.status}.`
     })
-  yield* Console.log(
-    stored
-      ? "Probe passed: this machine reads and writes the remote cache."
-      : "Probe passed: this machine reads the remote cache."
-  )
+  yield* Console.log("Probe passed: this machine reads and writes the remote cache.")
 })
 
 /**
@@ -264,7 +293,7 @@ export const cacheEnrollCommand = Command.make(
   ),
   examples([
     {
-      words: "--principal tbk-worker --token op://tbk-worker-development/Inventory-turbo-cache-tbk-worker/credential",
+      words: '--principal tbk-worker --token "op://tbk-worker-development/Inventory turbo cache tbk-worker/credential"',
       does: "Enrolls this machine on the Worker and team inventory"
     }
   ])
@@ -291,7 +320,7 @@ export const cacheStatusCommand = Command.make("status", {}, cacheStatus).pipe(
 export const cacheProbeCommand = Command.make("probe", {}, cacheProbe).pipe(
   Command.withShortDescription("Store a few bytes on the cache Worker and read them back, with no turbo task"),
   Command.withDescription(
-    "Prove this machine's read and write with the settings a run here would use: `PUT /v8/artifacts/<hash>` of a few bytes under a hash of its own (64 hexadecimal digits from a random value, which no task's hash can be), then `GET` of the same address, comparing the bytes. Each step's status is printed; a token that only reads is refused the upload with `403 read_only`, said as \"reads, cannot write\". It exits non-zero when the read fails, when the plan writes and the write is refused, and when the plan uses no remote cache."
+    "Prove this machine's read and write with the settings a run here would use: `PUT /v8/artifacts/<hash>` of a few bytes under a hash of its own (64 hexadecimal digits from a random value, which no task's hash can be), then `GET` of the same address, comparing the bytes. Each step's status is printed; a token that only reads is refused the upload with `403 read_only`, said as \"reads, cannot write\". A plan that only reads (off the pins, or a caller's mode that reads) publishes nothing here either: the write is skipped with why, and the read asks for an address nothing was stored under, where 404 means the token may read. It exits non-zero when the read fails, when the plan writes and the write is refused, and when the plan uses no remote cache."
   ),
   examples([{ does: "Stores and reads back a few bytes with this machine's token" }])
 )

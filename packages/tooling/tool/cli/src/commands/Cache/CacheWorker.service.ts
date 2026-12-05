@@ -8,27 +8,16 @@
 
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
-import type * as Redacted from "effect/Redacted"
+import * as O from "effect/Option"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
+import type { WorkerCall } from "./CacheWorker.schema.ts"
 import { WorkerAnswer } from "./CacheWorker.schema.ts"
-
-/**
- * Where and as whom the Worker is asked.
- *
- * @category models
- */
-export interface WorkerCall {
-  readonly api: string
-  readonly team: string
-  readonly token: Redacted.Redacted<string>
-}
 
 /**
  * What the cache Worker is asked.
@@ -39,11 +28,13 @@ export interface CacheWorkerShape {
   /** `GET /v8/artifacts/status?slug=<team>`: whether the token is accepted for the team. */
   readonly status: (call: WorkerCall) => Effect.Effect<WorkerAnswer, RepoError>
   /** `PUT /v8/artifacts/<hash>?slug=<team>` of some bytes. */
-  readonly put: (
-    call: WorkerCall & { readonly hash: string; readonly bytes: Uint8Array }
-  ) => Effect.Effect<WorkerAnswer, RepoError>
+  readonly put: (input: {
+    readonly call: WorkerCall
+    readonly hash: string
+    readonly bytes: Uint8Array
+  }) => Effect.Effect<WorkerAnswer, RepoError>
   /** `GET /v8/artifacts/<hash>?slug=<team>`. */
-  readonly get: (call: WorkerCall & { readonly hash: string }) => Effect.Effect<WorkerAnswer, RepoError>
+  readonly get: (input: { readonly call: WorkerCall; readonly hash: string }) => Effect.Effect<WorkerAnswer, RepoError>
 }
 
 /** The Worker over a client. */
@@ -58,8 +49,12 @@ const workerLive = Effect.fnUntraced(function* (): Effect.fn.Return<CacheWorkerS
           WorkerAnswer.make({ status: response.status, body: new Uint8Array(body) })
         )
       ),
+      // Only the failure's kind and its own description: never the request, which carries the token.
       Effect.mapError((cause) =>
-        RepoError.make({ path: request.url, message: `The cache Worker did not answer: ${Formatter.format(cause)}` })
+        RepoError.make({
+          path: request.url,
+          message: `The cache Worker did not answer: ${cause.reason._tag}${O.match(O.fromUndefinedOr(cause.reason.description), { onNone: () => "", onSome: (words) => ` (${words})` })}`
+        })
       )
     )
 
@@ -76,19 +71,19 @@ const workerLive = Effect.fnUntraced(function* (): Effect.fn.Return<CacheWorkerS
   const status: CacheWorkerShape["status"] = (call) =>
     ask(addressed({ call, request: (url) => HttpClientRequest.get(url), path: "status" }))
 
-  const put: CacheWorkerShape["put"] = (call) =>
+  const put: CacheWorkerShape["put"] = ({ call, hash, bytes }) =>
     ask(
-      addressed({ call, request: (url) => HttpClientRequest.put(url), path: call.hash }).pipe(
+      addressed({ call, request: (url) => HttpClientRequest.put(url), path: hash }).pipe(
         HttpClientRequest.setHeaders({
-          "Content-Length": `${call.bytes.length}`,
+          "Content-Length": `${bytes.length}`,
           "x-artifact-duration": "0"
         }),
-        HttpClientRequest.bodyUint8Array(call.bytes, "application/octet-stream")
+        HttpClientRequest.bodyUint8Array(bytes, "application/octet-stream")
       )
     )
 
-  const get: CacheWorkerShape["get"] = (call) =>
-    ask(addressed({ call, request: (url) => HttpClientRequest.get(url), path: call.hash }))
+  const get: CacheWorkerShape["get"] = ({ call, hash }) =>
+    ask(addressed({ call, request: (url) => HttpClientRequest.get(url), path: hash }))
 
   return { status, put, get }
 })

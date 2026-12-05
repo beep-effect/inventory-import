@@ -673,6 +673,7 @@ const dispatched = (input: {
   readonly args: ReadonlyArray<string>
   readonly host: HostReadings
   readonly token?: string
+  readonly turboCache?: string
   readonly pool?: string
   readonly runs?: number
   /** Plans the run's cache with the real service over the test's tree, as a workstation with no enrollment. */
@@ -680,7 +681,8 @@ const dispatched = (input: {
 }) =>
   inTree(
     {
-      "bin/op": '#!/bin/sh\n[ "$1/$2/$3" = "read/--no-newline/op://test/cache/token" ] || exit 1\nprintf resolved',
+      "bin/op":
+        '#!/bin/sh\nprintf x >> "$(dirname "$0")/../op-calls"\n[ "$1/$2/$3" = "read/--no-newline/op://test/cache/token" ] || exit 1\nprintf resolved',
       "bin/turbo": A.join(
         [
           "#!/bin/sh",
@@ -702,6 +704,7 @@ const dispatched = (input: {
       yield* Effect.acquireUseRelease(
         Effect.sync(() => {
           vi.stubEnv("TURBO_TOKEN", input.token)
+          vi.stubEnv("TURBO_CACHE", input.turboCache)
           vi.stubEnv("RAYON_NUM_THREADS", input.pool)
           vi.stubEnv("PATH", `${bin}:${oldPath}`)
           vi.stubEnv(
@@ -716,6 +719,7 @@ const dispatched = (input: {
               ConfigProvider.ConfigProvider,
               ConfigProvider.fromUnknown({
                 TURBO_TOKEN: input.token,
+                TURBO_CACHE: input.turboCache,
                 RAYON_NUM_THREADS: input.pool,
                 ...(input.liveCache === true
                   ? { TURBO_API: "https://cache.test", TURBO_TEAM: "inventory", HOME: repo.root }
@@ -743,7 +747,8 @@ const dispatched = (input: {
       const token = yield* repo.text(repo.join(repo.root, "token.txt"))
       const pool = yield* repo.text(repo.join(repo.root, "pool.txt"))
       const mode = yield* repo.text(repo.join(repo.root, "mode.txt"))
-      return { words, workers, token, pool, mode, root: repo.root }
+      const opCalls = yield* repo.text(repo.join(repo.root, "op-calls")).pipe(Effect.orElseSucceed(() => ""))
+      return { words, workers, token, pool, mode, root: repo.root, opCalls: opCalls.length }
     })
   )
 
@@ -762,6 +767,32 @@ describe("the check runner's cache token", () => {
       const local = yield* dispatched({ ...run, token: "op://test/cache/missing" })
       expect(local.token).toBe("unset")
       expect(local.mode).toBe("local:rw")
+    })
+  )
+})
+
+describe("the check runner's cache on a run its caller made local", () => {
+  it.effect(
+    "asks 1Password nothing, and keeps an inherited TURBO_TOKEN from turbo",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckRunFailed | Config.ConfigError> {
+      const local = yield* dispatched({
+        args: ["run", "check"],
+        host: twelve,
+        liveCache: true,
+        token: "op://test/cache/token",
+        turboCache: "local:r"
+      })
+      expect(local.opCalls).toBe(0)
+      expect(local.token).toBe("unset")
+      expect(local.mode).toBe("local:r")
+      const inherited = yield* dispatched({
+        args: ["run", "check"],
+        host: twelve,
+        liveCache: true,
+        token: "inherited-value",
+        turboCache: "local:rw"
+      })
+      expect(inherited.token).toBe("unset")
     })
   )
 })
