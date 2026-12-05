@@ -252,13 +252,16 @@ const installCheckout = Effect.fn("PrePush.install")(function* ({
   yield* Console.log(
     `TOOLS Bun ${bun}, ${node.value}; checkouts in the lease folder ${lease.folder}, TMPDIR ${lease.tmp}`
   )
-  yield* mustPrePushProcess({
-    cwd,
-    command: "bun",
-    args: ["install", "--frozen-lockfile"],
-    env: { TMPDIR: lease.tmp },
-    live: true
-  })
+  const install = (directory: string) =>
+    mustPrePushProcess({
+      cwd: directory,
+      command: "bun",
+      args: ["install", "--frozen-lockfile"],
+      env: { TMPDIR: lease.tmp },
+      live: true
+    })
+  yield* install(cwd)
+  if (yield* fs.exists(`${cwd}/scratchpad/bun.lock`)) yield* install(`${cwd}/scratchpad`)
 })
 
 /** Where a push's step runs and which of the push's steps it is. */
