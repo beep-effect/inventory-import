@@ -1,13 +1,24 @@
 ---
 type: History
-title: "Step 11: two merge groups at once, and a replaced group's run cancelled"
-description: The ruleset's merge queue builds two groups at once, as Benjamin decided; what the queue's own history shows about a rebuilt group, the concurrency key that cancels the run of a replaced group and never a live one, what was not seen, and how to deploy and read the setting back.
+title: "Step 11: merge queue width and cancellation"
+description: Benjamin restored the merge queue width to five after a trial at two. This history records both decisions and the evidence for cancelling a replaced group's run.
 date: 2026-12-05
 ---
 
 # Step 11, the merge queue
 
-## What was built
+## Back to five
+
+On 2026-12-05 Benjamin chose “Back to 5”, superseding his earlier choice of two concurrent builds.
+GitHub recorded five in `max_entries_to_build` on the `main` ruleset at 04:44:58 UTC.
+The corresponding stack property is `mergeQueue.maxEntriesToBuild`.
+[Replacement decision](../../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-build-five-merge-groups-at-once.md) ·
+[Ruleset history, version 61190107](https://api.github.com/repos/beep-effect/inventory-import/rulesets/28105025/history/61190107)
+
+The width was changed through the GitHub API. The stack deployment remains on hold because its plan proposed
+replacing twelve resources, including the repository. [Held stack investigation #1157](https://github.com/beep-effect/inventory-import/issues/1157)
+
+## Original implementation at two groups
 
 - **Two groups at once.** `mergeQueue` of the `main` ruleset in `packages/infra/src/GitHub.stack.ts` gains
   `maxEntriesToBuild: 2` ([Benjamin's decision](../../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-how-many-merge-groups-build-at-once.md)).
@@ -61,7 +72,7 @@ databaseId,headBranch,headSha,status,conclusion,createdAt,updatedAt` (189 runs, 
 So the run the new key cancels is always one whose group the queue had already thrown away, and on this history
 the cancel would have ended up to 58 runs early.
 
-## Not seen
+## Evidence still outstanding when two groups were proposed
 
 - **The key on a real merge group.** Nothing here can make a merge group without enqueueing. The first group of this
   pull request itself runs with the new `ci.yml`: if GitHub refused the expression, that run fails to start and the
@@ -71,11 +82,6 @@ the cancel would have ended up to 58 runs early.
   databaseId,headBranch,conclusion,createdAt,updatedAt`), and no pull request is ejected with a cancelled check
   (`gh pr view <n> --json timelineItems`, no "removed from the merge queue" after a cancelled run). A very long
   title makes a long key; no length limit is documented and none was tried.
-- **The two-at-once setting live.** Not deployed: the orchestrator deploys the GitHub stack after this merges, from
-  the repository's root on the owner's workstation: `bunx alchemy deploy packages/infra/src/GitHub.stack.ts --stage
-  prod`. Read back with `gh api repos/beep-effect/inventory-import/rulesets/28105025 --jq '.rules[] |
-  select(.type == "merge_queue") | .parameters'`: `max_entries_to_build` should read 2 and every other field as
-  listed above.
-- **Whether GitHub accepts 2 to build beside 5 to merge.** GitHub's interface offers the two as separate settings,
-  and no rule between them is documented; the deploy is where a refusal would show.
+- **The two-at-once setting live.** The original plan called for a stack deployment and a readback of two.
+  The subsequent API change and the stack hold are recorded in [issue #1157](https://github.com/beep-effect/inventory-import/issues/1157).
 - **No local check ran** (the baseline measurement holds the workstation); CI is the check.
