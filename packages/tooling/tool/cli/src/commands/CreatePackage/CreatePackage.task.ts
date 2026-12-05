@@ -280,6 +280,7 @@ export const createPackage: {
    * **Example** (Refusing a name owned by another workspace)
    *
    * ```ts
+   * import * as Str from "effect/String"
    * import * as Effect from "effect/Effect"
    * import { createPackage } from "./CreatePackage.task.ts"
    * import { PackageRequest } from "./CreatePackage.schema.ts"
@@ -290,7 +291,7 @@ export const createPackage: {
    * const tools = { install: unused, format: () => unused }
    * const tree = { "packages/old/package.json": json({ name: "@beep/stripe" }) }
    * const refusal = await Effect.runPromise(inTree(tree, Effect.flip(createPackage(request, tools))))
-   * refusal.message.startsWith("@beep/stripe is taken: packages/old is that package.") // => true
+   * Str.startsWith("@beep/stripe is taken: packages/old is that package.")(refusal.message) // => true
    * ```
    */
   (request: PackageRequest, tools: Tools): Effect.Effect<ReadonlyArray<CreatePackageFinding>, RepoError, Repo>

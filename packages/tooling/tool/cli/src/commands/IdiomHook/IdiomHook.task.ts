@@ -450,6 +450,7 @@ export const idiomHookMain: {
    * **Example** (Printing a schema hint for the written file)
    *
    * ```ts
+   * import * as Str from "effect/String"
    * import * as Effect from "effect/Effect"
    * import * as Layer from "effect/Layer"
    * import * as Digest from "effect/crypto/Digest"
@@ -473,7 +474,7 @@ export const idiomHookMain: {
    *   return yield* Effect.provideContext(run, services)
    * })
    * const printed = await Effect.runPromise(inTree({ "Wire.ts": text }, isolated))
-   * printed.includes("timeoutMs") // => true
+   * Str.includes("timeoutMs")(printed) // => true
    * ```
    */
   (
