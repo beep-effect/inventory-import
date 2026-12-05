@@ -13,6 +13,7 @@ import type { CurrentActor } from "@inventory/kernel/Actor"
 import type { CurrentAgent } from "@inventory/kernel/Agent"
 
 import type { AuditTrailStore } from "./Activity/AuditTrailStore.port.ts"
+import type { GroupStore } from "./People/GroupStore.port.ts"
 import type { PeopleStore } from "./People/PeopleStore.port.ts"
 import type { MemberDirectory } from "./Session/MemberDirectory.port.ts"
 
@@ -21,7 +22,7 @@ import type { MemberDirectory } from "./Session/MemberDirectory.port.ts"
  *
  * @category models
  */
-export type AccessPorts = MemberDirectory | PeopleStore | AuditTrailStore
+export type AccessPorts = MemberDirectory | PeopleStore | GroupStore | AuditTrailStore
 
 /**
  * Everything a handler of the access context may require.
