@@ -159,6 +159,10 @@ describe("the reporting fix", () => {
       `${imported}class Gone extends S.TaggedError<Gone>()("Gone", { "~effect/ErrorReporter/severity": S.Literal("Warn") }, { httpApiStatus: 404 }) {}\n`
     ],
     [
+      "a body with an index signature, which could hold the key",
+      `${imported}class Gone extends S.TaggedError<Gone>()("Gone", {}, { httpApiStatus: 404 }) {\n  [k: string]: unknown\n}\n`
+    ],
+    [
       "fields given by a name, which the fix cannot read",
       `${imported}const fields = { id: S.String }\nclass Gone extends S.TaggedError<Gone>()("Gone", fields, { httpApiStatus: 404 }) {}\n`
     ]

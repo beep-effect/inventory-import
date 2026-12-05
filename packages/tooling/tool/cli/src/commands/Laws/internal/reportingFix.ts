@@ -118,8 +118,26 @@ const plainFields = (heritage: Node): boolean =>
     (fields) => fields.type === "ObjectExpression" && A.every(nodes(fields["properties"]), plainField)
   )
 
-/** Whether a member's key is a plain name or a `#name`, which cannot be the severity key; a static block has none. */
+/**
+ * The members a class body may hold for the fix to write it: methods, fields, accessors (each also abstract) and static
+ * blocks. Any other (an index signature) could hold the severity key, so the class is left.
+ */
+const knownMembers: ReadonlyArray<string> = [
+  "MethodDefinition",
+  "TSAbstractMethodDefinition",
+  "PropertyDefinition",
+  "TSAbstractPropertyDefinition",
+  "AccessorProperty",
+  "TSAbstractAccessorProperty",
+  "StaticBlock"
+]
+
+/**
+ * Whether a member is of a kind `knownMembers` lists and its key is a plain name or a `#name`, which cannot be the
+ * severity key; a static block has none.
+ */
 const plainKey = (member: Node): boolean =>
+  A.contains(knownMembers, member.type) &&
   member["computed"] !== true &&
   !O.exists(child(member, "key"), (key) => key.type !== syntaxNodeTypes.Identifier && key.type !== "PrivateIdentifier")
 
