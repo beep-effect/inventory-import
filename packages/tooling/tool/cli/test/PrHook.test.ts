@@ -25,7 +25,11 @@ const refused = (command: string) => O.isSome(refusalFor(command))
 
 /** The suggested line of a refusal: the one after "Write instead:". */
 const suggestion = (command: string): string =>
-  O.getOrThrow(O.flatMap(refusalFor(command), (refusal) => A.get(Str.split("\n")(refusal), 2)).pipe(O.map(Str.trim)))
+  refusalFor(command).pipe(
+    O.flatMap((refusal) => A.get(Str.split("\n")(refusal), 2)),
+    O.map(Str.trim),
+    O.getOrThrow
+  )
 
 describe("what the hook refuses", () => {
   it.each([

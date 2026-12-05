@@ -227,9 +227,9 @@ const DependencyVersion = VersionText.pipe(
         `${A.join(
           A.map(numbers, (number) => (number === Infinity ? Str.repeat(309)("9") : plainDigits.format(number))),
           "."
-        )}${O.getOrElse(
-          O.map(pre, (suffix) => `-${suffix}`),
-          () => ""
+        )}${pre.pipe(
+          O.map((suffix) => `-${suffix}`),
+          O.getOrElse(() => "")
         )}`
     })
   ),
@@ -1216,11 +1216,13 @@ export const depsUpdate: {
     })
     // Read when it runs: by then `kept` holds every file written.
     const putBack = Effect.suspend(() =>
-      Effect.forEach(
-        A.fromIterable(kept),
-        ([absolute, before]) =>
-          O.match(before, { onNone: () => repo.remove(absolute), onSome: (text) => repo.write(absolute, text) }),
-        { concurrency: 1, discard: true }
+      kept.pipe(
+        A.fromIterable,
+        Effect.forEach(
+          ([absolute, before]) =>
+            O.match(before, { onNone: () => repo.remove(absolute), onSome: (text) => repo.write(absolute, text) }),
+          { concurrency: 1, discard: true }
+        )
       )
     )
     const moved = Effect.gen(function* () {

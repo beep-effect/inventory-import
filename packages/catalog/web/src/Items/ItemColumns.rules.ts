@@ -121,9 +121,10 @@ const catalogColumn: {
 /** One facet's entries, as the facets read decodes them. */
 type Counted = O.Option<ItemFacets["category"]>
 const valuesOf = (listed: Counted) =>
-  A.take(
-    A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => entry.value),
-    100
+  listed.pipe(
+    O.match({ onNone: A.empty, onSome: (entries) => entries }),
+    A.map((entry) => entry.value),
+    A.take(100)
   )
 /**
  * Show the category’s display name when known and preserve an unrecognized filter value.
@@ -144,13 +145,20 @@ export const itemsCatalog = (facets: O.Option<ItemFacets>): ColumnCatalog => [
     sortable: true,
     hideable: true,
     filterable: true,
-    values: A.map(valuesOf(O.map(facets, (found) => found.category)), categoryLabel)
+    values: facets.pipe(
+      O.map((found) => found.category),
+      valuesOf,
+      A.map(categoryLabel)
+    )
   }),
   catalogColumn("uom", "UoM", "Select", {
     sortable: true,
     hideable: true,
     filterable: true,
-    values: valuesOf(O.map(facets, (found) => found.uom))
+    values: facets.pipe(
+      O.map((found) => found.uom),
+      valuesOf
+    )
   }),
   catalogColumn("unitCost", "Unit cost", "Number", { sortable: true, hideable: true, filterable: true, values: [] }),
   catalogColumn("quantityOnHand", "Qty on hand", "Number", {
@@ -334,18 +342,24 @@ export const buildColumns = (canImport: boolean) => {
  * @category converting
  */
 export const options = (text: (value: string) => string) => (listed: Counted) =>
-  A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => ({
-    label: text(entry.value),
-    value: text(entry.value),
-    count: entry.count
-  }))
+  listed.pipe(
+    O.match({ onNone: A.empty, onSome: (entries) => entries }),
+    A.map((entry) => ({
+      label: text(entry.value),
+      value: text(entry.value),
+      count: entry.count
+    }))
+  )
 // A flag is stored as "true" or "false" and read as Yes or No, as its cells say.
 const flagOptions = (listed: Counted) =>
-  A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => ({
-    label: entry.value === "true" ? "Yes" : "No",
-    value: entry.value,
-    count: entry.count
-  }))
+  listed.pipe(
+    O.match({ onNone: A.empty, onSome: (entries) => entries }),
+    A.map((entry) => ({
+      label: entry.value === "true" ? "Yes" : "No",
+      value: entry.value,
+      count: entry.count
+    }))
+  )
 
 /**
  * The columns with what the Filter menu offers now: the values a list filter lists and the ends of a range. The data
@@ -405,13 +419,39 @@ export const withFilterValues: {
     found: O.Option<ItemFacets>
   ): ReadonlyArray<ReturnType<typeof buildColumns>[number]> => {
     const values: Readonly<Record<string, object>> = {
-      category: { options: options(categoryLabel)(O.map(found, (facets) => facets.category)) },
-      uom: { options: options(identity)(O.map(found, (facets) => facets.uom)) },
-      isActive: { options: flagOptions(O.map(found, (facets) => facets.isActive)) },
-      lotTracked: { options: flagOptions(O.map(found, (facets) => facets.lotTracked)) },
+      category: {
+        options: found.pipe(
+          O.map((facets) => facets.category),
+          options(categoryLabel)
+        )
+      },
+      uom: {
+        options: found.pipe(
+          O.map((facets) => facets.uom),
+          options(identity)
+        )
+      },
+      isActive: {
+        options: found.pipe(
+          O.map((facets) => facets.isActive),
+          flagOptions
+        )
+      },
+      lotTracked: {
+        options: found.pipe(
+          O.map((facets) => facets.lotTracked),
+          flagOptions
+        )
+      },
       // A range in whole numbers, wide enough to hold the lowest and the highest value there is.
-      unitCost: range(O.map(found, (facets) => facets.unitCost)),
-      quantityOnHand: range(O.map(found, (facets) => facets.quantityOnHand))
+      unitCost: found.pipe(
+        O.map((facets) => facets.unitCost),
+        range
+      ),
+      quantityOnHand: found.pipe(
+        O.map((facets) => facets.quantityOnHand),
+        range
+      )
     }
     const withValues = <C extends ReturnType<typeof buildColumns>[number]>(column: C): C => {
       const extra = O.flatMap(O.fromUndefinedOr(column.id), (id) => R.get<string, object>(values, id))

@@ -159,7 +159,10 @@ describe("who is behind a suggestion", () => {
     Effect.map(sampleRows("items_messy.csv", []), ({ rows }) => {
       const fixes = A.flatMap(rows, (row) => [
         ...row.applied,
-        ...O.toArray(O.flatMap(ReviewRow.problemOf(row), (problem) => Problem.fixOf(problem)))
+        ...ReviewRow.problemOf(row).pipe(
+          O.flatMap((problem) => Problem.fixOf(problem)),
+          O.toArray
+        )
       ])
       const questions = A.filter(fixes, (fix) => O.contains(fix.confidence, "Low"))
       expect(questions.length).toBeGreaterThan(0)
@@ -270,7 +273,10 @@ describe("every row says why", () => {
       expect(open.length).toBe(current.counts.needs)
       // A row with an empty SKU has no fix, only a refusal: it still says why, in the domain's own sentence.
       const noFix = A.filter(open, (view) =>
-        O.isNone(O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)))
+        openProblem(view).pipe(
+          O.flatMap((problem) => Problem.fixOf(problem)),
+          O.isNone
+        )
       )
       expect(noFix.length).toBeGreaterThan(0)
       for (const view of open) {
@@ -607,8 +613,8 @@ describe("a cost, the dimensions and the vendors in the review", () => {
   })
 
   it.effect("is how the sample's cost column shows, with no second currency sign in its header", () =>
-    Effect.map(
-      Effect.map(stage(sample("items_messy.csv")), (table) => ({
+    stage(sample("items_messy.csv")).pipe(
+      Effect.map((table) => ({
         table,
         current: review({
           formatters: englishReviewFormatters,
@@ -619,7 +625,7 @@ describe("a cost, the dimensions and the vendors in the review", () => {
           storedItems: []
         })
       })),
-      ({ table, current }) => {
+      Effect.map(({ table, current }) => {
         const found = A.findFirst(
           regionColumns(current.mapping, current.unusedColumns, table),
           (column) => column.id === "unitCost"
@@ -628,7 +634,7 @@ describe("a cost, the dimensions and the vendors in the review", () => {
         const cost = found.value
         expect(cost.unit).toEqual(O.none())
         expect(cost.display("31.4")).toBe("$31.40")
-      }
+      })
     )
   )
 

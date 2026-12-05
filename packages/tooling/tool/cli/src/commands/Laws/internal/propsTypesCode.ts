@@ -111,12 +111,9 @@ const typeDeclaredBy = (statement: Node): O.Option<string> => {
     statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
       ? child(statement, "declaration")
       : O.some(statement)
-  return O.flatMap(
-    O.filter(
-      declaration,
-      (declared) => declared.type === "TSTypeAliasDeclaration" || declared.type === "TSInterfaceDeclaration"
-    ),
-    (declared) => O.map(child(declared, "id"), nameOf)
+  return declaration.pipe(
+    O.filter((declared) => declared.type === "TSTypeAliasDeclaration" || declared.type === "TSInterfaceDeclaration"),
+    O.flatMap((declared) => O.map(child(declared, "id"), nameOf))
   )
 }
 

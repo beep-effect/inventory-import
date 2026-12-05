@@ -2,7 +2,7 @@
   "$comment": "Written by bun run beep vendor sync; checked by bun run beep vendor check. sha256 is of each file without its first (provenance) line; it equals sourceSha256 unless the file lists rewrites (tests) or patches (deliberate source patches, each with its reason, against source.commit). local files are written here, not copied.",
   "source": {
     "repository": "beep-effect",
-    "commit": "ca239781a9105a18a51f0a3f160c492e78b6470d",
+    "commit": "aad74bf165beb46cf6039d5a4b9797cd85338849",
     "path": "packages/foundation/modeling/schema",
     "license": "MIT"
   },
@@ -96,8 +96,8 @@
     },
     {
       "path": "src/LiteralKit/LiteralKit.schema.ts",
-      "sourceSha256": "2f7cd85f8ecc9e19baabd7d33115ab704df97dd2b6f062cc76b369267227d5a1",
-      "sha256": "0087b97b9b4fd856f5f26a0180ad39142093fd332ab91811e80aae4c6d33844f",
+      "sourceSha256": "ca4d52686839b86d8f2c83eb3125b41c1d08084d25ebb8fc88200db6b65f95d6",
+      "sha256": "7e75ab86a5991796f2dccc2e14a5efd8ba8c7690341e82e86337231b247b802f",
       "rewrites": [],
       "patches": [
         {
@@ -399,8 +399,8 @@
     },
     {
       "path": "test/LocalDate.calendarDay.test.ts",
-      "sourceSha256": "195a561fd89f22be6d2af4d0c8f54157534996e396757bc7360f81f09ec5d53b",
-      "sha256": "e638b00b63f7ff5480a1ddcf4a0143fb3170d0eb63457d8b3f9b363c123844dd",
+      "sourceSha256": "ce12665b9991b1ce7331cc45fa1857d5ae3d95ddf92c73c3f8b72c5614efe349",
+      "sha256": "84d30278c38f8c2a775b7e08c35b51ea6be3be345e7707fd8b14d9050b2354de",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest",
         "@beep/fc-runs -> ./support/fcRuns.ts"

@@ -13,6 +13,7 @@
  * @packageDocumentation
  */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import * as Num from "effect/Number"
 import * as A from "effect/Array"
 import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
@@ -136,10 +137,7 @@ const sayOf = (
   id: string,
   step: "lifted" | "over" | "dropped" | "putBack"
 ): string =>
-  O.getOrElse(
-    O.map(placeOf(columns, id), (at) => movingSentence({ ...at, step })),
-    () => ""
-  )
+  placeOf(columns, id).pipe(O.map(at => movingSentence({ ...at, step })), O.getOrElse(() => ""))
 
 // The drag's words by the columns' labels and places in the whole list: dnd-kit's own say a column's id and count
 // only the columns of the drag's own run.
@@ -150,21 +148,11 @@ const announcementsOf = (columns: ReadonlyArray<ViewColumn>) => ({
   onDragOver: ({ active, over }: { readonly active: { readonly id: string | number }; readonly over: { readonly id: string | number } | null }) =>
     over === null || over.id === active.id
       ? undefined
-      : O.getOrElse(
-          O.map(O.all([placeOf(columns, String(active.id)), placeOf(columns, String(over.id))]), ([moving, at]) =>
-            movingSentence({ label: moving.label, step: "over", place: at.place, of: at.of })
-          ),
-          () => undefined
-        ),
+      : O.all([placeOf(columns, String(active.id)), placeOf(columns, String(over.id))]).pipe(O.map(([moving, at]) => movingSentence({ label: moving.label, step: "over", place: at.place, of: at.of })), O.getOrElse(() => undefined)),
   onDragEnd: ({ active, over }: { readonly active: { readonly id: string | number }; readonly over: { readonly id: string | number } | null }) =>
     over === null
       ? sayOf(columns, String(active.id), "putBack")
-      : O.getOrElse(
-          O.map(O.all([placeOf(columns, String(active.id)), placeOf(columns, String(over.id))]), ([moving, at]) =>
-            movingSentence({ label: moving.label, step: "dropped", place: at.place, of: at.of })
-          ),
-          () => undefined
-        ),
+      : O.all([placeOf(columns, String(active.id)), placeOf(columns, String(over.id))]).pipe(O.map(([moving, at]) => movingSentence({ label: moving.label, step: "dropped", place: at.place, of: at.of })), O.getOrElse(() => undefined)),
   onDragCancel: ({ active }: { readonly active: { readonly id: string | number } }) =>
     sayOf(columns, String(active.id), "putBack")
 })
@@ -262,24 +250,22 @@ const stepKey = (
   // The list highlights by an option's words; the option carries its column's id.
   const id = highlighted?.getAttribute("data-column") ?? ""
   const by = event.key === "ArrowUp" ? -1 : 1
-  O.map(
-    O.flatMap(A.findFirst(columns, (column) => column.id === id), (column) =>
-      O.map(placeOf(columns, column.id), (at) => [column, at] as const)
-    ),
-    ([column, at]) =>
+  A.findFirst(columns, (column) => column.id === id).pipe(
+    O.flatMap((column) => O.map(placeOf(columns, column.id), (at) => [column, at] as const)),
+    O.map(([column, at]) =>
       O.match(stepInList(columns, column.id, by), {
-        onNone: () =>
+        onNone: () => {
           // At the list's own end there is no why to give; elsewhere the column's run, or its being held, is it.
-          say(
-            at.place + by < 1 || at.place + by > at.of
-              ? movingSentence({ ...at, step: "stays" })
-              : movingSentence({ ...at, step: "stays", why: column.run })
-          ),
+          const target = at.place + by
+          const outOfBounds = !Num.between(target, { minimum: 1, maximum: at.of })
+          say(outOfBounds ? movingSentence({ ...at, step: "stays" }) : movingSentence({ ...at, step: "stays", why: column.run }))
+        },
         onSome: (order) => {
           onReorder(order)
           say(movingSentence({ ...at, place: at.place + by, step: "moved" }))
         }
       })
+    )
   )
 }
 

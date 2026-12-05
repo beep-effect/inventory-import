@@ -107,8 +107,9 @@ describe("removing an open import", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const kept: Array<boolean> = []
       const t = yield* world(() =>
-        Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) =>
-          Effect.sync(() => kept.push(O.exists(init, (given) => given.keepalive === true)))
+        FetchHttpClient.RequestInit.pipe(
+          Effect.serviceOption,
+          Effect.flatMap((init) => Effect.sync(() => kept.push(O.exists(init, (given) => given.keepalive === true))))
         )
       )
       yield* settle

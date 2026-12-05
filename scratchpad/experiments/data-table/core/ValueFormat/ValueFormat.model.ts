@@ -277,10 +277,7 @@ export declare namespace NumberFormatOptions {
 const IntegerDigitCount = S.Option(S.Int.check(S.isBetween({ minimum: 1, maximum: 21 })))
 const FractionDigitCount = S.Option(S.Int.check(S.isBetween({ minimum: 0, maximum: 100 })))
 const isOrdered = (minimum: O.Option<number>, maximum: O.Option<number>): boolean =>
-  O.getOrElse(
-    O.zipWith(minimum, maximum, (least, most) => least <= most),
-    () => true
-  )
+  minimum.pipe(O.zipWith(maximum, (least, most) => least <= most), O.getOrElse(() => true))
 
 /**
  * The digit-count bounds `Intl.NumberFormat` enforces when a number is actually rendered.

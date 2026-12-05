@@ -306,17 +306,18 @@ const heldInMemory = Effect.fn("ItemRowStoreTest.heldInMemory")(function* (of: {
   const ours = A.filter(of.items, Str.startsWith(`${of.organizationId}/`))
   const has = (item: string) => A.contains(ours, item)
   return {
-    rows: A.sort(
-      A.filter(A.fromIterable(state.rows.pipe(HashMap.values)), (row) => has(row.item)),
-      byItem
+    rows: state.rows.pipe(
+      HashMap.values,
+      A.fromIterable,
+      A.filter((row) => has(row.item)),
+      A.sort(byItem)
     ),
     copies: A.filter(state.copies, (copy) => has(copy.item)),
-    marks: A.sort(
-      A.map(
-        A.filter(A.fromIterable(state.marks), (mark) => A.some(ours, (item) => mark.stream === `Item/${item}`)),
-        (mark) => `${mark.stream}:${mark.seq}`
-      ),
-      Order.String
+    marks: state.marks.pipe(
+      A.fromIterable,
+      A.filter((mark) => A.some(ours, (item) => mark.stream === `Item/${item}`)),
+      A.map((mark) => `${mark.stream}:${mark.seq}`),
+      A.sort(Order.String)
     )
   }
 })
@@ -364,9 +365,10 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
           const versionsOnD1 = yield* d1.versions(items, organizationId)
           const versionsInMemory = yield* twin.versions(items, organizationId)
           const sortedEntries = (versions: HashMap.HashMap<string, string>): ReadonlyArray<readonly [string, string]> =>
-            A.sort(
-              A.map(HashMap.toEntries(versions), ([item, version]) => Tuple.make(item, version)),
-              Order.mapInput(Order.String, (entry: readonly [string, string]) => entry[0])
+            versions.pipe(
+              HashMap.toEntries,
+              A.map(([item, version]) => Tuple.make(item, version)),
+              A.sort(Order.mapInput(Order.String, (entry: readonly [string, string]) => entry[0]))
             )
           expect(sortedEntries(versionsOnD1)).toEqual(sortedEntries(versionsInMemory))
           expect(sortedEntries(versionsOnD1)).toEqual(A.map(actual.rows, (row) => [row.item, row.version]))

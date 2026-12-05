@@ -1,8 +1,10 @@
-import { describe, expect, it } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { mkdirSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import * as FileSystem from "effect/FileSystem"
+import * as S from "effect/Schema"
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { join } from "@beep/utils/Path"
 import { runProbe } from "./TsMorphProbe.ts"
 
 // The experiment's folder is scratchpad/experiments/ts-morph-probe; the repository is three folders up.
@@ -13,15 +15,17 @@ const root = join(import.meta.dirname, "..", "..", "..")
 const modelSchema = "packages/foundation/modeling/vocabulary/src/Model.schema.ts"
 const rdfVocab = "packages/foundation/modeling/vocabulary/src/Rdf.vocab.ts"
 
-describe("ts-morph-probe", () => {
-  it.live(
+layer(NodeServices.layer, { excludeTestServices: true })("ts-morph-probe", (it) => {
+  it.effect(
     "reads every own source file of every package",
     () =>
       Effect.gen(function* () {
         const result = yield* runProbe(root)
         const state = join(import.meta.dirname, ".state")
-        mkdirSync(state, { recursive: true })
-        writeFileSync(join(state, "result.json"), `${JSON.stringify(result, null, 2)}\n`)
+        const fs = yield* FileSystem.FileSystem
+        yield* fs.makeDirectory(state, { recursive: true })
+        const json = yield* S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))(result)
+        yield* fs.writeFileString(join(state, "result.json"), json + "\n")
         // This measures the actual probe, so the live monotonic clock must move.
         expect(result.millis).toBeGreaterThan(0)
         // Every file loads and is read.

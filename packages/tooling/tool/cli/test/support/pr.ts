@@ -134,10 +134,9 @@ export class SessionFixture extends Context.Service<SessionFixture, SessionFixtu
   "@beep/repo-cli/test/support/pr/SessionFixture"
 ) {}
 
-export const sessionFixtureLayer = Layer.effectContext(
-  Effect.map(standInSources(), (fixture) =>
-    Context.make(SessionSources, fixture.service).pipe(Context.add(SessionFixture, fixture))
-  )
+export const sessionFixtureLayer = standInSources().pipe(
+  Effect.map((fixture) => Context.make(SessionSources, fixture.service).pipe(Context.add(SessionFixture, fixture))),
+  Layer.effectContext
 )
 
 /** Start a scenario with its own answers and empty lookup evidence. */
@@ -187,21 +186,20 @@ const standInGitHub = Effect.fn("test.standInGitHub")(function* (): Effect.fn.Re
   const created = yield* Ref.make<ReadonlyArray<NewPullRequest>>(A.empty())
   const writes = yield* Ref.make<ReadonlyArray<{ readonly number: number; readonly body: string }>>(A.empty())
   const openFor: GitHubShape["openFor"] = (branch) =>
-    Effect.map(
-      Ref.get(prs),
-      A.findFirst((pr) => pr.headRefName === branch)
-    )
+    prs.pipe(Ref.get, Effect.map(A.findFirst((pr) => pr.headRefName === branch)))
   const openSweeps: GitHubShape["openSweeps"] = Ref.get(sweeps)
-  const openPullRequests: GitHubShape["openPullRequests"] = Effect.map(
-    Ref.get(prs),
-    A.map((pr) =>
-      OpenPullRequest.make({
-        number: pr.number,
-        title: `#${pr.number}`,
-        url: pr.url,
-        body: pr.body,
-        headRefName: pr.headRefName
-      })
+  const openPullRequests: GitHubShape["openPullRequests"] = prs.pipe(
+    Ref.get,
+    Effect.map(
+      A.map((pr) =>
+        OpenPullRequest.make({
+          number: pr.number,
+          title: `#${pr.number}`,
+          url: pr.url,
+          body: pr.body,
+          headRefName: pr.headRefName
+        })
+      )
     )
   )
   const view: GitHubShape["view"] = (number) =>
@@ -244,8 +242,7 @@ export class GitHubFixture extends Context.Service<GitHubFixture, GitHubFixtureS
   "@beep/repo-cli/test/support/pr/GitHubFixture"
 ) {}
 
-export const githubFixtureLayer = Layer.effectContext(
-  Effect.map(standInGitHub(), (fixture) =>
-    Context.make(GitHub, fixture.service).pipe(Context.add(GitHubFixture, fixture))
-  )
+export const githubFixtureLayer = standInGitHub().pipe(
+  Effect.map((fixture) => Context.make(GitHub, fixture.service).pipe(Context.add(GitHubFixture, fixture))),
+  Layer.effectContext
 )

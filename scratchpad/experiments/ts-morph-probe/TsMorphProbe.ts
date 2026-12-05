@@ -7,19 +7,22 @@
  */
 import * as A from "effect/Array"
 import * as Chunk from "effect/Chunk"
-import * as HashSet from "effect/HashSet"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as PathFilter from "effect/PathFilter"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { execFileSync } from "node:child_process"
-import { existsSync, readFileSync } from "node:fs"
-import { dirname, join, relative } from "node:path"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
 import type { Node as MorphNode, SourceFile } from "ts-morph"
 import { Node, Project, ts } from "ts-morph"
+
+import { dirname, join, relative } from "@beep/utils/Path"
 
 /** What the probe read from one file. */
 export interface FileReading {
@@ -78,43 +81,36 @@ export interface ProbeResult {
   readonly millis: number
 }
 
-const ownSources = PathFilter.select([
-  "**/src/**/*.ts",
-  "**/src/**/*.tsx",
-  PathFilter.exclude("**/*.d.ts", { subtree: "self" }),
-  "!**/node_modules/**"
-], { dot: true })
+const ownSources = PathFilter.select(
+  ["**/src/**/*.ts", "**/src/**/*.tsx", PathFilter.exclude("**/*.d.ts", { subtree: "self" }), "!**/node_modules/**"],
+  { dot: true }
+)
 
 const isOwnSource = (file: string): boolean => !PathFilter.excludes(ownSources, file)
 
-const gitFiles = (root: string, pathspec: ReadonlyArray<string>): ReadonlyArray<string> =>
-  pipe(
-    execFileSync("git", ["-C", root, "ls-files", "--", ...pathspec], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }),
-    Str.split("\n"),
-    A.filter(Str.isNonEmpty)
-  )
-
 /** The packages under `packages/` and `apps/`: every folder with a `package.json` and a `tsconfig.json`. */
-const packageDirs = (root: string): ReadonlyArray<string> =>
+const packageDirs = (root: string, files: ReadonlyArray<string>): ReadonlyArray<string> =>
   pipe(
-    gitFiles(root, ["packages/**/package.json", "apps/**/package.json"]),
+    A.filter(files, (file) => /^(packages|apps)\/.+\/package\.json$/.test(file)),
     A.map(dirname),
-    A.filter((dir) => existsSync(join(root, dir, "tsconfig.json"))),
+    A.filter((dir) => ts.sys.fileExists(join(root, dir, "tsconfig.json"))),
     A.sort((a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0))
   )
 
-interface VendorManifest {
-  readonly files?: ReadonlyArray<{ readonly path: string }>
-}
+const vendorManifest = S.Struct({
+  files: S.Struct({ path: S.String }).pipe(S.Array, S.optionalKey)
+}).pipe(S.fromJsonString, S.decodeEffect)
+const packageVersion = S.Struct({ version: S.String }).pipe(S.fromJsonString, S.decodeEffect)
 
-const kitFiles = (root: string): ReadonlyArray<string> =>
-  pipe(
-    gitFiles(root, ["packages/**/vendor.json"]),
-    A.flatMap((manifest) => {
-      const parsed: VendorManifest = JSON.parse(readFileSync(join(root, manifest), "utf8"))
-      return A.map(parsed.files ?? [], (entry) => join(dirname(manifest), entry.path))
-    })
-  )
+const kitFiles = (root: string, files: ReadonlyArray<string>) =>
+  Effect.forEach(
+    A.filter(files, (file) => /^packages\/.+\/vendor\.json$/.test(file)),
+    (manifest: string) =>
+      vendorManifest(ts.sys.readFile(join(root, manifest)) ?? "").pipe(
+        Effect.map((parsed) => A.map(parsed.files ?? [], (entry) => join(dirname(manifest), entry.path)))
+      ),
+    { concurrency: 1 }
+  ).pipe(Effect.map(A.flatten))
 
 interface TsConfigShape {
   readonly references?: ReadonlyArray<{ readonly path: string }>
@@ -124,9 +120,9 @@ interface TsConfigShape {
 const projectConfigs = (configPath: string): Iterable<string> => {
   let seen = HashSet.empty<string>()
   function* walk(configPath: string): Generator<string> {
-    if (HashSet.has(seen, configPath) || !existsSync(configPath)) return
+    if (HashSet.has(seen, configPath) || !ts.sys.fileExists(configPath)) return
     seen = HashSet.add(seen, configPath)
-    const text = readFileSync(configPath, "utf8")
+    const text = ts.sys.readFile(configPath) ?? ""
     const parsed = ts.parseConfigFileTextToJson(configPath, text)
     const config: TsConfigShape = parsed.config ?? {}
     yield configPath
@@ -199,7 +195,7 @@ const readLinks = (file: SourceFile, checker: ts.TypeChecker, root: string): Lin
     ts.forEachChild(node, visit)
   }
   visit(file.compilerNode)
-  const links = A.map(Chunk.toReadonlyArray(names), read)
+  const links = names.pipe(Chunk.toReadonlyArray, A.map(read))
   const resolved = A.filter(links, (link) => link.kind === "Resolved")
   return {
     links: links.length,
@@ -208,16 +204,23 @@ const readLinks = (file: SourceFile, checker: ts.TypeChecker, root: string): Lin
     inDependency: A.filter(resolved, (link) => link.inDependency).length,
     elsewhere: A.filter(resolved, (link) => link.elsewhere).length,
     targets: A.map(resolved, (link) => link.target),
-    unresolved: A.map(A.filter(links, (link) => link.kind === "Unresolved"), (link) => link.text),
-    withoutDeclaration: A.map(A.filter(links, (link) => link.kind === "WithoutDeclaration"), (link) => link.text)
+    unresolved: A.map(
+      A.filter(links, (link) => link.kind === "Unresolved"),
+      (link) => link.text
+    ),
+    withoutDeclaration: A.map(
+      A.filter(links, (link) => link.kind === "WithoutDeclaration"),
+      (link) => link.text
+    )
   }
 }
 
 const readFile = (file: SourceFile, project: Project, projectName: string, root: string): FileReading => {
   const checker = project.getTypeChecker().compilerObject
   const readings = A.map(
-    A.filter(A.flatten(A.fromIterable(file.getExportedDeclarations().values())), (declaration) =>
-      declaration.getSourceFile() === file
+    A.filter(
+      A.flatten(A.fromIterable(file.getExportedDeclarations().values())),
+      (declaration) => declaration.getSourceFile() === file
     ),
     (declaration) => {
       const withBlock = docBlockOf(declaration)
@@ -227,9 +230,10 @@ const readFile = (file: SourceFile, project: Project, projectName: string, root:
         initializer !== undefined &&
         Node.isCallExpression(initializer) &&
         initializer.getExpression().getText() === "dual"
-      const tooFew = dual && callSignatures.length < 2
-        ? O.some(`${declaration.getSymbol()?.getName() ?? "?"}: ${callSignatures.length}`)
-        : O.none()
+      const tooFew =
+        dual && callSignatures.length < 2
+          ? O.some(`${declaration.getSymbol()?.getName() ?? "?"}: ${callSignatures.length}`)
+          : O.none()
       const signatureBlocks = A.filter(callSignatures, (signature) => {
         const declaration = signature.getDeclaration()
         return Node.isJSDocable(declaration) && declaration.getJsDocs().length > 0
@@ -268,18 +272,22 @@ const readFile = (file: SourceFile, project: Project, projectName: string, root:
       A.take(3),
       A.map(
         (diagnostic) =>
-          `TS${diagnostic.getCode()} line ${diagnostic.getLineNumber() ?? 0}: ${ts.flattenDiagnosticMessageText(diagnostic.getMessageText() as string | ts.DiagnosticMessageChain, " ").slice(0, 240)}`
+          `TS${diagnostic.getCode()} line ${diagnostic.getLineNumber() ?? 0}: ${Str.slice(ts.flattenDiagnosticMessageText(diagnostic.getMessageText() as string | ts.DiagnosticMessageChain, " "), 0, 240)}`
       )
     )
   }
 }
 
 /** Run the probe over the repository at `root`. */
-const probe = (root: string): Omit<ProbeResult, "millis"> => {
-  const kit = kitFiles(root)
-  const packages = packageDirs(root)
+const probe = (
+  root: string,
+  tracked: ReadonlyArray<string>,
+  kit: ReadonlyArray<string>,
+  tsMorph: string
+): Omit<ProbeResult, "millis"> => {
+  const packages = packageDirs(root, tracked)
   const scanned = A.map(packages, (dir) => {
-    const own = A.filter(gitFiles(root, [dir]), (file) => isOwnSource(file) && !kit.includes(file))
+    const own = A.filter(tracked, (file) => Str.startsWith(dir + "/")(file) && isOwnSource(file) && !kit.includes(file))
     // A file of a nested package belongs to that package, not to this one.
     const nested = A.filter(packages, (other) => other !== dir && Str.startsWith(`${dir}/`)(other))
     const mine = A.filter(own, (file) => !A.some(nested, (other) => Str.startsWith(`${other}/`)(file)))
@@ -295,7 +303,10 @@ const probe = (root: string): Omit<ProbeResult, "millis"> => {
         try {
           project = new Project({ tsConfigFilePath: config })
         } catch (cause) {
-          yield { kind: "Failure", failure: { file: relative(root, config), reason: `project did not load: ${String(cause)}` } }
+          yield {
+            kind: "Failure",
+            failure: { file: relative(root, config), reason: `project did not load: ${String(cause)}` }
+          }
           continue
         }
         yield { kind: "Project" }
@@ -320,18 +331,31 @@ const probe = (root: string): Omit<ProbeResult, "millis"> => {
   const events = A.flatMap(scanned, (one) => one.events)
   return {
     typescript: ts.version,
-    tsMorph: JSON.parse(readFileSync(join(root, "node_modules/ts-morph/package.json"), "utf8")).version,
+    tsMorph,
     packages: packages.length,
     projects: A.filter(events, (event) => event.kind === "Project").length,
     files: A.reduce(scanned, 0, (total, one) => total + one.files),
     kitFilesLeftOut: kit.length,
-    readings: A.map(A.filter(events, (event) => event.kind === "Read"), (event) => event.reading),
-    failures: A.map(A.filter(events, (event) => event.kind === "Failure"), (event) => event.failure)
+    readings: A.map(
+      A.filter(events, (event) => event.kind === "Read"),
+      (event) => event.reading
+    ),
+    failures: A.map(
+      A.filter(events, (event) => event.kind === "Failure"),
+      (event) => event.failure
+    )
   }
 }
 
 /** The probe as an Effect, for the test. */
 export const runProbe = Effect.fn("TsMorphProbe.runProbe")(function* (root: string) {
-  const [elapsed, result] = yield* Effect.timed(Effect.sync(() => probe(root)))
+  const [elapsed, result] = yield* Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const listed = yield* spawner.string(ChildProcess.make("git", ["-C", root, "ls-files", "-z"]))
+    const tracked = Str.split(listed, "\0")
+    const kit = yield* kitFiles(root, tracked)
+    const manifest = yield* packageVersion(ts.sys.readFile(join(root, "node_modules/ts-morph/package.json")) ?? "")
+    return probe(root, tracked, kit, manifest.version)
+  }).pipe(Effect.timed)
   return { ...result, millis: Math.trunc(Duration.toMillis(elapsed)) }
 })

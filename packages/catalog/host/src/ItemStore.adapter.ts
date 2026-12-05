@@ -683,8 +683,14 @@ export const ItemStoreD1 = Layer.effect(
             isBetween: ({ value }) =>
               O.flatMap(read.range(value), ([from, to]) => {
                 const clauses = [
-                  ...A.fromOption(O.map(from, (cents) => sql`${column} >= ${cents}`)),
-                  ...A.fromOption(O.map(to, (cents) => sql`${column} <= ${cents}`))
+                  ...from.pipe(
+                    O.map((cents) => sql`${column} >= ${cents}`),
+                    A.fromOption
+                  ),
+                  ...to.pipe(
+                    O.map((cents) => sql`${column} <= ${cents}`),
+                    A.fromOption
+                  )
                 ]
                 return A.isReadonlyArrayNonEmpty(clauses) ? O.some(sql`(${joined(clauses, "AND")})`) : O.none()
               }),

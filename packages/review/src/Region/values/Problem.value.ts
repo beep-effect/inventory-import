@@ -162,9 +162,9 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
 
   /** The direct choice when the caller supplied exactly one. */
   static singleChoice(problem: Problem): O.Option<Choice> {
-    return O.flatMap(
-      O.filter(Problem.choicesOf(problem), (picks) => picks.length === 1),
-      A.head
+    return Problem.choicesOf(problem).pipe(
+      O.filter((picks) => picks.length === 1),
+      O.flatMap(A.head)
     )
   }
 
