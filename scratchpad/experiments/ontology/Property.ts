@@ -9,7 +9,9 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 
 import type { Characteristic, ClassInput, IndividualOf, NamedProperty, PropertyExpression } from "./Expression.ts"
 import {
@@ -186,20 +188,21 @@ export const inverseOf: {
 })
 
 /**
- * An event class of `@alchemy.run/domain`, read by its shape.
+ * An event class of `@alchemy.run/domain`, read by its shape: the schema of its events, and its tag.
  *
  * @category models
  */
-export type EventLike = (abstract new (...args: any) => any) & { readonly tag: string }
+export type EventLike = S.Top & { readonly tag: string }
 
 /**
- * A property's value is stated by an event.
+ * A property's value is stated by an event. `read` is given a recorded event: None when the event's own schema refuses
+ * it, else the value it states, or None when it states none and the value is taken back.
  *
  * @category models
  */
 export class AssertedBy extends Data.TaggedClass("AssertedBy")<{
   readonly event: EventLike
-  readonly value: (event: never) => unknown
+  readonly read: (input: unknown) => O.Option<O.Option<unknown>>
 }> {}
 
 /** Refuses a value that is not of the property's range. */
@@ -227,15 +230,25 @@ type InRange<P extends NamedProperty<string, any, any>, V> = [Exclude<V, undefin
 export const on: {
   <E extends EventLike, V>(
     event: E,
-    value: (event: InstanceType<E>) => V
+    value: (event: E["Type"]) => V
   ): <P extends NamedProperty<string, any, any>>(self: P & InRange<P, V>) => P
   <P extends NamedProperty<string, any, any>, E extends EventLike, V>(
     self: P & InRange<P, V>,
     event: E,
-    value: (event: InstanceType<E>) => V
+    value: (event: E["Type"]) => V
   ): P
-} = dual(3, (self: NamedProperty, event: EventLike, value: (event: never) => unknown): NamedProperty =>
-  withSource(self, new AssertedBy({ event, value }))
+} = dual(
+  3,
+  <E extends EventLike>(self: NamedProperty, event: E, value: (event: E["Type"]) => unknown): NamedProperty => {
+    const isEvent = S.is(event)
+    return withSource(
+      self,
+      new AssertedBy({
+        event,
+        read: (input) => (isEvent(input) ? O.some(O.fromUndefinedOr(value(input))) : O.none())
+      })
+    )
+  }
 )
 
 /**

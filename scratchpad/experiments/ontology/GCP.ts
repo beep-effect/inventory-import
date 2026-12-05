@@ -2,6 +2,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
@@ -180,7 +181,17 @@ export const Writer = <E = never, R = never>(
           return yield* insertAll({
             rows: A.map(rows, (row) => ({
               insertId: `${row.term}/${row.subject}/${row.seq}`,
-              json: row
+              json: {
+                term: row.term,
+                subject: row.subject,
+                op: row.op,
+                text: row.text,
+                integer: row.integer,
+                decimal: row.decimal,
+                boolean: row.boolean,
+                seq: row.seq,
+                at: row.at
+              }
             }))
           }).pipe(
             Effect.mapError((cause) => Lake.WriteError.make({ message: `BigQuery refused the rows.`, cause })),
@@ -363,22 +374,22 @@ export const SpannerStore: {
           )
           // A store's statements run where the store does.
         }, Effect.provideContext(phantom))
-        return yield* make(
-          compiled,
-          {
+        return yield* make(compiled, {
+          executor: {
             run,
             // The one write of two statements gives the new value first.
             transaction: (effect) => effect,
-            setup: (texts) => {
+            setup: O.some((texts: ReadonlyArray<string>) => {
               const statements = A.map(texts, (text) => render(text, "spanner"))
               return updateDdl(statements).pipe(
                 Effect.mapError(refused(A.join(statements, "; "))),
                 Effect.provideContext(phantom)
               )
-            }
+            })
           },
-          options.setup ?? true
-        )
+          setup: options.setup ?? true,
+          keeping: O.none()
+        })
       })
     )
 )

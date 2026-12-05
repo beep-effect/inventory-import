@@ -101,8 +101,12 @@ export const Neptune = <E = never, R = never>(
     Effect.gen(function* () {
       const executeQuery = yield* ExecuteQuery(Effect.isEffect(graph) ? yield* graph : graph)
       return {
-        query: Effect.fn("query")(function (query, parameters) {
-          return executeQuery({ queryString: query, language: "OPEN_CYPHER", parameters }).pipe(
+        query: Effect.fn("query")(function ({ statement: query, parameters }) {
+          return executeQuery({
+            queryString: query,
+            language: "OPEN_CYPHER",
+            ...(R.isEmptyRecord(parameters) ? {} : { parameters })
+          }).pipe(
             Effect.flatMap((response) => response.payload.pipe(Stream.decodeText, Stream.mkString)),
             Effect.mapError((cause) => StoreError.make({ message: `Neptune refused: ${query}`, cause })),
             Effect.flatMap((text) => rowsOf(query, text))
@@ -165,8 +169,8 @@ export const NeptuneCluster: {
       Effect.gen(function* () {
         const execute = yield* ExecuteOpenCypherQuery(Effect.isEffect(cluster) ? yield* cluster : cluster, options)
         return {
-          query: Effect.fn("query")(function (query, parameters) {
-            return execute({ openCypherQuery: query, ...(P.isUndefined(parameters) ? {} : { parameters }) }).pipe(
+          query: Effect.fn("query")(function ({ statement: query, parameters }) {
+            return execute({ openCypherQuery: query, ...(R.isEmptyRecord(parameters) ? {} : { parameters }) }).pipe(
               Effect.mapBoth({
                 onFailure: (cause) => StoreError.make({ message: `Neptune refused: ${query}`, cause }),
                 onSuccess: (response) => (response.results ?? []) as ReadonlyArray<PropertyGraph.Row>

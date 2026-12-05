@@ -1,156 +1,593 @@
 /**
- * An ontology as SQL: its kinds of thing as tables, its properties as
- * columns and pair tables, and its expressions as queries over them.
+ * An ontology as SQL: its kinds of thing as tables, its properties as columns and pair tables, and its expressions as
+ * queries over them. The queries give the answers `Ontology.evaluate` gives over the same facts, with two limits. A
+ * property defined through itself by way of another (an inverse of an inverse, a chain that leads back) contributes
+ * its stated pairs only where it is met again. And a schema check SQL has no words for is reported, never guessed at.
+ * What a reader must not break: every name reaches a statement through `quoted` and every value through a literal of
+ * its column's type, so no term or value is ever written into SQL unescaped.
  *
- * The queries give the answers `Ontology.evaluate` gives over the same
- * facts, with two limits. A property defined through itself by way of
- * another (an inverse of an inverse, a chain that leads back) contributes
- * its stated pairs only where it is met again. And a schema check SQL has
- * no words for is reported, never guessed at.
- *
- * @module
+ * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import { dual, pipe } from "effect/Function"
+import { dual, identity } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as Match from "effect/Match"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { dataRangeOf } from "./Datatype.ts"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { XsdDatatype } from "./Datatype.ts"
+import { FacetName, dataRangeOf } from "./Datatype.ts"
 import { kindsOf } from "./Evaluate.ts"
-import type { ClassExpression, NamedClass, NamedProperty, PropertyExpression } from "./Expression.ts"
-import { domainOf, rangeOf } from "./Expression.ts"
+import type {
+  AllValuesFrom,
+  Cardinality,
+  ClassExpression,
+  HasSelf,
+  HasValue,
+  NamedClass,
+  NamedProperty,
+  PropertyExpression,
+  SomeValuesFrom
+} from "./Expression.ts"
+import { domainOf, isDatatype, isNamedClass, isNamedProperty, rangeOf } from "./Expression.ts"
 import type { Terms } from "./Vocabulary.ts"
+import { $I } from "./internal/identity.ts"
+import { JsonText } from "./internal/text.ts"
 
 /**
- * The SQL dialects an ontology compiles to. `postgres`, `mysql` and `sqlite`
- * keep tables that are updated in place. The rest read a table that is only
- * appended to: `trino` is what Athena, Trino and Presto speak, and
- * `clickhouse`, `bigquery`, `redshift` and `snowflake` are those
- * warehouses' own. `spanner` is Cloud Spanner's GoogleSQL.
+ * The SQL dialects an ontology compiles to. `postgres`, `mysql` and `sqlite` keep tables that are updated in place.
+ * The rest read a table that is only appended to: `trino` is what Athena, Trino and Presto speak, and `clickhouse`,
+ * `bigquery`, `redshift` and `snowflake` are those warehouses' own. `spanner` is Cloud Spanner's GoogleSQL.
+ *
+ * @category schemas
  */
-export type Dialect =
-  | "postgres"
-  | "mysql"
-  | "sqlite"
-  | "trino"
-  | "clickhouse"
-  | "bigquery"
-  | "redshift"
-  | "snowflake"
-  | "spanner"
+// literal-case: each dialect's name as a SqlClient and an engine's settings write it
+export const Dialect = LiteralKit([
+  "postgres",
+  "mysql",
+  "sqlite",
+  "trino",
+  "clickhouse",
+  "bigquery",
+  "redshift",
+  "snowflake",
+  "spanner"
+]).pipe($I.annotate("Dialect", { description: "A SQL dialect an ontology compiles to." }))
 
-/** How a value is kept in a column. `json` is any other value, as JSON text. */
-export type ValueType = "integer" | "decimal" | "string" | "boolean" | "json"
+/**
+ * One SQL dialect.
+ *
+ * @category models
+ */
+export type Dialect = typeof Dialect.Type
 
-/** One column of a table. */
-export interface Column {
-  readonly name: string
-  readonly type: ValueType
+export declare namespace Dialect {
+  /**
+   * A dialect as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "postgres"
+    | "mysql"
+    | "sqlite"
+    | "trino"
+    | "clickhouse"
+    | "bigquery"
+    | "redshift"
+    | "snowflake"
+    | "spanner"
 }
 
-/** One table of an ontology's layout. */
-export interface Table {
-  readonly name: string
-  /** The columns that make its primary key. */
-  readonly key: ReadonlyArray<Column>
-  /** Its other columns. Every one may be null, but `_declared`. */
-  readonly columns: ReadonlyArray<Column>
-  /** The columns worth an index: the ones a query looks rows up by. */
-  readonly indexed: ReadonlyArray<string>
+/**
+ * How a value is kept in a column. `json` is any other value, as JSON text.
+ *
+ * @category schemas
+ */
+// literal-case: the kinds of column a value is kept in, as a lake's table names its columns
+export const ValueType = LiteralKit(["integer", "decimal", "string", "boolean", "json"]).pipe(
+  $I.annotate("ValueType", { description: "How a value is kept in a column." })
+)
+
+/**
+ * How one value is kept in a column.
+ *
+ * @category models
+ */
+export type ValueType = typeof ValueType.Type
+
+export declare namespace ValueType {
+  /**
+   * A value type as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "integer" | "decimal" | "string" | "boolean" | "json"
 }
 
-/** Where a kind of thing is kept: a row per individual, a column per functional property. */
-interface KindTable {
-  readonly table: string
-  readonly id: ValueType
-  /** The column of each functional property kept on the row, by the property's name. */
-  readonly columns: Map<string, Column>
+/**
+ * One column of a table.
+ *
+ * @category models
+ */
+export class Column extends S.Opaque<Column, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The column's SQL name" })),
+    type: ValueType.pipe(S.annotateKey({ description: "How its values are kept" }))
+  }).pipe($I.annotate("Column", { description: "One column of a table." }))
+) {}
+
+export declare namespace Column {
+  /**
+   * A column as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly name: string
+    readonly type: ValueType.Encoded
+  }
 }
 
-/** Where a property with several values is kept: a row per pair. */
-interface PairTable {
-  readonly table: string
-  readonly subject: ValueType
-  readonly value: ValueType
+/**
+ * One table of an ontology's layout.
+ *
+ * @category models
+ */
+export class Table extends S.Opaque<Table, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The table's SQL name" })),
+    key: S.NonEmptyArray(Column).pipe(S.annotateKey({ description: "The columns that make its primary key" })),
+    columns: S.Array(Column).pipe(
+      S.annotateKey({ description: "Its other columns: every one may be null, but `_declared`" })
+    ),
+    indexed: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The columns worth an index: the ones a query looks rows up by" })
+    )
+  }).pipe($I.annotate("Table", { description: "One table of an ontology's layout." }))
+) {}
+
+export declare namespace Table {
+  /**
+   * A table as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly name: string
+    readonly key: readonly [Column.Encoded, ...Array<Column.Encoded>]
+    readonly columns: ReadonlyArray<Column.Encoded>
+    readonly indexed: ReadonlyArray<string>
+  }
 }
 
-/** Where the individuals said to be of a class with no table of its own are kept. */
-interface DeclaredTable {
-  readonly table: string
-  readonly id: ValueType
+/**
+ * Where a property with several values is kept: a row per pair.
+ *
+ * @category models
+ */
+export class PairTable extends S.Opaque<PairTable, { readonly brand: unique symbol }>()(
+  S.Struct({
+    table: S.String.pipe(S.annotateKey({ description: "The table's SQL name" })),
+    subject: ValueType.pipe(S.annotateKey({ description: "How a pair's subject is kept" })),
+    value: ValueType.pipe(S.annotateKey({ description: "How a pair's value is kept" }))
+  }).pipe($I.annotate("PairTable", { description: "Where a property with several values is kept: a row per pair." }))
+) {}
+
+export declare namespace PairTable {
+  /**
+   * A pair table as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly table: string
+    readonly subject: ValueType.Encoded
+    readonly value: ValueType.Encoded
+  }
 }
 
-/** A query, and what in it SQL could not state. A query with problems must not be run. */
-export interface Query {
-  readonly sql: string
-  readonly problems: ReadonlyArray<string>
+/**
+ * A query, and what in it SQL could not state. A query with problems must not be run.
+ *
+ * @category models
+ */
+export class Query extends S.Opaque<Query, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sql: S.String.pipe(S.annotateKey({ description: "The statement" })),
+    problems: S.Array(S.String).pipe(S.annotateKey({ description: "What in it SQL could not state" }))
+  }).pipe($I.annotate("Query", { description: "A query, and what in it SQL could not state." }))
+) {}
+
+export declare namespace Query {
+  /**
+   * A query as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly sql: string
+    readonly problems: ReadonlyArray<string>
+  }
 }
 
-/** A view of a class that is computed from an expression. */
-export interface View {
-  readonly name: string
-  /** The class it lists. */
-  readonly term: string
-  /** A `SELECT` of one column, `id`. */
-  readonly select: string
+/**
+ * A view of a class that is computed from an expression.
+ *
+ * @category models
+ */
+export class View extends S.Opaque<View, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The view's SQL name" })),
+    term: S.String.pipe(S.annotateKey({ description: "The class it lists" })),
+    select: S.String.pipe(S.annotateKey({ description: "A `SELECT` of one column, `id`" }))
+  }).pipe($I.annotate("View", { description: "A view of a class that is computed from an expression." }))
+) {}
+
+export declare namespace View {
+  /**
+   * A view as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly name: string
+    readonly term: string
+    readonly select: string
+  }
 }
 
-/** An ontology compiled for one dialect. */
+/**
+ * A computed class that has no view, and why.
+ *
+ * @category models
+ */
+export class Unviewable extends S.Opaque<Unviewable, { readonly brand: unique symbol }>()(
+  S.Struct({
+    term: S.String.pipe(S.annotateKey({ description: "The class" })),
+    reason: S.String.pipe(S.annotateKey({ description: "What SQL could not state of it" }))
+  }).pipe($I.annotate("Unviewable", { description: "A computed class that has no view, and why." }))
+) {}
+
+export declare namespace Unviewable {
+  /**
+   * A class without a view as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly term: string
+    readonly reason: string
+  }
+}
+
+/**
+ * How a named property is kept: a column of its domain's row, or a table of pairs.
+ *
+ * @category schemas
+ */
+export const Storage = S.TaggedUnion({
+  Column: {
+    table: S.String.pipe(S.annotateKey({ description: "The kind's table" })),
+    column: Column.pipe(S.annotateKey({ description: "The property's column on the kind's row" })),
+    id: ValueType.pipe(S.annotateKey({ description: "How the kind's ids are kept" }))
+  },
+  Pairs: {
+    table: PairTable.pipe(S.annotateKey({ description: "The property's table of pairs" }))
+  }
+}).pipe($I.annotate("Storage", { description: "How a named property is kept." }))
+
+/**
+ * How one named property is kept.
+ *
+ * @category models
+ */
+export type Storage = typeof Storage.Type
+
+export declare namespace Storage {
+  /**
+   * A storage as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | {
+        readonly _tag: "Column"
+        readonly table: string
+        readonly column: Column.Encoded
+        readonly id: ValueType.Encoded
+      }
+    | { readonly _tag: "Pairs"; readonly table: PairTable.Encoded }
+}
+
+/**
+ * Where the individuals said to be of a named class are kept: its kind's table, or a table of its own.
+ *
+ * @category schemas
+ */
+export const DeclaredIn = S.TaggedUnion({
+  Kind: {
+    table: S.String.pipe(S.annotateKey({ description: "The kind's table" })),
+    id: ValueType.pipe(S.annotateKey({ description: "How the ids are kept" }))
+  },
+  Declared: {
+    table: S.String.pipe(S.annotateKey({ description: "The class's own table" })),
+    id: ValueType.pipe(S.annotateKey({ description: "How the ids are kept" }))
+  }
+}).pipe($I.annotate("DeclaredIn", { description: "Where the individuals said to be of a named class are kept." }))
+
+/**
+ * Where one class's declared individuals are kept.
+ *
+ * @category models
+ */
+export type DeclaredIn = typeof DeclaredIn.Type
+
+export declare namespace DeclaredIn {
+  /**
+   * A place as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Kind"; readonly table: string; readonly id: ValueType.Encoded }
+    | { readonly _tag: "Declared"; readonly table: string; readonly id: ValueType.Encoded }
+}
+
+/**
+ * An ontology compiled for one dialect.
+ *
+ * @category models
+ */
 export interface Compiled {
   readonly ontology: Terms
   readonly dialect: Dialect
   readonly tables: ReadonlyArray<Table>
   readonly views: ReadonlyArray<View>
   /** The classes that have no view, and why. */
-  readonly withoutView: ReadonlyArray<{ readonly term: string; readonly reason: string }>
+  readonly withoutView: ReadonlyArray<Unviewable>
   /** What makes the layout unusable: two terms that would share a table's name. */
   readonly problems: ReadonlyArray<string>
   /** How a named property is kept. */
-  readonly storageOf: (property: NamedProperty<string, any, any>) =>
-    | {
-        readonly _tag: "Column"
-        readonly table: string
-        readonly column: Column
-        readonly id: ValueType
-      }
-    | { readonly _tag: "Pairs"; readonly table: PairTable }
-  /** How the individuals said to be of a named class are kept. `undefined` for a computed class. */
-  readonly declaredIn: (
-    cls: NamedClass<string, any>
-  ) =>
-    | { readonly _tag: "Kind"; readonly table: string; readonly id: ValueType }
-    | { readonly _tag: "Declared"; readonly table: string; readonly id: ValueType }
-    | undefined
+  readonly storageOf: (property: NamedProperty<string, any, any>) => Storage
+  /** How the individuals said to be of a named class are kept. None for a computed class. */
+  readonly declaredIn: (cls: NamedClass<string, any>) => O.Option<DeclaredIn>
   /** A value as a literal of a column type. */
-  readonly literal: (value: unknown, type: ValueType) => Query
-  /** The individuals of a class, as rows of one column, `id`. `undefined` when they cannot be listed. */
-  readonly members: (expression: ClassExpression) => Query | undefined
+  readonly literal: {
+    (type: ValueType): (value: unknown) => Query
+    (value: unknown, type: ValueType): Query
+  }
+  /** The individuals of a class, as rows of one column, `id`. None when they cannot be listed. */
+  readonly members: (expression: ClassExpression) => O.Option<Query>
   /** Whether an individual is of a class, as one row of one column, `ok` (1 or 0). */
-  readonly has: (expression: ClassExpression, individual: unknown) => Query
+  readonly has: {
+    (individual: unknown): (expression: ClassExpression) => Query
+    (expression: ClassExpression, individual: unknown): Query
+  }
   /** A property's pairs, as rows of `subject` and `value`. */
   readonly pairs: (property: PropertyExpression) => Query
   /** A condition on a SQL expression that holds when it is of the class. */
-  readonly condition: (expression: ClassExpression, of: string) => Query
+  readonly condition: {
+    (of: string): (expression: ClassExpression) => Query
+    (expression: ClassExpression, of: string): Query
+  }
   /** How the individuals of a class, a property's subjects and its values are kept. */
   readonly typeOf: (expression: ClassExpression) => ValueType
 }
 
-const jsonString = S.fromJsonString(S.Unknown)
+/**
+ * A term's name as a SQL name: `HeldBy` is `held_by`.
+ *
+ * @category schemas
+ */
+export const SqlName = S.String.pipe(
+  S.decodeTo(
+    S.String,
+    SchemaTransformation.transform({
+      decode: (name: string) => Str.replace(/[^A-Za-z0-9]+/g, "_")(Str.replace(/([a-z0-9])([A-Z])/g, "$1_$2")(name)),
+      encode: identity
+    })
+  ),
+  S.decodeTo(S.String, SchemaTransformation.toLowerCase()),
+  $I.annotate("SqlName", { description: "A term's name as a SQL name, words joined by underscores in lowercase." })
+)
 
-/** A term's name as a SQL name: `HeldBy` is `held_by`. */
+/**
+ * A SQL name made from a term's name.
+ *
+ * @category models
+ */
+export type SqlName = typeof SqlName.Type
+
+export declare namespace SqlName {
+  /**
+   * A term's name, as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
+ * A term's name as a SQL name: `HeldBy` is `held_by`.
+ *
+ * @category converting
+ */
 export const sqlName = (name: string): string =>
-  pipe(name, Str.replace(/([a-z0-9])([A-Z])/g, "$1_$2"), Str.replace(/[^A-Za-z0-9]+/g, "_"), Str.toLowerCase)
+  S.decodeResult(SqlName)(name).pipe(
+    Result.mapError(() => name),
+    Result.merge
+  )
 
-/** A SQL name, quoted. */
+/**
+ * A SQL name, quoted: a double quote inside it is doubled.
+ *
+ * @category converting
+ */
 export const quoted = (name: string): string => `"${Str.replaceAll('"', '""')(name)}"`
 
-/** Whether a dialect follows a property to a fixpoint (`WITH RECURSIVE`). */
-const recurses = (dialect: Dialect): boolean => dialect === "postgres" || dialect === "sqlite" || dialect === "mysql"
+/**
+ * The SQL type of a column of each value type, per dialect. MySQL compares text without regard to case unless told to
+ * compare its bytes, and Redshift's TEXT is 256 characters, so the longest text it keeps is asked for.
+ */
+const columnTypes: Readonly<Record<Dialect, Readonly<Record<ValueType, string>>>> = {
+  postgres: { integer: "BIGINT", decimal: "DOUBLE PRECISION", boolean: "BOOLEAN", string: "TEXT", json: "TEXT" },
+  mysql: {
+    integer: "BIGINT",
+    decimal: "DOUBLE",
+    boolean: "BOOLEAN",
+    string: "LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin",
+    json: "LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin"
+  },
+  sqlite: { integer: "INTEGER", decimal: "REAL", boolean: "INTEGER", string: "TEXT", json: "TEXT" },
+  trino: { integer: "BIGINT", decimal: "DOUBLE", boolean: "BOOLEAN", string: "VARCHAR", json: "VARCHAR" },
+  clickhouse: { integer: "Int64", decimal: "Float64", boolean: "Bool", string: "String", json: "String" },
+  bigquery: { integer: "INT64", decimal: "FLOAT64", boolean: "BOOL", string: "STRING", json: "STRING" },
+  redshift: {
+    integer: "BIGINT",
+    decimal: "DOUBLE PRECISION",
+    boolean: "BOOLEAN",
+    string: "VARCHAR(65535)",
+    json: "VARCHAR(65535)"
+  },
+  snowflake: { integer: "BIGINT", decimal: "DOUBLE", boolean: "BOOLEAN", string: "VARCHAR", json: "VARCHAR" },
+  spanner: { integer: "INT64", decimal: "FLOAT64", boolean: "BOOL", string: "STRING(MAX)", json: "STRING(MAX)" }
+}
+
+/** The SQL type of a column of a key or an index, which MySQL makes only of a text with a longest length. */
+const keyTypes: Readonly<Record<Dialect, Readonly<Record<ValueType, string>>>> = {
+  ...columnTypes,
+  mysql: {
+    ...columnTypes.mysql,
+    string: "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin",
+    json: "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin"
+  }
+}
+
+/**
+ * The SQL type of a column, per dialect.
+ *
+ * @category getters
+ */
+export const columnType: {
+  (dialect: Dialect): (type: ValueType) => string
+  (type: ValueType, dialect: Dialect): string
+} = dual(2, (type: ValueType, dialect: Dialect): string => columnTypes[dialect][type])
+
+/**
+ * The SQL type of a column of a key or an index, per dialect.
+ *
+ * @category getters
+ */
+export const keyType: {
+  (dialect: Dialect): (type: ValueType) => string
+  (type: ValueType, dialect: Dialect): string
+} = dual(2, (type: ValueType, dialect: Dialect): string => keyTypes[dialect][type])
+
+/** A text literal, a quoted name, or a run of anything else, in the order a statement holds them. */
+const tokens = /'(?:[^']|'')*'?|"(?:[^"]|"")*"?|[^'"]+/g
+
+/** BigQuery has no bare UNION: the kind that drops repeats is named. */
+const bareUnion = /\bUNION\b(?!\s+(?:ALL|DISTINCT)\b)/g
+
+/** Where a statement names a table or a view, which a BigQuery view names with its dataset. */
+const namedRelation = /\b(FROM|JOIN|INTO|VIEW(?: IF EXISTS)?|TABLE(?: IF (?:NOT )?EXISTS)?) (`[^`]+`)(?!\.)/g
+
+/**
+ * A statement as a dialect writes it, with the BigQuery dataset every table and view it names is in. The compiler
+ * quotes every name with double quotes; BigQuery, Spanner and MySQL read those as text, and quote names with
+ * backticks. BigQuery and Spanner speak GoogleSQL, which escapes a text with a backslash and takes no doubled quote or
+ * bare line break; MySQL reads a backslash in a text as an escape. No name of Spanner starts with an underscore, so
+ * the store's own column ends with it there.
+ *
+ * @category converting
+ */
+export const renderIn: {
+  (dialect: Dialect, dataset: O.Option<string>): (sql: string) => string
+  (sql: string, dialect: Dialect, dataset: O.Option<string>): string
+} = dual(3, (sql: string, dialect: Dialect, dataset: O.Option<string>): string => {
+  if (!A.contains(["bigquery", "spanner", "mysql"], dialect)) return sql
+  const google = dialect !== "mysql"
+  const within = O.map(dataset, (name) => `\`${Str.replaceAll("`", "")(name)}\`.`)
+  const code = (run: string): string => {
+    const united = google ? Str.replaceAll(bareUnion, "UNION DISTINCT")(run) : run
+    return O.match(within, {
+      onNone: () => united,
+      onSome: (prefix) => Str.replaceAll(namedRelation, `$1 ${Str.replaceAll("$", "$$")(prefix)}$2`)(united)
+    })
+  }
+  const text = (token: string): string => {
+    const inner = Str.replace(/^'((?:[^']|'')*)'?$/, "$1")(token)
+    return google
+      ? `'${Str.replaceAll(
+          "\r",
+          "\\r"
+        )(
+          Str.replaceAll(
+            "\n",
+            "\\n"
+          )(Str.replaceAll("'", "\\'")(Str.replaceAll("\\", "\\\\")(Str.replaceAll("''", "'")(inner))))
+        )}'`
+      : `'${Str.replaceAll("\\", "\\\\")(inner)}'`
+  }
+  const name = (token: string): string => {
+    const inner = Str.replaceAll('""', '"')(Str.replace(/^"((?:[^"]|"")*)"?$/, "$1")(token))
+    return `\`${dialect === "spanner" && Str.startsWith("_")(inner) ? `${Str.slice(1)(inner)}_` : inner}\``
+  }
+  const rendered = A.reduce(
+    Str.match(tokens)(sql).pipe(A.fromOption, A.flatten),
+    { done: "", run: "" },
+    ({ done, run }, token) =>
+      Str.startsWith("'")(token)
+        ? { done: `${done}${code(run)}${text(token)}`, run: "" }
+        : { done, run: `${run}${Str.startsWith('"')(token) ? name(token) : token}` }
+  )
+  return `${rendered.done}${code(rendered.run)}`
+})
+
+/**
+ * A statement as a dialect writes it.
+ *
+ * @category converting
+ */
+export const render: {
+  (dialect: Dialect): (sql: string) => string
+  (sql: string, dialect: Dialect): string
+} = dual(2, (sql: string, dialect: Dialect): string => renderIn(sql, dialect, O.none()))
+
+const never = "1 = 0"
+const always = "1 = 1"
+
+/** How a value of each datatype is kept. */
+const valueTypes: Readonly<Record<XsdDatatype, ValueType>> = {
+  "xsd:integer": "integer",
+  "xsd:decimal": "decimal",
+  "xsd:string": "string",
+  "xsd:boolean": "boolean",
+  "rdfs:Literal": "json"
+}
+
+/**
+ * How a schema's values are kept in a column.
+ *
+ * @category getters
+ */
+export const typeOfSchema = (schema: S.Top): ValueType => valueTypes[dataRangeOf(schema).datatype]
+
+/** The dialects that follow a property to a fixpoint (`WITH RECURSIVE`). */
+const recursive: ReadonlyArray<Dialect> = ["postgres", "sqlite", "mysql"]
 
 /** A dialect's name, as its engine is called. */
-const nameOf: Record<Dialect, string> = {
+const nameOf: Readonly<Record<Dialect, string>> = {
   postgres: "Postgres",
   mysql: "MySQL",
   sqlite: "SQLite",
@@ -162,766 +599,736 @@ const nameOf: Record<Dialect, string> = {
   spanner: "Spanner"
 }
 
-/**
- * The SQL type of a column, per dialect. `keyed` is a column of a key or an
- * index, which MySQL makes only of a text with a longest length.
- */
-export const columnType: {
-  (dialect: Dialect, keyed?: boolean): (type: ValueType) => string
-  (type: ValueType, dialect: Dialect, keyed?: boolean): string
-} = dual(
-  (args: IArguments) => args.length >= 3 || (args.length === 2 && typeof args[1] === "string"),
-  (type: ValueType, dialect: Dialect, keyed: boolean = false): string => {
-    switch (dialect) {
-      case "mysql":
-        // MySQL compares text without regard to case unless told to compare its bytes.
-        return type === "integer"
-          ? "BIGINT"
-          : type === "decimal"
-            ? "DOUBLE"
-            : type === "boolean"
-              ? "BOOLEAN"
-              : `${keyed ? "VARCHAR(255)" : "LONGTEXT"} CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin`
-      case "sqlite":
-        return type === "integer" || type === "boolean" ? "INTEGER" : type === "decimal" ? "REAL" : "TEXT"
-      case "postgres":
-        return type === "integer"
-          ? "BIGINT"
-          : type === "decimal"
-            ? "DOUBLE PRECISION"
-            : type === "boolean"
-              ? "BOOLEAN"
-              : "TEXT"
-      case "trino":
-        return type === "integer"
-          ? "BIGINT"
-          : type === "decimal"
-            ? "DOUBLE"
-            : type === "boolean"
-              ? "BOOLEAN"
-              : "VARCHAR"
-      case "clickhouse":
-        return type === "integer" ? "Int64" : type === "decimal" ? "Float64" : type === "boolean" ? "Bool" : "String"
-      case "bigquery":
-        return type === "integer" ? "INT64" : type === "decimal" ? "FLOAT64" : type === "boolean" ? "BOOL" : "STRING"
-      case "spanner":
-        return type === "integer"
-          ? "INT64"
-          : type === "decimal"
-            ? "FLOAT64"
-            : type === "boolean"
-              ? "BOOL"
-              : "STRING(MAX)"
-      case "snowflake":
-        return type === "integer"
-          ? "BIGINT"
-          : type === "decimal"
-            ? "DOUBLE"
-            : type === "boolean"
-              ? "BOOLEAN"
-              : "VARCHAR"
-      case "redshift":
-        // Redshift's TEXT is 256 characters: the longest text it keeps is asked for.
-        return type === "integer"
-          ? "BIGINT"
-          : type === "decimal"
-            ? "DOUBLE PRECISION"
-            : type === "boolean"
-              ? "BOOLEAN"
-              : "VARCHAR(65535)"
-    }
-  }
-)
-
-const dialects = new Set<string>([
-  "postgres",
-  "mysql",
-  "sqlite",
-  "trino",
-  "clickhouse",
-  "bigquery",
-  "redshift",
-  "snowflake",
-  "spanner"
-])
-const isDialect = (u: unknown): u is Dialect => typeof u === "string" && dialects.has(u)
-
-/**
- * A statement as a dialect writes it. The compiler quotes every name with
- * double quotes; BigQuery, Spanner and MySQL read those as text, and quote
- * names with backticks. `schema` is the dataset a BigQuery table or view is in.
- */
-export const render: {
-  (dialect: Dialect, schema?: string): (sql: string) => string
-  (sql: string, dialect: Dialect, schema?: string): string
-} = dual(
-  (args: IArguments) => args.length >= 3 || (args.length === 2 && !isDialect(args[0]) && isDialect(args[1])),
-  (sql: string, dialect: Dialect, schema?: string): string => {
-    if (dialect !== "bigquery" && dialect !== "spanner" && dialect !== "mysql") return sql
-    // BigQuery and Spanner speak GoogleSQL.
-    const big = dialect !== "mysql"
-    // A BigQuery view names the dataset of every table and view it reads.
-    const within = schema === undefined ? undefined : `\`${Str.replaceAll("`", "")(schema)}\`.`
-    let out = ""
-    let code = ""
-    // BigQuery has no bare UNION: the kind that drops repeats is named.
-    const flush = () => {
-      const united = big ? Str.replaceAll(/\bUNION\b(?!\s+(?:ALL|DISTINCT)\b)/g, "UNION DISTINCT")(code) : code
-      out +=
-        within === undefined
-          ? united
-          : Str.replaceAll(
-              /\b(FROM|JOIN|INTO|VIEW(?: IF EXISTS)?|TABLE(?: IF (?:NOT )?EXISTS)?) (`[^`]+`)(?!\.)/g,
-              `$1 ${Str.replaceAll("$", "$$")(within)}$2`
-            )(united)
-      code = ""
-    }
-    for (let i = 0; i < sql.length; i++) {
-      const c = sql[i]!
-      if (c === "'") {
-        // A text literal: '' inside it is a quote.
-        const start = i
-        i++
-        while (i < sql.length && (sql[i] !== "'" || sql[i + 1] === "'")) i += sql[i] === "'" ? 2 : 1
-        flush()
-        const inner = Str.slice(start + 1, i)(sql)
-        if (!big) {
-          // MySQL reads a backslash in a text as an escape.
-          out += `'${Str.replaceAll("\\", "\\\\")(inner)}'`
-          continue
-        }
-        // BigQuery escapes with a backslash, and takes no doubled quote or bare line break.
-        out += `'${pipe(
-          inner,
-          Str.replaceAll("''", "'"),
-          Str.replaceAll("\\", "\\\\"),
-          Str.replaceAll("'", "\\'"),
-          Str.replaceAll("\n", "\\n"),
-          Str.replaceAll("\r", "\\r")
-        )}'`
-      } else if (c === '"') {
-        const start = i + 1
-        i++
-        while (i < sql.length && (sql[i] !== '"' || sql[i + 1] === '"')) i += sql[i] === '"' ? 2 : 1
-        const name = Str.replaceAll('""', '"')(Str.slice(start, i)(sql))
-        // No name of Spanner starts with an underscore: the store's own column ends with it.
-        code += `\`${dialect === "spanner" && Str.startsWith("_")(name) ? `${Str.slice(1)(name)}_` : name}\``
-      } else {
-        code += c
-      }
-    }
-    flush()
-    return out
-  }
-)
-
-const never = "1 = 0"
-const always = "1 = 1"
-
-/** How a schema's values are kept in a column. */
-export const typeOfSchema = (schema: S.Top): ValueType => {
-  switch (dataRangeOf(schema).datatype) {
-    case "xsd:integer":
-      return "integer"
-    case "xsd:decimal":
-      return "decimal"
-    case "xsd:string":
-      return "string"
-    case "xsd:boolean":
-      return "boolean"
-    case "rdfs:Literal":
-      return "json"
-  }
+/** Where a kind of thing is kept: a row per individual, a column per functional property kept on the row. */
+interface KindTable {
+  readonly cls: string
+  readonly table: string
+  readonly id: ValueType
+  readonly columns: ReadonlyArray<{ readonly property: NamedProperty; readonly column: Column }>
 }
 
+/** Where the individuals said to be of a class with no table of its own are kept. */
+interface DeclaredTable {
+  readonly cls: string
+  readonly table: string
+  readonly id: ValueType
+}
+
+/** What one statement is built with: the aliases given so far, what SQL could not state in it, and the terms it is in the middle of. */
+interface Scope {
+  readonly next: MutableRef.MutableRef<number>
+  readonly problems: MutableRef.MutableRef<ReadonlyArray<string>>
+  readonly busy: MutableRef.MutableRef<HashSet.HashSet<string>>
+}
+
+/** A table's name, and the term that takes it. */
+interface Take {
+  readonly name: string
+  readonly term: string
+}
+
+/** A restriction: a class expression over a property. */
+type Restriction = SomeValuesFrom | AllValuesFrom | HasValue | HasSelf | Cardinality
+
 /**
- * Compile an ontology for a dialect: where its facts are kept, and how each
- * of its expressions is asked of them.
+ * Compile an ontology for a dialect: where its facts are kept, and how each of its expressions is asked of them.
+ *
+ * @category constructors
  */
 export const compile: {
   (dialect: Dialect): (ontology: Terms) => Compiled
   (ontology: Terms, dialect: Dialect): Compiled
 } = dual(2, (ontology: Terms, dialect: Dialect): Compiled => {
-  const classOf = (name: string): NamedClass | undefined => R.get(ontology.classes, name).pipe(O.getOrUndefined)
-  const isNamed = (name: string) => (expression: ClassExpression | PropertyExpression) =>
-    (expression._tag === "Class" || expression._tag === "Property") && expression.name === name
-
-  const typeOf = (expression: ClassExpression): ValueType => {
-    if (expression._tag === "Datatype") return typeOfSchema(expression.schema)
-    const kind =
-      expression._tag === "Class" ? (classOf(expression.name) ?? expression) : kindsOf(ontology, expression)[0]
-    const id = O.fromUndefinedOr(kind).pipe(
-      O.flatMap((k) => k.id),
-      O.orElse(() => A.findFirst(kindsOf(ontology, expression), (k) => O.isSome(k.id)).pipe(O.flatMap((k) => k.id))),
-      O.getOrUndefined
+  const classes = R.values(ontology.classes)
+  const properties = R.values(ontology.properties)
+  const classOf = (name: string): O.Option<NamedClass> => R.get(ontology.classes, name)
+  const namesClass =
+    (name: string) =>
+    (expression: ClassExpression): boolean =>
+      isNamedClass(expression) && expression.name === name
+  const namesProperty =
+    (name: string) =>
+    (expression: PropertyExpression): boolean =>
+      isNamedProperty(expression) && expression.name === name
+  const isComputed = (cls: NamedClass): boolean => A.isReadonlyArrayNonEmpty(cls.equivalentTo)
+  const definitionsOf = (name: string): ReadonlyArray<ClassExpression> =>
+    A.flatMap(A.fromOption(classOf(name)), (cls) => cls.equivalentTo)
+  const subclassesOf = (name: string): ReadonlyArray<NamedClass> =>
+    A.filter(
+      classes,
+      (other) =>
+        other.name !== name &&
+        (A.some(other.subClassOf, namesClass(name)) || A.some(other.equivalentTo, namesClass(name)))
     )
-    if (id === undefined) return "string"
-    const type = typeOfSchema(id)
-    return type === "json" ? "string" : type
-  }
 
-  // ------------------------------------------------------------------ layout
-  const kinds = new Map<string, KindTable>()
-  const pairTables = new Map<string, PairTable>()
-  const declared = new Map<string, DeclaredTable>()
-  const layoutProblems: Array<string> = []
-  const taken = new Map<string, string>()
-  const take = (name: string, term: string): string => {
-    const holder = taken.get(name)
-    if (holder !== undefined && holder !== term) {
-      layoutProblems.push(`${holder} and ${term} would both be the table ${name}`)
-    }
-    taken.set(name, term)
-    return name
-  }
+  const typeOf = (expression: ClassExpression): ValueType =>
+    isDatatype(expression)
+      ? typeOfSchema(expression.schema)
+      : (isNamedClass(expression)
+          ? classOf(expression.name).pipe(O.orElseSome(() => expression))
+          : A.head(kindsOf(ontology, expression))
+        ).pipe(
+          O.flatMap((kind) => kind.id),
+          O.orElse(() => A.findFirst(kindsOf(ontology, expression), (kind) => kind.id)),
+          O.match({
+            onNone: () => ValueType.Enum.string,
+            onSome: (id) => {
+              const type = typeOfSchema(id)
+              return type === "json" ? ValueType.Enum.string : type
+            }
+          })
+        )
 
-  const isComputed = (cls: NamedClass) => cls.equivalentTo.length > 0
-  const kindOf = (name: string): KindTable | undefined => kinds.get(name)
-  const addKind = (cls: NamedClass) => {
-    if (kinds.has(cls.name)) return
-    kinds.set(cls.name, {
-      table: take(sqlName(cls.name), cls.name),
-      id: typeOf(cls),
-      columns: new Map()
-    })
-  }
-  for (const cls of R.values(ontology.classes)) if (O.isSome(cls.id)) addKind(cls)
-  for (const property of R.values(ontology.properties)) {
-    const domain = property.domain._tag === "Class" ? classOf(property.domain.name) : undefined
-    if (A.contains(property.characteristics, "Functional") && domain !== undefined && !isComputed(domain)) {
-      addKind(domain)
-      const column = sqlName(property.name)
-      kindOf(domain.name)!.columns.set(property.name, {
-        // `id` and `_declared` are the row's own.
-        name: column === "id" || column === "_declared" ? `${column}_` : column,
-        type: typeOf(property.range)
-      })
-    } else {
-      pairTables.set(property.name, {
-        table: take(sqlName(property.name), property.name),
-        subject: typeOf(property.domain),
-        value: typeOf(property.range)
-      })
-    }
-  }
-  for (const cls of R.values(ontology.classes)) {
-    if (kinds.has(cls.name) || isComputed(cls)) continue
-    declared.set(cls.name, { table: take(sqlName(cls.name), cls.name), id: typeOf(cls) })
-  }
+  /** The class a functional property is kept on as a column: its domain, when that is a class with a table of its own. */
+  const columnHolder = (property: NamedProperty): O.Option<NamedClass> =>
+    A.contains(property.characteristics, "Functional") && isNamedClass(property.domain)
+      ? O.filter(classOf(property.domain.name), (domain) => !isComputed(domain))
+      : O.none()
 
-  const tables: Array<Table> = []
-  for (const kind of kinds.values()) {
-    const columns = [...kind.columns.values()]
-    tables.push({
-      name: kind.table,
-      key: [{ name: "id", type: kind.id }],
-      columns: [{ name: "_declared", type: "integer" }, ...columns],
-      indexed: A.map(
-        A.filter([...kind.columns.entries()], ([name]) =>
-          R.get(ontology.properties, name).pipe(O.exists((property) => rangeOf(property)._tag !== "Datatype"))
-        ),
-        ([, column]) => column.name
+  /** The kinds, in the order their tables are made, and every table name each term takes, in the order it takes it. */
+  const laidOut = A.reduce(
+    properties,
+    {
+      kinds: A.filter(classes, (cls) => O.isSome(cls.id)),
+      takes: A.map(
+        A.filter(classes, (cls) => O.isSome(cls.id)),
+        (cls): Take => ({ name: sqlName(cls.name), term: cls.name })
       )
-    })
-  }
-  for (const pairs of pairTables.values()) {
-    tables.push({
-      name: pairs.table,
-      key: [
-        { name: "subject", type: pairs.subject },
-        { name: "value", type: pairs.value }
-      ],
-      columns: [],
-      indexed: ["value"]
-    })
-  }
-  for (const table of declared.values()) {
-    tables.push({
-      name: table.table,
-      key: [{ name: "id", type: table.id }],
-      columns: [],
-      indexed: []
-    })
-  }
+    },
+    ({ kinds, takes }, property) =>
+      property.pipe(
+        columnHolder,
+        O.match({
+          onNone: () => ({ kinds, takes: A.append(takes, { name: sqlName(property.name), term: property.name }) }),
+          onSome: (domain) =>
+            A.some(kinds, (kind) => kind.name === domain.name)
+              ? { kinds, takes }
+              : {
+                  kinds: A.append(kinds, domain),
+                  takes: A.append(takes, { name: sqlName(domain.name), term: domain.name })
+                }
+        })
+      )
+  )
+  const kindTables = A.map(laidOut.kinds, (cls): KindTable => ({
+    cls: cls.name,
+    table: sqlName(cls.name),
+    id: typeOf(cls),
+    columns: A.filterMap(properties, (property) =>
+      property.pipe(
+        columnHolder,
+        O.match({
+          onNone: () => Result.failVoid,
+          onSome: (domain) => {
+            const column = sqlName(property.name)
+            return domain.name === cls.name
+              ? Result.succeed({
+                  property,
+                  column: Column.make({
+                    name: column === "id" || column === "_declared" ? `${column}_` : column,
+                    type: typeOf(property.range)
+                  })
+                })
+              : Result.failVoid
+          }
+        })
+      )
+    )
+  }))
+  const kindOf = (name: string): O.Option<KindTable> => A.findFirst(kindTables, (kind) => kind.cls === name)
+  const columnOf = (name: string): O.Option<{ readonly kind: KindTable; readonly column: Column }> =>
+    A.findFirst(kindTables, (kind) =>
+      O.map(
+        A.findFirst(kind.columns, ({ property }) => property.name === name),
+        ({ column }) => ({ kind, column })
+      )
+    )
+  const pairTables = A.filterMap(properties, (property) =>
+    property.pipe(columnHolder, O.isSome)
+      ? Result.failVoid
+      : Result.succeed({
+          property: property.name,
+          table: PairTable.make({
+            table: sqlName(property.name),
+            subject: typeOf(property.domain),
+            value: typeOf(property.range)
+          })
+        })
+  )
+  const pairsOf = (name: string): O.Option<PairTable> =>
+    O.map(
+      A.findFirst(pairTables, ({ property }) => property === name),
+      ({ table }) => table
+    )
+  const declaredTables = A.map(
+    A.filter(classes, (cls) => O.isNone(kindOf(cls.name)) && !isComputed(cls)),
+    (cls): DeclaredTable => ({ cls: cls.name, table: sqlName(cls.name), id: typeOf(cls) })
+  )
+  const declaredOf = (name: string): O.Option<DeclaredTable> =>
+    A.findFirst(declaredTables, (table) => table.cls === name)
 
-  // ----------------------------------------------------------------- queries
-  interface Context {
-    readonly problems: Array<string>
-    next: number
-  }
-  const alias = (context: Context, prefix: string) => `${prefix}${context.next++}`
+  const tables = [
+    ...A.map(kindTables, (kind) =>
+      Table.make({
+        name: kind.table,
+        key: [Column.make({ name: "id", type: kind.id })],
+        columns: [Column.make({ name: "_declared", type: "integer" }), ...A.map(kind.columns, ({ column }) => column)],
+        indexed: A.map(
+          A.filter(kind.columns, ({ property }) => !property.pipe(rangeOf, isDatatype)),
+          ({ column }) => column.name
+        )
+      })
+    ),
+    ...A.map(pairTables, ({ table }) =>
+      Table.make({
+        name: table.table,
+        key: [Column.make({ name: "subject", type: table.subject }), Column.make({ name: "value", type: table.value })],
+        columns: [],
+        indexed: ["value"]
+      })
+    ),
+    ...A.map(declaredTables, (table) =>
+      Table.make({ name: table.table, key: [Column.make({ name: "id", type: table.id })], columns: [], indexed: [] })
+    )
+  ]
 
-  const literalOf = (context: Context, value: unknown, type: ValueType): string => {
-    const text = (s: string) => {
-      if (Str.includes("\u0000")(s)) context.problems.push("a string with a NUL character")
-      return `'${Str.replaceAll("'", "''")(s)}'`
-    }
-    const jsonText = () => O.getOrElse(S.encodeUnknownOption(jsonString)(value), () => "null")
-    if (type === "json") return text(jsonText())
-    if (typeof value === "boolean") {
-      return dialect === "sqlite" ? (value ? "1" : "0") : value ? "TRUE" : "FALSE"
-    }
-    if (typeof value === "number") {
-      if (Number.isFinite(value)) return String(value)
-      context.problems.push(`the number ${value}`)
-      return "NULL"
-    }
-    if (typeof value === "bigint") return String(value)
-    if (typeof value === "string") return text(value)
-    return text(jsonText())
-  }
-
-  // Spanner reads a view's columns only by the name of what they are of, so
-  // there every column is written with its table's alias. The other engines
-  // get the statements they always did.
+  /**
+   * Spanner reads a view's columns only by the name of what they are of, so there every column is written with its
+   * table's alias. The other engines get the statements they always did.
+   */
   const strict = dialect === "spanner"
   /** A column of the relation aliased `of`. */
-  const col = (of: string, name: string) => (strict ? `${of}.${name}` : name)
+  const col: {
+    (name: string): (of: string) => string
+    (of: string, name: string): string
+  } = dual(2, (of: string, name: string): string => (strict ? `${of}.${name}` : name))
   /** A table, aliased where its columns are named by the alias. */
-  const from = (table: string, of: string) => (strict ? `${table} ${of}` : table)
-  /** No pairs, and no individuals: a relation with no rows. */
+  const from: {
+    (of: string): (table: string) => string
+    (table: string, of: string): string
+  } = dual(2, (table: string, of: string): string => (strict ? `${table} ${of}` : table))
+  /** No pairs: a relation with no rows. */
   const noPairs = strict
     ? `SELECT n.subject AS subject, n.value AS value FROM (SELECT CAST(NULL AS STRING) AS subject, CAST(NULL AS STRING) AS value) n WHERE ${never}`
     : `SELECT NULL AS subject, NULL AS value WHERE ${never}`
-
-  /** A named property's stated pairs. */
-  const stated = (property: NamedProperty): string => {
-    const pairs = pairTables.get(property.name)
-    if (pairs !== undefined) {
-      return `SELECT ${col("t", "subject")}, ${col("t", "value")} FROM ${from(quoted(pairs.table), "t")}`
-    }
-    for (const kind of kinds.values()) {
-      const column = kind.columns.get(property.name)
-      if (column !== undefined) {
-        const name = col("t", quoted(column.name))
-        return `SELECT ${col("t", `"id"`)} AS subject, ${name} AS value FROM ${from(quoted(kind.table), "t")} WHERE ${name} IS NOT NULL`
-      }
-    }
-    return noPairs
-  }
-
-  const swapped = (context: Context, pairs: string): string => {
-    const s = alias(context, "s")
-    return `SELECT ${col(s, "value")} AS subject, ${col(s, "subject")} AS value FROM (${pairs}) ${s}`
-  }
-
-  /** A named property's pairs: the stated ones, and what its axioms add. */
-  const extension = (context: Context, name: string, busy: ReadonlySet<string>): string => {
-    const property = R.get(ontology.properties, name).pipe(O.getOrUndefined)
-    if (property === undefined) return noPairs
-    if (busy.has(name)) return stated(property)
-    const within = new Set(busy).add(name)
-    const parts = [stated(property)]
-    for (const sub of property.superPropertyOf) parts.push(pairsOf(context, sub, within))
-    for (const other of R.values(ontology.properties)) {
-      if (other.name === name) continue
-      if (A.some(other.subPropertyOf, isNamed(name))) parts.push(extension(context, other.name, within))
-      if (A.some(other.inverseOf, isNamed(name))) {
-        parts.push(swapped(context, extension(context, other.name, within)))
-      }
-    }
-    for (const other of property.inverseOf) {
-      parts.push(swapped(context, pairsOf(context, other, within)))
-    }
-    const union = (selects: ReadonlyArray<string>) =>
-      A.join(
-        A.map(selects, (select) => {
-          const u = alias(context, "u")
-          return `SELECT ${col(u, "subject")}, ${col(u, "value")} FROM (${select}) ${u}`
-        }),
-        " UNION "
-      )
-    let pairs = parts.length === 1 ? parts[0]! : union(parts)
-    if (A.contains(property.characteristics, "Symmetric")) {
-      pairs = union([pairs, swapped(context, pairs)])
-    }
-    if (A.contains(property.characteristics, "Transitive") && !recurses(dialect)) {
-      // Trino unrolls a recursive query a fixed number of times, and a
-      // warehouse takes one only at the top of a statement: neither has a
-      // closure to state inside a view.
-      context.problems.push(`the transitive property ${property.name}, which ${nameOf[dialect]} cannot close`)
-    } else if (A.contains(property.characteristics, "Transitive")) {
-      const closure = alias(context, "c")
-      const step = alias(context, "t")
-      pairs =
-        `WITH RECURSIVE ${closure}(subject, value) AS (` +
-        `SELECT subject, value FROM (${pairs}) ${alias(context, "u")} ` +
-        `UNION SELECT ${closure}.subject, ${step}.value FROM ${closure} ` +
-        `JOIN (${pairs}) ${step} ON ${closure}.value = ${step}.subject` +
-        `) SELECT subject, value FROM ${closure}`
-    }
-    return pairs
-  }
-
-  const pairsOf = (context: Context, expression: PropertyExpression, busy: ReadonlySet<string>): string => {
-    switch (expression._tag) {
-      case "Property":
-        return extension(context, expression.name, busy)
-      case "InverseOf":
-        return swapped(context, pairsOf(context, expression.property, busy))
-      case "PropertyChain": {
-        const mapped = A.map(expression.properties, (property) => pairsOf(context, property, busy))
-        return A.isReadonlyArrayNonEmpty(mapped)
-          ? A.reduce(A.tailNonEmpty(mapped), A.headNonEmpty(mapped), (left, right) => {
-              const a = alias(context, "a")
-              const b = alias(context, "b")
-              return `SELECT ${a}.subject AS subject, ${b}.value AS value FROM (${left}) ${a} JOIN (${right}) ${b} ON ${a}.value = ${b}.subject`
-            })
-          : noPairs
-      }
-    }
-  }
-
-  // MySQL's LENGTH counts bytes.
+  /** No individuals: a relation with no rows. */
+  const nothing = strict
+    ? `SELECT n.id AS id FROM (SELECT CAST(NULL AS STRING) AS id) n WHERE ${never}`
+    : `SELECT NULL AS id WHERE ${never}`
+  /** MySQL's LENGTH counts bytes. */
   const lengthOf = dialect === "mysql" ? "CHAR_LENGTH" : "LENGTH"
 
-  const dataCondition = (context: Context, schema: S.Top, of: string): string => {
-    const range = dataRangeOf(schema)
-    const type = typeOfSchema(schema)
-    if (O.isSome(range.oneOf)) {
-      return `${of} IN (${A.join(
-        A.map(range.oneOf.value, (one) => literalOf(context, one, type)),
-        ", "
-      )})`
-    }
-    if (type === "json") {
-      context.problems.push("a schema that is not a number, a string or a boolean")
-      return never
-    }
-    for (const check of range.unstated) context.problems.push(`the check "${check}"`)
-    const conditions = A.map(range.facets, ({ facet, value }) => {
-      const v = literalOf(context, value, typeof value === "number" ? "decimal" : "string")
-      switch (facet) {
-        case "minInclusive":
-          return `${of} >= ${v}`
-        case "minExclusive":
-          return `${of} > ${v}`
-        case "maxInclusive":
-          return `${of} <= ${v}`
-        case "maxExclusive":
-          return `${of} < ${v}`
-        case "minLength":
-          return `${lengthOf}(${of}) >= ${v}`
-        case "maxLength":
-          return `${lengthOf}(${of}) <= ${v}`
-        case "pattern":
-          context.problems.push(`the pattern ${value}`)
-          return never
-      }
+  /** A named property's stated pairs. */
+  const stated = (property: NamedProperty): string =>
+    O.match(pairsOf(property.name), {
+      onSome: (pairs) => `SELECT ${col("t", "subject")}, ${col("t", "value")} FROM ${from(quoted(pairs.table), "t")}`,
+      onNone: () =>
+        O.match(columnOf(property.name), {
+          onNone: () => noPairs,
+          onSome: ({ kind, column }) => {
+            const name = col("t", quoted(column.name))
+            return `SELECT ${col("t", `"id"`)} AS subject, ${name} AS value FROM ${from(quoted(kind.table), "t")} WHERE ${name} IS NOT NULL`
+          }
+        })
     })
-    return conditions.length === 0 ? always : `(${A.join(conditions, " AND ")})`
-  }
 
-  const exists = (context: Context, property: PropertyExpression, condition: (row: string) => string): string => {
-    const row = alias(context, "p")
-    return `EXISTS (SELECT 1 FROM (${pairsOf(context, property, new Set())}) ${row} WHERE ${condition(row)})`
-  }
-
-  /**
-   * Whether a property's pairs are exactly a column of its kind's row: it is
-   * kept there, and no axiom adds a pair to it.
-   */
-  const onOwnRow = (property: NamedProperty, kind: KindTable | undefined): boolean =>
-    kind !== undefined &&
-    kind.columns.has(property.name) &&
-    property.superPropertyOf.length === 0 &&
-    property.inverseOf.length === 0 &&
-    !A.contains(property.characteristics, "Symmetric") &&
-    !A.contains(property.characteristics, "Transitive") &&
-    !A.some(
-      [...R.values(ontology.properties)],
-      (other) =>
-        other.name !== property.name &&
-        (A.some(other.subPropertyOf, isNamed(property.name)) || A.some(other.inverseOf, isNamed(property.name)))
-    )
+  /** Whether a property's pairs are exactly a column of its kind's row: it is kept there, and no axiom adds a pair to it. */
+  const onOwnRow: {
+    (kind: O.Option<KindTable>): (property: NamedProperty) => boolean
+    (property: NamedProperty, kind: O.Option<KindTable>): boolean
+  } = dual(
+    2,
+    (property: NamedProperty, kind: O.Option<KindTable>): boolean =>
+      O.exists(kind, (own) => A.some(own.columns, (held) => held.property.name === property.name)) &&
+      A.isReadonlyArrayEmpty(property.superPropertyOf) &&
+      A.isReadonlyArrayEmpty(property.inverseOf) &&
+      !A.contains(property.characteristics, "Symmetric") &&
+      !A.contains(property.characteristics, "Transitive") &&
+      !A.some(
+        properties,
+        (other) =>
+          other.name !== property.name &&
+          (A.some(other.subPropertyOf, namesProperty(property.name)) ||
+            A.some(other.inverseOf, namesProperty(property.name)))
+      )
+  )
 
   /** What makes a row of a kind's table one of the kind: it was said to be, or it has a value. */
-  const present = (kind: KindTable, row: string): string =>
+  const present: {
+    (row: string): (kind: KindTable) => string
+    (kind: KindTable, row: string): string
+  } = dual(2, (kind: KindTable, row: string): string =>
     A.join(
       [
         `${row}"_declared" = 1`,
         ...A.map(
-          A.filter([...kind.columns.entries()], ([name]) =>
-            R.get(ontology.properties, name).pipe(O.exists((property) => onOwnRow(property, kind)))
-          ),
-          ([, column]) => `${row}${quoted(column.name)} IS NOT NULL`
+          A.filter(kind.columns, ({ property }) => onOwnRow(property, O.some(kind))),
+          ({ column }) => `${row}${quoted(column.name)} IS NOT NULL`
         )
       ],
       " OR "
     )
+  )
 
-  /** Whether the SQL expression `of` is of a named class. */
-  const memberOf = (context: Context, name: string, of: string, busy: ReadonlySet<string>): string => {
-    if (busy.has(name)) return never
-    const within = new Set(busy).add(name)
-    const parts: Array<string> = []
-    const kind = kindOf(name)
-    if (kind !== undefined) {
-      const row = alias(context, "k")
-      parts.push(
-        `EXISTS (SELECT 1 FROM ${quoted(kind.table)} ${row} WHERE ${row}."id" = ${of} AND (${present(kind, `${row}.`)}))`
+  /** The statements of one query, sharing its aliases, what SQL could not state in it, and the terms it is in. */
+  const statementsIn = (scope: Scope) => {
+    const alias = (prefix: string): string => `${prefix}${MutableRef.getAndIncrement(scope.next)}`
+    const cannot = (what: string): void => {
+      MutableRef.update(scope.problems, A.append(what))
+    }
+    const isBusy = (name: string): boolean => scope.busy.pipe(MutableRef.get, HashSet.has(name))
+    /** What `make` gives, with the named term counted as in the middle of being defined. */
+    const inside: {
+      <A>(make: () => A): (name: string) => A
+      <A>(name: string, make: () => A): A
+    } = dual(2, <A>(name: string, make: () => A): A => {
+      const before = MutableRef.get(scope.busy)
+      MutableRef.set(scope.busy, HashSet.add(before, name))
+      const made = make()
+      MutableRef.set(scope.busy, before)
+      return made
+    })
+    /** What `make` gives, with no term counted as in the middle of being defined. */
+    const fresh = <A>(make: () => A): A => {
+      const before = MutableRef.get(scope.busy)
+      MutableRef.set(scope.busy, HashSet.empty())
+      const made = make()
+      MutableRef.set(scope.busy, before)
+      return made
+    }
+
+    const text = (value: string): string => {
+      if (Str.includes("\u0000")(value)) cannot("a string with a NUL character")
+      return `'${Str.replaceAll("'", "''")(value)}'`
+    }
+    const json = (value: unknown): string =>
+      O.match(S.encodeUnknownOption(JsonText)(value), { onNone: () => text("null"), onSome: text })
+    const literalOf: {
+      (type: ValueType): (value: unknown) => string
+      (value: unknown, type: ValueType): string
+    } = dual(2, (value: unknown, type: ValueType): string =>
+      type === "json"
+        ? json(value)
+        : Match.value(value).pipe(
+            Match.when(P.isBoolean, (flag) => (dialect === "sqlite" ? (flag ? "1" : "0") : flag ? "TRUE" : "FALSE")),
+            Match.when(P.isNumber, (n) => {
+              if (Number.isFinite(n)) return `${n}`
+              cannot(`the number ${n}`)
+              return "NULL"
+            }),
+            Match.when(P.isBigInt, (n) => `${n}`),
+            Match.when(P.isString, text),
+            Match.orElse(json)
+          )
+    )
+
+    const swapped = (pairs: string): string => {
+      const s = alias("s")
+      return `SELECT ${col(s, "value")} AS subject, ${col(s, "subject")} AS value FROM (${pairs}) ${s}`
+    }
+    const union = (selects: ReadonlyArray<string>): string =>
+      A.join(
+        A.map(selects, (select) => {
+          const u = alias("u")
+          return `SELECT ${col(u, "subject")}, ${col(u, "value")} FROM (${select}) ${u}`
+        }),
+        " UNION "
       )
-    }
-    const said = declared.get(name)
-    if (said !== undefined) {
-      const row = alias(context, "d")
-      parts.push(`EXISTS (SELECT 1 FROM ${quoted(said.table)} ${row} WHERE ${row}."id" = ${of})`)
-    }
-    for (const definition of classOf(name)?.equivalentTo ?? []) {
-      parts.push(conditionOf(context, definition, of, within))
-    }
-    for (const other of R.values(ontology.classes)) {
-      if (other.name === name) continue
-      if (A.some(other.subClassOf, isNamed(name)) || A.some(other.equivalentTo, isNamed(name))) {
-        parts.push(memberOf(context, other.name, of, within))
-      }
-    }
-    for (const property of R.values(ontology.properties)) {
-      if (isNamed(name)(property.domain) && !onOwnRow(property, kind)) {
-        parts.push(exists(context, property, (row) => `${row}.subject = ${of}`))
-      }
-      if (isNamed(name)(property.range)) {
-        parts.push(exists(context, property, (row) => `${row}.value = ${of}`))
-      }
-    }
-    const real = A.filter(parts, (part) => part !== never)
-    return real.length === 0 ? never : `(${A.join(real, " OR ")})`
-  }
 
-  const conditionOf = (
-    context: Context,
-    expression: ClassExpression,
-    of: string,
-    busy: ReadonlySet<string>
-  ): string => {
-    switch (expression._tag) {
-      case "Class":
-        return memberOf(context, expression.name, of, busy)
-      case "Datatype":
-        return dataCondition(context, expression.schema, of)
-      case "IntersectionOf":
-        return expression.operands.length === 0
-          ? always
-          : `(${A.join(
-              A.map(expression.operands, (operand) => conditionOf(context, operand, of, busy)),
-              " AND "
-            )})`
-      case "UnionOf":
-        return expression.operands.length === 0
-          ? never
-          : `(${A.join(
-              A.map(expression.operands, (operand) => conditionOf(context, operand, of, busy)),
-              " OR "
-            )})`
-      case "ComplementOf":
-        return `NOT (${conditionOf(context, expression.operand, of, busy)})`
-      case "OneOf": {
-        const type = typeOf(expression)
-        return expression.individuals.length === 0
-          ? never
-          : `${of} IN (${A.join(
-              A.map(expression.individuals, (one) => literalOf(context, one, type)),
-              ", "
-            )})`
-      }
-      case "SomeValuesFrom":
-        return exists(
-          context,
-          expression.property,
-          (row) => `${row}.subject = ${of} AND ${conditionOf(context, expression.filler, `${row}.value`, busy)}`
-        )
-      case "AllValuesFrom":
-        return `NOT ${exists(
-          context,
-          expression.property,
-          (row) => `${row}.subject = ${of} AND NOT (${conditionOf(context, expression.filler, `${row}.value`, busy)})`
-        )}`
-      case "HasValue": {
-        const range = rangeOf(expression.property)
-        const value = literalOf(context, expression.value, typeOf(range))
-        return exists(context, expression.property, (row) => `${row}.subject = ${of} AND ${row}.value = ${value}`)
-      }
-      case "HasSelf":
-        return exists(context, expression.property, (row) => `${row}.subject = ${of} AND ${row}.value = ${of}`)
-      case "MinCardinality":
-      case "MaxCardinality":
-      case "ExactCardinality": {
-        const row = alias(context, "p")
-        const within = O.match(expression.filler, {
-          onNone: () => "",
-          onSome: (filler) => ` AND ${conditionOf(context, filler, `${row}.value`, busy)}`
-        })
-        // An engine that answers a subquery with a join gives null, not 0, where nothing matches.
-        const count = `COALESCE((SELECT COUNT(DISTINCT ${row}.value) FROM (${pairsOf(context, expression.property, new Set())}) ${row} WHERE ${row}.subject = ${of}${within}), 0)`
-        const comparison =
-          expression._tag === "MinCardinality" ? ">=" : expression._tag === "MaxCardinality" ? "<=" : "="
-        return `${count} ${comparison} ${expression.cardinality}`
-      }
-    }
-  }
-
-  const nothing = strict
-    ? `SELECT n.id AS id FROM (SELECT CAST(NULL AS STRING) AS id) n WHERE ${never}`
-    : `SELECT NULL AS id WHERE ${never}`
-  const unionOfIds = (context: Context, selects: ReadonlyArray<string>): string =>
-    selects.length === 0
-      ? nothing
-      : A.join(
-          A.map(selects, (select) => {
-            const l = alias(context, "l")
-            return `SELECT ${col(l, "id")} FROM (${select}) ${l}`
-          }),
-          " UNION "
-        )
-
-  /** The individuals of a named class, as rows of `id`. */
-  const listNamed = (context: Context, name: string, busy: ReadonlySet<string>): string => {
-    if (busy.has(name)) return nothing
-    const within = new Set(busy).add(name)
-    const parts: Array<string> = []
-    const kind = kindOf(name)
-    if (kind !== undefined) {
-      parts.push(
-        `SELECT ${col("t", `"id"`)} AS id FROM ${from(quoted(kind.table), "t")} WHERE ${present(kind, strict ? "t." : "")}`
-      )
-    }
-    const said = declared.get(name)
-    if (said !== undefined) {
-      parts.push(`SELECT ${col("t", `"id"`)} AS id FROM ${from(quoted(said.table), "t")}`)
-    }
-    for (const definition of classOf(name)?.equivalentTo ?? []) {
-      const listed = listOf(context, definition, within)
-      if (listed !== undefined) parts.push(listed)
-    }
-    for (const other of R.values(ontology.classes)) {
-      if (other.name === name) continue
-      if (A.some(other.subClassOf, isNamed(name)) || A.some(other.equivalentTo, isNamed(name))) {
-        parts.push(listNamed(context, other.name, within))
-      }
-    }
-    for (const property of R.values(ontology.properties)) {
-      const domain = isNamed(name)(property.domain) && !onOwnRow(property, kind)
-      const range = isNamed(name)(property.range)
-      if (!domain && !range) continue
-      const pairs = extension(context, property.name, new Set())
-      for (const [is, column] of [
-        [domain, "subject"],
-        [range, "value"]
-      ] as const) {
-        if (!is) continue
-        const p = alias(context, "p")
-        parts.push(`SELECT ${col(p, column)} AS id FROM (${pairs}) ${p}`)
-      }
-    }
-    return unionOfIds(context, parts)
-  }
-
-  const filtered = (
-    context: Context,
-    listed: string,
-    expression: ClassExpression,
-    busy: ReadonlySet<string>
-  ): string => {
-    const row = alias(context, "m")
-    return `SELECT ${row}.id AS id FROM (${listed}) ${row} WHERE ${conditionOf(context, expression, `${row}.id`, busy)}`
-  }
-
-  const subjectsHolding = (
-    context: Context,
-    expression: ClassExpression & { readonly property: PropertyExpression },
-    busy: ReadonlySet<string>
-  ): string => {
-    const row = alias(context, "p")
-    const subjects = `SELECT DISTINCT ${row}.subject AS id FROM (${pairsOf(context, expression.property, new Set())}) ${row}`
-    return filtered(context, subjects, expression, busy)
-  }
-
-  const ofDomain = (
-    context: Context,
-    expression: ClassExpression & { readonly property: PropertyExpression },
-    busy: ReadonlySet<string>
-  ): string | undefined => {
-    const domain = listOf(context, domainOf(expression.property), busy)
-    return domain === undefined ? undefined : filtered(context, domain, expression, busy)
-  }
-
-  /** The individuals of a class, as rows of `id`. `undefined` when they cannot be listed. */
-  const listOf = (context: Context, expression: ClassExpression, busy: ReadonlySet<string>): string | undefined => {
-    switch (expression._tag) {
-      case "Class":
-        return listNamed(context, expression.name, busy)
-      case "Datatype":
-      case "ComplementOf":
-        return undefined
-      case "OneOf": {
-        const type = typeOf(expression)
-        return expression.individuals.length === 0
-          ? nothing
-          : A.join(
-              A.map(expression.individuals, (one) => `SELECT ${literalOf(context, one, type)} AS id`),
-              " UNION "
-            )
-      }
-      case "IntersectionOf": {
-        for (const operand of expression.operands) {
-          const listed = listOf(context, operand, busy)
-          if (listed === undefined) continue
-          // What was listed is of that operand already: only the others are asked.
-          const others = A.filter(expression.operands, (other) => other !== operand)
-          const row = alias(context, "m")
-          const conditions = A.map(others, (other) => conditionOf(context, other, `${row}.id`, busy))
-          return conditions.length === 0
-            ? listed
-            : `SELECT ${row}.id AS id FROM (${listed}) ${row} WHERE ${A.join(conditions, " AND ")}`
-        }
-        return undefined
-      }
-      case "UnionOf": {
-        const parts: Array<string> = []
-        for (const operand of expression.operands) {
-          const listed = listOf(context, operand, busy)
-          if (listed === undefined) return undefined
-          parts.push(listed)
-        }
-        return unionOfIds(context, parts)
-      }
-      case "SomeValuesFrom":
-      case "HasValue":
-      case "HasSelf":
-        return subjectsHolding(context, expression, busy)
-      case "AllValuesFrom":
-      case "MaxCardinality":
-        // One with no value at all is among them, so the whole domain is asked.
-        return ofDomain(context, expression, busy)
-      case "MinCardinality":
-      case "ExactCardinality":
-        return expression.cardinality === 0
-          ? ofDomain(context, expression, busy)
-          : subjectsHolding(context, expression, busy)
-    }
-  }
-
-  const query = (build: (context: Context) => string): Query => {
-    const context: Context = { problems: [], next: 0 }
-    const sql = build(context)
-    return { sql, problems: [...new Set(context.problems)] }
-  }
-
-  // ------------------------------------------------------------------- views
-  const views: Array<View> = []
-  const withoutView: Array<{ term: string; reason: string }> = []
-  for (const cls of R.values(ontology.classes)) {
-    if (!isComputed(cls)) continue
-    const listed = query((context) => listNamed(context, cls.name, new Set()))
-    if (listed.problems.length > 0) {
-      withoutView.push({
-        term: cls.name,
-        reason: `SQL cannot state ${A.join(listed.problems, ", ")}`
+    /** A named property's pairs: the stated ones, and what its axioms add. */
+    const extension = (name: string): string =>
+      O.match(R.get(ontology.properties, name), {
+        onNone: () => noPairs,
+        onSome: (property) =>
+          isBusy(name)
+            ? stated(property)
+            : inside(name, () => {
+                const own = stated(property)
+                const added = [
+                  ...A.map(property.superPropertyOf, pairsOf),
+                  ...A.flatMap(
+                    A.filter(properties, (other) => other.name !== name),
+                    (other: NamedProperty) => [
+                      ...(A.some(other.subPropertyOf, namesProperty(name)) ? [extension(other.name)] : []),
+                      ...(A.some(other.inverseOf, namesProperty(name)) ? [swapped(extension(other.name))] : [])
+                    ]
+                  ),
+                  ...A.map(property.inverseOf, (other) => other.pipe(pairsOf, swapped))
+                ]
+                const united = A.isReadonlyArrayEmpty(added) ? own : union([own, ...added])
+                const symmetric = A.contains(property.characteristics, "Symmetric")
+                  ? union([united, swapped(united)])
+                  : united
+                if (!A.contains(property.characteristics, "Transitive")) return symmetric
+                if (!A.contains(recursive, dialect)) {
+                  cannot(`the transitive property ${property.name}, which ${nameOf[dialect]} cannot close`)
+                  return symmetric
+                }
+                const closure = alias("c")
+                const step = alias("t")
+                return (
+                  `WITH RECURSIVE ${closure}(subject, value) AS (` +
+                  `SELECT subject, value FROM (${symmetric}) ${alias("u")} ` +
+                  `UNION SELECT ${closure}.subject, ${step}.value FROM ${closure} ` +
+                  `JOIN (${symmetric}) ${step} ON ${closure}.value = ${step}.subject` +
+                  `) SELECT subject, value FROM ${closure}`
+                )
+              })
       })
-    } else {
-      views.push({ name: take(sqlName(cls.name), cls.name), term: cls.name, select: listed.sql })
+
+    const pairsOf = (expression: PropertyExpression): string =>
+      Match.valueTags(expression, {
+        Property: (property) => extension(property.name),
+        InverseOf: ({ property }) => property.pipe(pairsOf, swapped),
+        PropertyChain: ({ properties: parts }) => {
+          const mapped = A.map(parts, pairsOf)
+          return A.reduce(A.tailNonEmpty(mapped), A.headNonEmpty(mapped), (left, right) => {
+            const a = alias("a")
+            const b = alias("b")
+            return `SELECT ${a}.subject AS subject, ${b}.value AS value FROM (${left}) ${a} JOIN (${right}) ${b} ON ${a}.value = ${b}.subject`
+          })
+        }
+      })
+
+    const dataCondition: {
+      (of: string): (schema: S.Top) => string
+      (schema: S.Top, of: string): string
+    } = dual(2, (schema: S.Top, of: string): string => {
+      const range = dataRangeOf(schema)
+      const type = typeOfSchema(schema)
+      return O.match(range.oneOf, {
+        onSome: (values) =>
+          `${of} IN (${A.join(
+            A.map(values, (one) => literalOf(one, type)),
+            ", "
+          )})`,
+        onNone: () => {
+          if (type === "json") {
+            cannot("a schema that is not a number, a string or a boolean")
+            return never
+          }
+          A.forEach(range.unstated, (check) => cannot(`the check "${check}"`))
+          const conditions = A.map(range.facets, ({ facet, value }) => {
+            const v = literalOf(value, P.isNumber(value) ? "decimal" : "string")
+            return FacetName.match(facet, {
+              minInclusive: () => `${of} >= ${v}`,
+              minExclusive: () => `${of} > ${v}`,
+              maxInclusive: () => `${of} <= ${v}`,
+              maxExclusive: () => `${of} < ${v}`,
+              minLength: () => `${lengthOf}(${of}) >= ${v}`,
+              maxLength: () => `${lengthOf}(${of}) <= ${v}`,
+              pattern: () => {
+                cannot(`the pattern ${value}`)
+                return never
+              }
+            })
+          })
+          return A.match(conditions, {
+            onEmpty: () => always,
+            onNonEmpty: (stated) => `(${A.join(stated, " AND ")})`
+          })
+        }
+      })
+    })
+
+    const exists: {
+      (condition: (row: string) => string): (property: PropertyExpression) => string
+      (property: PropertyExpression, condition: (row: string) => string): string
+    } = dual(2, (property: PropertyExpression, condition: (row: string) => string): string => {
+      const row = alias("p")
+      return `EXISTS (SELECT 1 FROM (${fresh(() => pairsOf(property))}) ${row} WHERE ${condition(row)})`
+    })
+
+    /** Whether the SQL expression `of` is of a named class. */
+    const memberOf: {
+      (of: string): (name: string) => string
+      (name: string, of: string): string
+    } = dual(2, (name: string, of: string): string =>
+      isBusy(name)
+        ? never
+        : inside(name, () => {
+            const kind = kindOf(name)
+            const parts = [
+              ...kind.pipe(
+                O.map((own) => {
+                  const row = alias("k")
+                  return `EXISTS (SELECT 1 FROM ${quoted(own.table)} ${row} WHERE ${row}."id" = ${of} AND (${present(own, `${row}.`)}))`
+                }),
+                A.fromOption
+              ),
+              ...declaredOf(name).pipe(
+                O.map((said) => {
+                  const row = alias("d")
+                  return `EXISTS (SELECT 1 FROM ${quoted(said.table)} ${row} WHERE ${row}."id" = ${of})`
+                }),
+                A.fromOption
+              ),
+              ...A.map(definitionsOf(name), (definition) => conditionOf(definition, of)),
+              ...A.map(subclassesOf(name), (other) => memberOf(other.name, of)),
+              ...A.flatMap(properties, (property) => [
+                ...(namesClass(name)(property.domain) && !onOwnRow(property, kind)
+                  ? [exists(property, (row) => `${row}.subject = ${of}`)]
+                  : []),
+                ...(namesClass(name)(property.range) ? [exists(property, (row) => `${row}.value = ${of}`)] : [])
+              ])
+            ]
+            return A.match(
+              A.filter(parts, (part) => part !== never),
+              {
+                onEmpty: () => never,
+                onNonEmpty: (real) => `(${A.join(real, " OR ")})`
+              }
+            )
+          })
+    )
+
+    const cardinality: {
+      (comparison: string): (expression: Cardinality, of: string) => string
+      (expression: Cardinality, of: string, comparison: string): string
+    } = dual(3, (expression: Cardinality, of: string, comparison: string): string => {
+      const row = alias("p")
+      const within = O.match(expression.filler, {
+        onNone: () => "",
+        onSome: (filler) => ` AND ${conditionOf(filler, `${row}.value`)}`
+      })
+      return `COALESCE((SELECT COUNT(DISTINCT ${row}.value) FROM (${fresh(() => pairsOf(expression.property))}) ${row} WHERE ${row}.subject = ${of}${within}), 0) ${comparison} ${expression.cardinality}`
+    })
+
+    const conditionOf: {
+      (of: string): (expression: ClassExpression) => string
+      (expression: ClassExpression, of: string): string
+    } = dual(2, (expression: ClassExpression, of: string): string =>
+      Match.valueTags(expression, {
+        Class: (cls) => memberOf(cls.name, of),
+        Datatype: ({ schema }) => dataCondition(schema, of),
+        IntersectionOf: ({ operands }) =>
+          A.match(operands, {
+            onEmpty: () => always,
+            onNonEmpty: (all) =>
+              `(${A.join(
+                A.map(all, (operand) => conditionOf(operand, of)),
+                " AND "
+              )})`
+          }),
+        UnionOf: ({ operands }) =>
+          A.match(operands, {
+            onEmpty: () => never,
+            onNonEmpty: (any) =>
+              `(${A.join(
+                A.map(any, (operand) => conditionOf(operand, of)),
+                " OR "
+              )})`
+          }),
+        ComplementOf: ({ operand }) => `NOT (${conditionOf(operand, of)})`,
+        OneOf: (oneOf) => {
+          const type = typeOf(oneOf)
+          return A.match(oneOf.individuals, {
+            onEmpty: () => never,
+            onNonEmpty: (individuals) =>
+              `${of} IN (${A.join(
+                A.map(individuals, (one) => literalOf(one, type)),
+                ", "
+              )})`
+          })
+        },
+        SomeValuesFrom: ({ filler, property }) =>
+          exists(property, (row) => `${row}.subject = ${of} AND ${conditionOf(filler, `${row}.value`)}`),
+        AllValuesFrom: ({ filler, property }) =>
+          `NOT ${exists(property, (row) => `${row}.subject = ${of} AND NOT (${conditionOf(filler, `${row}.value`)})`)}`,
+        HasValue: ({ property, value }) => {
+          const literal = literalOf(value, property.pipe(rangeOf, typeOf))
+          return exists(property, (row) => `${row}.subject = ${of} AND ${row}.value = ${literal}`)
+        },
+        HasSelf: ({ property }) => exists(property, (row) => `${row}.subject = ${of} AND ${row}.value = ${of}`),
+        MinCardinality: (restriction) => cardinality(restriction, of, ">="),
+        MaxCardinality: (restriction) => cardinality(restriction, of, "<="),
+        ExactCardinality: (restriction) => cardinality(restriction, of, "=")
+      })
+    )
+
+    const unionOfIds = (selects: ReadonlyArray<string>): string =>
+      A.match(selects, {
+        onEmpty: () => nothing,
+        onNonEmpty: (all) =>
+          A.join(
+            A.map(all, (select) => {
+              const l = alias("l")
+              return `SELECT ${col(l, "id")} FROM (${select}) ${l}`
+            }),
+            " UNION "
+          )
+      })
+
+    /** The individuals of a named class, as rows of `id`. */
+    const listNamed = (name: string): string =>
+      isBusy(name)
+        ? nothing
+        : inside(name, () => {
+            const kind = kindOf(name)
+            return unionOfIds([
+              ...kind.pipe(
+                O.map(
+                  (own) =>
+                    `SELECT ${col("t", `"id"`)} AS id FROM ${from(quoted(own.table), "t")} WHERE ${present(own, strict ? "t." : "")}`
+                ),
+                A.fromOption
+              ),
+              ...declaredOf(name).pipe(
+                O.map((said) => `SELECT ${col("t", `"id"`)} AS id FROM ${from(quoted(said.table), "t")}`),
+                A.fromOption
+              ),
+              ...A.flatMap(definitionsOf(name), (definition) => definition.pipe(listOf, A.fromOption)),
+              ...A.map(subclassesOf(name), (other) => listNamed(other.name)),
+              ...A.flatMap(properties, (property) => {
+                const domain = namesClass(name)(property.domain) && !onOwnRow(property, kind)
+                const range = namesClass(name)(property.range)
+                if (!domain && !range) return []
+                const pairs = fresh(() => extension(property.name))
+                const idsOf = (column: string): string => {
+                  const p = alias("p")
+                  return `SELECT ${col(p, column)} AS id FROM (${pairs}) ${p}`
+                }
+                return [...(domain ? [idsOf("subject")] : []), ...(range ? [idsOf("value")] : [])]
+              })
+            ])
+          })
+
+    const filtered: {
+      (expression: ClassExpression): (listed: string) => string
+      (listed: string, expression: ClassExpression): string
+    } = dual(2, (listed: string, expression: ClassExpression): string => {
+      const row = alias("m")
+      return `SELECT ${row}.id AS id FROM (${listed}) ${row} WHERE ${conditionOf(expression, `${row}.id`)}`
+    })
+
+    const subjectsHolding = (expression: Restriction): string => {
+      const row = alias("p")
+      const subjects = `SELECT DISTINCT ${row}.subject AS id FROM (${fresh(() => pairsOf(expression.property))}) ${row}`
+      return filtered(subjects, expression)
     }
+
+    const ofDomain = (expression: Restriction): O.Option<string> =>
+      expression.property.pipe(
+        domainOf,
+        listOf,
+        O.map((domain) => filtered(domain, expression))
+      )
+
+    /** The individuals of a class, as rows of `id`. None when they cannot be listed. */
+    const listOf = (expression: ClassExpression): O.Option<string> =>
+      Match.valueTags(expression, {
+        Class: (cls) => O.some(listNamed(cls.name)),
+        Datatype: () => O.none(),
+        ComplementOf: () => O.none(),
+        OneOf: (oneOf) => {
+          const type = typeOf(oneOf)
+          return O.some(
+            A.match(oneOf.individuals, {
+              onEmpty: () => nothing,
+              onNonEmpty: (individuals) =>
+                A.join(
+                  A.map(individuals, (one) => `SELECT ${literalOf(one, type)} AS id`),
+                  " UNION "
+                )
+            })
+          )
+        },
+        IntersectionOf: ({ operands }) =>
+          O.map(
+            A.findFirst(operands, (operand) =>
+              operand.pipe(
+                listOf,
+                O.map((listed) => ({ operand, listed }))
+              )
+            ),
+            ({ operand, listed }) => {
+              const row = alias("m")
+              return A.match(
+                A.map(
+                  A.filter(operands, (other) => other !== operand),
+                  (other) => conditionOf(other, `${row}.id`)
+                ),
+                {
+                  onEmpty: () => listed,
+                  onNonEmpty: (conditions) =>
+                    `SELECT ${row}.id AS id FROM (${listed}) ${row} WHERE ${A.join(conditions, " AND ")}`
+                }
+              )
+            }
+          ),
+        UnionOf: ({ operands }) =>
+          O.map(
+            A.reduce(operands, O.some<ReadonlyArray<string>>([]), (parts, operand) =>
+              O.flatMap(parts, (listed) =>
+                operand.pipe(
+                  listOf,
+                  O.map((one) => A.append(listed, one))
+                )
+              )
+            ),
+            unionOfIds
+          ),
+        SomeValuesFrom: (restriction) => restriction.pipe(subjectsHolding, O.some),
+        HasValue: (restriction) => restriction.pipe(subjectsHolding, O.some),
+        HasSelf: (restriction) => restriction.pipe(subjectsHolding, O.some),
+        AllValuesFrom: ofDomain,
+        MaxCardinality: ofDomain,
+        MinCardinality: (restriction) =>
+          restriction.cardinality === 0 ? ofDomain(restriction) : restriction.pipe(subjectsHolding, O.some),
+        ExactCardinality: (restriction) =>
+          restriction.cardinality === 0 ? ofDomain(restriction) : restriction.pipe(subjectsHolding, O.some)
+      })
+
+    return { literalOf, pairsOf, conditionOf, listOf, listNamed }
   }
+
+  /** Build one query's statement, and what SQL could not state in it. */
+  const inScope = <A>(
+    statement: (built: ReturnType<typeof statementsIn>) => A
+  ): { readonly made: A; readonly problems: ReadonlyArray<string> } => {
+    const scope: Scope = {
+      next: MutableRef.make(0),
+      problems: MutableRef.make<ReadonlyArray<string>>([]),
+      busy: MutableRef.make(HashSet.empty<string>())
+    }
+    const made = statement(statementsIn(scope))
+    return { made, problems: scope.problems.pipe(MutableRef.get, A.dedupe) }
+  }
+  const query = (statement: (built: ReturnType<typeof statementsIn>) => string): Query => {
+    const { made, problems } = inScope(statement)
+    return Query.make({ sql: made, problems })
+  }
+
+  const [viewed, unviewed] = A.partition(
+    A.map(A.filter(classes, isComputed), (cls) => ({ cls, listed: query((built) => built.listNamed(cls.name)) })),
+    (entry) => (A.isReadonlyArrayEmpty(entry.listed.problems) ? Result.succeed(entry) : Result.fail(entry))
+  )
+  const views = A.map(viewed, ({ cls, listed }) =>
+    View.make({ name: sqlName(cls.name), term: cls.name, select: listed.sql })
+  )
+  const withoutView = A.map(unviewed, ({ cls, listed }) =>
+    Unviewable.make({ term: cls.name, reason: `SQL cannot state ${A.join(listed.problems, ", ")}` })
+  )
+
+  /** Two terms that would share a table's name, each told against the one that took the name last. */
+  const problems = A.reduce(
+    [
+      ...laidOut.takes,
+      ...A.map(declaredTables, (table): Take => ({ name: table.table, term: table.cls })),
+      ...A.map(views, (view): Take => ({ name: view.name, term: view.term }))
+    ],
+    { holders: R.empty<string, string>(), found: A.empty<string>() },
+    ({ holders, found }, { name, term }) => ({
+      holders: R.set(holders, name, term),
+      found: R.get(holders, name).pipe(
+        O.filter((holder) => holder !== term),
+        O.match({
+          onNone: () => found,
+          onSome: (holder) => A.append(found, `${holder} and ${term} would both be the table ${name}`)
+        })
+      )
+    })
+  ).found
 
   return {
     ontology,
@@ -929,103 +1336,94 @@ export const compile: {
     tables,
     views,
     withoutView,
-    problems: layoutProblems,
+    problems,
     typeOf,
-    storageOf: (property) => {
-      const pairs = pairTables.get(property.name)
-      if (pairs !== undefined) return { _tag: "Pairs", table: pairs }
-      for (const kind of kinds.values()) {
-        const column = kind.columns.get(property.name)
-        if (column !== undefined) return { _tag: "Column", table: kind.table, column, id: kind.id }
-      }
-      // A property the ontology does not list is kept as pairs of text.
-      return {
-        _tag: "Pairs",
-        table: { table: sqlName(property.name), subject: "string", value: "string" }
-      }
-    },
-    declaredIn: (cls) => {
-      const kind = kindOf(cls.name)
-      if (kind !== undefined) return { _tag: "Kind", table: kind.table, id: kind.id }
-      const said = declared.get(cls.name)
-      return said !== undefined ? { _tag: "Declared", table: said.table, id: said.id } : undefined
-    },
-    literal: (value, type) => query((context) => literalOf(context, value, type)),
-    members: (expression) => {
-      let listable = true
-      const made = query((context) => {
-        const listed = listOf(context, expression, new Set())
-        if (listed === undefined) listable = false
-        return listed ?? nothing
-      })
-      return listable ? made : undefined
-    },
-    has: (expression, individual) =>
-      query((context) => {
-        const of = literalOf(context, individual, typeOf(expression))
-        return `SELECT CASE WHEN ${conditionOf(context, expression, of, new Set())} THEN 1 ELSE 0 END AS ok`
+    storageOf: (property) =>
+      O.match(pairsOf(property.name), {
+        onSome: (table) => Storage.cases.Pairs.make({ table }),
+        onNone: () =>
+          O.match(columnOf(property.name), {
+            onSome: ({ kind, column }) => Storage.cases.Column.make({ table: kind.table, column, id: kind.id }),
+            onNone: () =>
+              Storage.cases.Pairs.make({
+                table: PairTable.make({ table: sqlName(property.name), subject: "string", value: "string" })
+              })
+          })
       }),
-    pairs: (property) => query((context) => pairsOf(context, property, new Set())),
-    condition: (expression, of) => query((context) => conditionOf(context, expression, of, new Set()))
+    declaredIn: (cls) =>
+      kindOf(cls.name).pipe(
+        O.map((kind) => DeclaredIn.cases.Kind.make({ table: kind.table, id: kind.id })),
+        O.orElse(() =>
+          declaredOf(cls.name).pipe(O.map((said) => DeclaredIn.cases.Declared.make({ table: said.table, id: said.id })))
+        )
+      ),
+    literal: dual(2, (value: unknown, type: ValueType): Query => query((built) => built.literalOf(value, type))),
+    members: (expression) => {
+      const { made, problems: unstated } = inScope((built) => built.listOf(expression))
+      return O.map(made, (sql) => Query.make({ sql, problems: unstated }))
+    },
+    has: dual(2, (expression: ClassExpression, individual: unknown): Query =>
+      query((built) => {
+        const of = built.literalOf(individual, typeOf(expression))
+        return `SELECT CASE WHEN ${built.conditionOf(expression, of)} THEN 1 ELSE 0 END AS ok`
+      })
+    ),
+    pairs: (property) => query((built) => built.pairsOf(property)),
+    condition: dual(2, (expression: ClassExpression, of: string): Query =>
+      query((built) => built.conditionOf(expression, of))
+    )
   }
 })
 
 /**
- * The statements that make an ontology's tables, indexes and views in an
- * empty database, in the order to run them.
+ * The statements that make an ontology's tables, indexes and views in an empty database, in the order to run them.
+ * Spanner names a table's key after its columns, not among them, and says whose rights a view reads with; MySQL has
+ * no `CREATE INDEX IF NOT EXISTS`, so its indexes are made with the table.
+ *
+ * @category getters
  */
 export const statements = (compiled: Compiled): ReadonlyArray<string> => {
   const { dialect } = compiled
-  const out: Array<string> = []
-  for (const table of compiled.tables) {
-    const columns = [
-      ...A.map(table.key, (column) => `${quoted(column.name)} ${columnType(column.type, dialect, true)} NOT NULL`),
-      ...A.map(table.columns, (column) =>
-        column.name === "_declared"
-          ? dialect === "spanner"
-            ? `"_declared" INT64 NOT NULL DEFAULT (0)`
-            : `"_declared" INTEGER NOT NULL DEFAULT 0`
-          : `${quoted(column.name)} ${columnType(column.type, dialect, A.contains(table.indexed, column.name))}`
-      ),
-      // Spanner names a table's key after its columns, not among them.
-      ...(dialect === "spanner"
-        ? []
-        : [
-            `PRIMARY KEY (${A.join(
-              A.map(table.key, (column) => quoted(column.name)),
-              ", "
-            )})`
-          ]),
-      // MySQL has no CREATE INDEX IF NOT EXISTS: its indexes are made with the table.
-      ...(dialect === "mysql"
-        ? A.map(table.indexed, (column) => `INDEX ${quoted(`${table.name}_${column}`)} (${quoted(column)})`)
-        : [])
-    ]
-    out.push(
-      `CREATE TABLE IF NOT EXISTS ${quoted(table.name)} (${A.join(columns, ", ")})` +
-        (dialect === "spanner"
-          ? ` PRIMARY KEY (${A.join(
-              A.map(table.key, (column) => quoted(column.name)),
-              ", "
-            )})`
-          : "")
+  const keyOf = (table: Table): string =>
+    A.join(
+      A.map(table.key, (column) => quoted(column.name)),
+      ", "
     )
-    for (const column of dialect === "mysql" ? [] : table.indexed) {
-      out.push(
-        `CREATE INDEX IF NOT EXISTS ${quoted(`${table.name}_${column}`)} ON ${quoted(table.name)} (${quoted(column)})`
+  const columnsOf = (table: Table): ReadonlyArray<string> => [
+    ...A.map(table.key, (column) => `${quoted(column.name)} ${keyType(column.type, dialect)} NOT NULL`),
+    ...A.map(table.columns, (column) =>
+      column.name === "_declared"
+        ? dialect === "spanner"
+          ? `"_declared" INT64 NOT NULL DEFAULT (0)`
+          : `"_declared" INTEGER NOT NULL DEFAULT 0`
+        : `${quoted(column.name)} ${(A.contains(table.indexed, column.name) ? keyType : columnType)(column.type, dialect)}`
+    ),
+    ...(dialect === "spanner" ? [] : [`PRIMARY KEY (${keyOf(table)})`]),
+    ...(dialect === "mysql"
+      ? A.map(table.indexed, (column) => `INDEX ${quoted(`${table.name}_${column}`)} (${quoted(column)})`)
+      : [])
+  ]
+  return [
+    ...A.flatMap(compiled.tables, (table) => [
+      `CREATE TABLE IF NOT EXISTS ${quoted(table.name)} (${A.join(columnsOf(table), ", ")})${dialect === "spanner" ? ` PRIMARY KEY (${keyOf(table)})` : ""}`,
+      ...A.map(
+        dialect === "mysql" ? [] : table.indexed,
+        (column) =>
+          `CREATE INDEX IF NOT EXISTS ${quoted(`${table.name}_${column}`)} ON ${quoted(table.name)} (${quoted(column)})`
       )
-    }
-  }
-  for (const view of compiled.views) {
-    if (dialect === "spanner") {
-      // A view of Spanner says whose rights it reads with.
-      out.push(`CREATE OR REPLACE VIEW ${quoted(view.name)} SQL SECURITY INVOKER AS ${view.select}`)
-    } else if (dialect !== "sqlite") {
-      out.push(`CREATE OR REPLACE VIEW ${quoted(view.name)} AS ${view.select}`)
-    } else {
-      out.push(`DROP VIEW IF EXISTS ${quoted(view.name)}`)
-      out.push(`CREATE VIEW ${quoted(view.name)} AS ${view.select}`)
-    }
-  }
-  return out
+    ]),
+    ...A.flatMap(compiled.views, (view) =>
+      Dialect.matchOrElse(
+        dialect,
+        {
+          spanner: () => [`CREATE OR REPLACE VIEW ${quoted(view.name)} SQL SECURITY INVOKER AS ${view.select}`],
+          sqlite: () => [
+            `DROP VIEW IF EXISTS ${quoted(view.name)}`,
+            `CREATE VIEW ${quoted(view.name)} AS ${view.select}`
+          ]
+        },
+        () => [`CREATE OR REPLACE VIEW ${quoted(view.name)} AS ${view.select}`]
+      )
+    )
+  ]
 }
