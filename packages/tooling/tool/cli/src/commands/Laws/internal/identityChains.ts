@@ -485,7 +485,8 @@ export const composerVerb: {
    * ```ts
    * import { composerVerb } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -497,7 +498,7 @@ export const composerVerb: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * O.isNone(composerVerb(context)(expression('other.id("Item")'))) // => true
@@ -512,7 +513,8 @@ export const composerVerb: {
    * ```ts
    * import { composerVerb } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -524,7 +526,7 @@ export const composerVerb: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * composerVerb(expression('$I.id("Item")'), context) // => O.some("id")
@@ -553,7 +555,8 @@ export const namedApplication: {
    * ```ts
    * import { namedApplication } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -565,7 +568,7 @@ export const namedApplication: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * O.isNone(namedApplication(context)(expression('$I.named("Row")'))) // => true
@@ -580,7 +583,8 @@ export const namedApplication: {
    * ```ts
    * import { namedApplication } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -592,7 +596,7 @@ export const namedApplication: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * O.isSome(namedApplication(expression('$I.named({ description: "A row" })("Row")'), context)) // => true
@@ -638,7 +642,8 @@ export const slotOf: {
    * ```ts
    * import { slotOf } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -650,7 +655,7 @@ export const slotOf: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * slotOf(context)(expression("item")).naming // => "None"
@@ -665,7 +670,8 @@ export const slotOf: {
    * ```ts
    * import { slotOf } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -677,7 +683,7 @@ export const slotOf: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * slotOf(expression('$I.id("Item")'), context).given // => O.some("Item")
@@ -806,7 +812,8 @@ export const chainOf: {
    * ```ts
    * import { chainOf } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -818,7 +825,7 @@ export const chainOf: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * chainOf(context)(expression("item.pipe(first, second)")).steps.length // => 2
@@ -833,7 +840,8 @@ export const chainOf: {
    * ```ts
    * import { chainOf } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -845,7 +853,7 @@ export const chainOf: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * chainOf(expression("item.pipe(check)"), context).base.type // => "Identifier"
@@ -926,7 +934,8 @@ export const isSchemaValue: {
    * ```ts
    * import { isSchemaValue } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -938,7 +947,7 @@ export const isSchemaValue: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * isSchemaValue(context)(expression('"SKU"')) // => false
@@ -953,7 +962,8 @@ export const isSchemaValue: {
    * ```ts
    * import { isSchemaValue } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -965,7 +975,7 @@ export const isSchemaValue: {
    * const expression = (source: string) => {
    *   const program = O.getOrThrow(parseFile("example.ts", source).program)
    *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
-   *   return O.getOrThrow(field(statement, "expression"))
+   *   return O.getOrThrow(child(statement, "expression"))
    * }
    *
    * isSchemaValue(expression("S.Struct({})"), context) // => true
