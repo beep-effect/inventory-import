@@ -383,10 +383,12 @@ export const authTrialCommand = Command.make(
   "trial",
   {
     accessOnly: Flag.Boolean("access-only").pipe(
-      Flag.withDescription("Read the dedicated workers.dev access trial with email disabled")
+      Flag.withDescription("Read the dedicated workers.dev access trial with email disabled"),
+      Flag.withDefault(false)
     ),
     prepare: Flag.Boolean("prepare").pipe(
-      Flag.withDescription("Create the synthetic fixture after verifying the deployed stage")
+      Flag.withDescription("Create the synthetic fixture after verifying the deployed stage"),
+      Flag.withDefault(false)
     )
   },
   trial

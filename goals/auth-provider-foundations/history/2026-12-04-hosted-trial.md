@@ -8,6 +8,8 @@ description: "Operator steps and the observations needed for the storage adoptio
 
 The agent runs the access trial in the preview account after hosted CI and Preview pass on the same commit in #1042. Benjamin authorized one metered access trial on the existing subscription. The separate inbox trial still has a zero incremental spend ceiling. Confirm the preview account, free Neon organization and applicable entitlements before provisioning. [Trial authorization](../../../explorations/better-auth/decisions/2026-12-04-run-dedicated-trial-after-ci.md) · [Operating authority](../../../docs/operations.md) · [Inbox and cleanup scope](../../../explorations/better-auth/decisions/2026-12-04-free-capacity-hosted-trial.md)
 
+The [hosted access receipt](2026-12-05-access-trial-receipt.md) records the two applies, independent sessions, revocation, saved decision and provider readbacks.
+
 ## Run access first on the dedicated Worker address
 
 Benjamin chose [access before email](../../../explorations/better-auth/decisions/2026-12-04-test-access-before-email.md). The `auth-access` stage owns its two Workers, D1 roster and Neon project. Its website uses the preview account’s Worker address. The model is private. Ordinary PR previews and the separate `auth-integration` inbox stage have their own resources.
