@@ -2,6 +2,10 @@
  * What the person decided for one row of a file, as code holds it and as it is stored and sent (its flags). The one
  * thing not to break: a decision saved by an older build still reads, and one saved now looks the same.
  *
+ * **Details**
+ *
+ * decision: 2026-11-29-store-edits-in-item-field-order
+ *
  * @packageDocumentation
  */
 
@@ -144,8 +148,7 @@ export declare namespace RowDecisionFlags {
 
 /**
  * The values typed, one pair a field, in the order of the item's fields (`fields`: Name before Unit cost), the order
- * columns have everywhere on screen, whatever order they were typed in (Benjamin, 2026-11-29: "The item's field
- * order"). The one order a decision's typed values are stored, sent and said in.
+ * columns have everywhere on screen, whatever order they were typed in. The one order a decision's typed values are stored, sent and said in.
  *
  * **Example** (Showing item edits in field order)
  *

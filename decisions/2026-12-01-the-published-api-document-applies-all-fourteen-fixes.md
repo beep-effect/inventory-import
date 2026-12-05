@@ -4,6 +4,8 @@ title: "The published API document applies all 14 fixes, and page numbers are di
 date: 2026-12-01
 state: answered
 governs:
+  - packages/catalog/contract/test/CatalogOpenApi.test.ts
+  - packages/catalog/contract/src/Catalog.contract.ts#DigitsNumber
   - packages/foundation/modeling/schema/src/Wire.schema.ts#absentAsNone
 ---
 
