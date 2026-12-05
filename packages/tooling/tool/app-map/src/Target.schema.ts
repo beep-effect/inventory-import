@@ -93,6 +93,11 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
       )
     }).pipe(S.annotateKey({ description: "Independent request and action limits" })),
     capture: S.Struct({
+      recordHosts: text.pipe(
+        S.Array,
+        S.optionalKey,
+        S.annotateKey({ description: "Allowed hosts whose network traffic may be recorded after sign-in" })
+      ),
       denyRoutes: S.Array(path).pipe(S.annotateKey({ description: "Routes that may never be recorded" })),
       denyDialogs: S.Array(text).pipe(S.annotateKey({ description: "Dialog selectors excluded from recording" })),
       maskFields: S.Array(text).pipe(S.annotateKey({ description: "Field selectors masked in captures" }))
@@ -196,6 +201,7 @@ export declare namespace Target {
     readonly prefix?: string
     readonly pace: { readonly requestsPerMinute: number; readonly actionIntervalMs: number }
     readonly capture: {
+      readonly recordHosts?: ReadonlyArray<string>
       readonly denyRoutes: ReadonlyArray<string>
       readonly denyDialogs: ReadonlyArray<string>
       readonly maskFields: ReadonlyArray<string>
