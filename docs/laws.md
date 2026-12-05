@@ -379,7 +379,10 @@ copied tests included, with no override.
   emptiness test is `A.isReadonlyArrayEmpty`, `A.isReadonlyArrayNonEmpty`, `Str.isEmpty` or `Str.isNonEmpty`, never a
   `.length` against zero or one, a `.length` as a condition or a comparison with `""` (`empty-checks:check`); and every
   module opens with a JSDoc header closed by `@packageDocumentation`, never a `//` comment, every source module with
-  one (`module-headers:check`). Both read the vendored ui components too. And every list method the type-check's
+  one (`module-headers:check`). Its safe fix (`moduleHeaderRewrites`, listed in `safeFixSpecs`) writes an opening `//`
+  run or `/* */` block that a blank line follows as that header, word for word, and adds the blank line a header
+  lacks; a comment that touches the first statement, a JSDoc block with no `@packageDocumentation` and a header after
+  `"use client"` are left refused, for a person to read. Both read the vendored ui components too. And every list method the type-check's
   `preferEffectArray` leaves alone (`.includes`, `.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`,
   `.concat`, and `Array.from`/`Array.of`) is an `effect/Array` call (`native-arrays:check`, ID-3), outside the vendored
   ui components and the `.mjs` scripts. No law has a ledger (goals/idiom-rules emptied and deleted the first two, the
