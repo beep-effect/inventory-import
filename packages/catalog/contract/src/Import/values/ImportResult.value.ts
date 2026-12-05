@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Num from "effect/Number"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -92,11 +93,7 @@ const isWire: (input: unknown) => input is ImportResultShape = S.is(ImportResult
 const addsUp = (result: ImportResultShape): boolean => {
   const counted = resultCounts(result.rows)
   return (
-    result.created === counted.created &&
-    result.updated === counted.updated &&
-    result.already === counted.already &&
-    result.notImported === counted.notImported &&
-    result.takenBack === counted.takenBack &&
+    R.every(counted, (count, outcome) => result[outcome] === count) &&
     result.fixed.rows <= result.fixed.cells &&
     (result.fixed.rows === 0) === (result.fixed.cells === 0) &&
     result.fixed.rows <= result.created + result.updated
