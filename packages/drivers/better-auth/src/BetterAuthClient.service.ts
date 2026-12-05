@@ -293,7 +293,7 @@ class PasskeyListAnswer extends S.Opaque<PasskeyListAnswer, { readonly brand: un
 /**
  * Add, list and remove the current member's passkeys, or initiate a WebAuthn sign-in on this origin.
  *
- * @category constants
+ * @category instances
  */
 export const memberPasskeys = {
   add: (name: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.add(name)))),
