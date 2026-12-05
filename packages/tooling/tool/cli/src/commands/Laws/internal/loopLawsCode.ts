@@ -73,7 +73,19 @@ const isBooleanLiteral = (node: Node): boolean => node.type === syntaxNodeTypes.
  * `expect(Module.is…(x)).toBe(true)` (or `false`) for `Result`, `Exit`, `Option`, `Schema` and `Predicate`, Schema's
  * curried `S.is(X)(x)` among them. It reads the call only, not what the test does with the value after.
  *
- * @example handNarrowings(parsed("assertTrue(O.isSome(x))")) // [0]
+ * **Example** (Locating an assertion on an Option guard)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { handNarrowings } from "./loopLawsCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "assertTrue(O.isSome(x))"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * handNarrowings(program) // => [0]
+ * ```
+ *
+ * @category getters
  */
 export const handNarrowings = (program: Node): ReadonlyArray<number> =>
   A.map(
@@ -158,7 +170,21 @@ const onSomeOf = (handlers: Node): O.Option<Node> =>
  * gives its value back: `identity`, `F.identity` or `(a) => a`. That is `O.getOrElse(x, onNone)`, a fallback the
  * defaults law counts as one (decision of 2026-12-01, "an O.match identity is a fallback").
  *
- * @example isIdentityMatch(parsedExpression("O.match(x, { onNone: () => 0, onSome: identity })")) // true
+ * **Example** (Recognizing an identity handler for Some)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { isIdentityMatch } from "./loopLawsCode.ts"
+ * import { child, nodes, parsedAs } from "./tryCode.ts"
+ *
+ * const source = "O.match(x, { onNone: () => 0, onSome: identity })"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * const statement = nodes(program["body"])[0]!
+ * const call = O.getOrThrow(child(statement, "expression"))
+ * isIdentityMatch(call) // => true
+ * ```
+ *
+ * @category predicates
  */
 export const isIdentityMatch = (node: Node): boolean =>
   O.exists(
@@ -171,7 +197,19 @@ export const isIdentityMatch = (node: Node): boolean =>
 /**
  * The places of an `O.match` whose `onSome` gives its value back (`isIdentityMatch`).
  *
- * @example identityMatches(parsed("O.match(x, { onNone: () => 0, onSome: identity })")) // [0]
+ * **Example** (Locating an Option match with an identity handler)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { identityMatches } from "./loopLawsCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "O.match(x, { onNone: () => 0, onSome: identity })"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * identityMatches(program) // => [0]
+ * ```
+ *
+ * @category getters
  */
 export const identityMatches = (program: Node): ReadonlyArray<number> =>
   A.map(
@@ -191,7 +229,19 @@ const isStringLiteralType = (node: Node): boolean =>
  * The places of a type alias that is a union of string literals (`type Outcome = "ready" | "left-out"`), each at the
  * alias. An alias inside a `declare namespace` is not read: that is where a schema's encoded side is written out.
  *
- * @example literalUnionAliases(parsed('type K = "a" | "b"')) // [0]
+ * **Example** (Locating a union of two string literals)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { literalUnionAliases } from "./loopLawsCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "type K = \"a\" | \"b\""
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * literalUnionAliases(program) // => [0]
+ * ```
+ *
+ * @category getters
  */
 export const literalUnionAliases = (program: Node): ReadonlyArray<number> => {
   const found: Array<number> = []
@@ -246,7 +296,19 @@ const isGenerator = (node: Node): boolean =>
  * the arrow: an argument of a call that starts from `it` or `test` (`it.effect`, `it.scoped`, `it.effect.each(…)`).
  * The global rule is that a function giving back an effect's generator is `Effect.fn` or `Effect.fnUntraced`.
  *
- * @example thunkedGenerators(parsed('it.effect("a", () => Effect.gen(function* () {}))')) // [15]
+ * **Example** (Locating the arrow that wraps an effect test body)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { thunkedGenerators } from "./loopLawsCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "it.effect(\"a\", () => Effect.gen(function* () {}))"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * thunkedGenerators(program) // => [source.indexOf("() =>")]
+ * ```
+ *
+ * @category getters
  */
 export const thunkedGenerators = (program: Node): ReadonlyArray<number> =>
   A.flatMap(
