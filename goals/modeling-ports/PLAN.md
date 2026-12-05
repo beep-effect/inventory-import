@@ -65,3 +65,7 @@ The port waits on Benjamin for two laws (2026-12-05):
   carry a `literal-case:` line. Each package's `test/support/fcRuns.ts` takes its run count with no default.
 - 2026-12-05: of upstream's `Iri` tests only `test/Iri.test.ts` is ported; `IriBinding.test.ts` tests the old
   identity composer, which this repository replaces with each package's own `$I`.
+- 2026-12-05: a ported file that reads text a character at a time is exempted from the defaults law by name, as the
+  csv and xlsx readers are; every other place, tests included, is rewritten ([decision](../../explorations/ideal-architecture/decisions/2026-12-05-modeling-port-readers-take-the-csv-defaults-exemption.md)).
+- 2026-12-05: the ported folders join the locale laws' English-only list, so semver's count-chosen messages stay
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-05-modeling-libraries-stay-english.md)).
