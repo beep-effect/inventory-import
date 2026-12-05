@@ -34,12 +34,12 @@ import {
   SeveralValueOperator,
   TwoValueOperator
 } from "./Condition.ts"
+import type { FormatChoiceId } from "./FormatChoice.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import { conditionOfDraft, fromFilter, operandOf, toFilter } from "./QueryEdit.rules.ts"
-import type { FormatChoiceId } from "./FormatChoice.ts"
+import { RelativeRange, WithinRange } from "./RelativeRange.ts"
 import type { AddressEntry } from "./TableAddress.ts"
 import { QueryKey, ViewKey } from "./TableAddress.ts"
-import { RelativeRange, WithinRange } from "./RelativeRange.ts"
 import { TableQuery } from "./TableQuery.ts"
 import { groupByPin } from "./TableView.rules.ts"
 import { ColumnPin, ColumnView, ColumnWidth, TableView } from "./TableView.ts"
@@ -119,7 +119,10 @@ const secondKeys = (
 ): ReadonlyArray<string> =>
   A.flatMap(keys, (key) =>
     A.map(
-      A.drop(A.filter(entries, ([found]) => found === keyOf(prefix, key)), 1),
+      A.drop(
+        A.filter(entries, ([found]) => found === keyOf(prefix, key)),
+        1
+      ),
       ([, text]) => `${key}: "${text}" is a second ${key} key`
     )
   )
@@ -160,9 +163,10 @@ export const ownsViewKey: {
  * @category rules
  */
 export const replaceOwned: {
-  (owns: (key: string) => boolean, written: ReadonlyArray<AddressEntry>): (
-    current: ReadonlyArray<AddressEntry>
-  ) => ReadonlyArray<AddressEntry>
+  (
+    owns: (key: string) => boolean,
+    written: ReadonlyArray<AddressEntry>
+  ): (current: ReadonlyArray<AddressEntry>) => ReadonlyArray<AddressEntry>
   (
     current: ReadonlyArray<AddressEntry>,
     owns: (key: string) => boolean,
@@ -174,7 +178,11 @@ export const replaceOwned: {
     current: ReadonlyArray<AddressEntry>,
     owns: (key: string) => boolean,
     written: ReadonlyArray<AddressEntry>
-  ): ReadonlyArray<AddressEntry> => A.appendAll(A.filter(current, ([key]) => !owns(key)), written)
+  ): ReadonlyArray<AddressEntry> =>
+    A.appendAll(
+      A.filter(current, ([key]) => !owns(key)),
+      written
+    )
 )
 
 // -----------------------------------------------------------------------------
@@ -202,21 +210,25 @@ const listStart: ListRead = { items: Chunk.empty(), item: "", quoted: false, was
 
 const readList = (text: string): ReadonlyArray<string> => {
   const units = Str.split(text, "")
-  const end = A.reduce(
-    units,
-    listStart,
-    (at: ListRead, unit, index): ListRead =>
-      at.skip
-        ? { ...at, skip: false }
-        : unit === '"'
-          ? at.quoted && units[index + 1] === '"'
-            ? { ...at, item: `${at.item}"`, skip: true }
-            : { ...at, quoted: !at.quoted, wasQuoted: true }
-          : unit === "," && !at.quoted
-            ? { ...at, items: Chunk.append(at.items, at.wasQuoted ? at.item : Str.trim(at.item)), item: "", wasQuoted: false }
-            : { ...at, item: `${at.item}${unit}` }
+  const end = A.reduce(units, listStart, (at: ListRead, unit, index): ListRead =>
+    at.skip
+      ? { ...at, skip: false }
+      : unit === '"'
+        ? at.quoted && units[index + 1] === '"'
+          ? { ...at, item: `${at.item}"`, skip: true }
+          : { ...at, quoted: !at.quoted, wasQuoted: true }
+        : unit === "," && !at.quoted
+          ? {
+              ...at,
+              items: Chunk.append(at.items, at.wasQuoted ? at.item : Str.trim(at.item)),
+              item: "",
+              wasQuoted: false
+            }
+          : { ...at, item: `${at.item}${unit}` }
   )
-  return Str.isEmpty(text) ? [] : Chunk.toReadonlyArray(Chunk.append(end.items, end.wasQuoted ? end.item : Str.trim(end.item)))
+  return Str.isEmpty(text)
+    ? []
+    : end.items.pipe(Chunk.append(end.wasQuoted ? end.item : Str.trim(end.item)), Chunk.toReadonlyArray)
 }
 
 // -----------------------------------------------------------------------------
@@ -285,10 +297,7 @@ const conditionOfText = (
   text: string
 ): Result.Result<Condition, string> => {
   const property = PropertyApiName.make(column.property.name)
-  const found = A.findFirst(
-    allNamesLongestFirst,
-    ([, name]) => text === name || Str.startsWith(`${name}.`)(text)
-  )
+  const found = A.findFirst(allNamesLongestFirst, ([, name]) => text === name || Str.startsWith(`${name}.`)(text))
   if (O.isNone(found)) {
     return Result.fail(`${column.property.name}: "${text}" names no comparison`)
   }
@@ -297,10 +306,18 @@ const conditionOfText = (
   // A value read as the column's data type, and one of its codes where the property lists them.
   const codes = column.property.definition.options
   const read = (typed: string): Result.Result<ScalarValue, string> =>
-    operandOf(column, typed).pipe(Result.mapError(kind => `${column.property.name}: "${typed}" is not ${aKind(kind)}`), Result.flatMap(value => O.match(codes, {
-    onNone: () => Result.succeed(value),
-    onSome: listed => A.contains(listed, value) ? Result.succeed(value) : Result.fail(`${column.property.name}: "${typed}" is not one of its values`)
-})))
+    operandOf(column, typed).pipe(
+      Result.mapError((kind) => `${column.property.name}: "${typed}" is not ${aKind(kind)}`),
+      Result.flatMap((value) =>
+        O.match(codes, {
+          onNone: () => Result.succeed(value),
+          onSome: (listed) =>
+            A.contains(listed, value)
+              ? Result.succeed(value)
+              : Result.fail(`${column.property.name}: "${typed}" is not one of its values`)
+        })
+      )
+    )
   if (isNoValue(operator)) {
     return O.isNone(rest)
       ? Result.succeed(Condition.cases.None.make({ property, operator }))
@@ -348,7 +365,10 @@ const encodeFilterJson = S.encodeResult(FilterJson)
 const decodeFilterJson = S.decodeUnknownResult(FilterJson)
 
 const filterText = (filter: ObjectFilter): O.Option<string> =>
-  encodeFilterJson(filter).pipe(Result.getSuccess, O.map(json => Base64Url.encode(json)))
+  encodeFilterJson(filter).pipe(
+    Result.getSuccess,
+    O.map((json) => Base64Url.encode(json))
+  )
 
 // The longest `where` read: today's keys are short, and a longer one is refused before it is decoded, so no nesting
 // can run the decoder out of stack.
@@ -428,10 +448,7 @@ const isAnd = Filter.ObjectFilter.guards.And
 const isOr = Filter.ObjectFilter.guards.Or
 
 // The query's keys as compact text, or none when a part of the tree is not a condition of one column.
-const compactWhere = (
-  where: ObjectFilter,
-  options: QueryAddressOptions
-): O.Option<ReadonlyArray<AddressEntry>> => {
+const compactWhere = (where: ObjectFilter, options: QueryAddressOptions): O.Option<ReadonlyArray<AddressEntry>> => {
   if (!isAnd(where) && !isOr(where)) {
     return O.none()
   }
@@ -444,10 +461,7 @@ const compactWhere = (
   )
   return A.every(entries, O.isSome)
     ? O.some(
-        A.appendAll(
-          A.getSomes(entries),
-          isOr(where) ? [[keyOf(options.prefix, "joinOperator"), "or"] as const] : []
-        )
+        A.appendAll(A.getSomes(entries), isOr(where) ? [[keyOf(options.prefix, "joinOperator"), "or"] as const] : [])
       )
     : O.none()
 }
@@ -485,7 +499,11 @@ const withinOfText = (text: string, options: QueryAddressOptions): Result.Result
   )
 }
 
-const writeCompact = (query: TableQuery, options: QueryAddressOptions, compactSort: boolean): ReadonlyArray<AddressEntry> => {
+const writeCompact = (
+  query: TableQuery,
+  options: QueryAddressOptions,
+  compactSort: boolean
+): ReadonlyArray<AddressEntry> => {
   const sort: ReadonlyArray<AddressEntry> = A.isReadonlyArrayEmpty(query.orderBy)
     ? []
     : [
@@ -493,7 +511,10 @@ const writeCompact = (query: TableQuery, options: QueryAddressOptions, compactSo
           keyOf(options.prefix, "sort"),
           compactSort
             ? sortText(query.orderBy)
-            : encodeOrderingJson(query.orderBy).pipe(Result.getSuccess, O.getOrElse(() => "[]"))
+            : encodeOrderingJson(query.orderBy).pipe(
+                Result.getSuccess,
+                O.getOrElse(() => "[]")
+              )
         ]
       ]
   const search: ReadonlyArray<AddressEntry> = Str.isEmpty(query.search)
@@ -511,7 +532,10 @@ const writeCompact = (query: TableQuery, options: QueryAddressOptions, compactSo
 
 const writeWhole = (query: TableQuery, options: QueryAddressOptions): ReadonlyArray<AddressEntry> =>
   A.appendAll(
-    A.filter(writeCompact(query, options, false), ([key]) => key === keyOf(options.prefix, "sort") || key === keyOf(options.prefix, "search")),
+    A.filter(
+      writeCompact(query, options, false),
+      ([key]) => key === keyOf(options.prefix, "sort") || key === keyOf(options.prefix, "search")
+    ),
     O.match(query.where, {
       onNone: () => [],
       onSome: (tree) =>
@@ -555,7 +579,11 @@ export const readQuery: {
     text.length <= 200 ? Result.succeed(text) : Result.fail("search: longer than 200 characters")
   )
   const join = O.map(at("joinOperator"), (text): Result.Result<Join, string> =>
-    text === "or" ? Result.succeed("Or") : text === "and" ? Result.succeed("And") : Result.fail(`joinOperator: "${text}"`)
+    text === "or"
+      ? Result.succeed("Or")
+      : text === "and"
+        ? Result.succeed("And")
+        : Result.fail(`joinOperator: "${text}"`)
   )
   const chips = A.filterMap(entries, ([key, text]) =>
     O.match(
@@ -595,7 +623,10 @@ export const readQuery: {
     onSome: (text) => A.map(readList(text), (item) => withinOfText(item, options))
   })
   const ranges = A.dedupeWith(A.getSuccesses(within), (a, b) => a.property === b.property)
-  const joined = join.pipe(O.flatMap(Result.getSuccess), O.getOrElse(() => "And" as const))
+  const joined = join.pipe(
+    O.flatMap(Result.getSuccess),
+    O.getOrElse(() => "And" as const)
+  )
   const fromWhole = O.flatMap(whole, Result.getSuccess)
   const read = A.getSuccesses(chips)
   const where: O.Option<ObjectFilter> = O.match(fromWhole, {
@@ -618,8 +649,14 @@ export const readQuery: {
   return {
     value: TableQuery.make({
       where,
-      orderBy: sort.pipe(O.flatMap(Result.getSuccess), O.getOrElse(() => [])),
-      search: search.pipe(O.flatMap(Result.getSuccess), O.getOrElse(() => "")),
+      orderBy: sort.pipe(
+        O.flatMap(Result.getSuccess),
+        O.getOrElse(() => [])
+      ),
+      search: search.pipe(
+        O.flatMap(Result.getSuccess),
+        O.getOrElse(() => "")
+      ),
       within: ranges
     }),
     refused: A.flatten([
@@ -668,7 +705,8 @@ export const writeQuery: {
 // The view
 // -----------------------------------------------------------------------------
 
-const pinText = (pin: ColumnPin): string => ColumnPin.match(pin, { Start: () => "start", End: () => "end", None: () => "" })
+const pinText = (pin: ColumnPin): string =>
+  ColumnPin.match(pin, { Start: () => "start", End: () => "end", None: () => "" })
 
 const hiddenOf = (view: TableView): ReadonlyArray<string> =>
   A.map(
@@ -684,11 +722,21 @@ const pinsOf = (view: TableView): ReadonlyArray<string> =>
 
 // Each formatted column as `<column>.<choice id>`; an id holds dots of its own, so it is read back at the first one.
 const formatsOf = (view: TableView): ReadonlyArray<string> =>
-  A.flatMap(view.columns, (column) => column.format.pipe(O.toArray, A.map(id => `${column.property}.${id}`)))
+  A.flatMap(view.columns, (column) =>
+    column.format.pipe(
+      O.toArray,
+      A.map((id) => `${column.property}.${id}`)
+    )
+  )
 
 // Each column with a calculation under it as `<column>.<calculation>` (`unitCost.Sum`).
 const totalsOf = (view: TableView): ReadonlyArray<string> =>
-  A.flatMap(view.columns, (column) => column.total.pipe(O.toArray, A.map(total => `${column.property}.${total}`)))
+  A.flatMap(view.columns, (column) =>
+    column.total.pipe(
+      O.toArray,
+      A.map((total) => `${column.property}.${total}`)
+    )
+  )
 
 /** The `coverage` key's one value: the coverage line is on. */
 const coverageOn = "on"
@@ -726,7 +774,10 @@ const orderFromPins = (view: TableView, base: TableView): ReadonlyArray<string> 
         columns: A.map(base.columns, (column) =>
           ColumnView.make({
             ...column,
-            pin: A.findFirst(view.columns, found => found.property === column.property).pipe(O.map(found => found.pin), O.getOrElse(() => column.pin))
+            pin: A.findFirst(view.columns, (found) => found.property === column.property).pipe(
+              O.map((found) => found.pin),
+              O.getOrElse(() => column.pin)
+            )
           })
         )
       })
@@ -772,7 +823,11 @@ export const writeView: {
     sameList(hidden, openedHidden)
       ? []
       : onlyShows
-        ? listKey(options.prefix, "show", A.filter(openedHidden, (name) => !A.contains(hidden, name)))
+        ? listKey(
+            options.prefix,
+            "show",
+            A.filter(openedHidden, (name) => !A.contains(hidden, name))
+          )
         : listKey(options.prefix, "hide", hidden),
     A.appendAll(
       sameList(pinsOf(view), pinsOf(options.base)) ? [] : listKey(options.prefix, "pin", pinsOf(view)),
@@ -789,7 +844,9 @@ export const writeView: {
               A.appendAll(
                 sameList(view.groupBy, options.base.groupBy) ? [] : listKey(options.prefix, "group", view.groupBy),
                 A.appendAll(
-                  A.isReadonlyArrayEmpty(view.closed) ? [] : [[keyOf(options.prefix, "closed"), closedText(view)] as const],
+                  A.isReadonlyArrayEmpty(view.closed)
+                    ? []
+                    : [[keyOf(options.prefix, "closed"), closedText(view)] as const],
                   A.appendAll(
                     // A view out of its held groups (none a gesture makes) is written as it is drawn, grouped.
                     sameList(namesIn(groupByPin(view).columns), orderFromPins(view, options.base))
@@ -840,7 +897,10 @@ export const readView: {
   const known = (name: string) => A.some(options.base.columns, (column) => column.property === name)
   // `hide` names every hidden column; `show` the columns shown that the table opened hidden.
   const shown = O.map(at("show"), namesOf)
-  const hidden = at("hide").pipe(O.map(namesOf), O.orElse(() => O.map(shown, names => A.filter(hiddenOf(options.base), name => !A.contains(names, name)))))
+  const hidden = at("hide").pipe(
+    O.map(namesOf),
+    O.orElse(() => O.map(shown, (names) => A.filter(hiddenOf(options.base), (name) => !A.contains(names, name))))
+  )
   // Decided (a link cannot pin a column to the end): `<column>.end` is refused with a note, unless the table's own
   // definition holds that column at the end, which the address then only repeats; `<column>.start` of such a column
   // cannot move it, so it is refused with a note too.
@@ -862,11 +922,19 @@ export const readView: {
   )
   const refusedHidden = O.match(hidden, {
     onNone: () => [],
-    onSome: (names) => A.map(A.filter(names, (name) => !known(name)), (name) => `hide: no column "${name}"`)
+    onSome: (names) =>
+      A.map(
+        A.filter(names, (name) => !known(name)),
+        (name) => `hide: no column "${name}"`
+      )
   })
   const refusedShown = O.match(shown, {
     onNone: () => [],
-    onSome: (names) => A.map(A.filter(names, (name) => !known(name)), (name) => `show: no column "${name}"`)
+    onSome: (names) =>
+      A.map(
+        A.filter(names, (name) => !known(name)),
+        (name) => `show: no column "${name}"`
+      )
   })
   const pinned = O.map(pins, A.getSuccesses)
   const choicesOf = (name: string): ReadonlyArray<FormatChoiceId> =>
@@ -884,12 +952,12 @@ export const readView: {
         : namedBefore(readList(text), index, name)
           ? Result.fail(`format: "${part}" is a second format of ${name}`)
           : O.match(
-            A.findFirst(choicesOf(name), (choice) => dot > 0 && choice === id),
-            {
-              onNone: () => Result.fail(`format: "${part}" is not a format of ${name}`),
-              onSome: (choice) => Result.succeed([name, choice] as const)
-            }
-          )
+              A.findFirst(choicesOf(name), (choice) => dot > 0 && choice === id),
+              {
+                onNone: () => Result.fail(`format: "${part}" is not a format of ${name}`),
+                onSome: (choice) => Result.succeed([name, choice] as const)
+              }
+            )
     })
   )
   const formatted = O.map(formats, A.getSuccesses)
@@ -908,12 +976,12 @@ export const readView: {
         : namedBefore(namesOf(text), index, name)
           ? Result.fail(`total: "${part}" is a second calculation of ${name}`)
           : O.match(
-            A.findFirst(calculationsOf(name), (offered) => dot > 0 && offered === calculation),
-            {
-              onNone: () => Result.fail(`total: "${part}" is not a calculation of ${name}`),
-              onSome: (offered) => Result.succeed([name, offered] as const)
-            }
-          )
+              A.findFirst(calculationsOf(name), (offered) => dot > 0 && offered === calculation),
+              {
+                onNone: () => Result.fail(`total: "${part}" is not a calculation of ${name}`),
+                onSome: (offered) => Result.succeed([name, offered] as const)
+              }
+            )
     })
   )
   const totalled = O.map(totals, A.getSuccesses)
@@ -954,11 +1022,19 @@ export const readView: {
   const named = (names: ReadonlyArray<string>): ReadonlyArray<ColumnView> =>
     A.appendAll(
       A.filterMap(names, (name) =>
-        Result.fromOption(A.findFirst(options.base.columns, (column) => column.property === name), () => undefined)
+        Result.fromOption(
+          A.findFirst(options.base.columns, (column) => column.property === name),
+          () => undefined
+        )
       ),
       A.filter(options.base.columns, (column) => !A.contains(names, column.property))
     )
-  const ordered: A.NonEmptyReadonlyArray<ColumnView> = ordering.pipe(O.map(A.getSuccesses), O.map(named), O.filter(A.isReadonlyArrayNonEmpty), O.getOrElse(() => options.base.columns))
+  const ordered: A.NonEmptyReadonlyArray<ColumnView> = ordering.pipe(
+    O.map(A.getSuccesses),
+    O.map(named),
+    O.filter(A.isReadonlyArrayNonEmpty),
+    O.getOrElse(() => options.base.columns)
+  )
   const isWidth = S.is(ColumnWidth)
   const sizes = O.map(at("width"), (text) =>
     A.map(namesOf(text), (part, index): Result.Result<readonly [string, ColumnWidth], string> => {
@@ -982,7 +1058,10 @@ export const readView: {
       width: O.match(sized, {
         onNone: () => column.width,
         onSome: (found) =>
-          A.findFirst(found, ([name]) => name === column.property).pipe(O.map(([, pixels]) => pixels), O.orElse(() => column.width))
+          A.findFirst(found, ([name]) => name === column.property).pipe(
+            O.map(([, pixels]) => pixels),
+            O.orElse(() => column.width)
+          )
       })
     })
   )
@@ -991,45 +1070,56 @@ export const readView: {
     // order, as an address written before `order` read (`pin` names a set, not an order).
     value: groupByPin(
       TableView.make({
-      columns: A.map(laidOut, (column) =>
-        ColumnView.make({
-          ...column,
-          hidden: O.match(hidden, { onNone: () => column.hidden, onSome: (names) => A.contains(names, column.property) }),
-          // A column the definition holds at the end stays there, whatever the `pin` key names.
-          pin: O.match(pinned, {
-            onNone: () => column.pin,
-            onSome: (found) =>
-              ColumnPin.is.End(column.pin) ? column.pin : A.findFirst(found, ([name]) => name === column.property).pipe(O.map(([, pin]) => pin), O.getOrElse((): ColumnPin => "None"))
-          }),
-          format: O.match(formatted, {
-            onNone: () => column.format,
-            onSome: (found) =>
-              O.map(
-                A.findFirst(found, ([name]) => name === column.property),
-                ([, id]) => id
-              )
-          }),
-          total: O.match(totalled, {
-            onNone: () => column.total,
-            onSome: (found) =>
-              O.map(
-                A.findFirst(found, ([name]) => name === column.property),
-                ([, calculation]) => calculation
-              )
+        columns: A.map(laidOut, (column) =>
+          ColumnView.make({
+            ...column,
+            hidden: O.match(hidden, {
+              onNone: () => column.hidden,
+              onSome: (names) => A.contains(names, column.property)
+            }),
+            // A column the definition holds at the end stays there, whatever the `pin` key names.
+            pin: O.match(pinned, {
+              onNone: () => column.pin,
+              onSome: (found) =>
+                ColumnPin.is.End(column.pin)
+                  ? column.pin
+                  : A.findFirst(found, ([name]) => name === column.property).pipe(
+                      O.map(([, pin]) => pin),
+                      O.getOrElse((): ColumnPin => "None")
+                    )
+            }),
+            format: O.match(formatted, {
+              onNone: () => column.format,
+              onSome: (found) =>
+                O.map(
+                  A.findFirst(found, ([name]) => name === column.property),
+                  ([, id]) => id
+                )
+            }),
+            total: O.match(totalled, {
+              onNone: () => column.total,
+              onSome: (found) =>
+                O.map(
+                  A.findFirst(found, ([name]) => name === column.property),
+                  ([, calculation]) => calculation
+                )
+            })
           })
-        })
-      ),
-      coverage: coverage.pipe(O.flatMap(O.getSuccess), O.match({ onNone: () => options.base.coverage, onSome: on => on })),
-      typeIcons: icons.pipe(O.flatMap(O.getSuccess), O.match({ onNone: () => options.base.typeIcons, onSome: on => on })),
-      groupBy: O.getOrElse(grouped, () => options.base.groupBy),
-      closed: O.getOrElse(closed, () => options.base.closed)
+        ),
+        coverage: coverage.pipe(
+          O.flatMap(O.getSuccess),
+          O.match({ onNone: () => options.base.coverage, onSome: (on) => on })
+        ),
+        typeIcons: icons.pipe(
+          O.flatMap(O.getSuccess),
+          O.match({ onNone: () => options.base.typeIcons, onSome: (on) => on })
+        ),
+        groupBy: O.getOrElse(grouped, () => options.base.groupBy),
+        closed: O.getOrElse(closed, () => options.base.closed)
       })
     ),
     refused: A.appendAll(
-      A.appendAll(
-        A.appendAll(refusedHidden, refusedShown),
-        O.match(pins, { onNone: () => [], onSome: A.getFailures })
-      ),
+      A.appendAll(A.appendAll(refusedHidden, refusedShown), O.match(pins, { onNone: () => [], onSome: A.getFailures })),
       A.appendAll(
         A.appendAll(
           O.match(formats, { onNone: () => [], onSome: A.getFailures }),

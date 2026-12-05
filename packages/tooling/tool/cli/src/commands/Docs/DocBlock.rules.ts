@@ -22,6 +22,7 @@ import * as A from "effect/Array"
 import * as Chunk from "effect/Chunk"
 import { dual, pipe } from "effect/Function"
 import * as Iterable from "effect/Iterable"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
@@ -208,7 +209,7 @@ const parseDoc = (raw: string): O.Option<ts.JSDoc> => {
 }
 
 const isDocTag = (node: ts.Node): node is ts.JSDocTag =>
-  node.kind >= ts.SyntaxKind.FirstJSDocTagNode && node.kind <= ts.SyntaxKind.LastJSDocTagNode
+  Num.between(node.kind, { minimum: ts.SyntaxKind.FirstJSDocTagNode, maximum: ts.SyntaxKind.LastJSDocTagNode })
 
 interface TagSource {
   readonly raw: string
@@ -271,9 +272,9 @@ const tagValue = ({
         "\n"
       )
     ),
-    valueEnd: O.getOrElse(
-      O.map(A.last(parts), (part) => part.end),
-      () => end
+    valueEnd: A.last(parts).pipe(
+      O.map((part) => part.end),
+      O.getOrElse(() => end)
     )
   }
 }
@@ -314,7 +315,10 @@ const sectionAt =
   (lines: ReadonlyArray<string>) =>
   (headingIndex: number): Step<string> => {
     const line = lineAt(lines)
-    const heading = O.getOrElse(O.map(line(headingIndex), Str.trim), () => "")
+    const heading = line(headingIndex).pipe(
+      O.map(Str.trim),
+      O.getOrElse(() => "")
+    )
     const followsBlank = blankAt(lines)(headingIndex + 1)
     const start = followsBlank ? headingIndex + 2 : headingIndex + 1
     const steps = Iterable.unfold({ next: start, inFence: false }, ({ next, inFence: wasInFence }) => {
@@ -355,7 +359,10 @@ const exampleAt =
   (lines: ReadonlyArray<string>) =>
   (headingIndex: number): Step<DocExample.Encoded> & { readonly fence: O.Option<number> } => {
     const line = lineAt(lines)
-    const heading = O.getOrElse(O.map(line(headingIndex), Str.trim), () => "")
+    const heading = line(headingIndex).pipe(
+      O.map(Str.trim),
+      O.getOrElse(() => "")
+    )
     const title = O.flatMap(O.fromNullishOr(exampleHeading.exec(heading)), (match) =>
       O.liftPredicate(Str.trim(match[1] ?? ""), Str.isNonEmpty)
     )
@@ -380,7 +387,10 @@ const exampleAt =
     let index = bodyStart
     let fence = O.none<number>()
     while (index < lines.length) {
-      const trimmed = O.getOrElse(O.map(line(index), Str.trim), () => "")
+      const trimmed = line(index).pipe(
+        O.map(Str.trim),
+        O.getOrElse(() => "")
+      )
       if (isFenceLine(trimmed)) {
         fence = O.some(index)
         break
@@ -403,7 +413,10 @@ const exampleAt =
     const fenceIndex = fence.value
     const bodyLines = between(lines)([bodyStart, fenceIndex])
     const prose = joinBody(bodyLines)
-    const opened = fenceInfo(O.getOrElse(line(fenceIndex), () => "```"))
+    const opened = line(fenceIndex).pipe(
+      O.getOrElse(() => "```"),
+      fenceInfo
+    )
     const codeStart = fenceIndex + 1
     index = codeStart
     while (index < lines.length && !O.exists(line(index), isFenceClose)) index += 1
@@ -639,7 +652,10 @@ const descriptionOf = (
     const spaced = afterSpacing(state)
     if (Result.isFailure(spaced)) return spaced.failure
     const next = spaced.success
-    const trimmed = O.getOrElse(O.map(line(next.index), Str.trim), () => "")
+    const trimmed = line(next.index).pipe(
+      O.map(Str.trim),
+      O.getOrElse(() => "")
+    )
     if (isExampleLine(trimmed)) return readExample(lines)(next)
     if (isStandardHeading(trimmed)) return readSection(lines)({ state: next, heading: trimmed })
     return readOther(lines)({ state: next, trimmed })
@@ -816,7 +832,11 @@ export const removeRefusedTags = ({
     const [start, end] = range.value
     const { parts, cursor } = result.success
     const next = (() => {
-      if (start < 3 || end < start || end > raw.length - 2 || A.some(code, ([from, to]) => start < to && from < end))
+      if (
+        !Num.between(start, { minimum: 3, maximum: end }) ||
+        end > raw.length - 2 ||
+        A.some(code, ([from, to]) => start < to && from < end)
+      )
         return Result.fail("A refused tag removal would touch a JSDoc delimiter or fence")
       if (start < cursor && !isBlank(Str.slice(start, cursor)(raw))) return Result.fail("Refused tag removals overlap")
       const before = Str.slice(cursor, Math.max(start, cursor))(raw)
@@ -829,7 +849,7 @@ export const removeRefusedTags = ({
   const complete = Iterable.reduce(edits, initial, (_, step) => step)
   if (Result.isFailure(complete)) return Result.fail(complete.failure)
   const { parts, cursor } = complete.success
-  const text = A.join(A.append(A.fromIterable(parts), Str.slice(cursor)(raw)), "")
+  const text = parts.pipe(A.fromIterable, A.append(Str.slice(cursor)(raw)), A.join(""))
   const next = A.isReadonlyArrayEmpty(ranges) ? text : trimTrailingTagGap(text)
   return O.getOrElse(Str.indexOf("*/", 2)(next), () => -1) === next.length - 2
     ? Result.succeed(next)
@@ -842,9 +862,9 @@ const problemsAt =
   ({ line, code, message }: LineProblem): BlockProblem => ({
     code,
     message,
-    range: O.getOrElse(
-      O.map(A.get(lines, line), (written) => written.range),
-      (): BlockProblem["range"] => [0, rawLength]
+    range: A.get(lines, line).pipe(
+      O.map((written) => written.range),
+      O.getOrElse((): BlockProblem["range"] => [0, rawLength])
     )
   })
 
@@ -882,15 +902,18 @@ export const readScopedBlock = ({
       const prefix = O.map(A.get(written, tag.line), (line) =>
         Str.trimEnd(Str.slice(0, tag.range[0] - line.range[0])(line.text))
       )
-      return O.match(O.filter(prefix, Str.isNonEmpty), {
-        onNone: () => before,
-        onSome: (prose) => A.append(before, prose)
-      })
+      return prefix.pipe(
+        O.filter(Str.isNonEmpty),
+        O.match({
+          onNone: () => before,
+          onSome: (prose) => A.append(before, prose)
+        })
+      )
     }
   })
-  const firstTag = O.getOrElse(
-    O.map(A.head(tags), (tag) => tag.line),
-    () => lines.length
+  const firstTag = A.head(tags).pipe(
+    O.map((tag) => tag.line),
+    O.getOrElse(() => lines.length)
   )
   const endsBlank = O.exists(A.last(content), isBlank)
   const twoBlank = endsBlank && (content.length < 2 || O.exists(A.get(content, content.length - 2), isBlank))
@@ -940,7 +963,7 @@ export const readScopedBlock = ({
       category: O.getOrNull(A.head(categories)),
       ...(categories.length > 1 ? { extraCategories: A.drop(categories, 1) } : {}),
       deprecated: O.getOrNull(firstValue(tags)("deprecated")),
-      default: O.getOrNull(O.filter(firstValue(tags)("default"), Str.isNonEmpty))
+      default: firstValue(tags)("default").pipe(O.filter(Str.isNonEmpty), O.getOrNull)
     },
     see: A.filter(
       A.map(
@@ -997,9 +1020,9 @@ export const docGotchas = (raw: string): ReadonlyArray<{ readonly start: number;
   const written = rawLines(raw)
   const code = markdownCodeRanges(written)
   const tags = blockTags({ raw, lines: written, code })
-  const tagsStart = O.getOrElse(
-    O.map(A.head(tags), (tag) => tag.range[0]),
-    () => raw.length - 2
+  const tagsStart = A.head(tags).pipe(
+    O.map((tag) => tag.range[0]),
+    O.getOrElse(() => raw.length - 2)
   )
   const isGotchas = (line: string): boolean => Str.toLowerCase(Str.trim(line)) === "**gotchas**"
   const headings = A.filter(written, (line) => {
@@ -1016,9 +1039,9 @@ export const docGotchas = (raw: string): ReadonlyArray<{ readonly start: number;
       isGotchas(line.text)
         ? O.some({
             start: line.range[0],
-            end: O.getOrElse(
-              O.map(A.get(headings, index + 1), (next) => next.range[0]),
-              () => tagsStart
+            end: A.get(headings, index + 1).pipe(
+              O.map((next) => next.range[0]),
+              O.getOrElse(() => tagsStart)
             )
           })
         : O.none()

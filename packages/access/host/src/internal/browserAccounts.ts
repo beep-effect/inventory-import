@@ -33,7 +33,7 @@ const changed = () =>
     message: "The accounts on this browser changed. Open the account menu again."
   })
 const list = (input: { readonly headers: Headers; readonly context: AuthContext }) =>
-  Effect.tryPromise({ try: () => native.endpoints.listDeviceSessions(input), catch: unavailable })
+  Effect.tryPromise({ try: () => native.endpoints.listDeviceSessions(input), catch: () => unavailable() })
 
 const cookieSuffix = S.decodeEffect(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
 
@@ -60,14 +60,14 @@ const change = (action: typeof native.endpoints.setActiveSession | typeof native
     const target = A.findFirst(accounts, ({ user }) => user.id === input.account)
     if (O.isNone(target)) return yield* Effect.fail(changed())
     const { headers } = yield* Effect.tryPromise({
-      try: () =>
+      try: (): Promise<{ headers: Headers }> =>
         action({
           context: input.context,
           headers: input.headers,
           body: { sessionToken: target.value.session.token },
           returnHeaders: true
         }),
-      catch: changed
+      catch: () => changed()
     })
     for (const cookie of headers.getSetCookie()) input.output.append("set-cookie", cookie)
     return { status: true }
@@ -123,7 +123,7 @@ export const browserAccounts: AuthPluginDeclaration = {
                     ctx.context.secret,
                     cookie.attributes
                   ),
-                catch: unavailable
+                catch: () => unavailable()
               })
               return { status: true }
             })

@@ -45,10 +45,10 @@ export const authPlugins = (input: {
 }): ReadonlyArray<AuthPluginDeclaration> => [
   ...O.toArray(input.challenge),
   authenticator,
-  ...O.toArray(O.map(O.fromUndefinedOr(input.passkeySite), stagePasskeys)),
-  ...O.toArray(O.map(input.usernames, memberUsernames)),
+  ...O.fromUndefinedOr(input.passkeySite).pipe(O.map(stagePasskeys), O.toArray),
+  ...input.usernames.pipe(O.map(memberUsernames), O.toArray),
   browserAccounts,
   browserHandoff,
-  ...O.toArray(O.map(input.signInCodes, signInCodes)),
+  ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
   ...O.toArray(input.directory)
 ]

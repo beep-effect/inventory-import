@@ -406,12 +406,13 @@ export const authRules = (input: AuthRulesInput) => {
   const passwordOptions: Pick<NonNullable<BetterAuthOptions["emailAndPassword"]>, "password"> = R.getSomes({
     password: O.map(settings.passwordToVerify, (select) => ({
       verify: ({ hash, password }: { readonly hash: string; readonly password: string }) =>
-        hook(
-          O.match(select(password), {
+        select(password).pipe(
+          O.match({
             onNone: () => Effect.succeed(false),
             onSome: (held) =>
               authCall({ call: "BetterAuth.verifyPassword", run: () => verifyPassword({ hash, password: held }) })
-          })
+          }),
+          hook
         )
     }))
   })
@@ -461,12 +462,14 @@ export const authRules = (input: AuthRulesInput) => {
     basePath: "/api/auth",
     // The configured address is the one trusted origin (the request's own when none is set). A sign-in, a callback or
     // a redirect from or to anywhere else is refused (INVALID_ORIGIN, INVALID_CALLBACK_URL).
-    trustedOrigins: A.map(
-      O.toArray(address),
-      (url) =>
-        S.decodeResult(S.URLFromString)(url).pipe(
-          Result.getOrThrowWith(() => InvalidAuthBaseUrl.make({ message: "BETTER_AUTH_URL is not a valid URL." }))
-        ).origin
+    trustedOrigins: address.pipe(
+      O.toArray,
+      A.map(
+        (url) =>
+          S.decodeResult(S.URLFromString)(url).pipe(
+            Result.getOrThrowWith(() => InvalidAuthBaseUrl.make({ message: "BETTER_AUTH_URL is not a valid URL." }))
+          ).origin
+      )
     ),
     // A person cannot rename themselves (or change their picture) through Better Auth's `update-user`: it answers 404.
     // The app never compares names for permissions (identity is the id), and a name that changes under a decision

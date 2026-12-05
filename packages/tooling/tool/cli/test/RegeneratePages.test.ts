@@ -31,7 +31,7 @@ const regenerate = Effect.fnUntraced(function* (input: {
       const page = args[3]
       expect(args).toEqual(["run", "beep", "docs", page, "--write"])
       expect(["commands", "map"]).toContain(page)
-      if (input.failMap && page === "map")
+      if (input.failMap === true && page === "map")
         return Effect.succeed(toolAnswer({ code: 1, stdout: "map stopped", stderr: "", bytes: new Uint8Array() }))
       return repo
         .write(repo.join(repo.root, `docs/${page}.md`), `new ${page}`)

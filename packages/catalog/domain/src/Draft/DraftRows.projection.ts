@@ -246,9 +246,9 @@ const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, num
       // A decision holds its own change. An undo holds the earlier decision, or none.
       const isUndo = O.match(fact.holds, { onNone: () => true, onSome: (held) => held < fact.act })
       const change = isUndo
-        ? O.map(
-            O.flatMap(before, (one) => one.holds),
-            (held) => [fact.row, held] as const
+        ? before.pipe(
+            O.flatMap((one) => one.holds),
+            O.map((held) => [fact.row, held] as const)
           )
         : O.none()
       return [HashMap.set(previous, fact.row, fact), change]

@@ -117,12 +117,9 @@ export const cutPlan = ({ text, headings }: { readonly text: string; readonly he
       "\n"
     ),
     tables: A.map(headings, (_, index) =>
-      O.getOrElse(
-        O.map(
-          A.findFirst(tables, ([at]) => at === index),
-          ([, rows]) => rows
-        ),
-        A.empty<string>
+      A.findFirst(tables, ([at]) => at === index).pipe(
+        O.map(([, rows]) => rows),
+        O.getOrElse(A.empty<string>)
       )
     )
   })

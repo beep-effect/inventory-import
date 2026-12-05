@@ -889,16 +889,19 @@ const added: {
     HashMap.modifyAt(counts, place.code, (count) => O.some(O.getOrElse(count, () => 0) + 1))
   )
   const { fresh } = A.reduce(now, { remaining, fresh: Chunk.empty<DefaultsPlace>() }, (state, place) =>
-    O.match(HashMap.get(state.remaining, place.code), {
-      onNone: () => ({ ...state, fresh: Chunk.append(state.fresh, place) }),
-      onSome: (count) => ({
-        ...state,
-        remaining:
-          count === 1
-            ? HashMap.remove(state.remaining, place.code)
-            : HashMap.set(state.remaining, place.code, count - 1)
+    state.remaining.pipe(
+      HashMap.get(place.code),
+      O.match({
+        onNone: () => ({ ...state, fresh: Chunk.append(state.fresh, place) }),
+        onSome: (count) => ({
+          ...state,
+          remaining:
+            count === 1
+              ? HashMap.remove(state.remaining, place.code)
+              : HashMap.set(state.remaining, place.code, count - 1)
+        })
       })
-    })
+    )
   )
   return Chunk.toReadonlyArray(fresh)
 })

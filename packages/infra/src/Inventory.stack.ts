@@ -461,8 +461,8 @@ export const inventory = Effect.gen(function* () {
       })
 
   const docsHost = StagePlan.guards.Staging(plan) ? yield* textOf("DOCS_PUBLIC_HOSTNAME") : O.none()
-  const docs = yield* Effect.transposeOption(
-    O.map(docsHost, (hostname) =>
+  const docs = yield* docsHost.pipe(
+    O.map((hostname) =>
       S.decodeEffect(
         Hostname.check(
           S.makeFilter((name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com", {
@@ -483,7 +483,8 @@ export const inventory = Effect.gen(function* () {
           })
         )
       )
-    )
+    ),
+    Effect.transposeOption
   )
 
   return {

@@ -289,14 +289,9 @@ export const readModuleImports = (input: {
 
 /** A path from the root with each `.` and `..` worked out: `packages/x/src/a/../b.ts` is `packages/x/src/b.ts`. */
 const normalised = (path: string): string =>
-  A.join(
-    Chunk.reverse(
-      A.reduce(Str.split("/")(path), Chunk.empty<string>(), (kept, part) =>
-        part === "." || Str.isEmpty(part) ? kept : part === ".." ? Chunk.drop(kept, 1) : Chunk.prepend(kept, part)
-      )
-    ),
-    "/"
-  )
+  A.reduce(Str.split("/")(path), Chunk.empty<string>(), (kept, part) =>
+    part === "." || Str.isEmpty(part) ? kept : part === ".." ? Chunk.drop(kept, 1) : Chunk.prepend(kept, part)
+  ).pipe(Chunk.reverse, A.join("/"))
 
 /** The folder of a path from the root: `packages/x/src` of `packages/x/src/a.ts`. */
 const folderOf = (path: string): string => A.join(A.dropRight(Str.split("/")(path), 1), "/")

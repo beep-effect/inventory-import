@@ -120,12 +120,12 @@ export const trialSignIn = (input: {
             rules,
             store: AuthStore.Enum.Postgres,
             declared: authPlugins({
-              ...O.match(
-                O.filter(settings.publicUrl, (site) => !directory && site.protocol === "https:"),
-                {
+              ...settings.publicUrl.pipe(
+                O.filter((site: URL) => !directory && site.protocol === "https:"),
+                O.match({
                   onNone: () => ({}),
                   onSome: (site) => ({ passkeySite: site })
-                }
+                })
               ),
               challenge: directory ? O.none() : input.challenge,
               usernames: directory ? O.none() : O.map(registry, ({ client }) => client),

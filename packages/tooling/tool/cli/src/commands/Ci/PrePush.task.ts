@@ -313,9 +313,9 @@ const stepNote = (input: { readonly step: PrePushStep; readonly counts: O.Option
     turbo: O.map(ceilings, (each) =>
       recordWidthOf(Width.cases.Ceiling.make({ variable: hostVariables.turboCeiling, count: each.turbo }))
     ),
-    vitest: O.map(
-      O.flatMap(ceilings, (each) => each.vitest),
-      (count) => recordWidthOf(Width.cases.Ceiling.make({ variable: hostVariables.vitestCeiling, count }))
+    vitest: ceilings.pipe(
+      O.flatMap((each) => each.vitest),
+      O.map((count) => recordWidthOf(Width.cases.Ceiling.make({ variable: hostVariables.vitestCeiling, count })))
     ),
     runs: O.none(),
     counts: input.counts
@@ -376,9 +376,11 @@ const recordedStep = Effect.fnUntraced(function* (
       })
     ),
     Effect.catchTag("CheckRunFailed", (failed) =>
-      Effect.map(
-        Ref.get(answered),
-        O.getOrElse((): StepOutcome => ({ answer: { code: failed.code, stdout: "", stderr: "" }, counts: O.none() }))
+      answered.pipe(
+        Ref.get,
+        Effect.map(
+          O.getOrElse((): StepOutcome => ({ answer: { code: failed.code, stdout: "", stderr: "" }, counts: O.none() }))
+        )
       )
     )
   )

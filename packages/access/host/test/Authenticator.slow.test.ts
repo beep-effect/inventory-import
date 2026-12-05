@@ -5,10 +5,13 @@
  */
 
 import { assert, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Cookies from "effect/http/Cookies"
 
 import { base32 } from "@better-auth/utils/base32"
@@ -38,10 +41,11 @@ const browser = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) => {
     readonly body: Record<string, string | boolean>
     readonly headers?: Readonly<Record<string, string>>
   }): Effect.fn.Return<Response> {
+    const body = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(input.body).pipe(Effect.orDie)
     const request = new Request(origin + "/api/auth" + input.path, {
       method: "POST",
       headers: { origin, cookie: Cookies.toCookieHeader(jar), "content-type": "application/json", ...input.headers },
-      body: JSON.stringify(input.body)
+      body
     })
     const answer = yield* Effect.promise(() => auth.handler(request))
     jar = Cookies.merge(jar, Cookies.fromSetCookie(answer.headers.getSetCookie()))
@@ -59,8 +63,8 @@ const fixture = () => {
         name: "Ana",
         emailVerified: true,
         twoFactorEnabled: false,
-        createdAt: new Date(0),
-        updatedAt: new Date(0)
+        createdAt: DateTime.makeUnsafe(0).pipe(DateTime.toDateUtc),
+        updatedAt: DateTime.makeUnsafe(0).pipe(DateTime.toDateUtc)
       }
     ],
     account: [],
@@ -204,11 +208,12 @@ it.effect(
     yield* member({ path: confirm, body: { email, otp: app.code() } })
     yield* member({ ...request, headers: enrollment })
     yield* member({ path: confirm, body: { email, otp: app.code() }, headers: enrollment })
-    const proof = app.db["verification"]?.find(
-      (row) => typeof row["identifier"] === "string" && row["identifier"].startsWith("authenticator-confirmed-")
+    const proof = A.findFirst(
+      app.db["verification"] ?? [],
+      (row) => typeof row["identifier"] === "string" && Str.startsWith("authenticator-confirmed-")(row["identifier"])
     )
-    assert.isDefined(proof)
-    proof["expiresAt"] = new Date(0)
+    const confirmed = O.getOrThrow(proof)
+    confirmed["expiresAt"] = DateTime.makeUnsafe(0).pipe(DateTime.toDateUtc)
     const expired = yield* member({ path: enable, body: {} })
     expect(expired.status).toBe(403)
     expect(app.db["twoFactor"]).toEqual([])
@@ -230,8 +235,9 @@ it.effect(
     }
 
     const trusted = () =>
-      app.db["verification"]?.filter(
-        (row) => typeof row["identifier"] === "string" && row["identifier"].startsWith("trust-device-")
+      A.filter(
+        app.db["verification"] ?? [],
+        (row) => typeof row["identifier"] === "string" && Str.startsWith("trust-device-")(row["identifier"])
       )
     expect(trusted()).toHaveLength(2)
     const out = yield* shared({ path: "/sign-out", body: {} })

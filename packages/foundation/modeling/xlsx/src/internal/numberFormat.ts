@@ -17,6 +17,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Iterable from "effect/Iterable"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -252,7 +253,7 @@ export const renderGeneral = (value: number): string => {
   const width = value < 0 ? 12 : 11
   const magnitude = Math.floor(Math.log10(Math.abs(value)))
   let text: string
-  if (magnitude >= -4 && magnitude <= -1) text = value.toPrecision(10 + magnitude)
+  if (Num.between(magnitude, { minimum: -4, maximum: -1 })) text = value.toPrecision(10 + magnitude)
   else if (Math.abs(magnitude) <= 9) {
     const exact = stripDecimal(value.toFixed(12))
     const rounded = value.toPrecision(10)

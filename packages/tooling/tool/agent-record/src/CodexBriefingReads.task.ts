@@ -106,9 +106,9 @@ const readRollout = (rollout: ReadonlyArray<TranscriptPart>) => {
   const parsed = A.fromIterable(frames)
   return {
     entries: A.flatMap(parsed, (frame) => frame.entries),
-    complete: O.getOrElse(
-      O.map(A.last(parsed), (frame) => frame.complete),
-      () => true
+    complete: A.last(parsed).pipe(
+      O.map((frame) => frame.complete),
+      O.getOrElse(() => true)
     )
   }
 }

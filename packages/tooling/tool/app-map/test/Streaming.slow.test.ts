@@ -4,14 +4,19 @@
  * @packageDocumentation
  */
 
-import type { RequestListener } from "node:http"
-import { createServer } from "node:http"
-
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+import * as HttpServer from "effect/http/HttpServer"
+import type * as HttpServerError from "effect/http/HttpServerError"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { chromium } from "playwright-core"
 
@@ -25,31 +30,12 @@ import { RecordList, Target } from "../src/Target.schema.ts"
 const events = ["opened", "ready"]
 
 const originFor = Effect.fn("Streaming.originFor")(function* (
-  respond: RequestListener
-): Effect.fn.Return<string, Error, Scope.Scope> {
-  const server = createServer(respond)
-  yield* Effect.addFinalizer(() =>
-    Effect.promise(
-      () =>
-        new Promise<void>((resolve) => {
-          server.close(() => resolve())
-          server.closeAllConnections()
-        })
-    )
-  )
-  yield* Effect.tryPromise(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        server.once("error", reject)
-        server.listen(0, "127.0.0.1", () => {
-          server.removeListener("error", reject)
-          resolve()
-        })
-      })
-  )
-  const address = server.address()
-  if (address === null || typeof address === "string") return yield* Effect.fail(new Error("Missing fixture port"))
-  return "http://127.0.0.1:" + address.port
+  respond: (url: string) => HttpServerResponse.HttpServerResponse
+): Effect.fn.Return<string, HttpServerError.ServeError, Scope.Scope> {
+  const server = yield* Layer.build(NodeHttpServer.layerTest)
+  const app = HttpServerRequest.HttpServerRequest.pipe(Effect.map((request) => respond(request.url)))
+  yield* HttpServer.serveEffect()(app).pipe(Effect.provideContext(server))
+  return yield* HttpServer.addressFormattedWith(Effect.succeed).pipe(Effect.provideContext(server))
 })
 
 layer(NodeServices.layer)("streaming fixture", (it) => {
@@ -60,15 +46,12 @@ layer(NodeServices.layer)("streaming fixture", (it) => {
       Error | ReadonlyArray<string>,
       FileSystem.FileSystem | Scope.Scope
     > {
-      const stream = yield* originFor((req, res) => {
-        if (req.url === "/events") {
-          res.writeHead(200, { "Content-Type": "text/event-stream" })
-          for (const word of events) res.write("data: " + word + "\n\n")
-          res.end()
-          return
+      const stream = yield* originFor((url) => {
+        if (url === "/events") {
+          const body = Stream.fromIterable(A.map(events, (word) => "data: " + word + "\n\n")).pipe(Stream.encodeText)
+          return HttpServerResponse.stream(body, { contentType: "text/event-stream" })
         }
-        res.writeHead(200, { "Content-Type": "text/html" })
-        res.end(`<output></output><script>
+        return HttpServerResponse.html(`<output></output><script>
         const stream = new EventSource("/events")
         stream.onmessage = ({ data }) => {
           document.querySelector("output").append(data + " ")
@@ -76,57 +59,62 @@ layer(NodeServices.layer)("streaming fixture", (it) => {
         }
       </script>`)
       })
-      const origin = yield* originFor((_req, res) => {
-        res.writeHead(200, { "Content-Type": "text/html" })
-        res.end('<iframe title="Stream" src="' + stream + '/"></iframe>')
-      })
+      const origin = yield* originFor(() =>
+        HttpServerResponse.html('<iframe title="Stream" src="' + stream + '/"></iframe>')
+      )
       const fs = yield* FileSystem.FileSystem
       const executablePath = yield* findSystemChrome((path) => fs.exists(path).pipe(Effect.orElseSucceed(() => false)))
       const browser = yield* Effect.acquireRelease(
-        Effect.tryPromise(() => chromium.launch({ executablePath })),
+        Effect.promise(() => chromium.launch({ executablePath })),
         (opened) => Effect.promise(() => opened.close())
       )
-      yield* Effect.tryPromise(async () => {
-        const context = await browser.newContext({ serviceWorkers: "block" })
-        const target = Target.make({
-          id: "loopback-stream",
-          hosts: [new URL(origin).host, new URL(stream).host],
-          apiHost: new URL(stream).host,
-          graphqlPaths: [],
-          denyPaths: [],
-          rules: [],
-          pace: { requestsPerMinute: 30, actionIntervalMs: 1000 },
-          capture: { denyRoutes: [], denyDialogs: [], maskFields: [] },
-          components: [],
-          secrets: [],
-          folders: { raw: "unused", lock: "unused", map: "unused" }
-        })
-        const records = RecordList.make({ target: target.id, entries: [] })
-        let apiReads = 0
-        await context.route("**/*", async (route) => {
-          const request = route.request()
-          const body = request.postData()
-          const req = GuardRequest.make({
-            url: request.url(),
-            method: request.method(),
-            headers: await request.allHeaders(),
-            socket: false,
-            apiRequestsLastMinute: apiReads,
-            ...(body === null ? {} : { body })
-          })
-          if (!Decision.guards.Pass(guard({ target, records, req }))) return route.abort("blockedbyclient")
-          if (new URL(req.url).host === target.apiHost) apiReads += 1
-          return route.continue()
-        })
-        const page = await context.newPage()
-        const session = await context.newCDPSession(page)
-        const received: Array<string> = []
-        session.on("Network.eventSourceMessageReceived", (event) => received.push(event.data))
-        await session.send("Network.enable")
-        await page.goto(origin)
-        await page.frameLocator("iframe").getByText("opened ready", { exact: true }).waitFor()
-        expect(received).toEqual(events)
+
+      const context = yield* Effect.promise(() => browser.newContext({ serviceWorkers: "block" }))
+      const target = Target.make({
+        id: "loopback-stream",
+        hosts: [new URL(origin).host, new URL(stream).host],
+        apiHost: new URL(stream).host,
+        graphqlPaths: [],
+        denyPaths: [],
+        rules: [],
+        pace: { requestsPerMinute: 30, actionIntervalMs: 1000 },
+        capture: { denyRoutes: [], denyDialogs: [], maskFields: [] },
+        components: [],
+        secrets: [],
+        folders: { raw: "unused", lock: "unused", map: "unused" }
       })
+      const records = RecordList.make({ target: target.id, entries: [] })
+      let apiReads = 0
+      yield* Effect.promise(() =>
+        context.route("**/*", (route) =>
+          route
+            .request()
+            .allHeaders()
+            .then((headers) => {
+              const request = route.request()
+              const body = request.postData()
+              const req = GuardRequest.make({
+                url: request.url(),
+                method: request.method(),
+                headers,
+                socket: false,
+                apiRequestsLastMinute: apiReads,
+                ...(body === null ? {} : { body })
+              })
+              if (!Decision.guards.Pass(guard({ target, records, req }))) return route.abort("blockedbyclient")
+              if (new URL(req.url).host === target.apiHost) apiReads += 1
+              return route.continue()
+            })
+        )
+      )
+      const page = yield* Effect.promise(() => context.newPage())
+      const session = yield* Effect.promise(() => context.newCDPSession(page))
+      const received: Array<string> = []
+      session.on("Network.eventSourceMessageReceived", (event) => received.push(event.data))
+      yield* Effect.promise(() => session.send("Network.enable"))
+      yield* Effect.promise(() => page.goto(origin))
+      yield* Effect.promise(() => page.frameLocator("iframe").getByText("opened ready", { exact: true }).waitFor())
+      expect(received).toEqual(events)
     }, Effect.scoped)
   )
 })

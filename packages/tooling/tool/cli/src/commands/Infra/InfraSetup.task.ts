@@ -577,7 +577,7 @@ const whoAmI = heard(WhoAmI, {
   what: "`cf auth whoami`"
 }).pipe(Effect.map(Result.getSuccess))
 // Which account holds the zone, or why cf could not say: an error is shown in cf's words, not as "in no account".
-const zoneAsked = heard(S.Array(Zone), { call: zoneCall, what: `\`${shown(zoneCall)}\`` })
+const zoneAsked = Zone.pipe(S.Array, heard({ call: zoneCall, what: `\`${shown(zoneCall)}\`` }))
 const holderOf = (asked: Result.Result<ReadonlyArray<Zone>, string>) =>
   pipe(
     Result.getSuccess(asked),
@@ -585,7 +585,7 @@ const holderOf = (asked: Result.Result<ReadonlyArray<Zone>, string>) =>
     O.map(({ account }) => account)
   )
 const unheard = (asked: Result.Result<ReadonlyArray<Zone>, string>) =>
-  O.match(Result.getFailure(asked), { onNone: () => "", onSome: (why) => ` (${why})` })
+  asked.pipe(Result.getFailure, O.match({ onNone: () => "", onSome: (why) => ` (${why})` }))
 
 const zoneWithoutLogin = Effect.fn("InfraSetup.zoneWithoutLogin")(function* (
   found: Found
@@ -1036,11 +1036,14 @@ const passwordVault = Effect.fn("InfraSetup.passwordVault")(function* (
   wantedVault: SetupOptions["vault"]
 ): Effect.fn.Return<Named, RepoError | SetupStopped, Workstation> {
   const workstation = yield* Workstation
-  const vaults = yield* heard(S.Array(Named), {
-    call: toolCall({ command: "op", args: ["vault", "list", "--format", "json"] }),
-    what: "`op vault list`",
-    refused: "that the service account may list its vaults"
-  })
+  const vaults = yield* Named.pipe(
+    S.Array,
+    heard({
+      call: toolCall({ command: "op", args: ["vault", "list", "--format", "json"] }),
+      what: "`op vault list`",
+      refused: "that the service account may list its vaults"
+    })
+  )
   if (Result.isFailure(vaults)) return yield* opFailed("`op vault list`", vaults.failure)
   const all = vaults.success
   if (!A.isReadonlyArrayNonEmpty(all)) return yield* opFailed("`op vault list`", "no vault is visible")
@@ -1077,11 +1080,13 @@ const passwordItem = Effect.fn("InfraSetup.passwordItem")(function* (
   vault: Named
 ): Effect.fn.Return<Titled, RepoError | SetupStopped, Workstation> {
   const workstation = yield* Workstation
-  const items = heard(S.Array(Titled), {
-    call: toolCall({ command: "op", args: ["item", "list", "--vault", vault.id, "--format", "json"] }),
-    what: "`op item list`",
-    refused: `that the service account may read the vault "${vault.name}" (or name another with \`--vault\`)`
-  }).pipe(
+  const items = Titled.pipe(
+    S.Array,
+    heard({
+      call: toolCall({ command: "op", args: ["item", "list", "--vault", vault.id, "--format", "json"] }),
+      what: "`op item list`",
+      refused: `that the service account may read the vault "${vault.name}" (or name another with \`--vault\`)`
+    }),
     Effect.flatMap(
       Result.match({
         onFailure: (why) => opFailed("`op item list`", why),

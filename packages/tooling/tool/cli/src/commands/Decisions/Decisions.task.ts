@@ -192,11 +192,9 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
   ] as const
   type Section = (typeof sections)[number][0]
   const witnessesFor = (file: string) => {
-    const edges = A.filter(
-      O.getOrElse(R.get(byTarget, file), () => []),
-      (edge) => !A.some(refused, (finding) => finding.file === edge.by)
-    )
-    const active = A.filter(edges, (edge) => !edge.superseded)
+    const candidates = O.getOrElse(R.get(byTarget, file), () => [])
+    const edges = A.filter(candidates, (edge) => !A.some(refused, (finding) => finding.file === edge.by))
+    const active = A.filter(edges, (edge) => edge.superseded !== true)
     const superseded = A.filter(edges, (edge) => edge.superseded)
     const by = A.map(active, (edge) => edge.by)
     const former = A.map(superseded, (edge) => edge.by)

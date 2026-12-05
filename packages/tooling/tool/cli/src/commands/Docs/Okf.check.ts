@@ -770,9 +770,9 @@ const logFindings = (document: Document): ReadonlyArray<OkfFinding> => {
         ],
         onSome: (date) => [
           O.some(date),
-          O.map(
-            O.filter(last, (previous) => DateTime.isLessThanOrEqualTo(previous, date)),
-            (previous) => OkfFinding.cases.LogOrder.make({ file, line: heading.line, date, previous })
+          last.pipe(
+            O.filter((previous) => DateTime.isLessThanOrEqualTo(previous, date)),
+            O.map((previous) => OkfFinding.cases.LogOrder.make({ file, line: heading.line, date, previous }))
           )
         ]
       })
@@ -832,7 +832,7 @@ export const okfFindings = (graph: DocumentGraph): ReadonlyArray<OkfFinding> => 
   })
   const undeclared = A.filter(
     CorpusFolder.literals,
-    (folder) => !O.exists(HashMap.get(graph.documents, `${folder}/index.md`), declares)
+    (folder) => !graph.documents.pipe(HashMap.get(`${folder}/index.md`), O.exists(declares))
   )
   const refused = A.isReadonlyArrayNonEmpty(undeclared)
     ? A.append(byDocument, OkfFinding.cases.NoRootIndex.make({ folders: undeclared }))

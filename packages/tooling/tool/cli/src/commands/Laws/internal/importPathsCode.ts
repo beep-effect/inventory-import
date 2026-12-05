@@ -110,14 +110,9 @@ const codeEndings = [".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs"] as const
  * @category converting
  */
 export const normalize = (path: string): string =>
-  A.join(
-    Chunk.reverse(
-      A.reduce(Str.split("/")(path), Chunk.empty<string>(), (so, part) =>
-        part === "." || Str.isEmpty(part) ? so : part === ".." ? Chunk.drop(so, 1) : Chunk.prepend(so, part)
-      )
-    ),
-    "/"
-  )
+  A.reduce(Str.split("/")(path), Chunk.empty<string>(), (so, part) =>
+    part === "." || Str.isEmpty(part) ? so : part === ".." ? Chunk.drop(so, 1) : Chunk.prepend(so, part)
+  ).pipe(Chunk.reverse, A.join("/"))
 
 const dirOf = (file: string): string => {
   const at = Str.lastIndexOf("/")(file)

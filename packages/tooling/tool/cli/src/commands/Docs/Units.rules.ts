@@ -95,8 +95,8 @@ export const unitIndex = (input: {
     ),
     unread: []
   })
-  return R.fromEntries(
-    Iterable.flatMap(graph.documents, ([path, doc]) =>
+  return graph.documents.pipe(
+    Iterable.flatMap(([path, doc]) =>
       A.filterMap(
         addresses({ graph, doc, source: sources[path] ?? "" }),
         Filter.fromPredicateOption((address): O.Option<readonly [string, Entry]> => {
@@ -117,7 +117,8 @@ export const unitIndex = (input: {
           ])
         })
       )
-    )
+    ),
+    R.fromEntries
   )
 }
 
