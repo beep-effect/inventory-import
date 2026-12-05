@@ -1,8 +1,10 @@
 /**
- * The words of `docs/commands.md` that are no command's: the page's start and end, the laws' section's words, and the
- * `package.json` files it tables, each with what its lines that run a tool do, said as prose
- * (explorations/ideal-architecture/decisions/2026-12-03-a-tool-lines-words-are-prose-on-the-commands-page.md). What a
- * command does is its own `--help`, kept beside the command, never here.
+ * Supplies the commands reference’s introduction, closing text and explanations of scripts that invoke external
+ * tools. Descriptions of CLI commands come from their help.
+ *
+ * **Details**
+ *
+ * decision: a-tool-lines-words-are-prose-on-the-commands-page
  *
  * @packageDocumentation
  */

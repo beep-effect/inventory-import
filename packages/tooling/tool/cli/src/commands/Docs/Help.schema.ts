@@ -1,7 +1,9 @@
 /**
- * What the help law of `docs check` finds: every command, flag and argument of the three CLIs has a description, and
- * every command an example
- * (explorations/ideal-architecture/decisions/2026-12-03-help-is-the-source-of-the-commands-documentation.md).
+ * Describes gaps in CLI help. Commands, flags and arguments need descriptions, and each command needs an example.
+ *
+ * **Details**
+ *
+ * decision: help-is-the-source-of-the-commands-documentation
  *
  * @packageDocumentation
  */

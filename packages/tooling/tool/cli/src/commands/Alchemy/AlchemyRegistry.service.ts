@@ -5,11 +5,8 @@
  *
  * **Details**
  *
- * An answer worth asking again (500, 502, 503 or 504, or no answer at all) is asked again, three times in all, two
- * seconds more between each: seen on 2026-11-29 (goals/repository-acceptance, step 2), one 500 from the registry
- * stopped a move. Every other failure stops the move with the sentence the Python script before it printed, naming the
- * package, the address and what came back. The reason after a status is the standard one for it, where the script
- * printed the one the server sent.
+ * Network failures and HTTP 500, 502, 503 and 504 responses get up to three attempts with increasing delays.
+ * Other failures stop the move immediately. Diagnostics identify the package, URL and response status.
  *
  * @packageDocumentation
  */
