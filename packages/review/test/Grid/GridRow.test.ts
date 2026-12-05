@@ -126,15 +126,15 @@ it("draws a missing name as empty", () => {
 
 it("keeps a problem in a hidden column visible beneath the name", () => {
   const problem = Problem.make({
-    kind: "Invalid",
-    reason: "Choose another unit.",
+    kind: "unit",
+    reason: O.some("Choose another unit."),
     answer: { kind: "Type", column: "unit" }
   })
   const row = ReviewRow.make({
     id: "r3",
     line: 9,
     cells: { name: "Hex bolt", unit: "bad-unit" },
-    standing: { kind: "Problem", problem, blocked: O.none() }
+    standing: ReviewRow.standingOf(O.some(problem))
   })
   const markup = draw({ row })
   expect(markup).toContain("bad-unit")
