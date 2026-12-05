@@ -81,12 +81,13 @@ describe("taking back from the Result", () => {
       )
       const first = yield* Deferred.make<ReturnType<typeof liveSnapshot>>()
       const next = yield* Deferred.make<ReturnType<typeof liveSnapshot>>()
-      const watch = Atom.make(
-        Stream.fromEffect(Deferred.await(first)).pipe(
-          Stream.concat(Stream.fromEffect(Deferred.await(next))),
-          Stream.concat(Stream.never)
-        )
+      const snapshots = first.pipe(
+        Deferred.await,
+        Stream.fromEffect,
+        Stream.concat(next.pipe(Deferred.await, Stream.fromEffect)),
+        Stream.concat(Stream.never)
       )
+      const watch = Atom.make(snapshots)
       registry.mount(watch)
       const statusOf = () => {
         const status = registry.get(watch)
