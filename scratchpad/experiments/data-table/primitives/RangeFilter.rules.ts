@@ -134,22 +134,21 @@ export const dayOfDate = (date: Date): string => {
 }
 
 // A day in words, printed at its midnight in UTC so it reads as itself in every zone (as `formatValue` prints a day),
-// month short, day and year: "Jan 3, 2024" in English, as the decision words it. Today's Items button writes the
-// month in full ("January 3, 2024"), so the two differ in the month; which one stands is not decided. Text that is not
-// a day reads as written.
+// the month in full, day and year, as today's Items button writes it: "January 3, 2024" in English (decision
+// a-picked-days-month-is-written-in-full). Text that is not a day reads as written.
 const dayInWords = (day: string, locale: string): string =>
   O.match(
     O.flatMap(dateOfDay(day), () => DateTime.make(`${day}T00:00:00.000Z`)),
     {
       onNone: () => day,
-      onSome: (midnight) => DateTime.formatUtc(midnight, { locale, month: "short", day: "numeric", year: "numeric" })
+      onSome: (midnight) => DateTime.formatUtc(midnight, { locale, month: "long", day: "numeric", year: "numeric" })
     }
   )
 
 /**
  * How a chosen day or range reads on a filter's button: in words, in the reader's language (decision
- * a-picked-day-reads-in-words-on-its-filter), "Jan 3, 2024" in English (today's writes "January 3, 2024") and
- * "3 ene 2024" in Spanish; a range
+ * a-picked-day-reads-in-words-on-its-filter), the month in full as today's button writes it (decision
+ * a-picked-days-month-is-written-in-full): "January 3, 2024" in English and "3 de enero de 2024" in Spanish; a range
  * is its first and last day joined by " - ", one day when both are the same, as today's. The cells still read a day as
  * written (decision a-day-in-a-table-reads-as-written). Text that is not a day reads as written.
  *
@@ -159,7 +158,7 @@ const dayInWords = (day: string, locale: string): string =>
  * import * as O from "effect/Option"
  * import { daysLabel } from "./RangeFilter.rules.ts"
  *
- * daysLabel("2024-01-03", O.some("2024-02-01"), "en") // => "Jan 3, 2024 - Feb 1, 2024"
+ * daysLabel("2024-01-03", O.some("2024-02-01"), "en") // => "January 3, 2024 - February 1, 2024"
  * ```
  *
  * @category rules

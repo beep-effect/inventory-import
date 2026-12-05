@@ -74,13 +74,19 @@ describe("days on the calendar", () => {
       daysLabel("2024-01-03", O.some("2024-01-03"), "en"),
       daysLabel("2024-01-03", O.some("2024-02-01"), "es"),
       daysLabel("2024-12-31", O.none(), "en-GB")
-    ]).toEqual(["Jan 3, 2024", "Jan 3, 2024 - Feb 1, 2024", "Jan 3, 2024", "3 ene 2024 - 1 feb 2024", "31 Dec 2024"])
+    ]).toEqual([
+      "January 3, 2024",
+      "January 3, 2024 - February 1, 2024",
+      "January 3, 2024",
+      "3 de enero de 2024 - 1 de febrero de 2024",
+      "31 December 2024"
+    ])
   })
 
   it("reads the day as written in every zone, and text that is not a day as it is", () => {
     // Printed at the day's midnight in UTC, the day cannot slip to the one before west of Greenwich.
     expect([daysLabel("2024-01-01", O.none(), "en"), daysLabel("2024-02-30", O.none(), "en")]).toEqual([
-      "Jan 1, 2024",
+      "January 1, 2024",
       "2024-02-30"
     ])
   })

@@ -38,7 +38,7 @@ describe("the calendar filter's quick ranges", () => {
 
   it("names a picked range in words in the reader's language, both ends", () => {
     const html = filter(O.none(), O.some({ from: "2024-01-03", to: O.some("2024-02-01") }))
-    expect(html).toContain("Jan 3, 2024 - Feb 1, 2024")
+    expect(html).toContain("January 3, 2024 - February 1, 2024")
     expect(html).not.toContain("2024-01-03")
   })
 })

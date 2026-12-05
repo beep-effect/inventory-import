@@ -1671,3 +1671,12 @@ overscan.
 - **Every type's view is not in the address.** Not a defect: Every type keeps its view in its own atoms, as recorded
   above, so with `?icons=on` its switch reads off and toggling it changes no address, as Coverage does there.
   Nothing changed.
+
+### Since decided (2026-12-04, by dialog)
+
+- **A picked day's month is written in full**, as today's button writes it: "February 27, 2024" in English, "27 de
+  febrero de 2024" in Spanish (`decisions/2026-12-04-a-picked-days-month-is-written-in-full.md`, which supersedes the
+  short-month example of the picked-day decision). `dayInWords` asks for the long month; every line of the fifth round
+  that says "Jan 3, 2024" or "handed up" about the month is from before this answer.
+- **A column is drawn 22 px wider while type icons are on**, as built
+  (`decisions/2026-12-04-a-heading-is-22-px-wider-while-type-icons-are-on.md`).
