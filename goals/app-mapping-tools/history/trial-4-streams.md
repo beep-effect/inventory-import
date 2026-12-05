@@ -45,3 +45,11 @@ The cross-site browser fixture reopened its saved manifest and scrubbed the two 
 The [worker fixture](../../../packages/tooling/tool/app-map/test/WorkerGuard.slow.test.ts) ran against local Chromium. In separate runs, a page created a dedicated worker and a shared worker while recording. Browser-level target discovery identified each type. Each run returned the worker-specific refusal, closed the persistent browser context, and left an incomplete HAR and JSONL with no published manifest. A third run started with an active dedicated worker. The recorder closed that browser before the observation callback ran or any artifact was written.
 
 The recorder now uses the trial's refusal option for workers. These tests exercise ordinary worker creation and a pre-existing worker. They establish that the recorder withholds an incomplete observation. The trial 7 review of network enforcement has its own gate.
+
+## Local inventory API
+
+On December 5 the recorder read the running inventory application's public `GET /api/v1/openapi.json` using its shipped target on localhost:5173. The owned browser started offline, acquired the target lock and installed a route that released only that GET through the request policy and session pace. One recorded response had status 200. Its embedded body matched the browser response byte for byte (SHA-256 `7571572eeb2b8ffbfd2fff80082789f6386a615d97abd5e87f3717327a373a90`). It decoded as the Items API, OpenAPI 3.1.0, with 31 paths.
+
+The capture manifest is at `~/data-home/app-map/inventory/raw/run-lBk0iI/manifest.json` on the trial workstation. An independent hash matched both originals. The HAR digest was `7083b86ce5279167b66ecd92f535176e08250e85edb82b631ffa6489c19b14ba`. The stream file was empty. The normal `beep map scrub --target ... --manifest ...` command verified the files and emitted a bundle that still contained the one response and all 31 paths. This was a public endpoint with a fresh profile. Authenticated workflows and generated shape comparisons have separate acceptance criteria.
+
+After reconciling the session-owner and journal branches, all eleven app-map slow browser cases passed together, including both worker refusals, startup refusal, session handoff, watchdog death and the server-ledger comparison.
