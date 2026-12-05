@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -60,12 +62,17 @@ describe("the totals row as schemas", () => {
     ])
   })
 
-  it("refuses a count below zero and a calculation the port does not have", () => {
+  it.effect("refuses a count below zero and a calculation the port does not have", () => {
     const decode = S.decodeUnknownResult(TotalValue)
-    expect([
-      Result.isFailure(decode({ _tag: "Counted", count: -1 })),
-      Result.isFailure(S.decodeUnknownResult(Calculation)("Percentile")),
-      Result.isSuccess(decode({ _tag: "Counted", count: 133, of: 155 }))
-    ]).toEqual([true, true, true])
+    // The count written as the schema writes it, then one with its count put below zero.
+    return S.encodeEffect(TotalValue)(TotalValue.cases.Counted.make({ count: 133, of: O.some(155) })).pipe(
+      Effect.map((counted) => {
+        expect([
+          Result.isFailure(decode({ ...counted, count: -1 })),
+          Result.isFailure(S.decodeUnknownResult(Calculation)("Percentile")),
+          Result.isSuccess(decode(counted))
+        ]).toEqual([true, true, true])
+      })
+    )
   })
 })

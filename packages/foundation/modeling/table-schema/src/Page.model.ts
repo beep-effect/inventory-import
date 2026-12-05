@@ -5,10 +5,7 @@
  */
 
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-
-import type * as Identity from "@beep/identity/Identity"
 
 import { $I } from "./internal/identity.ts"
 
@@ -229,34 +226,14 @@ export declare namespace PageRequest {
 // Response
 // -----------------------------------------------------------------------------
 
-const pageImpl = <const Identifier extends string, Item extends S.Constraint>(
-  identifier: Identity.Name<Identifier>,
-  item: Item
-) =>
-  S.Struct({
-    data: S.Array(item).annotateKey({ description: "Items of this page, in the order the endpoint returned them." }),
-    nextPageToken: S.OptionFromOptionalKey(PageToken).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Cursor of the following page, absent when this page is the last." })
-    ),
-    totalCount: S.OptionFromOptionalKey(TotalCount).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Number of items across every page, when the endpoint reports it." })
-    )
-  }).pipe(
-    $I.annotate(identifier, {
-      description: "One page of a listing: its items, the cursor of the next page and the overall count."
-    })
-  )
-
 /**
  * Builds the schema of one page of a listing whose items are decoded by `item`.
  *
  * **When to use**
  *
- * Use to declare the response of any list endpoint. Give each page its own
- * identifier so the resulting schema is distinguishable in errors and
- * generated documents.
+ * Use to declare the response of any list endpoint, then name it where it is
+ * declared with the declaring package's own `$I.annotate`, so each page is
+ * told apart in errors and generated documents.
  *
  * **Details**
  *
@@ -268,63 +245,39 @@ const pageImpl = <const Identifier extends string, Item extends S.Constraint>(
  * An endpoint that always reports its count spreads the page's fields and
  * declares `totalCount` again as required, as the object load response does.
  *
- * `Identifier`: Identifier the page schema is annotated with.
- *
  * `Item`: Schema of one item of the page.
- *
- * `identifier`: Name that tells this page schema apart from every other page.
  *
  * `item`: Schema that decodes one item.
  *
- * It returns a struct schema of `data`, `nextPageToken` and `totalCount`.
+ * It returns a struct schema of `data`, `nextPageToken` and `totalCount`, without a name.
+ *
+ * **Example** (Decode a page of names)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { Page } from "@beep/table-schema/Page.model"
+ *
+ * const NamePage = Page(S.NonEmptyString)
+ * const page = await Effect.runPromise(
+ *   S.decodeEffect(NamePage)({ data: ["Ada", "Grace"], nextPageToken: "v1.next", totalCount: "2" })
+ * )
+ * const summary = [page.data.length, O.isSome(page.nextPageToken), O.isSome(page.totalCount)]
+ * summary // => [2, true, true]
+ * ```
  *
  * @category constructors
  */
-export const Page: {
-  /**
-   * Data-last: the arguments other than the value it reads, for a pipe.
-   *
-   * **Example** (Recognise the last page)
-   *
-   * ```ts
-   * import * as Effect from "effect/Effect"
-   * import * as O from "effect/Option"
-   * import * as S from "effect/Schema"
-   * import { Page } from "@beep/table-schema/Page.model"
-   *
-   * const pageOfNames = Page(S.NonEmptyString)
-   * const NamePage = pageOfNames("NamePage")
-   * const page = await Effect.runPromise(S.decodeEffect(NamePage)({ data: ["Ada"] }))
-   * const isLast = O.isNone(page.nextPageToken)
-   * isLast // => true
-   * ```
-   */
-  <Item extends S.Constraint>(
-    item: Item
-  ): <const Identifier extends string>(
-    identifier: Identity.Name<Identifier>
-  ) => ReturnType<typeof pageImpl<Identifier, Item>>
-  /**
-   * Data-first: the value it reads, then the other arguments.
-   *
-   * **Example** (Decode a page of names)
-   *
-   * ```ts
-   * import * as Effect from "effect/Effect"
-   * import * as O from "effect/Option"
-   * import * as S from "effect/Schema"
-   * import { Page } from "@beep/table-schema/Page.model"
-   *
-   * const NamePage = Page("NamePage", S.NonEmptyString)
-   * const page = await Effect.runPromise(
-   *   S.decodeEffect(NamePage)({ data: ["Ada", "Grace"], nextPageToken: "v1.next", totalCount: "2" })
-   * )
-   * const summary = [page.data.length, O.isSome(page.nextPageToken), O.isSome(page.totalCount)]
-   * summary // => [2, true, true]
-   * ```
-   */
-  <const Identifier extends string, Item extends S.Constraint>(
-    identifier: Identity.Name<Identifier>,
-    item: Item
-  ): ReturnType<typeof pageImpl<Identifier, Item>>
-} = dual(2, pageImpl)
+export const Page = <Item extends S.Constraint>(item: Item) =>
+  S.Struct({
+    data: S.Array(item).annotateKey({ description: "Items of this page, in the order the endpoint returned them." }),
+    nextPageToken: S.OptionFromOptionalKey(PageToken).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "Cursor of the following page, absent when this page is the last." })
+    ),
+    totalCount: S.OptionFromOptionalKey(TotalCount).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "Number of items across every page, when the endpoint reports it." })
+    )
+  })

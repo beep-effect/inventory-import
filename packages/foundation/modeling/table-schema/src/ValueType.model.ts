@@ -31,10 +31,30 @@ import { RecursiveArraySizeHint } from "./RecursionHint.ts"
 import { ScalarValue } from "./Value.model.ts"
 import { $I } from "./internal/identity.ts"
 
-const suspendedFieldType = S.suspend((): S.Codec<ValueTypeFieldType, ValueTypeFieldType.Encoded> => ValueTypeFieldType)
+const suspendedFieldType = S.suspend(
+  (): S.Codec<
+    | BooleanType
+    | ByteType
+    | ShortType
+    | IntegerType
+    | LongType
+    | FloatType
+    | DoubleType
+    | ValueTypeDecimal
+    | StringType
+    | DateType
+    | TimestampType
+    | ValueTypeArray
+    | ValueTypeStruct,
+    ValueTypeFieldType.Encoded
+  > => ValueTypeFieldType
+)
 
 const suspendedConstraint = S.suspend(
-  (): S.Codec<ValueTypeConstraint, ValueTypeConstraint.Encoded> => ValueTypeConstraint
+  (): S.Codec<
+    StructConstraint | RegexConstraint | ArrayConstraint | LengthConstraint | ValueRangeConstraint | EnumConstraint,
+    ValueTypeConstraint.Encoded
+  > => ValueTypeConstraint
 )
 
 // -----------------------------------------------------------------------------
@@ -293,20 +313,7 @@ export const ValueTypeFieldType = ValueTypeKind.mapMembers(() =>
   })
 )
 
-export type ValueTypeFieldType =
-  | BooleanType
-  | ByteType
-  | ShortType
-  | IntegerType
-  | LongType
-  | FloatType
-  | DoubleType
-  | ValueTypeDecimal
-  | StringType
-  | DateType
-  | TimestampType
-  | ValueTypeArray
-  | ValueTypeStruct
+export type ValueTypeFieldType = typeof ValueTypeFieldType.Type
 
 export declare namespace ValueTypeFieldType {
   /**
@@ -549,7 +556,7 @@ export class LengthConstraint extends S.Opaque<LengthConstraint, { readonly bran
    *
    * @category constructors
    */
-  static between(minimum: number, maximum: number): LengthConstraint {
+  static between({ minimum, maximum }: { readonly minimum: number; readonly maximum: number }): LengthConstraint {
     return LengthConstraint.make({ minimumLength: O.some(minimum), maximumLength: O.some(maximum) })
   }
 
@@ -563,7 +570,7 @@ export class LengthConstraint extends S.Opaque<LengthConstraint, { readonly bran
    * @category constructors
    */
   static exactly(length: number): LengthConstraint {
-    return LengthConstraint.between(length, length)
+    return LengthConstraint.between({ minimum: length, maximum: length })
   }
 }
 
@@ -602,7 +609,7 @@ export declare namespace LengthConstraint {
  *
  * const encode = S.encodeEffect(ValueRangeConstraint)
  * const wire = await Effect.runPromise(
- *   Effect.all([encode(ValueRangeConstraint.atLeast(0)), encode(ValueRangeConstraint.between("2020", "2029"))], {
+ *   Effect.all([encode(ValueRangeConstraint.atLeast(0)), encode(ValueRangeConstraint.between({ minimum: "2020", maximum: "2029" }))], {
  *     concurrency: 1
  *   })
  * )
@@ -659,7 +666,13 @@ export class ValueRangeConstraint extends S.Opaque<ValueRangeConstraint, { reado
    *
    * @category constructors
    */
-  static between(minimum: ScalarValue, maximum: ScalarValue): ValueRangeConstraint {
+  static between({
+    minimum,
+    maximum
+  }: {
+    readonly minimum: ScalarValue
+    readonly maximum: ScalarValue
+  }): ValueRangeConstraint {
     return ValueRangeConstraint.make({ minimumValue: O.some(minimum), maximumValue: O.some(maximum) })
   }
 }
@@ -725,13 +738,7 @@ export const ValueTypeConstraint = ValueTypeConstraintKind.mapMembers(() =>
   })
 )
 
-export type ValueTypeConstraint =
-  | StructConstraint
-  | RegexConstraint
-  | ArrayConstraint
-  | LengthConstraint
-  | ValueRangeConstraint
-  | EnumConstraint
+export type ValueTypeConstraint = typeof ValueTypeConstraint.Type
 
 export declare namespace ValueTypeConstraint {
   /**

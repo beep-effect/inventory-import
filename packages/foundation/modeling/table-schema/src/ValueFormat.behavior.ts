@@ -677,39 +677,27 @@ const intlDate: {
     )
 )
 
-// The year, month, day and clock of an instant in a zone, as two-digit text.
+// The year, month, day and clock of an instant in a zone, as two-digit text. A zone the time-zone database does not
+// know is refused.
 const zonedMoment: {
   (zone: string, millis: number): Result.Result<Moment, FormatRefused>
   (millis: number): (zone: string) => Result.Result<Moment, FormatRefused>
 } = dual(2, (zone: string, millis: number): Result.Result<Moment, FormatRefused> =>
-  Result.mapError(
-    Result.try(() => {
-      const parts = new Intl.DateTimeFormat("en-US", {
-        timeZone: zone,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hourCycle: "h23"
-      }).formatToParts(millis)
-      const part = (type: Intl.DateTimeFormatPartTypes) =>
-        A.join(
-          A.filterMap(parts, (found) => (found.type === type ? Result.succeed(found.value) : Result.failVoid)),
-          ""
-        )
-      return {
-        year: part("year"),
-        month: part("month"),
-        day: part("day"),
-        hour: part("hour"),
-        minute: part("minute"),
-        second: part("second")
-      }
-    }),
-    () => FormatRefused.make({ reason: "NotAZone", text: zone })
-  )
+  O.match(DateTime.makeZoned(millis, { timeZone: zone }), {
+    onNone: () => Result.fail(FormatRefused.make({ reason: "NotAZone", text: zone })),
+    onSome: (zoned) => {
+      const parts = DateTime.toParts(zoned)
+      const twoDigits = (part: number) => Str.padStart(`${part}`, 2, "0")
+      return Result.succeed({
+        year: `${parts.year}`,
+        month: twoDigits(parts.month),
+        day: twoDigits(parts.day),
+        hour: twoDigits(parts.hour),
+        minute: twoDigits(parts.minute),
+        second: twoDigits(parts.second)
+      })
+    }
+  })
 )
 
 const dayMs = 86_400_000
@@ -799,17 +787,15 @@ const formatInstant: {
     const printIn = (zone: string): Result.Result<string, FormatRefused> =>
       DatetimeFormat.guards.StringFormat(format)
         ? Result.map(zonedMoment(zone, millis), (moment) => byPattern(format.pattern, moment))
-        : printPreset(format.preset, zone)
-    const printPreset = (preset: DatetimePreset, zone: string): Result.Result<string, FormatRefused> =>
-      DatetimePreset.match(preset, {
-        DateFormatDate: () => intlDate(context, zone, millis, dayParts),
-        DateFormatYearAndMonth: () => intlDate(context, zone, millis, yearAndMonth),
-        DateFormatDateTime: () => intlDate(context, zone, millis, dateTimeParts),
-        DateFormatDateTimeShort: () => intlDate(context, zone, millis, { dateStyle: "medium", timeStyle: "short" }),
-        DateFormatTime: () => intlDate(context, zone, millis, { timeStyle: "medium" }),
-        DateFormatIsoInstant: () => Result.succeed(pipe(instant, DateTime.formatIso)),
-        DateFormatRelativeToNow: () => relativeInstant(instant, zone, context)
-      })
+        : DatetimePreset.match(format.preset, {
+            DateFormatDate: () => intlDate(context, zone, millis, dayParts),
+            DateFormatYearAndMonth: () => intlDate(context, zone, millis, yearAndMonth),
+            DateFormatDateTime: () => intlDate(context, zone, millis, dateTimeParts),
+            DateFormatDateTimeShort: () => intlDate(context, zone, millis, { dateStyle: "medium", timeStyle: "short" }),
+            DateFormatTime: () => intlDate(context, zone, millis, { timeStyle: "medium" }),
+            DateFormatIsoInstant: () => Result.succeed(pipe(instant, DateTime.formatIso)),
+            DateFormatRelativeToNow: () => relativeInstant(instant, zone, context)
+          })
     return O.match(fixedZoneOf(timezone, context), { onNone: () => printIn(context.zone), onSome: printIn })
   }
 )

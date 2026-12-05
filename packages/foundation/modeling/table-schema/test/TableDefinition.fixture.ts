@@ -4,10 +4,32 @@
  * @packageDocumentation
  */
 
+import { flow } from "effect/Function"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
+import { TableKeep } from "@beep/table-schema/TableAddress"
+import { CellName, ColumnDrawing } from "@beep/table-schema/TableDefinition"
+import { ValueFormat } from "@beep/table-schema/ValueFormat.model"
+
+// Each tagged part is built with its case's constructor and encoded, so the JSON is what the schema writes. A fixture
+// that cannot be built is a broken test, so it throws when the module loads.
+const keepJson = flow(S.encodeResult(TableKeep), Result.getOrThrow)
+const drawingJson = flow(S.encodeResult(ColumnDrawing), Result.getOrThrow)
+const cell = (name: string) => drawingJson(ColumnDrawing.cases.Cell.make({ name: CellName.make(name) }))
+const inUom = S.decodeResult(ValueFormat)({
+  type: "Number",
+  format: {
+    type: "CustomUnit",
+    baseFormatOptions: { maximumFractionDigits: 20 },
+    unit: { type: "PropertyType", propertyApiName: "uom" }
+  }
+}).pipe(Result.getOrThrow, (rule) => drawingJson(ColumnDrawing.cases.Format.make({ rule })))
+
 // The Items definition of report 10, section 2, as JSON with the range controls in their toolbar order.
 export const itemsDefinitionJson = {
   objectType: "@inventory/catalog-contract/StoredItem",
-  keep: { _tag: "Address", prefix: "" },
+  keep: keepJson(TableKeep.cases.Address.make({ prefix: "" })),
   derived: [
     { property: "isActive", derivation: "ItemIsActive" },
     { property: "discontinuedOn", derivation: "ItemDiscontinuedOn" }
@@ -18,7 +40,7 @@ export const itemsDefinitionJson = {
       property: "sku",
       access: "Reads",
       label: "SKU",
-      drawing: { _tag: "Cell", name: "Code" },
+      drawing: cell("Code"),
       opening: { width: 104 }
     },
     { property: "category", access: "Edits", label: "Category", opening: { width: 136, listed: true } },
@@ -34,17 +56,7 @@ export const itemsDefinitionJson = {
       property: "quantityOnHand",
       access: "Edits",
       label: "Qty on hand",
-      drawing: {
-        _tag: "Format",
-        rule: {
-          type: "Number",
-          format: {
-            type: "CustomUnit",
-            baseFormatOptions: { maximumFractionDigits: 20 },
-            unit: { type: "PropertyType", propertyApiName: "uom" }
-          }
-        }
-      },
+      drawing: inUom,
       parameters: { unit: { type: "PropertyType", propertyApiName: "uom" } },
       opening: { width: 136 }
     },
@@ -52,17 +64,7 @@ export const itemsDefinitionJson = {
       property: "reorderPoint",
       access: "Edits",
       label: "Reorder point",
-      drawing: {
-        _tag: "Format",
-        rule: {
-          type: "Number",
-          format: {
-            type: "CustomUnit",
-            baseFormatOptions: { maximumFractionDigits: 20 },
-            unit: { type: "PropertyType", propertyApiName: "uom" }
-          }
-        }
-      },
+      drawing: inUom,
       parameters: { unit: { type: "PropertyType", propertyApiName: "uom" } },
       opening: { width: 116, stepsAside: 7 }
     },
@@ -84,7 +86,7 @@ export const itemsDefinitionJson = {
       property: "tags",
       access: "Reads",
       label: "Tags",
-      drawing: { _tag: "Cell", name: "CommaList" },
+      drawing: cell("CommaList"),
       opening: { width: 150, stepsAside: 3, plainHeading: true, listed: true }
     },
     { property: "firstReceivedOn", access: "Edits", label: "First received", opening: { width: 124, stepsAside: 6 } },
@@ -104,14 +106,14 @@ export const itemsDefinitionJson = {
       property: "vendors",
       access: "Reads",
       label: "Vendors",
-      drawing: { _tag: "Cell", name: "VendorNames" },
+      drawing: cell("VendorNames"),
       opening: { width: 232, stepsAside: 9, plainHeading: true }
     },
     {
       property: "createdAt",
       access: "Reads",
       label: "Added",
-      drawing: { _tag: "Cell", name: "AddedBy" },
+      drawing: cell("AddedBy"),
       opening: { width: 180, stepsAside: 1 }
     }
   ],

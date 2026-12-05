@@ -37,26 +37,39 @@ const isJsonNativeKind = S.is(ValueTypeKind.pick(["Boolean", "Byte", "Short", "I
 const lift =
   <T>(belongs: P.Refinement<unknown, T>) =>
   (filter: SchemaAST.Filter<T>): SchemaAST.Filter<unknown> =>
-    S.makeFilter<unknown>(
-      (input, ast, options) => (belongs(input) ? filter.run(input, ast, options) : false),
-      filter.annotations
-    )
+    S.makeFilter<unknown>((input, ast, options) => (belongs(input) ? filter.run(input, ast, options) : false), {
+      ...filter.annotations
+    })
+
+// The bounds a constraint states, each optional, and the inclusive range when it states both.
+interface StatedBounds {
+  readonly minimum: O.Option<number>
+  readonly maximum: O.Option<number>
+}
+
+interface BothBounds {
+  readonly minimum: number
+  readonly maximum: number
+}
+
+// The built-in check for each way a range can be bounded.
+interface BoundChecks<Check> {
+  readonly atLeast: (minimum: number) => Check
+  readonly atMost: (maximum: number) => Check
+  readonly between: (range: BothBounds) => Check
+}
 
 // One or two inclusive bounds select one of three built-in checks; no bound selects none.
-const bounded = <Check>(
-  minimum: O.Option<number>,
-  maximum: O.Option<number>,
-  build: {
-    readonly atLeast: (minimum: number) => Check
-    readonly atMost: (maximum: number) => Check
-    readonly between: (minimum: number, maximum: number) => Check
-  }
-): O.Option<Check> =>
+const bounded: {
+  <Check>(build: BoundChecks<Check>): (stated: StatedBounds) => O.Option<Check>
+  <Check>(stated: StatedBounds, build: BoundChecks<Check>): O.Option<Check>
+} = dual(2, <Check>({ minimum, maximum }: StatedBounds, build: BoundChecks<Check>): O.Option<Check> =>
   pipe(
-    O.zipWith(minimum, maximum, build.between),
+    O.zipWith(minimum, maximum, (least, most) => build.between({ minimum: least, maximum: most })),
     O.orElse(() => O.map(minimum, build.atLeast)),
     O.orElse(() => O.map(maximum, build.atMost))
   )
+)
 
 const compilePattern = O.liftThrowable((source: string) => new RegExp(source))
 
@@ -72,26 +85,29 @@ const regexFilter = ({ pattern, partialMatch }: RegexConstraint): O.Option<Schem
   )
 
 const lengthFilter = ({ minimumLength, maximumLength }: LengthConstraint): O.Option<SchemaAST.Filter<string>> =>
-  bounded(minimumLength, maximumLength, {
-    atLeast: (shortest) =>
-      S.isMinLength(shortest, {
-        title: "Length Constraint",
-        description: `Text at least ${shortest} long.`,
-        expected: `text with a length of at least ${shortest}`
-      }),
-    atMost: (longest) =>
-      S.isMaxLength(longest, {
-        title: "Length Constraint",
-        description: `Text at most ${longest} long.`,
-        expected: `text with a length of at most ${longest}`
-      }),
-    between: (shortest, longest) =>
-      S.isBetweenLength(shortest, longest, {
-        title: "Length Constraint",
-        description: `Text between ${shortest} and ${longest} long, both inclusive.`,
-        expected: `text with a length between ${shortest} and ${longest}`
-      })
-  })
+  bounded(
+    { minimum: minimumLength, maximum: maximumLength },
+    {
+      atLeast: (shortest) =>
+        S.isMinLength(shortest, {
+          title: "Length Constraint",
+          description: `Text at least ${shortest} long.`,
+          expected: `text with a length of at least ${shortest}`
+        }),
+      atMost: (longest) =>
+        S.isMaxLength(longest, {
+          title: "Length Constraint",
+          description: `Text at most ${longest} long.`,
+          expected: `text with a length of at most ${longest}`
+        }),
+      between: ({ minimum: shortest, maximum: longest }) =>
+        S.isBetweenLength(shortest, longest, {
+          title: "Length Constraint",
+          description: `Text between ${shortest} and ${longest} long, both inclusive.`,
+          expected: `text with a length between ${shortest} and ${longest}`
+        })
+    }
+  )
 
 // An absent bound stays absent; a stated bound that is not a JSON number cannot be compared exactly.
 const numberBound: (bound: O.Option<ScalarValue>) => O.Option<O.Option<number>> = O.match({
@@ -101,29 +117,32 @@ const numberBound: (bound: O.Option<ScalarValue>) => O.Option<O.Option<number>> 
 
 const rangeFilter = ({ minimumValue, maximumValue }: ValueRangeConstraint): O.Option<SchemaAST.Filter<number>> =>
   O.flatMap(O.all([numberBound(minimumValue), numberBound(maximumValue)]), ([minimum, maximum]) =>
-    bounded(minimum, maximum, {
-      atLeast: (least) =>
-        S.isGreaterThanOrEqualTo(least, {
-          title: "Value Range Constraint",
-          description: `A number of ${least} or more.`,
-          expected: `a number of ${least} or more`
-        }),
-      atMost: (most) =>
-        S.isLessThanOrEqualTo(most, {
-          title: "Value Range Constraint",
-          description: `A number of ${most} or less.`,
-          expected: `a number of ${most} or less`
-        }),
-      between: (least, most) =>
-        S.isBetween(
-          { minimum: least, maximum: most },
-          {
+    bounded(
+      { minimum, maximum },
+      {
+        atLeast: (least) =>
+          S.isGreaterThanOrEqualTo(least, {
             title: "Value Range Constraint",
-            description: `A number from ${least} to ${most}, both inclusive.`,
-            expected: `a number from ${least} to ${most}`
-          }
-        )
-    })
+            description: `A number of ${least} or more.`,
+            expected: `a number of ${least} or more`
+          }),
+        atMost: (most) =>
+          S.isLessThanOrEqualTo(most, {
+            title: "Value Range Constraint",
+            description: `A number of ${most} or less.`,
+            expected: `a number of ${most} or less`
+          }),
+        between: ({ minimum: least, maximum: most }) =>
+          S.isBetween(
+            { minimum: least, maximum: most },
+            {
+              title: "Value Range Constraint",
+              description: `A number from ${least} to ${most}, both inclusive.`,
+              expected: `a number from ${least} to ${most}`
+            }
+          )
+      }
+    )
   )
 
 const enumFilter = ({ options }: EnumConstraint): SchemaAST.Filter<unknown> => {

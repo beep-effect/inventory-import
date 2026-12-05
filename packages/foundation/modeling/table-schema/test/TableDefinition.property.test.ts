@@ -7,6 +7,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { FlagWords, FormatParameters } from "@beep/table-schema/FormatChoice"
@@ -187,12 +188,24 @@ describe("a table's definition as a schema", () => {
           withColumns([
             {
               property: "sku",
-              drawing: { _tag: "Cell", name: "Code", rule: { type: "Number", format: { type: "Standard" } } }
+              drawing: {
+                ...ColumnDrawing.cases.Cell.make({ name: CellName.make("Code") }),
+                rule: { type: "Number", format: { type: "Standard" } }
+              }
             }
           ])
         )
       ),
-      Result.isFailure(decode(withColumns([{ property: "sku", drawing: { _tag: "Cell", name: "code" } }])))
+      Result.isFailure(
+        decode(
+          withColumns([
+            {
+              property: "sku",
+              drawing: { ...ColumnDrawing.cases.Cell.make({ name: CellName.make("Code") }), name: "code" }
+            }
+          ])
+        )
+      )
     ]).toEqual([true, true, true, true])
   })
 
@@ -271,9 +284,10 @@ describe("a table's definition as a schema", () => {
     })
     expect(DefinitionProblem.guards.NotADefinition(problem)).toBe(true)
     expect(Str.isNonEmpty(problem.issue)).toBe(true)
-    expect(S.encodeUnknownResult(DefinitionProblem)(problem)).toEqual(
-      Result.succeed({ _tag: "NotADefinition", issue: problem.issue })
-    )
+    // On the wire it is its tag and its issue, and it reads back as itself.
+    const written = S.encodeResult(DefinitionProblem)(problem)
+    expect(Result.map(written, Struct.keys)).toEqual(Result.succeed(["_tag", "issue"]))
+    expect(Result.flatMap(written, S.decodeUnknownResult(DefinitionProblem))).toEqual(Result.succeed(problem))
   })
 
   it("keeps a problem whose derivation is none with the key left out", () => {
@@ -282,9 +296,10 @@ describe("a table's definition as a schema", () => {
       said: O.some(DerivationName.make("ItemIsActive")),
       applied: O.none()
     })
-    expect(S.encodeUnknownResult(DefinitionProblem)(problem)).toEqual(
-      Result.succeed({ _tag: "DerivedDiffers", property: "isActive", said: "ItemIsActive" })
-    )
+    // On the wire the derivation applied is left out, and it reads back as itself.
+    const written = S.encodeResult(DefinitionProblem)(problem)
+    expect(Result.map(written, Struct.keys)).toEqual(Result.succeed(["_tag", "property", "said"]))
+    expect(Result.flatMap(written, S.decodeUnknownResult(DefinitionProblem))).toEqual(Result.succeed(problem))
   })
 
   it("keeps each class's own type on the fields that hold one", () => {

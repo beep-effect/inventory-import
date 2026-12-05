@@ -30,7 +30,24 @@ import { RecursiveArraySizeHint } from "./RecursionHint.ts"
 import { ValueFormat } from "./ValueFormat.model.ts"
 import { $I } from "./internal/identity.ts"
 
-const suspendedPropertyType = S.suspend((): S.Codec<PropertyType, PropertyType.Encoded> => PropertyType)
+const suspendedPropertyType = S.suspend(
+  (): S.Codec<
+    | BooleanType
+    | ByteType
+    | ShortType
+    | IntegerType
+    | LongType
+    | FloatType
+    | DoubleType
+    | DecimalType
+    | StringType
+    | DateType
+    | TimestampType
+    | ArrayType
+    | StructType,
+    PropertyType.Encoded
+  > => PropertyType
+)
 
 // -----------------------------------------------------------------------------
 // Presence
@@ -217,20 +234,7 @@ export const PropertyType = PropertyTypeKind.mapMembers(() =>
   })
 )
 
-export type PropertyType =
-  | BooleanType
-  | ByteType
-  | ShortType
-  | IntegerType
-  | LongType
-  | FloatType
-  | DoubleType
-  | DecimalType
-  | StringType
-  | DateType
-  | TimestampType
-  | ArrayType
-  | StructType
+export type PropertyType = typeof PropertyType.Type
 
 export declare namespace PropertyType {
   /**

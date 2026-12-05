@@ -333,7 +333,9 @@ export declare namespace EndsWith {
   }
 }
 
-const suspendedObjectFilter = S.suspend((): S.Codec<ObjectFilter, ObjectFilter.Encoded> => ObjectFilter)
+const suspendedObjectFilter = S.suspend(
+  (): S.Codec<PropertyFilter | And | Or | Not, ObjectFilter.Encoded> => ObjectFilter
+)
 
 /**
  * Matches objects that satisfy every listed filter.
@@ -529,7 +531,7 @@ export const ObjectFilter = ObjectFilterKind.mapMembers(() =>
   })
 )
 
-export type ObjectFilter = PropertyFilter | And | Or | Not
+export type ObjectFilter = typeof ObjectFilter.Type
 
 export declare namespace ObjectFilter {
   /**
