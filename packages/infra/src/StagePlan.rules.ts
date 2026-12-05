@@ -617,8 +617,11 @@ export declare namespace UnreadableCollector {
  * Where a stage's telemetry goes: nowhere for a stage whose plan names no collector, nowhere when the address is
  * unset, and otherwise the collector with the header it asks for, when one is given. Cloudflare sends the site's own
  * traces and logs to its two OTLP paths (`traces`, `logs`); the model's Worker sends its own spans, logs and metrics to
- * the same collector from its base address (`collector`), each signal's path added by its exporter (Benjamin,
- * 2026-11-26, "Same rule, same collector").
+ * the same collector from its base address (`collector`). Each exporter adds its signal’s path.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-26-model-worker-uses-the-stage-collector
  *
  * **Example** (Building the traces endpoint from the staging collector)
  *
@@ -667,11 +670,12 @@ export const telemetryFor = <Secret>(input: {
   })
 
 /**
- * What the stack hands the model's Worker for its own spans, logs and metrics (host-05): the collector's base address
- * and header wherever the stage's telemetry goes (`telemetryFor`), and none wherever it goes nowhere, so the Worker
- * binds no exporter there (Benjamin, 2026-11-26, "Same rule, same collector"). The Worker's own default is none too,
- * so a stack that handed it nothing would type-check and send nothing: the stack hands it this, and the plan guard's
- * test reads that it does (`packages/tooling/tool/cli/test/PlanCheck.test.ts`).
+ * Derives the model Worker’s exporter settings from the site’s telemetry destination. A configured destination
+ * supplies the collector base address and optional header. An absent destination leaves the exporter disabled.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-26-model-worker-uses-the-stage-collector
  *
  * **Example** (Sharing the base collector address with the model worker)
  *

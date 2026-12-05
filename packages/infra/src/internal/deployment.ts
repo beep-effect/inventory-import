@@ -60,7 +60,11 @@ export const textOf = (variable: string): Config.Config<O.Option<string>> =>
 
 /**
  * Read a secret if the setting contains any bytes, its bytes kept as given: the rule of `textOf`, for a value no log or
- * dashboard may show, so a Worker binds it as `secret_text` (Benjamin's decision of 2026-11-30, the invited emails).
+ * dashboard may show. Keeping it redacted makes the Worker bind it as `secret_text`.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-30-the-invited-sign-up-emails-are-a-worker-secret
  *
  * @category constructors
  */

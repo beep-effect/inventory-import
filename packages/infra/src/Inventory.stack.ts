@@ -178,8 +178,7 @@ export const inventory = Effect.gen(function* () {
   const modelKey = yield* Effect.fromResult(
     modelKeyFor({ stage: plan.stage, source: plan.modelKey, key: given, withoutOnPurpose })
   )
-  // Decision of 2026-11-30: the invited emails are a secret, so the Worker binds them as secret_text; only an empty
-  // value counts as absent, as before.
+  // decision: 2026-11-30-the-invited-sign-up-emails-are-a-worker-secret
   const signUp = yield* signUpFrom(plan.signUp)
   // Decision of 2026-11-26: a preview answers only the emails its environment's secret names, behind Cloudflare
   // Access, and stops without them. Read as a secret, so no log shows an email; no other stage reads the variable.
@@ -188,9 +187,7 @@ export const inventory = Effect.gen(function* () {
     accessEmailsFor({ stage: plan.stage, source: plan.access, given: O.map(namedToOpen, Redacted.value) })
   )
 
-  // Decision of 2026-11-26: staging and production send Cloudflare's own traces and logs of the Worker to the
-  // collector their environment names; with no address, and on every other stage, no destination is declared. The
-  // site and model Workers export their own spans, logs and metrics to the same collector by the same rule.
+  // decision: 2026-11-26-model-worker-uses-the-stage-collector
   const [collectorAddress, collectorHeader] = yield* TelemetrySource.match(plan.telemetry, {
     Nowhere: () => Config.succeed([O.none<string>(), O.none<Redacted.Redacted<string>>()] as const),
     Collector: ({ address, authorization }) => Config.all([textOf(address), secretOf(authorization)] as const)

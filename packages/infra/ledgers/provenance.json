@@ -1,10 +1,9 @@
 {
   "packages/infra/src/GitHub.stack.ts": 12,
-  "packages/infra/src/Inventory.stack.ts": 6,
+  "packages/infra/src/Inventory.stack.ts": 4,
   "packages/infra/src/InventoryLocal.stack.ts": 2,
   "packages/infra/src/OpReferences.stack.ts": 1,
   "packages/infra/src/Stage.schema.ts": 2,
-  "packages/infra/src/StagePlan.rules.ts": 5,
-  "packages/infra/src/internal/deployment.ts": 2,
-  "packages/infra/test/StagePlan.test.ts": 2
+  "packages/infra/src/StagePlan.rules.ts": 2,
+  "packages/infra/src/internal/deployment.ts": 1
 }
