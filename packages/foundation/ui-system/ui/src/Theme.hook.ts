@@ -16,7 +16,11 @@ const toasterThemes = { Light: "light", Dark: "dark", System: "system" } as cons
 /** A theme in the toaster's own value. */
 type ToasterTheme = (typeof toasterThemes)[Theme]
 
-/** The theme as the vendored toaster reads it: the choice in its own word, the theme shown, and how to choose. */
+/**
+ * The theme as the vendored toaster reads it: the choice in its own word, the theme shown, and how to choose.
+ *
+ * @category getters
+ */
 export function useTheme(): {
   readonly theme: ToasterTheme
   readonly resolvedTheme: Resolved

@@ -4,6 +4,8 @@
  * memory twin reads the batches' twin. Today's `importBatch`, `importOutcome` and `importChange`, which the Result step
  * still reads through `ImportView`, are not read here.
  *
+ * **Gotchas**
+ *
  * The one thing not to break: nothing is counted before it is stored (Benjamin, 2026-11-29, "No counts until
  * written"): a confirm whose counts are not written yet reads as being written, with no row, and once they are the
  * numbers are tallied from the stored outcome rows, so they add up to the file's rows. Every read names the
@@ -90,7 +92,6 @@ class InForce extends S.Opaque<InForce, { readonly brand: unique symbol }>()(
  * step reads this query.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client.D1Client> = Layer.effect(
   ImportResultStore,

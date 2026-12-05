@@ -44,10 +44,15 @@ export const markers: ReadonlyArray<string> = [
 /**
  * The markers `text` holds, in the list's order: none for a bundle file that may be deployed.
  *
- * @example
- * markersIn('headers["x-acting-as"]') // ["x-acting-as"]
+ * **Example** (Finding the test identity header in a bundle)
  *
- * @category rules
+ * ```ts
+ * import { markersIn } from "./ProductionIdentity.rules.ts"
+ *
+ * markersIn('headers["x-acting-as"]') // => ["x-acting-as"]
+ * ```
+ *
+ * @category getters
  */
 export const markersIn = (text: string): ReadonlyArray<string> =>
   A.filter(markers, (marker) => Str.includes(marker)(text))

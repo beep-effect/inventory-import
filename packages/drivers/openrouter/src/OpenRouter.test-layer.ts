@@ -64,7 +64,50 @@ export class OpenRouterTest {
 
   /** AI off: the status says why, and every call fails with `noKey` without a request. */
   static readonly off: {
+    /**
+     * Data-first. Supply the off reason and configured model together.
+     *
+     * **Example** (Simulate a disabled model without a provider)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { OpenRouter } from "@beep/openrouter/OpenRouter"
+     * import { ModelId } from "@beep/openrouter/OpenRouterModel"
+     * import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+     *
+     * const model = ModelId.make("scripted/primary")
+     *
+     * const service = OpenRouterTest.off("Disabled", model)
+     * const status = Effect.runSync(Effect.map(OpenRouter, (client) => client.status).pipe(Effect.provide(service)))
+     *
+     * status.kind === "Off" && status.why === "Disabled"
+     * // => true
+     * ```
+     */
     (why: OffReason, model: ModelId): Layer.Layer<OpenRouter>
+    /**
+     * Data-last. Keep the configured model while choosing an off reason.
+     *
+     * **Example** (Simulate a deployment with no model key)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { OpenRouter } from "@beep/openrouter/OpenRouter"
+     * import { ModelId } from "@beep/openrouter/OpenRouterModel"
+     * import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+     *
+     * const model = ModelId.make("scripted/primary")
+     *
+     * const turnOff = OpenRouterTest.off(model)
+     * const service = turnOff("NoKey")
+     * const status = Effect.runSync(Effect.map(OpenRouter, (client) => client.status).pipe(Effect.provide(service)))
+     *
+     * status.kind === "Off" && status.why === "NoKey"
+     * // => true
+     * ```
+     */
     (model: ModelId): (why: OffReason) => Layer.Layer<OpenRouter>
   } = dual(2, (why: OffReason, model: ModelId): Layer.Layer<OpenRouter> =>
     Layer.sync(OpenRouter, () => {
@@ -80,6 +123,35 @@ export class OpenRouterTest {
    * plays again. `calls` reads how many attempts reached the model.
    */
   static readonly scripted: {
+    /**
+     * Data-first. Supply the replies and model policy together.
+     *
+     * **Example** (Count how many attempts reached the scripted model)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as S from "effect/Schema"
+     *
+     * import { OpenRouter } from "@beep/openrouter/OpenRouter"
+     * import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
+     * import { ModelId, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
+     * import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+     *
+     * const model = ModelId.make("scripted/primary")
+     * const Prompt = ModelPrompt.make({ name: "greeting", prompt: "Say hello." })
+     * const Greeting = S.Struct({ greeting: S.String })
+     * const replies = [{ text: '{"greeting":"Hello"}', modelId: O.none() }]
+     * const options = { model, fallbackModels: [], policy: ModelPolicy.default }
+     *
+     * const scripted = OpenRouterTest.scripted(replies, options)
+     * await Effect.runPromise(OpenRouter.use((client) => client.generateObject(Prompt, Greeting)).pipe(
+     *   Effect.provide(scripted.layer)
+     * ))
+     * scripted.calls()
+     * // => 1
+     * ```
+     */
     (
       replies: ReadonlyArray<ScriptedReply>,
       options: {
@@ -88,6 +160,36 @@ export class OpenRouterTest {
         readonly policy: ModelPolicy
       }
     ): { readonly layer: Layer.Layer<OpenRouter>; readonly calls: () => number }
+    /**
+     * Data-last. Capture a model policy before choosing its replies.
+     *
+     * **Example** (Reuse a model policy for a separate script)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as S from "effect/Schema"
+     *
+     * import { OpenRouter } from "@beep/openrouter/OpenRouter"
+     * import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
+     * import { ModelId, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
+     * import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+     *
+     * const model = ModelId.make("scripted/primary")
+     * const Prompt = ModelPrompt.make({ name: "greeting", prompt: "Say hello." })
+     * const Greeting = S.Struct({ greeting: S.String })
+     * const replies = [{ text: '{"greeting":"Hello"}', modelId: O.none() }]
+     * const options = { model, fallbackModels: [], policy: ModelPolicy.default }
+     *
+     * const withPolicy = OpenRouterTest.scripted(options)
+     * const scripted = withPolicy(replies)
+     * const result = await Effect.runPromise(OpenRouter.use((client) => client.generateObject(Prompt, Greeting)).pipe(
+     *   Effect.provide(scripted.layer)
+     * ))
+     * result.value
+     * // => { greeting: "Hello" }
+     * ```
+     */
     (options: {
       readonly model: ModelId
       readonly fallbackModels: ReadonlyArray<ModelId>
@@ -175,11 +277,65 @@ export class OpenRouterTest {
    * The real service over a scripted HTTP transport: `respond` answers each request OpenRouter's client sends.
    */
   static readonly overHttp: {
+    /**
+     * Data-first. Build the service with its settings, transport and policy.
+     *
+     * **Example** (Do not send a request when the test settings have no key)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { OpenRouter } from "@beep/openrouter/OpenRouter"
+     * import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
+     * import { ModelId } from "@beep/openrouter/OpenRouterModel"
+     * import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+     *
+     * const model = ModelId.make("scripted/primary")
+     *
+     * let requests = 0
+     * const respond = () => {
+     *   requests += 1
+     *   return new Response("{}", { status: 500 })
+     * }
+     * const settings = OpenRouterSettings.make({ model })
+     * const service = OpenRouterTest.overHttp(settings, respond, ModelPolicy.default)
+     * const status = Effect.runSync(Effect.map(OpenRouter, (client) => client.status).pipe(Effect.provide(service)))
+     *
+     * status.kind
+     * // => "Off"
+     * requests
+     * // => 0
+     * ```
+     */
     (
       settings: OpenRouterSettings,
       respond: (request: HttpClientRequest.HttpClientRequest) => Response,
       policy: ModelPolicy
     ): Layer.Layer<OpenRouter>
+    /**
+     * Data-last. Capture the test transport and policy before choosing settings.
+     *
+     * **Example** (Use the same transport with AI disabled)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { OpenRouter } from "@beep/openrouter/OpenRouter"
+     * import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
+     * import { ModelId } from "@beep/openrouter/OpenRouterModel"
+     * import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+     *
+     * const model = ModelId.make("scripted/primary")
+     *
+     * const respond = () => new Response("{}", { status: 500 })
+     * const configure = OpenRouterTest.overHttp(respond, ModelPolicy.default)
+     * const service = configure(OpenRouterSettings.make({ model, enabled: false }))
+     * const status = Effect.runSync(Effect.map(OpenRouter, (client) => client.status).pipe(Effect.provide(service)))
+     *
+     * status.kind === "Off" && status.why === "Disabled"
+     * // => true
+     * ```
+     */
     (
       respond: (request: HttpClientRequest.HttpClientRequest) => Response,
       policy: ModelPolicy

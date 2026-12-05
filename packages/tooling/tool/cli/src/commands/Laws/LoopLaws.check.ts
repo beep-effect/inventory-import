@@ -3,6 +3,8 @@
  * reads the syntax tree of every code file, as the shape-rules laws do (`internal/listed.ts`), and prints the fix. Each
  * has a ledger of the places when it came, one part a package, and that number only falls (`internal/ledger.ts`).
  *
+ * **Details**
+ *
  * - `test-asserts:check`: a test narrows a `Result`, an `Exit` or an `Option` with an `effect/vitest` assert that
  *   names the expected value, never `assertTrue(Result.isSuccess(x))` and its kin, nor
  *   `expect(O.isSome(x)).toBe(true)`. Only test files are read.
@@ -33,7 +35,11 @@ import { listedLaw, listedSentence } from "./internal/listed.ts"
 import { handNarrowings, identityMatches, literalUnionAliases, thunkedGenerators } from "./internal/loopLawsCode.ts"
 import type { Node } from "./internal/tryCode.ts"
 
-/** What the hand-narrowed test law is. */
+/**
+ * What the hand-narrowed test law is.
+ *
+ * @category constants
+ */
 export const testAssertsSpec: ListedSpec = {
   check: "test-asserts:check",
   rule: "every test narrows a Result, an Exit or an Option with the assert that names the expected value",
@@ -48,7 +54,11 @@ export const testAssertsSpec: ListedSpec = {
   exceptions: []
 }
 
-/** What the identity-match law is. */
+/**
+ * What the identity-match law is.
+ *
+ * @category constants
+ */
 export const optionIdentitySpec: ListedSpec = {
   check: "option-identity:check",
   rule: "where the defaults law does not read (packages/tooling, the kit's vendored folders, apps/inventory/cli), every Option with a fallback is read with O.getOrElse, never O.match with an identity onSome",
@@ -63,7 +73,11 @@ export const optionIdentitySpec: ListedSpec = {
   exceptions: []
 }
 
-/** What the literal-alias law is. */
+/**
+ * What the literal-alias law is.
+ *
+ * @category constants
+ */
 export const literalAliasesSpec: ListedSpec = {
   check: "literal-aliases:check",
   rule: "every named set of words is a LiteralKit, never a type alias that is a union of string literals",
@@ -76,7 +90,11 @@ export const literalAliasesSpec: ListedSpec = {
   exceptions: []
 }
 
-/** What the test-body law is. */
+/**
+ * What the test-body law is.
+ *
+ * @category constants
+ */
 export const testBodiesSpec: ListedSpec = {
   check: "test-bodies:check",
   rule: "every test body that runs a generator is Effect.fnUntraced, never an arrow giving back Effect.gen",
@@ -94,39 +112,55 @@ export const testBodiesSpec: ListedSpec = {
 /**
  * `laws test-asserts`: what `testAssertsSpec` asks, over every test file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const testAsserts = listedLaw(testAssertsSpec)
 
 /**
  * `laws option-identity`: what `optionIdentitySpec` asks, over every code file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const optionIdentity = listedLaw(optionIdentitySpec)
 
 /**
  * `laws literal-aliases`: what `literalAliasesSpec` asks, over every code file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const literalAliases = listedLaw(literalAliasesSpec)
 
 /**
  * `laws test-bodies`: what `testBodiesSpec` asks, over every test file git would commit.
  *
- * @category rules
+ * @category getters
  */
 export const testBodies = listedLaw(testBodiesSpec)
 
-/** The lines `laws test-asserts` prints. */
+/**
+ * The lines `laws test-asserts` prints.
+ *
+ * @category formatting
+ */
 export const testAssertsSentence = listedSentence(testAssertsSpec)
 
-/** The lines `laws option-identity` prints. */
+/**
+ * The lines `laws option-identity` prints.
+ *
+ * @category formatting
+ */
 export const optionIdentitySentence = listedSentence(optionIdentitySpec)
 
-/** The lines `laws literal-aliases` prints. */
+/**
+ * The lines `laws literal-aliases` prints.
+ *
+ * @category formatting
+ */
 export const literalAliasesSentence = listedSentence(literalAliasesSpec)
 
-/** The lines `laws test-bodies` prints. */
+/**
+ * The lines `laws test-bodies` prints.
+ *
+ * @category formatting
+ */
 export const testBodiesSentence = listedSentence(testBodiesSpec)

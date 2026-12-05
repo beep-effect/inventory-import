@@ -8,7 +8,6 @@
   "packages/tooling/tool/cli/src/commands/Laws/Defaults.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/ModelInputs.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/Sweep.check.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts": 1,
   "packages/tooling/tool/cli/src/commands/Pr/PrHook.rules.ts": 3,
   "packages/tooling/tool/cli/src/commands/Pr/SessionSources.service.ts": 1,
   "packages/tooling/tool/cli/src/commands/SchemaIdioms/SchemaIdioms.command.ts": 1,

@@ -11,37 +11,51 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A hook Claude Code runs after an edit, by its command's name
+ *
+ * **Details**
+ *
  * A hook after an edit: three that run laws and refuse, and one that hints.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line (`beep hook <name>`, by the agent hook settings)
 export const EditHook = LiteralKit(["defaults", "shapes", "idioms", "schema-idiom"]).pipe(
   $I.annotate("EditHook", { description: "A hook Claude Code runs after an edit, by its command's name" })
 )
 
-/** The decoded value of `EditHook`. */
 export type EditHook = typeof EditHook.Type
 
-/** The encoded value of `EditHook`, written out. */
 export declare namespace EditHook {
+  /**
+   * `EditHook` encodes as `"defaults"`, `"shapes"`, `"idioms"`, or `"schema-idiom"`.
+   *
+   * @category models
+   */
   export type Encoded = "defaults" | "shapes" | "idioms" | "schema-idiom"
 }
 
 /**
+ * A hook after an edit that runs laws on the file and refuses
+ *
+ * **Details**
+ *
  * A hook after an edit that runs laws and refuses.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line (`beep hook <name>`, by the agent hook settings)
 export const LawHook = LiteralKit(["defaults", "shapes", "idioms"]).pipe(
   $I.annotate("LawHook", { description: "A hook after an edit that runs laws on the file and refuses" })
 )
 
-/** The decoded value of `LawHook`. */
 export type LawHook = typeof LawHook.Type
 
-/** The encoded value of `LawHook`, written out. */
 export declare namespace LawHook {
+  /**
+   * `LawHook` encodes as `"defaults"`, `"shapes"`, or `"idioms"`.
+   *
+   * @category models
+   */
   export type Encoded = "defaults" | "shapes" | "idioms"
 }

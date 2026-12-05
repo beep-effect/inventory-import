@@ -3,6 +3,8 @@
  * schema generator writes for this configuration (its relations-v2 output), over our tables. Our own queries read no
  * relation: they join explicitly, with Drizzle's core builders.
  *
+ * **Details**
+ *
  * The rule not to break: a relation's key is the name Better Auth asks for (`sessions`, `members`, `user`,
  * `organization`), because the adapter finds a join by that key.
  *
@@ -23,7 +25,7 @@ import { verification } from "./Verification.table.ts"
 /**
  * Better Auth's tables, keyed by the model name its adapter addresses each by.
  *
- * @category relations
+ * @category models
  */
 export const authTables = { user, session, account, verification, organization, member, invitation, rateLimit }
 
@@ -31,7 +33,7 @@ export const authTables = { user, session, account, verification, organization, 
  * The joins Better Auth's adapter reads: a user's sessions, accounts, memberships and the invitations they sent; an
  * organization's members and invitations; and the one row each of those points back at.
  *
- * @category relations
+ * @category models
  */
 export const authRelations = defineRelations(authTables, (r) => ({
   user: {

@@ -47,7 +47,7 @@ import { versionSyncCommand } from "./commands/VersionSync/VersionSync.command.t
 /**
  * `beep <group> <command>`.
  *
- * @category commands
+ * @category programs
  */
 export const rootCommand = Command.make("beep").pipe(
   Command.withShortDescription("The repository's own rules, as commands"),

@@ -136,17 +136,11 @@ const entryOf = (fields: ReadonlyArray<string>): O.Option<WorktreeEntry> => {
  *
  * @category converting
  */
-export const worktreeEntriesOf = (text: string): ReadonlyArray<WorktreeEntry> => {
-  const stanzas = A.reduce(Str.split("\u0000")(text), A.make(A.empty<string>()), (done, field) =>
-    Str.isEmpty(field)
-      ? A.append(done, A.empty<string>())
-      : A.match(done, {
-          onEmpty: () => A.make(A.make(field)),
-          onNonEmpty: (some) => A.append(A.initNonEmpty(some), A.append(A.lastNonEmpty(some), field))
-        })
+export const worktreeEntriesOf = (text: string): ReadonlyArray<WorktreeEntry> =>
+  A.filterMap(
+    Str.split("\u0000\u0000")(text),
+    Filter.fromPredicateOption((stanza) => entryOf(Str.split("\u0000")(stanza)))
   )
-  return A.filterMap(stanzas, Filter.fromPredicateOption(entryOf))
-}
 
 /**
  * One worktree with what git says of it

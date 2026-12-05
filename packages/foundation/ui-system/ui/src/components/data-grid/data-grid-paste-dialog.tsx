@@ -1,7 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * The dialog's handlers were `useCallback`s that nothing compares by identity, so they are plain functions. The one ref
- * left holds the "Create new rows" radio, a DOM node.
+ * Asks how to handle pasted data that extends beyond the existing rows. Confirming sends the chosen option to
+ * the grid’s paste action.
  *
  * @packageDocumentation
  */
@@ -14,7 +13,6 @@ import { cn } from "cn"
 import * as React from "react"
 
 // Local change: run the paste Effect when the person confirms the dialog.
-// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { Button } from "@inventory/ui/components/button"
@@ -33,6 +31,11 @@ interface DataGridPasteDialogProps<TData extends RowData> {
   table: ReactTable<DataGridFeatures, TData, unknown>
 }
 
+/**
+ * Decide whether to add the extra rows needed for a paste.
+ *
+ * @category constructors
+ */
 export function DataGridPasteDialog<TData extends RowData>({ table }: DataGridPasteDialogProps<TData>) {
   return (
     <Subscribe source={table.atoms.pasteDialog}>

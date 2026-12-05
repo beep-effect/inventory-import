@@ -18,18 +18,17 @@ import { isMarkup, isSelectMessage, parseMessage, validate } from "messageformat
 
 const readPattern = (pattern: Model.Pattern) => {
   // Placeholders can move within a markup span, but moving across a tag changes what that tag applies to.
-  const structure: Array<Model.Markup | HashMap.HashMap<Model.Expression, number>> = []
-  let expressions = HashMap.empty<Model.Expression, number>()
-  for (const part of pattern) {
-    if (P.isString(part)) continue
-    if (isMarkup(part)) {
-      structure.push(expressions, part)
-      expressions = HashMap.empty()
-    } else {
-      expressions = HashMap.modifyAt(expressions, part, (count) => O.some(O.getOrElse(count, () => 0) + 1))
+  type Counts = HashMap.HashMap<Model.Expression, number>
+  const [trailing, spans] = A.mapAccum(
+    pattern,
+    HashMap.empty<Model.Expression, number>(),
+    (counts, part): readonly [Counts, ReadonlyArray<Counts | Model.Markup>] => {
+      if (P.isString(part)) return [counts, []]
+      if (isMarkup(part)) return [HashMap.empty(), [counts, part]]
+      return [HashMap.modifyAt(counts, part, (count) => O.some(O.getOrElse(count, () => 0) + 1)), []]
     }
-  }
-  structure.push(expressions)
+  )
+  const structure = A.append(A.flatten(spans), trailing)
   return { structure, phrases: A.filter(pattern, P.isString) }
 }
 

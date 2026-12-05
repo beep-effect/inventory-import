@@ -25,7 +25,11 @@ import { LocalEnrollment, LocalEnrollmentFromJson, toEnrollment } from "./LocalE
 
 const stop = (reason: string) => TransferStopped.make({ reason })
 
-/** A typed Worker client authenticated for the supplied operation. */
+/**
+ * A typed Worker client authenticated for the supplied operation.
+ *
+ * @category programs
+ */
 export const remote = (input: { readonly url: string; readonly credential: Redacted.Redacted<string> }) =>
   Effect.flatMap(HttpClient.HttpClient, (httpClient) =>
     HttpApiClient.makeWith(IngestApi, {
@@ -48,7 +52,11 @@ const save = Effect.fn("agents.save")(function* (input: {
   yield* fs.rename(temp, input.file)
 })
 
-/** Issue a credential and persist only the machine's local configuration. */
+/**
+ * Issue a credential and persist only the machine's local configuration.
+ *
+ * @category programs
+ */
 export const enroll = Effect.fn("agents.enroll")(function* (input: {
   readonly local: LocalEnrollment
   readonly url: string
@@ -75,14 +83,22 @@ export const enroll = Effect.fn("agents.enroll")(function* (input: {
   yield* Effect.scoped(save({ file: input.enrollmentFile, text }))
 })
 
-/** Counts include every acknowledged object, including one kept on a previous attempt. */
+/**
+ * Counts include every acknowledged object, including one kept on a previous attempt.
+ *
+ * @category models
+ */
 export interface Sent {
   readonly runs: number
   readonly objects: number
   readonly bytes: number
 }
 
-/** Upload complete capture folders in capture order, committing each with its manifest. */
+/**
+ * Upload complete capture folders in capture order, committing each with its manifest.
+ *
+ * @category programs
+ */
 export const send = Effect.fn("agents.send")(function* (input: {
   readonly data: string
   readonly url: string
@@ -101,40 +117,46 @@ export const send = Effect.fn("agents.send")(function* (input: {
   const folders = yield* fs
     .readDirectory(outbox)
     .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(A.empty<string>())))
-  let runs = 0
-  let objects = 0
-  let bytes = 0
-  for (const folder of A.sort(folders, Order.String)) {
-    const run = yield* S.decodeEffect(RunName)(folder).pipe(
-      Effect.mapError(() => stop("Unexpected run folder in the outbox."))
-    )
-    const dir = path.join(outbox, run)
-    const entries = yield* fs.readDirectory(dir)
-    if (A.some(entries, (name) => name !== "segments" && name !== "manifest.json" && name !== "receipts.json"))
-      return yield* stop(`Unexpected file in ${run}; the run stays in the outbox.`)
-    const segments = yield* fs.readDirectory(path.join(dir, "segments"))
-    const files = A.append(
-      A.map(A.sort(segments, Order.String), (name) => `segments/${name}`),
-      "receipts.json"
-    )
-    const hasManifest = A.contains(entries, "manifest.json")
-    if (A.isReadonlyArrayNonEmpty(segments) && !hasManifest)
-      return yield* stop("A capture with segments is missing its manifest.")
-    for (const name of hasManifest ? A.append(files, "manifest.json") : files) {
-      const file = yield* S.decodeEffect(EvidenceFile)(name).pipe(
-        Effect.mapError(() => stop("Unexpected evidence file in the outbox."))
+  return yield* Effect.reduce(
+    A.sort(folders, Order.String),
+    () => ({ runs: 0, objects: 0, bytes: 0 }),
+    Effect.fnUntraced(function* (total, folder): Effect.fn.Return<Sent, TransferStopped | PlatformError.PlatformError> {
+      const run = yield* S.decodeEffect(RunName)(folder).pipe(
+        Effect.mapError(() => stop("Unexpected run folder in the outbox."))
       )
-      const payload = yield* fs.readFile(path.join(dir, file))
-      yield* client.ingest.append({ params: { run }, query: { file }, payload }).pipe(
-        Effect.catchTag("Conflict", () => Effect.void),
-        Effect.mapError(() => stop(`The Worker did not acknowledge ${run}/${file}.`))
+      const dir = path.join(outbox, run)
+      const entries = yield* fs.readDirectory(dir)
+      if (A.some(entries, (name) => name !== "segments" && name !== "manifest.json" && name !== "receipts.json"))
+        return yield* stop(`Unexpected file in ${run}; the run stays in the outbox.`)
+      const segments = yield* fs.readDirectory(path.join(dir, "segments"))
+      const files = A.append(
+        A.map(A.sort(segments, Order.String), (name) => `segments/${name}`),
+        "receipts.json"
       )
-      objects++
-      bytes += payload.byteLength
-    }
-    yield* fs.makeDirectory(sent, { recursive: true })
-    yield* fs.rename(dir, path.join(sent, run))
-    runs++
-  }
-  return { runs, objects, bytes }
+      const hasManifest = A.contains(entries, "manifest.json")
+      if (A.isReadonlyArrayNonEmpty(segments) && !hasManifest)
+        return yield* stop("A capture with segments is missing its manifest.")
+      const sentFiles = yield* Effect.reduce(
+        hasManifest ? A.append(files, "manifest.json") : files,
+        () => total,
+        Effect.fnUntraced(function* (counts, name): Effect.fn.Return<
+          Sent,
+          TransferStopped | PlatformError.PlatformError
+        > {
+          const file = yield* S.decodeEffect(EvidenceFile)(name).pipe(
+            Effect.mapError(() => stop("Unexpected evidence file in the outbox."))
+          )
+          const payload = yield* fs.readFile(path.join(dir, file))
+          yield* client.ingest.append({ params: { run }, query: { file }, payload }).pipe(
+            Effect.catchTag("Conflict", () => Effect.void),
+            Effect.mapError(() => stop(`The Worker did not acknowledge ${run}/${file}.`))
+          )
+          return { ...counts, objects: counts.objects + 1, bytes: counts.bytes + payload.byteLength }
+        })
+      )
+      yield* fs.makeDirectory(sent, { recursive: true })
+      yield* fs.rename(dir, path.join(sent, run))
+      return { ...sentFiles, runs: sentFiles.runs + 1 }
+    })
+  )
 })

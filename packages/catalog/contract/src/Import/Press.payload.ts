@@ -18,37 +18,65 @@ import { LocaleTag } from "@beep/locale/LocaleTag"
 import { $I } from "../internal/identity.ts"
 import { Uuid } from "../values/Uuid.value.ts"
 
-/** The number of an import's change, as its model numbers them: 0 before any change. Never negative. */
+/**
+ * The number of the import's last change the screen had received: `ImportView.press.seen`
+ *
+ * **Details**
+ *
+ * The number of an import's change, as its model numbers them: 0 before any change. Never negative.
+ *
+ * @category models
+ */
 export const SeenChange = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
   $I.annotate("SeenChange", {
     description: "The number of the import's last change the screen had received: `ImportView.press.seen`",
     examples: [3]
   })
 )
-/** The decoded value of `SeenChange`. */
 export type SeenChange = typeof SeenChange.Type
-/** `SeenChange` on the wire. */
 export declare namespace SeenChange {
+  /**
+   * `SeenChange` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
-/** The digest of what every row of a confirm becomes, as the screen had it: `ImportView.press.shown`. */
+/**
+ * What every row becomes at the confirm, as one digest the server made when it read the import
+ *
+ * **Details**
+ *
+ * The digest of what every row of a confirm becomes, as the screen had it: `ImportView.press.shown`.
+ *
+ * @category models
+ */
 export const ShownDigest = S.String.check(S.isMaxLength(200)).pipe(
   $I.annotate("ShownDigest", {
     description: "What every row becomes at the confirm, as one digest the server made when it read the import",
     examples: ["9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"]
   })
 )
-/** The decoded value of `ShownDigest`. */
 export type ShownDigest = typeof ShownDigest.Type
-/** `ShownDigest` on the wire. */
 export declare namespace ShownDigest {
+  /**
+   * `ShownDigest` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * The import's last change as its stored rows had it, and what a confirm would do now, as one digest
+ *
+ * **Details**
+ *
  * What a press names, as the server read it with the import: the last change its stored rows had reached, and the
  * digest of what a confirm would do now. A screen sends both back with Confirm, and `seen` with Take back and Remove.
+ *
+ * @category models
  */
 export class PressPicture extends S.Opaque<PressPicture, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -60,8 +88,12 @@ export class PressPicture extends S.Opaque<PressPicture, { readonly brand: uniqu
     })
   )
 ) {}
-/** `PressPicture` on the wire. */
 export declare namespace PressPicture {
+  /**
+   * `PressPicture` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly seen: number
     readonly shown: string
@@ -74,7 +106,11 @@ export declare namespace PressPicture {
  */
 const unnamed = PressPicture.make({ seen: 0, shown: "" })
 
-/** What a press sends, from the view the screen holds: the view's own, or `unnamed` when it named none. */
+/**
+ * What a press sends, from the view the screen holds: the view's own, or `unnamed` when it named none.
+ *
+ * @category getters
+ */
 export const pressOf = (press: O.Option<PressPicture>): PressPicture =>
   O.match(press, { onNone: () => unnamed, onSome: (named) => named })
 
@@ -85,7 +121,15 @@ const pressId = Uuid.annotateKey({
   messageMissingKey: "Send `commandId`: an id made once for this press."
 })
 
-/** The displayed result revision and the id of one download press. */
+/**
+ * The result shown when the reader asked for its left-out rows
+ *
+ * **Details**
+ *
+ * The displayed result revision and the id of one download press.
+ *
+ * @category models
+ */
 export class DownloadRequest extends S.Opaque<DownloadRequest, { readonly brand: unique symbol }>()(
   S.Struct({ commandId: pressId, revision: S.Natural }).pipe(
     $I.annotate("DownloadRequest", {
@@ -94,7 +138,11 @@ export class DownloadRequest extends S.Opaque<DownloadRequest, { readonly brand:
   )
 ) {}
 export declare namespace DownloadRequest {
-  /** The command ID and import revision sent when a reader requests the CSV. */
+  /**
+   * The command ID and import revision sent when a reader requests the CSV.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commandId: string
     readonly revision: number
@@ -133,7 +181,15 @@ export declare namespace ReviewDownloadRequest {
   }
 }
 
-/** A take-back: the last change the Result step had received, and the press's own id. */
+/**
+ * A take-back of everything the import has in force, naming the last change its screen received
+ *
+ * **Details**
+ *
+ * A take-back: the last change the Result step had received, and the press's own id.
+ *
+ * @category models
+ */
 export class TakeBackRequest extends S.Opaque<TakeBackRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     commandId: pressId,
@@ -147,15 +203,27 @@ export class TakeBackRequest extends S.Opaque<TakeBackRequest, { readonly brand:
     })
   )
 ) {}
-/** `TakeBackRequest` on the wire. */
 export declare namespace TakeBackRequest {
+  /**
+   * `TakeBackRequest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commandId: string
     readonly seen: number
   }
 }
 
-/** A removal: the last change the screen had received, and the press's own id. */
+/**
+ * The removal of an open import with nothing in force, naming the last change its screen received
+ *
+ * **Details**
+ *
+ * A removal: the last change the screen had received, and the press's own id.
+ *
+ * @category models
+ */
 export class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     commandId: pressId,
@@ -169,8 +237,12 @@ export class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: uni
     })
   )
 ) {}
-/** `RemoveRequest` on the wire. */
 export declare namespace RemoveRequest {
+  /**
+   * `RemoveRequest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commandId: string
     readonly seen: number

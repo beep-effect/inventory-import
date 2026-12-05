@@ -18,7 +18,7 @@ import { AuditTrailStore } from "./AuditTrailStore.port.ts"
 /**
  * Who did what in the actor's organization, newest first. Any member may read it.
  *
- * @category handlers
+ * @category programs
  */
 export const recentActivity = Effect.fnUntraced(function* (
   words?: WordsShape
@@ -36,7 +36,7 @@ export const recentActivity = Effect.fnUntraced(function* (
 /**
  * How many audit lines the actor's organization has.
  *
- * @category handlers
+ * @category programs
  */
 export const activityCount = Effect.fnUntraced(function* (): Effect.fn.Return<
   number,

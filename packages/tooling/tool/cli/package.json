@@ -119,6 +119,7 @@
   "dependencies": {
     "@beep/agent-record-model": "workspace:*",
     "@beep/cli-help": "workspace:*",
+    "@beep/doc-model": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",

@@ -8,7 +8,6 @@
  */
 
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Atom from "effect/reactivity/Atom"
@@ -20,23 +19,28 @@ import { noProblems } from "@inventory/form/values/Problems.value"
 import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inventory/ui/components/card"
 import { Field, FieldGroup } from "@inventory/ui/components/field"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
-import { Spinner } from "@inventory/ui/components/spinner"
 
-import { EmailCodeSignIn } from "./EmailCodeSignIn.screen.tsx"
 import { LastLoginHint } from "./LastLoginHint.component.tsx"
+import { OtherSignInMethods } from "./OtherSignInMethods.component.tsx"
 import { accountPressed, formPressed, preloadAuth, readerSignInForms, shownForm } from "./SignIn.atoms.ts"
 import { shortestPassword } from "./SignIn.form.ts"
-import { membershipsOf, reloadOffered } from "./SignIn.rules.ts"
+import { reloadOffered } from "./SignIn.rules.ts"
+import { TestAccountsCard } from "./TestAccountsCard.component.tsx"
 import { TurnstileChallenge } from "./TurnstileChallenge.component.tsx"
 import { ShownForm } from "./values/ShownForm.value.ts"
 
-/** What the page takes: what the server offers on it (test accounts, sign-up), once known. */
+/**
+ * What the page takes: what the server offers on it (test accounts, sign-up), once known.
+ *
+ * @category models
+ */
 export type SignInProps = { readonly features: O.Option<SignInFeatures> }
 
 /**
  * The first screen when nobody is signed in: the test accounts in one click, sign in, or create an account. A good
  * sign-in or sign-up asks who is signed in again (`SignIn.form.ts`), and the app follows the answer.
+ *
+ * @category converting
  */
 export function SignIn(props: SignInProps) {
   const { signInForm, signUpForm } = useAtomValue(readerSignInForms)
@@ -229,66 +233,28 @@ export function SignIn(props: SignInProps) {
               )
             })}
           </form>
-          {current === "SignIn" && O.exists(props.features, (features) => O.contains(features.emailCode, true)) ? (
-            <EmailCodeSignIn />
-          ) : null}
+          {ShownForm.match(current, {
+            SignUp: () => null,
+            SignIn: () => <OtherSignInMethods features={props.features} />
+          })}
         </CardContent>
       </Card>
 
       {O.match(testAccounts, {
         onNone: () => null,
-        onSome: (testAccounts) => (
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                <h2 className="text-base font-semibold">Test accounts</h2>
-              </CardTitle>
-              <CardDescription>
-                Each signs in with one click. Local only: their password is{" "}
-                <code className="font-mono text-foreground">{testAccounts.password}</code>.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {A.isReadonlyArrayEmpty(testAccounts.accounts) ? (
-                <p className="text-sm text-muted-foreground">
-                  This database has none. <code className="font-mono">bun run dev</code> writes them into the local
-                  database.
-                </p>
-              ) : (
-                <div role="list" className="flex flex-col gap-2">
-                  {A.map(testAccounts.accounts, (account) => (
-                    <Item key={Redacted.value(account.email)} role="listitem" variant="outline" size="sm">
-                      <ItemContent className="min-w-0">
-                        <ItemTitle>{account.name}</ItemTitle>
-                        {A.map(membershipsOf(account), (line) => (
-                          <ItemDescription key={line}>{line}</ItemDescription>
-                        ))}
-                      </ItemContent>
-                      <ItemActions>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={pending}
-                          onClick={() => {
-                            setPressed(O.some(account.email))
-                            // The sign-in form's own sign-in, with this account: a refusal is said under the form
-                            // shown, as it always was.
-                            sendSignIn({
-                              values: { email: Redacted.value(account.email), password: testAccounts.password },
-                              form: shownBoxes
-                            })
-                          }}
-                        >
-                          {signingIn && O.contains(pressed, account.email) ? <Spinner /> : null}
-                          Sign in<span className="sr-only"> as {account.name}</span>
-                        </Button>
-                      </ItemActions>
-                    </Item>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+        onSome: (offer) => (
+          <TestAccountsCard
+            offer={offer}
+            pending={pending}
+            busy={(account) => signingIn && O.contains(pressed, account.email)}
+            submit={(account) => {
+              setPressed(O.some(account.email))
+              sendSignIn({
+                values: { email: Redacted.value(account.email), password: offer.password },
+                form: shownBoxes
+              })
+            }}
+          />
         )
       })}
     </div>

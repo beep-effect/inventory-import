@@ -10,12 +10,19 @@ import * as S from "effect/Schema"
 import { $I } from "../internal/identity.ts"
 import { Uuid } from "./Uuid.value.ts"
 
-/** A stored item. */
+/**
+ * A stored item's id, given when an import created it
+ *
+ * **Details**
+ *
+ * A stored item.
+ *
+ * @category models
+ */
 export const ItemId = Uuid.pipe(
   S.brand("ItemId"),
   $I.annotate("ItemId", { description: "A stored item's id, given when an import created it" })
 )
-/** The decoded value of `ItemId`. */
 export type ItemId = typeof ItemId.Type
 export declare namespace ItemId {
   /**

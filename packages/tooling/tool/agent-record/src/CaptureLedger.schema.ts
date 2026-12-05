@@ -17,7 +17,7 @@ import { Cursor } from "@beep/agent-record-model/Evidence"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Where one file's last capture ended.
+ * Where one file's last capture ended
  *
  * @category models
  */
@@ -30,8 +30,12 @@ export class LedgerEntry extends S.Opaque<LedgerEntry, { readonly brand: unique 
   }).pipe($I.annotate("LedgerEntry", { description: "Where one file's last capture ended" }))
 ) {}
 
-/** `LedgerEntry` on the wire. */
 export declare namespace LedgerEntry {
+  /**
+   * The source root and file, their last cursor and the capture time.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly root: string
     readonly file: string
@@ -41,6 +45,10 @@ export declare namespace LedgerEntry {
 }
 
 /**
+ * Where each file's last capture ended
+ *
+ * **Details**
+ *
  * The ledger file: one entry for each file captured.
  *
  * @category models
@@ -51,15 +59,19 @@ export class CaptureLedger extends S.Opaque<CaptureLedger, { readonly brand: uni
   }).pipe($I.annotate("CaptureLedger", { description: "Where each file's last capture ended" }))
 ) {}
 
-/** `CaptureLedger` on the wire. */
 export declare namespace CaptureLedger {
+  /**
+   * The saved positions used to resume evidence capture.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly entries: ReadonlyArray<LedgerEntry.Encoded>
   }
 }
 
 /**
- * The ledger file's text.
+ * The ledger file's text
  *
  * @category models
  */
@@ -68,6 +80,11 @@ export const CaptureLedgerFromJson = S.fromJsonString(CaptureLedger).pipe(
 )
 export type CaptureLedgerFromJson = typeof CaptureLedgerFromJson.Type
 export declare namespace CaptureLedgerFromJson {
+  /**
+   * The capture ledger serialized as JSON text.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -77,7 +94,7 @@ const keyOf = (entry: { readonly root: string; readonly file: string }): string 
 /**
  * The ledger's entries by file, to look one up.
  *
- * @category combinators
+ * @category converting
  */
 export const byFile = (self: CaptureLedger): HashMap.HashMap<string, LedgerEntry> =>
   HashMap.fromIterable(A.map(self.entries, (entry) => [keyOf(entry), entry] as const))
@@ -85,7 +102,7 @@ export const byFile = (self: CaptureLedger): HashMap.HashMap<string, LedgerEntry
 /**
  * The last capture of one file, if it was captured before.
  *
- * @category combinators
+ * @category getters
  */
 export const lastCapture =
   (index: HashMap.HashMap<string, LedgerEntry>) =>

@@ -202,19 +202,94 @@ function DropdownMenuSubContent({
 }
 
 export {
+  /**
+   * Open a list of actions from a button.
+   *
+   * @category constructors
+   */
   DropdownMenu,
+  /**
+   * Mount the floating dropdown menu outside its trigger’s layout container.
+   *
+   * @category constructors
+   */
   DropdownMenuPortal,
+  /**
+   * Open the dropdown menu from its trigger.
+   *
+   * @category constructors
+   */
   DropdownMenuTrigger,
+  /**
+   * Choose among the commands displayed in the open dropdown menu.
+   *
+   * @category constructors
+   */
   DropdownMenuContent,
+  /**
+   * Organize related commands into a group within the dropdown menu.
+   *
+   * @category constructors
+   */
   DropdownMenuGroup,
+  /**
+   * Read the heading for a group of commands in the dropdown menu.
+   *
+   * @category constructors
+   */
   DropdownMenuLabel,
+  /**
+   * Invoke a command from the dropdown menu.
+   *
+   * @category constructors
+   */
   DropdownMenuItem,
+  /**
+   * Turn an option on or off in the dropdown menu and see its check mark.
+   *
+   * @category constructors
+   */
   DropdownMenuCheckboxItem,
+  /**
+   * Keep related choices in the dropdown menu under a single selected value.
+   *
+   * @category constructors
+   */
   DropdownMenuRadioGroup,
+  /**
+   * Choose one of the mutually exclusive options in a dropdown menu group.
+   *
+   * @category constructors
+   */
   DropdownMenuRadioItem,
+  /**
+   * Distinguish adjacent sets of commands in the dropdown menu.
+   *
+   * @category constructors
+   */
   DropdownMenuSeparator,
+  /**
+   * Read the keyboard shortcut displayed beside a dropdown menu command.
+   *
+   * @category constructors
+   */
   DropdownMenuShortcut,
+  /**
+   * Group the trigger and nested list for a submenu of the dropdown menu.
+   *
+   * @category constructors
+   */
   DropdownMenuSub,
+  /**
+   * Open a nested list of commands from within the dropdown menu.
+   *
+   * @category constructors
+   */
   DropdownMenuSubTrigger,
+  /**
+   * Choose among the commands in an open submenu of the dropdown menu.
+   *
+   * @category constructors
+   */
   DropdownMenuSubContent
 }

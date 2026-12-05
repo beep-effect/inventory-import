@@ -18,6 +18,7 @@ import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -66,7 +67,6 @@ import {
 import { CsvHeaderRow, CsvTable } from "./CsvTable.schema.ts"
 import { bomOf, decodeBytes, encodeUtf8, firstInvalidUtf8 } from "./internal/encoding.ts"
 import { emptyHeaderCell, headerSchemas, toHeaderRows } from "./internal/header.ts"
-import type { Step } from "./internal/machine.ts"
 import { MachineConfig, MachineState, RawRecord, end, push } from "./internal/machine.ts"
 import type { Decoded, Prepared, Ran } from "./internal/read.ts"
 import { readSchemas, readSepLine } from "./internal/read.ts"
@@ -134,23 +134,28 @@ const run: {
     pieceChars: number,
     onPiece: (records: number, charsRead: number, charsTotal: number) => void
   ): Ran => {
-    const records: Array<RawRecord> = []
-    const diagnostics: Array<CsvDiagnostic> = []
-    const collect = (step: Step): MachineState => {
-      A.forEach(step.records, (record) => records.push(record))
-      A.forEach(step.diagnostics, (diagnostic) => diagnostics.push(diagnostic))
-      return step.state
+    const read = function* (): Generator<Result.Result<RawRecord, CsvDiagnostic>> {
+      let state = MachineState.initial
+      let count = 0
+      for (let at = 0; at < text.length && !state.stopped;) {
+        const next = Math.min(text.length, at + pieceChars)
+        const step = push(state, Str.slice(at, next)(text), config)
+        yield* Iterable.map(step.records, Result.succeed)
+        yield* Iterable.map(step.diagnostics, Result.fail)
+        state = step.state
+        count += step.records.length
+        at = next
+        if (at < text.length) onPiece(count, at, text.length)
+      }
+      if (!state.stopped) {
+        const last = end(state, config)
+        yield* Iterable.map(last.records, Result.succeed)
+        yield* Iterable.map(last.diagnostics, Result.fail)
+        count += last.records.length
+      }
+      onPiece(count, text.length, text.length)
     }
-    let state = MachineState.initial
-    let at = 0
-    while (at < text.length && !state.stopped) {
-      const next = Math.min(text.length, at + pieceChars)
-      state = collect(push(state, Str.slice(at, next)(text), config))
-      at = next
-      if (at < text.length) onPiece(records.length, at, text.length)
-    }
-    if (!state.stopped) collect(end(state, config))
-    onPiece(records.length, text.length, text.length)
+    const [records, diagnostics] = A.separate(read())
     return readSchemas.Ran.make({ records, diagnostics })
   }
 )
@@ -335,24 +340,41 @@ export interface CsvBoundCodec<T, RD = never, RE = never> {
 /**
  * Reads CSV text, synchronously. A lenient read succeeds with its warnings in `outcome`.
  *
- * **Example** (Read a messy file leniently)
- *
- * ```ts broken
- * import * as Csv from "@beep/csv/Csv"
- * import { CsvReadOptions } from "@beep/csv/CsvOptions"
- * import { CsvRead } from "@beep/csv/CsvRead"
- * import * as Effect from "effect/Effect"
- *
- * const program = Effect.gen(function* () {
- *   const read = yield* Csv.parse('SKU;Name\nBRK-040;"Bracket" 40 mm\n', CsvReadOptions.default)
- *   return { records: read.table.records, delimiter: read.delimiter.delimiter, warnings: CsvRead.warnings(read).length }
- * })
- * ```
- *
- * @category utilities
+ * @category converting
  */
 export const parseResult: {
+  /**
+   * Data-first. Pass the input and options together.
+   *
+   * **Example** (Read a messy file leniently)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvFixedDelimiter, CsvReadOptions } from "@beep/csv/CsvOptions"
+   * import { CsvRead } from "@beep/csv/CsvRead"
+   * import * as Result from "effect/Result"
+   *
+   * const options = CsvReadOptions.make({ delimiter: CsvFixedDelimiter.make({ delimiter: ";" }) })
+   * const read = Result.getOrThrow(Csv.parseResult('SKU;Name\nBRK-040;Brack"et\n', options))
+   * read.delimiter.delimiter // => ";"
+   * CsvRead.warnings(read).length > 0 // => true
+   * ```
+   */
   (text: string, options: CsvReadOptions): Result.Result<CsvRead, CsvParseError>
+  /**
+   * Data-last. Choose the options before the input.
+   *
+   * **Example** (Preserving the leading zero in a stock code)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   * import * as Result from "effect/Result"
+   *
+   * const read = Result.getOrThrow(Csv.parseResult(CsvReadOptions.default)('SKU,Name\n07,Parts'))
+   * read.table.records[1] // => ["07", "Parts"]
+   * ```
+   */
   (options: CsvReadOptions): (text: string) => Result.Result<CsvRead, CsvParseError>
 } = dual(2, (text: string, options: CsvReadOptions): Result.Result<CsvRead, CsvParseError> =>
   readText(text, options, WHOLE, noProgress)
@@ -361,10 +383,38 @@ export const parseResult: {
 /**
  * {@link parseResult} as an `Effect`, with its span.
  *
- * @category utilities
+ * @category programs
  */
 export const parse: {
+  /**
+   * Data-first. Pass the input and options together.
+   *
+   * **Example** (Keeping a quoted comma inside its cell)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   * import * as Effect from "effect/Effect"
+   *
+   * const read = await Effect.runPromise(Csv.parse('A,B\n1,"a,b"', CsvReadOptions.default))
+   * read.table.records[1] // => ["1", "a,b"]
+   * ```
+   */
   (text: string, options: CsvReadOptions): Effect.Effect<CsvRead, CsvParseError>
+  /**
+   * Data-last. Choose the options before the input.
+   *
+   * **Example** (Preserving the leading zero in a stock code)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   * import * as Effect from "effect/Effect"
+   *
+   * const read = await Effect.runPromise(Csv.parse(CsvReadOptions.default)('SKU,Name\n07,Parts'))
+   * read.table.records[1] // => ["07", "Parts"]
+   * ```
+   */
   (options: CsvReadOptions): (text: string) => Effect.Effect<CsvRead, CsvParseError>
 } = dual(
   2,
@@ -374,10 +424,38 @@ export const parse: {
 /**
  * Reads CSV bytes, detecting or fixing the encoding; `source` says how.
  *
- * @category utilities
+ * @category converting
  */
 export const parseBytesResult: {
+  /**
+   * Data-first. Pass the input and options together.
+   *
+   * **Example** (Keeping a quoted comma inside its cell)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   * import * as Result from "effect/Result"
+   *
+   * const read = Result.getOrThrow(Csv.parseBytesResult(new TextEncoder().encode('A,B\n1,"a,b"'), CsvReadOptions.default))
+   * read.table.records[1] // => ["1", "a,b"]
+   * ```
+   */
   (bytes: Uint8Array, options: CsvReadOptions): Result.Result<CsvRead, CsvParseError>
+  /**
+   * Data-last. Choose the options before the input.
+   *
+   * **Example** (Preserving the leading zero in a stock code)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   * import * as Result from "effect/Result"
+   *
+   * const read = Result.getOrThrow(Csv.parseBytesResult(CsvReadOptions.default)(new TextEncoder().encode('SKU,Name\n07,Parts')))
+   * read.table.records[1] // => ["07", "Parts"]
+   * ```
+   */
   (options: CsvReadOptions): (bytes: Uint8Array) => Result.Result<CsvRead, CsvParseError>
 } = dual(2, (bytes: Uint8Array, options: CsvReadOptions): Result.Result<CsvRead, CsvParseError> =>
   readBytes(bytes, options, WHOLE, noProgress)
@@ -386,10 +464,38 @@ export const parseBytesResult: {
 /**
  * {@link parseBytesResult} as an `Effect`, with its span.
  *
- * @category utilities
+ * @category programs
  */
 export const parseBytes: {
+  /**
+   * Data-first. Pass the input and options together.
+   *
+   * **Example** (Keeping a quoted comma inside its cell)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   * import * as Effect from "effect/Effect"
+   *
+   * const read = await Effect.runPromise(Csv.parseBytes(new TextEncoder().encode('A,B\n1,"a,b"'), CsvReadOptions.default))
+   * read.table.records[1] // => ["1", "a,b"]
+   * ```
+   */
   (bytes: Uint8Array, options: CsvReadOptions): Effect.Effect<CsvRead, CsvParseError>
+  /**
+   * Data-last. Choose the options before the input.
+   *
+   * **Example** (Preserving the leading zero in a stock code)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   * import * as Effect from "effect/Effect"
+   *
+   * const read = await Effect.runPromise(Csv.parseBytes(CsvReadOptions.default)(new TextEncoder().encode('SKU,Name\n07,Parts')))
+   * read.table.records[1] // => ["07", "Parts"]
+   * ```
+   */
   (options: CsvReadOptions): (bytes: Uint8Array) => Effect.Effect<CsvRead, CsvParseError>
 } = dual(
   2,
@@ -412,10 +518,54 @@ interface Progress {
  * {@link parseBytesResult} read in pieces of `pieceChars` characters, telling `onPiece` after each how many records
  * and characters are done, so a screen can show progress. The result is that of reading at once.
  *
- * @category utilities
+ * @category converting
  */
 export const parseBytesInPiecesResult: {
+  /**
+   * Data-first. Pass the input and options together.
+   *
+   * **Example** (Reading a quoted field across piece boundaries)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   * import { dual } from "effect/Function"
+   * import * as Result from "effect/Result"
+   *
+   * let seen = 0
+   * const progress = {
+   *   options: CsvReadOptions.default,
+   *   pieceChars: 2,
+   *   onPiece: dual(3, (_records: number, chars: number, _total: number) => { seen = chars })
+   * }
+   * const read = Result.getOrThrow(Csv.parseBytesInPiecesResult(new TextEncoder().encode('A,B\n1,"a,b"'), progress))
+   * read.table.records[1] // => ["1", "a,b"]
+   * seen // => 11
+   * ```
+   */
   (bytes: Uint8Array, progress: Progress): Result.Result<CsvRead, CsvParseError>
+  /**
+   * Data-last. Choose the options before the input.
+   *
+   * **Example** (Reporting progress on a multi-piece upload)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   * import { dual } from "effect/Function"
+   * import * as Result from "effect/Result"
+   *
+   * let seen = 0
+   * const progress = {
+   *   options: CsvReadOptions.default,
+   *   pieceChars: 2,
+   *   onPiece: dual(3, (_records: number, chars: number, _total: number) => { seen = chars })
+   * }
+   * const read = Result.getOrThrow(Csv.parseBytesInPiecesResult(progress)(new TextEncoder().encode('SKU,Name\n07,Parts')))
+   * read.table.records[1] // => ["07", "Parts"]
+   * seen // => 17
+   * ```
+   */
   (progress: Progress): (bytes: Uint8Array) => Result.Result<CsvRead, CsvParseError>
 } = dual(2, (bytes: Uint8Array, progress: Progress): Result.Result<CsvRead, CsvParseError> =>
   readBytes(bytes, progress.options, usablePiece(progress.pieceChars), (records, read, total) =>
@@ -426,20 +576,80 @@ export const parseBytesInPiecesResult: {
 /**
  * Writes a table as canonical CSV text. Total: every table has a spelling.
  *
- * @category utilities
+ * @category formatting
  */
 export const stringify: {
+  /**
+   * Data-first. Pass the input and options together.
+   *
+   * **Example** (Doubling quotes inside a quoted field)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvWriteOptions } from "@beep/csv/CsvOptions"
+   * import { CsvTable } from "@beep/csv/CsvTable"
+   *
+   * const table = CsvTable.make({ records: [['one "part"']] })
+   * const options = CsvWriteOptions.make({ delimiter: ";", finalTerminator: false })
+   * Csv.stringify(table, options) // => '"one ""part"""'
+   * ```
+   */
   (table: Pick<CsvTable, "records">, options: CsvWriteOptions): string
+  /**
+   * Data-last. Choose the options before the input.
+   *
+   * **Example** (Writing a non-ASCII cell with a semicolon delimiter)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvWriteOptions } from "@beep/csv/CsvOptions"
+   * import { CsvTable } from "@beep/csv/CsvTable"
+   *
+   * const table = CsvTable.make({ records: [["pièce", "2"]] })
+   * const options = CsvWriteOptions.make({ delimiter: ";", finalTerminator: false })
+   * Csv.stringify(options)(table) // => "pièce;2"
+   * ```
+   */
   (options: CsvWriteOptions): (table: Pick<CsvTable, "records">) => string
 } = dual(2, (table: Pick<CsvTable, "records">, options: CsvWriteOptions): string => writeTable({ table, options }))
 
 /**
  * Writes a table as UTF-8 bytes.
  *
- * @category utilities
+ * @category converting
  */
 export const stringifyBytes: {
+  /**
+   * Data-first. Pass the input and options together.
+   *
+   * **Example** (Doubling quotes inside a quoted field)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvWriteOptions } from "@beep/csv/CsvOptions"
+   * import { CsvTable } from "@beep/csv/CsvTable"
+   *
+   * const table = CsvTable.make({ records: [['one "part"']] })
+   * const options = CsvWriteOptions.make({ delimiter: ";", finalTerminator: false })
+   * new TextDecoder().decode(Csv.stringifyBytes(table, options)) // => '"one ""part"""'
+   * ```
+   */
   (table: Pick<CsvTable, "records">, options: CsvWriteOptions): Uint8Array
+  /**
+   * Data-last. Choose the options before the input.
+   *
+   * **Example** (Writing a non-ASCII cell with a semicolon delimiter)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvWriteOptions } from "@beep/csv/CsvOptions"
+   * import { CsvTable } from "@beep/csv/CsvTable"
+   *
+   * const table = CsvTable.make({ records: [["pièce", "2"]] })
+   * const options = CsvWriteOptions.make({ delimiter: ";", finalTerminator: false })
+   * new TextDecoder().decode(Csv.stringifyBytes(options)(table)) // => "pièce;2"
+   * ```
+   */
   (options: CsvWriteOptions): (table: Pick<CsvTable, "records">) => Uint8Array
 } = dual(2, (table: Pick<CsvTable, "records">, options: CsvWriteOptions): Uint8Array =>
   encodeUtf8(stringify(table, options))
@@ -448,7 +658,7 @@ export const stringifyBytes: {
 /**
  * A `Codec<CsvTable, string>`: decode reads (warnings are dropped; call `parse` to see them), encode writes.
  *
- * @category schemas
+ * @category constructors
  */
 export const fromString = (options: CsvCodecOptions): S.Codec<CsvTable, string> =>
   S.String.pipe(
@@ -488,7 +698,7 @@ export declare namespace CsvFromString {
 /**
  * A `Codec<CsvTable, Uint8Array>`: bytes decode through the encoding rules, encode as UTF-8.
  *
- * @category schemas
+ * @category constructors
  */
 export const fromBytes = (options: CsvCodecOptions): S.Codec<CsvTable, Uint8Array> =>
   S.Uint8Array.pipe(
@@ -509,7 +719,7 @@ export const fromBytes = (options: CsvCodecOptions): S.Codec<CsvTable, Uint8Arra
  * A codec of rows keyed by the first record's headings. An empty or repeated heading fails the decode; a heading
  * named `__proto__` is an ordinary key.
  *
- * @category schemas
+ * @category constructors
  */
 export const recordsFromString = (options: CsvCodecOptions): S.Codec<ReadonlyArray<CsvHeaderRow>, string> =>
   S.String.pipe(
@@ -554,7 +764,7 @@ export const recordsFromString = (options: CsvCodecOptions): S.Codec<ReadonlyArr
 /**
  * Composes the header view with a target schema: `Csv.schema(S.Array(Row))`.
  *
- * @category schemas
+ * @category combinators
  */
 export const schema: TextDecodeTo<CsvCodecOptions> = makeTextDecodeTo((options?: CsvCodecOptions) =>
   O.match(O.fromUndefinedOr(options), {
@@ -566,10 +776,41 @@ export const schema: TextDecodeTo<CsvCodecOptions> = makeTextDecodeTo((options?:
 /**
  * Binds a target schema to the header view once, with its two directions.
  *
- * @category schemas
+ * @category combinators
  */
 export const bind: {
+  /**
+   * Data-first. Pass the input and options together.
+   *
+   * **Example** (Reading a named column from the header)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvCodecOptions } from "@beep/csv/CsvOptions"
+   * import * as S from "effect/Schema"
+   * import * as Effect from "effect/Effect"
+   *
+   * const rows = Csv.bind(S.Array(S.Struct({ SKU: S.String })), CsvCodecOptions.default)
+   * await Effect.runPromise(rows.decode("SKU\nA-1\n")) // => [{ SKU: "A-1" }]
+   * ```
+   */
   <T, E, RD = never, RE = never>(target: S.Codec<T, E, RD, RE>, options: CsvCodecOptions): CsvBoundCodec<T, RD, RE>
+  /**
+   * Data-last. Choose the options before the input.
+   *
+   * **Example** (Writing a header and canonical line endings)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvCodecOptions } from "@beep/csv/CsvOptions"
+   * import * as S from "effect/Schema"
+   * import * as Effect from "effect/Effect"
+   *
+   * const rowSchema = S.Struct({ SKU: S.String }).pipe(S.Array)
+   * const rows = Csv.bind(CsvCodecOptions.default)(rowSchema)
+   * await Effect.runPromise(rows.encode([{ SKU: "A-1" }])) // => "SKU\r\nA-1\r\n"
+   * ```
+   */
   (options: CsvCodecOptions): <T, E, RD = never, RE = never>(target: S.Codec<T, E, RD, RE>) => CsvBoundCodec<T, RD, RE>
 } = dual(
   2,
@@ -582,10 +823,36 @@ export const bind: {
 /**
  * The delimiter detected from a sample, or none.
  *
- * @category utilities
+ * @category getters
  */
 export const sniff: {
+  /**
+   * Data-first. Pass the input and options together.
+   *
+   * **Example** (Detecting a semicolon between columns)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   * import * as O from "effect/Option"
+   *
+   * O.getOrThrow(Csv.sniff("A;B\n1;2\n3;4", CsvReadOptions.default)) // => ";"
+   * ```
+   */
   (sample: string, options: CsvReadOptions): O.Option<CsvDelimiter>
+  /**
+   * Data-last. Choose the options before the input.
+   *
+   * **Example** (Detecting tabs in a pasted table)
+   *
+   * ```ts
+   * import * as Csv from "@beep/csv/Csv"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   * import * as O from "effect/Option"
+   *
+   * O.getOrThrow(Csv.sniff(CsvReadOptions.default)("A\tB\n1\t2\n3\t4")) // => "\t"
+   * ```
+   */
   (options: CsvReadOptions): (sample: string) => O.Option<CsvDelimiter>
 } = dual(2, (sample: string, options: CsvReadOptions): O.Option<CsvDelimiter> =>
   sniffDelimiter({

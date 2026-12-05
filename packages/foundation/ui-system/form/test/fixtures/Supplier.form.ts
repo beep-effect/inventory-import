@@ -1,7 +1,7 @@
 /**
  * A small form the layer's tests are made on, declared as a context's web package declares one: a codec for each
- * field, the rule over two fields, and the record they become. It stands in for the item editor of the experiment
- * (`effect-tanstack-react-form`), whose readers are the catalog's and stay with it (goals/forms, step 6).
+ * field, the rule over two fields, and the record they become. The fixture exercises the form layer independently
+ * of the catalog's item editor.
  *
  * - `revision` and `country` have no blank, so a form is never opened without them.
  * - `name`, `leadDays` and `closedOn` are read from typed text, each with its sentence.

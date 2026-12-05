@@ -20,6 +20,8 @@ const KeptDensity = S.Union([Density, EarlierDensity])
  * Compact (36 px rows) or comfortable (44 px), remembered in this browser: a preference, not progress. The atom is
  * the browser's own record of it (`Atom.kvs`): read from storage when first read, written there with every choice,
  * and held for the visit where the browser keeps nothing.
+ *
+ * @category constants
  */
 export const density = Atom.kvs({
   runtime: keptRuntime,

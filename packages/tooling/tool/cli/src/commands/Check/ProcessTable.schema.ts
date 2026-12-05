@@ -15,8 +15,9 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import * as HashSet from "effect/HashSet"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -327,31 +328,27 @@ export const treesOf = (input: {
   readonly roots: ReadonlyArray<number>
   readonly acceptChild?: (edge: { readonly parent: ProcStat; readonly child: ProcStat }) => boolean
 }): ReadonlyArray<ProcStat> => {
-  const children = MutableHashMap.empty<number, Array<ProcStat>>()
-  A.forEach(input.stats, (stat) => {
-    const siblings = MutableHashMap.get(children, stat.ppid)
-    if (O.isSome(siblings)) siblings.value.push(stat)
-    else MutableHashMap.set(children, stat.ppid, [stat])
-  })
-  const tree: Array<ProcStat> = []
-  let seen = HashSet.empty<number>()
-  let generation: ReadonlyArray<ProcStat> = A.filter(input.stats, (stat) => A.contains(input.roots, stat.pid))
-  // A pid is its own child only in a broken table; a process met twice is walked once, so the walk always ends.
-  while (A.isReadonlyArrayNonEmpty(generation)) {
-    const fresh: Array<ProcStat> = []
-    A.forEach(generation, (stat) => {
-      if (HashSet.has(seen, stat.pid)) return
-      seen = HashSet.add(seen, stat.pid)
-      fresh.push(stat)
-    })
-    tree.push(...fresh)
-    generation = A.flatMap(fresh, (parent) => {
-      const rows = O.getOrElse(MutableHashMap.get(children, parent.pid), (): ReadonlyArray<ProcStat> => [])
-      const acceptChild = input.acceptChild
-      return acceptChild === undefined ? rows : A.filter(rows, (child) => acceptChild({ parent, child }))
-    })
+  const children = A.groupBy(input.stats, (stat) => `${stat.ppid}`)
+  const rootPids = HashSet.fromIterable(input.roots)
+  const roots = A.filter(input.stats, (stat) => HashSet.has(rootPids, stat.pid))
+  const acceptChild = input.acceptChild
+  const childrenOf = (parent: ProcStat): ReadonlyArray<ProcStat> => {
+    const rows = O.getOrElse(R.get(children, `${parent.pid}`), A.empty<ProcStat>)
+    return acceptChild === undefined ? rows : A.filter(rows, (child) => acceptChild({ parent, child }))
   }
-  return tree
+  const generations = Iterable.unfold({ generation: roots, seen: HashSet.empty<number>() }, ({ generation, seen }) => {
+    // Overlapping roots and cycles can revisit a pid within one generation or across generations.
+    const [visited, candidates] = A.mapAccum(
+      generation,
+      seen,
+      (known, stat): [HashSet.HashSet<number>, O.Option<ProcStat>] =>
+        HashSet.has(known, stat.pid) ? [known, O.none()] : [HashSet.add(known, stat.pid), O.some(stat)]
+    )
+    const fresh = A.getSomes(candidates)
+    if (!A.isReadonlyArrayNonEmpty(fresh)) return O.none()
+    return O.some([fresh, { generation: A.flatMap(fresh, childrenOf), seen: visited }])
+  })
+  return A.fromIterable(Iterable.flatten(generations))
 }
 
 /**

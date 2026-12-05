@@ -24,11 +24,15 @@ const text = (description: string) => S.String.pipe(S.annotateKey({ description 
 const count = (description: string) => S.Int.pipe(S.annotateKey({ description }))
 
 /**
+ * One Alchemy package kept as a file, as sources.json lists it
+ *
+ * **Details**
+ *
  * One file kept: the package, its version and licence, the file's name here, its size and SHA-256, the address the
  * registry served it from (which names the SHA-256 of those bytes), their size, and how many sibling addresses its
  * manifest had replaced (0: the file is the registry's own bytes).
  *
- * @category schemas
+ * @category models
  */
 export class PinnedPackage extends S.Class<PinnedPackage, { readonly brand: unique symbol }>($I.id("PinnedPackage"))(
   {
@@ -45,8 +49,12 @@ export class PinnedPackage extends S.Class<PinnedPackage, { readonly brand: uniq
   { description: "One Alchemy package kept as a file, as sources.json lists it" }
 ) {}
 
-/** `PinnedPackage` as it is written. */
 export declare namespace PinnedPackage {
+  /**
+   * `PinnedPackage` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly package: string
     readonly version: string
@@ -61,9 +69,13 @@ export declare namespace PinnedPackage {
 }
 
 /**
+ * The commit the Alchemy packages are pinned to, and every file kept
+ *
+ * **Details**
+ *
  * `vendor/alchemy/sources.json`: the commit of the library's `main`, the day it was pinned, and every file kept.
  *
- * @category schemas
+ * @category models
  */
 export class Pin extends S.Class<Pin, { readonly brand: unique symbol }>($I.id("Pin"))(
   {
@@ -74,8 +86,12 @@ export class Pin extends S.Class<Pin, { readonly brand: unique symbol }>($I.id("
   { description: "The commit the Alchemy packages are pinned to, and every file kept" }
 ) {}
 
-/** `Pin` as it is written. */
 export declare namespace Pin {
+  /**
+   * `Pin` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commit: string
     readonly pinnedOn: string
@@ -87,9 +103,13 @@ const dependencies = (description: string) =>
   S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description }), S.optionalKey)
 
 /**
+ * A package's manifest, the parts a move of the pin reads
+ *
+ * **Details**
+ *
  * The part of a package's manifest a move reads: its version and licence, and what it depends on.
  *
- * @category schemas
+ * @category models
  */
 export class PackageManifest extends S.Class<PackageManifest, { readonly brand: unique symbol }>(
   $I.id("PackageManifest")
@@ -109,8 +129,12 @@ export class PackageManifest extends S.Class<PackageManifest, { readonly brand: 
   { description: "A package's manifest, the parts a move of the pin reads" }
 ) {}
 
-/** `PackageManifest` as it is written. */
 export declare namespace PackageManifest {
+  /**
+   * `PackageManifest` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version: string
     readonly license?: unknown
@@ -123,11 +147,15 @@ export declare namespace PackageManifest {
 }
 
 /**
+ * One member of a tarball, as Python's tarfile reads it
+ *
+ * **Details**
+ *
  * One member of a tarball, as Python's `tarfile` reads it: the header's fields, the ustar prefix joined to the name,
  * and a regular file's bytes. Writing the members back out in order gives the archive a move keeps
  * (`AlchemyTar.rules.ts`).
  *
- * @category schemas
+ * @category models
  */
 export class TarMember extends S.Class<TarMember, { readonly brand: unique symbol }>($I.id("TarMember"))(
   {
@@ -148,8 +176,12 @@ export class TarMember extends S.Class<TarMember, { readonly brand: unique symbo
   { description: "One member of a tarball, as Python's tarfile reads it" }
 ) {}
 
-/** `TarMember` as it is written. */
 export declare namespace TarMember {
+  /**
+   * `TarMember` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly mode: number
@@ -168,19 +200,26 @@ export declare namespace TarMember {
 }
 
 /**
+ * What the refusing proxy did with one request
+ *
+ * **Details**
+ *
  * The verdict the refusing proxy gave one request: a tunnel to the host, the registry refused, or plain HTTP refused.
  *
- * @category schemas
+ * @category models
  */
 export const ProxyVerdict = LiteralKit(["Reached", "Refused", "RefusedPlainHttp"]).pipe(
   $I.annotate("ProxyVerdict", { description: "What the refusing proxy did with one request" })
 )
 
-/** The decoded value of `ProxyVerdict`. */
 export type ProxyVerdict = typeof ProxyVerdict.Type
 
-/** `ProxyVerdict` as it is written. */
 export declare namespace ProxyVerdict {
+  /**
+   * `ProxyVerdict` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "Reached" | "Refused" | "RefusedPlainHttp"
 }
 
@@ -196,9 +235,13 @@ export const proxyVerdictWords: (verdict: ProxyVerdict) => string = ProxyVerdict
 })
 
 /**
+ * One request the refusing proxy was sent
+ *
+ * **Details**
+ *
  * One request the proxy was sent: what it did, and the host (or, for plain HTTP, the target) asked for.
  *
- * @category schemas
+ * @category models
  */
 export class ProxyAsked extends S.Class<ProxyAsked, { readonly brand: unique symbol }>($I.id("ProxyAsked"))(
   {
@@ -208,8 +251,12 @@ export class ProxyAsked extends S.Class<ProxyAsked, { readonly brand: unique sym
   { description: "One request the refusing proxy was sent" }
 ) {}
 
-/** `ProxyAsked` as it is written. */
 export declare namespace ProxyAsked {
+  /**
+   * `ProxyAsked` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly verdict: ProxyVerdict.Encoded
     readonly host: string
@@ -217,10 +264,14 @@ export declare namespace ProxyAsked {
 }
 
 /**
+ * An installed package's version and notice
+ *
+ * **Details**
+ *
  * The part of an installed package's manifest the install without the registry reads: its version, and the notice a
  * kept file's manifest carries.
  *
- * @category schemas
+ * @category models
  */
 export class InstalledManifest extends S.Class<InstalledManifest, { readonly brand: unique symbol }>(
   $I.id("InstalledManifest")
@@ -232,8 +283,12 @@ export class InstalledManifest extends S.Class<InstalledManifest, { readonly bra
   { description: "An installed package's version and notice" }
 ) {}
 
-/** `InstalledManifest` as it is written. */
 export declare namespace InstalledManifest {
+  /**
+   * `InstalledManifest` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version?: unknown
     readonly "//"?: unknown
@@ -241,9 +296,13 @@ export declare namespace InstalledManifest {
 }
 
 /**
+ * A file the registry serves, by package and SHA-256
+ *
+ * **Details**
+ *
  * A file the registry serves: the package, and the SHA-256 of its bytes, which its address names.
  *
- * @category schemas
+ * @category models
  */
 export class RegistryFile extends S.Opaque<RegistryFile, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -252,8 +311,12 @@ export class RegistryFile extends S.Opaque<RegistryFile, { readonly brand: uniqu
   }).pipe($I.annotate("RegistryFile", { description: "A file the registry serves, by package and SHA-256" }))
 ) {}
 
-/** The encoded value of `RegistryFile`, written out. */
 export declare namespace RegistryFile {
+  /**
+   * The encoded value of `RegistryFile`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly package: string
     readonly sha256: string
@@ -264,10 +327,27 @@ export declare namespace RegistryFile {
 const registryAddress = /^https:\/\/pkg\.alchemy\.run\/((?:@[^/]+\/)?[^/]+)\/-\/([0-9a-f]{64})\.tgz$/
 
 /**
+ * An address of the registry, read into its package and SHA-256
+ *
+ * **Details**
+ *
  * An address the registry serves a file from, read into its package and SHA-256; written back as the same address.
  *
- * @example S.decodeOption(RegistryAddress)("https://pkg.alchemy.run/alchemy/-/<64 hex>.tgz") // Some({ package: "alchemy", sha256: "<64 hex>" })
- * @category schemas
+ * **Example** (Reading a tarball address and its digest)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { RegistryAddress } from "./Alchemy.schema.ts"
+ *
+ * const digest = Str.repeat(64)("a")
+ * const file = Result.getOrThrow(S.decodeResult(RegistryAddress)(`https://pkg.alchemy.run/alchemy/-/${digest}.tgz`))
+ * file.package // => "alchemy"
+ * file.sha256 // => digest
+ * ```
+ *
+ * @category models
  */
 export const RegistryAddress = S.String.pipe(
   S.decodeTo(S.toType(RegistryFile), {
@@ -288,44 +368,61 @@ export const RegistryAddress = S.String.pipe(
   $I.annotate("RegistryAddress", { description: "An address of the registry, read into its package and SHA-256" })
 )
 
-/** The decoded value of `RegistryAddress`. */
 export type RegistryAddress = typeof RegistryAddress.Type
 
-/** The encoded value of `RegistryAddress`, written out. */
 export declare namespace RegistryAddress {
+  /**
+   * The encoded value of `RegistryAddress`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A pinned version asked for, <version>-<seven hex>
+ *
+ * **Details**
+ *
  * A version asked for that is a pinned one: `<version>-<seven hex>`.
  *
- * @category schemas
+ * @category models
  */
 export const PinnedSpec = S.String.check(
   S.isPattern(/^.+-[0-9a-f]{7}$/, { expected: "a version of the form <version>-<seven hex>" })
 ).pipe($I.annotate("PinnedSpec", { description: "A pinned version asked for, <version>-<seven hex>" }))
 
-/** The decoded value of `PinnedSpec`. */
 export type PinnedSpec = typeof PinnedSpec.Type
 
-/** The encoded value of `PinnedSpec`, written out. */
 export declare namespace PinnedSpec {
+  /**
+   * The encoded value of `PinnedSpec`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A commit of the library, seven to forty hex characters
+ *
+ * **Details**
+ *
  * A commit of the library as a move asks for it: seven to forty lowercase hex characters.
  *
- * @category schemas
+ * @category models
  */
 export const CommitSha = S.String.check(
   S.isPattern(/^[0-9a-f]{7,40}$/, { expected: "seven to forty lowercase hex characters" })
 ).pipe($I.annotate("CommitSha", { description: "A commit of the library, seven to forty hex characters" }))
 
-/** The decoded value of `CommitSha`. */
 export type CommitSha = typeof CommitSha.Type
 
-/** The encoded value of `CommitSha`, written out. */
 export declare namespace CommitSha {
+  /**
+   * The encoded value of `CommitSha`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

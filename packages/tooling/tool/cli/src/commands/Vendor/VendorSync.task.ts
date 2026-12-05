@@ -3,6 +3,8 @@
  * `@beep/utils`) into `packages/foundation/`, from one beep-effect commit, and records every file's source hash in
  * the package's `vendor.json`. `vendor check` then fails whenever a vendored file stops matching its source.
  *
+ * **Details**
+ *
  * The subset is computed, not hand-listed: the import closure of the entries in `VendorSubset.data.ts`, plus the
  * tests named there. Source files are copied byte for byte under a one-line provenance header. Test files get the
  * import rewrites listed there, recorded per file. A source or test file is patched only by a listed patch, each with
@@ -20,10 +22,12 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -58,9 +62,13 @@ import {
 } from "./VendorSubset.data.ts"
 
 /**
+ * A package that was vendored, or the commit it came from
+ *
+ * **Details**
+ *
  * What `vendor sync` says: each package it wrote, then the commit it copied from.
  *
- * @category schemas
+ * @category models
  */
 export const VendorSyncFinding = S.TaggedUnion({
   Vendored: {
@@ -71,16 +79,25 @@ export const VendorSyncFinding = S.TaggedUnion({
   From: { commit: S.String.pipe(S.annotateKey({ description: "The beep-effect commit the files were copied at" })) }
 }).pipe($I.annotate("VendorSyncFinding", { description: "A package that was vendored, or the commit it came from" }))
 
-/**
- * The decoded value of `VendorSyncFinding`.
- *
- * @category models
- */
 export type VendorSyncFinding = typeof VendorSyncFinding.Type
-/** `VendorSyncFinding` on the wire. */
 export declare namespace VendorSyncFinding {
+  /**
+   * Narrows `VendorSyncFinding` to records whose `_tag` is `"Vendored"`.
+   *
+   * @category models
+   */
   export type Vendored = Extract<VendorSyncFinding, { readonly _tag: "Vendored" }>
+  /**
+   * The wire representation of the `Vendored` case of `VendorSyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Vendored {
+    /**
+     * The `Vendored` case of `VendorSyncFinding` in its serialized form, with `name`, `sources`, `tests`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Vendored"
       readonly name: string
@@ -88,20 +105,40 @@ export declare namespace VendorSyncFinding {
       readonly tests: number
     }
   }
+  /**
+   * Narrows `VendorSyncFinding` to records whose `_tag` is `"From"`. Read the decoded payload from `commit`.
+   *
+   * @category models
+   */
   export type From = Extract<VendorSyncFinding, { readonly _tag: "From" }>
+  /**
+   * The wire representation of the `From` case of `VendorSyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace From {
+    /**
+     * The `From` case of `VendorSyncFinding` in its serialized form, with `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "From"
       readonly commit: string
     }
   }
+  /**
+   * The encoded form accepted by the `VendorSyncFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Vendored.Encoded | From.Encoded
 }
 
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const vendorSyncSentence: (finding: VendorSyncFinding) => Line = VendorSyncFinding.match({
   Vendored: ({ name, sources, tests: copied }) => out(`${name}: ${sources} source files, ${copied} tests`),
@@ -116,10 +153,15 @@ const pretty = S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))
  * The names of the root's `catalog`, read from its package.json's text: the dependencies whose version is written
  * once, there. None when the root has no catalog.
  *
- * @example
- * cataloguedIn('{ "catalog": { "effect": "4.1.5" } }') // ["effect"]
+ * **Example** (Reading the names managed by the dependency catalog)
  *
- * @category rules
+ * ```ts
+ * import { cataloguedIn } from "./VendorSync.task.ts"
+ *
+ * cataloguedIn('{ "catalog": { "effect": "4.1.5" } }') // => ["effect"]
+ * ```
+ *
+ * @category getters
  */
 export const cataloguedIn = (rootPackage: string): ReadonlyArray<string> =>
   O.match(objectOf("catalog")(rootPackage), {
@@ -131,11 +173,16 @@ export const cataloguedIn = (rootPackage: string): ReadonlyArray<string> =>
  * What a vendored package's package.json asks for a dependency: `catalog:` when the root's catalog names it, so the
  * version stays written once, and otherwise the version given.
  *
- * @example
- * vendoredSpec(["effect"])("effect", "4.1.5") // "catalog:"
- * vendoredSpec(["effect"])("yaml", "^2.9.1") // "^2.9.1"
+ * **Example** (Using a catalog reference for a vendored dependency)
  *
- * @category rules
+ * ```ts
+ * import { vendoredSpec } from "./VendorSync.task.ts"
+ *
+ * vendoredSpec(["effect"])("effect", "4.1.5") // => "catalog:"
+ * vendoredSpec(["effect"])("yaml", "^2.9.1") // => "^2.9.1"
+ * ```
+ *
+ * @category converting
  */
 export const vendoredSpec =
   (catalogued: ReadonlyArray<string>) =>
@@ -257,23 +304,37 @@ const vendorClosure = Effect.fnUntraced(function* ({
   const repo = yield* Repo
   const resolve = resolveImport(repo, resolveSpecifier)
   const first = yield* Effect.forEach(entries, resolveSpecifier, { concurrency: 1 })
-  const chosen: Array<Chosen> = []
-  const introduced: Array<PatchImport> = []
-  let queue: ReadonlyArray<Chosen> = A.getSomes(first)
-  while (A.isReadonlyArrayNonEmpty(queue)) {
-    const next = A.lastNonEmpty(queue)
-    queue = A.initNonEmpty(queue)
-    if (A.some(chosen, ({ pkg, file }) => pkg === next.pkg && file === next.file)) continue
-    chosen.push(next)
+  type Closure = {
+    readonly queue: ReadonlyArray<Chosen>
+    readonly chosen: Chunk.Chunk<Chosen>
+    readonly introduced: Chunk.Chunk<PatchImport>
+  }
+  const step = Effect.fnUntraced(function* ({
+    state,
+    pending
+  }: {
+    readonly state: Closure
+    readonly pending: A.NonEmptyReadonlyArray<Chosen>
+  }): Effect.fn.Return<Closure, RepoError> {
+    const next = A.lastNonEmpty(pending)
+    const queue = A.initNonEmpty(pending)
+    if (Iterable.some(state.chosen, ({ pkg, file }) => pkg === next.pkg && file === next.file)) {
+      return { ...state, queue }
+    }
     const bytes = yield* show(`${byName[next.pkg]?.dir ?? ""}/${next.file}`)
     const source = decoder.decode(bytes)
     const patches = A.filter(sourcePatches, (patch) => patch.pkg === next.pkg && patch.file === next.file)
     const patched = A.reduce(patches, source, (text, patch) => Str.replace(patch.from, patch.to)(text))
-    if (patched !== source) {
+    const patchImports = () => {
+      if (patched === source) return state.introduced
       const before = readImports({ file: next.file, source })
       const after = readImports({ file: next.file, source: patched })
-      introduced.push(...A.map(A.dedupe(A.difference(after, before)), (specifier) => ({ ...next, specifier })))
+      return Chunk.appendAll(
+        state.introduced,
+        Chunk.fromIterable(A.map(A.dedupe(A.difference(after, before)), (specifier) => ({ ...next, specifier })))
+      )
     }
+    const introduced = patchImports()
     const retained = importsOf(patched)
     const upstream = A.filter(
       importsOf(source),
@@ -290,9 +351,22 @@ const vendorClosure = Effect.fnUntraced(function* ({
         ),
       { concurrency: 1 }
     )
-    queue = A.appendAll(queue, A.getSomes(reached))
-  }
-  return { chosen, introduced }
+    return {
+      queue: A.appendAll(queue, A.getSomes(reached)),
+      chosen: Chunk.append(state.chosen, next),
+      introduced
+    }
+  })
+  const visit = (state: Closure): Effect.Effect<Closure, RepoError> =>
+    A.isReadonlyArrayNonEmpty(state.queue)
+      ? Effect.flatMap(step({ state, pending: state.queue }), visit)
+      : Effect.succeed(state)
+  const { chosen, introduced } = yield* visit({
+    queue: A.getSomes(first),
+    chosen: Chunk.empty(),
+    introduced: Chunk.empty()
+  })
+  return { chosen: A.fromIterable(chosen), introduced: A.fromIterable(introduced) }
 })
 
 /** Every vendored manifest has Effect as a dependency. */
@@ -301,10 +375,56 @@ const isEffectImport = (specifier: string): boolean => specifier === "effect" ||
 /**
  * Vendors the subset from the checkout at `from`, at `commit` (its `HEAD` when none is given).
  *
- * @category rules
+ * @category programs
  */
 export const vendorSync: {
+  /**
+   * Data-last. Reporting a missing revision in an upstream checkout.
+   *
+   * **Example** (Reporting a missing revision in an upstream checkout)
+   *
+   * ```ts
+   * import * as Str from "effect/String"
+   * import { vendorSync } from "./VendorSync.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import * as O from "effect/Option"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   yield* repo.run("git", ["init", "-q", repo.root])
+   *   const failure = yield* Effect.flip(vendorSync(O.some("missing-revision"))(repo.root))
+   *   return Str.includes(failure.message, "git rev-parse missing-revision failed")
+   * })
+   * const result = await Effect.runPromise(inTree({}, task))
+   * result // => true
+   * ```
+   */
   (wanted: O.Option<string>): (from: string) => Effect.Effect<ReadonlyArray<VendorSyncFinding>, RepoError, Repo>
+  /**
+   * Data-first. Reporting an absent upstream checkout.
+   *
+   * **Example** (Reporting an absent upstream checkout)
+   *
+   * ```ts
+   * import * as Str from "effect/String"
+   * import { vendorSync } from "./VendorSync.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import * as O from "effect/Option"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const from = repo.join(repo.root, "absent")
+   *   const failure = yield* Effect.flip(vendorSync(from, O.none()))
+   *   return Str.includes(failure.message, "git rev-parse HEAD failed")
+   * })
+   * const result = await Effect.runPromise(inTree({}, task))
+   * result // => true
+   * ```
+   */
   (from: string, wanted: O.Option<string>): Effect.Effect<ReadonlyArray<VendorSyncFinding>, RepoError, Repo>
 } = dual(
   2,
@@ -766,22 +886,19 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
         Effect.fnUntraced(function* (name): Effect.fn.Return<VendorFile.Encoded, RepoError> {
           const file = `test/${name}`
           const source = yield* show(`${pkg.dir}/${file}`)
-          const rewritten = A.reduce(
-            testRewrites,
-            { body: decoder.decode(source), rewrites: A.empty<string>() },
-            (so, rewrite) => {
-              const escaped = Str.replace(/[/.]/g, "\\$&")(rewrite.specifier)
-              if (!new RegExp(`(["'])${escaped}\\1`).test(so.body)) return so
-              const replacement = RewriteTarget.$match(rewrite.to, {
-                File: ({ file: target }) => relativeTo(file, target),
-                Specifier: ({ specifier }) => specifier
-              })
-              return {
-                body: Str.replace(new RegExp(`(["'])${escaped}\\1`, "g"), `"${replacement}"`)(so.body),
-                rewrites: A.append(so.rewrites, `${rewrite.specifier} -> ${replacement}`)
-              }
-            }
-          )
+          const [rewrittenBody, rewriteNotes] = A.mapAccum(testRewrites, decoder.decode(source), (body, rewrite) => {
+            const escaped = Str.replace(/[/.]/g, "\\$&")(rewrite.specifier)
+            if (!new RegExp(`(["'])${escaped}\\1`).test(body)) return [body, O.none<string>()]
+            const replacement = RewriteTarget.$match(rewrite.to, {
+              File: ({ file: target }) => relativeTo(file, target),
+              Specifier: ({ specifier }) => specifier
+            })
+            return [
+              Str.replace(new RegExp(`(["'])${escaped}\\1`, "g"), `"${replacement}"`)(body),
+              O.some(`${rewrite.specifier} -> ${replacement}`)
+            ]
+          })
+          const rewritten = { body: rewrittenBody, rewrites: A.getSomes(rewriteNotes) }
           const reached = yield* Effect.forEach(
             A.filter(
               importsOf(rewritten.body),

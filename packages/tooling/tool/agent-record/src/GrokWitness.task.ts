@@ -6,7 +6,6 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
-import * as MutableList from "effect/MutableList"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -46,43 +45,39 @@ export const grokSessionOf = (file: string): string => A.headNonEmpty(Str.split(
 /**
  * Read a Grok session from its captured summary and supporting evidence.
  *
- * @category getters
+ * @category converting
  */
 export const parseGrok = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRows => {
   const first = A.headNonEmpty(parts).segment
   const id = grokSessionOf(first.file)
   const summaryFile = `${id}/summary.json`
-  const unread = MutableList.make<WitnessUnread>()
-  const summaries = MutableList.make<{ readonly metadata: GrokSummary; readonly part: TranscriptPart }>()
-  const addUnread = (part: TranscriptPart) => (reason: string) =>
-    MutableList.append(
-      unread,
-      WitnessUnread.make({
-        parsedBy: grokParserVersion,
-        harness: "Grok",
-        file: part.segment.file,
-        evidence: [part.segment.sha256],
-        reason
-      })
-    )
-  for (const part of parts) {
+  const unread = (part: TranscriptPart) => (reason: string) =>
+    WitnessUnread.make({
+      parsedBy: grokParserVersion,
+      harness: "Grok",
+      file: part.segment.file,
+      evidence: [part.segment.sha256],
+      reason
+    })
+  const parsed = A.map(parts, (part) => {
     const file = part.segment.file
     const text = decodeEvidenceText(part.bytes)
-    if (O.isNone(text)) {
-      addUnread(part)("missing or unreadable Grok evidence, or invalid UTF-8")
-      continue
-    }
+    if (O.isNone(text))
+      return {
+        failure: O.some(unread(part)("missing or unreadable Grok evidence, or invalid UTF-8")),
+        summary: O.none()
+      }
     if (file === summaryFile) {
       const metadata = O.filter(readSummary(text.value), (summary) => summary.info.id === id)
-      if (O.isNone(metadata)) addUnread(part)("invalid Grok session summary")
-      else MutableList.append(summaries, { metadata: metadata.value, part })
-      continue
+      return O.isSome(metadata)
+        ? { failure: O.none(), summary: O.some({ metadata: metadata.value, part }) }
+        : { failure: O.some(unread(part)("invalid Grok session summary")), summary: O.none() }
     }
-    const problem = supportingJsonProblem({ file, text: text.value })
-    if (O.isSome(problem)) addUnread(part)(problem.value)
-  }
+    return { failure: O.map(supportingJsonProblem({ file, text: text.value }), unread(part)), summary: O.none() }
+  })
+  const failures = A.getSomes(A.map(parsed, (one) => one.failure))
   const latest = A.reduce(
-    MutableList.takeAll(summaries),
+    A.getSomes(A.map(parsed, (one) => one.summary)),
     O.none<{ readonly metadata: GrokSummary; readonly part: TranscriptPart }>(),
     (selected, entry) =>
       O.isNone(selected) ||
@@ -91,10 +86,11 @@ export const parseGrok = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Dated
         : selected
   )
   if (O.isNone(latest)) {
-    const failures = MutableList.takeAll(unread)
     if (A.isReadonlyArrayNonEmpty(failures)) return { day: DateTime.formatIsoDateUtc(first.capturedAt), rows: failures }
-    addUnread(A.headNonEmpty(parts))("no Grok session summary was captured")
-    return { day: DateTime.formatIsoDateUtc(first.capturedAt), rows: MutableList.takeAll(unread) }
+    return {
+      day: DateTime.formatIsoDateUtc(first.capturedAt),
+      rows: [unread(A.headNonEmpty(parts))("no Grok session summary was captured")]
+    }
   }
   const { metadata } = latest.value
   const row = WitnessSession.make({
@@ -121,5 +117,5 @@ export const parseGrok = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Dated
       route: unknown
     })
   })
-  return { day: DateTime.formatIsoDateUtc(row.startedAt), rows: [row, ...MutableList.takeAll(unread)] }
+  return { day: DateTime.formatIsoDateUtc(row.startedAt), rows: [row, ...failures] }
 }

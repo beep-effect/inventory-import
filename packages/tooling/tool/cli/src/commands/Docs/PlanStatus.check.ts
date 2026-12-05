@@ -2,6 +2,8 @@
  * The part of `docs check` that holds a plan's status cells: in every `goals/<goal>/PLAN.md`, each cell under a table's
  * `Status` heading is one of four words (`todo`, `doing`, `done`, `dropped`), and may be followed by one link.
  *
+ * **Details**
+ *
  * A status cell is the line of a plan two lanes most often both change. One word merges cleanly or conflicts on one
  * word; a sentence in the cell conflicts on every edit of it. What a step needs said beyond its word is a file of the
  * goal's `history/` folder, which a lane adds and no other lane edits.
@@ -30,35 +32,38 @@ import { tableLines } from "./Markdown.rules.ts"
 const words = ["todo", "doing", "done", "dropped"] as const
 
 /**
+ * Not started, under way, finished, or given up or moved elsewhere
+ *
+ * **Details**
+ *
  * Where a step of a plan stands.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the status words people write in a plan's table
 export const PlanStatus = LiteralKit(words).pipe(
   $I.annotate("PlanStatus", { description: "Not started, under way, finished, or given up or moved elsewhere" })
 )
 
-/**
- * The decoded value of `PlanStatus`.
- *
- * @category models
- */
 export type PlanStatus = typeof PlanStatus.Type
 
-/**
- * `PlanStatus` as it is written.
- *
- * @category models
- */
 export declare namespace PlanStatus {
+  /**
+   * `PlanStatus` encodes as `"todo"`, `"doing"`, `"done"`, or `"dropped"`.
+   *
+   * @category models
+   */
   export type Encoded = "todo" | "doing" | "done" | "dropped"
 }
 
 /**
+ * A status cell that is more than its word, or that every cell holds
+ *
+ * **Details**
+ *
  * What `docs check` finds in the plans: a status cell that is more than its word, or that every cell holds.
  *
- * @category schemas
+ * @category models
  */
 export const PlanStatusFinding = S.TaggedUnion({
   NotOneWord: {
@@ -76,16 +81,25 @@ export const PlanStatusFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `PlanStatusFinding`.
- *
- * @category models
- */
 export type PlanStatusFinding = typeof PlanStatusFinding.Type
-/** `PlanStatusFinding` on the wire. */
 export declare namespace PlanStatusFinding {
+  /**
+   * Narrows `PlanStatusFinding` to records whose `_tag` is `"NotOneWord"`.
+   *
+   * @category models
+   */
   export type NotOneWord = Extract<PlanStatusFinding, { readonly _tag: "NotOneWord" }>
+  /**
+   * The wire representation of the `NotOneWord` case of `PlanStatusFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotOneWord {
+    /**
+     * The `NotOneWord` case of `PlanStatusFinding` in its serialized form, with `file`, `line`, `cell`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotOneWord"
       readonly file: string
@@ -93,21 +107,41 @@ export declare namespace PlanStatusFinding {
       readonly cell: string
     }
   }
+  /**
+   * Narrows `PlanStatusFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<PlanStatusFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `PlanStatusFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `PlanStatusFinding` in its serialized form, with `plans`, `rows`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly plans: number
       readonly rows: number
     }
   }
+  /**
+   * The encoded form accepted by the `PlanStatusFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = NotOneWord.Encoded | Held.Encoded
 }
 
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const planStatusSentence: (finding: PlanStatusFinding) => Line = PlanStatusFinding.match({
   NotOneWord: ({ file, line, cell }) =>
@@ -123,10 +157,18 @@ export const planStatusSentence: (finding: PlanStatusFinding) => Line = PlanStat
 /** The cells of a table's row (`MarkdownTableRow`); nothing when the line is not a row. */
 const cellsOf = S.decodeOption(MarkdownTableRow)
 
-/** The line under a table's heading: `| --- | :-: |`. */
+/**
+ * The line under a table's heading: `| --- | :-: |`.
+ *
+ * @category predicates
+ */
 export const isRule = S.is(S.String.check(S.isPattern(/^\s*\|(\s*:?-+:?\s*\|)+\s*$/)))
 
-/** The heading of the status column, in any letter case. */
+/**
+ * The heading of the status column, in any letter case.
+ *
+ * @category predicates
+ */
 export const isStatusHeading = S.is(S.String.check(S.isPattern(/^status$/i)))
 
 /** A status cell's shape: one word, alone or followed by one link, read as its word. */
@@ -140,14 +182,18 @@ const StatusCell = S.String.check(S.isPattern(/^\S+(?: \[[^\]]+\]\([^)\s]+\))?$/
   )
 )
 
-/** A status cell holds when it is one of the four words, alone or followed by one link. */
+/**
+ * A status cell holds when it is one of the four words, alone or followed by one link.
+ *
+ * @category predicates
+ */
 export const holds = (cell: string): boolean => O.exists(S.decodeOption(StatusCell)(cell), S.is(PlanStatus))
 
 /**
  * Every status cell of a plan's text with the line of its row: the cells under a heading named `Status`, whatever the
  * heading's letter case, in every table that has one. A row with fewer cells than its heading has an empty one.
  *
- * @category rules
+ * @category getters
  */
 export const statusCells = (text: string): ReadonlyArray<{ readonly line: number; readonly cell: string }> =>
   A.flatMap(A.fromIterable(planTables({ text, first: 1 })), (table) =>
@@ -157,7 +203,11 @@ export const statusCells = (text: string): ReadonlyArray<{ readonly line: number
     })
   )
 
-/** The tables outside fenced examples, with their physical line numbers. */
+/**
+ * The tables outside fenced examples, with their physical line numbers.
+ *
+ * @category getters
+ */
 export function* planTables({ text, first }: { readonly text: string; readonly first: number }) {
   const lines = tableLines(text)
   for (let i = 0; i < lines.length; i++) {
@@ -166,13 +216,12 @@ export function* planTables({ text, first }: { readonly text: string; readonly f
     const heading = cellsOf(line)
     if (O.isNone(heading)) continue
     const start = i + first
-    const rows: Array<{ readonly line: number; readonly cells: ReadonlyArray<string> }> = []
-    i++
-    while (i + 1 < lines.length) {
-      const cells = cellsOf(lines[i + 1] ?? "")
-      if (O.isNone(cells)) break
-      rows.push({ line: ++i + first, cells: cells.value })
-    }
+    const rows = A.unfold(i + 2, (index) =>
+      index < lines.length
+        ? O.map(cellsOf(lines[index] ?? ""), (cells) => [{ line: index + first, cells }, index + 1])
+        : O.none()
+    )
+    i += 1 + rows.length
     yield { line: start, heading: heading.value, status: A.findFirstIndex(heading.value, isStatusHeading), rows }
   }
 }
@@ -180,7 +229,7 @@ export function* planTables({ text, first }: { readonly text: string; readonly f
 /**
  * Every plan's status cells against the four words.
  *
- * @category rules
+ * @category programs
  */
 export const planStatus = Effect.fn("PlanStatus.check")(function* (): Effect.fn.Return<
   ReadonlyArray<PlanStatusFinding>,

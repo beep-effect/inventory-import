@@ -1,6 +1,0 @@
-{
-  "packages/foundation/modeling/xlsx/src/internal/container.ts": 1,
-  "packages/foundation/modeling/xlsx/src/internal/numberFormat.ts": 1,
-  "packages/foundation/modeling/xlsx/src/internal/text.ts": 1,
-  "packages/foundation/modeling/xlsx/test/Xlsx.read.test.ts": 1
-}

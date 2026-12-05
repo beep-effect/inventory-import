@@ -105,6 +105,11 @@ export const Patch = StoredPatch.pipe(
 )
 export type Patch = typeof Patch.Type
 export declare namespace Patch {
+  /**
+   * The encoded form accepted by the `Patch` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sorting?: ReadonlyArray<Sort.Encoded>
     readonly column?: string

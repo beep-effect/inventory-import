@@ -32,7 +32,49 @@ export interface IdiomScanner<H = unknown> {
   /** Whether the scanner reads this file at all. */
   accepts(file: string): boolean
   /** The hints of one file, from its source and its one parse. */
+  /**
+   * Data-last. Finding both name hints on a whole-file write.
+   *
+   * **Example** (Finding both name hints on a whole-file write)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { type IdiomScanner, parseIdiomSource } from "./IdiomHook.rules.ts"
+   * import { IdiomScanSource } from "./IdiomHook.schema.ts"
+   * import { schemaIdiomScanner } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
+   * import type { SchemaIdiomHint } from "../SchemaIdioms/SchemaIdiomHints.schema.ts"
+   *
+   * const scanner: IdiomScanner<SchemaIdiomHint> = schemaIdiomScanner
+   * const file = "Wire.ts"
+   * const text = 'import * as S from "effect/Schema"; export const Wire = S.Struct({ timeoutMs: S.Number, listenPort: S.Int })'
+   * const parsed = parseIdiomSource(file, text)
+   * const source = IdiomScanSource.make({ file, text, written: O.none() })
+   * A.map(scanner.hints(parsed)(source), (hint) => hint.field) // => ["timeoutMs", "listenPort"]
+   * ```
+   */
   hints(parsed: ParseResult): (source: IdiomScanSource) => ReadonlyArray<H>
+  /**
+   * Data-first. Limiting hints to the changed field.
+   *
+   * **Example** (Limiting hints to the changed field)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { type IdiomScanner, parseIdiomSource } from "./IdiomHook.rules.ts"
+   * import { IdiomScanSource } from "./IdiomHook.schema.ts"
+   * import { schemaIdiomScanner } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
+   * import type { SchemaIdiomHint } from "../SchemaIdioms/SchemaIdiomHints.schema.ts"
+   *
+   * const scanner: IdiomScanner<SchemaIdiomHint> = schemaIdiomScanner
+   * const file = "Wire.ts"
+   * const text = 'import * as S from "effect/Schema"; export const Wire = S.Struct({ timeoutMs: S.Number, listenPort: S.Int })'
+   * const parsed = parseIdiomSource(file, text)
+   * const source = IdiomScanSource.make({ file, text, written: O.some(["listenPort: S.Int"]) })
+   * A.map(scanner.hints(source, parsed), (hint) => hint.field) // => ["listenPort"]
+   * ```
+   */
   hints(source: IdiomScanSource, parsed: ParseResult): ReadonlyArray<H>
   /** What a hint is remembered by within its session and file. */
   keyParts(hint: H): A.NonEmptyReadonlyArray<string>
@@ -43,13 +85,41 @@ export interface IdiomScanner<H = unknown> {
 /**
  * Parse a TypeScript source file once for every scanner, as a module, in TSX mode for a `.tsx` file.
  *
- * @param self - The file path; only its extension is read.
- * @param text - The file's full text.
- * @returns The `oxc-parser` result, errors included.
- * @category parsing
+ * **Details**
+ *
+ * `self` — The file path; only its extension is read.
+ *
+ * `text` — The file's full text.
+ *
+ * Returns the `oxc-parser` result, errors included.
+ *
+ *
+ * @category converting
  */
 export const parseIdiomSource: {
+  /**
+   * Data-last. Reporting malformed TypeScript to the edit hook.
+   *
+   * **Example** (Reporting malformed TypeScript to the edit hook)
+   *
+   * ```ts
+   * import { parseIdiomSource } from "./IdiomHook.rules.ts"
+   *
+   * parseIdiomSource("const =")("item.ts").errors.length > 0 // => true
+   * ```
+   */
   (text: string): (self: string) => ParseResult
+  /**
+   * Data-first. Parsing JSX with a TSX filename.
+   *
+   * **Example** (Parsing JSX with a TSX filename)
+   *
+   * ```ts
+   * import { parseIdiomSource } from "./IdiomHook.rules.ts"
+   *
+   * parseIdiomSource("view.tsx", "const row = <span />").errors.length // => 0
+   * ```
+   */
   (self: string, text: string): ParseResult
 } = dual(2, (self: string, text: string): ParseResult =>
   parseSync(self, text, { sourceType: "module", lang: Str.endsWith(".tsx")(self) ? "tsx" : "ts" })
@@ -58,9 +128,14 @@ export const parseIdiomSource: {
 /**
  * What an edit wrote: the new string of an Edit, none for a Write.
  *
- * @param input - The decoded payload.
- * @returns The fragments a scanner limits itself to, or none to scan the whole file.
- * @category parsing
+ * **Details**
+ *
+ * `input` — The decoded payload.
+ *
+ * Returns the fragments a scanner limits itself to, or none to scan the whole file.
+ *
+ *
+ * @category getters
  */
 export const writtenFragments = (input: IdiomHookInput): O.Option<A.NonEmptyReadonlyArray<string>> =>
   IdiomHookInput.match(input, {

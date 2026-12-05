@@ -56,9 +56,13 @@ export const StoredDecision = BrowserFlags.pipe(
     description: "The decision saved for one row, including older browser flags, or no decision"
   })
 )
-/** The decoded value of `StoredDecision`. */
 export type StoredDecision = typeof StoredDecision.Type
 export declare namespace StoredDecision {
+  /**
+   * The encoded form accepted by the `StoredDecision` schema.
+   *
+   * @category models
+   */
   export type Encoded = {
     readonly out?: boolean
     readonly kept?: boolean

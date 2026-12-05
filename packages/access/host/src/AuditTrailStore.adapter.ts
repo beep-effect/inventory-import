@@ -33,7 +33,15 @@ import { $I } from "./internal/identity.ts"
 import { drizzleReads } from "./internal/reads.ts"
 import { readRefused } from "./internal/storage.ts"
 
-/** A historical literal line or a recorded fact, with its original actor and time. */
+/**
+ * The columns of an Activity line before wording it for the reader
+ *
+ * **Details**
+ *
+ * A historical literal line or a recorded fact, with its original actor and time.
+ *
+ * @category models
+ */
 export class StoredActivity extends S.Opaque<StoredActivity, { readonly brand: unique symbol }>()(
   S.Struct({
     ...Struct.omit(Activity.fields, ["actionLabel"]),
@@ -45,7 +53,11 @@ export class StoredActivity extends S.Opaque<StoredActivity, { readonly brand: u
   )
 ) {}
 export declare namespace StoredActivity {
-  /** The persisted audit fields accepted by the storage decoder. */
+  /**
+   * The persisted audit fields accepted by the storage decoder.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly organizationId: string
@@ -77,7 +89,7 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1C
   AuditTrailStore,
   Effect.gen(function* () {
     const query = yield* drizzleReads
-    // Every column of the line, newest first, the newest 500.
+    // Decode stored activity separately so malformed records trigger a warning before the read fails.
     const findRecent = SqlSchema.findAll({
       Request: OrganizationId,
       Result: S.Unknown,

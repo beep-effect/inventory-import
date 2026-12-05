@@ -296,7 +296,7 @@ The repository's documents
 | `bun run beep docs fix categories` | Write generated categories and remove twin blocks whose words the value retains. Reports the count for each package. Add --write to apply the edits. |
 | `bun run beep docs fix leads` | Copy annotation descriptions into doc-block leads. Reports the count for each package. Add --write to apply the edits. |
 | `bun run beep docs fix tags` | Remove refused tag entries. Move any prose or examples from those entries into the block first. Reports the count for each package. Add --write to apply the edits. |
-| `bun run beep docs loop` | On a workstation with flock, start in a clean worktree at origin/main with the package's export ledger seeded by docs stale. Review stale export blocks and unreviewed source prose, verify findings on Opus and apply only confirmed comment replacements from Codex. Record reviewed fingerprints with the changes. Run the publication checks and open one normal pull request for the package. If publication fails, rerun the same command in its worktree to resume from the saved edits and verdicts. |
+| `bun run beep docs loop` | On a workstation with flock, start in a clean worktree at origin/main with the package's export ledger seeded by docs stale. Review stale export blocks and unreviewed source prose, verify findings on Opus and apply only confirmed comment replacements from Codex. Record reviewed fingerprints with the changes. Run the publication checks and open one normal pull request for the package. With --apply-only, start at any clean commit, apply the changes in place, and print the verdicts for the owning pull request. Add --written-categories for a migration pass over current written categories and documented functions still missing one. If interrupted, rerun with the same flags in its worktree to resume from the saved edits and verdicts. |
 | `bun run beep docs graph` | Read every Markdown file git would commit under `docs/`, `goals/`, `explorations/` and the root `decisions/` as one corpus: the frontmatter parsed as YAML, every link of the body outside code (a fence, an indented block, a code span, a comment, in a quote or not) resolved against its file, the whole a graph of documents and links (goals/documents-graph, step 1). Print the count of documents, of each `type` and of links (to a file that is there, to a path where nothing is, outside the repository), then each document that could not be read, each frontmatter block that is no YAML mapping and each link to a path where nothing is, with the file and the line. For each link field print its value count, resolved count and each unresolved identifier with the kinds it takes. Fails nothing: it exits 0 whatever it finds in the documents. |
 | `bun run beep docs glossary` | Check the generated glossary of working and trade words, including each mistake and both directions of broader relations. Use --write to update the page. |
 | `bun run beep docs migrate-glossary` | Preview the trade glossary migration. With --write, create the missing term files and generate the page. An existing term must match the migration exactly. |
@@ -654,6 +654,7 @@ Sign-in's tables
 | --- | --- |
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
+| `bun run beep app auth trial-outputs` | Read the authentication trial's identifiers from the deployed Alchemy stage |
 | `bun run beep app auth trial-providers` | Check the configured preview Cloudflare account and free Neon organization. |
 | `bun run beep app auth trial-removed` | Verify removal of the Turnstile inbox trial's Cloudflare and Neon resources. |
 
@@ -709,6 +710,7 @@ The app played in a real browser
 
 | Command | What it does |
 | --- | --- |
+| `bun run beep app journey browser-handoff` | Hand an Inventory session to another browser and verify that reuse is refused |
 | `bun run beep app journey grid-keys` | Type on every data grid editor in Chromium and read back what it stored (needs CHROME_PATH) |
 | `bun run beep app journey two-reviewers` | Play two reviewers on one draft in Chromium and judge both screens after a reload |
 | `bun run beep app journey item-editor` | Refuse an item edit, reopen its marked box, then save a correction |

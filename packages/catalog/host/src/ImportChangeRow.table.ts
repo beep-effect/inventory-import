@@ -14,7 +14,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 /**
  * The change projection's record of a field that differed from the file.
  *
- * @category tables
+ * @category models
  */
 export const importChangeRow = sqliteTable(
   "importChangeRow",

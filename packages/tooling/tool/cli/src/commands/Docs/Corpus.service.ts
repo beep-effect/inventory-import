@@ -3,6 +3,8 @@
  * (goals/documents-graph, step 1). A command or a check of the documents asks this service for the graph and runs a
  * function over it; the reading is `Corpus.rules.ts`'s and the shapes are `Corpus.schema.ts`'s.
  *
+ * **Details**
+ *
  * The one thing not to break: the files are those git would commit (tracked, or new and not ignored, less those
  * deleted from the working tree), so the corpus is the same on a branch, on `main` and on CI, and a link resolves
  * against what a pull request would hold; a document written and not yet added is read too, so its author sees it
@@ -48,7 +50,11 @@ export interface CorpusShape {
  */
 export class Corpus extends Context.Service<Corpus, CorpusShape>()($I.id("Corpus")) {}
 
-/** Git-visible files still present in the working tree. */
+/**
+ * Git-visible files still present in the working tree.
+ *
+ * @category programs
+ */
 export const corpusFiles = Effect.fn("Corpus.files")(function* (): Effect.fn.Return<
   ReadonlyArray<string>,
   RepoError,

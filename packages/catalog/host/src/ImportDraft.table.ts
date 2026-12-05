@@ -15,7 +15,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 /**
  * A staged import's file header, review progress, column matches and projection state.
  *
- * @category tables
+ * @category models
  */
 export const importDraft = sqliteTable(
   "importDraft",
