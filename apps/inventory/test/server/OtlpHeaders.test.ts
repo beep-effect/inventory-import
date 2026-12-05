@@ -37,7 +37,7 @@ it.effect(
       { authorization: "Bearer x" },
       { authorization: "Bearer 100%" },
       { "x-team": "a" },
-      {}
+      { authorization: "" }
     ])
   })
 )

@@ -43,3 +43,4 @@ The [observability exploration](../../explorations/observability/README.md) owns
 - [Query every Grafana registration](../../explorations/observability/decisions/2026-12-04-audit-harness.md)
 - [Exercise the full operator workflow](../../explorations/observability/decisions/2026-12-04-audit-journeys.md)
 - [Include local model telemetry](../../explorations/observability/decisions/2026-12-04-audit-local-model.md)
+- [Correct cumulative model metrics in the pinned exporter](../../explorations/observability/decisions/2026-12-05-audit-model-cumulative-metrics.md)

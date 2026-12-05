@@ -89,14 +89,14 @@ const bodyOf = (body: HttpBody.HttpBody): string =>
 const collectorSeen = {
   sent: A.empty<string>(),
   bodies: A.empty<string>(),
-  tenantHeaders: A.empty<O.Option<string>>(),
+  headers: A.empty<Headers.Headers>(),
   authorizations: A.empty<O.Option<string>>(),
   answer: accepted,
   reset() {
     this.sent = []
     this.bodies = []
     this.authorizations = []
-    this.tenantHeaders = []
+    this.headers = []
     this.answer = accepted
   }
 }
@@ -107,7 +107,7 @@ const network = standInHttp((request) =>
     if (!Str.startsWith(endpoint)(request.url)) return unreachable(request)
     collectorSeen.sent.push(Str.slice(endpoint.length)(request.url))
     collectorSeen.bodies.push(bodyOf(request.body))
-    collectorSeen.tenantHeaders.push(Headers.get(request.headers, "x-tenant"))
+    collectorSeen.headers.push(request.headers)
     collectorSeen.authorizations.push(Headers.get(request.headers, "authorization"))
     return collectorSeen.answer(request)
   })
@@ -337,7 +337,9 @@ it.live(
 )
 
 /** The collector's header, as the site's settings hold it: the standard OTLP variable, its value URL-encoded. */
-const collectorHeader = { OTEL_EXPORTER_OTLP_HEADERS: "authorization=Bearer%20ingest-test,x-tenant=local%2Fproject" }
+const collectorHeader = {
+  OTEL_EXPORTER_OTLP_HEADERS: "authorization=Bearer%20ingest-test,x-tenant=local%2Fproject,x-empty="
+}
 
 it.effect(
   "the Worker exports all three signals with the collector authorization header",
@@ -347,7 +349,8 @@ it.effect(
     expect((yield* served.serve(page("/api/test/telemetry", {}))).status).toBe(200)
     yield* settled(served.pending)
     expect(A.sort(collectorSeen.sent, Order.String)).toEqual(["/v1/logs", "/v1/metrics", "/v1/traces"])
-    expect(collectorSeen.tenantHeaders).toEqual(A.replicate(O.some("local/project"), 3))
+    expect(A.map(collectorSeen.headers, Headers.get("x-tenant"))).toEqual(A.replicate(O.some("local/project"), 3))
+    expect(A.map(collectorSeen.headers, Headers.get("x-empty"))).toEqual(A.replicate(O.some(""), 3))
     expect(collectorSeen.authorizations).toEqual(A.replicate(O.some("Bearer ingest-test"), 3))
   }, Effect.scoped)
 )

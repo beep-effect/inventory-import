@@ -3,12 +3,15 @@ import { fileURLToPath } from "node:url"
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import { assert, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -16,6 +19,7 @@ import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpClient from "effect/http/HttpClient"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import { Drizzle } from "@alchemy.run/better-auth/Drizzle"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
@@ -62,6 +66,7 @@ import {
   ModelsInMemory,
   SeededAccounts,
   TestDatabase,
+  logMark,
   noNetwork,
   settingsLayer,
   testOrigin,
@@ -122,7 +127,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         http: noNetwork,
         limit: AddressLimit.open
       }
-      const settings = settingsLayer({ ...testSettings, BETTER_AUTH_URL: testOrigin, PWNED_PASSWORD_CHECK: "false" })
+      const config = { ...testSettings, BETTER_AUTH_URL: testOrigin, PWNED_PASSWORD_CHECK: "false" }
+      const settings = settingsLayer(config)
       const oldSite = yield* Effect.acquireRelease(
         Effect.sync(() =>
           toServe(
@@ -288,12 +294,13 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           const directory = Context.get(directoryContext, BetterAuth)
           const publicOrigin: BetterAuthShape["publicOrigin"] = browser.publicOrigin
           const session: BetterAuthShape["session"] = browser.session
+          const driverFor = (request: Request) =>
+            Str.startsWith("/api/auth/scim/v2/")(new URL(request.url).pathname) ? directory : browser
           const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")((request: Request) =>
-            Str.startsWith("/api/auth/scim/v2/")(new URL(request.url).pathname)
-              ? directory.handle(request)
-              : browser.handle(request)
+            driverFor(request).handle(request)
           )
-          return BetterAuth.of({ publicOrigin, session, handle })
+          const endpoint: BetterAuthShape["endpoint"] = (request) => driverFor(request).endpoint(request)
+          return BetterAuth.of({ publicOrigin, session, handle, endpoint })
         })
       )
       const newSite = yield* Effect.acquireRelease(
@@ -327,6 +334,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const initialModel = yield* modelRead
       expect(initialModel).toEqual(originalModel)
       const mail = yield* Layer.build(SignInCodeDelivery.synthetic)
+      const console = yield* Console.Console
+      const outcomeSettings = settingsLayer({ ...config, LOG_LEVEL: "Info", LOG_FORMAT: "structured" })
       const openSite = (emailCodes: boolean) =>
         Effect.acquireRelease(
           Effect.sync(() =>
@@ -344,7 +353,10 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
                   credential: Redacted.make(credential),
                   delivery: emailCodes ? O.some(Context.get(mail, SignInCodeDelivery)) : O.none()
                 })
-              }).pipe(Layer.provide(settings))
+              }).pipe(
+                Layer.provide(outcomeSettings),
+                Layer.provideMerge(Layer.succeed(Console.Console, console))
+              )
             )
           ),
           (site) => site.dispose
@@ -514,8 +526,55 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           FOR EACH ROW EXECUTE FUNCTION interrupt_ack()`)
       )
       const interruptedSite = yield* openSite(false)
-      const interrupted = yield* deactivate(interruptedSite)
-      expect(interrupted.status).toBe(503)
+      const assertOutcome = Effect.fnUntraced(function* (input: {
+        readonly request: Effect.Effect<Response, S.SchemaError>
+        readonly method: string
+        readonly endpoint: string
+        readonly status: number
+        readonly outcome: string
+      }): Effect.fn.Return<Response, S.SchemaError> {
+        const mark = yield* logMark
+        const response = yield* input.request
+        expect(response.status).toBe(input.status)
+        const logs = yield* TestConsole.logLines
+        const outcomes = A.filter(
+          A.drop(logs, mark),
+          (line) => P.hasProperty(line, "message") && line.message === "Auth request answered"
+        )
+        expect(outcomes).toHaveLength(1)
+        expect(outcomes[0]).toMatchObject({
+          level: "INFO",
+          annotations: {
+            "auth.endpoint": input.endpoint,
+            "http.request.method": input.method,
+            "http.response.status_code": input.status,
+            "app.outcome": input.outcome
+          }
+        })
+        const logged = Formatter.format(outcomes)
+        expect(logged).not.toContain(linked.id)
+        expect(logged).not.toContain("private-")
+        return response
+      })
+      yield* assertOutcome({
+        request: interruptedSite.serve(
+          new Request(testOrigin + "/api/auth/private-unmounted-action?detail=private-query", {
+            method: "POST",
+            headers: { origin: testOrigin, "sec-fetch-site": "same-origin" }
+          })
+        ),
+        method: "POST",
+        endpoint: "unknown",
+        status: 404,
+        outcome: "Refused"
+      })
+      const interrupted = yield* assertOutcome({
+        request: deactivate(interruptedSite),
+        method: "PATCH",
+        endpoint: "/scim/v2/Users/:userId",
+        status: 503,
+        outcome: "Defect"
+      })
       expect(interrupted.headers.get("retry-after")).toBe("1")
       const [unacknowledged] = (yield* watermark()).rows
       assert.isDefined(unacknowledged)
@@ -526,8 +585,13 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(tombstone).toMatchObject({ userId: null, removedAt: expect.any(String) })
       yield* Effect.promise(() => pool.query('DROP TRIGGER interrupt_ack ON "directoryLink"'))
       const recoveredSite = yield* openSite(false)
-      const again = yield* deactivate(recoveredSite)
-      expect(again.status).toBe(200)
+      yield* assertOutcome({
+        request: deactivate(recoveredSite),
+        method: "PATCH",
+        endpoint: "/scim/v2/Users/:userId",
+        status: 200,
+        outcome: "Ok"
+      })
       const [settled] = (yield* watermark()).rows
       assert.isDefined(settled)
       expect(settled.revision).toBeGreaterThanOrEqual(unacknowledged.revision)

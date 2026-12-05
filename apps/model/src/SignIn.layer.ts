@@ -15,10 +15,13 @@
  */
 
 import * as Config from "effect/Config"
+import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
+import * as References from "effect/References"
 
 import { BetterAuth as AlchemyBetterAuth } from "@alchemy.run/better-auth/BetterAuth"
 import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database"
@@ -102,7 +105,7 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
         passwordToVerify: O.some(() => O.none()),
         backgroundTasks: O.none(),
         rateLimit: true,
-        logContext: Context.pick()(context)
+        logContext: Context.pick(Logger.CurrentLoggers, References.MinimumLogLevel, Console.Console)(context)
       })
       const auth = yield* AlchemyBetterAuth({
         ...rules,

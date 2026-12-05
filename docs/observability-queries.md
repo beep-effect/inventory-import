@@ -116,8 +116,17 @@ The HTTP query keeps series that have the current 60-second bucket so it can sum
 Worker restarts. An estimate at the highest finite boundary can represent a slower operation. That boundary is
 60 seconds for HTTP and 5 seconds for upload pieces. Open the relevant trace for its measured duration.
 
-To check how many rows one Confirm added, record the counter before and after the press under the same
-`service_instance_id`. Compare the difference by outcome with the five review groups at Confirm. For example, 24 rows needing a decision and
+The two HTTP panels cover API v1. To include auth, model and unrecognized routes, drop the `http_route` matcher
+from the request count query. Grouping by route still uses the site’s bounded names.
+
+For one Confirm, query the counters before and after the press while no other Confirm runs on the same Worker.
+Keep the instance label in both results.
+
+```promql
+last_over_time(import_rows_total{service_name="inventory"}[30m])
+```
+
+Subtract the earlier value from the later one for the same `service_instance_id` and `import_row_outcome`. Compare the difference by outcome with the five review groups at Confirm. For example, 24 rows needing a decision and
 21 rows that cannot import contribute 45 to Not imported on Result. A new
 series starts at zero before its first event. An absent result means Prometheus has no sample in the query range.
 Use a longer range to find an older sample. In sparse local runs, `increase()` can miss the first increment and

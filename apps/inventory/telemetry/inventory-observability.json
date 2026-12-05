@@ -204,7 +204,7 @@
     },
     {
       "id": 5,
-      "title": "API requests by route",
+      "title": "API v1 requests by route",
       "description": "Latest cumulative replies from Worker instances seen in the time range. The route groups concrete paths.",
       "type": "bargauge",
       "gridPos": {
@@ -254,7 +254,7 @@
     },
     {
       "id": 6,
-      "title": "API response p95 by route",
+      "title": "API v1 response p95 by route",
       "description": "Estimated from cumulative buckets of Worker instances with the current HTTP histogram. The highest finite bucket is 60 s. Check the trace for longer requests.",
       "type": "bargauge",
       "gridPos": {

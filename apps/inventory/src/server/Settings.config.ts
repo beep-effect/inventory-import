@@ -87,10 +87,8 @@ export const aiSettings = Config.all({
 /** The decoded model settings. */
 export type AiSettings = Config.Success<typeof aiSettings>
 
-const HeaderValue = S.Trim.check(S.isNonEmpty())
-
 /** Decode escaped OTLP header values and accept literal values the same way as the browser relay. */
-const OtlpHeaderValue = S.Union([HeaderValue.pipe(S.decodeTo(S.StringFromUriComponent)), HeaderValue]).annotate({
+const OtlpHeaderValue = S.Union([S.Trim.pipe(S.decodeTo(S.StringFromUriComponent)), S.Trim]).annotate({
   description: "A header value in the collector settings."
 })
 
@@ -102,7 +100,7 @@ const HeaderName = S.String.pipe(
 /** OpenTelemetry's headers setting (`name=value,name=value`), split into its entries, names lower-cased, both trimmed. */
 const OtlpHeaders = S.String.pipe(
   S.decodeTo(S.Record(HeaderName, OtlpHeaderValue), {
-    decode: SchemaGetter.splitKeyValue({ separator: ",", keyValueSeparator: "=", trim: true }),
+    decode: SchemaGetter.splitKeyValue({ separator: ",", keyValueSeparator: "=", trim: true, keepEmptyValues: true }),
     encode: SchemaGetter.joinKeyValue({ separator: ",", keyValueSeparator: "=" })
   })
 ).annotate({ description: "The collector's headers in OpenTelemetry's comma-separated form." })
