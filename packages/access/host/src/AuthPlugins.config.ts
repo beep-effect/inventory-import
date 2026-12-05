@@ -4,9 +4,10 @@
  * both stores, the PostgreSQL one (TrialSignIn.route.ts) takes them all, and `bun run beep app auth schema` checks
  * each store's tables against the same list.
  *
+ * **Details**
+ *
  * A plugin with no tables, or whose tables both stores hold, runs on `Both`. A plugin that needs native transactions,
- * or whose tables only PostgreSQL holds, runs on `Postgres`. The recipe for adding one is docs/auth.md, "Changing the
- * schema".
+ * or whose tables only PostgreSQL holds, runs on `Postgres`. The authentication guide describes how to change the schema.
  *
  * @packageDocumentation
  */

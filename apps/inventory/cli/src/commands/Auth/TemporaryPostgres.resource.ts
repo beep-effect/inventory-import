@@ -1,3 +1,9 @@
+/**
+ * Allocate a socket-only PostgreSQL cluster and stop it after its clients have disconnected.
+ *
+ * @packageDocumentation
+ */
+
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Latch from "effect/Latch"
@@ -6,10 +12,16 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import EmbeddedPostgres from "embedded-postgres"
 import { Pool } from "pg"
 
+import { CommandFailed } from "../../Cli.errors.ts"
+
 /** A real PostgreSQL cluster listening only on a socket in a private temporary directory for schema checks and integration tests. */
 export const temporaryPostgres = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
-  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-scim-" }).pipe(Effect.orDie)
+  const directory = yield* fs
+    .makeTempDirectoryScoped({ prefix: "inventory-scim-" })
+    .pipe(
+      Effect.mapError(() => CommandFailed.make({ message: "Could not create the temporary PostgreSQL directory." }))
+    )
   const password = SecureRandom.uuidV4Unsafe()
   const cluster = new EmbeddedPostgres({
     databaseDir: directory + "/data",
@@ -21,9 +33,15 @@ export const temporaryPostgres = Effect.gen(function* () {
     onLog: () => {},
     onError: () => {}
   })
-  yield* Effect.promise(() => cluster.initialise())
+  yield* Effect.tryPromise({
+    try: () => cluster.initialise(),
+    catch: () => CommandFailed.make({ message: "Could not initialize the temporary PostgreSQL cluster." })
+  })
   yield* Effect.acquireRelease(
-    Effect.promise(() => cluster.start()),
+    Effect.tryPromise({
+      try: () => cluster.start(),
+      catch: () => CommandFailed.make({ message: "Could not start the temporary PostgreSQL cluster." })
+    }),
     () => Effect.promise(() => cluster.stop())
   )
   // pg-pool can resolve end() before its idle clients have closed their sockets.
