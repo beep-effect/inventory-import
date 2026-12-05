@@ -359,9 +359,9 @@ describe("SafeFixes", () => {
   )
 
   it.effect(
-    "leaves every file as it was with no law listed",
+    "leaves every file as it was with no law given",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const outcome = yield* inTree({}, fixedAt("src/a.ts").pipe(Effect.provide(SafeFixes.layer)))
+      const outcome = yield* inTree({}, fixedAt("src/a.ts").pipe(Effect.provide(SafeFixes.layerOf([]))))
       expect(outcome).toEqual(leftAsIs("var a = 1\n"))
     })
   )

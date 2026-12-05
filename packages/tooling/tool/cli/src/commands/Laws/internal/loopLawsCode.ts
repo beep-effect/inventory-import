@@ -9,6 +9,7 @@
  */
 
 import * as A from "effect/Array"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -166,9 +167,73 @@ const onSomeOf = (handlers: Node): O.Option<Node> =>
     : O.none()
 
 /**
- * Whether a node is `O.match(x, { onNone, onSome })`, or its data-last `O.match({ onNone, onSome })`, whose `onSome`
+ * An `O.match` whose `onSome` gives its value back, in the parts its fix reads: the call, its callee, its arguments,
+ * its handlers and its `onSome`.
+ *
+ * **Details**
+ *
+ * `callee` and each of `args` are read out of any brackets around them, as the law reads them; `handlers` is the last
+ * argument, an object literal; `onSome` is the value of its `onSome`, out of any brackets: `identity`, `F.identity` or
+ * `(a) => a`.
+ *
+ * @category models
+ */
+export interface IdentityMatch {
+  /** The call, `O.match(…)`. */
+  readonly call: Node
+  /** Its callee, `O.match`. */
+  readonly callee: Node
+  /** Its arguments, the handlers last. */
+  readonly args: ReadonlyArray<Node>
+  /** The object literal of handlers. */
+  readonly handlers: Node
+  /** The value of its `onSome`, which gives its value back. */
+  readonly onSome: Node
+}
+
+/**
+ * The parts of `O.match(x, { onNone, onSome })`, or of its data-last `O.match({ onNone, onSome })`, whose `onSome`
  * gives its value back: `identity`, `F.identity` or `(a) => a`. That is `O.getOrElse(x, onNone)`, a fallback the
- * defaults law counts as one (decision of 2026-12-01, "an O.match identity is a fallback").
+ * defaults law counts as one.
+ *
+ * **When to use**
+ *
+ * Where a place is rewritten as well as found: the law's offsets and its fix read the same match.
+ *
+ * **Example** (Reading the onSome of an identity match)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { identityMatchOf } from "./loopLawsCode.ts"
+ * import { child, nodes, parsedAs } from "./tryCode.ts"
+ *
+ * const source = "O.match(x, { onNone: () => 0, onSome: (a) => a })"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * const statement = nodes(program["body"])[0]!
+ * const call = O.getOrThrow(child(statement, "expression"))
+ * O.map(identityMatchOf(call), (match) => match.onSome.type) // => O.some("ArrowFunctionExpression")
+ * ```
+ *
+ * @category getters
+ */
+export const identityMatchOf = (node: Node): O.Option<IdentityMatch> =>
+  O.flatMap(callOf(node), ({ args, callee }) =>
+    pipe(
+      A.last(args),
+      O.filter(() => O.exists(memberNames(callee), ({ name, owner }) => owner === "O" && name === "match")),
+      O.flatMap((handlers) =>
+        pipe(
+          onSomeOf(handlers),
+          O.filter(isIdentity),
+          O.map((onSome) => ({ call: node, callee, args, handlers, onSome: unwrapped(onSome) }))
+        )
+      )
+    )
+  )
+
+/**
+ * Whether a node is `O.match(x, { onNone, onSome })`, or its data-last `O.match({ onNone, onSome })`, whose `onSome`
+ * gives its value back (`identityMatchOf`).
  *
  * **Example** (Recognizing an identity handler for Some)
  *
@@ -186,16 +251,10 @@ const onSomeOf = (handlers: Node): O.Option<Node> =>
  *
  * @category predicates
  */
-export const isIdentityMatch = (node: Node): boolean =>
-  O.exists(
-    callOf(node),
-    ({ args, callee }) =>
-      O.exists(memberNames(callee), ({ name, owner }) => owner === "O" && name === "match") &&
-      O.exists(A.last(args), (handlers) => O.exists(onSomeOf(handlers), isIdentity))
-  )
+export const isIdentityMatch = (node: Node): boolean => O.isSome(identityMatchOf(node))
 
 /**
- * The places of an `O.match` whose `onSome` gives its value back (`isIdentityMatch`).
+ * The places of an `O.match` whose `onSome` gives its value back (`identityMatchOf`).
  *
  * **Example** (Locating an Option match with an identity handler)
  *
@@ -212,13 +271,7 @@ export const isIdentityMatch = (node: Node): boolean =>
  * @category getters
  */
 export const identityMatches = (program: Node): ReadonlyArray<number> =>
-  A.map(
-    nodesIn({
-      program,
-      pick: (node): O.Option<true> => (isIdentityMatch(node) ? O.some(true) : O.none())
-    }),
-    ({ at }) => at
-  )
+  A.map(nodesIn({ program, pick: identityMatchOf }), ({ at }) => at)
 
 /** Whether a type is a string literal type. */
 const isStringLiteralType = (node: Node): boolean =>

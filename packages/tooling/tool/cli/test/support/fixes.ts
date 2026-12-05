@@ -16,18 +16,27 @@ import type { ListedSpec } from "../../src/commands/Laws/internal/listed.ts"
 export const fixedFile = "packages/fixed/src/Fixed.ts"
 
 /**
+ * Asserts that `spec`'s fix reads `at.source` as `at.file`, settles it within the passes allowed, and writes nothing
+ * on a second run over what it wrote: for a law that reads only some files.
+ */
+export const expectFixedPointAt: {
+  (at: { readonly file: string; readonly source: string }): (spec: ListedSpec) => void
+  (spec: ListedSpec, at: { readonly file: string; readonly source: string }): void
+} = dual(2, (spec: ListedSpec, at: { readonly file: string; readonly source: string }): void => {
+  const subject = FixSubject.make({ file: at.file, source: at.source, hashedKit: [] })
+  expect(fixesFile(spec, subject)).toBe(true)
+  const settled = fixedPoint(subject, [spec])
+  expect(settled.end).toEqual(FixEnd.cases.Settled.make({}))
+  const again = fixedOnce(FixSubject.make({ file: at.file, source: settled.text, hashedKit: [] }), [spec])
+  expect(again.applied).toEqual([])
+  expect(again.text).toBe(settled.text)
+})
+
+/**
  * Asserts that `spec`'s fix reads `source` as `fixedFile`, settles it within the passes allowed, and writes nothing
  * on a second run over what it wrote.
  */
 export const expectFixedPoint: {
   (source: string): (spec: ListedSpec) => void
   (spec: ListedSpec, source: string): void
-} = dual(2, (spec: ListedSpec, source: string): void => {
-  const subject = FixSubject.make({ file: fixedFile, source, hashedKit: [] })
-  expect(fixesFile(spec, subject)).toBe(true)
-  const settled = fixedPoint(subject, [spec])
-  expect(settled.end).toEqual(FixEnd.cases.Settled.make({}))
-  const again = fixedOnce(FixSubject.make({ file: fixedFile, source: settled.text, hashedKit: [] }), [spec])
-  expect(again.applied).toEqual([])
-  expect(again.text).toBe(settled.text)
-})
+} = dual(2, (spec: ListedSpec, source: string): void => expectFixedPointAt(spec, { file: fixedFile, source }))

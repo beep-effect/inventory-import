@@ -11,7 +11,8 @@
  * - `option-identity:check`: where the defaults law does not read (`defaultsReads`: packages/tooling, the kit's
  *   vendored folders, apps/inventory/cli), an `Option` with a fallback is `O.getOrElse(x, () => y)`, never `O.match`
  *   whose `onSome` gives its value back. Everywhere else the defaults law reads, and counts both as a fallback: an
- *   `O.match` identity is a fallback.
+ *   `O.match` identity is a fallback. Its safe fix (`optionIdentityRewrites`) writes each place it can prove is
+ *   Effect's `O` and `identity` as `O.getOrElse`, and removes an import the rewrites leave unread.
  * - `literal-aliases:check`: a named set of words is a `LiteralKit` of `@beep/schema` and its type, never a type alias
  *   that is a union of string literals. An alias inside a `declare namespace` (a schema's encoded side) is not read.
  * - `test-bodies:check`: a test body that runs a generator is `Effect.fnUntraced(function* () { … })`, never an arrow
@@ -26,6 +27,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+import type { RewriteDraft } from "../Fix/Fix.schema.ts"
 import { defaultsReads } from "./Defaults.check.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
 import { isTest } from "./internal/idiomsCode.ts"
@@ -33,6 +35,7 @@ import { ledgerShard } from "./internal/ledger.ts"
 import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
 import { handNarrowings, identityMatches, literalUnionAliases, thunkedGenerators } from "./internal/loopLawsCode.ts"
+import { optionIdentityRewrites } from "./internal/optionIdentityFix.ts"
 import type { Node } from "./internal/tryCode.ts"
 
 /**
@@ -69,6 +72,9 @@ export const optionIdentitySpec: ListedSpec = {
   leavesHashedKit: true,
   offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
     defaultsReads(read.file) ? [] : identityMatches(program)
+  ),
+  fix: dual(2, (program: Node, read: ListedSource): ReadonlyArray<RewriteDraft> =>
+    defaultsReads(read.file) ? A.empty() : optionIdentityRewrites(program, read)
   ),
   exceptions: []
 }
