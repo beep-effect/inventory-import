@@ -50,38 +50,32 @@ const escapeStartsAt: {
     text[at + 6] === "_"
 )
 
-/**
- * Text for an element. `&`, `<` and `>` become entities. With `cell`, a character XML cannot hold becomes Excel's
- * `_xHHHH_`, as does a carriage return, and an underscore that would read as such an escape is escaped itself;
- * without it, a tab or a line break becomes a character reference, which is what a formula or an attribute needs.
- */
-const escaped: {
-  (cell: boolean): (text: string) => string
-  (text: string, cell: boolean): string
-} = dual(2, (text: string, cell: boolean): string => {
+const xmlEntities: Readonly<Record<string, string>> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }
+const xmlReferences: Readonly<Record<string, string>> = { ...xmlEntities, "\t": "&#9;", "\n": "&#10;", "\r": "&#13;" }
+
+/** XML normalizes literal whitespace in attributes and carriage returns in formulas. */
+const xmlText = (text: string): string => text.replace(/[&<>"\t\n\r]/g, (letter) => xmlReferences[letter] ?? letter)
+
+/** Cell text can carry tabs and line feeds literally. Other C0 controls need an Excel escape. */
+const needsExcelEscape = (point: number): boolean =>
+  (point < 0x20 && point !== 0x09 && point !== 0x0a) ||
+  (point >= 0xd800 && point <= 0xdfff) ||
+  point === 0xfffe ||
+  point === 0xffff
+
+/** Iterate by code point to preserve valid surrogate pairs and escape a surrogate that occurs alone. */
+const cellText = (text: string): string => {
   let out = ""
-  for (let i = 0; i < text.length; i += 1) {
-    const letter = text[i] ?? ""
-    const unit = O.getOrElse(Str.charCodeAt(text, i), () => 0)
-    if (letter === "&") out += "&amp;"
-    else if (letter === "<") out += "&lt;"
-    else if (letter === ">") out += "&gt;"
-    else if (letter === '"') out += "&quot;"
-    else if (cell) {
-      const next = O.getOrElse(Str.charCodeAt(text, i + 1), () => 0)
-      const previous = i === 0 ? 0 : O.getOrElse(Str.charCodeAt(text, i - 1), () => 0)
-      const high = unit >= 0xd800 && unit <= 0xdbff
-      const low = unit >= 0xdc00 && unit <= 0xdfff
-      const lone = (high && !(next >= 0xdc00 && next <= 0xdfff)) || (low && !(previous >= 0xd800 && previous <= 0xdbff))
-      if ((unit < 0x20 && unit !== 0x09 && unit !== 0x0a) || unit === 0xfffe || unit === 0xffff || lone) {
-        out += `_x${hex(unit)}_`
-      } else if (letter === "_" && escapeStartsAt(text, i)) out += "_x005F_"
-      else out += letter
-    } else if (unit === 0x09 || unit === 0x0a || unit === 0x0d) out += `&#${unit};`
-    else out += letter
+  let offset = 0
+  for (const letter of text) {
+    const point = letter.codePointAt(0) ?? 0
+    if (needsExcelEscape(point)) out += `_x${hex(point)}_`
+    else if (letter === "_" && escapeStartsAt(text, offset)) out += "_x005F_"
+    else out += xmlEntities[letter] ?? letter
+    offset += letter.length
   }
   return out
-})
+}
 
 const numberText = S.encodeResult(S.FiniteFromString)
 
@@ -92,18 +86,18 @@ const cellXml: {
   const reference = `${columnLetters(cell.column)}${row}`
   const style = styleOf(cell.format.id)
   const open = `<c r="${reference}"${style === 0 ? "" : ` s="${style}"`}`
-  const formula = O.match(cell.formula, { onNone: () => "", onSome: (text) => `<f>${escaped(text, false)}</f>` })
+  const formula = O.match(cell.formula, { onNone: () => "", onSome: (text) => `<f>${xmlText(text)}</f>` })
   const numeric = (value: number) => Result.map(numberText(value), (text) => `${open}>${formula}<v>${text}</v></c>`)
   return XlsxValue.match(cell.value, {
     Blank: () => Result.succeed(`${open}>${formula}</c>`),
     Text: ({ text }) =>
-      Result.succeed(`${open} t="inlineStr">${formula}<is><t xml:space="preserve">${escaped(text, true)}</t></is></c>`),
+      Result.succeed(`${open} t="inlineStr">${formula}<is><t xml:space="preserve">${cellText(text)}</t></is></c>`),
     Number: ({ value }) => numeric(value),
     Date: ({ serial }) => numeric(serial),
     Boolean: ({ value }) => Result.succeed(`${open} t="b">${formula}<v>${value ? "1" : "0"}</v></c>`),
-    Error: ({ code }) => Result.succeed(`${open} t="e">${formula}<v>${escaped(code, false)}</v></c>`),
+    Error: ({ code }) => Result.succeed(`${open} t="e">${formula}<v>${xmlText(code)}</v></c>`),
     Unreadable: ({ raw }) =>
-      Result.succeed(`${open} t="e">${formula}<v xml:space="preserve">${escaped(raw, true)}</v></c>`)
+      Result.succeed(`${open} t="e">${formula}<v xml:space="preserve">${cellText(raw)}</v></c>`)
   })
 })
 
@@ -153,13 +147,14 @@ export const partsOf = (
   const styles = MutableHashMap.empty<number, number>()
   const formats: Array<{ readonly id: number; readonly code: string }> = []
   MutableHashMap.set(styles, 0, 0)
+  const registerFormat = (format: Cell["format"]): void => {
+    if (MutableHashMap.has(styles, format.id)) return
+    formats.push(format)
+    MutableHashMap.set(styles, format.id, formats.length)
+  }
   for (const sheet of workbook.sheets) {
     for (const row of sheet.rows) {
-      for (const cell of row.cells) {
-        if (MutableHashMap.has(styles, cell.format.id)) continue
-        formats.push(cell.format)
-        MutableHashMap.set(styles, cell.format.id, formats.length)
-      }
+      for (const cell of row.cells) registerFormat(cell.format)
     }
   }
   const styleOf = (id: number): number => O.getOrElse(MutableHashMap.get(styles, id), () => 0)
@@ -167,7 +162,7 @@ export const partsOf = (
   const numFmts = A.isReadonlyArrayEmpty(custom)
     ? ""
     : `<numFmts count="${custom.length}">${A.join(
-        A.map(custom, (format) => `<numFmt numFmtId="${format.id}" formatCode="${escaped(format.code, false)}"/>`),
+        A.map(custom, (format) => `<numFmt numFmtId="${format.id}" formatCode="${xmlText(format.code)}"/>`),
         ""
       )}</numFmts>`
   const xfs = A.join(
@@ -209,7 +204,7 @@ export const partsOf = (
       A.map(
         workbook.sheets,
         (sheet, i) =>
-          `<sheet name="${escaped(sheet.info.name, false)}" sheetId="${i + 1}"${XlsxSheetState.is.visible(sheet.info.state) ? "" : ` state="${sheet.info.state}"`} r:id="rId${i + 1}"/>`
+          `<sheet name="${xmlText(sheet.info.name)}" sheetId="${i + 1}"${XlsxSheetState.is.visible(sheet.info.state) ? "" : ` state="${sheet.info.state}"`} r:id="rId${i + 1}"/>`
       ),
       ""
     ) +
