@@ -1040,7 +1040,9 @@ const make = Effect.fnUntraced(function* (input: {
     const common = yield* commonDir
     const ours = yield* fs.realPath(path.join(common, "objects")).pipe(Effect.mapError(failed(common)))
     const roots = A.dedupe(A.map(input.legacyIn, (dir) => path.resolve(dir)))
-    const resolved = yield* Effect.forEach(roots, (dir) => fs.realPath(dir).pipe(Effect.orElseSucceed(() => dir)))
+    const resolved = yield* Effect.forEach(roots, (dir) => fs.realPath(dir).pipe(Effect.orElseSucceed(() => dir)), {
+      concurrency: 1
+    })
     const dirs = A.dedupe(resolved)
     const candidates = yield* Effect.forEach(
       dirs,

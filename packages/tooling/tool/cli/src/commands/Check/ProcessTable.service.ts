@@ -234,15 +234,20 @@ const tableAt = Effect.fnUntraced(function* (input: {
             const owner = path.join(procRoot, pid)
             const tasks = path.join(owner, "task")
             const tids = yield* namesWhilePresent(tasks, owner)
-            return yield* Effect.forEach(tids, (tid) =>
-              Effect.gen(function* () {
-                const task = path.join(tasks, tid)
-                const descriptors = path.join(task, "fd")
-                const working = yield* linkedPath(path.join(task, "cwd"))
-                const fds = yield* namesWhilePresent(descriptors, task)
-                const targets = yield* Effect.forEach(fds, (fd) => linkedPath(path.join(descriptors, fd)))
-                return A.getSomes([working, ...targets])
-              })
+            return yield* Effect.forEach(
+              tids,
+              (tid) =>
+                Effect.gen(function* () {
+                  const task = path.join(tasks, tid)
+                  const descriptors = path.join(task, "fd")
+                  const working = yield* linkedPath(path.join(task, "cwd"))
+                  const fds = yield* namesWhilePresent(descriptors, task)
+                  const targets = yield* Effect.forEach(fds, (fd) => linkedPath(path.join(descriptors, fd)), {
+                    concurrency: 1
+                  })
+                  return A.getSomes([working, ...targets])
+                }),
+              { concurrency: 1 }
             )
           }),
         { concurrency: 16 }
