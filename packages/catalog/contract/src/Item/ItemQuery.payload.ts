@@ -181,11 +181,12 @@ const countsAll: {
 const spans: {
   (total: number): (ends: Range) => boolean
   (ends: Range, total: number): boolean
-} = dual(2, (ends: Range, total: number): boolean =>
-  O.isSome(ends.min) && O.isSome(ends.max)
-    ? total > 0 && ends.min.value <= ends.max.value && (total > 1 || ends.min.value === ends.max.value)
-    : O.isNone(ends.min) && O.isNone(ends.max) && total === 0
-)
+} = dual(2, ({ min, max }: Range, total: number): boolean => {
+  if (total === 0) return O.isNone(min) && O.isNone(max)
+  if (O.isNone(min) || O.isNone(max)) return false
+  if (total > 1) return min.value <= max.value
+  return total > 0 && min.value === max.value
+})
 
 /** True when the facets are what some list of items would give: every count adds up, every range in order. */
 const describesItems = (facets: ItemFacetsShape): boolean =>

@@ -459,6 +459,7 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
 docs/                   Standards, the kit, patterns, the glossary and sign-in (`docs/index.md` lists them); qa/ is evidence.
 explorations/           Questions being shaped: research, decisions, briefs.
 goals/                  Work with a definition of done: SPEC.md and PLAN.md.
+packages/foundation/primitive/system-chrome/  @beep/system-chrome: the system browser lookup for the app's journeys and map capture.
 packages/foundation/primitive/redaction/  @beep/redaction: secret detection and replacement for captured bytes.
 packages/tooling/tool/app-map/       @beep/app-map: target policies, request authorization and capture scrubbing.
 packages/tooling/tool/agent-record/  @beep/agent-record: the coding-agent record on the machine, behind `bun run beep

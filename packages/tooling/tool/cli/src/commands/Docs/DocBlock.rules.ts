@@ -210,91 +210,96 @@ const parseDoc = (raw: string): O.Option<ts.JSDoc> => {
 const isDocTag = (node: ts.Node): node is ts.JSDocTag =>
   node.kind >= ts.SyntaxKind.FirstJSDocTagNode && node.kind <= ts.SyntaxKind.LastJSDocTagNode
 
-// TypeScript treats some code in fences as tags. Their spans locate the real tags once fenced spans are excluded.
-const tagsOf = ({
-  raw,
-  lines,
-  code,
-  doc,
-  preserveMarkdown
-}: {
+interface TagSource {
   readonly raw: string
   readonly lines: ReadonlyArray<BlockLine>
   readonly code: ReadonlyArray<BlockProblem["range"]>
-  readonly doc: ts.JSDoc
+  readonly doc?: ts.JSDoc
   readonly preserveMarkdown?: boolean
-}): ReadonlyArray<BlockTag> => {
+}
+
+const tagNodes = ({ doc, preserveMarkdown }: { readonly doc: ts.JSDoc; readonly preserveMarkdown: boolean }) => {
   const nodes = A.empty<ts.JSDocTag>()
   const visit = (node: ts.Node): void => {
     if (isDocTag(node)) nodes.push(node)
     ts.forEachChild(node, visit)
   }
   visit(doc)
-  const ordered =
-    preserveMarkdown === true
-      ? A.sort(
-          nodes,
-          Order.mapInput(Order.Number, (node: ts.JSDocTag) => node.pos)
-        )
-      : nodes
+  return preserveMarkdown
+    ? A.sort(
+        nodes,
+        Order.mapInput(Order.Number, (node: ts.JSDocTag) => node.pos)
+      )
+    : nodes
+}
+
+// TypeScript can see tags in code. Only tags in the block's prose have a source line.
+const lineOfTag = (source: TagSource) => (start: number) => {
+  if (A.some(source.code, ([from, to]) => from <= start && start < to)) return O.none<number>()
+  return A.findFirstIndex(
+    source.lines,
+    ({ range, text }) =>
+      range[0] <= start && start < range[1] && !(source.preserveMarkdown === true && isTagBoundary(Str.trim(text)))
+  )
+}
+
+const tagValue = ({
+  rawValue,
+  end,
+  stopsAtMarkdown
+}: {
+  readonly rawValue: string
+  readonly end: number
+  readonly stopsAtMarkdown: boolean
+}) => {
+  const [first, ...rest] = A.map(A.fromIterable(Str.matchAll(/([^\r\n]*)(?:\r\n|\r|\n|$)/g)(rawValue)), (match) => {
+    const offset = match.index ?? 0
+    const written = Str.trimEnd(match[1] ?? "")
+    return {
+      text: Str.trim(offset === 0 ? written : Str.replace(/^[ \t]*\* ?/, "")(written)),
+      end: end + offset + written.length
+    }
+  })
+  const parts = A.prepend(
+    A.takeWhile(rest, ({ text }) => !isBlank(text) && !isFenceLine(text) && !(stopsAtMarkdown && isTagBoundary(text))),
+    first ?? { text: "", end }
+  )
+  return {
+    value: Str.trim(
+      A.join(
+        A.map(parts, (part) => part.text),
+        "\n"
+      )
+    ),
+    valueEnd: O.getOrElse(
+      O.map(A.last(parts), (part) => part.end),
+      () => end
+    )
+  }
+}
+
+const blockTags = (source: TagSource): ReadonlyArray<BlockTag> => {
+  const parsed = O.orElse(O.fromNullishOr(source.doc), () => parseDoc(source.raw))
+  if (O.isNone(parsed)) return []
+  const doc = parsed.value
+  const preserveMarkdown = source.preserveMarkdown === true
+  const ordered = tagNodes({ doc, preserveMarkdown })
   return A.flatMap(ordered, (node, index): ReadonlyArray<BlockTag> => {
     const start = node.pos - doc.pos
+    const line = lineOfTag(source)(start)
+    if (O.isNone(line)) return []
     const end = node.tagName.end - doc.pos
-    if (!A.some(code, ([from, to]) => from <= start && start < to)) {
-      const line = A.findFirstIndex(
-        lines,
-        ({ range, text }) =>
-          range[0] <= start && start < range[1] && !(preserveMarkdown === true && isTagBoundary(Str.trim(text)))
-      )
-      if (O.isSome(line)) {
-        // A callback or typedef can own other tag nodes. Each tag gets only the text before the next tag.
-        const next = ordered[index + 1]
-        const valueLimit =
-          preserveMarkdown === true
-            ? Math.min(node.end - doc.pos, (next?.pos ?? doc.end) - doc.pos, raw.length - 2)
-            : node.end - doc.pos
-        const rawValue = Str.slice(end, valueLimit)(raw)
-        const [first, ...rest] = A.map(
-          A.fromIterable(Str.matchAll(/([^\r\n]*)(?:\r\n|\r|\n|$)/g)(rawValue)),
-          (match) => {
-            const offset = match.index ?? 0
-            const written = Str.trimEnd(match[1] ?? "")
-            return {
-              text: Str.trim(offset === 0 ? written : Str.replace(/^[ \t]*\* ?/, "")(written)),
-              end: end + offset + written.length
-            }
-          }
-        )
-        const parts = A.prepend(
-          A.takeWhile(
-            rest,
-            ({ text }) =>
-              !isBlank(text) &&
-              !isFenceLine(text) &&
-              (!(preserveMarkdown === true || node.tagName.text === "category") || !isTagBoundary(text))
-          ),
-          first ?? { text: "", end }
-        )
-        return [
-          {
-            name: node.tagName.text,
-            value: Str.trim(
-              A.join(
-                A.map(parts, (part) => part.text),
-                "\n"
-              )
-            ),
-            line: line.value,
-            range: [start, end],
-            valueEnd: O.getOrElse(
-              O.map(A.last(parts), (part) => part.end),
-              () => end
-            )
-          }
-        ]
-      }
-    }
-    return []
+    // A nested tag starts a new range when repairing Markdown, even if TypeScript places it inside the parent tag.
+    const limit = preserveMarkdown
+      ? Math.min(node.end - doc.pos, (ordered[index + 1]?.pos ?? doc.end) - doc.pos, source.raw.length - 2)
+      : node.end - doc.pos
+    const name = node.tagName.text
+    const value = tagValue({
+      rawValue: Str.slice(end, limit)(source.raw),
+      end,
+      stopsAtMarkdown: preserveMarkdown || name === "category"
+    })
+    return [{ name, ...value, line: line.value, range: [start, end] }]
   })
 }
 
@@ -449,83 +454,81 @@ interface Sections {
 const sectionKey = (heading: string): keyof Sections =>
   heading === "**When to use**" ? "whenToUse" : heading === "**Details**" ? "details" : "gotchas"
 
-// The lead, the sections and the examples of the lines before the first tag: Effect's `parseDescriptionContent`.
-const descriptionOf = (
-  lines: ReadonlyArray<string>
-): {
-  readonly description: DocSections.Encoded
-  readonly examples: ReadonlyArray<DocExample.Encoded>
-  readonly exampleFences: ReadonlyArray<number>
-  readonly problems: ReadonlyArray<LineProblem>
-} => {
+const startsDescriptionPart = (line: O.Option<string>): boolean => isHeadingLine(line) || O.exists(line, isFenceLine)
+
+const descriptionLead = (lines: ReadonlyArray<string>) => {
   const line = lineAt(lines)
-  let leadEnd = 0
-  while (
-    leadEnd < lines.length &&
-    !blankAt(lines)(leadEnd) &&
-    !isHeadingLine(line(leadEnd)) &&
-    !O.exists(line(leadEnd), isFenceLine)
-  )
-    leadEnd += 1
-  const lead = joinBody(A.take(lines, leadEnd))
-  const sectionsAtStart: Sections = { whenToUse: null, details: null, gotchas: null }
-  const initial = {
-    index: leadEnd,
-    sections: sectionsAtStart,
+  const blank = blankAt(lines)
+  const paragraph = A.takeWhile(lines, (written) => !isBlank(written) && !startsDescriptionPart(O.some(written)))
+  const next = paragraph.length
+  const lead = nonEmpty(joinBody(paragraph))
+  const problems = A.getSomes([
+    lead === null ? O.some(problem(0)("missing-description")("JSDoc must include a short description")) : O.none(),
+    blank(next) && next + 1 < lines.length && !startsDescriptionPart(line(next + 1))
+      ? O.some(problem(next)("multiple-description-paragraphs")("JSDoc short description must be one paragraph"))
+      : O.none()
+  ])
+  return { lead, next, problems }
+}
+
+const initialDescription = (lead: ReturnType<typeof descriptionLead>) => {
+  const sections: Sections = { whenToUse: null, details: null, gotchas: null }
+  return {
+    index: lead.next,
+    sections,
     examples: Chunk.empty<DocExample.Encoded>(),
     exampleFences: Chunk.empty<number>(),
     whenToUseIndex: 0,
     order: -1,
     examplesStarted: false,
-    problems: Chunk.fromIterable(
-      A.getSomes([
-        Str.isEmpty(Str.trim(lead))
-          ? O.some(problem(0)("missing-description")("JSDoc must include a short description"))
-          : O.none(),
-        blankAt(lines)(leadEnd) &&
-        leadEnd + 1 < lines.length &&
-        !isHeadingLine(line(leadEnd + 1)) &&
-        !O.exists(line(leadEnd + 1), isFenceLine)
-          ? O.some(problem(leadEnd)("multiple-description-paragraphs")("JSDoc short description must be one paragraph"))
-          : O.none()
-      ])
-    )
+    problems: Chunk.fromIterable(lead.problems)
   }
-  type ParseState = typeof initial
-  const addProblem: {
-    (finding: LineProblem): (state: ParseState) => ParseState
-    (state: ParseState, finding: LineProblem): ParseState
-  } = dual(2, (state: ParseState, finding: LineProblem): ParseState => ({
-    ...state,
-    problems: Chunk.append(state.problems, finding)
-  }))
+}
+type ParseState = ReturnType<typeof initialDescription>
+
+const addProblem: {
+  (finding: LineProblem): (state: ParseState) => ParseState
+  (state: ParseState, finding: LineProblem): ParseState
+} = dual(2, (state: ParseState, finding: LineProblem): ParseState => ({
+  ...state,
+  problems: Chunk.append(state.problems, finding)
+}))
+
+const pastLines =
+  (lines: ReadonlyArray<string>) =>
+  (include: (index: number) => boolean) =>
+  (start: number): number => {
+    let cursor = start
+    while (cursor < lines.length && include(cursor)) cursor += 1
+    return cursor
+  }
+const pastParagraph = (lines: ReadonlyArray<string>) => pastLines(lines)((index) => !blankAt(lines)(index))
+
+const descriptionSpacing = (lines: ReadonlyArray<string>) => {
+  const line = lineAt(lines)
   const isBlankLine = blankAt(lines)
-  const pastLines =
-    (include: (index: number) => boolean) =>
-    (start: number): number => {
-      let cursor = start
-      while (cursor < lines.length && include(cursor)) cursor += 1
-      return cursor
-    }
-  const pastParagraph = (start: number): number => pastLines((index) => !isBlankLine(index))(start)
   const badDescription = (index: number) =>
     problem(index)("invalid-description")("JSDoc description content must appear under a standard section heading")
   const badSpacing = (index: number) =>
     problem(index)("invalid-spacing")("JSDoc sections must be separated by exactly one blank line")
 
-  const afterSpacing = (state: ParseState): Result.Result<ParseState, ParseState> => {
+  return (state: ParseState): Result.Result<ParseState, ParseState> => {
     const { index } = state
     if (isBlankLine(index)) {
-      const next = pastLines(isBlankLine)(index + 1)
+      const next = pastLines(lines)(isBlankLine)(index + 1)
       const checked = next > index + 1 ? addProblem(state, badSpacing(index)) : state
       const spaced = { ...checked, index: next }
       return next >= lines.length ? Result.fail(spaced) : Result.succeed(spaced)
     }
     if (isHeadingLine(line(index))) return Result.succeed(index > 0 ? addProblem(state, badSpacing(index)) : state)
     if (O.exists(line(index), isFenceLine)) return Result.succeed(state)
-    return Result.fail({ ...addProblem(state, badDescription(index)), index: pastParagraph(index) })
+    return Result.fail({ ...addProblem(state, badDescription(index)), index: pastParagraph(lines)(index) })
   }
-  const readExample = (state: ParseState): ParseState => {
+}
+
+const readExample =
+  (lines: ReadonlyArray<string>) =>
+  (state: ParseState): ParseState => {
     const { index } = state
     const step = exampleAt(lines)(index)
     const next = {
@@ -546,7 +549,10 @@ const descriptionOf = (
       : next
     return { ...checked, examples: Chunk.append(state.examples, example) }
   }
-  const readSection = ({ state, heading }: { readonly state: ParseState; readonly heading: string }): ParseState => {
+
+const readSection =
+  (lines: ReadonlyArray<string>) =>
+  ({ state, heading }: { readonly state: ParseState; readonly heading: string }): ParseState => {
     const { index, order } = state
     const afterExamples = state.examplesStarted
       ? addProblem(state, problem(index)("section-after-example")(`${heading} must appear before examples`))
@@ -575,57 +581,74 @@ const descriptionOf = (
       whenToUseIndex: key === "whenToUse" ? index : state.whenToUseIndex
     }
   }
-  const headingProblem = ({ trimmed, index }: { readonly trimmed: string; readonly index: number }): LineProblem => {
-    if (isNearMissHeading(trimmed))
-      return problem(index)("invalid-heading")(`Invalid JSDoc section heading: ${trimmed}`)
-    if (isBoldOnlyLine(trimmed)) return problem(index)("unknown-heading")(`Unknown JSDoc section heading: ${trimmed}`)
-    if (isMarkdownHeading(trimmed))
-      return problem(index)("invalid-heading")("Markdown headings are not allowed in JSDoc descriptions")
-    return badDescription(index)
-  }
-  const readOther = ({ state, trimmed }: { readonly state: ParseState; readonly trimmed: string }): ParseState => {
+
+const unrecognizedHeading = ({ heading, index }: { readonly heading: string; readonly index: number }) => {
+  if (isNearMissHeading(heading)) return problem(index)("invalid-heading")(`Invalid JSDoc section heading: ${heading}`)
+  if (isBoldOnlyLine(heading)) return problem(index)("unknown-heading")(`Unknown JSDoc section heading: ${heading}`)
+  if (isMarkdownHeading(heading))
+    return problem(index)("invalid-heading")("Markdown headings are not allowed in JSDoc descriptions")
+  return problem(index)("invalid-description")("JSDoc description content must appear under a standard section heading")
+}
+
+const readOther =
+  (lines: ReadonlyArray<string>) =>
+  ({ state, trimmed }: { readonly state: ParseState; readonly trimmed: string }): ParseState => {
     let { index } = state
     if (isFenceLine(trimmed)) {
       index += 1
-      while (index < lines.length && !O.exists(line(index), isFenceClose)) index += 1
+      while (index < lines.length && !O.exists(lineAt(lines)(index), isFenceClose)) index += 1
       return { ...state, index: index + 1 }
     }
-    return { ...addProblem(state, headingProblem({ trimmed, index })), index: pastParagraph(index) }
+    return {
+      ...addProblem(state, unrecognizedHeading({ heading: trimmed, index })),
+      index: pastParagraph(lines)(index)
+    }
   }
-  const parsed = A.reduce(lines, initial, (state, _, at) => {
+
+const whenToUseProblems = ({
+  sections,
+  whenToUseIndex
+}: Pick<ParseState, "sections" | "whenToUseIndex">): ReadonlyArray<LineProblem> => {
+  if (sections.whenToUse === null) return []
+  const written = Str.trimStart(sections.whenToUse)
+  if (A.some(whenToUsePrefixes, (prefix) => written === prefix || Str.startsWith(`${prefix} `)(written))) return []
+  return [
+    problem(whenToUseIndex)("when-to-use-format")(
+      `**When to use** must start with one of: ${A.join(
+        A.map(whenToUsePrefixes, (prefix) => `\`${prefix}\``),
+        ", "
+      )}`
+    )
+  ]
+}
+
+// The lead, the sections and the examples of the lines before the first tag: Effect's `parseDescriptionContent`.
+const descriptionOf = (
+  lines: ReadonlyArray<string>
+): {
+  readonly description: DocSections.Encoded
+  readonly examples: ReadonlyArray<DocExample.Encoded>
+  readonly exampleFences: ReadonlyArray<number>
+  readonly problems: ReadonlyArray<LineProblem>
+} => {
+  const lead = descriptionLead(lines)
+  const line = lineAt(lines)
+  const afterSpacing = descriptionSpacing(lines)
+  const parsed = A.reduce(lines, initialDescription(lead), (state, _, at) => {
     if (at !== state.index) return state
     const spaced = afterSpacing(state)
     if (Result.isFailure(spaced)) return spaced.failure
     const next = spaced.success
     const trimmed = O.getOrElse(O.map(line(next.index), Str.trim), () => "")
-    if (isExampleLine(trimmed)) return readExample(next)
-    if (isStandardHeading(trimmed)) return readSection({ state: next, heading: trimmed })
-    return readOther({ state: next, trimmed })
+    if (isExampleLine(trimmed)) return readExample(lines)(next)
+    if (isStandardHeading(trimmed)) return readSection(lines)({ state: next, heading: trimmed })
+    return readOther(lines)({ state: next, trimmed })
   })
-  const { sections, examples, exampleFences, whenToUseIndex, problems } = parsed
-  const whenToUse = sections.whenToUse
-  const wrongPrefix =
-    whenToUse !== null &&
-    !A.some(whenToUsePrefixes, (prefix) => {
-      const written = Str.trimStart(whenToUse)
-      return written === prefix || Str.startsWith(`${prefix} `)(written)
-    })
-  const finalProblems = wrongPrefix
-    ? Chunk.append(
-        problems,
-        problem(whenToUseIndex)("when-to-use-format")(
-          `**When to use** must start with one of: ${A.join(
-            A.map(whenToUsePrefixes, (prefix) => `\`${prefix}\``),
-            ", "
-          )}`
-        )
-      )
-    : problems
   return {
-    description: { lead: nonEmpty(lead), ...sections },
-    examples: A.fromIterable(examples),
-    exampleFences: A.fromIterable(exampleFences),
-    problems: A.fromIterable(finalProblems)
+    description: { lead: lead.lead, ...parsed.sections },
+    examples: A.fromIterable(parsed.examples),
+    exampleFences: A.fromIterable(parsed.exampleFences),
+    problems: [...parsed.problems, ...whenToUseProblems(parsed)]
   }
 }
 
@@ -673,27 +696,6 @@ const fencesOf = ({
   )
   return A.appendAll(fences, O.toArray(open))
 }
-
-const blockTags = ({
-  raw,
-  lines,
-  code,
-  doc,
-  preserveMarkdown
-}: {
-  readonly raw: string
-  readonly lines: ReadonlyArray<BlockLine>
-  readonly code: ReadonlyArray<BlockProblem["range"]>
-  readonly doc?: ts.JSDoc
-  readonly preserveMarkdown?: boolean
-}): ReadonlyArray<BlockTag> =>
-  O.match(
-    O.orElse(O.fromNullishOr(doc), () => parseDoc(raw)),
-    {
-      onNone: () => A.empty<BlockTag>(),
-      onSome: (doc) => tagsOf({ raw, lines, code, doc, ...(preserveMarkdown === true ? { preserveMarkdown } : {}) })
-    }
-  )
 
 const removeTagRange =
   (raw: string) =>

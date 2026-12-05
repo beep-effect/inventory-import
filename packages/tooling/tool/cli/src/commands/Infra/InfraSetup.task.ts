@@ -571,6 +571,209 @@ const pick = Effect.fn("InfraSetup.pick")(function* (input: {
   return chosen
 })
 
+// cf logged out answers with an error, so any failure here is read as not logged in, and a login is started.
+const whoAmI = heard(WhoAmI, {
+  call: toolCall({ command: "cf", args: ["auth", "whoami"] }),
+  what: "`cf auth whoami`"
+}).pipe(Effect.map(Result.getSuccess))
+// Which account holds the zone, or why cf could not say: an error is shown in cf's words, not as "in no account".
+const zoneAsked = heard(S.Array(Zone), { call: zoneCall, what: `\`${shown(zoneCall)}\`` })
+const holderOf = (asked: Result.Result<ReadonlyArray<Zone>, string>) =>
+  pipe(
+    Result.getSuccess(asked),
+    O.flatMap((zones) => (zones.length === 1 ? A.head(zones) : O.none())),
+    O.map(({ account }) => account)
+  )
+const unheard = (asked: Result.Result<ReadonlyArray<Zone>, string>) =>
+  O.match(Result.getFailure(asked), { onNone: () => "", onSome: (why) => ` (${why})` })
+
+const zoneWithoutLogin = Effect.fn("InfraSetup.zoneWithoutLogin")(function* (
+  found: Found
+): Effect.fn.Return<Found, RepoError | SetupStopped, Workstation> {
+  const workstation = yield* Workstation
+  // No account is asked of cf here, and no login is started for it. If cf happens to be logged in, though, it can
+  // say which account holds production's zone, which is what the token's account is then held against.
+  const looked = yield* whoAmI
+  const zone = pipe(looked, loggedIn, O.isSome) ? yield* Effect.asSome(zoneAsked) : O.none()
+  const holder = O.flatMap(zone, holderOf)
+  const failed = O.match(zone, { onNone: () => "", onSome: unheard })
+  yield* workstation.say(
+    O.match(holder, {
+      onSome: (account) =>
+        `Cloudflare: cf says "${account.name}" (${account.id}) holds the zone ${productionZone}: that one is production's account.`,
+      onNone: () =>
+        Str.isEmpty(failed)
+          ? `Cloudflare: cf is not logged in to an account that holds the zone ${productionZone}, so it cannot say which account is production's.`
+          : `Cloudflare: cf could not say which account holds the zone ${productionZone}${failed}.`
+    })
+  )
+  return { ...found, zoneHolder: holder }
+})
+
+const visibleAccounts = Effect.fn("InfraSetup.visibleAccounts")(function* (): Effect.fn.Return<
+  A.NonEmptyReadonlyArray<Account>,
+  RepoError | SetupStopped,
+  Workstation
+> {
+  const workstation = yield* Workstation
+  const looked = yield* whoAmI
+  const first = loggedIn(looked)
+  if (O.isNone(first)) {
+    yield* workstation.say("Cloudflare: cf is not logged in. Starting `cf auth login`: approve it in the browser.")
+    const code = yield* workstation.hand("cf", ["auth", "login"])
+    if (code !== 0) return yield* stop("`cf auth login` did not finish. Run this again.")
+  }
+  const again = O.isSome(first) ? first : yield* whoAmI
+  const who = loggedIn(again)
+  if (O.isNone(who)) {
+    return yield* stop("cf is still not logged in (`cf auth whoami`). Run this again.")
+  }
+  const accounts = who.value.accounts
+  if (!A.isReadonlyArrayNonEmpty(accounts)) {
+    return yield* stop("cf is logged in and sees no Cloudflare account.")
+  }
+  yield* workstation.say(
+    `Cloudflare: cf is logged in and sees ${accounts.length === 1 ? "one account" : `${accounts.length} accounts`}: ${named(accounts)}.`
+  )
+  return accounts
+})
+
+const productionZoneHolder = Effect.fn("InfraSetup.productionZoneHolder")(function* (
+  productionWanted: boolean
+): Effect.fn.Return<O.Option<Account>, RepoError | SetupStopped, Workstation> {
+  const workstation = yield* Workstation
+  const asked = yield* zoneAsked
+  const holder = holderOf(asked)
+  yield* workstation.say(
+    O.match(holder, {
+      onSome: (account) =>
+        `Cloudflare: "${account.name}" holds the zone ${productionZone}, so it is production's account.`,
+      onNone: () => `Cloudflare: cf could not tell which account holds the zone ${productionZone}${unheard(asked)}.`
+    })
+  )
+  // Production's address is on the zone, so production's account is the one that holds it. When cf cannot name that
+  // account (logged in to another one, or the zone is active in none it sees), nothing here can tell production's
+  // account from the previews', and decision I4 rests on telling them apart: the run stops instead of guessing.
+  if (productionWanted && O.isNone(holder)) {
+    return yield* stop(
+      `cf cannot name the account that holds the zone ${productionZone} (\`${shown(zoneCall)}\` found it active in none of the accounts it sees, or did not answer${unheard(asked)}). That account is production's, and the setup of production or of the repository's stack does not go on without it: log cf in to the account that holds the zone (\`cf auth login\`), then run this again. Nothing was made.`
+    )
+  }
+  return holder
+})
+
+const sameAccount =
+  "Production and the previews are two Cloudflare accounts (decision I4): a preview's deploy token covers its whole account, so in one account every pull request's run could change or remove production."
+
+const confirmAccountPair = Effect.fn("InfraSetup.confirmAccountPair")(function* ({
+  production,
+  preview,
+  refusal
+}: {
+  readonly production: Account
+  readonly preview: Account
+  readonly refusal: string
+}): Effect.fn.Return<void, SetupStopped, Workstation> {
+  const workstation = yield* Workstation
+  const yes = yield* workstation.confirm(
+    `Use "${production.name}" for production and "${preview.name}" for previews and test stages?`
+  )
+  if (!yes) return yield* stop(refusal)
+})
+
+interface AccountSelection {
+  readonly roles: ReadonlyArray<Role>
+  readonly options: SetupOptions
+  readonly found: Found
+  readonly accounts: A.NonEmptyReadonlyArray<Account>
+  readonly holder: O.Option<Account>
+}
+
+const chooseOtherAccount = Effect.fn("InfraSetup.chooseOtherAccount")(function* ({
+  options,
+  accounts,
+  holder,
+  found
+}: AccountSelection): Effect.fn.Return<O.Option<Found>, RepoError | SetupStopped, Workstation> {
+  const workstation = yield* Workstation
+
+  if (O.isSome(options.previewAccount) || O.isSome(options.productionAccount) || O.isNone(holder)) return O.none()
+  const rest = A.filter(accounts, (account) => account.id !== holder.value.id)
+  if (!A.isReadonlyArrayNonEmpty(rest)) return O.none()
+  const previews = yield* pick({ role: "Preview", wanted: O.none(), accounts: rest, holder })
+  yield* workstation.say(
+    `Cloudflare: production is "${holder.value.name}"; previews and test stages are "${previews.name}".`
+  )
+  yield* confirmAccountPair({
+    production: holder.value,
+    preview: previews,
+    refusal: "Stopped: the accounts were not confirmed. Name them with `--production-account` and `--preview-account`."
+  })
+  return O.some({
+    ...found,
+    preview: PreviewAccount.cases.Chosen.make({ account: previews }),
+    production: holder,
+    zoneHolder: holder
+  })
+})
+
+const checkPickedAccounts = Effect.fn("InfraSetup.checkPickedAccounts")(function* ({
+  preview,
+  production,
+  holder,
+  both
+}: {
+  readonly preview: O.Option<Account>
+  readonly production: O.Option<Account>
+  readonly holder: O.Option<Account>
+  readonly both: boolean
+}): Effect.fn.Return<void, RepoError | SetupStopped, Workstation> {
+  const pair = both ? O.all({ preview, production }) : O.none()
+  if (O.isSome(pair) && pair.value.preview.id === pair.value.production.id) {
+    return yield* stop(`Both roles were given the account "${pair.value.preview.name}". ${sameAccount}`)
+  }
+  // Production's address is on the zone, so an account named for production that does not hold it is a mistake.
+  const zone = O.all({ production, holder })
+  if (O.isSome(zone) && zone.value.production.id !== zone.value.holder.id) {
+    return yield* stop(
+      `"${zone.value.production.name}" was named for production, but "${zone.value.holder.name}" holds the zone ${productionZone}. Production's account is the one that holds it: name that one, or leave the flag out.`
+    )
+  }
+  if (O.isSome(pair)) yield* confirmAccountPair({ ...pair.value, refusal: "Stopped: the accounts were not confirmed." })
+})
+
+const chooseRoleAccounts = Effect.fn("InfraSetup.chooseRoleAccounts")(function* (
+  selection: AccountSelection
+): Effect.fn.Return<Found, RepoError | SetupStopped, Workstation> {
+  const { roles, options, found, accounts, holder } = selection
+  const both = A.contains(roles, "Preview") && A.contains(roles, "Production")
+  if (both) {
+    if (accounts.length === 1) {
+      return yield* stop(
+        `cf sees one account. ${sameAccount} Name the second account's token and id in ${localEnvFile}: previews and test stages then go there with no login.`
+      )
+    }
+    const automatic = yield* chooseOtherAccount(selection)
+    if (O.isSome(automatic)) return automatic.value
+  }
+  const preview = A.contains(roles, "Preview")
+    ? yield* pick({ role: "Preview", wanted: options.previewAccount, accounts, holder }).pipe(Effect.asSome)
+    : previewChosen(found.preview)
+  const production = A.contains(roles, "Production")
+    ? yield* pick({ role: "Production", wanted: options.productionAccount, accounts, holder }).pipe(Effect.asSome)
+    : found.production
+  yield* checkPickedAccounts({ both, preview, production, holder })
+  return {
+    ...found,
+    preview: O.match(preview, {
+      onNone: () => found.preview,
+      onSome: (account) => PreviewAccount.cases.Chosen.make({ account })
+    }),
+    production,
+    zoneHolder: holder
+  }
+})
+
 const cloudflare: {
   (
     options: SetupOptions,
@@ -596,140 +799,10 @@ const cloudflare: {
       )
     }
     const roles = byToken ? A.filter(wantedRoles, (role) => !Role.is.Preview(role)) : wantedRoles
-    // cf logged out answers with an error, so any failure here is read as not logged in, and a login is started.
-    const whoAmI = heard(WhoAmI, {
-      call: toolCall({ command: "cf", args: ["auth", "whoami"] }),
-      what: "`cf auth whoami`"
-    }).pipe(Effect.map(Result.getSuccess))
-    // Which account holds the zone, or why cf could not say: an error is shown in cf's words, not as "in no account".
-    const zoneAsked = heard(S.Array(Zone), { call: zoneCall, what: `\`${shown(zoneCall)}\`` })
-    const holderOf = (asked: Result.Result<ReadonlyArray<Zone>, string>) =>
-      pipe(
-        Result.getSuccess(asked),
-        O.flatMap((zones) => (zones.length === 1 ? A.head(zones) : O.none())),
-        O.map(({ account }) => account)
-      )
-    const unheard = (asked: Result.Result<ReadonlyArray<Zone>, string>) =>
-      O.match(Result.getFailure(asked), { onNone: () => "", onSome: (why) => ` (${why})` })
-    if (!A.isReadonlyArrayNonEmpty(roles)) {
-      // No account is asked of cf here, and no login is started for it. If cf happens to be logged in, though, it can
-      // say which account holds production's zone, which is what the token's account is then held against.
-      const looked = yield* whoAmI
-      const zone = pipe(looked, loggedIn, O.isSome) ? yield* Effect.asSome(zoneAsked) : O.none()
-      const holder = O.flatMap(zone, holderOf)
-      const failed = O.match(zone, { onNone: () => "", onSome: unheard })
-      yield* workstation.say(
-        O.match(holder, {
-          onSome: (account) =>
-            `Cloudflare: cf says "${account.name}" (${account.id}) holds the zone ${productionZone}: that one is production's account.`,
-          onNone: () =>
-            Str.isEmpty(failed)
-              ? `Cloudflare: cf is not logged in to an account that holds the zone ${productionZone}, so it cannot say which account is production's.`
-              : `Cloudflare: cf could not say which account holds the zone ${productionZone}${failed}.`
-        })
-      )
-      return { ...found, zoneHolder: holder }
-    }
-    const looked = yield* whoAmI
-    const first = loggedIn(looked)
-    if (O.isNone(first)) {
-      yield* workstation.say("Cloudflare: cf is not logged in. Starting `cf auth login`: approve it in the browser.")
-      const code = yield* workstation.hand("cf", ["auth", "login"])
-      if (code !== 0) return yield* stop("`cf auth login` did not finish. Run this again.")
-    }
-    const again = O.isSome(first) ? first : yield* whoAmI
-    const who = loggedIn(again)
-    if (O.isNone(who)) {
-      return yield* stop("cf is still not logged in (`cf auth whoami`). Run this again.")
-    }
-    const accounts = who.value.accounts
-    if (!A.isReadonlyArrayNonEmpty(accounts)) {
-      return yield* stop("cf is logged in and sees no Cloudflare account.")
-    }
-    yield* workstation.say(
-      `Cloudflare: cf is logged in and sees ${accounts.length === 1 ? "one account" : `${accounts.length} accounts`}: ${named(accounts)}.`
-    )
-    const asked = yield* zoneAsked
-    const holder = holderOf(asked)
-    yield* workstation.say(
-      O.match(holder, {
-        onSome: (account) =>
-          `Cloudflare: "${account.name}" holds the zone ${productionZone}, so it is production's account.`,
-        onNone: () => `Cloudflare: cf could not tell which account holds the zone ${productionZone}${unheard(asked)}.`
-      })
-    )
-    // Production's address is on the zone, so production's account is the one that holds it. When cf cannot name that
-    // account (logged in to another one, or the zone is active in none it sees), nothing here can tell production's
-    // account from the previews', and decision I4 rests on telling them apart: the run stops instead of guessing.
-    if (A.contains(roles, "Production") && O.isNone(holder)) {
-      return yield* stop(
-        `cf cannot name the account that holds the zone ${productionZone} (\`${shown(zoneCall)}\` found it active in none of the accounts it sees, or did not answer${unheard(asked)}). That account is production's, and the setup of production or of the repository's stack does not go on without it: log cf in to the account that holds the zone (\`cf auth login\`), then run this again. Nothing was made.`
-      )
-    }
-    const both = A.contains(roles, "Preview") && A.contains(roles, "Production")
-    const sameAccount =
-      "Production and the previews are two Cloudflare accounts (decision I4): a preview's deploy token covers its whole account, so in one account every pull request's run could change or remove production."
-    if (both && accounts.length === 1) {
-      return yield* stop(
-        `cf sees one account. ${sameAccount} Name the second account's token and id in ${localEnvFile}: previews and test stages then go there with no login.`
-      )
-    }
-    const unnamed = O.isNone(options.previewAccount) && O.isNone(options.productionAccount)
-    const rest = O.match(holder, {
-      onNone: () => A.empty<Account>(),
-      onSome: (held) => A.filter(accounts, (account) => account.id !== held.id)
-    })
-    // The zone settles production's account; the previews' is the other one, or his pick among the others.
-    if (both && unnamed && O.isSome(holder) && A.isReadonlyArrayNonEmpty(rest)) {
-      const previews = yield* pick({ role: "Preview", wanted: O.none(), accounts: rest, holder })
-      yield* workstation.say(
-        `Cloudflare: production is "${holder.value.name}"; previews and test stages are "${previews.name}".`
-      )
-      const yes = yield* workstation.confirm(
-        `Use "${holder.value.name}" for production and "${previews.name}" for previews and test stages?`
-      )
-      if (!yes) {
-        return yield* stop(
-          "Stopped: the accounts were not confirmed. Name them with `--production-account` and `--preview-account`."
-        )
-      }
-      return {
-        ...found,
-        preview: PreviewAccount.cases.Chosen.make({ account: previews }),
-        production: holder,
-        zoneHolder: holder
-      }
-    }
-    const preview = A.contains(roles, "Preview")
-      ? yield* pick({ role: "Preview", wanted: options.previewAccount, accounts, holder }).pipe(Effect.asSome)
-      : previewChosen(found.preview)
-    const production = A.contains(roles, "Production")
-      ? yield* pick({ role: "Production", wanted: options.productionAccount, accounts, holder }).pipe(Effect.asSome)
-      : found.production
-    if (both && O.isSome(preview) && O.isSome(production) && preview.value.id === production.value.id) {
-      return yield* stop(`Both roles were given the account "${preview.value.name}". ${sameAccount}`)
-    }
-    // Production's address is on the zone, so an account named for production that does not hold it is a mistake.
-    if (O.isSome(production) && O.isSome(holder) && production.value.id !== holder.value.id) {
-      return yield* stop(
-        `"${production.value.name}" was named for production, but "${holder.value.name}" holds the zone ${productionZone}. Production's account is the one that holds it: name that one, or leave the flag out.`
-      )
-    }
-    if (both && O.isSome(preview) && O.isSome(production)) {
-      const yes = yield* workstation.confirm(
-        `Use "${production.value.name}" for production and "${preview.value.name}" for previews and test stages?`
-      )
-      if (!yes) return yield* stop("Stopped: the accounts were not confirmed.")
-    }
-    return {
-      ...found,
-      preview: O.match(preview, {
-        onNone: () => found.preview,
-        onSome: (account) => PreviewAccount.cases.Chosen.make({ account })
-      }),
-      production,
-      zoneHolder: holder
-    }
+    if (!A.isReadonlyArrayNonEmpty(roles)) return yield* zoneWithoutLogin(found)
+    const accounts = yield* visibleAccounts()
+    const holder = yield* productionZoneHolder(A.contains(roles, "Production"))
+    return yield* chooseRoleAccounts({ roles, options, found, accounts, holder })
   })
 )
 

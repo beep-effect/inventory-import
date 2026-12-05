@@ -19,6 +19,7 @@ import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/S
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
 import { browserHandoff } from "./BrowserHandoff.config.ts"
+import { browserAccounts } from "./internal/browserAccounts.ts"
 
 /**
  * Every plugin this app adds to the base rules, in order. A part that needs a runtime value (a delivery, a
@@ -35,6 +36,7 @@ export const authPlugins = (input: {
   readonly directory: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
   ...O.toArray(input.challenge),
+  browserAccounts,
   browserHandoff,
   ...O.toArray(O.map(input.signInCodes, signInCodes)),
   ...O.toArray(input.directory)

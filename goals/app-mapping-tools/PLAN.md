@@ -16,15 +16,15 @@ goal an exception.
 
 | # | Step | PR | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 1 | The redactor moves from `@beep/agent-record` to a foundation package made by `create-package`; agent-record imports it | 1a | nothing | doing |
-| 2 | `@beep/app-map` made by `create-package --family tooling`, its own CLI, the `map` group forwarded by `beep`; schemas `Target`, capture manifest, record list | 1a | 1 | doing |
-| 3 | The guard as a pure function, with the hostile corpus | 1a | 2 | doing |
-| 4 | `map scrub` and its by-value check | 1a | 1, 2 | doing |
-| 5 | The Chrome lookup moves to a foundation package; playwright-core moves to the root catalog | 1b | the compute limit | todo |
+| 1 | The redactor moves from `@beep/agent-record` to a foundation package made by `create-package`; agent-record imports it | 1a | nothing | done [proof](history/2026-12-05-system-browser.md) |
+| 2 | `@beep/app-map` made by `create-package --family tooling`, its own CLI, the `map` group forwarded by `beep`; schemas `Target`, capture manifest, record list | 1a | 1 | done [proof](history/2026-12-05-system-browser.md) |
+| 3 | The guard as a pure function, with the hostile corpus | 1a | 2 | done [proof](history/2026-12-05-system-browser.md) |
+| 4 | `map scrub` and its by-value check | 1a | 1, 2 | done [proof](history/2026-12-05-system-browser.md) |
+| 5 | The Chrome lookup moves to a foundation package; playwright-core moves to the root catalog | 1b | the compute limit | done [proof](history/2026-12-05-system-browser.md) |
 | 6 | `map capture`: the guarded browser, its watchdog and lock, refusals, the record list written before and after each write | 1b | 3, 5 | todo |
 | 7 | The capture itself: HAR and streams, recording only after sign-in | 1b | 6 | todo |
 | 8 | `map cleanup` | 1b | 6 | todo |
-| 9 | Trial 4: the streaming fixture | 1b | 7 | todo |
+| 9 | Trial 4: the streaming fixture | 1b | 7 | doing [trial 4](history/trial-4-streams.md) |
 | 10 | Trial 1: the driver | 2 | PR 1b merged | todo |
 | 11 | Trial 2: the MCP servers under bunx | 2 | PR 1b merged | todo |
 | 12 | Trial 6: who asks for a source map, Firecrawl against a preview deploy among them | 2 | 10, 11 | todo |
