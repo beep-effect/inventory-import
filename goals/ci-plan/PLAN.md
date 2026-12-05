@@ -30,3 +30,12 @@ Not taken yet. One afternoon is in [report 01](../../explorations/ci-sharding/re
 - 2026-12-05. Step 1 merged as #1355 during the admin drain with its run red; #1359 mends `main`'s type check in the census files.
 - 2026-12-05. Step 3 split in two so the table and its command can be built while step 2 changes `ci.yml`: 3a started in a lane (`ci-plan/plan-table`).
 - 2026-12-05. A seven-day census run from the lane took the account's whole core quota (0 of 5,000 until 19:19 UTC), which every session's gate and watchers share. No census is run again until step 1b gives it a guard.
+- 2026-12-05. Step 2's two account settings applied through the API, the stack's deploy being held (#1157), and
+  read back at 21:25 UTC. Ruleset 28833065 "merge queue branches": active, include
+  `refs/heads/gh-readonly-queue/**/*`, creation and update restricted, the one bypass GitHub Merge Queue's
+  integration (262318). A first pattern, `gh-readonly-queue/**`, matched nothing (a trailing `**` does not cross a
+  `/`) and a probe branch was created under it; it was deleted and the pattern corrected, live and in
+  `packages/infra`. Under the corrected one a push of `gh-readonly-queue/main/probe-764a94aeb` was refused
+  ("Cannot create ref due to creations being restricted"). Environment `turbo-cache-write` admits `main` (policy
+  69316237) and `gh-readonly-queue/main/*` (69678254). Not yet seen: a merge group created since the ruleset went
+  active; if the first one fails to be created, the ruleset is set to `disabled`. #1354 waits for a green `main`.
