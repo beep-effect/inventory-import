@@ -27,27 +27,21 @@ import { refusalOf, reloadOffered } from "../../src/SignIn/SignIn.rules.ts"
 import { makeRegistry } from "../Fixtures.ts"
 
 const missing = vi.hoisted(() => ({ cause: new TypeError("Failed to fetch dynamically imported module") }))
-vi.mock("@beep/better-auth/Client", (importOriginal) =>
-  Effect.promise(() => importOriginal<typeof import("@beep/better-auth/Client")>()).pipe(
-    Effect.map((original) => {
-      const notLoaded = Effect.failSync(() => BetterAuthClientNotLoaded.make({ cause: missing.cause }))
-      return {
-        ...original,
-        betterAuthClient: {
-          preload: Effect.void,
-          requestCode: () => notLoaded,
-          redeemCode: () => notLoaded,
-          signIn: () => notLoaded,
-          signUp: () => notLoaded,
-          signOut: notLoaded,
-          createOrganization: () => notLoaded,
-          setActiveOrganization: () => notLoaded
-        } satisfies BetterAuthClient
-      }
-    }),
-    Effect.runPromise
-  )
-)
+vi.mock("@beep/better-auth/Client", () => {
+  const notLoaded = Effect.failSync(() => BetterAuthClientNotLoaded.make({ cause: missing.cause }))
+  return {
+    betterAuthClient: {
+      preload: Effect.void,
+      requestCode: () => notLoaded,
+      redeemCode: () => notLoaded,
+      signIn: () => notLoaded,
+      signUp: () => notLoaded,
+      signOut: notLoaded,
+      createOrganization: () => notLoaded,
+      setActiveOrganization: () => notLoaded
+    } satisfies BetterAuthClient
+  }
+})
 
 describe("a Better Auth client that did not load", () => {
   it.effect(

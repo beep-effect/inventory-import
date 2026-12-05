@@ -80,29 +80,23 @@ const auth: {
   readonly refuses: MutableRef.MutableRef<boolean>
   readonly hold: MutableRef.MutableRef<O.Option<Deferred.Deferred<void>>>
 } = { refuses: MutableRef.make(false), hold: MutableRef.make(O.none()) }
-vi.mock("@beep/better-auth/Client", (importOriginal) =>
-  Effect.promise(() => importOriginal<typeof import("@beep/better-auth/Client")>()).pipe(
-    Effect.map((original) => ({
-      ...original,
-      betterAuthClient: {
-        // Read as the session's module loads; no test here signs in or out through Better Auth.
-        signOut: Effect.void,
-        signIn: () => Effect.void,
-        setActiveOrganization: () =>
-          Effect.suspend(() =>
-            MutableRef.get(auth.refuses)
-              ? Effect.fail(BetterAuthRefused.make({ status: O.some(403), sentence: O.some("Not a member.") }))
-              : O.match(MutableRef.get(auth.hold), {
-                  // Never within the press: Better Auth's answer comes over the network.
-                  onNone: () => Effect.callback((resume) => queueMicrotask(() => resume(Effect.void))),
-                  onSome: Deferred.await
-                })
-          )
-      }
-    })),
-    Effect.runPromise
-  )
-)
+vi.mock("@beep/better-auth/Client", () => ({
+  betterAuthClient: {
+    // Read as the session's module loads; no test here signs in or out through Better Auth.
+    signOut: Effect.void,
+    signIn: () => Effect.void,
+    setActiveOrganization: () =>
+      Effect.suspend(() =>
+        MutableRef.get(auth.refuses)
+          ? Effect.fail(BetterAuthRefused.make({ status: O.some(403), sentence: O.some("Not a member.") }))
+          : O.match(MutableRef.get(auth.hold), {
+              // Never within the press: Better Auth's answer comes over the network.
+              onNone: () => Effect.callback((resume) => queueMicrotask(() => resume(Effect.void))),
+              onSome: Deferred.await
+            })
+      )
+  }
+}))
 
 interface LoadedPage {
   readonly page: ReturnType<typeof openPage>

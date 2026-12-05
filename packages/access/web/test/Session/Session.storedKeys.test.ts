@@ -94,38 +94,32 @@ const wrongPassword = BetterAuthRefused.make({
 })
 /** What the app says of `refused`, which came with no answer: never Better Auth's "Refused". */
 const unreached = "The server could not be reached. Check the connection and try again."
-vi.mock("@beep/better-auth/Client", (importOriginal) =>
-  Effect.promise(() => importOriginal<typeof import("@beep/better-auth/Client")>()).pipe(
-    Effect.map((original) => ({
-      ...original,
-      betterAuthClient: {
-        preload: Effect.void,
-        setActiveOrganization: (id) =>
-          Effect.suspend(() => {
-            auth.switches.push(id)
-            return O.match(A.head(auth.switchGate), { onNone: () => Effect.void, onSome: Deferred.await }).pipe(
-              Effect.andThen(auth.refuseSwitch ? Effect.fail(refused) : Effect.void)
-            )
-          }),
-        signOut: Effect.suspend(() => {
-          auth.calls.push("SignOut")
-          return auth.refuseSignOut ? Effect.fail(refused) : Effect.void
-        }),
-        requestCode: () => Effect.void,
-        redeemCode: () => Effect.void,
-        signIn: (credentials) =>
-          Effect.suspend(() => {
-            auth.calls.push("SignIn")
-            auth.credentials.push(credentials)
-            return auth.refuseSignIn ? Effect.fail(auth.wrongPassword ? wrongPassword : refused) : Effect.void
-          }),
-        signUp: () => Effect.void,
-        createOrganization: () => Effect.void
-      } satisfies BetterAuthClient
-    })),
-    Effect.runPromise
-  )
-)
+vi.mock("@beep/better-auth/Client", () => ({
+  betterAuthClient: {
+    preload: Effect.void,
+    setActiveOrganization: (id) =>
+      Effect.suspend(() => {
+        auth.switches.push(id)
+        return O.match(A.head(auth.switchGate), { onNone: () => Effect.void, onSome: Deferred.await }).pipe(
+          Effect.andThen(auth.refuseSwitch ? Effect.fail(refused) : Effect.void)
+        )
+      }),
+    signOut: Effect.suspend(() => {
+      auth.calls.push("SignOut")
+      return auth.refuseSignOut ? Effect.fail(refused) : Effect.void
+    }),
+    requestCode: () => Effect.void,
+    redeemCode: () => Effect.void,
+    signIn: (credentials) =>
+      Effect.suspend(() => {
+        auth.calls.push("SignIn")
+        auth.credentials.push(credentials)
+        return auth.refuseSignIn ? Effect.fail(auth.wrongPassword ? wrongPassword : refused) : Effect.void
+      }),
+    signUp: () => Effect.void,
+    createOrganization: () => Effect.void
+  } satisfies BetterAuthClient
+}))
 const route = vi.hoisted(() => ({ to: Array<string>(), exits: Array<string>() }))
 vi.mock("@inventory/ui/Route.browser", () => ({
   leaveApp: (at: string) => route.exits.push(at),

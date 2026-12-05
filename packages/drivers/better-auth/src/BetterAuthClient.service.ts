@@ -10,24 +10,18 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
 import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
-import { BetterAuthClientNotLoaded, BetterAuthRefused, ClientAnswer } from "./BetterAuthClient.schema.ts"
-import { $I } from "./internal/identity.ts"
-
-/**
- * The managed widget response for a single sign-in request.
- *
- * @category services
- */
-export const ChallengeResponse = Context.Reference<O.Option<Redacted.Redacted<string>>>($I.id("ChallengeResponse"), {
-  defaultValue: O.none
-})
+import {
+  BetterAuthClientNotLoaded,
+  BetterAuthRefused,
+  ChallengeResponse,
+  ClientAnswer
+} from "./BetterAuthClient.schema.ts"
 
 /** No answer came, or one that could not be read: nothing to say but that it failed. */
 const unanswered = () => BetterAuthRefused.make({ status: O.none(), sentence: O.none() })
