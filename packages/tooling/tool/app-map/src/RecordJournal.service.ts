@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
@@ -23,6 +24,7 @@ import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { Decision } from "./Guard.rules.ts"
+import { openRequests } from "./RecordList.rules.ts"
 import { RecordList, Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -38,6 +40,19 @@ const confirmedReply = S.NonEmptyArray(
 const removedReply = S.NonEmptyArray(
   S.Struct({ id: receiptId }).pipe(S.annotateKey({ description: "Confirmed removal" }))
 )
+
+const createLookupReply = S.Struct({
+  exhaustive: S.Literal(true).pipe(S.annotateKey({ description: "The guarded lookup covered all matching records" })),
+  matches: S.Array(
+    S.Struct({
+      id: receiptId,
+      name: S.NonEmptyString.pipe(S.annotateKey({ description: "Full stored name returned by the target" })),
+      createdVersion: S.NonEmptyString.pipe(
+        S.annotateKey({ description: "Version attributable to the original create" })
+      )
+    })
+  ).pipe(S.annotateKey({ description: "Records found by exact name in the original record type" }))
+})
 
 /**
  * A journal operation could not be persisted, authorized or confirmed.
@@ -69,6 +84,14 @@ interface JournalWrite<E, R> {
   }
 }
 
+interface CreateLookup<E, R> {
+  readonly requestId: string
+  readonly prepare: (input: { readonly records: RecordList; readonly name: string; readonly operation: string }) => {
+    readonly decision: Decision
+    readonly lookup: Effect.Effect<unknown, E, R>
+  }
+}
+
 /**
  * The record journal for a single exclusive session owner.
  *
@@ -77,6 +100,11 @@ interface JournalWrite<E, R> {
 export interface RecordJournalShape {
   /** Read the current record list, waiting for any write already in progress. */
   readonly read: Effect.Effect<RecordList, RecordJournalError>
+  /**
+   * Recover a lost create from a guarded, exhaustive lookup of its exact name in the original record type.
+   * The adapter must establish the version at creation from the target's evidence and fail if that version is unknown.
+   */
+  readonly reconcileCreate: <E, R>(input: CreateLookup<E, R>) => Effect.Effect<RecordList, RecordJournalError | E, R>
   /**
    * Serialize authorization, the pending entry, the send, and completion.
    *
@@ -237,6 +265,27 @@ const complete = Effect.fn("RecordJournal.complete")(function* (
  * @category services
  */
 export class RecordJournal extends Context.Service<RecordJournal, RecordJournalShape>()($I.id("RecordJournal")) {
+  /** Resolve the owner-only external journal location used for session control. */
+  static readonly location = Effect.fn("RecordJournal.location")(function* (target: Target) {
+    if (target.folders.records === undefined) return yield* failure("No record journal is configured for this target")
+    const storage = { fs: yield* FileSystem.FileSystem, paths: yield* Path.Path }
+    return yield* journalPath(storage, target.folders.records).pipe(
+      Effect.mapError((error) =>
+        error._tag === "RecordJournalError" ? error : failure("Could not check the record journal path")
+      )
+    )
+  })
+
+  /** Read one atomic snapshot of an existing journal without acquiring a session or creating a file. */
+  static readonly inspect = Effect.fn("RecordJournal.inspect")(function* (
+    target: Target
+  ): Effect.fn.Return<RecordList, RecordJournalError, FileSystem.FileSystem | Path.Path> {
+    const path = yield* RecordJournal.location(target)
+    const records = yield* load({ path, target: target.id })
+    if (records === undefined) return yield* failure("The configured record journal does not exist")
+    return records
+  })
+
   /** Open the target's configured journal, creating it only when absent. */
   static readonly layer = (
     target: Target
@@ -248,11 +297,7 @@ export class RecordJournal extends Context.Service<RecordJournal, RecordJournalS
         if (prefix === undefined || target.folders.records === undefined)
           return yield* failure("The target needs a record prefix and journal path")
         const storage = { fs: yield* FileSystem.FileSystem, paths: yield* Path.Path }
-        const path = yield* journalPath(storage, target.folders.records).pipe(
-          Effect.mapError((e) =>
-            e._tag === "RecordJournalError" ? e : failure("Could not check the record journal path")
-          )
-        )
+        const path = yield* RecordJournal.location(target)
         const save = (records: RecordList) =>
           persist(storage, { path, records }).pipe(
             Effect.mapError(() => failure("Could not persist the record journal"))
@@ -311,7 +356,45 @@ export class RecordJournal extends Context.Service<RecordJournal, RecordJournalS
             )
           )
         })
-        return RecordJournal.of({ read, write })
+        const reconcileCreate: RecordJournalShape["reconcileCreate"] = Effect.fn("RecordJournal.reconcileCreate")(
+          function* <E, R>(input: CreateLookup<E, R>): Effect.fn.Return<RecordList, RecordJournalError | E, R> {
+            return yield* gate.withPermit(
+              Effect.gen(function* () {
+                const records = yield* current
+                const request = HashMap.get(openRequests(records), input.requestId)
+                if (O.isNone(request)) return yield* failure("No pending create matches the request ID")
+                const { name, ids, operation } = request.value
+                if (name === undefined || !Str.startsWith(name, prefix) || ids?.length !== 0)
+                  return yield* failure("The pending entry does not identify a named create")
+                const prepared = input.prepare({ records, name, operation })
+                if (!Decision.guards.Pass(prepared.decision))
+                  return yield* new RecordJournalError({
+                    message: "The guard withheld the record lookup",
+                    decision: prepared.decision
+                  })
+                const reply = yield* S.decodeUnknownEffect(createLookupReply)(yield* prepared.lookup).pipe(
+                  Effect.mapError(() => failure("The lookup did not establish a complete result and creation version"))
+                )
+                const [match] = reply.matches
+                if (reply.matches.length !== 1 || match?.name !== name)
+                  return yield* failure("The lookup did not identify exactly one record with the full pending name")
+                if (
+                  A.some(records.entries, (entry) => !RecordList.entry.guards.Pending(entry) && entry.id === match.id)
+                )
+                  return yield* failure("The recovered identifier already appears in the journal")
+                const receipt = RecordList.entry.cases.Confirmed.make({
+                  requestId: input.requestId,
+                  operation,
+                  id: match.id,
+                  version: match.createdVersion
+                })
+                const finished = append({ records, entries: [receipt] })
+                return yield* save(finished).pipe(Effect.as(finished), Effect.uninterruptible)
+              })
+            )
+          }
+        )
+        return RecordJournal.of({ read, write, reconcileCreate })
       }).pipe(Effect.uninterruptible)
     )
 }

@@ -22,7 +22,7 @@ Routine validation runs on hosted CI. The capture and session-lifetime proofs ar
 | 5 | The Chrome lookup moves to a foundation package; playwright-core moves to the root catalog | 1b | the compute limit | done [proof](history/2026-12-05-system-browser.md) |
 | 6 | `map capture`: the guarded browser, its watchdog and lock, refusals, the record list written before and after each write | 1b | 3, 5 | doing [session lifetime](history/2026-12-05-session-lifetime.md) |
 | 7 | The capture itself: HAR and streams, recording only after sign-in | 1b | 6 | doing [HAR proof](history/trial-4-streams.md) |
-| 8 | `map cleanup` | 1b | 6 | todo |
+| 8 | `map cleanup` | 1b | 6 | doing [cleanup CLI and transport trials](history/2026-12-05-cleanup-inspection.md) |
 | 9 | Trial 4: the streaming fixture | 1b | 7 | doing [trial 4](history/trial-4-streams.md) |
 | 10 | Trial 1: the driver | 2 | PR 1b merged | todo |
 | 11 | Trial 2: the MCP servers under bunx | 2 | PR 1b merged | todo |
