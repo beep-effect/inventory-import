@@ -109,6 +109,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `doc-annotation-leads` | Each annotated schema or block leads with its description | offered to beep-effect |
 | `doc-blocks` | Every export record has a doc block with a lead | offered to beep-effect |
 | `doc-categories` | Each export has one category and agrees with its generated role | offered to beep-effect |
+| `doc-findings` | Extracts every documentation law's findings of the package it runs in, in one start | offered to beep-effect |
 | `doc-layout` | Each doc block orders its sections and gives each example one titled TypeScript fence | offered to beep-effect |
 | `doc-ledgers` | Checks the workspace documentation ledgers from cached package findings | offered to beep-effect |
 | `doc-links` | Every documentation link resolves and each see tag says why to follow it | offered to beep-effect |

@@ -9,18 +9,14 @@ import { scim } from "@better-auth/scim"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 
 /** The site's existing session, cookie and organization configuration, with a directory on the trial database. */
-export const trialOptions = ({
-  database,
-  secret,
-  baseURL,
-  directory
-}: {
+type TrialAuth = {
   readonly database: Parameters<typeof authOptions>[0]["database"]
   readonly secret: Redacted.Redacted<string>
   readonly baseURL: O.Option<string>
-  readonly directory: Pick<SCIMOptions, "connections" | "projection">
-}) => {
-  const site = authOptions({
+}
+
+export const trialSite = ({ database, secret, baseURL }: TrialAuth) =>
+  authOptions({
     database,
     secret,
     baseURL,
@@ -34,7 +30,14 @@ export const trialOptions = ({
     backgroundTasks: O.none(),
     logContext: Context.empty()
   })
-  const plugin = scim(directory)
+
+export const trialOptions = (
+  options: TrialAuth & {
+    readonly directory: Pick<SCIMOptions, "connections" | "projection" | "identity">
+  }
+) => {
+  const site = trialSite(options)
+  const plugin = scim(options.directory)
   // The pin types the three optional managed-connection tables as possibly undefined.
   const schema = Struct.omit(plugin.schema, [
     "scimManagedConnection",

@@ -11,6 +11,7 @@
 
 import { afterEach, beforeEach, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
@@ -30,7 +31,7 @@ import { D1 } from "@beep/d1/D1"
 import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
@@ -55,7 +56,9 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import * as Members from "./support/members.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { savedBy } from "./support/saved.ts"
 import { upload } from "./support/upload.ts"
 
 /** The defect a lost answer is, here: the batch landed, and what it answered never came back. */
@@ -421,9 +424,10 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | Cause.NoSuchElementError,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports">
+      ImportStore | TestApiNeeds<"activity" | "imports">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
@@ -431,12 +435,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const params = { id: staged.id }
       // Dana decides a row Marcus's screen has not shown: the draft moves on by one.
       const set = { "row-2": decisionFromFlags({ out: true }) }
-      yield* client.imports
-        .decide({
-          params,
-          payload: SaveRequest.make({ over: {}, madeOn: { "row-2": staged.revision }, set, clear: [] })
-        })
-        .pipe(as("mem_dana"))
+      yield* savedBy({ who: Members.dana, id: staged.id, set, clear: [] })
       const before = yield* client.activity.recent().pipe(marcus)
       const moved = yield* Effect.flip(
         client.imports.commit({ params, payload: confirmOf(staged, staged.revision) }).pipe(marcus)

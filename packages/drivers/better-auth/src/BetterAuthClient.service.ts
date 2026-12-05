@@ -38,7 +38,11 @@ type ClientReply = ReturnType<ClientCall>
  * @category models
  */
 export interface BrowserClient {
+  readonly emailOtp: {
+    readonly sendVerificationOtp: (body: { readonly email: string; readonly type: "sign-in" }) => ClientReply
+  }
   readonly signIn: {
+    readonly emailOtp: (body: { readonly email: string; readonly otp: string }) => ClientReply
     readonly email: (body: { readonly email: string; readonly password: string }) => ClientReply
   }
   readonly signUp: {
@@ -76,6 +80,13 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
   readonly preload: Effect.Effect<void>
   /** Signs in with an email and a password: Better Auth sets the session cookie. */
   readonly signIn: (credentials: Credentials) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Asks for a sign-in code at the verified address. */
+  readonly requestCode: (email: Redacted.Redacted<string>) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Exchanges the code for a browser session. */
+  readonly redeemCode: (input: {
+    readonly email: Redacted.Redacted<string>
+    readonly code: Redacted.Redacted<string>
+  }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Makes an account and signs it in. */
   readonly signUp: (account: NewAccount) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Ends the session of this browser. */
@@ -91,7 +102,7 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
 }
 
 /**
- * The client's five calls as Effects, on a Better Auth client that `load` fetches when first needed.
+ * The client's calls as Effects, on a Better Auth client that `load` fetches when first needed.
  *
  * **Example** (Returning a client-load refusal to the caller)
  *
@@ -120,6 +131,17 @@ export const makeBetterAuthClient = <NotLoaded>(
     const client = yield* load
     return yield* asked(() => client.signIn.email({ email: Redacted.value(email), password: Redacted.value(password) }))
   }),
+  requestCode: Effect.fn("BetterAuthClient.requestCode")((email: Redacted.Redacted<string>) =>
+    Effect.flatMap(load, (client) =>
+      asked(() => client.emailOtp.sendVerificationOtp({ email: Redacted.value(email), type: "sign-in" }))
+    )
+  ),
+  redeemCode: Effect.fn("BetterAuthClient.redeemCode")(
+    ({ email, code }: { readonly email: Redacted.Redacted<string>; readonly code: Redacted.Redacted<string> }) =>
+      Effect.flatMap(load, (client) =>
+        asked(() => client.signIn.emailOtp({ email: Redacted.value(email), otp: Redacted.value(code) }))
+      )
+  ),
   signUp: Effect.fn("BetterAuthClient.signUp")(function* ({
     name,
     email,

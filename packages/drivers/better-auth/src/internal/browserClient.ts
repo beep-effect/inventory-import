@@ -8,7 +8,7 @@
 import * as R from "effect/Record"
 
 import { createAuthClient } from "better-auth/client"
-import { organizationClient } from "better-auth/client/plugins"
+import { emailOTPClient, organizationClient } from "better-auth/client/plugins"
 
 import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
@@ -22,7 +22,7 @@ type ClientOptions = Pick<NonNullable<Parameters<typeof createAuthClient>[0]>, "
  * @category constructors
  */
 export const makeBrowserClient = (options: ClientOptions) =>
-  createAuthClient({ ...options, plugins: [organizationClient()] })
+  createAuthClient({ ...options, plugins: [organizationClient(), emailOTPClient()] })
 
 /**
  * The one client of a page. The session is an HttpOnly cookie the browser sends, so it holds no secret.

@@ -6,4 +6,6 @@
 
 import { defineConfig } from "vitest/config"
 
-export default defineConfig({ test: { include: ["test/Reference.test.ts"] } })
+import { limits } from "../../vitest.shared.ts"
+
+export default defineConfig({ test: { ...limits, include: ["test/Reference.test.ts"] } })

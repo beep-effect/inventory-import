@@ -21,7 +21,15 @@ import {
   itemsRangeFilters,
   itemsTable
 } from "./DataTable.data.tsx"
-import { everyTypeSummary, everyTypeView, tableSummary, tableView, tableViewRefused } from "./DataTableView.atoms.ts"
+import {
+  everyTypeOpenedView,
+  everyTypeSummary,
+  everyTypeView,
+  tableOpened,
+  tableSummary,
+  tableView,
+  tableViewRefused
+} from "./DataTableView.atoms.ts"
 import type { DisplayColumn, HeadingMode, TableBinding } from "./DerivedTable.binding.ts"
 import {
   everyTypeAll,
@@ -56,6 +64,7 @@ export const itemsBinding = Result.map(
     columns: table.columns,
     query: tableQuery,
     view: tableView,
+    opened: tableOpened,
     refused: itemsRefused,
     shown: shownRows,
     all: itemRows,
@@ -127,6 +136,7 @@ export const everyTypeBinding = Result.map(
     columns: table.columns,
     query: everyTypeQuery,
     view: everyTypeView,
+    opened: everyTypeOpenedView,
     refused: everyTypeRefused,
     shown: everyTypeShown,
     all: everyTypeAll,

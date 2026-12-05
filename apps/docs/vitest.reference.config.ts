@@ -6,4 +6,6 @@
 
 import { defineConfig } from "vitest/config"
 
-export default defineConfig({ test: { include: ["test/Reference.hosted.test.ts"], testTimeout: 120_000 } })
+import { slowLimits } from "../../vitest.shared.ts"
+
+export default defineConfig({ test: { ...slowLimits, include: ["test/Reference.hosted.test.ts"] } })
