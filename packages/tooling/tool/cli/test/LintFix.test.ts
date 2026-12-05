@@ -22,6 +22,7 @@ import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import { hazardsSpec } from "../src/commands/Laws/Comments.check.ts"
 import { testAssertsSpec } from "../src/commands/Laws/LoopLaws.check.ts"
 import { Unread } from "../src/commands/Laws/internal/budget.ts"
+import type { Ledger } from "../src/commands/Laws/internal/ledger.ts"
 import type { ListedSource, ListedSpec } from "../src/commands/Laws/internal/listed.ts"
 import type { Node } from "../src/commands/Laws/internal/tryCode.ts"
 import {
@@ -31,7 +32,7 @@ import {
   safeFixesRun
 } from "../src/commands/Lint/LintFix.rules.ts"
 import { LintFixInput, SafeFixFile, lintFixPlan } from "../src/commands/Lint/LintFix.schema.ts"
-import { ledgerHolds, lintFix, lintFixStaged } from "../src/commands/Lint/LintFix.task.ts"
+import { ledgerHolds, ledgerNames, lintFix, lintFixStaged } from "../src/commands/Lint/LintFix.task.ts"
 import { fixedFile, fixedTestFile } from "./support/fixes.ts"
 import { inTree, json, ledgerOf, onMain } from "./support/tree.ts"
 
@@ -425,5 +426,15 @@ describe("lint:fix's safe fixes", () => {
     expect(held(fixedFile)).toBe(false)
     expect(ledgerHolds([Result.fail("not JSON")])(fixedFile)).toBe(true)
     expect(ledgerHolds([])(fixedFile)).toBe(false)
+  })
+
+  it("names only the files a ledger that could be read names, none from one that could not", () => {
+    const ledgers: ReadonlyArray<Result.Result<Ledger, string>> = [
+      Result.succeed({ [fixedTestFile]: 2 }),
+      Result.fail("not JSON")
+    ]
+    expect(ledgerNames(ledgers)(fixedTestFile)).toBe(true)
+    expect(ledgerNames(ledgers)(fixedFile)).toBe(false)
+    expect(ledgerHolds(ledgers)(fixedFile)).toBe(true)
   })
 })

@@ -170,6 +170,31 @@ const registeredLedgers = Effect.fn("LintFix.registeredLedgers")(function* (
 })
 
 /**
+ * Whether one of the ledgers that could be read names a file; a ledger that could not be read names none.
+ *
+ * **When to use**
+ *
+ * For the files `lint:fix` prints as named by a ledger: an unreadable ledger holds every file (`ledgerHolds`) without
+ * naming any.
+ *
+ * **Example** (Naming no file from an unreadable ledger)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { ledgerNames } from "./LintFix.task.ts"
+ *
+ * ledgerNames([Result.succeed({ "packages/x/test/a.test.ts": 2 })])("packages/x/test/a.test.ts") // => true
+ * ledgerNames([Result.fail("not JSON")])("packages/x/test/a.test.ts") // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const ledgerNames =
+  (ledgers: ReadonlyArray<Result.Result<Ledger, string>>) =>
+  (file: string): boolean =>
+    A.some(A.getSuccesses(ledgers), (ledger) => R.has(ledger, file))
+
+/**
  * Whether `lint:fix` leaves a file's safe fixes to its laws' ledgers: one of the ledgers read names it, or one could not
  * be read, so which files it names is not known.
  *
@@ -196,7 +221,7 @@ const registeredLedgers = Effect.fn("LintFix.registeredLedgers")(function* (
 export const ledgerHolds =
   (ledgers: ReadonlyArray<Result.Result<Ledger, string>>) =>
   (file: string): boolean =>
-    A.some(ledgers, Result.match({ onFailure: () => true, onSuccess: (ledger: Ledger) => R.has(ledger, file) }))
+    A.some(ledgers, Result.isFailure) || ledgerNames(ledgers)(file)
 
 /**
  * One file's safe fixes: its text read, fixed to its fixed point, and written back once, only when they settled,
@@ -248,7 +273,7 @@ const runSafeFixes = Effect.fn("LintFix.safeFixes")(
     )
     const run = safeFixesRun({
       files,
-      ledgered: A.filter(code, held),
+      ledgered: A.filter(code, ledgerNames(ledgers)),
       unreadLedgers: A.flatMap(ledgers, (ledger) => O.toArray(Result.getFailure(ledger)))
     })
     yield* printLines(safeFixesLines(run))
