@@ -44,6 +44,9 @@ import { suggestionRows } from "../src/internal/storedSuggestion.ts"
 import { catalogFixtures as rows, catalogTables as tables } from "./support/catalogTables.ts"
 import { databaseServices } from "./support/database.ts"
 
+/** The tables whose checks a family rebuild has stored under their names. */
+const namedFamilies = ["item", "itemRow", "itemRowCopy"]
+
 const roundTripWith = (project: (row: Record<string, unknown>) => unknown) =>
   Effect.fnUntraced(function* <Row extends S.Top>(trip: {
     readonly table: SQLiteTable
@@ -129,10 +132,21 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
           ...stored,
           checks: A.map(stored.checks, (c) => c.sql)
         })
-        expect(
-          A.filter(stored.checks, (c) => O.isSome(c.name)),
-          declared.table
-        ).toEqual([])
+        // A family of tables whose rebuild has shipped stores each check under its declared name; the rest are
+        // stored unnamed until their family's rebuild.
+        if (A.contains(namedFamilies, declared.table)) {
+          expect(A.sort(A.getSomes(A.map(stored.checks, (c) => c.name)), Str.Order), declared.table).toEqual(
+            A.sort(
+              A.map(declared.checks, (c) => c.name),
+              Str.Order
+            )
+          )
+        } else {
+          expect(
+            A.filter(stored.checks, (c) => O.isSome(c.name)),
+            declared.table
+          ).toEqual([])
+        }
       }
     })
   )
