@@ -3,40 +3,56 @@ type: Exploration
 title: Codemods and deterministic fixes
 description: Which codemods and deterministic lint fixes to write so a refused change is repaired by a command, the ledgers empty by sweep, and the checks cost less to run.
 status: active
-stage: capture
-next: Benjamin's first round of answers (aim, what a safe fix is, where fixes run, upgrade codemods), then the census of the laws by how each can be repaired.
+stage: shape
+next: Benjamin sets the appetite and says whether the brief matches; then the goal safe-fixes is seeded.
 ---
 
 # Codemods and deterministic fixes
 
 Benjamin asked which codemods and deterministic lint fixes would raise the rate of development, speed up CI and
-make the quality checks cheaper ([capture](CAPTURE.md)).
+make the quality checks cheaper ([capture](CAPTURE.md)). The [brief](BRIEF.md) is drafted and not signed.
 
-## Where the repository stands
+| Report | Headline |
+| --- | --- |
+| [01 The laws by how each can be repaired](research/01-law-census.md) | 89 laws classed: 15 have a safe repair from syntax, 9 need types, 36 a reviewed rewrite, 18 none, 11 are not about code; 8 of the 24 safe ones are built. How often a law refuses is not recorded anywhere. |
+| [02 Engines for fixes and what the checks cost](research/02-engines-and-costs.md) | Every repair that exists is an `oxc-parser` walk and a splice by span; oxlint's plugins fix but see no types and hold no ledger; one edit starts five hook processes; the root laws' job has a median of 7 min 42 s. |
 
-A first look on 2026-12-05, counted from `docs/commands.md` and the tooling CLI. It is a count of files and command
-descriptions; no law's check was read end to end yet.
+## Decisions
 
-- `bun run beep laws` has 98 commands. Three describe a repair of code (`sort-imports --fix`, `type-imports --fix`,
-  `encoded --write`). `imports`, `identity` and `docs fix` (categories, leads, tags) repair too. The rest refuse and
-  leave the repair to whoever wrote the code.
-- `bun run lint:fix` chains oxlint `--fix`, the two import configs and oxfmt over the changed files. The edit hook
-  (`laws format-hook`) formats the edited file and repairs nothing else.
-- The laws are written three ways: ten oxlint configurations, about 26 files that parse with `oxc-parser`, and about
-  15 that use `ts-morph`. Each law that parses does so in its own pass.
-- 87 ledger files (the `docs-*` ones aside) hold places that still break a law. Each is a candidate for a sweep under
-  [one sweep at a time](../../docs/standards/sweeps.md), which already says a codemod lands as a command first and
-  the sweep is its output alone.
+Twelve, answered by Benjamin on 2026-12-05 in three rounds, each as recommended.
+`bun run beep decisions list explorations/codemods` prints them.
+
+- [Repairs first, sweeps second, one engine later](decisions/2026-12-05-repairs-first-sweeps-second.md)
+- [A fix is safe, or a reviewed codemod](decisions/2026-12-05-a-fix-is-safe-or-reviewed.md)
+- [Safe fixes run in the edit hook and in lint:fix](decisions/2026-12-05-safe-fixes-run-in-the-edit-hook-and-lint-fix.md)
+- [Upgrade codemods are a later slice](decisions/2026-12-05-upgrade-codemods-are-a-later-slice.md)
+- [A fix is written on the laws' own harness](decisions/2026-12-05-a-fix-is-written-on-the-laws-own-harness.md)
+- [One edit hook parses once](decisions/2026-12-05-one-edit-hook-parses-once.md)
+- [Type-dependent fixes stay out of the hook](decisions/2026-12-05-type-dependent-fixes-stay-out-of-the-hook.md)
+- [One parse for every law is its own later goal](decisions/2026-12-05-one-parse-for-every-law-is-its-own-later-goal.md)
+- [The first goal is one hook and the syntax fixes](decisions/2026-12-05-the-first-goal-is-one-hook-and-the-syntax-fixes.md)
+- [A rewrite that changes behaviour is reviewed](decisions/2026-12-05-a-rewrite-that-changes-behaviour-is-reviewed.md)
+- [The readonly law leaves the vendored components](decisions/2026-12-05-readonly-leaves-the-vendored-components.md)
+- [The test-asserts sweep yields the value](decisions/2026-12-05-the-test-asserts-sweep-yields-the-value.md)
 
 ## Questions not yet run
 
-- **The engine.** Whether fixes are added to each law where it is written, or laws move to one engine with fixers
-  (oxlint's plugin rules, one parse for all). It waits on research: what the pinned oxlint's plugins can fix, and
-  what one pass costs against 98.
-- **The ranking.** Which laws to give a repair first, from a census: how often each refused in CI and in agent
-  sessions, what its ledger holds, and whether its repair can be decided from syntax, from types, or only by a
-  reader.
+- **The appetite** of the first goal.
+- **Whether the hook records what it fixed and refused**, a count for each law, so the next ranking rests on
+  refusals met and not on ledger sizes.
+- **Deferred to the second goal:** which reader of types a type-dependent fix uses, since ts-morph's TypeScript 6.0
+  is not the compiler CI judges with.
+- **Deferred to the first goal's own measurement:** the hook's time budget. Nothing may be measured on the
+  workstation while its compute limit holds.
+
+## Goals
+
+None yet. `bun run beep docs links explorations/codemods` lists them once seeded;
+`rg -l '^from: explorations/codemods' goals/*/SPEC.md` finds their specifications.
 
 ## Trail
 
-- 2026-12-05: opened from Benjamin's request; first round of questions put to him.
+- 2026-12-05: opened from Benjamin's request; four decisions on the aim, the two tiers, where fixes run and upgrades.
+- 2026-12-05: research 02 (engines and costs); four decisions on the engine, the one hook, type fixes and one parse.
+- 2026-12-05: research 01 (the census); four decisions on the first slice, what counts as safe, the vendored
+  components and the test-asserts form. Brief drafted.
