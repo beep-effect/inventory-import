@@ -827,7 +827,8 @@ const namedBefore = (parts: ReadonlyArray<string>, index: number, name: string):
  * still opens when the table gains a column), `width` each column's width. A name the table does not have, a format or
  * a calculation its column does not offer, another `coverage`, a column that may not be grouped (a list, a group of
  * fields) or one grouped twice, a column ordered twice, a width that is not a whole number from 48 to 800, a second
- * width of a column or a key said twice (its first is read), is refused with why; the rest still apply. A closed path that names no group is kept harmlessly.
+ * width of a column, a pin to the end (a link pins to the start only; a column the definition holds at the end stays
+ * there) or a key said twice (its first is read), is refused with why; the rest still apply. A closed path that names no group is kept harmlessly.
  * The columns come out grouped by where they are held.
  *
  * @category rules
@@ -847,13 +848,19 @@ export const readView: {
   const hidden = O.orElse(O.map(at("hide"), namesOf), () =>
     O.map(shown, (names) => A.filter(hiddenOf(options.base), (name) => !A.contains(names, name)))
   )
+  // A link pins a column to the start only: `<column>.end` is refused, unless the table's own definition holds that
+  // column at the end, which the address then only repeats.
+  const heldAtEnd = (name: string) =>
+    A.some(options.base.columns, (column) => column.property === name && ColumnPin.is.End(column.pin))
   const pins = O.map(at("pin"), (text) =>
     A.map(namesOf(text), (part): Result.Result<readonly [string, ColumnPin], string> => {
       const dot = O.getOrElse(Str.lastIndexOf(".")(part), () => -1)
       const side = Str.slice(dot + 1)(part)
       const name = Str.slice(0, Num.max(dot, 0))(part)
       return dot > 0 && (side === "start" || side === "end") && known(name)
-        ? Result.succeed([name, side === "start" ? "Start" : "End"] as const)
+        ? side === "end" && !heldAtEnd(name)
+          ? Result.fail(`pin: "${part}" pins to the end, which a link cannot`)
+          : Result.succeed([name, side === "start" ? "Start" : "End"] as const)
         : Result.fail(`pin: "${part}"`)
     })
   )
@@ -998,10 +1005,11 @@ export const readView: {
         ColumnView.make({
           ...column,
           hidden: O.match(hidden, { onNone: () => column.hidden, onSome: (names) => A.contains(names, column.property) }),
+          // A column the definition holds at the end stays there, whatever the `pin` key names.
           pin: O.match(pinned, {
             onNone: () => column.pin,
             onSome: (found) =>
-              O.getOrElse(
+              ColumnPin.is.End(column.pin) ? column.pin : O.getOrElse(
                 O.map(
                   A.findFirst(found, ([name]) => name === column.property),
                   ([, pin]) => pin

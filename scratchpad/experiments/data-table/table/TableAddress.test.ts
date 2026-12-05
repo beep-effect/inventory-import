@@ -345,7 +345,7 @@ describe("a table's view in the address", () => {
     Effect.fnUntraced(function* () {
       const at = S.Int.check(S.isBetween({ minimum: 0, maximum: base.columns.length - 1 }))
       const changes = Arbitrary.schema(
-        S.Tuple([at, S.Literals(["Hidden", "Shown", "Start", "End", "None", "Format0", "Format1", "Format5", "Default"])]).pipe(
+        S.Tuple([at, S.Literals(["Hidden", "Shown", "Start", "None", "Format0", "Format1", "Format5", "Default"])]).pipe(
           S.Array
         )
       )
@@ -365,7 +365,8 @@ describe("a table's view in the address", () => {
                 ColumnView.make({
                   ...now,
                   hidden: change === "Hidden" ? true : change === "Shown" ? false : now.hidden,
-                  pin: change === "Start" || change === "End" || change === "None" ? change : now.pin,
+                  // A person pins to the start only; a link's pin to the end is refused (its own test).
+                  pin: change === "Start" || change === "None" ? change : now.pin,
                   format:
                     change === "Default"
                       ? O.none()

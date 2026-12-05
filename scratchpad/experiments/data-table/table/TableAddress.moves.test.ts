@@ -16,7 +16,7 @@ import {
   resizeColumn,
   unpinColumn
 } from "./TableView.rules.ts"
-import type { TableView } from "./TableView.ts"
+import { ColumnView, TableView } from "./TableView.ts"
 
 const name = PropertyApiName.make
 const base = initialView(itemsLayout, 1440 - 255, 74)
@@ -153,6 +153,47 @@ describe("moving, pinning and sizing in the address", () => {
     })
     expect(query.refused).toEqual(['sort: "sku.asc" is a second sort key'])
     expect(A.map(query.value.orderBy, (key) => key.property)).toEqual(["name"])
+  })
+
+  // decisions/2026-12-04-a-link-cannot-pin-a-column-to-the-end.md
+  it("refuses a pin to the end with a note naming it, and still reads the address's other keys", () => {
+    const read = readView(
+      [["pin", "sku.end,unitCost.start"], ["width", "name.300"], ["hide", "category"], ["order", "uom,name"]],
+      options
+    )
+    expect(read.refused).toEqual(['pin: "sku.end" pins to the end, which a link cannot'])
+    const columnOf = (property: string) => A.findFirst(read.value.columns, (column) => column.property === property)
+    expect(O.map(columnOf("sku"), (column) => column.pin)).toEqual(O.some("None"))
+    expect(O.map(columnOf("unitCost"), (column) => column.pin)).toEqual(O.some("Start"))
+    expect(O.flatMap(columnOf("name"), (column) => column.width)).toEqual(O.some(300))
+    expect(O.map(columnOf("category"), (column) => column.hidden)).toEqual(O.some(true))
+    expect(A.take(order(read.value), 3)).toEqual(["unitCost", "uom", "name"])
+    // An end pin alone leaves the view as it opened, but for the note.
+    const alone = readView([["pin", "vendors.end"]], options)
+    expect([alone.value, alone.refused]).toEqual([base, ['pin: "vendors.end" pins to the end, which a link cannot']])
+  })
+
+  it("leaves a column the table's definition holds at the end where it is, named by the pin key or not", () => {
+    const held = TableView.make({
+      ...base,
+      columns: A.map(base.columns, (column) =>
+        column.property === "createdAt" ? ColumnView.make({ ...column, pin: "End" }) : column
+      )
+    })
+    const heldOptions = { prefix: "", base: held }
+    const pinOf = (view: TableView, property: string) =>
+      O.map(A.findFirst(view.columns, (column) => column.property === property), (column) => column.pin)
+    const repeated = readView([["pin", "unitCost.start,createdAt.end"]], heldOptions)
+    expect([repeated.refused, pinOf(repeated.value, "createdAt"), pinOf(repeated.value, "unitCost")]).toEqual([
+      [],
+      O.some("End"),
+      O.some("Start")
+    ])
+    const left = readView([["pin", "unitCost.start"]], heldOptions)
+    expect([left.refused, pinOf(left.value, "createdAt")]).toEqual([[], O.some("End")])
+    // A person's pin beside the definition's reads back as it was written.
+    const pinned = sure(pinColumn(held, held, name("unitCost"), room))
+    expect(readView(writeView(pinned, heldOptions), heldOptions)).toEqual({ value: pinned, refused: [] })
   })
 
   it("names no column after a key of the view or the query, on either table", () => {
