@@ -5,6 +5,5 @@
   "packages/catalog/host/src/ItemRowStore.adapter.ts": 2,
   "packages/catalog/host/src/internal/ownValue.ts": 1,
   "packages/catalog/host/src/internal/storage.ts": 1,
-  "packages/catalog/host/src/internal/suggestionRows.ts": 1,
   "packages/catalog/host/test/WriteCodecs.property.test.ts": 1
 }
