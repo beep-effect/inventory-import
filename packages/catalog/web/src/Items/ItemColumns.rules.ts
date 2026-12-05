@@ -27,6 +27,7 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import {
   ItemCellActive,
   ItemCellAdded,
+  ItemCellAisleLabel,
   ItemCellCategory,
   ItemCellDimensions,
   ItemCellDiscontinued,
@@ -147,6 +148,12 @@ export const itemsCatalog = (facets: O.Option<ItemFacets>): ColumnCatalog => [
     filterable: true,
     values: []
   }),
+  catalogColumn("aisleLabel", "Aisle label", "Text", {
+    sortable: false,
+    hideable: true,
+    filterable: false,
+    values: []
+  }),
   catalogColumn("reorderPoint", "Reorder point", "Text", {
     sortable: true,
     hideable: true,
@@ -245,6 +252,13 @@ export const buildColumns = (canImport: boolean) => {
       cell: ItemCellQuantity,
       meta: { label: labels.quantityOnHand },
       size: widths.quantityOnHand[0]
+    }),
+    col.accessor((item) => O.match(item.aisleLabel, { onNone: () => "", onSome: identity }), {
+      id: "aisleLabel",
+      header: labels.aisleLabel,
+      cell: ItemCellAisleLabel,
+      meta: { label: labels.aisleLabel },
+      size: widths.aisleLabel[0]
     }),
     col.accessor("reorderPoint", {
       id: "reorderPoint",

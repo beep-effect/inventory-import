@@ -109,6 +109,7 @@ erDiagram
     TEXT discontinuedOn
     TEXT dimensions "JSON text"
     TEXT vendors "JSON text"
+    TEXT aisleLabel "set by an edit only, null for none"
     TEXT importId FK
     TEXT batchId FK
     INTEGER sourceRow

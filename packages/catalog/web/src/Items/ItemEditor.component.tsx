@@ -110,7 +110,14 @@ function ItemEditorDialog({ base, initial, problems, notice }: ItemEditorState.S
               </Alert>
             )
           })}
-          <form.AppField name="name">{(field) => <field.TextField label="Name" />}</form.AppField>
+          <div className="grid grid-cols-3 gap-4">
+            <div className="col-span-2">
+              <form.AppField name="name">{(field) => <field.TextField label="Name" />}</form.AppField>
+            </div>
+            <form.AppField name="aisleLabel">
+              {(field) => <field.TextField label="Aisle label" placeholder="Not set" />}
+            </form.AppField>
+          </div>
           <div className="grid grid-cols-2 gap-4">
             <form.AppField name="category">
               {(field) => (

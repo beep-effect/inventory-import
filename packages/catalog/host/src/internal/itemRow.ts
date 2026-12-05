@@ -132,6 +132,7 @@ export const itemSelection = {
   discontinuedOn: item.discontinuedOn,
   dimensions: item.dimensions,
   vendors: item.vendors,
+  aisleLabel: item.aisleLabel,
   createdAt: item.createdAt,
   createdBy: item.createdBy,
   revision: item.revision

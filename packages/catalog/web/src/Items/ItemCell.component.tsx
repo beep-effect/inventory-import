@@ -69,6 +69,16 @@ export const ItemCellQuantity = ({ row }: ItemCellQuantityProps) => (
     {wholeNumber.format(row.original.quantityOnHand)} {row.original.uom}
   </div>
 )
+export type ItemCellAisleLabelProps = ItemCellRow
+export const ItemCellAisleLabel = ({ row }: ItemCellAisleLabelProps) =>
+  O.match(row.original.aisleLabel, {
+    onNone: () => <NotSet />,
+    onSome: (label) => (
+      <span className="block truncate" title={label}>
+        {label}
+      </span>
+    )
+  })
 export type ItemCellReorderPointProps = ItemCellRow
 export const ItemCellReorderPoint = ({ row }: ItemCellReorderPointProps) => (
   <div className="text-end tabular-nums">
