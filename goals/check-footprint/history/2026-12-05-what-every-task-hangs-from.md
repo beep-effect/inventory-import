@@ -1,7 +1,7 @@
 ---
 type: History
 title: "Step 6: what every task hangs from"
-description: Which upstream each of a week of main's merges moved and how many task hashes changed between merges, the one narrowing made (a package's check no longer hashes the CLI's source), its hash experiments both ways, the acceptance pair, and the larger move left for Benjamin.
+description: Which upstream each of a week of main's merges moved and how many task hashes changed between merges, the two narrowings made (a package's check no longer hashes the CLI's source; patches:installed moved to the patches folder), their hash experiments both ways, and the acceptance pair.
 date: 2026-12-05
 ---
 
@@ -163,41 +163,51 @@ main one with one edit in a package, push B is main two. Cacheable tasks (all bu
 The same pair over a merge that touched the CLI's `package.json` and `turbo.json` (#1093) shares **0 of 302** before
 and after, and over #1085 (a file the writers read) 116 before and after.
 
-So the line holds today for a merge that touched only the CLI's source, in this graph, and this step adds 25 to 33
-tasks to it. For a merge that touches the CLI's `turbo.json` or `package.json` (a new law does both), it does not
-hold, before or after: that needs the move below. The "none today" of the line is the hook's whole graph, laws and
-document chain included, which this lane did not dry-run.
+With the check narrowing alone, the line held for a merge that touched only the CLI's source, and not for one that
+touched the CLI's `turbo.json` or `package.json` (a new law does both). The move below mends that. On the branch as
+pushed, push A is the branch with one edit in a package and push B the branch with an edit to the CLI's `turbo.json`,
+its `package.json` and a law's source, standing for a main one law-adding merge later:
 
-## The larger move, not made: `patches:installed` out of the CLI
+| Push A's edit | Today (#1093's pair) | This branch |
+| --- | ---: | ---: |
+| `packages/kernel/src/AccessError.errors.ts` | 0 of 302 | **239** of 302 |
+| `packages/foundation/modeling/csv/src/Csv.ts` | 0 of 302 | **265** of 302 |
 
-Every task waits for `@beep/repo-cli#patches:installed`, so its hash, and with it the CLI's `package.json`,
-`turbo.json` and installed dependencies, is in every task's hash. What a waiting task needs from it is the patch
+The "none today" of the line is the hook's whole graph, laws and document chain included, which this lane did not
+dry-run.
+
+## The move: `patches:installed` out of the CLI
+
+Every task waited for `@beep/repo-cli#patches:installed`, so its hash, and with it the CLI's `package.json`,
+`turbo.json` and installed dependencies, was in every task's hash. What a waiting task needs from it is the patch
 files and the root `package.json`, which names the file bun applies to each package.
 
-**Measured** as a probe, then reverted: the task moved to `@inventory/patches` (the folder that holds the patches),
-with the script `beep-cli patches installed`, `inputs` `["*.patch", "$TURBO_ROOT$/package.json"]`, and every
-`dependsOn` renamed.
+First measured as a probe and reverted, then asked: Benjamin chose by dialog on 2026-12-05 to move it
+([the decision](../../../explorations/ideal-architecture/decisions/2026-12-05-patches-installed-moves-to-the-patches-package.md)).
+It is now `@inventory/patches#patches:installed`, run by `beep-cli patches installed` from the patches folder, with
+`inputs` `["*.patch", "$TURBO_ROOT$/package.json"]`. Every `dependsOn` in the eleven `turbo.json` files names it, and
+so do the patches law (`installedTask` in `PatchesCheck.check.ts`), config sync's ledger entry, the new-package
+template, their tests and `docs/patches.md`. `docs/commands.md` was written again by `bun run beep docs commands
+--write`. A new case in `TurboCache.test.ts` holds that only the patches folder's `turbo.json` declares it, that it is
+never cached, that its inputs are those two, and that no `turbo.json` waits for it under the CLI's name.
 
-| Probe, with the task moved | Same of 303 |
-| --- | ---: |
-| the CLI's `turbo.json` | **294** (0 today) |
-| the CLI's `package.json` | **294** (0 today) |
-| a patch | 0, as it must |
-| the root `package.json` | 0, as it must |
+**The hash experiment, both ways**, on the commit, each probe appended and taken back:
 
-`@inventory/patches#patches:installed` kept `129c291f…` across both CLI probes.
+| Probe | Must | Same of 303 | `patches:installed` |
+| --- | --- | ---: | --- |
+| the CLI's `turbo.json` | leave all but the CLI's own | **294** (0 before) | stays `002b462d…` |
+| the CLI's `package.json` | leave all but the CLI's own | **294** (0 before) | stays `002b462d…` |
+| a law's source | leave all but the CLI's, app's and UI's | 294 | stays `002b462d…` |
+| a patch (`cloudflare.patch`) | change every task | 0 | `a9b2b706…` |
+| the root `package.json` | change every task | 0 | `00939c8e…` |
+| the kernel's source | change the kernel and its importers | 248 | stays `002b462d…` |
 
-Over the week, the move would stop 33 merges from giving every task a new hash (those that touched the CLI's
-`package.json` or `turbo.json` and none of the root `package.json`, a patch or a pin), and would start 5 doing so
-(those that touched the patches folder's own `package.json` or `turbo.json` alone). Its dependencies (Alchemy, the
-domain library, Vitest) take the place of the CLI's in every hash: over the 41 sampled merges each package's
-installed dependencies changed once (the CLI's, the patches folder's and the app's each once; whether at the same merge was not read).
-
-It is not made here. The answered decision
-[the laws' turbo tasks move to the tooling package](../../../explorations/ideal-architecture/decisions/2026-12-03-the-laws-turbo-tasks-move-to-the-tooling-package.md)
-placed the laws, this task among them, in the CLI's package, and `PatchesCheck.check.ts` names
-`${lawPackage}#patches:installed` as the task every run waits for. Moving it touches that law and its tests, config
-sync's ledger entry, the new-package template, eleven `turbo.json` files and `docs/patches.md`. It is Benjamin's.
+Over the week, the move stops 33 merges from giving every task a new hash (those that touched the CLI's
+`package.json` or `turbo.json` and none of the root `package.json`, a patch or a pin), and starts 5 doing so (those
+that touched the patches folder's own `package.json` or `turbo.json` alone). The patches folder's installed
+dependencies (Alchemy, the domain library, Vitest) take the place of the CLI's in every hash: over the 41 sampled
+merges each package's installed dependencies changed once (the CLI's, the patches folder's and the app's each once;
+whether at the same merge was not read).
 
 ## Left as it is, and why
 
@@ -220,3 +230,5 @@ sync's ledger entry, the new-package template, eleven `turbo.json` files and `do
   hook's task list at two mains, as above.
 - How many tasks a real second push replays: to measure, after the baseline, `bun run check` on a branch, then on a
   sibling branch whose main is one CLI-source merge later, and `bun run beep check history` for the replays.
+- `installedTask` changed, so its entry in the CLI's `ledgers/docs-reviewed.json` is stale: `bun run beep docs stale`
+  queues it for review. That queue is in no check, and the ledger was not written here.
