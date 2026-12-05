@@ -64,6 +64,7 @@ const browserPaths = HashSet.fromIterable([
   "/api/auth/two-factor/verify-backup-code",
   "/api/auth/account-recovery/activity",
   "/api/auth/account-recovery/reset",
+  "/api/auth/account-recovery/review",
   "/api/auth/browser-accounts/list",
   "/api/auth/browser-accounts/remember",
   "/api/auth/browser-accounts/select",

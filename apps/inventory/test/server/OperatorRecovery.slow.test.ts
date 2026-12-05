@@ -67,6 +67,14 @@ const requests = (auth: BetterAuthShape) => ({
         headers: { cookie: input.cookie }
       })
     ),
+  review: (input: { readonly email: string; readonly cookie: string }) =>
+    auth.handle(
+      new Request(testOrigin + "/api/auth/account-recovery/review", {
+        method: "POST",
+        headers: { origin: testOrigin, cookie: input.cookie, "content-type": "application/json" },
+        body: encode({ email: input.email })
+      })
+    ),
   reset: (input: { readonly target: string; readonly cookie: string; readonly identityVerified: boolean }) =>
     auth.handle(
       new Request(testOrigin + "/api/auth/account-recovery/reset", {
@@ -168,13 +176,10 @@ const recovered = { enabled: false, factor: false, trust: false, sessions: false
 
 const activityEntries = S.decodeUnknownEffect(
   S.fromJsonString(
-    S.Array(
-      S.Struct({
-        actorId: S.String,
-        actorName: S.String,
-        createdAt: S.DateTimeUtcFromString
-      })
-    )
+    S.Struct({
+      canReview: S.Boolean,
+      entries: S.Array(S.Struct({ actorId: S.String, actorName: S.String, createdAt: S.DateTimeUtcFromString }))
+    })
   )
 )
 
@@ -189,6 +194,8 @@ layer(Layer.merge(TestDatabase, NodeFileSystem.layer))("account-private authenti
       const f = yield* fixtureFor(operatorEmail + "," + memberEmail)
       const target = f.operator
       const request = { target, cookie: f.operatorCookie, identityVerified: true }
+      const selfLookup = yield* f.review({ email: operatorEmail, cookie: f.operatorCookie })
+      expect(selfLookup.status).toBe(403)
       const self = yield* f.reset(request)
       expect(self.status).toBe(403)
       const unchanged = yield* securityState({ pool: f.pool, target })
@@ -196,8 +203,12 @@ layer(Layer.merge(TestDatabase, NodeFileSystem.layer))("account-private authenti
       const own = yield* f.mine(f.operatorCookie)
       expect(own.status).toBe(200)
       const before = yield* Effect.promise(() => own.text()).pipe(Effect.flatMap(activityEntries))
-      expect(before).toEqual([])
+      expect(before).toEqual({ canReview: true, entries: [] })
 
+      const lookup = yield* f.review({ email: operatorEmail, cookie: f.first })
+      expect(lookup.status).toBe(200)
+      const selected = yield* Effect.promise(() => lookup.json())
+      expect(selected).toEqual({ id: target, name: "Trial Operator", email: operatorEmail, enrolled: true })
       const approved = yield* f.reset({ ...request, cookie: f.first })
       expect(approved.status).toBe(200)
       const ended = yield* f.mine(f.operatorCookie)
@@ -209,8 +220,8 @@ layer(Layer.merge(TestDatabase, NodeFileSystem.layer))("account-private authenti
       const read = yield* f.activity({ target, cookie: f.first })
       expect(read.status).toBe(200)
       const entries = yield* Effect.promise(() => read.text()).pipe(Effect.flatMap(activityEntries))
-      expect(entries).toHaveLength(1)
-      expect(entries[0]).toMatchObject({ actorId: f.member, actorName: "Trial Member" })
+      expect(entries.entries).toHaveLength(1)
+      expect(entries.entries[0]).toMatchObject({ actorId: f.member, actorName: "Trial Member" })
     }),
     60000
   )
@@ -225,6 +236,8 @@ layer(Layer.merge(TestDatabase, NodeFileSystem.layer))("account-private authenti
       const f = yield* fixture
       const target = f.member
       const request = { target, cookie: f.operatorCookie, identityVerified: true }
+      const forbiddenLookup = yield* f.review({ email: memberEmail, cookie: f.otherCookie })
+      expect(forbiddenLookup.status).toBe(403)
       const forbidden = yield* f.reset({ ...request, cookie: f.otherCookie })
       expect(forbidden.status).toBe(403)
       yield* Effect.promise(() => f.pool.query('UPDATE "user" SET "emailVerified"=false WHERE id=$1', [f.operator]))
@@ -257,11 +270,14 @@ layer(Layer.merge(TestDatabase, NodeFileSystem.layer))("account-private authenti
       expect(own.status).toBe(200)
       const ownText = yield* Effect.promise(() => own.text())
       const entries = yield* activityEntries(ownText)
-      expect(entries).toHaveLength(1)
-      expect(entries[0]).toMatchObject({ actorId: f.operator, actorName: "Trial Operator" })
+      expect(entries.entries).toHaveLength(1)
+      expect(entries.entries[0]).toMatchObject({ actorId: f.operator, actorName: "Trial Operator" })
       const operatorRead = yield* f.activity({ target, cookie: f.operatorCookie })
       const operatorText = yield* Effect.promise(() => operatorRead.text())
-      expect(operatorText).toBe(ownText)
+      const operatorActivity = yield* activityEntries(operatorText)
+      expect(operatorActivity.canReview).toBe(true)
+      expect(entries.canReview).toBe(false)
+      expect(operatorActivity.entries).toEqual(entries.entries)
 
       yield* Effect.promise(() => f.pool.query('UPDATE "user" SET "twoFactorEnabled"=true WHERE id=$1', [target]))
       yield* Effect.promise(() =>

@@ -161,7 +161,7 @@ export function AuthenticatorDialog(props: Features) {
   const [open, setOpen] = useAtom(authenticatorOpen)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Authenticator app</DialogTitle>
           <DialogDescription>Use your authenticator for a second sign-in step.</DialogDescription>

@@ -95,6 +95,46 @@ export const resetAuthenticator = Effect.fn("AccountRecovery.reset")(function* (
     )
 })
 
+/** An account a named operator can review by its exact address. */
+interface ReviewAccount {
+  readonly id: string
+  readonly name: string
+  readonly email: string
+  readonly enrolled: boolean
+}
+
+/**
+ * Resolve one exact address for the operator. An ambiguous address or the operator's own account cannot be selected.
+ *
+ * @category programs
+ */
+export const reviewRecoveryAccount = Effect.fn("AccountRecovery.review")(function* (input: {
+  readonly pool: Pool
+  readonly actor: RecoveryActor
+  readonly operators: ReadonlyArray<string>
+  readonly email: string
+}): Effect.fn.Return<ReviewAccount, APIError> {
+  const found = yield* Effect.tryPromise({
+    try: () =>
+      input.pool.query<ReviewAccount>(
+        `WITH operator AS (${operator})
+         SELECT u.id,u.name,u.email,u."twoFactorEnabled" IS TRUE AS enrolled FROM "user" u
+         WHERE lower(u.email)=$4 AND EXISTS(SELECT 1 FROM operator) LIMIT 2`,
+        [input.actor.userId, input.actor.sessionId, input.operators, input.email]
+      ),
+    catch: unavailable
+  })
+  const [target] = found.rows
+  if (found.rowCount !== 1 || !target || target.id === input.actor.userId)
+    return yield* Effect.fail(denied("No other account is available for review at that address."))
+  return target
+})
+
+interface AccountActivity {
+  readonly entries: ReadonlyArray<RecoveryEntry>
+  readonly canReview: boolean
+}
+
 /**
  * Read the member's recoveries. The live member can read their own; only a currently named operator can read another account.
  *
@@ -105,15 +145,15 @@ export const recoveryActivity = Effect.fn("AccountRecovery.activity")(function* 
   readonly actor: RecoveryActor
   readonly operators: ReadonlyArray<string>
   readonly target: string
-}): Effect.fn.Return<ReadonlyArray<RecoveryEntry>, APIError> {
+}): Effect.fn.Return<AccountActivity, APIError> {
   const answer = yield* Effect.tryPromise({
     try: () =>
-      input.pool.query<{ readonly authorized: boolean; readonly entries: ReadonlyArray<RecoveryEntry> }>(
+      input.pool.query<AccountActivity & { readonly authorized: boolean }>(
         `WITH operator AS (${operator}), access AS (
         SELECT EXISTS(SELECT 1 FROM session s WHERE id=$2 AND "userId"=$1 AND "expiresAt">CURRENT_TIMESTAMP AND $1=$4
           AND (to_jsonb(s)->>'impersonatedBy') IS NULL)
           OR EXISTS(SELECT 1 FROM operator) AS authorized
-      ) SELECT authorized, COALESCE((
+      ) SELECT authorized, EXISTS(SELECT 1 FROM operator) AS "canReview", COALESCE((
         SELECT json_agg(json_build_object('actorId',e."actorId",'actorName',e."actorName",'createdAt',e."createdAt")
           ORDER BY e."createdAt" DESC,e.id DESC) FROM (
           SELECT id,"operatorId" AS "actorId","operatorName" AS "actorName","createdAt"
@@ -127,5 +167,5 @@ export const recoveryActivity = Effect.fn("AccountRecovery.activity")(function* 
   const [result] = answer.rows
   if (result?.authorized !== true)
     return yield* Effect.fail(denied("You do not have permission to read this account’s recovery activity."))
-  return result.entries
+  return { entries: result.entries, canReview: result.canReview }
 })

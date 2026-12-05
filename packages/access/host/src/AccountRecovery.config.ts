@@ -21,7 +21,7 @@ import { RequestId, UserId } from "@inventory/kernel/Ids"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
-import { recoveryActivity, resetAuthenticator } from "./internal/recoveryActivity.ts"
+import { recoveryActivity, resetAuthenticator, reviewRecoveryAccount } from "./internal/recoveryActivity.ts"
 
 const operatorList = S.String.pipe(
   S.decodeTo(S.Array(EmailString), {
@@ -66,6 +66,23 @@ export const accountRecovery = (input: {
               ...input,
               actor: { userId: user.id, sessionId: session.id },
               target: O.getOrElse(ctx.query.target, () => user.id)
+            }).pipe(hook)
+          }
+        ),
+        reviewRecoveryAccount: createAuthEndpoint(
+          "/account-recovery/review",
+          {
+            method: "POST",
+            body: S.toStandardSchemaV1(S.Struct({ email: EmailString })),
+            use: [sensitiveSessionMiddleware]
+          },
+          (ctx) => {
+            const { session, user } = ctx.context.session
+            ctx.setHeader("Cache-Control", "private, no-store")
+            return reviewRecoveryAccount({
+              ...input,
+              actor: { userId: user.id, sessionId: session.id },
+              email: ctx.body.email
             }).pipe(hook)
           }
         ),
