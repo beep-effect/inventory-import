@@ -20,3 +20,16 @@ A list failure, an ambiguous item or a failed creation still stops setup before 
 The comparison uses the test-only revision `283d19720` and the refactor with identical simulated
 workstation fixtures. A new case names the second of two vaults and checks the exact item-list
 command, the single lookup, reuse of the existing item and the reference written to the file.
+
+The hosted comparison passed all 82 simulated workstation tests on each revision. Fallow measured
+these functions against each revision's own Istanbul map.
+
+| Function | Cyclomatic before → after | Cognitive before → after | Measured CRAP before → after | Coverage before → after |
+| --- | --- | --- | --- | --- |
+| `setup` | 14 → 6 | 14 → 6 | 14.0 → 6.0 | 100% → 100% |
+| `previewPassword` | 12 → 3 | 13 → 2 | 12.3 → 3.0 | 86.8% → 94.1% |
+| `tokenChecked` | 8 → 5 | 9 → 4 | 8.0 → 5.0 | 95.8% → 93.3% |
+
+All extracted functions meet both complexity limits. The separate Cloudflare account selection
+change in #1276 covers the remaining over-limit function in the module at this revision.
+[Before](https://github.com/beep-effect/inventory-import/actions/runs/47517723440/artifacts/15932047283) · [After](https://github.com/beep-effect/inventory-import/actions/runs/47517723440/artifacts/15932012472)
