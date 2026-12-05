@@ -138,6 +138,9 @@ const readSecret = (value: unknown) =>
 
 const mainOnly = { customBranchPolicies: ["main"] }
 
+/** Main and the merge queue's groups of main: a merge group writes the shared cache. */
+const mainAndQueue = { customBranchPolicies: ["main", "gh-readonly-queue/main/*"] }
+
 const resourceProps: {
   (id: string): (stack: Alchemy.Stack["Service"]) => unknown
   (stack: Alchemy.Stack["Service"], id: string): unknown
@@ -254,12 +257,12 @@ layer(
   )
 
   it.effect(
-    "gives only the main-only cache environment its write token",
+    "gives its write token only to the cache environment that main and the merge queue's groups may use",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
       const stack = yield* declarations
       expect(resourceProps(stack, "TurboCacheWrite")).toMatchObject({
         name: "turbo-cache-write",
-        deploymentBranchPolicy: mainOnly
+        deploymentBranchPolicy: mainAndQueue
       })
     })
   )
@@ -324,6 +327,24 @@ layer(
         conditions: { include: ["refs/heads/reference"] },
         deletion: true,
         nonFastForward: true
+      })
+    })
+  )
+
+  it.effect(
+    "lets only the merge queue make or move its branches, which may use the cache's write environment",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
+      const stack = yield* declarations
+      expect(resourceProps(stack, "MergeQueueBranches")).toEqual({
+        owner: "beep-effect",
+        repository: "inventory-import",
+        name: "merge queue branches",
+        target: "branch",
+        enforcement: "active",
+        conditions: { include: ["refs/heads/gh-readonly-queue/**"] },
+        bypassActors: [{ actorType: "Integration", actorId: 262318, bypassMode: "always" }],
+        creation: true,
+        update: true
       })
     })
   )
