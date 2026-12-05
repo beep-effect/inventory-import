@@ -93,21 +93,28 @@ const silent = (ran: Hooked) => {
 /** This checkout's root: the folder the program under test is in. */
 const checkout = new URL("../../../../../", import.meta.url).pathname
 
-/** A folder of its own under this checkout's git-ignored `.scratch/`, removed when the case ends. */
-const planted = Effect.fn("HookCommandTest.planted")(function* (
-  files: Readonly<Record<string, string>>
-): Effect.fn.Return<string, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path | Scope.Scope> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const scratch = path.join(checkout, ".scratch")
-  yield* fs.makeDirectory(scratch, { recursive: true })
-  const folder = yield* fs.makeTempDirectoryScoped({ directory: scratch, prefix: "hook-command-" })
-  yield* Effect.forEach(R.toEntries(files), ([name, text]) => fs.writeFileString(path.join(folder, name), text), {
-    concurrency: 1,
-    discard: true
+/** A folder of its own under a folder of this checkout, removed when the case ends. */
+const plantedIn = (under: string) =>
+  Effect.fn("HookCommandTest.planted")(function* (
+    files: Readonly<Record<string, string>>
+  ): Effect.fn.Return<string, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path | Scope.Scope> {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const scratch = path.join(checkout, under)
+    yield* fs.makeDirectory(scratch, { recursive: true })
+    const folder = yield* fs.makeTempDirectoryScoped({ directory: scratch, prefix: "hook-command-" })
+    yield* Effect.forEach(R.toEntries(files), ([name, text]) => fs.writeFileString(path.join(folder, name), text), {
+      concurrency: 1,
+      discard: true
+    })
+    return folder
   })
-  return folder
-})
+
+/** A folder of its own under this checkout's git-ignored `.scratch/`, removed when the case ends. */
+const planted = plantedIn(".scratch")
+
+/** A folder of its own under this checkout's `scratchpad/`, which `.oxfmtrc.json` ignores, removed when the case ends. */
+const plantedUnformatted = plantedIn("scratchpad")
 
 const header = "/**\n * A module.\n *\n * @packageDocumentation\n */\n\n"
 
@@ -397,6 +404,183 @@ export const unshadowed = (a: Utc.Utc) => Utc.toEpochMillis(a) - 1
         { concurrency: 1 }
       )
       A.forEach(runs, silent)
+    }, Effect.scoped)
+  )
+})
+
+/** The three hooks `hook edit` replaces, in the order it says their words. */
+const lawHookNames = A.make("defaults", "shapes", "idioms")
+
+/** `hook edit` said what the three hooks say, one after another, on the file it wrote: the same exit, words and hint. */
+const sameAsThree = (ran: { readonly once: Hooked; readonly three: ReadonlyArray<Hooked> }) => {
+  expect(A.join(ran.once.err, "\n")).toBe(
+    A.join(
+      A.flatMap(ran.three, (three) => three.err),
+      "\n"
+    )
+  )
+  if (A.some(ran.three, (three) => Result.isFailure(three.ended))) {
+    assertFailure(ran.once.ended, HookRefused.make({}))
+    expect(ran.once.out).toBe("")
+    return
+  }
+  assertSuccess(ran.once.ended, undefined)
+  expect(ran.once.out).toBe(
+    A.join(
+      A.map(ran.three, (three) => three.out),
+      ""
+    )
+  )
+}
+
+/** `hook edit` on a file, then the three hooks on the file it left: what each said, and the file's text after. */
+const editedThenThree = Effect.fn("HookCommandTest.editedThenThree")(function* (
+  file: string
+): Effect.fn.Return<
+  { readonly once: Hooked; readonly three: ReadonlyArray<Hooked>; readonly text: string },
+  PlatformError.PlatformError,
+  Services
+> {
+  const fs = yield* FileSystem.FileSystem
+  const once = yield* hooked({ hook: "edit", stdin: edit(file) })
+  const three = yield* Effect.forEach(lawHookNames, (hook) => hooked({ hook, stdin: edit(file) }), { concurrency: 1 })
+  const text = yield* fs.readFileString(file)
+  return { once, three, text }
+})
+
+/** The source of a file the idioms hint reads: one switch statement, on one line, which oxfmt spreads out. */
+const switchSource = `${header}export function select(value: number) { switch (value) { case 1: return true; default: return false } }\n`
+
+/** Another checkout whose `Hook.command.ts` makes `hook edit`, with a stand-in program. */
+const otherCheckoutWithEdit = Effect.fn("HookCommandTest.otherCheckoutWithEdit")(function* (
+  program: string
+): Effect.fn.Return<
+  string,
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const root = yield* otherCheckout(program)
+  yield* fs.writeFileString(
+    path.join(root, "packages/tooling/tool/cli/src/commands/Hook/Hook.command.ts"),
+    'Command.make("edit", {}, () => run)\n'
+  )
+  return root
+})
+
+layer(services, { timeout: "180 seconds" })("hook edit, run as Claude Code runs it", (it) => {
+  it.effect(
+    "says what the three hooks say on the file it formatted, with the same exit, on each file they judge",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const folder = yield* planted({
+        ...editedFiles,
+        "select.ts": switchSource,
+        "spaced.ts": `${header}export const one   =  1;\n`,
+        "spacedFallbacks.ts": `${header}export const a = (x?: number,   y?: number) => (x ?? 0) + (y ?? 0);\n`
+      })
+      const fallbacks = yield* editedThenThree(path.join(folder, "fallbacks.ts"))
+      const good = yield* editedThenThree(path.join(folder, "good.ts"))
+      const notes = yield* editedThenThree(path.join(folder, "notes.md"))
+      const select = yield* editedThenThree(path.join(folder, "select.ts"))
+      const spaced = yield* editedThenThree(path.join(folder, "spaced.ts"))
+      const spacedFallbacks = yield* editedThenThree(path.join(folder, "spacedFallbacks.ts"))
+      A.forEach([fallbacks, good, notes, select, spaced, spacedFallbacks], sameAsThree)
+      assertFailure(fallbacks.once.ended, HookRefused.make({}))
+      silent(good.once)
+      silent(notes.once)
+      expect(select.once.out).toContain("effect/Match")
+      expect(select.text).not.toBe(switchSource)
+      silent(spaced.once)
+      expect(spaced.text).toBe(`${header}export const one = 1\n`)
+      assertFailure(spacedFallbacks.once.ended, HookRefused.make({}))
+      expect(spacedFallbacks.text).toBe(`${header}export const a = (x?: number, y?: number) => (x ?? 0) + (y ?? 0)\n`)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "leaves a file .oxfmtrc.json ignores as it was written, and still says what the three hooks say",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const written = `${header}export const one   =  1;\n`
+      const folder = yield* plantedUnformatted({ "ignored.ts": written })
+      const ran = yield* editedThenThree(path.join(folder, "ignored.ts"))
+      sameAsThree(ran)
+      expect(ran.text).toBe(written)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "never fails: a payload that is not JSON, a file that is gone, outside a checkout, of another ending or that oxfmt cannot read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const broken = `${header}export const = ;\n`
+      const folder = yield* planted({ "broken.ts": broken, "data.json": '{"a":1}', "notes.md": "#   notes\n" })
+      const outside = yield* fs.makeTempDirectoryScoped({ prefix: "hook-command-outside-" })
+      const loose = `${header}export const one   =  1;\n`
+      yield* fs.writeFileString(path.join(outside, "loose.ts"), loose)
+      const quiet = yield* Effect.forEach(
+        [
+          "not json",
+          json({ tool_name: "Write" }),
+          edit(path.join(folder, "gone.ts")),
+          edit(path.join(folder, "notes.md")),
+          edit(path.join(folder, "data.json")),
+          edit(path.join(outside, "loose.ts"))
+        ],
+        (stdin) => hooked({ hook: "edit", stdin }),
+        { concurrency: 1 }
+      )
+      A.forEach(quiet, silent)
+      const texts = yield* Effect.forEach(
+        [path.join(folder, "data.json"), path.join(folder, "notes.md"), path.join(outside, "loose.ts")],
+        (file) => fs.readFileString(file),
+        { concurrency: 1 }
+      )
+      expect(texts).toEqual(['{ "a": 1 }\n', "#   notes\n", loose])
+      const unread = yield* editedThenThree(path.join(folder, "broken.ts"))
+      sameAsThree(unread)
+      expect(unread.text).toBe(broken)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "hands a file in another checkout to that checkout's own hook edit, and renders the idioms hint here",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const refusing = yield* otherCheckoutWithEdit('console.error("said by its own checkout")\nprocess.exit(2)\n')
+      const refused = yield* hooked({ hook: "edit", stdin: edit(path.join(refusing, "packages/x/src/a.ts")) })
+      assertFailure(refused.ended, HookRefused.make({}))
+      expect([refused.out, refused.err]).toEqual(["", ["said by its own checkout"]])
+      const externalContext = json({
+        hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: "Message from the other checkout" }
+      })
+      const passing = yield* otherCheckoutWithEdit(`console.log(${json(externalContext)})\n`)
+      const clean = yield* hooked({ hook: "edit", stdin: edit(path.join(passing, "packages/x/src/a.ts")) })
+      silent(clean)
+      const switching = path.join(passing, "packages/x/src/select.ts")
+      yield* fs.writeFileString(switching, switchSource)
+      const hinted = yield* hooked({ hook: "edit", stdin: edit(switching) })
+      assertSuccess(hinted.ended, undefined)
+      expect(hinted.err).toEqual([])
+      expect(hinted.out).toContain("effect/Match")
+      expect(hinted.out).not.toContain("Message from the other checkout")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "falls back to the three hooks of another checkout that makes no hook edit, and says what they say",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const other = yield* otherCheckout()
+      const ran = yield* editedThenThree(path.join(other, "packages/x/src/a.ts"))
+      sameAsThree(ran)
+      assertFailure(ran.once.ended, HookRefused.make({}))
+      expect(ran.once.err).toEqual(["said by its own checkout\nsaid by its own checkout"])
+      expect(ran.text).toBe("export const a = 1\n")
     }, Effect.scoped)
   )
 })
