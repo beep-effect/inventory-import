@@ -191,10 +191,12 @@ both destinations at the next deploy.
 The destinations carry Cloudflare's records of each request, including its duration, status and the Worker's log lines.
 The site and model Workers send their own app telemetry to the same configured collector.
 
-For `bun run dev`, set `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` to give both local Workers the same
-collector. If it asks for credentials, supply `OTEL_EXPORTER_OTLP_HEADERS` as a secret in that file. The browser sends
-its telemetry through the site. Run `bun run beep app telemetry up` for a local collector and find model traffic in
-Grafana under `inventory-model`. See [Diagnose an import in local Grafana](observability-queries.md) for the dashboard and queries.
+Run `bun run beep app telemetry up` in the checkout to give both local Workers a private collector. The browser
+sends its telemetry through the site. Find model traffic under `inventory-model` in the Grafana instance the
+command prints. [Diagnose an import in local Grafana](observability-queries.md)
+
+For a manually managed collector, set `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` with the optional
+`OTEL_EXPORTER_OTLP_HEADERS` secret. The private collector takes precedence while it is up. [Local development in a worktree](local-development.md)
 
 ## Drift
 

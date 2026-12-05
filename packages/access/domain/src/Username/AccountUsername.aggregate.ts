@@ -1,0 +1,32 @@
+/**
+ * The current sign-in name of a stable account.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
+import { Username } from "@inventory/access-contract/Session/values/Username.value"
+import { UserId } from "@inventory/kernel/Ids"
+
+import { $I } from "../internal/identity.ts"
+import { AccountUsernameSet } from "./events/AccountUsernameSet.event.ts"
+
+/**
+ * The current sign-in name of a stable account
+ *
+ * @category models
+ */
+export class AccountUsername extends Domain.Aggregate(
+  "AccountUsername",
+  {
+    id: UserId,
+    state: S.NullOr(Username),
+    initial: null,
+    events: [AccountUsernameSet],
+    evolve: { AccountUsernameSet: (_, event) => event.username }
+  },
+  $I.named("AccountUsername", { description: "The current sign-in name of a stable account" })
+) {}

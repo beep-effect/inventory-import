@@ -488,6 +488,12 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
 
+      - name: Change a sign-in username and verify both sign-in methods
+        if: ${{ steps.profile.outputs.run != 'false' }}
+        run: bun run beep app journey username
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
       - name: Redeem a browser handoff and refuse its reuse
         if: ${{ steps.profile.outputs.run != 'false' }}
         run: bun run beep app journey browser-handoff

@@ -178,6 +178,7 @@ describe("the sign-in rows' boundary values", () => {
       const user = yield* S.decodeEffect(UserRow)({
         id: "usr_secret",
         name: "Sam Secret",
+        username: "sam_hidden",
         email: "sam@hidden.test",
         emailVerified: 1,
         image: null,

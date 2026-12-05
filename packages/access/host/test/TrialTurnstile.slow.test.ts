@@ -54,11 +54,17 @@ it.effect(
       composeAuth({
         rules,
         store: AuthStore.Enum.Postgres,
-        declared: authPlugins({ challenge, signInCodes: O.some({ deliver: () => Effect.void }), directory: O.none() })
+        declared: authPlugins({
+          usernames: O.some(Effect.die("A missing challenge must stop username lookup.")),
+          challenge,
+          signInCodes: O.some({ deliver: () => Effect.void }),
+          directory: O.none()
+        })
       })
     )
     for (const path of [
       "/sign-in/email",
+      "/sign-in/username",
       "/sign-in/email-otp",
       "/sign-up/email",
       "/email-otp/send-verification-otp",

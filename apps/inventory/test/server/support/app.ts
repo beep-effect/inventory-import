@@ -96,6 +96,7 @@ import { ImportCommandsOverCatalog, ModelAllowanceOverUsage, Models } from "../.
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
 import { devToolsSettings } from "../../../src/server/Settings.config.ts"
+import { UsernameDirectoryMemory } from "../../../src/server/UsernameDirectory.layer.ts"
 
 const migrations = new URL("../../../migrations/", import.meta.url)
 // The two test organizations and their people: a seed, not a migration, so a production database starts empty.
@@ -155,7 +156,7 @@ const authOn = (
         configureReference: options.production ? identity : withAuthReference
       })
     })
-  ).pipe(Layer.provide(database))
+  ).pipe(Layer.provide(UsernameDirectoryMemory), Layer.provide(database))
 
 /** Better Auth on the shared test database. */
 export const TestAuth = (options: { readonly rateLimit: boolean; readonly production: boolean }) =>

@@ -6,7 +6,7 @@
  */
 
 import { sql } from "drizzle-orm"
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
 import { date } from "@beep/d1/DrizzleColumn"
 
@@ -28,7 +28,12 @@ export const user = sqliteTable(
     createdAt: date("createdAt").notNull(),
     updatedAt: date("updatedAt").notNull(),
     language: text("language"),
-    timeZone: text("timeZone")
+    timeZone: text("timeZone"),
+    username: text("username")
   },
-  (t) => [...authChecks({ table: "user", columns: t }), index("user_email_lower_idx").on(sql`lower(${t.email})`)]
+  (t) => [
+    ...authChecks({ table: "user", columns: t }),
+    index("user_email_lower_idx").on(sql`lower(${t.email})`),
+    uniqueIndex("user_username_unique").on(t.username)
+  ]
 )

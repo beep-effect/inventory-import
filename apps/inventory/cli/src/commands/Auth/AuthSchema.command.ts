@@ -106,6 +106,7 @@ const planned = Effect.fn("auth.planned")(function* (
       store: AuthStore.Enum.D1,
       declared: authPlugins({
         challenge: O.none(),
+        usernames: O.none(),
         signInCodes: O.some({ deliver: () => Effect.void }),
         directory: O.none()
       })
