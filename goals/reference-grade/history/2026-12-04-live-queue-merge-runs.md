@@ -454,6 +454,11 @@ The merge-group run passed on its first attempt. The queue removed #1148 with re
 02:40:52 UTC, and GitHub reported the merge at the tested group SHA.
 [#1148 timeline](https://github.com/beep-effect/inventory-import/pull/1148) · [Merge-group CI](https://github.com/beep-effect/inventory-import/actions/runs/47467996951)
 
+GitHub also recorded #1153 leaving the queue as merged at 02:40:52 UTC. The two merges shared a single
+`main` push at `45fdc8db451b296ea2f1eb4a628472fef2f6eab4`. That push passed on the first attempt, including
+both required checks, and verifies the restored path through queue admission, merge and push CI.
+[#1153 timeline](https://github.com/beep-effect/inventory-import/pull/1153) · [Main-push CI](https://github.com/beep-effect/inventory-import/actions/runs/47468968295)
+
 During the interruption, #1134 merged at `13614ee19a941c6350fca40ad1b819fff0825ae9`. Its last queue removal
 preceded the merge and had reason `manual`. The first `main` push run was cancelled, including the root
 and documentation laws. This push is excluded from the queue streak. The root-law annotation says the
