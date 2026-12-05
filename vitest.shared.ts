@@ -13,6 +13,7 @@
 
 import * as Os from "node:os"
 
+import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
@@ -140,3 +141,30 @@ export const fastAndSlow: ReadonlyArray<TestProjectInlineConfiguration> = [
   },
   { extends: true, test: { name: "slow", include: [...slowTests], ...slowLimits } }
 ]
+
+/**
+ * The projects of a model's package: "fast", which `test` runs, and one project for each kind of model test named
+ * in `kinds` (`prove` holds `*.prove.test.ts`, `verify` holds `*.verify.test.ts`), which "fast" leaves out.
+ *
+ * **Details**
+ *
+ * Each project keeps its own module cache: turbo starts the fast tests, the proofs and the search side by side, and a
+ * shared cache would let one project empty another's folder. The configuration that holds them keeps only what Vitest
+ * knows of the lockfile, at `node_modules/.vitest-cache`.
+ */
+export const modelProjects = (kinds: ReadonlyArray<string>): ReadonlyArray<TestProjectInlineConfiguration> => {
+  const files = (kind: string) => [`test/**/*.${kind}.test.ts`]
+  const cache = (name: string) => ({ fsModuleCachePath: `node_modules/.vitest-cache/${name}` })
+  return [
+    {
+      extends: true,
+      test: {
+        name: "fast",
+        include: ["test/**/*.test.ts"],
+        exclude: [...configDefaults.exclude, ...A.flatMap(kinds, files)],
+        ...cache("fast")
+      }
+    },
+    ...A.map(kinds, (kind) => ({ extends: true, test: { name: kind, include: files(kind), ...cache(kind) } }))
+  ]
+}
