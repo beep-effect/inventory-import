@@ -155,14 +155,6 @@ export const makeRoutes = <E, R>(options: {
   )
 
 /**
- * Every service the handlers use, on a given model service, the app's models and the one session lookup: the Worker
- * passes `ModelLive` (its key), the models where they run (over the binding, or in memory under plain Vite) and
- * `SessionLookupLive`; the tests none or a scripted model, the models in memory and the header lookup. Built once and
- * shared by the Worker and the tests, so a service added here is added everywhere.
- *
- * @category layers
- */
-/**
  * The catalog's items as the MCP list, over whatever provides `ImportStore`.
  *
  * @category layers
@@ -187,6 +179,14 @@ export const McpItemSourceLive = Layer.effect(
   }).pipe(Effect.withSpan("App.mcpItems"))
 )
 
+/**
+ * Every service the handlers use, on a given model service, the app's models and the one session lookup: the Worker
+ * passes `ModelLive` (its key), the models where they run (over the binding, or in memory under plain Vite) and
+ * `SessionLookupLive`; the tests none or a scripted model, the models in memory and the header lookup. Built once and
+ * shared by the Worker and the tests, so a service added here is added everywhere.
+ *
+ * @category layers
+ */
 export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   /** Access membership and audit storage shared by identity and the services. */
   readonly access: typeof AccessLive
