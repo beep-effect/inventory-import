@@ -44,10 +44,10 @@ import {
   LeaseHome,
   LeaseLeftover,
   LeaseState,
+  Leftovers,
   LegacyFolder,
   LegacyKind,
   LegacyRef,
-  Leftovers,
   PrePushLease,
   PrePushLeaseName,
   Stray,
@@ -55,10 +55,10 @@ import {
   isPushHook,
   leaseNameOf,
   leaseVerdictOf,
-  legacyKindOf,
-  legacyKeptFor,
-  legacyRefKeptFor,
   leftoverLines,
+  legacyKeptFor,
+  legacyKindOf,
+  legacyRefKeptFor,
   sweepLines
 } from "./PrePushLeases.schema.ts"
 import { prePushProcess } from "./PrePushProcess.task.ts"

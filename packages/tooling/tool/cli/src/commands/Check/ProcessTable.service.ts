@@ -36,8 +36,8 @@ import {
   mountsOf,
   pidNamespaceOf,
   procMemoryOf,
-  processesHiddenOf,
-  procStatOf
+  procStatOf,
+  processesHiddenOf
 } from "./ProcessTable.schema.ts"
 
 /**

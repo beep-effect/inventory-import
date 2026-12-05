@@ -13,6 +13,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -24,12 +25,14 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
+import type { PlatformError } from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { ProcStat } from "../src/commands/Check/ProcessTable.schema.ts"
 import {
@@ -37,11 +40,12 @@ import {
   hangupIgnoredOf,
   isInitialPidNamespace,
   mountsOf,
-  processesHiddenOf,
-  procStatOf
+  procStatOf,
+  processesHiddenOf
 } from "../src/commands/Check/ProcessTable.schema.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { passLine } from "../src/commands/Ci/PrePush.task.ts"
+import type { LeaseHome } from "../src/commands/Ci/PrePushLeases.schema.ts"
 import {
   LegacyFolder,
   LegacyRef,
@@ -177,33 +181,39 @@ describe("the hook's old folders", () => {
 
   it("go only when they are this repository's hook's, no process works inside, and two hours passed", () => {
     expect(legacyKeptFor({ entry: clone, now, hooks: [], blind: O.none() })).toEqual(O.none())
-    expect(
-      O.isSome(legacyKeptFor({ entry: LegacyFolder.make({ ...clone, ours: false }), now, hooks: [], blind: O.none() }))
-    ).toBe(true)
-    expect(
-      O.isSome(legacyKeptFor({ entry: LegacyFolder.make({ ...clone, inUse: true }), now, hooks: [], blind: O.none() }))
-    ).toBe(true)
-    expect(
-      O.isSome(
-        legacyKeptFor({
-          entry: LegacyFolder.make({ ...clone, modified: hoursAgo(1) }),
-          now,
-          hooks: [],
-          blind: O.none()
-        })
-      )
-    ).toBe(true)
-    expect(
-      O.isSome(
-        legacyKeptFor({ entry: LegacyFolder.make({ ...clone, modified: O.none() }), now, hooks: [], blind: O.none() })
-      )
-    ).toBe(true)
+    assertSome(
+      legacyKeptFor({ entry: LegacyFolder.make({ ...clone, ours: false }), now, hooks: [], blind: O.none() }),
+      "it does not prove it is this repository's hook's"
+    )
+    assertSome(
+      legacyKeptFor({ entry: LegacyFolder.make({ ...clone, inUse: true }), now, hooks: [], blind: O.none() }),
+      "a process works inside it"
+    )
+    assertSome(
+      legacyKeptFor({
+        entry: LegacyFolder.make({ ...clone, modified: hoursAgo(1) }),
+        now,
+        hooks: [],
+        blind: O.none()
+      }),
+      "it changed 60 min ago, under two hours"
+    )
+    assertSome(
+      legacyKeptFor({ entry: LegacyFolder.make({ ...clone, modified: O.none() }), now, hooks: [], blind: O.none() }),
+      "its last change could not be read"
+    )
     // An empty base folder is kept while any hook runs: nothing works inside it even while its hook lives.
     const base = LegacyFolder.make({ ...clone, kind: "Base", folder: "/work/tmp/beep-base-3F6hYV" })
-    expect(O.isSome(legacyKeptFor({ entry: base, now, hooks: [4242], blind: O.none() }))).toBe(true)
+    assertSome(
+      legacyKeptFor({ entry: base, now, hooks: [4242], blind: O.none() }),
+      "a pre-push hook is running (pid 4242)"
+    )
     expect(legacyKeptFor({ entry: base, now, hooks: [], blind: O.none() })).toEqual(O.none())
     // So is a checkout: idle in its own folder while its draft's baseline, which borrows its objects, runs.
-    expect(O.isSome(legacyKeptFor({ entry: clone, now, hooks: [4242], blind: O.none() }))).toBe(true)
+    assertSome(
+      legacyKeptFor({ entry: clone, now, hooks: [4242], blind: O.none() }),
+      "a pre-push hook is running (pid 4242)"
+    )
   })
 
   it("all stay where the processes cannot be read, since none is then proved out of use", () => {
@@ -220,19 +230,21 @@ describe("the hook's old folders", () => {
       modified: hoursAgo(5)
     })
     expect(legacyRefKeptFor({ ref, now, hooks: [], folderKept: false, blind: O.none() })).toEqual(O.none())
-    expect(O.isSome(legacyRefKeptFor({ ref, now, hooks: [4242], folderKept: false, blind: O.none() }))).toBe(true)
-    expect(O.isSome(legacyRefKeptFor({ ref, now, hooks: [], folderKept: true, blind: O.none() }))).toBe(true)
-    expect(
-      O.isSome(
-        legacyRefKeptFor({
-          ref: LegacyRef.make({ ...ref, modified: hoursAgo(1) }),
-          now,
-          hooks: [],
-          folderKept: false,
-          blind: O.none()
-        })
-      )
-    ).toBe(true)
+    assertSome(
+      legacyRefKeptFor({ ref, now, hooks: [4242], folderKept: false, blind: O.none() }),
+      "a pre-push hook is running (pid 4242)"
+    )
+    assertSome(legacyRefKeptFor({ ref, now, hooks: [], folderKept: true, blind: O.none() }), "its base folder is kept")
+    assertSome(
+      legacyRefKeptFor({
+        ref: LegacyRef.make({ ...ref, modified: hoursAgo(1) }),
+        now,
+        hooks: [],
+        folderKept: false,
+        blind: O.none()
+      }),
+      "it changed 60 min ago, under two hours"
+    )
   })
 
   it("count a pre-push hook running by its command line", () => {
@@ -302,6 +314,9 @@ const onDisk = "22 1 8:1 / / rw,relatime shared:1 - ext4 /dev/sda1 rw\n"
 /** What a case's body needs: the leases over its fixture, its files and a scope. */
 type Needs = PrePushLeases | FileSystem.FileSystem | Path.Path | Scope.Scope
 
+/** How a case's body fails: a tool or the leases said so, or a file of the fixture could not be read or written. */
+type Failure = RepoError | PlatformError
+
 /** What one opened lease left: its name, whether its `tmp` was there, whether its folder outlived it, the refs left. */
 interface Opened {
   readonly name: string
@@ -314,7 +329,7 @@ interface Opened {
 interface Fixture {
   readonly root: string
   readonly cache: string
-  readonly git: (args: ReadonlyArray<string>) => Effect.Effect<string, unknown>
+  readonly git: (args: ReadonlyArray<string>) => Effect.Effect<string, RepoError>
 }
 
 /**
@@ -343,16 +358,15 @@ const withLeases = <A, E>(input: {
       const machineId = path.join(root, ".fixture-machine-id")
       yield* fs.makeDirectory(cache, { recursive: true })
       yield* fs.writeFileString(machineId, "0123456789abcdef0123456789abcdef\n")
+      const mountinfo: readonly [string, string] = [
+        "self/mountinfo",
+        input.memoryCache ? `${onDisk}40 22 0:40 / ${cache} rw - tmpfs tmpfs rw\n` : onDisk
+      ]
+      const bootId: readonly [string, string] = ["sys/kernel/random/boot_id", `${boot}-1111-2222-3333-444455556666\n`]
+      const ofHost: ReadonlyArray<readonly [string, string]> = input.blind === true ? [mountinfo] : [mountinfo, bootId]
       yield* writeProc({
         root: proc,
-        files: R.union(
-          procFiles({ processes }),
-          {
-            ...(input.blind === true ? {} : { "sys/kernel/random/boot_id": `${boot}-1111-2222-3333-444455556666\n` }),
-            "self/mountinfo": input.memoryCache ? `${onDisk}40 22 0:40 / ${cache} rw - tmpfs tmpfs rw\n` : onDisk
-          },
-          (_, given) => given
-        )
+        files: R.union(procFiles({ processes }), R.fromEntries(ofHost), (_, given) => given)
       })
       yield* fs.makeDirectory(path.join(proc, "self", "ns"), { recursive: true })
       yield* fs.symlink(`pid:[${input.namespace ?? namespace}]`, path.join(proc, "self", "ns", "pid"))
@@ -361,17 +375,15 @@ const withLeases = <A, E>(input: {
       const leases = PrePushLeases.layerAt({ machineId }).pipe(
         Layer.provide(ProcessTable.layerAt({ procRoot: proc, self: 100 }))
       )
-      return yield* input.body({ root, cache, git }).pipe(
-        Effect.provide(leases),
-        Effect.provideService(
-          ConfigProvider.ConfigProvider,
-          ConfigProvider.fromUnknown({
-            XDG_CACHE_HOME: cache,
-            HOME: path.join(root, ".fixture-home"),
-            PATH: hostPath
-          })
-        )
-      )
+      const variables = ConfigProvider.fromUnknown({
+        XDG_CACHE_HOME: cache,
+        HOME: path.join(root, ".fixture-home"),
+        PATH: hostPath
+      })
+      const built = yield* Layer.build(leases).pipe(Effect.provideService(ConfigProvider.ConfigProvider, variables))
+      return yield* input
+        .body({ root, cache, git })
+        .pipe(Effect.provideContext(built), Effect.provideService(ConfigProvider.ConfigProvider, variables))
     })
   )
 
@@ -381,7 +393,7 @@ describe("the sweep at a hook's start", () => {
     () =>
       withLeases({
         memoryCache: false,
-        body: Effect.fnUntraced(function* ({ git }: Fixture): Effect.fn.Return<void, unknown, Needs> {
+        body: Effect.fnUntraced(function* ({ git }: Fixture): Effect.fn.Return<void, Failure, Needs> {
           const fs = yield* FileSystem.FileSystem
           const path = yield* Path.Path
           const leases = yield* PrePushLeases
@@ -427,7 +439,7 @@ describe("a lease's folder", () => {
   it.effect("is refused on a tmpfs, with a sentence that names the folder and XDG_CACHE_HOME", () =>
     withLeases({
       memoryCache: true,
-      body: Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Needs> {
+      body: Effect.fnUntraced(function* (): Effect.fn.Return<void, LeaseHome, Needs> {
         const leases = yield* PrePushLeases
         const refused = yield* Effect.flip(leases.home)
         expect(refused.message).toContain("is on a tmpfs, where a checkout is held in memory")
@@ -439,7 +451,7 @@ describe("a lease's folder", () => {
   it.effect("on a tmpfs is still listed and swept, and neither makes it", () =>
     withLeases({
       memoryCache: true,
-      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, unknown, Needs> {
+      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, Failure, Needs> {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         const leases = yield* PrePushLeases
@@ -454,12 +466,12 @@ describe("a lease's folder", () => {
   it.effect("and its ref are gone when its scope ends, on success and on failure, and its name is its owner's", () =>
     withLeases({
       memoryCache: false,
-      body: Effect.fnUntraced(function* ({ git }: Fixture): Effect.fn.Return<void, unknown, Needs> {
+      body: Effect.fnUntraced(function* ({ git }: Fixture): Effect.fn.Return<void, Failure, Needs> {
         const fs = yield* FileSystem.FileSystem
         const leases = yield* PrePushLeases
         const opened = Effect.fnUntraced(function* (input: {
           readonly fails: boolean
-        }): Effect.fn.Return<Opened, unknown> {
+        }): Effect.fn.Return<Opened, Failure> {
           const scope = yield* Scope.make()
           const lease = yield* Scope.provide(scope)(leases.open)
           yield* git(["update-ref", lease.ref, "HEAD"])
@@ -484,7 +496,7 @@ describe("the listing of leftovers", () => {
   it.effect("names an old clone as this repository's only when its alternates name these objects", () =>
     withLeases({
       memoryCache: false,
-      body: Effect.fnUntraced(function* ({ root, git }: Fixture): Effect.fn.Return<void, unknown, Needs> {
+      body: Effect.fnUntraced(function* ({ root, git }: Fixture): Effect.fn.Return<void, Failure, Needs> {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         const leases = yield* PrePushLeases
@@ -538,7 +550,7 @@ describe("the listing of leftovers", () => {
 /** An old checkout of this repository in the fixture's temporary folder, last changed at 00:00, and the clock at 03:00. */
 const oldCheckout = Effect.fnUntraced(function* (input: {
   readonly root: string
-}): Effect.fn.Return<string, unknown, FileSystem.FileSystem | Path.Path> {
+}): Effect.fn.Return<string, PlatformError, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const temporary = path.join(input.root, ".fixture-tmp")
@@ -561,7 +573,7 @@ describe("the removal of the hook's old folders", () => {
   it.effect("takes an old checkout of this repository that nothing works in, three hours untouched", () =>
     withLeases({
       memoryCache: false,
-      body: Effect.fnUntraced(function* ({ root }: Fixture): Effect.fn.Return<void, unknown, Needs> {
+      body: Effect.fnUntraced(function* ({ root }: Fixture): Effect.fn.Return<void, Failure, Needs> {
         const leases = yield* PrePushLeases
         const temporary = yield* oldCheckout({ root })
         const report = yield* leases.removeLegacy({ legacyIn: [temporary] })
@@ -573,7 +585,7 @@ describe("the removal of the hook's old folders", () => {
   it.effect("keeps an old checkout where a file deep inside changed within two hours", () =>
     withLeases({
       memoryCache: false,
-      body: Effect.fnUntraced(function* ({ root }: Fixture): Effect.fn.Return<void, unknown, Needs> {
+      body: Effect.fnUntraced(function* ({ root }: Fixture): Effect.fn.Return<void, Failure, Needs> {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         const leases = yield* PrePushLeases
@@ -597,7 +609,7 @@ describe("the removal of the hook's old folders", () => {
     withLeases({
       memoryCache: false,
       namespace: 4026532000,
-      body: Effect.fnUntraced(function* ({ root }: Fixture): Effect.fn.Return<void, unknown, Needs> {
+      body: Effect.fnUntraced(function* ({ root }: Fixture): Effect.fn.Return<void, Failure, Needs> {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         const leases = yield* PrePushLeases
@@ -614,7 +626,7 @@ describe("the removal of the hook's old folders", () => {
     withLeases({
       memoryCache: false,
       blind: true,
-      body: Effect.fnUntraced(function* ({ root }: Fixture): Effect.fn.Return<void, unknown, Needs> {
+      body: Effect.fnUntraced(function* ({ root }: Fixture): Effect.fn.Return<void, Failure, Needs> {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         const leases = yield* PrePushLeases
