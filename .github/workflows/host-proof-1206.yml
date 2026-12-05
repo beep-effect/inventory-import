@@ -1,0 +1,144 @@
+name: Hosted full preflight for PR 1206
+on:
+  push:
+    branches:
+      - ci-proof/step2-1206-29a55aa72
+permissions:
+  contents: read
+jobs:
+  preflight:
+    name: Full prospective merge preflight, slow tests and browser
+    runs-on: ubuntu-latest
+    outputs:
+      shard1: ${{ steps.outcomes.outputs.shard1 }}
+      shard2: ${{ steps.outcomes.outputs.shard2 }}
+      postgres: ${{ steps.outcomes.outputs.postgres }}
+      grid: ${{ steps.outcomes.outputs.grid }}
+      reviewers: ${{ steps.outcomes.outputs.reviewers }}
+      cleanup: ${{ steps.outcomes.outputs.cleanup }}
+    timeout-minutes: 150
+    env:
+      PR_HEAD: 29a55aa72e0a058b87b357c24b4346b9d80665e5
+      BASE: 53cbd83fc4a42f13499dd69c4ad5ed196e6b35ff
+      MERGE_SHA: 4155f7529ea2de2946825719ec7a0753245b6579
+      TREE: 05641b87155bca25f39547355862a4bc1f66dbf4
+      CHROME_PATH: /usr/bin/google-chrome
+      BEEP_CHECK_LABEL: hosted-full-preflight-1206
+      TURBO_TELEMETRY_DISABLED: "1"
+      FALLOW_TELEMETRY_DISABLED: "1"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4155f7529ea2de2946825719ec7a0753245b6579
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - name: Verify exact merge and install runner prerequisites
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$MERGE_SHA"
+          test "$(git rev-parse HEAD^1)" = "$BASE"
+          test "$(git rev-parse HEAD^2)" = "$PR_HEAD"
+          test "$(git rev-parse HEAD^{tree})" = "$TREE"
+          git init --bare --initial-branch=main "$RUNNER_TEMP/pinned-main.git"
+          git -C "$RUNNER_TEMP/pinned-main.git" fetch --no-tags "$GITHUB_WORKSPACE" "$BASE:refs/heads/main"
+          if ! command -v rg; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ripgrep
+          fi
+          "$CHROME_PATH" --version
+          bun install --frozen-lockfile
+      - name: Run the complete preflight
+        run: |
+          set -euo pipefail
+          bun run beep ci preflight HEAD --remote "$RUNNER_TEMP/pinned-main.git" 2>&1 | tee "$RUNNER_TEMP/preflight.log"
+      - name: Collect individual stage results
+        id: outcomes
+        if: always()
+        run: |
+          log="$RUNNER_TEMP/preflight.log"
+          record() {
+            if grep -Eq "$2" "$log"; then
+              echo "$1=passed" >> "$GITHUB_OUTPUT"
+            else
+              echo "$1=unconfirmed" >> "$GITHUB_OUTPUT"
+            fi
+          }
+          record shard1 '^PASS CI slow tests \(1/2\)'
+          record shard2 '^PASS CI slow tests \(2/2\)'
+          record postgres '(✓|✔|PASS).*ScimPostgres\.slow\.test'
+          record grid '^PASS CI data grid'
+          record reviewers '^PASS CI two reviewers'
+          lease=$(sed -nE 's/^LEASE .* in (.*) \([^()]+\)$/\1/p' "$log" | head -1)
+          tmp=$(sed -n 's/^TOOLS .*TMPDIR //p' "$log" | head -1)
+          if [[ -n "$lease" && -n "$tmp" && ! -e "$lease" && ! -e "$tmp" ]] && [[ -z "$(git for-each-ref --format='%(refname)' refs/beep/pre-push)" ]]; then
+            echo 'cleanup=confirmed' >> "$GITHUB_OUTPUT"
+          else
+            echo 'cleanup=unconfirmed' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Record stages and check lease cleanup
+        if: always()
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/preflight.log"
+          test -f "$log"
+          grep -E '^(LEASE |TOOLS |PREFLIGHT |LOCAL |PASS |RECORD push)|ScimPostgres\.slow\.test' "$log" >> "$GITHUB_STEP_SUMMARY" || true
+          lease=$(sed -nE 's/^LEASE .* in (.*) \([^()]+\)$/\1/p' "$log" | head -1)
+          tmp=$(sed -n 's/^TOOLS .*TMPDIR //p' "$log" | head -1)
+          test -n "$lease" && test -n "$tmp"
+          test ! -e "$lease"
+          test ! -e "$tmp"
+          test -z "$(git for-each-ref --format='%(refname)' refs/beep/pre-push)"
+          echo 'Lease folder, short TMPDIR and temporary base ref cleared.' >> "$GITHUB_STEP_SUMMARY"
+          for stage in 'CI slow tests (1/2)' 'CI slow tests (2/2)' 'CI data grid' 'CI two reviewers'; do
+            grep -Fx "PASS $stage" "$log"
+          done
+          grep -F "PASS preflight HEAD: head=$MERGE_SHA base=$BASE tree=$TREE" "$log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-preflight-1206-29a55aa72
+          path: ${{ runner.temp }}/preflight.log
+          if-no-files-found: warn
+          retention-days: 14
+  report:
+    name: Publish the hosted preflight receipt
+    needs: preflight
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Post the tested revision and observed outcomes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.preflight.result }}
+          SHARD1: ${{ needs.preflight.outputs.shard1 }}
+          SHARD2: ${{ needs.preflight.outputs.shard2 }}
+          POSTGRES: ${{ needs.preflight.outputs.postgres }}
+          GRID: ${{ needs.preflight.outputs.grid }}
+          REVIEWERS: ${{ needs.preflight.outputs.reviewers }}
+          CLEANUP: ${{ needs.preflight.outputs.cleanup }}
+        run: |
+          cat > "$RUNNER_TEMP/receipt.md" <<EOF
+          Hosted full preflight for PR head \`29a55aa72\` and base \`53cbd83fc\` **$RESULT**. The runner used merge \`4155f7529\`, tree \`05641b871\`.
+
+          | Evidence | Result |
+          | --- | --- |
+          | Slow shard 1 | ${SHARD1:-unconfirmed} |
+          | Slow shard 2 | ${SHARD2:-unconfirmed} |
+          | ScimPostgres test file | ${POSTGRES:-unconfirmed} |
+          | Browser data grid | ${GRID:-unconfirmed} |
+          | Two-reviewer browser journey | ${REVIEWERS:-unconfirmed} |
+          | Lease, temporary directory and ref cleanup | ${CLEANUP:-unconfirmed} |
+
+          [Hosted run and preflight log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)
+          EOF
+          gh pr comment 1206 --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/receipt.md"
