@@ -30,7 +30,7 @@ object literal spread into another (`{ ...defaults, ...options }`) is not a clas
 
 `bun run beep laws misused-spread`, part of `bun run check`. It is oxlint's `typescript/no-misused-spread`, an error,
 with every other category off (`.oxlintrc.misused-spread.jsonc`), on the engine every typed law runs, `tsrs-lint`. It
-reads every code file git would commit, the scratchpad included: unlike [deprecated APIs](deprecated-apis.md), an
+reads every code file git would commit, the scratchpad included, as [deprecated APIs](deprecated-apis.md) does: an
 experiment copies a class the same way the package it graduates into will. `.agents/` is left out by name in the law
 (`leftOut`): the agent skills' code, copied as published and run by no part of the app; the check says so each time it
 passes.
@@ -48,11 +48,10 @@ It also fails, as [deprecated APIs](deprecated-apis.md) does and with the same r
   next line or the file, that names `no-misused-spread` or names no rule at all.
 - **A file oxlint passed over**: it read fewer files than it was handed.
 
-A code file no tsconfig includes, outside the scratchpad, is refused by the deprecated law, which reads those files with
-the same projects; this one does not say it twice. The scratchpad's code is in its own `tsconfig.json`.
+A code file no tsconfig includes is refused by the deprecated law, which reads the same files with the same projects;
+this one does not say it twice.
 
-Its answer is kept by Turborepo on the same inputs as the deprecated law's, with the scratchpad's code and
-`scratchpad/package.json` added.
+Its answer is kept by Turborepo on the same inputs as the deprecated law's, with `scratchpad/package.json` added.
 
 ## What it cannot see
 
