@@ -31,7 +31,9 @@ afterAll(() => vi.unstubAllGlobals())
 
 const h = React.createElement
 const draw = (
-  input: Pick<ReviewRegionProps, "load" | "onShowMatching"> & { readonly columns?: ReadonlyArray<ReviewColumn> }
+  input: Partial<
+    Pick<ReviewRegionProps, "load" | "mode" | "onShowMatching" | "readOnly" | "summary" | "summaryAction">
+  > & { readonly columns?: ReadonlyArray<ReviewColumn> }
 ) => {
   const { columns = [], ...options } = input
   const registry = AtomRegistry.make()
@@ -79,4 +81,23 @@ it("counts unmatched file columns in the matching button when the caller offers 
   const withMatching = draw({ ...loaded, onShowMatching: vi.fn() })
   expect(withMatching).toContain('aria-label="Matched columns: 1 column to match"')
   expect(draw(loaded)).not.toContain("1 column to match")
+})
+
+it("keeps a failure without a retry readable", () => {
+  const markup = draw({ load: LoadState.Failed({ error: "Order lines are unavailable.", onRetry: O.none() }) })
+  expect(markup).toContain("Order lines are unavailable.")
+  expect(markup).not.toContain("Try again")
+})
+
+it("shows the standalone title and caller's summary but hides editing actions in read-only review", () => {
+  const input = {
+    mode: RegionMode.Standalone({ onImport: vi.fn() }),
+    summary: ["12 lines read", "2 sheets checked"],
+    summaryAction: h("span", null, "Suggest fixes")
+  }
+  const editable = draw(input)
+  expect(editable).toMatch(/<h1[^>]*>Order lines<\/h1>/)
+  expect(editable).toContain("12 lines read · 2 sheets checked")
+  expect(editable).toContain("Suggest fixes")
+  expect(draw({ ...input, readOnly: Atom.make(true) })).not.toContain("Suggest fixes")
 })
