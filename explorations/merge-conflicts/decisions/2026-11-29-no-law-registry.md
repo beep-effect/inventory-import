@@ -3,8 +3,7 @@ type: Decision
 title: "No registry of laws: the tiers are a table in the CLI, the root tasks are read from turbo.json"
 date: 2026-11-29
 state: answered
-supersedes:
-  - "explorations/merge-conflicts/decisions/2026-11-29-tiers-in-the-cli-rest-sorted#registry"
+supersedes: "The registry clause of 2026-11-29-tiers-in-the-cli-rest-sorted.md"
 reversal: "Add a registry of laws to the CLI, one law a line with its tier, and have `check run --tier` read it."
 ---
 

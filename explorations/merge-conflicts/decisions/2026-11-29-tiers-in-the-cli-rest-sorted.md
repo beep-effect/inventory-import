@@ -4,8 +4,6 @@ title: "A law's tier is declared in the CLI; scripts and turbo tasks are kept in
 date: 2026-11-29
 state: answered
 reversal: "Write the three lists back into package.json's check, check:full and check:ci."
-superseded_by:
-  - "explorations/merge-conflicts/decisions/2026-11-29-no-law-registry#registry"
 ---
 
 Question: what changes in the root registries. `package.json` conflicted 15 times and `turbo.json` 4: `check`,
