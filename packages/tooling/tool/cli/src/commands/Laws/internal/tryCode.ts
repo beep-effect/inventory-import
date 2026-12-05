@@ -42,7 +42,11 @@ export type Node = Readonly<Record<string, unknown>> & {
 /** Whether a value is a node of the syntax tree. */
 export const isNode = (value: unknown): value is Node =>
   P.isObject(value) && P.isString(value["type"]) && P.isNumber(value["start"]) && P.isNumber(value["end"])
-/** The name of an identifier or identifier-name node, if its name is a string. */
+/**
+ * The name of an identifier or identifier-name node, if its name is a string.
+ *
+ * @category getters
+ */
 export const identifierName = (node: unknown): O.Option<string> =>
   isNode(node) &&
   (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") &&
@@ -593,7 +597,11 @@ export const parsedAs = ({ file, source }: { readonly file: string; readonly sou
   }
 }
 
-/** The syntax tree and comments for a law, or the first source-budget or parser failure. */
+/**
+ * The syntax tree and comments for a law, or the first source-budget or parser failure.
+ *
+ * @category converting
+ */
 export const readProgram = (input: {
   readonly file: string
   readonly source: string

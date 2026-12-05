@@ -214,7 +214,7 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/internalsCode.ts": 14,
   "packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts": 42,
   "packages/tooling/tool/cli/src/commands/Laws/internal/lines.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts": 37,
+  "packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts": 36,
   "packages/tooling/tool/cli/src/commands/Laws/internal/literalCaseCode.ts": 7,
   "packages/tooling/tool/cli/src/commands/Laws/internal/localeCode.ts": 5,
   "packages/tooling/tool/cli/src/commands/Laws/internal/loopLawsCode.ts": 5,

@@ -123,14 +123,22 @@ export const ledgerLawCases = {
   }
 }
 
-/** The count of files with listed places, reported when a law passes. */
+/**
+ * The count of files with listed places, reported when a law passes.
+ *
+ * @category constants
+ */
 export const listedPlaces = {
   listed: S.Int.pipe(
     S.annotateKey({ description: "How many files the ledger still lists, each holding its number of places" })
   )
 }
 
-/** The file, ledger standing and explanation used by laws that count places in a file. */
+/**
+ * The file, ledger standing and explanation used by laws that count places in a file.
+ *
+ * @category constructors
+ */
 export const standingFindingFields = (fileDescription = "A listed file whose number of places moved") => ({
   file: S.String.pipe(S.annotateKey({ description: fileDescription })),
   standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
@@ -279,7 +287,11 @@ export const readListed: {
   }
 )
 
-/** The lines printed by ledger-backed laws for a changed standing, ledger message or unread file. */
+/**
+ * The lines printed by ledger-backed laws for a changed standing, ledger message or unread file.
+ *
+ * @category constants
+ */
 export const ledgerFindingLines = {
   Standing: ({ file, words }: typeof ListedFinding.cases.Standing.Type) => err(`${file}  ${words}`),
   Ledger: ({ said }: typeof ListedFinding.cases.Ledger.Type) => err(said),
