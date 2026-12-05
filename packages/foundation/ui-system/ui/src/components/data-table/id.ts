@@ -13,12 +13,34 @@ interface GenerateIdOptions {
 }
 
 /**
- * Generate a random identifier using the supplied alphabet, length and optional prefix.
+ * Generate a random identifier using the selected alphabet and length.
  *
  * @category programs
  */
 export const generateId: {
+  /**
+   * Data-last. Choosing a fixed identifier length.
+   *
+   * **Example** (Choosing a fixed identifier length)
+   *
+   * ```ts
+   * import { generateId } from "@inventory/ui/components/data-table/id"
+   *
+   * generateId({ length: 5 })(undefined).length // => 5
+   * ```
+   */
   (inputOptions: GenerateIdOptions): (prefixOrOptions: string | GenerateIdOptions | undefined) => string
+  /**
+   * Data-first. Restricting an identifier to a supplied alphabet.
+   *
+   * **Example** (Restricting an identifier to a supplied alphabet)
+   *
+   * ```ts
+   * import { generateId } from "@inventory/ui/components/data-table/id"
+   *
+   * generateId(undefined, { alphabet: "X", length: 3 }) // => "XXX"
+   * ```
+   */
   (prefixOrOptions: string | GenerateIdOptions | undefined, inputOptions: GenerateIdOptions): string
 } = dual(2, (prefixOrOptions: string | GenerateIdOptions | undefined, inputOptions: GenerateIdOptions): string => {
   const options = typeof prefixOrOptions === "object" ? prefixOrOptions : inputOptions

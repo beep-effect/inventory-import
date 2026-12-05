@@ -340,7 +340,29 @@ export function getDefaultFilterOperator(filterVariant: FilterVariant) {
  * @category getters
  */
 export const getPlainFilterOperator: {
+  /**
+   * Data-last. Choosing a text search for a scalar input.
+   *
+   * **Example** (Choosing a text search for a scalar input)
+   *
+   * ```ts
+   * import { getPlainFilterOperator } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * getPlainFilterOperator(false)("text") // => "iLike"
+   * ```
+   */
   (isList: boolean): (variant: FilterVariant) => FilterOperator
+  /**
+   * Data-first. Choosing a range comparison for two numeric bounds.
+   *
+   * **Example** (Choosing a range comparison for two numeric bounds)
+   *
+   * ```ts
+   * import { getPlainFilterOperator } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * getPlainFilterOperator("number", true) // => "isBetween"
+   * ```
+   */
   (variant: FilterVariant, isList: boolean): FilterOperator
 } = dual(2, (variant: FilterVariant, isList: boolean): FilterOperator => {
   if (variant === "select") return "inArray"
@@ -365,7 +387,29 @@ export function getIsValuelessOperator(operator: FilterOperator) {
  * @category converting
  */
 export const coerceFilterValue: {
+  /**
+   * Data-last. Dropping the comparison value for an emptiness check.
+   *
+   * **Example** (Dropping the comparison value for an emptiness check)
+   *
+   * ```ts
+   * import { coerceFilterValue } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * coerceFilterValue("isEmpty")("old") // => ""
+   * ```
+   */
   (operator: FilterOperator): (value: string | string[]) => string | string[]
+  /**
+   * Data-first. Turning one selected value into a membership list.
+   *
+   * **Example** (Turning one selected value into a membership list)
+   *
+   * ```ts
+   * import { coerceFilterValue } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * coerceFilterValue("EA", "inArray") // => ["EA"]
+   * ```
+   */
   (value: string | string[], operator: FilterOperator): string | string[]
 } = dual(2, (value: string | string[], operator: FilterOperator): string | string[] => {
   if (getIsValuelessOperator(operator)) return ""
@@ -711,7 +755,29 @@ type RangeFilterOptions = { readonly bounds?: readonly [number, number] | undefi
  * @category getters
  */
 export const getRangeFilterBounds: {
+  /**
+   * Data-last. Sorting numeric endpoints entered in reverse.
+   *
+   * **Example** (Sorting numeric endpoints entered in reverse)
+   *
+   * ```ts
+   * import { getRangeFilterBounds } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * getRangeFilterBounds({})(["8", "2"]) // => [2, 8]
+   * ```
+   */
   (options: RangeFilterOptions): (values: [string, string]) => [number | undefined, number | undefined]
+  /**
+   * Data-first. Clamping endpoints to the allowed range.
+   *
+   * **Example** (Clamping endpoints to the allowed range)
+   *
+   * ```ts
+   * import { getRangeFilterBounds } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * getRangeFilterBounds(["-3", "22"], { bounds: [0, 10] }) // => [0, 10]
+   * ```
+   */
   (values: [string, string], options: RangeFilterOptions): [number | undefined, number | undefined]
 } = dual(
   2,
@@ -734,7 +800,29 @@ export const getRangeFilterBounds: {
  * @category getters
  */
 export const getValidRangeFilterBounds: {
+  /**
+   * Data-last. Accepting a range with no upper endpoint.
+   *
+   * **Example** (Accepting a range with no upper endpoint)
+   *
+   * ```ts
+   * import { getValidRangeFilterBounds } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * getValidRangeFilterBounds({})(["2", ""]) // => [2, undefined]
+   * ```
+   */
   (options: RangeFilterOptions): (values: [string, string]) => [number | undefined, number | undefined] | null
+  /**
+   * Data-first. Rejecting an endpoint outside the configured range.
+   *
+   * **Example** (Rejecting an endpoint outside the configured range)
+   *
+   * ```ts
+   * import { getValidRangeFilterBounds } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * getValidRangeFilterBounds(["2", "20"], { bounds: [0, 10] }) // => null
+   * ```
+   */
   (values: [string, string], options: RangeFilterOptions): [number | undefined, number | undefined] | null
 } = dual(
   2,
@@ -760,7 +848,29 @@ export const getValidRangeFilterBounds: {
  * @category getters
  */
 export const getAriaSort: {
+  /**
+   * Data-last. Leaving a secondary sort column unannounced.
+   *
+   * **Example** (Leaving a secondary sort column unannounced)
+   *
+   * ```ts
+   * import { getAriaSort } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * getAriaSort("sku")([{ id: "qty", desc: true }, { id: "sku", desc: false }]) // => undefined
+   * ```
+   */
   (columnId: string): (sorting: SortingState) => React.AriaAttributes["aria-sort"]
+  /**
+   * Data-first. Announcing a descending primary sort.
+   *
+   * **Example** (Announcing a descending primary sort)
+   *
+   * ```ts
+   * import { getAriaSort } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * getAriaSort([{ id: "qty", desc: true }], "qty") // => "descending"
+   * ```
+   */
   (sorting: SortingState, columnId: string): React.AriaAttributes["aria-sort"]
 } = dual(2, (sorting: SortingState, columnId: string): React.AriaAttributes["aria-sort"] => {
   const sort = sorting[0]
