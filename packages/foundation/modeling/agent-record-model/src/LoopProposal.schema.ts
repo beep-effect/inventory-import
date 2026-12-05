@@ -193,7 +193,7 @@ export const loopBody = (proposal: LoopProposal): string =>
       `| Sessions it could not judge | ${proposal.notJudged} |`,
       `| Days the cases span | ${proposal.spanDays} |`,
       "",
-      `Expects to lower ${measureWords(proposal.expects)}, read from this pull request's own outcome rows on ${proposal.settleBy}.`
+      `Expects to lower ${measureWords(proposal.expects)}. Read this pull request's own outcome rows starting on ${proposal.settleBy}, at least thirty days after merge.`
     ],
     "\n"
   )
