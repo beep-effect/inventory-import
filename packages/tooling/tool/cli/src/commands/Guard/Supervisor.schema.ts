@@ -16,7 +16,11 @@ import { $I } from "../../internal/identity.ts"
 import { GuardOrder } from "./RunGuard.schema.ts"
 
 /**
- * The owner, its launcher and the shutdown settings sent when the supervisor is started.
+ * The owner, launcher and shutdown settings for a run
+ *
+ * **Details**
+ *
+ * The CLI sends this request when it starts the supervisor.
  *
  * @category models
  */
@@ -41,7 +45,11 @@ export declare namespace SupervisorOrder {
 }
 
 /**
- * The work's exit code or signal, on the supervisor's private status pipe.
+ * The work's exit code or signal
+ *
+ * **Details**
+ *
+ * The supervisor writes the outcome to its private status pipe.
  *
  * @category models
  */

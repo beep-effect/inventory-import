@@ -125,8 +125,7 @@ export const guardWordsOf = (order: GuardOrder): ReadonlyArray<string> => [
 ]
 
 /**
- * Why a guard stopped on its own: no tracked processes left, kill rounds spent, or surviving group members of
- * uncertain ownership
+ * Why a guard stopped on its own: no tracked processes left, kill rounds spent, or an unverified group
  *
  * @category models
  */
