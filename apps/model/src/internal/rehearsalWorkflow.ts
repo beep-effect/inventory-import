@@ -7,35 +7,29 @@
 
 import { type WorkflowEvent, WorkflowEntrypoint, type WorkflowStep } from "cloudflare:workers"
 
+import * as DateTime from "effect/DateTime"
+import * as S from "effect/Schema"
+
 import type { D1Database } from "@cloudflare/workers-types"
 
 import { readCapsule, storeCapsule } from "./rehearsalCapsules.ts"
 import type { RehearsalCaptureReceipt, RehearsalRestoreReceipt } from "./rehearsalEntrypoints.ts"
-import { type RehearsalScope, signRehearsalRequest } from "./rehearsalEnvelope.ts"
+import { RehearsalModel, type RehearsalScope, signRehearsalRequest } from "./rehearsalEnvelope.ts"
 
-type Model = "Catalog" | "Usage"
-
-interface ObjectRequest {
-  readonly runId: string
-  readonly model: Model
-  readonly logicalName: string
-}
-
-interface IdentifyRequest {
-  readonly operation: "identify"
-  readonly runId: string
-  readonly model: Model
-  readonly names: ReadonlyArray<string>
-}
-
-interface CaptureRequest extends ObjectRequest {
-  readonly sourceObjectId: string
-}
-
-interface RestoreRequest extends ObjectRequest {
-  readonly schemaSha256: string
-  readonly capsuleSha256: string
-}
+const logicalName = S.NonEmptyString.check(S.makeFilter((value) => new TextEncoder().encode(value).length <= 1024))
+const digest = S.String.check(S.isPattern(/^[a-f0-9]{64}$/))
+const common = { runId: S.NonEmptyString, model: RehearsalModel }
+const isCapture = S.is(S.Struct({ ...common, logicalName, operation: S.Literal("capture"), sourceObjectId: digest }))
+const isRestore = S.is(
+  S.Struct({ ...common, logicalName, operation: S.Literal("restore"), schemaSha256: digest, capsuleSha256: digest })
+)
+const isIdentify = S.is(
+  S.Struct({
+    ...common,
+    operation: S.Literal("identify"),
+    names: S.Array(logicalName).check(S.isMinLength(1), S.isMaxLength(128))
+  })
+)
 
 interface SnapshotObject {
   captureRehearsal(request: { scope: RehearsalScope; token: string }): Promise<RehearsalCaptureReceipt>
@@ -71,17 +65,14 @@ interface DestinationBindings extends OperatorBindings {
 
 const refused = (reason: string) => Promise.reject(new Error(reason))
 
-const address = (env: OperatorBindings, role: OperatorBindings["REHEARSAL_ROLE"], request: ObjectRequest) => {
-  if (
-    env.REHEARSAL_ROLE !== role ||
-    env.REHEARSAL_RUN_ID !== request.runId ||
-    (request.model !== "Catalog" && request.model !== "Usage") ||
-    typeof request.logicalName !== "string" ||
-    request.logicalName.length === 0 ||
-    new TextEncoder().encode(request.logicalName).length > 1024
-  )
-    return undefined
-  const namespace = request.model === "Catalog" ? env.Catalog : env.Usage
+const activeRun = (env: OperatorBindings, role: OperatorBindings["REHEARSAL_ROLE"], runId: string) =>
+  env.REHEARSAL_ROLE === role &&
+  env.REHEARSAL_RUN_ID === runId &&
+  DateTime.toEpochMillis(DateTime.nowUnsafe()) < Number(env.REHEARSAL_EXPIRES_AT) &&
+  Number.isSafeInteger(Number(env.REHEARSAL_EXPIRES_AT))
+
+const address = (env: OperatorBindings, request: RehearsalScope) => {
+  const namespace = env[request.model]
   const scope = { model: request.model, logicalName: request.logicalName, runId: request.runId }
   const run = {
     runId: env.REHEARSAL_RUN_ID,
@@ -97,28 +88,20 @@ const address = (env: OperatorBindings, role: OperatorBindings["REHEARSAL_ROLE"]
 }
 
 /** Reads one inventoried, named source object. Only its ciphertext and verification metadata leave the object. */
-export class CaptureStagingObject extends WorkflowEntrypoint<OperatorBindings, CaptureRequest | IdentifyRequest> {
-  override async run(event: Readonly<WorkflowEvent<CaptureRequest | IdentifyRequest>>, step: WorkflowStep) {
+export class CaptureStagingObject extends WorkflowEntrypoint<OperatorBindings, unknown> {
+  override async run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep) {
     // idFromName derives the provider ID without opening, creating, or waking the object.
     // Resolve candidates privately, then reconcile them against the paginated source inventory.
-    if ("operation" in event.payload) {
-      const { operation, model, names, runId } = event.payload
-      if (operation !== "identify" || !Array.isArray(names) || names.length === 0 || names.length > 128) {
-        return refused("Name resolution accepts between one and 128 candidates.")
-      }
-      const ids: Array<string> = []
-      for (const logicalName of names) {
-        const candidate = address(this.env, "source", { runId, model, logicalName })
-        if (!candidate || !Number.isSafeInteger(candidate.run.expiresAt) || Date.now() >= candidate.run.expiresAt) {
-          return refused("Name resolution requires the active source run.")
-        }
-        ids.push(candidate.binding.objectId)
-      }
-      return { ids }
-    }
     const request = event.payload
-    const target = address(this.env, "source", request)
-    if (!target || target.binding.objectId !== request.sourceObjectId) {
+    if (isIdentify(request) && activeRun(this.env, "source", request.runId)) {
+      const namespace = this.env[request.model]
+      return { ids: request.names.map((name) => namespace.idFromName(name).toString()) }
+    }
+    if (!isCapture(request) || !activeRun(this.env, "source", request.runId)) {
+      return refused("Source operation requires a valid inventory request for the active run.")
+    }
+    const target = address(this.env, request)
+    if (target.binding.objectId !== request.sourceObjectId) {
       return refused("The source name must derive the inventoried physical object ID in this run.")
     }
     return step.do("Capture inventoried object", async () => {
@@ -136,22 +119,17 @@ export class CaptureStagingObject extends WorkflowEntrypoint<OperatorBindings, C
 }
 
 /** Restores one authenticated capsule into the isolated namespace, after independent schema approval. */
-export class RestoreStagingObject extends WorkflowEntrypoint<DestinationBindings, RestoreRequest> {
-  override async run(
-    event: Readonly<WorkflowEvent<RestoreRequest>>,
-    step: WorkflowStep
-  ): Promise<RehearsalRestoreReceipt> {
+export class RestoreStagingObject extends WorkflowEntrypoint<DestinationBindings, unknown> {
+  override async run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<RehearsalRestoreReceipt> {
     const request = event.payload
-    const target = address(this.env, "destination", request)
-    const approved =
-      request.model === "Catalog" ? this.env.CATALOG_REVIEWED_SCHEMA_DIGESTS : this.env.USAGE_REVIEWED_SCHEMA_DIGESTS
-    if (
-      !target ||
-      !/^[a-f0-9]{64}$/.test(request.schemaSha256) ||
-      !approved?.split(",").includes(request.schemaSha256)
-    ) {
-      return refused("The destination requires a reviewed schema digest for this model and run.")
+    if (!isRestore(request) || !activeRun(this.env, "destination", request.runId)) {
+      return refused("Restore requires a valid isolated operation for the active run.")
     }
+    const target = address(this.env, request)
+    const approved =
+      this.env[request.model === "Catalog" ? "CATALOG_REVIEWED_SCHEMA_DIGESTS" : "USAGE_REVIEWED_SCHEMA_DIGESTS"]
+    if (!approved?.split(",").includes(request.schemaSha256))
+      return refused("The schema digest needs independent approval.")
     return step.do("Restore and verify isolated object", async () => {
       const envelope = await readCapsule(this.env.REHEARSAL_CAPSULES, request.capsuleSha256)
       const token = await signRehearsalRequest(target.run, target.scope, {

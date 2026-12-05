@@ -34,9 +34,7 @@ export const storeCapsule = async (db: D1Database, envelope: string) => {
   return { capsuleSha256, parts }
 }
 
-/** Check completeness and content integrity when loading an isolated transfer. */
-export const readCapsule = async (db: D1Database, digest: string) => {
-  if (!/^[a-f0-9]{64}$/.test(digest)) return refused("Invalid capsule digest.")
+const partCount = async (db: D1Database, digest: string) => {
   const stats = await db
     .prepare("SELECT COUNT(*) AS parts, SUM(length(payload)) AS bytes FROM rehearsal_capsule WHERE digest = ?")
     .bind(digest)
@@ -44,8 +42,12 @@ export const readCapsule = async (db: D1Database, digest: string) => {
   if (!stats?.bytes || stats.bytes > maxCapsuleBytes || stats.parts !== Math.ceil(stats.bytes / partSize)) {
     return refused("Incomplete capsule in the isolated transfer buffer.")
   }
+  return stats.parts
+}
+
+const orderedParts = async (db: D1Database, digest: string, parts: number) => {
   const payload: Array<string> = []
-  for (let start = 0; start < stats.parts; start += 8) {
+  for (let start = 0; start < parts; start += 8) {
     const page = await db
       .prepare("SELECT part, payload FROM rehearsal_capsule WHERE digest = ? AND part >= ? AND part < ? ORDER BY part")
       .bind(digest, start, start + 8)
@@ -56,8 +58,16 @@ export const readCapsule = async (db: D1Database, digest: string) => {
       payload.push(row.payload)
     }
   }
+  return payload
+}
+
+/** Check completeness and content integrity when loading an isolated transfer. */
+export const readCapsule = async (db: D1Database, digest: string) => {
+  if (!/^[a-f0-9]{64}$/.test(digest)) return refused("Invalid capsule digest.")
+  const parts = await partCount(db, digest)
+  const payload = await orderedParts(db, digest, parts)
   const value = payload.join("")
-  if (payload.length !== stats.parts || (await hash(value)) !== digest)
+  if (payload.length !== parts || (await hash(value)) !== digest)
     return refused("Capsule content differs from its receipt.")
   return value
 }
