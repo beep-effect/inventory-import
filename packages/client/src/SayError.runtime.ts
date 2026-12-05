@@ -79,10 +79,46 @@ let refusals: ReadonlyArray<(error: unknown) => O.Option<RefusalWords>> = []
  * tag, so a refusal left without words fails the type-check here, whoever calls it. `sayError` reads them before its
  * fallbacks, so a refusal given words never reads "Something went wrong".
  *
- * @example installRejectionSentences(SomeApi.rejections, { NotOpen: () => ({ title: "...", sentence: "..." }) })
+ * @category programs
  */
 export const installRejectionSentences: {
+  /**
+   * Data-last: choose the wording before its schema.
+   *
+   * **Example** (Explaining why a closed draft cannot be saved)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as S from "effect/Schema"
+   * import { installRejectionSentences, installedRefusals } from "@inventory/client/SayError.runtime"
+   *
+   * const refused = S.TaggedStruct("NotOpen", {})
+   * const words = { NotOpen: () => ({ title: "Editing is closed", sentence: "Open another draft." }) }
+   * installRejectionSentences<typeof refused.Type>(words)(refused)
+   * const latest = installedRefusals().at(-1)
+   * latest && O.getOrThrow(latest(refused.make({}))).sentence
+   * // => "Open another draft."
+   * ```
+   */
   <Refused extends Refusal>(words: RefusalSentences<Refused>): (rejections: S.Schema<Refused>) => void
+  /**
+   * Data-first: register the schema with its wording.
+   *
+   * **Example** (Giving a refused edit its own message)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as S from "effect/Schema"
+   * import { installRejectionSentences, installedRefusals } from "@inventory/client/SayError.runtime"
+   *
+   * const refused = S.TaggedStruct("CannotEdit", {})
+   * const words = { CannotEdit: () => ({ title: "Editing is closed", sentence: "Open another draft." }) }
+   * installRejectionSentences(refused, words)
+   * const latest = installedRefusals().at(-1)
+   * latest && O.getOrThrow(latest(refused.make({}))).sentence
+   * // => "Open another draft."
+   * ```
+   */
   <Refused extends Refusal>(rejections: S.Schema<Refused>, words: RefusalSentences<Refused>): void
 } = dual(
   2,

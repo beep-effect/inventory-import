@@ -35,10 +35,45 @@ export const nextMicrotask: Effect.Effect<void> = Effect.callback<void>((resume)
  * inside an atom registry's subscriber, never sets an atom from inside another atom's write. A throw in `ended` is
  * logged at Error. The Effect never fails, so a forked fiber ends quietly, as a handled Promise did.
  *
- * @example pageRuntime().runFork(call((api) => api.imports.get(input)).pipe(onceEnded((exit) => Exit.match(exit, {...}))))
+ * @category combinators
  */
 export const onceEnded: {
+  /**
+   * Data-last: supply the follow-up before the work.
+   *
+   * **Example** (Delivering a successful result to the follow-up)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Exit from "effect/Exit"
+   * import { onceEnded } from "@inventory/client/Api.rules"
+   *
+   * const seen: Array<number> = []
+   * const finish = onceEnded((exit: Exit.Exit<number, never>) => {
+   *   if (Exit.isSuccess(exit)) seen.push(exit.value)
+   * })
+   * await Effect.runPromise(finish(Effect.succeed(7)))
+   * seen
+   * // => [7]
+   * ```
+   */
   <A, E>(ended: (exit: Exit.Exit<A, E>) => void): <R>(self: Effect.Effect<A, E, R>) => Effect.Effect<void, never, R>
+  /**
+   * Data-first: run the follow-up after the supplied work.
+   *
+   * **Example** (Reporting failure while letting the caller finish)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Exit from "effect/Exit"
+   * import { onceEnded } from "@inventory/client/Api.rules"
+   *
+   * const seen: Array<boolean> = []
+   * await Effect.runPromise(onceEnded(Effect.fail("offline"), (exit) => { seen.push(Exit.isFailure(exit)) }))
+   * seen
+   * // => [true]
+   * ```
+   */
   <A, E, R>(self: Effect.Effect<A, E, R>, ended: (exit: Exit.Exit<A, E>) => void): Effect.Effect<void, never, R>
 } = dual(
   2,
