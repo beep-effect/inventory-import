@@ -1511,7 +1511,7 @@ export const unpinColumn: {
 )
 
 /**
- * The least and the most a column may be sized to in `room` pixels: 48 to 800 ({@link ColumnWidth}), and, while a
+ * The least and the most a column may be sized to in `room` pixels: 48 to 800 (`ColumnWidth`), and, while a
  * column is held, no wider than keeps every value clear of the held columns ({@link leavesRoom}), never below 48. The
  * range is of the column's own width; the view's {@link iconRoom} is drawn beside it.
  *
