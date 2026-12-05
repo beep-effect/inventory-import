@@ -271,42 +271,42 @@ const authorizationMessage: {
  * @category converting
  */
 export const signRehearsalRequest: {
+  /**
+   * Data-last: the scope and the authorization first, then the run that signs.
+   *
+   * **Example** (Signing a capture permit with a run given later)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { RehearsalAuthorization, RehearsalRun, RehearsalScope } from "./rehearsalEnvelope.ts"
+   * import { signRehearsalRequest } from "./rehearsalEnvelope.ts"
+   *
+   * const now = DateTime.nowUnsafe()
+   * const run: RehearsalRun = {
+   *   runId: "example-run",
+   *   expiresAt: DateTime.toEpochMillis(now) + 60_000,
+   *   secret: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+   *   authorizationSecret: "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+   * }
+   * const scope: RehearsalScope = { runId: "example-run", model: "Catalog", logicalName: "example-object" }
+   * const capture: RehearsalAuthorization = {
+   *   operation: "capture",
+   *   binding: {
+   *     accountId: "11111111111111111111111111111111",
+   *     workerName: "example-source-worker",
+   *     objectId: "2222222222222222222222222222222222222222222222222222222222222222"
+   *   }
+   * }
+   * const signFor = signRehearsalRequest(scope, capture)
+   * const signing = signFor(run)
+   * const token = await Effect.runPromise(signing)
+   * token.length
+   * // => 43
+   * ```
+   */
   (
-    /**
-     * Data-last: the scope and the authorization first, then the run that signs.
-     *
-     * **Example** (Signing a capture permit with a run given later)
-     *
-     * ```ts
-     * import * as DateTime from "effect/DateTime"
-     * import * as Effect from "effect/Effect"
-     *
-     * import type { RehearsalAuthorization, RehearsalRun, RehearsalScope } from "./rehearsalEnvelope.ts"
-     * import { signRehearsalRequest } from "./rehearsalEnvelope.ts"
-     *
-     * const now = DateTime.nowUnsafe()
-     * const run: RehearsalRun = {
-     *   runId: "example-run",
-     *   expiresAt: DateTime.toEpochMillis(now) + 60_000,
-     *   secret: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
-     *   authorizationSecret: "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
-     * }
-     * const scope: RehearsalScope = { runId: "example-run", model: "Catalog", logicalName: "example-object" }
-     * const capture: RehearsalAuthorization = {
-     *   operation: "capture",
-     *   binding: {
-     *     accountId: "11111111111111111111111111111111",
-     *     workerName: "example-source-worker",
-     *     objectId: "2222222222222222222222222222222222222222222222222222222222222222"
-     *   }
-     * }
-     * const signFor = signRehearsalRequest(scope, capture)
-     * const signing = signFor(run)
-     * const token = await Effect.runPromise(signing)
-     * token.length
-     * // => 43
-     * ```
-     */
     scope: RehearsalScope,
     authorization: RehearsalAuthorization
   ): (run: RehearsalAuthorizationRun) => Effect.Effect<string, RehearsalEnvelopeRefused>
