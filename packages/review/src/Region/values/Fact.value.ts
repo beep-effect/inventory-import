@@ -1,5 +1,5 @@
 /**
- * `Fact`, as `internal/schema/activity.ts` first wrote it.
+ * Pairs a label with its value in the import activity panel.
  *
  * @packageDocumentation
  */

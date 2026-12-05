@@ -1,6 +1,5 @@
 /**
- * One line of the work list beside the table. Its identity is the one it had in `internal/draft/lines.ts`,
- * `@beep/inventory/review/workList/WorkItem`.
+ * Describes one problem kind and the work remaining for it in the list beside the table.
  *
  * @packageDocumentation
  */

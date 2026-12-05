@@ -1,6 +1,6 @@
 /**
- * How this browser's `localStorage` is read for the review's kept values: the text kept under a key as `Atom.kvs`
- * reads it, and the failure a read or a write the browser refuses is. The store over them is `Kept.runtime.ts`.
+ * Reads the review's persisted values from localStorage in the format Atom.kvs expects and reports storage reads
+ * or writes refused by the browser.
  *
  * @packageDocumentation
  */
@@ -17,7 +17,6 @@ import { storageText } from "@beep/browser/Storage"
 
 import { $I } from "../internal/identity.ts"
 
-// The identity this reading had in `internal/browser.ts`, kept byte for byte: its schema's identifier is
 const encodeJsonString = S.encodeResult(S.fromJsonString(S.String))
 const LegacyWord = S.String.check(S.isPattern(/^(?!null$|true$|false$)[a-z]+$/))
 const StorageText = S.String.pipe(

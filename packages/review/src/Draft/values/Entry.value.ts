@@ -1,5 +1,5 @@
 /**
- * `Entry`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
+ * Describes each entry the review list can display, including rows, headings and groups of fixes.
  *
  * @packageDocumentation
  */

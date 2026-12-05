@@ -1,5 +1,5 @@
 /**
- * `Layout`, as `internal/schema/vocabulary.ts` first wrote it.
+ * Selects a review layout for the available page width.
  *
  * @packageDocumentation
  */
