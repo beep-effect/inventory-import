@@ -1,5 +1,5 @@
 /**
- * The blocks of @alchemy.run/domain one file declares, read from its syntax tree: a call of a block's maker, under
+ * The Alchemy domain blocks one file declares, read from its syntax tree: a call of a block's maker, under
  * whichever name the file imported it by (`Domain.View(` through `import * as Domain from "@alchemy.run/domain"`, or
  * from `"@alchemy.run/domain/index"`, or through `import Domain = require("@alchemy.run/domain")`, `View(` through
  * `import { View } from "@alchemy.run/domain"`, `View.make(` through `import * as View from

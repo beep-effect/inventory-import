@@ -8,7 +8,7 @@
  * Each screen is read from its syntax tree, and a name is judged by where the file binds it. What passes: a name the
  * file binds at its top level or imports and no function sets again or writes into; what a hook holds (`useRef(null)`,
  * a member of what `useAtomValue` gave, through a namespace import too); a member of either; an element of a list that
- * is itself steady. A hook is a `use…` name imported from react, react-dom, @effect/atom-react, or a module the
+ * is itself steady. A hook is a `use…` name imported from react, react-dom, the Effect React atom package, or a module the
  * repository names as one of hooks by its exact path (an export of a package whose file is a `*.hook.ts` or sits in
  * its `src/hooks`, as the vendored kit's do; a `*.hook.ts` file imported by its path): a function merely named `use…`,
  * or one from a module that only sits in a `hooks` or `components` folder, is judged by what it returns.

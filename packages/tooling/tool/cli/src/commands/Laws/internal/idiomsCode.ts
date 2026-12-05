@@ -9,7 +9,7 @@
  *   `!=` with the literal `""`. An optional chain, parentheses, `!`, `as` and `satisfies` around the `.length` count
  *   the same.
  * - I3, a module's header: the first comment in the file, past a hashbang and a tool's directive comments
- *   (`// @ts-…`, `/// <reference …>`, `// oxlint-…`, `// eslint-…`), before any statement. A `//` or a `/* *\/` there is
+ *   (a TypeScript directive, `/// <reference …>`, `// oxlint-…`, `// eslint-…`), before any statement. A `//` or a `/* *\/` there is
  *   a break in any file. In a source module, no comment there is a break, and so is a JSDoc block with no
  *   `@packageDocumentation`. A comment after an opening `"use client"` is read as a header written in the wrong
  *   place. A header with no blank line after it is a break too (`docs/standards/imports.md`, IM-2): oxfmt keeps a
@@ -257,7 +257,7 @@ const asComment = (value: unknown): O.Option<Comment> =>
     ? O.some({ type: value["type"], value: value["value"], start: value["start"] })
     : O.none()
 
-/** A tool's directive comment, which may come before a header: `// @ts-…`, `/// <reference …>`, `// oxlint-…`. */
+/** A tool's directive comment, which may come before a header: a TypeScript directive, `/// <reference …>`, `// oxlint-…`. */
 const isToolDirective = (comment: Comment): boolean =>
   /^\s*(?:@ts-|oxlint-|eslint-)/.test(comment.value) ||
   (comment.type === "Line" && /^\/\s*<(?:reference|amd-module)\b/.test(comment.value))

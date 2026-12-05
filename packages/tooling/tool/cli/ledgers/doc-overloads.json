@@ -27,7 +27,6 @@
   "packages/tooling/tool/cli/src/commands/Laws/Defaults.check.ts": 2,
   "packages/tooling/tool/cli/src/commands/Laws/EffectImports.check.ts": 2,
   "packages/tooling/tool/cli/src/commands/Laws/internal/effectImportsCode.ts": 12,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/failuresCode.ts": 18,
   "packages/tooling/tool/cli/src/commands/Laws/internal/identityChains.ts": 19,
   "packages/tooling/tool/cli/src/commands/Laws/internal/identitySyntax.ts": 14,
   "packages/tooling/tool/cli/src/commands/Laws/internal/idiomsCode.ts": 6,

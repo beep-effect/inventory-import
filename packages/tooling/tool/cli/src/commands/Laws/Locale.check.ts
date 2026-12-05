@@ -29,7 +29,7 @@ const readerTextLeftOut = [
   "apps/docs/"
 ]
 
-/** Reader formatting goes through @beep/locale and catalogs are checked against their cases.
+/** Reader formatting goes through the shared locale package and catalogs are checked against their cases.
  * Repository tooling, deployment code and the app CLI stay English under the docs-and-cli-stay-english decision.
  */
 export const formatSpec: ListedSpec = {

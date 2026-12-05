@@ -952,10 +952,11 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
 /**
  * Checks the files against the baseline, or with `write` lowers the baseline to what the tree holds.
  *
- * @param only The files to read, from the root or from the folder the command runs in; every file when none is named.
- * @param options `write` lowers the baseline: refused with files named, and when any file is over its baseline.
- *   `exempt` is the files that keep places on purpose: the command passes `exemptions`. It has no default, so a test
- *   in a made-up tree says which it means and is not failed for a file of this repository that its tree lacks.
+ * **Details**
+ *
+ * File names resolve from the root or the current folder. Omitting them scans every file. Writing a lower baseline
+ * requires a full scan and fails if any file exceeds its allowance. The caller supplies the exemptions explicitly,
+ * so a test can name the files in its own tree.
  */
 export const defaults: {
   (options: {

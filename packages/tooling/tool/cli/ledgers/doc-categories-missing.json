@@ -187,7 +187,7 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/effectImportsCode.ts": 6,
   "packages/tooling/tool/cli/src/commands/Laws/internal/effectImportsJudge.ts": 21,
   "packages/tooling/tool/cli/src/commands/Laws/internal/eventPropsCode.ts": 5,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/failuresCode.ts": 13,
+  "packages/tooling/tool/cli/src/commands/Laws/internal/failuresCode.ts": 4,
   "packages/tooling/tool/cli/src/commands/Laws/internal/identityChains.ts": 36,
   "packages/tooling/tool/cli/src/commands/Laws/internal/identityCode.ts": 5,
   "packages/tooling/tool/cli/src/commands/Laws/internal/identityFix.ts": 2,
