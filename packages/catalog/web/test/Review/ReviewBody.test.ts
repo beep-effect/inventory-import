@@ -42,7 +42,7 @@ it.effect(
       ...emptyTable,
       notes: [{ kind: "BlankRows", level: "Warning", message: "Check the skipped rows.", rows: [] }]
     })
-    const registry = yield* registryOnTestClock(registryStart)
+    const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { imports: {} } })
     const html = yield* rendered(
       React.createElement(RegistryContext, { value: registry }, React.createElement(ReaderWarnings, { table }))
     )
@@ -53,7 +53,7 @@ it.effect(
 it.effect(
   "draws the held-confirm alert while the newer version loads",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
-    const registry = yield* registryOnTestClock(registryStart)
+    const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { imports: {} } })
     const html = yield* rendered(
       React.createElement(
         RegistryContext,
