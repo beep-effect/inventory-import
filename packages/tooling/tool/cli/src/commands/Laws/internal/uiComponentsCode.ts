@@ -49,12 +49,11 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
-import { unreadable } from "./budget.ts"
 import { bare, isNamed } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
+import { child, isNode, nameOf, nodes, readParsed, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * How deep a module is read for components
@@ -748,13 +747,10 @@ export const uiComponentsIn = ({
   readonly file: string
   readonly source: string
   readonly depth?: ComponentDepth
-}): Result.Result<ReadonlyArray<UiComponent>, Stopped> => {
-  const deep = unreadable(source)
-  if (P.isNotUndefined(deep)) return Result.fail(deep)
-  const parsed = parsedAs({ file, source })
-  if (O.isSome(parsed.failed)) return Result.fail(parsed.failed.value)
-  return O.match(parsed.program, {
-    onNone: () => Result.succeed(A.empty<UiComponent>()),
-    onSome: (program) => Result.succeed(uiComponentsOf({ program, source, depth }))
-  })
-}
+}): Result.Result<ReadonlyArray<UiComponent>, Stopped> =>
+  Result.map(readParsed({ file, source }), (parsed) =>
+    O.match(parsed.program, {
+      onNone: () => A.empty<UiComponent>(),
+      onSome: (program) => uiComponentsOf({ program, source, depth })
+    })
+  )

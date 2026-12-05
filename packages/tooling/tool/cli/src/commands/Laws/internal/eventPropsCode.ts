@@ -52,7 +52,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -61,11 +60,9 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { collapsedLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
-import type { Stopped } from "./budget.ts"
 import { LawRead } from "./budget.ts"
-import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, nameOf, nodes, readProgram, syntaxNodeTypes } from "./tryCode.ts"
+import { child, lawReadOf, nameOf, nodes, syntaxNodeTypes } from "./tryCode.ts"
 import { uiComponentsWithPropsOf } from "./uiComponentsCode.ts"
 
 /**
@@ -514,40 +511,45 @@ const byLine: Order.Order<EventPropAt> = Order.mapInput(Order.Number, (found: Ev
  */
 export const readEventProps = (input: { readonly file: string; readonly source: string }): EventPropsRead => {
   const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): EventPropsRead =>
-    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
-  const whole = readProgram({ file, source })
-  if (Result.isFailure(whole)) return unreadAt(whole.failure)
-  const program = whole.success.program
-  const body = nodes(program["body"])
-  const declared = declaredTypesOf(body)
-  const { judge, propsMembers } = judgeIn({ declared, atoms: atomNamesOf(body) })
-  const propsTypes: ReadonlyArray<Declared> = A.filter(declared, (one: Declared) => isPropsName(one.name))
-  const named: ReadonlyArray<Node> = A.flatMap(propsTypes, (one: Declared) => propsMembers(one.node, followSteps))
-  const taken: ReadonlyArray<Node> = A.flatMap(uiComponentsWithPropsOf({ program, source, depth: "Any" }), (found) =>
-    O.match(found.propsNode, { onNone: () => [], onSome: (node) => propsMembers(node, followSteps) })
-  )
-  const members = A.dedupeWith(
-    A.filter(
-      A.appendAll(named, taken),
-      (member) => member.type === "TSPropertySignature" && EventPropName.is(memberName(member))
-    ),
-    (one: Node, other: Node) => one.start === other.start
-  )
-  const found = A.flatMap(members, (member): ReadonlyArray<EventPropAt> => {
-    const type = memberType(member)
-    const verdict: Verdict = O.match(type, { onNone: () => "NotFunction", onSome: (node) => judge(node, followSteps) })
-    return verdict === "Atom" || verdict === "NotFunction"
-      ? [
-          EventPropAt.make({
-            line: lineAt(member.start),
-            prop: memberName(member),
-            kind: verdict,
-            written: O.match(type, { onNone: () => "no type", onSome: (node) => writtenOf({ source, type: node }) })
-          })
-        ]
-      : []
+  return lawReadOf({
+    file,
+    source,
+    stopped: (at): EventPropsRead => LawRead.Stopped(at),
+    read: ({ program, lineAt }): EventPropsRead => {
+      const body = nodes(program["body"])
+      const declared = declaredTypesOf(body)
+      const { judge, propsMembers } = judgeIn({ declared, atoms: atomNamesOf(body) })
+      const propsTypes: ReadonlyArray<Declared> = A.filter(declared, (one: Declared) => isPropsName(one.name))
+      const named: ReadonlyArray<Node> = A.flatMap(propsTypes, (one: Declared) => propsMembers(one.node, followSteps))
+      const taken: ReadonlyArray<Node> = A.flatMap(
+        uiComponentsWithPropsOf({ program, source, depth: "Any" }),
+        (found) => O.match(found.propsNode, { onNone: () => [], onSome: (node) => propsMembers(node, followSteps) })
+      )
+      const members = A.dedupeWith(
+        A.filter(
+          A.appendAll(named, taken),
+          (member) => member.type === "TSPropertySignature" && EventPropName.is(memberName(member))
+        ),
+        (one: Node, other: Node) => one.start === other.start
+      )
+      const found = A.flatMap(members, (member): ReadonlyArray<EventPropAt> => {
+        const type = memberType(member)
+        const verdict: Verdict = O.match(type, {
+          onNone: () => "NotFunction",
+          onSome: (node) => judge(node, followSteps)
+        })
+        return verdict === "Atom" || verdict === "NotFunction"
+          ? [
+              EventPropAt.make({
+                line: lineAt(member.start),
+                prop: memberName(member),
+                kind: verdict,
+                written: O.match(type, { onNone: () => "no type", onSome: (node) => writtenOf({ source, type: node }) })
+              })
+            ]
+          : []
+      })
+      return LawRead.Read({ found: A.sort(found, byLine) })
+    }
   })
-  return LawRead.Read({ found: A.sort(found, byLine) })
 }

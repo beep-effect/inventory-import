@@ -89,12 +89,11 @@ import { $I } from "../../../internal/identity.ts"
 import { SpecifierKind, UiHolds } from "../Kinds.schema.ts"
 import { boundBy } from "./atomNamesCode.ts"
 import type { Stopped } from "./budget.ts"
-import { unreadable } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
+import { child, isNode, nameOf, nodes, readParsed, syntaxNodeTypes } from "./tryCode.ts"
 import { CapitalName, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
 /**
@@ -813,13 +812,10 @@ export const uiExportsIn = ({
 }: {
   readonly file: string
   readonly source: string
-}): Result.Result<ReadonlyArray<UiExport>, Stopped> => {
-  const deep = unreadable(source)
-  if (P.isNotUndefined(deep)) return Result.fail(deep)
-  const parsed = parsedAs({ file, source })
-  if (O.isSome(parsed.failed)) return Result.fail(parsed.failed.value)
-  return O.match(parsed.program, {
-    onNone: () => Result.succeed(A.empty<UiExport>()),
-    onSome: (program) => Result.succeed(uiExportsOf({ file, program, source }))
-  })
-}
+}): Result.Result<ReadonlyArray<UiExport>, Stopped> =>
+  Result.map(readParsed({ file, source }), (parsed) =>
+    O.match(parsed.program, {
+      onNone: () => A.empty<UiExport>(),
+      onSome: (program) => uiExportsOf({ file, program, source })
+    })
+  )

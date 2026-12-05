@@ -54,11 +54,10 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import type { Stopped, Unread } from "./budget.ts"
+import type { Unread } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
-import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { children, identifierName, isNode, nodes, readProgram, sourceOf, syntaxNodeTypes } from "./tryCode.ts"
+import { children, identifierName, isNode, lawReadOf, nodes, sourceOf, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * One member that is not PascalCase: its line, from 1, the member as written, and the word to write instead.
@@ -343,111 +342,113 @@ const byLine: Order.Order<LiteralCasePlace> = Order.mapInput(Order.Number, (plac
  */
 export const readLiteralCase = (input: { readonly file: string; readonly source: string }): LiteralCaseRead => {
   const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): LiteralCaseRead => ({
-    found: [],
-    emptyMarks: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-  })
-  const whole = readProgram({ file, source })
-  if (Result.isFailure(whole)) return unreadAt(whole.failure)
-  const program = whole.success.program
-
-  // Each line comment that is a mark: its line, and whether it says why.
-  const marks = A.filterMap(whole.success.comments, (comment) =>
-    lineComment(comment).pipe(
-      O.flatMap(({ value, start }) =>
-        O.map(Str.match(mark)(value), (said) => ({
-          line: lineAt(start),
-          why: O.exists(A.get(said, 1), (why) => Str.isNonEmpty(Str.trim(why)))
-        }))
-      ),
-      Result.fromOption(() => undefined)
-    )
-  )
-  const markedLines = A.map(
-    A.filter(marks, ({ why }) => why),
-    ({ line }) => line
-  )
-  const imports = A.filter(nodes(program["body"]), (statement) => statement.type === "ImportDeclaration")
-  const schemas = importedAs({ imports, module: "effect/Schema", name: O.none() })
-  const datas = importedAs({ imports, module: "effect/Data", name: O.none() })
-  const kits = importedAs({ imports, module: "@beep/schema/LiteralKit", name: O.some("LiteralKit") })
-
-  /** The members a node declares, when it is one of the calls or the type the law reads. */
-  const membersOf = (node: Node): ReadonlyArray<{ readonly member: string; readonly at: number }> => {
-    if (node.type === "TSTypeReference") {
-      const typeName = node["typeName"]
-      const isTaggedEnum =
-        isNode(typeName) &&
-        typeName.type === "TSQualifiedName" &&
-        O.exists(identifierName(typeName["left"]), (owner) => A.contains(datas, owner)) &&
-        O.exists(identifierName(typeName["right"]), (name) => name === "TaggedEnum")
-      if (!isTaggedEnum) return []
-      const cases = isNode(node["typeArguments"]) ? A.head(nodes(node["typeArguments"]["params"])) : O.none()
-      return O.match(cases, {
-        onNone: () => [],
-        onSome: (literal) =>
-          literal.type === "TSTypeLiteral"
-            ? A.filterMap(nodes(literal["members"]), (member) =>
-                member.type === "TSPropertySignature"
-                  ? Result.fromOption(keyOf(member), () => undefined)
-                  : Result.failVoid
-              )
-            : []
-      })
-    }
-    if (node.type !== "CallExpression") return []
-    const callee = bare(node["callee"])
-    if (O.exists(identifierName(callee), (name) => A.contains(kits, name))) return listed(node)
-    const onSchema = memberOn({ node: callee, owners: schemas })
-    if (O.exists(onSchema, (name) => name === "Literals")) return listed(node)
-    if (O.exists(onSchema, (name) => A.contains(onceCalls, name))) return first(node)
-    if (O.exists(onSchema, (name) => name === "TaggedUnion")) return keyed(node)
-    if (O.exists(memberOn({ node: callee, owners: datas }), (name) => A.contains(dataCalls, name))) return first(node)
-    if (
-      isNode(callee) &&
-      callee.type === "CallExpression" &&
-      O.exists(memberOn({ node: callee["callee"], owners: schemas }), (name) => A.contains(twiceCalls, name))
-    )
-      return first(node)
-    return []
-  }
-
-  // Each call the law reads that has a member to refuse, in the order of the source.
-  const read = A.sort(
-    A.filterMap(heldNodes({ program, reads: (node) => A.isReadonlyArrayNonEmpty(membersOf(node)) }), (held) => {
-      const refusable = A.filter(membersOf(held.node), ({ member }) => !isPascalCase(member))
-      return A.isReadonlyArrayEmpty(refusable) ? Result.failVoid : Result.succeed({ held, refusable })
+  return lawReadOf({
+    file,
+    source,
+    stopped: (at): LiteralCaseRead => ({
+      found: [],
+      emptyMarks: [],
+      unread: O.some(at)
     }),
-    Order.mapInput(Order.Number, ({ held }: { readonly held: Held }) => held.node.start)
-  )
-  // A mark keeps one call: the first below it, directly or through what holds the call.
-  const [, findings] = A.mapAccum(read, HashSet.empty<number>(), (used, { held, refusable }) => {
-    const above = held.holder.pipe(
-      A.fromOption,
-      A.append(held.node.start),
-      A.map((at) => lineAt(at) - 1)
-    )
-    const kept = A.findFirst(above, (line) => A.contains(markedLines, line) && !HashSet.has(used, line))
-    return O.isSome(kept)
-      ? [HashSet.add(used, kept.value), []]
-      : [
-          used,
-          A.map(refusable, ({ member, at }): LiteralCasePlace => ({
-            line: lineAt(at),
-            member,
-            word: pascalWord(member)
-          }))
-        ]
+    read: ({ program, comments, lineAt }): LiteralCaseRead => {
+      // Each line comment that is a mark: its line, and whether it says why.
+      const marks = A.filterMap(comments, (comment) =>
+        lineComment(comment).pipe(
+          O.flatMap(({ value, start }) =>
+            O.map(Str.match(mark)(value), (said) => ({
+              line: lineAt(start),
+              why: O.exists(A.get(said, 1), (why) => Str.isNonEmpty(Str.trim(why)))
+            }))
+          ),
+          Result.fromOption(() => undefined)
+        )
+      )
+      const markedLines = A.map(
+        A.filter(marks, ({ why }) => why),
+        ({ line }) => line
+      )
+      const imports = A.filter(nodes(program["body"]), (statement) => statement.type === "ImportDeclaration")
+      const schemas = importedAs({ imports, module: "effect/Schema", name: O.none() })
+      const datas = importedAs({ imports, module: "effect/Data", name: O.none() })
+      const kits = importedAs({ imports, module: "@beep/schema/LiteralKit", name: O.some("LiteralKit") })
+
+      /** The members a node declares, when it is one of the calls or the type the law reads. */
+      const membersOf = (node: Node): ReadonlyArray<{ readonly member: string; readonly at: number }> => {
+        if (node.type === "TSTypeReference") {
+          const typeName = node["typeName"]
+          const isTaggedEnum =
+            isNode(typeName) &&
+            typeName.type === "TSQualifiedName" &&
+            O.exists(identifierName(typeName["left"]), (owner) => A.contains(datas, owner)) &&
+            O.exists(identifierName(typeName["right"]), (name) => name === "TaggedEnum")
+          if (!isTaggedEnum) return []
+          const cases = isNode(node["typeArguments"]) ? A.head(nodes(node["typeArguments"]["params"])) : O.none()
+          return O.match(cases, {
+            onNone: () => [],
+            onSome: (literal) =>
+              literal.type === "TSTypeLiteral"
+                ? A.filterMap(nodes(literal["members"]), (member) =>
+                    member.type === "TSPropertySignature"
+                      ? Result.fromOption(keyOf(member), () => undefined)
+                      : Result.failVoid
+                  )
+                : []
+          })
+        }
+        if (node.type !== "CallExpression") return []
+        const callee = bare(node["callee"])
+        if (O.exists(identifierName(callee), (name) => A.contains(kits, name))) return listed(node)
+        const onSchema = memberOn({ node: callee, owners: schemas })
+        if (O.exists(onSchema, (name) => name === "Literals")) return listed(node)
+        if (O.exists(onSchema, (name) => A.contains(onceCalls, name))) return first(node)
+        if (O.exists(onSchema, (name) => name === "TaggedUnion")) return keyed(node)
+        if (O.exists(memberOn({ node: callee, owners: datas }), (name) => A.contains(dataCalls, name)))
+          return first(node)
+        if (
+          isNode(callee) &&
+          callee.type === "CallExpression" &&
+          O.exists(memberOn({ node: callee["callee"], owners: schemas }), (name) => A.contains(twiceCalls, name))
+        )
+          return first(node)
+        return []
+      }
+
+      // Each call the law reads that has a member to refuse, in the order of the source.
+      const read = A.sort(
+        A.filterMap(heldNodes({ program, reads: (node) => A.isReadonlyArrayNonEmpty(membersOf(node)) }), (held) => {
+          const refusable = A.filter(membersOf(held.node), ({ member }) => !isPascalCase(member))
+          return A.isReadonlyArrayEmpty(refusable) ? Result.failVoid : Result.succeed({ held, refusable })
+        }),
+        Order.mapInput(Order.Number, ({ held }: { readonly held: Held }) => held.node.start)
+      )
+      // A mark keeps one call: the first below it, directly or through what holds the call.
+      const [, findings] = A.mapAccum(read, HashSet.empty<number>(), (used, { held, refusable }) => {
+        const above = held.holder.pipe(
+          A.fromOption,
+          A.append(held.node.start),
+          A.map((at) => lineAt(at) - 1)
+        )
+        const kept = A.findFirst(above, (line) => A.contains(markedLines, line) && !HashSet.has(used, line))
+        return O.isSome(kept)
+          ? [HashSet.add(used, kept.value), []]
+          : [
+              used,
+              A.map(refusable, ({ member, at }): LiteralCasePlace => ({
+                line: lineAt(at),
+                member,
+                word: pascalWord(member)
+              }))
+            ]
+      })
+      const found = A.flatten(findings)
+      const emptyMarks = A.sort(
+        A.map(
+          A.filter(marks, ({ why }) => !why),
+          ({ line }) => line
+        ),
+        Order.Number
+      )
+      return { found: A.sort(found, byLine), emptyMarks, unread: O.none() }
+    }
   })
-  const found = A.flatten(findings)
-  const emptyMarks = A.sort(
-    A.map(
-      A.filter(marks, ({ why }) => !why),
-      ({ line }) => line
-    ),
-    Order.Number
-  )
-  return { found: A.sort(found, byLine), emptyMarks, unread: O.none() }
 }

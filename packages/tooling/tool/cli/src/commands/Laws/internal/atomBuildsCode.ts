@@ -68,7 +68,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../../internal/identity.ts"
 import { endingOf } from "../Kinds.schema.ts"
 import type { Stopped } from "./budget.ts"
-import { LawRead, Unread, unreadable } from "./budget.ts"
+import { LawRead } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import {
@@ -77,7 +77,7 @@ import {
   isNode,
   nameOf,
   nodes,
-  parsedAs,
+  readProgram,
   sourceOf,
   specifierName,
   syntaxNodeTypes
@@ -655,16 +655,8 @@ export const declaresPerKey = (program: Node): boolean => {
 }
 
 /** A file's tree, or where and why it could not be read. */
-const treeOf = (input: { readonly file: string; readonly source: string }): Result.Result<Node, Stopped> => {
-  const refused = O.fromUndefinedOr(unreadable(input.source))
-  if (O.isSome(refused)) return Result.fail(refused.value)
-  const whole = parsedAs(input)
-  if (O.isSome(whole.failed)) return Result.fail(whole.failed.value)
-  return Result.fromOption(whole.program, (): Stopped => ({
-    at: 0,
-    unread: Unread.cases.Unparsed.make({ message: "no program" })
-  }))
-}
+const treeOf = (input: { readonly file: string; readonly source: string }): Result.Result<Node, Stopped> =>
+  Result.map(readProgram(input), (whole) => whole.program)
 
 /**
  * Whether a file's source declares and exports `perKey`; a file the parser cannot read declares nothing.

@@ -24,27 +24,16 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-
-import { parseSync } from "oxc-parser"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Budget, Stopped } from "./budget.ts"
-import {
-  Unread,
-  budgetOf,
-  maxDepth,
-  maxNesting,
-  parseFailure,
-  scanSpent,
-  scanStopped,
-  tagsStepsPerCharacter,
-  unreadable
-} from "./budget.ts"
+import { Unread, budgetOf, maxDepth, maxNesting, scanSpent, scanStopped, tagsStepsPerCharacter } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import {
@@ -55,6 +44,7 @@ import {
   isNode,
   nameOf,
   nodes,
+  readProgram,
   syntaxNodeTypes,
   typeIs
 } from "./tryCode.ts"
@@ -1007,13 +997,9 @@ export const readTags = (input: { readonly file: string; readonly source: string
       nestedMost: budget === undefined ? 0 : budget.nestedMost()
     })
   )
-  const refused = unreadable(input.source)
-  if (refused !== undefined) return unreadAt(refused, {})
-  const parsed = parseSync(input.file, input.source)
-  const failed = parseFailure(parsed.errors)
-  if (O.isSome(failed)) return unreadAt(failed.value, {})
-  const program: unknown = parsed.program
-  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }, {})
+  const whole = readProgram(input)
+  if (Result.isFailure(whole)) return unreadAt(whole.failure, {})
+  const program = whole.success.program
   const budget = budgetOf({ length: input.source.length, perCharacter: tagsStepsPerCharacter })
   reading.current = budget
   const readers = new WeakSet<Node>()

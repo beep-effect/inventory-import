@@ -21,18 +21,15 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
-import type { Stopped } from "./budget.ts"
 import { Unread } from "./budget.ts"
-import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { identifierName, isNode, readProgram, syntaxNodeTypes } from "./tryCode.ts"
+import { identifierName, isNode, lawReadOf, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * What use of a Promise appeared
@@ -298,27 +295,28 @@ const byLine: Order.Order<PromiseAt> = Order.mapInput(Order.Number, (found: Prom
  */
 export const readPromises = (input: { readonly file: string; readonly source: string }): PromiseRead => {
   const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): PromiseRead =>
-    PromiseRead.cases.Unread.make({ line: lineAt(stopped.at), unread: stopped.unread })
-  const whole = readProgram({ file, source })
-  if (Result.isFailure(whole)) return unreadAt(whole.failure)
-  const program = whole.success.program
-  const imported = importedNames(program)
-  const walk = function* (): IterableIterator<Placed> {
-    const pending: Array<Placed> = [{ node: program, within: O.none() }]
-    while (A.isArrayNonEmpty(pending)) {
-      const placed = A.lastNonEmpty(pending)
-      pending.pop()
-      yield placed
-      for (const next of A.reverse(placedUnder(placed.node))) pending.push(next)
+  return lawReadOf({
+    file,
+    source,
+    stopped: (at): PromiseRead => PromiseRead.cases.Unread.make(at),
+    read: ({ program, lineAt }): PromiseRead => {
+      const imported = importedNames(program)
+      const walk = function* (): IterableIterator<Placed> {
+        const pending: Array<Placed> = [{ node: program, within: O.none() }]
+        while (A.isArrayNonEmpty(pending)) {
+          const placed = A.lastNonEmpty(pending)
+          pending.pop()
+          yield placed
+          for (const next of A.reverse(placedUnder(placed.node))) pending.push(next)
+        }
+      }
+      const found = Iterable.filterMap(
+        walk(),
+        Filter.fromPredicateOption((placed: Placed) =>
+          O.map(useOf(placed, imported), (use) => PromiseAt.make({ line: lineAt(placed.node.start), use }))
+        )
+      )
+      return PromiseRead.cases.Read.make({ found: A.sort(found, byLine) })
     }
-  }
-  const found = Iterable.filterMap(
-    walk(),
-    Filter.fromPredicateOption((placed: Placed) =>
-      O.map(useOf(placed, imported), (use) => PromiseAt.make({ line: lineAt(placed.node.start), use }))
-    )
-  )
-  return PromiseRead.cases.Read.make({ found: A.sort(found, byLine) })
+  })
 }

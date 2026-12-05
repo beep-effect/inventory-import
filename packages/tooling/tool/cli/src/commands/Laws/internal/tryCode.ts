@@ -852,6 +852,25 @@ export const parsedAs = ({ file, source }: { readonly file: string; readonly sou
 }
 
 /**
+ * One module parsed within the source budget: its tree, if the parser gave one, and its comments, or the first
+ * source-budget or parser failure.
+ *
+ * @category converting
+ */
+export const readParsed = (input: {
+  readonly file: string
+  readonly source: string
+}): Result.Result<{ readonly program: O.Option<Node>; readonly comments: ReadonlyArray<unknown> }, Stopped> => {
+  const refused = O.fromUndefinedOr(unreadable(input.source))
+  if (O.isSome(refused)) return Result.fail(refused.value)
+  const whole = parsedAs(input)
+  return O.match(whole.failed, {
+    onNone: () => Result.succeed({ program: whole.program, comments: whole.comments }),
+    onSome: Result.fail
+  })
+}
+
+/**
  * The syntax tree and comments for a law, or the first source-budget or parser failure.
  *
  * @category converting
@@ -859,14 +878,35 @@ export const parsedAs = ({ file, source }: { readonly file: string; readonly sou
 export const readProgram = (input: {
   readonly file: string
   readonly source: string
-}): Result.Result<{ readonly program: Node; readonly comments: ReadonlyArray<unknown> }, Stopped> => {
-  const refused = O.fromUndefinedOr(unreadable(input.source))
-  if (O.isSome(refused)) return Result.fail(refused.value)
-  const whole = parsedAs(input)
-  if (O.isSome(whole.failed)) return Result.fail(whole.failed.value)
-  if (O.isNone(whole.program))
-    return Result.fail({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  return Result.succeed({ program: whole.program.value, comments: whole.comments })
+}): Result.Result<{ readonly program: Node; readonly comments: ReadonlyArray<unknown> }, Stopped> =>
+  Result.flatMap(readParsed(input), ({ program, comments }) =>
+    O.match(program, {
+      onNone: () => Result.fail<Stopped>({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }),
+      onSome: (tree) => Result.succeed({ program: tree, comments })
+    })
+  )
+
+/**
+ * A law's reading of one file: `read` given its syntax tree, its comments and the line of each offset, or `stopped`
+ * given the line where the source budget or the parser stopped and why.
+ *
+ * @category converting
+ */
+export const lawReadOf = <R>(input: {
+  readonly file: string
+  readonly source: string
+  readonly stopped: (at: { readonly line: number; readonly unread: Unread }) => R
+  readonly read: (whole: {
+    readonly program: Node
+    readonly comments: ReadonlyArray<unknown>
+    readonly lineAt: (offset: number) => number
+  }) => R
+}): R => {
+  const lineAt = linesOf(input.source)
+  return Result.match(readProgram(input), {
+    onFailure: (stopped) => input.stopped({ line: lineAt(stopped.at), unread: stopped.unread }),
+    onSuccess: ({ program, comments }) => input.read({ program, comments, lineAt })
+  })
 }
 
 /** A doc comment: a block comment whose text starts with `*`. */

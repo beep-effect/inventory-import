@@ -38,11 +38,9 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
-import type { Stopped } from "./budget.ts"
 import { LawRead } from "./budget.ts"
-import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, nameOf, nodes, readProgram } from "./tryCode.ts"
+import { child, lawReadOf, nameOf, nodes } from "./tryCode.ts"
 import type { UiComponent } from "./uiComponentsCode.ts"
 import { PropsType, uiComponentsOf } from "./uiComponentsCode.ts"
 
@@ -210,19 +208,20 @@ export const faultOf = ({
  */
 export const readPropsTypes = (input: { readonly file: string; readonly source: string }): PropsTypesRead => {
   const { file, source } = input
-  const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): PropsTypesRead =>
-    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
-  const whole = readProgram({ file, source })
-  if (Result.isFailure(whole)) return unreadAt(whole.failure)
-  const program = whole.success.program
-  const declared = typesDeclaredIn(program)
-  const found = A.filterMap(uiComponentsOf({ program, source }), (component) =>
-    O.match(faultOf({ component, declared }), {
-      onNone: () => Result.failVoid,
-      onSome: ({ fault, written }): Result.Result<PropsTypesAt, void> =>
-        Result.succeed({ line: component.line, component: component.name, fault, written })
-    })
-  )
-  return LawRead.Read({ found })
+  return lawReadOf({
+    file,
+    source,
+    stopped: (at): PropsTypesRead => LawRead.Stopped(at),
+    read: ({ program }): PropsTypesRead => {
+      const declared = typesDeclaredIn(program)
+      const found = A.filterMap(uiComponentsOf({ program, source }), (component) =>
+        O.match(faultOf({ component, declared }), {
+          onNone: () => Result.failVoid,
+          onSome: ({ fault, written }): Result.Result<PropsTypesAt, void> =>
+            Result.succeed({ line: component.line, component: component.name, fault, written })
+        })
+      )
+      return LawRead.Read({ found })
+    }
+  })
 }

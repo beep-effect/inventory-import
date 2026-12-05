@@ -23,11 +23,9 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { parseSync } from "oxc-parser"
-
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
-import { Unread, budgetOf, parseFailure, refsStepsPerCharacter, scanSpent, scanStopped, unreadable } from "./budget.ts"
+import { Unread, budgetOf, refsStepsPerCharacter, scanSpent, scanStopped } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import {
@@ -35,9 +33,9 @@ import {
   children,
   functionBodyNodes,
   isFunction,
-  isNode,
   nameOf,
   nodes,
+  readProgram,
   syntaxNodeTypes,
   typeIs
 } from "./tryCode.ts"
@@ -1181,13 +1179,9 @@ export const readScreen = (input: {
         nestedMost
       })
   )
-  const refusedUnparsed = unreadable(source)
-  if (refusedUnparsed !== undefined) return unreadAt(refusedUnparsed, {})
-  const parsed = parseSync(file, source)
-  const failed = parseFailure(parsed.errors)
-  if (O.isSome(failed)) return unreadAt(failed.value, {})
-  const program: unknown = parsed.program
-  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }, {})
+  const whole = readProgram({ file, source })
+  if (Result.isFailure(whole)) return unreadAt(whole.failure, {})
+  const program = whole.success.program
   const budget = budgetOf({ length: source.length, perCharacter: refsStepsPerCharacter })
   reading.current = budget
   const top = topLevel(
