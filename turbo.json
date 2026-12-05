@@ -154,45 +154,11 @@
       "outputs": []
     },
     "dev": { "dependsOn": ["@beep/repo-cli#patches:installed"], "cache": false, "persistent": true },
-    "doc-annotation-leads:check": {
-      "dependsOn": ["docs:model"],
-      "inputs": ["package.json"],
-      "outputs": [".data/docs/doc-annotation-leads.json"]
-    },
-    "doc-blocks:check": {
-      "dependsOn": ["docs:model"],
-      "inputs": ["package.json"],
-      "outputs": [".data/docs/doc-blocks.json"]
-    },
-    "doc-categories:check": {
-      "dependsOn": ["docs:model"],
-      "inputs": ["package.json"],
-      "outputs": [".data/docs/doc-categories.json"]
-    },
-    // Each package produces its finding artifacts before the workspace compares them with the ledgers.
+    // Each package's findings of the seven documentation laws, in one start of the CLI (`beep-cli laws doc-findings`),
+    // which the workspace then compares with the ledgers. It was seven tasks, each a start: its inputs are their
+    // union, the package's package.json and the hashes of what it waits for, the package's own model and, for the
+    // links law, every package's; its outputs are the seven files they wrote. `TurboCache.test.ts` holds both.
     "doc-findings": {
-      "dependsOn": [
-        "doc-annotation-leads:check",
-        "doc-blocks:check",
-        "doc-categories:check",
-        "doc-layout:check",
-        "doc-links:check",
-        "doc-overloads:check",
-        "doc-tags:check"
-      ]
-    },
-    "doc-inputs": {
-      "dependsOn": ["@beep/repo-cli#doc-workspace-inputs"],
-      "cache": false,
-      "inputs": ["package.json"],
-      "outputs": [".data/docs/model.sha256"]
-    },
-    "doc-layout:check": {
-      "dependsOn": ["docs:model"],
-      "inputs": ["package.json"],
-      "outputs": [".data/docs/doc-layout.json"]
-    },
-    "doc-links:check": {
       "dependsOn": [
         "docs:model",
         "@beep/agent-record#docs:model",
@@ -239,17 +205,21 @@
         "@inventory/usage-domain#docs:model"
       ],
       "inputs": ["package.json"],
-      "outputs": [".data/docs/doc-links.json"]
+      "outputs": [
+        ".data/docs/doc-annotation-leads.json",
+        ".data/docs/doc-blocks.json",
+        ".data/docs/doc-categories.json",
+        ".data/docs/doc-layout.json",
+        ".data/docs/doc-links.json",
+        ".data/docs/doc-overloads.json",
+        ".data/docs/doc-tags.json"
+      ]
     },
-    "doc-overloads:check": {
-      "dependsOn": ["docs:model"],
+    "doc-inputs": {
+      "dependsOn": ["@beep/repo-cli#doc-workspace-inputs"],
+      "cache": false,
       "inputs": ["package.json"],
-      "outputs": [".data/docs/doc-overloads.json"]
-    },
-    "doc-tags:check": {
-      "dependsOn": ["docs:model"],
-      "inputs": ["package.json"],
-      "outputs": [".data/docs/doc-tags.json"]
+      "outputs": [".data/docs/model.sha256"]
     },
 
     "docs:model": {

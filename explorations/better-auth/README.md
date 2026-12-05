@@ -37,6 +37,8 @@ The [original request](CAPTURE.md) sets the scope. The [signed brief](BRIEF.md) 
 
 - 2026-12-03. Benjamin [signed the brief](decisions/2026-12-03-better-auth-brief-matches.md). Graduated to [auth-provider-foundations](../../goals/auth-provider-foundations/SPEC.md), with all implementation steps pending.
 
+- 2026-12-04. Step 4 returned a [cross-organization session decision](research/06-scoped-deactivation.md) to the exploration.
+
 ## Goals
 
 List this packet’s goals and their status with `bun run beep docs links explorations/better-auth`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/better-auth[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.

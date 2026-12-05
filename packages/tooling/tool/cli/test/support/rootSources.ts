@@ -63,6 +63,9 @@ export const draftWholeReaders = [
 /** Workspace manifests read when the CLI resolves the real checkout's CI subjects and dependency graph. */
 export const workspaceManifestGlobs = ["apps/**/package.json", "packages/**/package.json"] as const
 
+/** Every workspace's Vitest configs, which the census of the run's worker default reads. */
+export const vitestConfigGlobs = ["apps/**/vitest*.config.ts", "packages/**/vitest*.config.ts"] as const
+
 /** Each of them, a file or a folder, as an input of the CLI's test task must cover it. */
 export const rootSources = [
   { path: fastRefreshProfileSource, folder: false },

@@ -35,6 +35,7 @@ import {
   TurboNote,
   TurboRunCounts
 } from "../src/commands/Check/CheckRecord.schema.ts"
+import { RootRun } from "../src/commands/Check/CheckTier.schema.ts"
 import { HostSample, ProcMemory, ProcStat } from "../src/commands/Check/ProcessTable.schema.ts"
 
 describe("the check records' schemas", () => {
@@ -45,6 +46,7 @@ describe("the check records' schemas", () => {
     new TestSchema.Asserts(PushVia).arbitrary().verifyGeneration()
     new TestSchema.Asserts(PushCheckout).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RunKind).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(RootRun).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RunSubject).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RecordWidth).arbitrary().verifyGeneration()
     new TestSchema.Asserts(TurboCounts).arbitrary().verifyGeneration()

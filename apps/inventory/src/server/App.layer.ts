@@ -25,7 +25,7 @@ import type { D1 } from "@beep/d1/D1"
 import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
 import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
-import { AccessLive } from "@inventory/access-host/Host"
+import type { AccessLive } from "@inventory/access-host/Host"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import { SignInRoute } from "@inventory/access-host/SignIn"
 import { CatalogLive } from "@inventory/catalog-host/Host"
@@ -123,6 +123,8 @@ export const makeRoutes = <E, R>(options: {
  * shared by the Worker and the tests, so a service added here is added everywhere.
  */
 export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
+  /** Access membership and audit storage shared by identity and the services. */
+  readonly access: typeof AccessLive
   readonly ai: Layer.Layer<OpenRouter, E, R>
   readonly production: boolean
   /** Where the app's models run (`Models.ts`): over the service binding, or in this Worker's memory. */
@@ -131,7 +133,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   readonly sessions: Layer.Layer<SessionLookup, SE, SR>
 }) => {
   // The access context (its ports on D1 and the session answer) and the model.
-  const base = Layer.mergeAll(AccessLive(options), options.ai)
+  const base = Layer.mergeAll(options.access(options), options.ai)
   // The app's models, the session lookup beside them, and the gateway to the day's model allowance through them.
   const reach = options.models.pipe(Layer.provideMerge(options.sessions), Layer.provide(base))
   const gateway = ModelAllowanceOverUsage.pipe(Layer.provide(reach))
@@ -150,6 +152,8 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
  * `http` is how it reaches the collector, so a test can answer for it without the network.
  */
 export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
+  /** Access membership and audit storage shared by identity and the services. */
+  readonly access: typeof AccessLive
   readonly database: Layer.Layer<D1 | D1Client.D1Client | SqlClient.SqlClient, E, R>
   readonly identity: Layer.Layer<Identity, IE, IR>
   readonly auth: Layer.Layer<BetterAuth, AE, AR>
@@ -174,10 +178,11 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
     Layer.provide(options.http),
     Layer.provide(
       servicesWith({
-        ai: ModelLive({ production: options.production }),
+        access: options.access,
         production: options.production,
         models: options.models,
-        sessions: options.sessions
+        sessions: options.sessions,
+        ai: ModelLive({ production: options.production })
       }).pipe(Layer.provide(observability))
     ),
     // Auth captures the configured logger for SDK callbacks and logs during its own build.

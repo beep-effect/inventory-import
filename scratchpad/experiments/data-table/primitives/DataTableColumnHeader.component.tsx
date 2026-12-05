@@ -4,7 +4,8 @@
  * format choices, each beside the column's first value drawn in it, then "Group by", ticked while the rows are grouped by
  * the column (never on a column that may not group them). Which of these a heading lists is `headingEntries`'s to say:
  * a heading today's table shows as a plain label lists Format and Group by alone, behind the same arrow, or is still its
- * label alone when neither applies. The heading only says what was chosen; the screen
+ * label alone when neither applies. After them, on a heading that has a menu, Move left, Move right and Pin to start or
+ * Unpin, each where its column can take it. The heading only says what was chosen; the screen
  * sorts with today's rule (`sortFirst`: the column first, the other keys kept, its own direction again clears it) and
  * draws with the chosen format. No row reaches the heading: the screen hands it each preview as drawn.
  *
@@ -14,13 +15,14 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import { cn } from "cn"
-import { ChevronDown, ChevronUp, ChevronsUpDown, EyeOff, ListTree, Type } from "lucide-react"
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, ChevronsUpDown, EyeOff, ListTree, Pin, PinOff, Type } from "lucide-react"
 import type * as React from "react"
 
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -28,6 +30,8 @@ import {
 } from "@inventory/ui/components/dropdown-menu"
 
 import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
+import { columnWords } from "./ColumnWords.data.ts"
+import { returnFocusInPlace } from "./FocusAfterDraw.runtime.ts"
 import { formatWords } from "./FormatWords.data.ts"
 import { groupWords } from "./GroupWords.data.ts"
 import { HeadingFacts, headingEntries } from "./HeadingMenu.rules.ts"
@@ -58,6 +62,19 @@ export interface HeadingFormats {
 }
 
 /**
+ * What moving and pinning the column does from its heading, each none where the column cannot take it (the menu then
+ * lists no entry for it).
+ *
+ * @category models
+ */
+export interface HeadingMoves {
+  readonly left: O.Option<() => void>
+  readonly right: O.Option<() => void>
+  readonly pin: O.Option<() => void>
+  readonly unpin: O.Option<() => void>
+}
+
+/**
  * What {@link DataTableColumnHeader} takes.
  *
  * @category models
@@ -76,6 +93,8 @@ export interface DataTableColumnHeaderProps {
   readonly formats?: HeadingFormats
   /** "Group by": whether the rows are grouped by the column, and what ticking it does; none where it may not group. */
   readonly grouping?: { readonly grouped: boolean; readonly onToggle: () => void }
+  /** Move left, Move right, Pin to start and Unpin; none moves or pins nothing from here. */
+  readonly moves?: HeadingMoves
   /** Today's `justify-end` for a column of numbers. */
   readonly className?: string
   /** Today's word overrides for the menu's three items. */
@@ -129,8 +148,43 @@ const FormatMenu = (props: { readonly formats: HeadingFormats }) => (
   </DropdownMenuSub>
 )
 
+// An entry that does something once, as a heading's Move or Pin: an item, not a tick, with its icon and words.
+const ActionItem = (props: {
+  readonly action: O.Option<() => void>
+  readonly icon: React.ReactNode
+  readonly words: string
+}) =>
+  O.match(props.action, {
+    onNone: () => null,
+    onSome: (act) => (
+      <DropdownMenuItem onSelect={act}>
+        {props.icon}
+        {props.words}
+      </DropdownMenuItem>
+    )
+  })
+
 const hasFormats = (formats: HeadingFormats | undefined): formats is HeadingFormats =>
   formats !== undefined && A.isReadonlyArrayNonEmpty(formats.options)
+
+/**
+ * What a heading offers, read from what it is given: the one place a heading's facts are made, for its menu
+ * (`headingEntries`) and for whether it is sized (`resizable`).
+ *
+ * @category constructors
+ */
+export const headingFactsOf = (props: DataTableColumnHeaderProps): HeadingFacts =>
+  HeadingFacts.make({
+    plain: props.plain === true,
+    sortable: props.canSort,
+    hideable: props.canHide,
+    formats: hasFormats(props.formats),
+    groups: props.grouping !== undefined,
+    moveLeft: O.isSome(props.moves?.left ?? O.none()),
+    moveRight: O.isSome(props.moves?.right ?? O.none()),
+    pinnable: O.isSome(props.moves?.pin ?? O.none()),
+    unpinnable: O.isSome(props.moves?.unpin ?? O.none())
+  })
 
 /**
  * A column's heading: its label alone when its menu would hold nothing (`headingEntries`), else today's menu with the
@@ -139,15 +193,7 @@ const hasFormats = (formats: HeadingFormats | undefined): formats is HeadingForm
  * @category components
  */
 export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
-  const entries = headingEntries(
-    HeadingFacts.make({
-      plain: props.plain === true,
-      sortable: props.canSort,
-      hideable: props.canHide,
-      formats: hasFormats(props.formats),
-      groups: props.grouping !== undefined
-    })
-  )
+  const entries = headingEntries(headingFactsOf(props))
   const sorts = A.contains(entries, "Sort")
   // A plain heading with a menu carries the same mark as the others: the direction when the Sort menu sorts by its
   // column, else both arrows.
@@ -157,6 +203,9 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
   ) : (
     <DropdownMenu>
       <DropdownMenuTrigger
+        // The grid's keys reach it (the table is one tab stop): never a Tab stop of its own.
+        tabIndex={-1}
+        data-grid-target=""
         className={cn(
           "flex h-full min-h-9 w-full min-w-0 items-center justify-between gap-1.5 px-2 hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-[state=open]:bg-accent rtl:flex-row-reverse [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
           props.className
@@ -170,6 +219,7 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
         align="start"
         sideOffset={0}
         className="w-36 min-w-(--radix-dropdown-menu-trigger-width) data-closed:fill-mode-forwards"
+        onCloseAutoFocus={returnFocusInPlace}
       >
         {sorts && (
           <>
@@ -207,6 +257,18 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
             <ListTree />
             {groupWords.groupBy}
           </DropdownMenuCheckboxItem>
+        )}
+        {A.contains(entries, "MoveLeft") && (
+          <ActionItem action={props.moves?.left ?? O.none()} icon={<ArrowLeft />} words={columnWords.moveLeft} />
+        )}
+        {A.contains(entries, "MoveRight") && (
+          <ActionItem action={props.moves?.right ?? O.none()} icon={<ArrowRight />} words={columnWords.moveRight} />
+        )}
+        {A.contains(entries, "Pin") && (
+          <ActionItem action={props.moves?.pin ?? O.none()} icon={<Pin />} words={columnWords.pin} />
+        )}
+        {A.contains(entries, "Unpin") && (
+          <ActionItem action={props.moves?.unpin ?? O.none()} icon={<PinOff />} words={columnWords.unpin} />
         )}
       </DropdownMenuContent>
     </DropdownMenu>
