@@ -18,7 +18,12 @@ import { $I } from "../../internal/identity.ts"
  */
 export const MainBase = S.TaggedUnion({
   Found: {
-    base: S.NonEmptyString.pipe(S.annotateKey({ description: "The merge base of HEAD and main, a commit's hash" })),
+    base: S.NonEmptyString.pipe(
+      S.annotateKey({
+        description:
+          "Where the branch left main, a commit's hash: the merge base of HEAD and main, or in a merge group the commit the group was built on"
+      })
+    ),
     changed: S.Array(S.String).pipe(
       S.annotateKey({
         description:

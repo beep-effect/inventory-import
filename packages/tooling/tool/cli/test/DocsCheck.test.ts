@@ -7,7 +7,7 @@
  * plan; a laws page with no list; a standard whose one rule ends with its `Check:` line; each kind's file to copy
  * written empty; and the commands page and the map page written by their own `--write` from the same tree the check
  * reads (each a document of the corpus too, with its own frontmatter), beside the two READMEs the map page links to
- * and each folder's root `index.md`.
+ * and the links from the commands page, with each folder's root `index.md`.
  * Only the two forwarded CLIs' `help-tree` answer is a stand-in, since their packages are not in the tree. Each part
  * before the corpus is seen to say it held, so a `docs check` that dropped any part would fail here too.
  *
@@ -92,6 +92,8 @@ const passing: Tree = {
   "apps/model/package.json": json({ name: "model", scripts: {} }),
   "docs/index.md": '---\nokf_version: "0.3"\n---\n\n# Pages\n\n* [A](a.md) - a page\n',
   "docs/laws.md": "---\ntype: Standard\ntitle: Laws\ndescription: The laws.\n---\n\n# Laws\n\nNone listed.\n",
+  "CLAUDE.md": "# How we work\n",
+  "docs/releasing.md": "---\ntype: Guide\ntitle: Releasing\ndescription: How to release.\n---\n\n# Releasing\n",
   "docs/a.md": "---\ntype: Note\ntitle: A\ndescription: A note.\n---\n\nSee [the laws](laws.md).\n",
   "docs/reference.md":
     "---\ntype: Reference\ntitle: R\ndescription: A reference.\n---\n\nThe commit to read the map at.\n",
@@ -253,8 +255,8 @@ describe("docs check, whole", () => {
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
       const report = [
-        "docs:check OK  the frontmatter of 17 documents is a YAML mapping or absent, and their 67 links into the repository each name a path that is there",
-        "docs:check OK  17 documents held to OKF 0.3: 9 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
+        "docs:check OK  the frontmatter of 18 documents is a YAML mapping or absent, and their 69 links into the repository each name a path that is there",
+        "docs:check OK  18 documents held to OKF 0.3: 10 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
         "field links  from: 1 value, 1 resolved",
         "field links  about: 0 values, 0 resolved",
         "field links  carriedFrom: 0 values, 0 resolved",
@@ -266,7 +268,7 @@ describe("docs check, whole", () => {
         "field links  terms: 0 values, 0 resolved",
         "question  decides-targets: Every decides target exists and has an allowed kind (0 rows)",
         "question  active-goal-superseded: No active goal rests on a superseded decision (0 rows)",
-        "docs:check OK  12 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 0 Guide, 1 Note, 1 Glossary, 0 Term"
+        "docs:check OK  13 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 1 Guide, 1 Note, 1 Glossary, 0 Term"
       ]
       expect(A.takeRight(out, report.length)).toEqual(report)
     })
@@ -816,7 +818,7 @@ describe("docs check, whole", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
       const { passed, out, err } = yield* run({ "goals/h/NOTES.md": "---\ntitle: A goal's notes\n---\n" })
       expect(passed).toBe(false)
-      expect(A.some(out, Str.startsWith("docs:check OK  the frontmatter of 18 documents"))).toBe(true)
+      expect(A.some(out, Str.startsWith("docs:check OK  the frontmatter of 19 documents"))).toBe(true)
       expect(firstLines(err)).toEqual([
         "docs:check FAIL  goals/h/NOTES.md:1 has no `type`. Every document's frontmatter names its kind in words,"
       ])
@@ -832,7 +834,7 @@ describe("docs check, whole", () => {
           "---\ntype: Goal\ntitle: G\ndescription: A goal.\nstatus: active\nfrom: explorations/e\nowner: B\n---\n"
       })
       expect(passed).toBe(false)
-      expect(A.some(out, Str.startsWith("docs:check OK  18 documents held to OKF 0.3"))).toBe(true)
+      expect(A.some(out, Str.startsWith("docs:check OK  19 documents held to OKF 0.3"))).toBe(true)
       expect(firstLines(err)).toEqual([
         "docs:check FAIL  goals/g/SPEC.md:7 gives a Goal the key `owner`, which the type does not declare: a Goal carries",
         'docs:check FAIL  goals/h/NOTES.md:2 gives `type` "Notes", which no schema declares. A document\'s type is one of'
