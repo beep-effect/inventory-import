@@ -301,6 +301,10 @@ export const described = (options: SetupOptions): ((step: Step) => ReadonlyArray
     }
   })
 
+/** A token and its account may both be supplied through references or both be absent. */
+const validPreviewPair = (pair: readonly [TakenLine, TakenLine]): boolean =>
+  A.every(pair, TakenLine.guards.Missing) || A.every(pair, TakenLine.guards.Reference)
+
 /**
  * The stop a run makes before step 1 on what op.env and op.env.local hold, if it makes one: a line of op.env that is
  * not a reference, his token's names taken from op.env, one of the two names without the other or not a reference,
@@ -329,18 +333,15 @@ export const filesStop = (input: {
     )
   }
   // His token's references are his own: the commands that use them read op.env.local alone, and op.env is public.
+  const stagingCredentials = has(input.sizes, "staging")
+    ? ([
+        [stagingTokenName, input.stagingToken],
+        [stagingAccountIdName, input.stagingAccountId],
+        [stagingPasswordName, input.stagingPassword]
+      ] as const)
+    : []
   const misplaced = A.filterMap(
-    [
-      [previewTokenName, token],
-      [previewAccountIdName, accountId],
-      ...(has(input.sizes, "staging")
-        ? ([
-            [stagingTokenName, input.stagingToken],
-            [stagingAccountIdName, input.stagingAccountId],
-            [stagingPasswordName, input.stagingPassword]
-          ] as const)
-        : [])
-    ] as const,
+    [[previewTokenName, token], [previewAccountIdName, accountId], ...stagingCredentials] as const,
     ([name, given]) =>
       !TakenLine.guards.Missing(given) && given.file === opEnvFile ? Result.succeed(name) : Result.failVoid
   )
@@ -350,11 +351,7 @@ export const filesStop = (input: {
       `${opEnvFile} names ${A.join(misplaced, " and ")}, and the repository's stack would take ${one ? "it" : "them"} from there. Your own credential references go in ${localEnvFile} (git ignores it): move ${one ? "that line" : "those lines"} there, then run this again. Nothing was started.`
     )
   }
-  if (
-    TakenLine.guards.Missing(token) !== TakenLine.guards.Missing(accountId) ||
-    TakenLine.guards.NotAReference(token) ||
-    TakenLine.guards.NotAReference(accountId)
-  ) {
+  if (!validPreviewPair([token, accountId])) {
     return O.some(
       `${localEnvFile} must name both ${previewTokenName} and ${previewAccountIdName} as op:// references (a name with a space in quotes), or neither; the last line of each name is the one taken. Nothing was started; no line was printed.`
     )
@@ -364,21 +361,12 @@ export const filesStop = (input: {
       `The repository's stack gives previews your own token for the previews' account, and makes none there. Write ${previewTokenName}="op://<vault>/<item>/<field>" and ${previewAccountIdName}="op://<vault>/<item>/<field>" into ${localEnvFile} (git ignores it), then run this again. Nothing was started.`
     )
   }
-  if (has(input.sizes, "staging")) {
-    const missing = A.filter(
-      [
-        [stagingTokenName, input.stagingToken],
-        [stagingAccountIdName, input.stagingAccountId],
-        [stagingPasswordName, input.stagingPassword]
-      ] as const,
-      ([, line]) => !TakenLine.guards.Reference(line)
+  const missing = A.filter(stagingCredentials, ([, line]) => !TakenLine.guards.Reference(line))
+  if (A.isReadonlyArrayNonEmpty(missing)) {
+    const lines = A.map(missing, ([name]) => `${name}="op://<vault>/<item>/<field>"`)
+    return O.some(
+      `The repository's stack needs separate staging credentials. Write ${A.join(lines, " and ")} into ${localEnvFile} (git ignores it), then run this again. Nothing was started; no line was printed.`
     )
-    if (A.isReadonlyArrayNonEmpty(missing)) {
-      const lines = A.map(missing, ([name]) => `${name}="op://<vault>/<item>/<field>"`)
-      return O.some(
-        `The repository's stack needs separate staging credentials. Write ${A.join(lines, " and ")} into ${localEnvFile} (git ignores it), then run this again. Nothing was started; no line was printed.`
-      )
-    }
   }
   // The two lists of emails are 1Password items the stacks ask for themselves (Benjamin, 2026-11-26): the repository's
   // stack writes both to GitHub, production's own reads its sign-up list. Without a reference a run stops here, never

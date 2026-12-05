@@ -41,8 +41,8 @@ Production holds the zone `beep-effect.com`. Previews and test stages share a se
 | The dashboard | The browser's login | A login of that account's owner, in a browser profile of its own | Benjamin's login |
 
 For staging plan, drift and logs commands, load `STAGING_CLOUDFLARE_API_TOKEN`, `STAGING_CLOUDFLARE_ACCOUNT_ID`
-and the distinct `PREVIEW_CLOUDFLARE_ACCOUNT_ID` and `PRODUCTION_CLOUDFLARE_ACCOUNT_ID`. A staging plan also
-requires `STAGING_TEST_ACCOUNT_PASSWORD`. Put the 1Password references for those values in the ignored
+and the distinct `PREVIEW_CLOUDFLARE_ACCOUNT_ID` and `PRODUCTION_CLOUDFLARE_ACCOUNT_ID`. Staging plans and logs
+also require `STAGING_TEST_ACCOUNT_PASSWORD`. Put the 1Password references for those values in the ignored
 `packages/infra/env/op.env.local`. Run these commands with `STAGING_DEPLOY_ENABLED=true` only after the cutover
 is approved. [State inspection](#state) can use the isolated account before activation.
 
@@ -113,7 +113,10 @@ its `alchemy deploy --yes`:
    is not guarded), and a text it cannot read as a plan (no `Plan:` line, or changes with no resource named), so a
    change in what the tool prints stops a deploy instead of passing it.
 
-On staging the workflow also passes `--require-existing-data`. The plan must list the existing database and model Worker as `noop` or `update`. A refused plan deploys nothing. A staging D1 export covers database rows only. Moving the models requires a separate verified transfer.
+On staging the workflow passes `--require-existing-data` when checking the saved dry-run plan. The database and
+model Worker must appear as `noop` or `update`. When the workflow deploys, Alchemy checks both protected resource
+identities again in the plan it computes under the stage's lease. A staging D1 export covers database rows only.
+Moving the models requires a separate verified transfer.
 
 Before cutover, use an existing staging plan fixture. After activation, capture a new plan with all the staging
 settings above. The child receives the named settings directly from 1Password.
@@ -233,6 +236,8 @@ op run --env-file packages/infra/env/op.env.local -- sh -eu -c '
 ```
 
 Use `state read inventory/staging/Database --read-only` in the same credentialed process for a single JSON record.
+The flag blocks state-store provisioning and maintenance. Authentication can still use a temporary provider
+preview and, outside CI, refresh locally cached credentials.
 Limit reads to the resource needed. Avoid `--recursive` and `--reveal` because state can contain credentials.
 
 `state delete`, `state nuke`, `state migrate` and everything under `state unsafe` change the record without
@@ -270,11 +275,13 @@ a private configuration with the verified account and database UUID, and no cust
 Wrangler's export output and disk logs because they can contain a temporary download credential.
 
 Staging exports are named `~/inventory-dumps/staging-legacy-<time>.sql` and
-`~/inventory-dumps/staging-isolated-<time>.sql`. The command reads the file in chunks and checks the D1 preamble,
+`~/inventory-dumps/staging-isolated-<time>.sql`. Use a real directory at `~/inventory-dumps`. The command downloads
+to a private `.incomplete-*` subdirectory, reads the file in chunks, and checks the D1 preamble,
 statement boundaries, balanced quotes and parentheses, and INSERT targets against the listed tables. It keeps the
-private file after those checks pass. Before accepting an export without rows, it queries the same database to
-check that the selected tables are empty. Compare actual row counts and contents against the source checkpoint
-during cutover. Keep staging exports through verification of transfer and recovery.
+final `.sql` name only after verification and preserves any file already at that name. Before accepting an export
+without rows, it queries the same database to check that the selected tables are empty. An abrupt stop can leave an
+`.incomplete-*` directory holding private data. Compare actual row counts and contents against the source
+checkpoint during cutover. Keep staging exports through verification of transfer and recovery.
 `--dry-run` prints the steps without contacting the provider.
 
 **What is in it.** One `INSERT` for each row of every table that holds the app's rows, and no schema. Left out are

@@ -1,0 +1,176 @@
+Package: alchemy
+Applies-to: vendor/alchemy/alchemy-480c28e.tgz
+Upstream: not yet reported
+Why: Two CLI invocations can inspect one plan and apply a later plan after the original state lease boundary.
+ Staging must retain both of its existing protected data resources in the plan that is actually applied.
+Remove-when: The pinned deploy can require that the applied plan retains named protected resources and passes the proof.
+Test: test/alchemy/02-retain-protected-resources-in-apply-plan/RetainProtectedResources.test.ts
+
+diff --git a/src/Cli/commands/deploy.ts b/src/Cli/commands/deploy.ts
+--- a/src/Cli/commands/deploy.ts
++++ b/src/Cli/commands/deploy.ts
+@@ -5,9 +5,10 @@
+ import * as Alchemist from "../../Alchemist/index.ts";
+ import * as Interaction from "../../Interaction.ts";
++import type * as Plan from "../../Plan.ts";
+ import { Cli } from "../../Report.ts";
+ import { renderApply } from "../../Report.ts";
+ import { planDecisionScreen } from "../components/view/PlanDecision.tsx";
+ import { stackOutputsView } from "../components/view/StackOutputs.tsx";
+-import { exitDeclined } from "./errors.ts";
++import { exitDeclined, UserInputError } from "./errors.ts";
+ import {
+   configPath,
+@@ -41,4 +42,5 @@
+   readonly detailed?: boolean;
+   readonly detectDrift?: boolean;
++  readonly retainProtectedResource?: ReadonlyArray<string>;
+ }
+ 
+@@ -72,4 +74,47 @@
+   Flag.withDefault(false),
+ );
++
++const retainProtectedResource = Flag.String("retain-protected-resource").pipe(
++  Flag.withDescription("Require an existing protected resource in the applied plan, as an exact FQN=type (repeatable)"),
++  Flag.atLeast(0),
++);
++
++const retainProtectedResources = (
++  plan: Pick<Plan.Plan<unknown>, "resources">,
++  required: ReadonlyArray<string>,
++) =>
++  Effect.forEach(
++    required,
++    (spec) => {
++      const at = spec.indexOf("=");
++      if (at <= 0 || at === spec.length - 1) {
++        return Effect.fail(new UserInputError({ message: "Use FQN=type for --retain-protected-resource." }));
++      }
++      const fqn = spec.slice(0, at);
++      const type = spec.slice(at + 1);
++      const node = Object.hasOwn(plan.resources, fqn) ? plan.resources[fqn] : undefined;
++      if (
++        node !== undefined &&
++        (node.action === "noop" || node.action === "update") &&
++        node.mode !== "local" &&
++        !node.renamedFrom?.length &&
++        node.resource.FQN === fqn &&
++        node.resource.Type === type &&
++        node.resource.RemovalPolicy === "protect" &&
++        node.state.fqn === fqn &&
++        node.state.providerMode !== "local" &&
++        node.state.resourceType === type &&
++        (node.state.status === "created" ||
++          node.state.status === "updated" ||
++          (node.state.status === "updating" && !node.state.adopting))
++      ) {
++        return Effect.void;
++      }
++      return Effect.fail(new UserInputError({
++        message: `The deploy plan must keep the existing protected resource '${fqn}' of type '${type}'. Nothing was applied.`,
++      }));
++    },
++    { discard: true },
++  );
+ 
+ const detectAndMaybeRepairDrift = Effect.fn(function* <E, R>(
+@@ -152,4 +197,9 @@
+ const runStack = Effect.fn(function* (options: StackCommandOptions) {
+   yield* validateSelectionOptions(options);
++  if (options.detectDrift && options.retainProtectedResource?.length) {
++    return yield* new UserInputError({
++      message: "Use --detect-drift separately; it can repair resources before the guarded deploy plan.",
++    });
++  }
+   const cli = yield* Cli;
+   const display = { detailed: options.detailed, stage: options.stage };
+@@ -198,4 +248,8 @@
+     ),
+   ).pipe(withPlanningProgress);
++
++  yield* retainProtectedResources(snapshot.native, options.retainProtectedResource ?? []).pipe(
++    Effect.tapError(() => cli.displayPlan(snapshot.native, display)),
++  );
+ 
+   if (options.dryRun) {
+@@ -240,4 +294,5 @@
+     detailed,
+     detectDrift,
++    retainProtectedResource,
+   },
+   (args) =>
+diff --git a/lib/Cli/commands/deploy.js b/lib/Cli/commands/deploy.js
+--- a/lib/Cli/commands/deploy.js
++++ b/lib/Cli/commands/deploy.js
+@@ -9,5 +9,5 @@
+ import { planDecisionScreen } from "../components/view/PlanDecision.js";
+ import { stackOutputsView } from "../components/view/StackOutputs.js";
+-import { exitDeclined } from "./errors.js";
++import { exitDeclined, UserInputError } from "./errors.js";
+ import { configPath, dryRun as dryRunFlag, envFile, force, include, exclude, validateSelectionOptions, optionalConfig, profile, resolveStackArgs, stage, yes, } from "./flags.js";
+ import { instrumentCommand } from "./instrument.js";
+@@ -28,4 +28,32 @@
+ const detailed = Flag.Boolean("detailed").pipe(Flag.withDescription("Show declared resource properties as YAML"), Flag.withDefault(false));
+ const detectDrift = Flag.Boolean("detect-drift").pipe(Flag.withDescription("Detect infrastructure drift and offer to repair it before deploying"), Flag.withDefault(false));
++const retainProtectedResource = Flag.String("retain-protected-resource").pipe(Flag.withDescription("Require an existing protected resource in the applied plan, as an exact FQN=type (repeatable)"), Flag.atLeast(0));
++const retainProtectedResources = (plan, required) => Effect.forEach(required, (spec) => {
++    const at = spec.indexOf("=");
++    if (at <= 0 || at === spec.length - 1) {
++        return Effect.fail(new UserInputError({ message: "Use FQN=type for --retain-protected-resource." }));
++    }
++    const fqn = spec.slice(0, at);
++    const type = spec.slice(at + 1);
++    const node = Object.hasOwn(plan.resources, fqn) ? plan.resources[fqn] : undefined;
++    if (node !== undefined &&
++        (node.action === "noop" || node.action === "update") &&
++        node.mode !== "local" &&
++        !node.renamedFrom?.length &&
++        node.resource.FQN === fqn &&
++        node.resource.Type === type &&
++        node.resource.RemovalPolicy === "protect" &&
++        node.state.fqn === fqn &&
++        node.state.providerMode !== "local" &&
++        node.state.resourceType === type &&
++        (node.state.status === "created" ||
++            node.state.status === "updated" ||
++            (node.state.status === "updating" && !node.state.adopting))) {
++        return Effect.void;
++    }
++    return Effect.fail(new UserInputError({
++        message: `The deploy plan must keep the existing protected resource '${fqn}' of type '${type}'. Nothing was applied.`,
++    }));
++}, { discard: true });
+ const detectAndMaybeRepairDrift = Effect.fn(function* (scanDrift, options) {
+     const cli = yield* Cli;
+@@ -89,4 +117,9 @@
+ const runStack = Effect.fn(function* (options) {
+     yield* validateSelectionOptions(options);
++    if (options.detectDrift && options.retainProtectedResource?.length) {
++      return yield* new UserInputError({
++        message: "Use --detect-drift separately; it can repair resources before the guarded deploy plan.",
++      });
++    }
+     const cli = yield* Cli;
+     const display = { detailed: options.detailed, stage: options.stage };
+@@ -125,4 +158,5 @@
+             exclude: options.exclude,
+         })).pipe(withPlanningProgress);
++    yield* retainProtectedResources(snapshot.native, options.retainProtectedResource ?? []).pipe(Effect.tapError(() => cli.displayPlan(snapshot.native, display)));
+     if (options.dryRun) {
+         return yield* cli.displayPlan(snapshot.native, display);
+@@ -153,4 +187,5 @@
+     detailed,
+     detectDrift,
++    retainProtectedResource,
+ }, (args) => resolveStackArgs("live")(args).pipe(Effect.flatMap(instrumentCommand("deploy", stackSpanAttrs)(runStack))));
+ export const destroyCommand = Command.make("destroy", {
+diff --git a/lib/Cli/commands/deploy.d.ts b/lib/Cli/commands/deploy.d.ts
+--- a/lib/Cli/commands/deploy.d.ts
++++ b/lib/Cli/commands/deploy.d.ts
+@@ -18,4 +18,5 @@
+     readonly detailed: boolean;
+     readonly detectDrift: boolean;
++    readonly retainProtectedResource: readonly string[];
+ }, {}, import("../../Auth/AuthProvider.ts").AuthError | import("effect/Config").ConfigError | import("../../Auth/Demand.ts").CredentialsRequired | import("../../Apply.ts").DestroyError | import("../../Output.ts").InvalidReferenceError | import("../../Output.ts").MissingSourceError | import("../../Auth/AuthProvider.ts").NeedsReauth | Interaction.NonInteractiveTerminal | import("effect/PlatformError").PlatformError | Alchemist.StackEntrypointError | import("../../State/State.ts").StateStoreError | import("./errors.ts").UserInputError, import("../../AlchemyContext.ts").AlchemyContext | import("effect/process/ChildProcessSpawner").ChildProcessSpawner | Cli | import("../../Auth/Credentials.ts").CredentialsStore | import("effect/crypto/Digest").Digest | import("effect/FileSystem").FileSystem | import("effect/http/HttpClient").HttpClient | Interaction.Interaction | import("effect/Path").Path | import("../../Auth/Profile.ts").ProfileStore | import("effect/Scope").Scope | import("effect/crypto/SecureRandom").SecureRandom>;
+ export declare const destroyCommand: Command.Command<"destroy", {

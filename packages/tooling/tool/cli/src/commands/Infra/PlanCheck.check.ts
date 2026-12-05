@@ -212,14 +212,7 @@ const strictRow = (line: string) =>
 
 const unreadable = (why: string): PlanFinding => PlanFinding.cases.Unreadable.make({ why })
 
-const strictRows = (lines: ReadonlyArray<string>) => {
-  const messages = A.map(lines, bareLine)
-  const summaryAt = A.findFirstIndex(messages, Str.startsWith("Plan:"))
-  if (O.isNone(summaryAt)) return Result.fail(unreadable('no line says "Plan:"'))
-  const [summary, ...body] = A.drop(messages, summaryAt.value)
-  const counts = O.flatMap(O.fromUndefinedOr(summary), readSummary)
-  if (O.isNone(counts)) return Result.fail(unreadable("invalid plan summary"))
-
+const parseStrictBody = (body: ReadonlyArray<string>) => {
   const planLines = A.filter(body, Str.isNonEmpty)
   const rows = A.filterMap(planLines, Filter.fromPredicateOption(strictRow))
   if (rows.length !== planLines.length) return Result.fail(unreadable("unfamiliar or incomplete plan row"))
@@ -232,9 +225,15 @@ const strictRows = (lines: ReadonlyArray<string>) => {
     return Result.fail(unreadable("a resource row follows the plan's tasks"))
   }
 
-  // A row beneath a resource can be a binding or a namespaced resource. Bindings are printed immediately
-  // after their parent, beside other bindings of that parent. The summary reconciles the ambiguous counts.
-  const canBeBinding = A.map(
+  return Result.succeed(rows)
+}
+
+type StrictRow = O.Option.Value<ReturnType<typeof strictRow>>
+
+// A row beneath a resource can be a binding or a namespaced resource. Bindings are printed immediately
+// after their parent, beside other bindings of that parent. The summary reconciles the ambiguous counts.
+const possibleBindings = (rows: ReadonlyArray<StrictRow>) =>
+  A.map(
     rows,
     (row, index) =>
       !row.noted &&
@@ -250,7 +249,16 @@ const strictRows = (lines: ReadonlyArray<string>) => {
         )
       })
   )
-  const terms = (label: string) => O.getOrElse(R.get(counts.value, label), () => 0)
+
+const matchesSummaryCounts = ({
+  rows,
+  counts
+}: {
+  readonly rows: ReadonlyArray<StrictRow>
+  readonly counts: R.ReadonlyRecord<string, number>
+}) => {
+  const canBeBinding = possibleBindings(rows)
+  const terms = (label: string) => O.getOrElse(R.get(counts, label), () => 0)
   const unbound = A.countBy(rows, (row) => row.action === "unbind")
   const tasks = A.countBy(rows, (row) => row.action === "task")
   const countsByAction = A.map(changes, (action) => {
@@ -263,13 +271,29 @@ const strictRows = (lines: ReadonlyArray<string>) => {
     return { bindings, possible }
   })
   const bindingChanges = unbound + A.reduce(countsByAction, 0, (total, item) => total + item.bindings)
+  return (
+    tasks === terms("tasks") &&
+    bindingChanges === terms("binding changes") &&
+    A.every(countsByAction, ({ bindings, possible }) => bindings >= 0 && bindings <= possible) &&
+    !A.some(rows, (row, index) => row.action === "unbind" && canBeBinding[index] !== true)
+  )
+}
+
+const strictRows = (lines: ReadonlyArray<string>) => {
+  const messages = A.map(lines, bareLine)
+  const summaryAt = A.findFirstIndex(messages, Str.startsWith("Plan:"))
+  if (O.isNone(summaryAt)) return Result.fail(unreadable('no line says "Plan:"'))
+  const [summary, ...body] = A.drop(messages, summaryAt.value)
+  const counts = O.flatMap(O.fromUndefinedOr(summary), readSummary)
+  if (O.isNone(counts)) return Result.fail(unreadable("invalid plan summary"))
+
+  const parsed = parseStrictBody(body)
+  if (Result.isFailure(parsed)) return Result.fail(parsed.failure)
+  const rows = parsed.success
   if (
     (summary === "Plan: no resources" && A.isReadonlyArrayNonEmpty(rows)) ||
     (summary === "Plan: no changes" && A.isReadonlyArrayEmpty(rows)) ||
-    tasks !== terms("tasks") ||
-    bindingChanges !== terms("binding changes") ||
-    !A.every(countsByAction, ({ bindings, possible }) => bindings >= 0 && bindings <= possible) ||
-    A.some(rows, (row, index) => row.action === "unbind" && canBeBinding[index] !== true)
+    !matchesSummaryCounts({ rows, counts: counts.value })
   ) {
     return Result.fail(unreadable("plan rows disagree with the summary"))
   }

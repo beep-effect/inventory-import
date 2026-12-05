@@ -145,6 +145,8 @@ const requireStagingCutover = `if [ "$STAGING_DEPLOY_ENABLED" != true ]; then
 fi
 `
 const stagingPlanGuard = `${planGuard} --require-existing-data`
+const deployStaging =
+  "bunx alchemy deploy --stage staging --yes --retain-protected-resource Database=Cloudflare.D1Database --retain-protected-resource ModelWorker=Cloudflare.Worker"
 
 // The shell guard, word for word as the file has it: a line added to it (a second command after its `esac`, say)
 // fails the step list below, whatever the script still exits with.
@@ -334,7 +336,7 @@ layer(here)("the deploy workflow", (it) => {
       }).toEqual({
         preview: 'bunx alchemy deploy --stage "$STAGE" --yes',
         cleanup: 'bunx alchemy destroy --stage "$STAGE" --yes',
-        staging: "bunx alchemy deploy --stage staging --yes",
+        staging: deployStaging,
         fetch: "git fetch --force --tags origin",
         guard: 'bun run beep release verify-head "$BRANCH" "$CHECKED" --output "$GITHUB_OUTPUT"',
         production: "bunx alchemy deploy --stage prod --yes"
@@ -549,7 +551,7 @@ layer(here)("the deploy workflow", (it) => {
           runs("Require staging cutover", requireStagingCutover, { when: onHead }),
           runs("Show the plan", showThePlan("staging"), { when: onHead }),
           runs("Require the existing database and model Worker", stagingPlanGuard, { when: onHead }),
-          runs("Deploy staging", "bunx alchemy deploy --stage staging --yes", { when: onHead })
+          runs("Deploy staging", deployStaging, { when: onHead })
         ],
         "release-tag": [
           checkout({ ref: "main", "fetch-depth": 0 }),

@@ -103,6 +103,7 @@ interface World {
   /** What the export does: its exit code, or never ending. */
   readonly ends: O.Option<number>
   readonly contents: O.Option<string>
+  readonly output: O.Option<string>
   /** Run when the export has written its file, given the file; it may fail as a tool
    * that could not be started does. */
   readonly onExport: (file: string) => Effect.Effect<void, RepoError>
@@ -120,6 +121,7 @@ const world = (over: Partial<World> = {}) =>
     configReads: [],
     ends: O.some(0),
     contents: O.some(dumpText),
+    output: O.none<string>(),
     onExport: () => Effect.void,
     ...over
   })
@@ -183,6 +185,7 @@ const standIn: {
       yield* readConfig(args)
       const file = A.last(args)
       assertSome(file, A.lastNonEmpty(["", ...args]))
+      yield* Effect.sync(() => MutableRef.update(w, (now) => ({ ...now, output: file })))
       yield* O.match(w.current.contents, {
         onNone: () => Effect.void,
         onSome: (contents) => fs.writeFileString(file.value, contents).pipe(Effect.orDie)
@@ -254,6 +257,8 @@ type RunOptions = Partial<typeof options> & {
   readonly shell?: Readonly<Record<string, string>>
   readonly dotenv?: Readonly<Record<string, string>>
   readonly beforeDump?: (home: string) => Effect.Effect<void, PlatformError>
+  readonly afterDump?: (home: string) => Effect.Effect<void, PlatformError>
+  readonly withFileSystem?: (fs: FileSystem.FileSystem) => FileSystem.FileSystem
 }
 
 /** What a dump left: what stopped it, its home folder, the dumps' folder, the files in it and whether it is there. */
@@ -282,7 +287,7 @@ const run: {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
-    const { shell, dotenv = {}, beforeDump, ...request } = over
+    const { shell, dotenv = {}, beforeDump, afterDump, withFileSystem, ...request } = over
     yield* Effect.forEach(
       R.toEntries(dotenv),
       ([name, content]) => fs.writeFileString(path.join(home, name), content),
@@ -290,11 +295,16 @@ const run: {
     )
     if (beforeDump !== undefined) yield* beforeDump(home)
     const context = yield* Layer.build(fixtures({ root: home, path, shell }))
-    const stopped = yield* databaseDump({ ...options, ...request, home: O.some(home) }).pipe(
+    const dump = databaseDump({ ...options, ...request, home: O.some(home) }).pipe(
       Effect.provideService(Workstation, standIn(w, fs)),
-      Effect.provideContext(context),
+      Effect.provideContext(context)
+    )
+    const execution =
+      withFileSystem === undefined ? dump : dump.pipe(Effect.provideService(FileSystem.FileSystem, withFileSystem(fs)))
+    const stopped = yield* execution.pipe(
       Effect.match({ onFailure: (error) => O.some(error.message), onSuccess: () => O.none<string>() })
     )
+    if (afterDump !== undefined) yield* afterDump(home)
     const folder = path.join(home, "inventory-dumps")
     const there = yield* fs.exists(folder)
     const files = there ? yield* fs.readDirectory(folder) : []
@@ -534,7 +544,6 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
         const folder = path.join(home, "inventory-dumps")
         const file = path.join(folder, "staging-isolated-1970-01-01T000000Z.sql")
         return {
-          file,
           files: yield* fs.readDirectory(folder),
           folderMode: (yield* fs.stat(folder)).mode & 0o777,
           fileMode: (yield* fs.stat(file)).mode & 0o777,
@@ -550,12 +559,15 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const config = yield* Effect.fromOption(A.head(w.current.configReads)).pipe(Effect.orDie)
       const configStillExists = yield* fs.exists(config.file)
       expect(configStillExists).toBe(false)
+      const output = yield* Effect.fromOption(w.current.output).pipe(Effect.orDie)
       const flags = `CLOUDFLARE_API_BASE_URL=https://api.cloudflare.com/client/v4 CLOUDFLARE_API_HEADERS={} WRANGLER_API_ENVIRONMENT=production WRANGLER_WRITE_LOGS=false WRANGLER_OUTPUT_FILE_PATH= WRANGLER_OUTPUT_FILE_DIRECTORY= WRANGLER_SEND_METRICS=false bunx wrangler --cwd ${path.dirname(config.file)} --config ${config.file} d1`
       expect(started(w)).toEqual([
         `ask: ${stagingShell} env CI=true bunx alchemy state read inventory/staging/Database --read-only --profile inventory-staging`,
         `ask: ${stagingShell} env WRANGLER_LOG=log ${flags} execute DUMP_DATABASE --remote --json --command ${tablesQuery}`,
-        `quiet: ${stagingShell} env WRANGLER_LOG=none ${flags} export DUMP_DATABASE --remote --skip-confirmation --no-schema --table importChunk --table item --table user --output ${result.file}`
+        `quiet: ${stagingShell} env WRANGLER_LOG=none ${flags} export DUMP_DATABASE --remote --skip-confirmation --no-schema --table importChunk --table item --table user --output ${output}`
       ])
+      expect(path.basename(output)).toBe("rows.sql.part")
+      expect(path.basename(path.dirname(output))).toMatch(/^\.incomplete-/)
       expect(result.files).toEqual(["staging-isolated-1970-01-01T000000Z.sql"])
       expect(result.folderMode).toBe(0o700)
       expect(result.fileMode).toBe(0o600)
@@ -738,7 +750,9 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       for (const contents of [
         "<html>bad download</html>",
         `PRAGMA defer_foreign_keys=TRUE;\nINSERT INTO "item" ("id") VALUES('torn`,
-        `PRAGMA defer_foreign_keys=TRUE;\nINSERT INTO "unlisted" ("id") VALUES('another table');`
+        `PRAGMA defer_foreign_keys=TRUE;\nINSERT INTO "unlisted" ("id") VALUES('another table');`,
+        `PRAGMA defer_foreign_keys=TRUE;\nINSERT INTO "item" VALUES('row') extra text ('tail');`,
+        `PRAGMA defer_foreign_keys=TRUE;\nINSERT INTO "item" VALUES();`
       ]) {
         const refused = yield* run(world({ contents: O.some(contents) }), { stage: "pr-42" })
         assertSome(
@@ -754,12 +768,12 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     "counts multiline D1 statements with escaped quotes, nested values and blobs as one row",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const contents = O.some(
-        `PRAGMA defer_foreign_keys=TRUE;\r\nINSERT INTO "item" ("i"")d","data") VALUES (replace('a''b;\r\nsecond','\\r',char(13)),X'00af');`
+        `PRAGMA defer_foreign_keys=TRUE;\r\nINSERT INTO "item" ("i"")d","data") VALUES (replace('a''b;\r\nsecond','\\r',char(13)),X'00af');\r\nINSERT INTO "item" VALUES ('quoted ) tail') \r\n;`
       )
       const w = world({ contents })
       const exported = yield* run(w, {})
       assertNone(exported.stopped)
-      expect(A.some(w.current.log, Str.includes("1 rows of 3 tables"))).toBe(true)
+      expect(A.some(w.current.log, Str.includes("2 rows of 3 tables"))).toBe(true)
     })
   )
 
@@ -793,27 +807,64 @@ INSERT INTO "item" ("id") VALUES ('`
   )
 
   it.effect(
-    "leaves an existing private export in place when the exclusive reservation collides",
+    "a destination created during the download is preserved when publishing the validated file",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       yield* TestClock.setTime(0)
       const filename = "staging-isolated-1970-01-01T000000Z.sql"
-      const w = world()
-      const beforeDump = Effect.fnUntraced(function* (home: string): Effect.fn.Return<void, PlatformError> {
-        const folder = path.join(home, dumpFolder)
-        yield* fs.makeDirectory(folder)
-        yield* fs.writeFileString(path.join(folder, filename), "existing private data", { mode: 0o600 })
+      const w = world({
+        onExport: (file) =>
+          fs
+            .writeFileString(path.join(path.dirname(path.dirname(file)), filename), "independent dump", {
+              flag: "wx",
+              mode: 0o600
+            })
+            .pipe(Effect.orDie)
       })
-      const result = yield* run(w, { beforeDump })
-      assertTrue(O.exists(result.stopped, Str.includes("could not be made")))
+      const afterDump = Effect.fnUntraced(function* (home: string): Effect.fn.Return<void, PlatformError> {
+        const contents = yield* fs.readFileString(path.join(home, dumpFolder, filename))
+        expect(contents).toBe("independent dump")
+      })
+      const result = yield* run(w, { afterDump })
+      assertTrue(O.exists(result.stopped, Str.includes("could not be published")))
       expect(result.files).toEqual([filename])
+      expect(A.some(w.current.log, Str.startsWith("say: A dump"))).toBe(false)
+    })
+  )
+
+  it.effect(
+    "refuses a symbolic link in place of the dump directory without chmod or writes to its target",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const beforeDump = Effect.fnUntraced(function* (home: string): Effect.fn.Return<void, PlatformError> {
+        const destination = path.join(home, "other-directory")
+        yield* fs.makeDirectory(destination, { mode: 0o755 })
+        yield* fs.chmod(destination, 0o755)
+        yield* fs.writeFileString(path.join(destination, "keep"), "unchanged")
+        yield* fs.symlink(destination, path.join(home, dumpFolder))
+      })
+      const afterDump = Effect.fnUntraced(function* (home: string): Effect.fn.Return<void, PlatformError> {
+        const destination = path.join(home, "other-directory")
+        const metadata = yield* fs.stat(destination)
+        const contents = yield* fs.readFileString(path.join(destination, "keep"))
+        expect(metadata.mode & 0o777).toBe(0o755)
+        expect(contents).toBe("unchanged")
+      })
+      const w = world()
+      const result = yield* run(w, { beforeDump, afterDump })
+      assertSome(
+        result.stopped,
+        "~/inventory-dumps must be a directory, without a symbolic link. Nothing was exported."
+      )
+      expect(result.files).toEqual(["keep"])
       expect(A.some(w.current.log, Str.startsWith("quiet: "))).toBe(false)
     })
   )
 
   it.effect(
-    "drops the private artifact if interrupted after Wrangler exits while emptiness is being checked",
+    "keeps an interrupted export at a visibly unfinished path until cleanup can run",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
@@ -832,30 +883,36 @@ INSERT INTO "item" ("id") VALUES ('`
           )
         )
         yield* Deferred.await(probing)
+        const folder = path.join(home, dumpFolder)
+        const beforeInterrupt = yield* fs.readDirectory(folder)
+        expect(beforeInterrupt).toEqual([expect.stringMatching(/^\.incomplete-/)])
+        const partial = yield* Effect.fromOption(w.current.output).pipe(Effect.orDie)
+        const file = yield* fs.stat(partial)
+        const directory = yield* fs.stat(path.dirname(partial))
+        expect(path.basename(partial)).toBe("rows.sql.part")
+        expect(file.mode & 0o777).toBe(0o600)
+        expect(directory.mode & 0o777).toBe(0o700)
         yield* Fiber.interrupt(fiber)
-        return yield* fs.readDirectory(path.join(home, dumpFolder))
+        return yield* fs.readDirectory(folder)
       }).pipe(Effect.scoped)
       expect(files).toEqual([])
     })
   )
 
   it.effect(
-    "an unfinished file that cannot be removed is named for its owner to delete, never said removed",
+    "names the private temporary directory when cleanup fails",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
-      const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      // A folder with a file in it where the dump was: a removal of one file cannot take it.
-      const w = world({
-        ends: O.some(1),
-        onExport: (file) =>
-          fs
-            .remove(file)
-            .pipe(Effect.andThen(fs.makeDirectory(path.join(file, "part"), { recursive: true })), Effect.orDie)
+      const w = world({ ends: O.some(1) })
+      const withFileSystem = (fs: FileSystem.FileSystem): FileSystem.FileSystem => ({
+        ...fs,
+        // Making the existing temporary directory returns a real filesystem error without removing it.
+        remove: (target, options) =>
+          Str.startsWith(".incomplete-")(path.basename(target)) ? fs.makeDirectory(target) : fs.remove(target, options)
       })
-      const result = yield* run(w, {})
-      // The one entry left is the unfinished file; its time is the test clock's, which other tests move.
-      expect(A.map(result.files, Str.startsWith("staging-"))).toEqual([true])
-      const file = path.join("~", dumpFolder, A.join(result.files, ""))
+      const result = yield* run(w, { withFileSystem })
+      expect(result.files).toEqual([expect.stringMatching(/^\.incomplete-/)])
+      const folder = path.join("~", dumpFolder, A.join(result.files, ""))
       assertTrue(
         O.exists(
           result.stopped,
@@ -863,14 +920,8 @@ INSERT INTO "item" ("id") VALUES ('`
         )
       )
       assertTrue(
-        O.exists(
-          result.stopped,
-          Str.endsWith(
-            `). It may hold some of the rows, every person's email and password hash among them: delete it with rm ${file}. No dump was taken.`
-          )
-        )
+        O.exists(result.stopped, Str.endsWith(`delete the private temporary directory ${folder}. No dump was taken.`))
       )
-      assertTrue(!O.exists(result.stopped, Str.includes("was removed")))
     })
   )
 

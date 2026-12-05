@@ -226,9 +226,10 @@ jobs:
       - name: Require the existing database and model Worker
         if: steps.head.outputs.deploy == 'true'
         run: bun run beep infra plan-check "$RUNNER_TEMP/plan.txt" --require-existing-data
+      # Validate the plan held by this deploy too. The earlier dry run does not hold the stage lease.
       - name: Deploy staging
         if: steps.head.outputs.deploy == 'true'
-        run: bunx alchemy deploy --stage staging --yes
+        run: bunx alchemy deploy --stage staging --yes --retain-protected-resource Database=Cloudflare.D1Database --retain-protected-resource ModelWorker=Cloudflare.Worker
 
   release-tag:
     name: Check the release

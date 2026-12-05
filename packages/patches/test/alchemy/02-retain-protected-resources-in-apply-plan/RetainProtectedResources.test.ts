@@ -1,0 +1,202 @@
+/**
+ * Without the patch, the deploy command cannot check that its own plan retains the staging data resources.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, layer } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import * as Command from "effect/cli/Command"
+import * as HttpClient from "effect/http/HttpClient"
+
+import * as Alchemy from "alchemy"
+import { StackModuleLoader } from "alchemy/Alchemist/Entrypoint"
+import * as AlchemyContext from "alchemy/AlchemyContext"
+import * as Artifacts from "alchemy/Artifacts"
+import * as Credentials from "alchemy/Auth/Credentials"
+import * as Profile from "alchemy/Auth/Profile"
+import { LoggingCli } from "alchemy/Cli/LoggingCli"
+import { deployCommand } from "alchemy/Cli/commands/deploy"
+import { UserInputError } from "alchemy/Cli/commands/errors"
+import * as Interaction from "alchemy/Interaction"
+import * as Provider from "alchemy/Provider"
+import * as State from "alchemy/State"
+import type { CreatedResourceState } from "alchemy/State/ResourceState"
+import * as Platform from "alchemy/Util/PlatformServices"
+import { vi } from "vitest"
+
+type Props = { readonly revision: number }
+type Attr = { readonly id: string }
+
+const database = Alchemy.Resource<Alchemy.Resource<"Cloudflare.D1Database", Props, Attr>>("Cloudflare.D1Database")
+const model = Alchemy.Resource<Alchemy.Resource<"Cloudflare.Worker", Props, Attr>>("Cloudflare.Worker")
+
+/** Test fixture defect for an unexpected provider or process operation. */
+class UnexpectedDeploymentAction extends S.TaggedError<UnexpectedDeploymentAction, { readonly brand: unique symbol }>()(
+  "UnexpectedDeploymentAction",
+  { message: S.String.pipe(S.annotateKey({ description: "What unexpected test operation was attempted" })) }
+) {}
+
+const unexpected = (message: string) => Effect.die(UnexpectedDeploymentAction.make({ message }))
+const credentials = Layer.provide(Credentials.CredentialsStoreLive, Platform.PlatformServices)
+const profiles = Layer.provide(Profile.ProfileStoreLive, Layer.mergeAll(credentials, Platform.PlatformServices))
+const services = Layer.mergeAll(
+  Layer.succeed(AlchemyContext.AlchemyContext, { dotAlchemy: ".", dev: false, adopt: false, updateStateStore: false }),
+  Layer.succeed(Artifacts.ArtifactStore, Artifacts.createArtifactStore()),
+  credentials,
+  profiles,
+  Layer.succeed(
+    HttpClient.HttpClient,
+    HttpClient.make(() => unexpected("A synthetic deploy attempted an HTTP request"))
+  ),
+  Interaction.layerNonInteractive(),
+  LoggingCli
+).pipe(Layer.provideMerge(Platform.PlatformServices))
+
+const priorState = ({
+  fqn,
+  resourceType
+}: {
+  readonly fqn: string
+  readonly resourceType: string
+}): CreatedResourceState => ({
+  fqn,
+  logicalId: fqn,
+  resourceType,
+  instanceId: fqn,
+  providerVersion: 0,
+  status: "created",
+  namespace: undefined,
+  downstream: [],
+  bindings: [],
+  removalPolicy: "protect",
+  props: { revision: 1 },
+  attr: { id: fqn }
+})
+
+const fixture = (options: {
+  readonly reconciled: Ref.Ref<ReadonlyArray<string>>
+  readonly retainModel: boolean
+  readonly protectModel: boolean
+  readonly offerModelAdoption: boolean
+}) => {
+  const reconcile = ({ fqn }: { readonly fqn: string }) =>
+    Ref.update(options.reconciled, (applied) => [...applied, fqn]).pipe(Effect.as({ id: fqn }))
+  const read = ({ output }: { readonly output: Attr | undefined }) => Effect.succeed(output)
+  const readModel = options.offerModelAdoption ? () => Effect.succeed({ id: "ModelWorker" }) : read
+  const remove = () => unexpected("A protected resource was removed")
+  const order = {
+    Database: priorState({ fqn: "Database", resourceType: database.Type }),
+    ...(options.retainModel ? { ModelWorker: priorState({ fqn: "ModelWorker", resourceType: model.Type }) } : {})
+  }
+  return Alchemy.Stack(
+    "inventory",
+    {
+      providers: Layer.mergeAll(
+        Provider.succeed(database, { read, reconcile, delete: remove }),
+        Provider.succeed(model, { read: readModel, reconcile, delete: remove })
+      ),
+      state: State.inMemoryState({ inventory: { staging: order } })
+    },
+    Effect.gen(function* () {
+      yield* database("Database", { revision: 2 }).pipe(Alchemy.RemovalPolicy.protect())
+      yield* model("ModelWorker", { revision: 1 }).pipe(Alchemy.RemovalPolicy.protect(options.protectModel))
+    })
+  )
+}
+
+const run = Command.runWith(deployCommand, { version: "0.0.0", renderErrors: false })
+type Run = ReturnType<typeof run>
+type TestServices = Exclude<Effect.Services<Run>, Scope.Scope>
+const args = ({ model, extra }: { readonly model: string; readonly extra: ReadonlyArray<string> }) => [
+  "--stage",
+  "staging",
+  "--yes",
+  "--retain-protected-resource",
+  "Database=Cloudflare.D1Database",
+  "--retain-protected-resource",
+  model,
+  ...extra,
+  "--config",
+  import.meta.filename
+]
+
+layer(services)("retention on the applied Alchemy plan", (it) => {
+  it.effect(
+    "applies the checked update while the existing protected model Worker requires no changes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Error<Run>, TestServices> {
+      const reconciled = yield* Ref.make<ReadonlyArray<string>>([])
+      yield* run(args({ model: "ModelWorker=Cloudflare.Worker", extra: [] })).pipe(
+        Effect.provideService(StackModuleLoader, {
+          import: vi.fn<StackModuleLoader["import"]>().mockResolvedValue({
+            default: fixture({ reconciled, retainModel: true, protectModel: true, offerModelAdoption: false })
+          })
+        }),
+        Effect.scoped
+      )
+      const applied = yield* Ref.get(reconciled)
+      expect(applied).toEqual(["Database"])
+    })
+  )
+
+  const requiredWorker = "ModelWorker=Cloudflare.Worker"
+  const base = {
+    retainModel: true,
+    protectModel: true,
+    offerModelAdoption: false,
+    required: requiredWorker,
+    extra: [],
+    refusal: "The deploy plan must keep the existing protected resource"
+  }
+  it.effect.each([
+    { ...base, description: "creation of a missing Worker", retainModel: false },
+    {
+      ...base,
+      description: "cold adoption of a Worker",
+      retainModel: false,
+      offerModelAdoption: true,
+      extra: ["--adopt"]
+    },
+    { ...base, description: "a Worker without protection", protectModel: false },
+    { ...base, description: "a different resource name", required: "OtherWorker=Cloudflare.Worker" },
+    { ...base, description: "a different resource type", required: "ModelWorker=Cloudflare.D1Database" },
+    {
+      ...base,
+      description: "drift repair before the plan",
+      extra: ["--detect-drift"],
+      refusal: "Use --detect-drift separately"
+    }
+  ])(
+    "refuses $description before reconciling resources",
+    Effect.fnUntraced(function* ({
+      required,
+      extra,
+      refusal,
+      ...options
+    }): Effect.fn.Return<void, never, TestServices> {
+      const reconciled = yield* Ref.make<ReadonlyArray<string>>([])
+      const result = yield* run(args({ model: required, extra })).pipe(
+        Effect.provideService(StackModuleLoader, {
+          import: vi
+            .fn<StackModuleLoader["import"]>()
+            .mockResolvedValue({ default: fixture({ ...options, reconciled }) })
+        }),
+        Effect.scoped,
+        Effect.result
+      )
+      assertFailure(
+        Result.mapError(result, (error) => error instanceof UserInputError && Str.includes(refusal)(error.message)),
+        true
+      )
+      const applied = yield* Ref.get(reconciled)
+      expect(applied).toEqual([])
+    })
+  )
+})

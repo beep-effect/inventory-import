@@ -1028,6 +1028,38 @@ const perform: {
     })
 )
 
+/** Read the effective credential references once for previewing and executing the same setup. */
+const setupFiles = Effect.fn("InfraSetup.setupFiles")(function* (
+  sizes: SetupOptions["sizes"]
+): Effect.fn.Return<{ readonly stopsBefore: O.Option<string>; readonly previewByToken: boolean }, RepoError, Repo> {
+  const repo = yield* Repo
+  const local = repo.join(repo.root, localEnvFile)
+  const own = (yield* repo.exists(local)) ? yield* repo.text(local) : ""
+  const committed = yield* repo.text(repo.join(repo.root, opEnvFile))
+  // Read as the repository's stack reads them: the last line of a name across op.env and then op.env.local.
+  const token = referenceGiven({ committed, own, name: previewTokenName })
+  const accountId = referenceGiven({ committed, own, name: previewAccountIdName })
+  const previewByToken = isOwnReference(token) && isOwnReference(accountId)
+  const access = referenceGiven({ committed, own, name: previewAccessName })
+  const signUp = referenceGiven({ committed, own, name: signUpName })
+  const stagingToken = referenceGiven({ committed, own, name: stagingTokenName })
+  const stagingAccountId = referenceGiven({ committed, own, name: stagingAccountIdName })
+  const stagingPassword = referenceGiven({ committed, own, name: stagingPasswordName })
+  const stopsBefore = filesStop({
+    committed,
+    token,
+    accountId,
+    stagingToken,
+    stagingAccountId,
+    stagingPassword,
+    access,
+    signUp,
+    previewByToken,
+    sizes
+  })
+  return { stopsBefore, previewByToken }
+})
+
 /**
  * Runs the setup: a dry run prints its steps and starts nothing; a real run refuses anything but a person at a
  * terminal, then does each step in order and stops at the first one that cannot go on.
@@ -1053,31 +1085,7 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
       `"test_${options.user}" is not a stage name (lower-case letters, digits, - and _). Pass \`--user <name>\`.`
     )
   }
-  const repo = yield* Repo
-  const local = repo.join(repo.root, localEnvFile)
-  const own = (yield* repo.exists(local)) ? yield* repo.text(local) : ""
-  const committed = yield* repo.text(repo.join(repo.root, opEnvFile))
-  // Read as the repository's stack reads them: the last line of a name across op.env and then op.env.local.
-  const token = referenceGiven({ committed, own, name: previewTokenName })
-  const accountId = referenceGiven({ committed, own, name: previewAccountIdName })
-  const previewByToken = isOwnReference(token) && isOwnReference(accountId)
-  const access = referenceGiven({ committed, own, name: previewAccessName })
-  const signUp = referenceGiven({ committed, own, name: signUpName })
-  const stagingToken = referenceGiven({ committed, own, name: stagingTokenName })
-  const stagingAccountId = referenceGiven({ committed, own, name: stagingAccountIdName })
-  const stagingPassword = referenceGiven({ committed, own, name: stagingPasswordName })
-  const stopsBefore = filesStop({
-    committed,
-    token,
-    accountId,
-    stagingToken,
-    stagingAccountId,
-    stagingPassword,
-    access,
-    signUp,
-    previewByToken,
-    sizes: options.sizes
-  })
+  const { stopsBefore, previewByToken } = yield* setupFiles(options.sizes)
   if (options.dryRun) {
     const said = unsized ? ["No size was given, so these are the steps of all three sizes at once."] : []
     return yield* Effect.forEach([...said, ...dryRun({ options, previewByToken, stopsBefore })], workstation.say, {

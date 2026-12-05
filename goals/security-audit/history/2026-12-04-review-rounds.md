@@ -55,3 +55,18 @@ The panel reviewed `4ba2f356d` after all 684 tasks passed in both the changed an
 | The dependency patch had a removal trigger but no owner or trigger for upstream handoff. | Assign the dependency maintainer the fork and upstream report after this PR lands. |
 
 The repaired model passed 113 fast tests and four slow Worker tests. The refusal regression first failed on the missing span attributes, then verified the typed failure and one structured log. The export suites passed 141 tests. Structural verification handles quoted strings, blobs, multi-line values and UTF-8 characters split between chunks. The cleanup tests cover both interruption during verification and an existing file with the same name. A local Wrangler run supplied populated and empty D1 examples. The synthetic Alchemy provider verified saved-profile reads, refusal of maintenance during inspection, and the existing explicit upgrade path for deployment plans. Live staging data was outside these tests.
+
+## Round 4
+
+The reviewers examined `d0c03e2d8` against the cumulative audit base. Its changed-file check passed 684 tasks, and its twelve dependency regression tests failed as expected when their respective patches were removed. Independent reruns passed the app, model, exporter and state-inspection tests.
+
+| Finding | Evidence and required repair |
+| --- | --- |
+| The staging workflow reviewed a dry run before applying a newly computed plan. | Alchemy plans again for deployment. Check both protected resources on the actual snapshot under the deployment's stage lease before applying it. |
+| An unfinished export occupied the same filename as a verified export. | A forced stop can skip a process finalizer. Keep incomplete output private under a distinct name and publish the final filename atomically after verification, preserving any existing destination. |
+| A symlink at the export directory could redirect its permission changes and output. | Refuse a redirected export directory before changing permissions or writing an artifact. |
+| The verifier accepted an empty VALUES tuple or trailing text after its closing parenthesis. | Track the contents and close of the outer tuple while preserving valid quoted values and nested D1 expressions. |
+| The operations guide omitted a prerequisite for staging logs and the distinction between state maintenance and authentication. | Logs builds the app stack and requires the staging test password. A cold state inspection can use a temporary provider authentication preview and a local credential cache. |
+| Five new complexity warnings affected the export verifier and flow, setup, configuration checks and strict plan checks. | Fallow attributed five warnings to this branch. Separate the distinct operations and keep their existing tests. Its other eleven findings were inherited, including all seven unused namespace members and the duplicate block. |
+
+Seven offline tests exercised the normal Alchemy deploy entry point against a synthetic store. The retained update and unchanged Worker were accepted. Creation, cold adoption, missing protection, the wrong name or type, and incompatible drift repair were refused. Each test failed without its patch. All thirteen patch omission proofs passed. The 33 export tests checked publication, interruption, collisions, cleanup failures and symlink preservation. The setup suite passed 81 tests and the plan and workflow suites passed 28. Fallow reported no newly introduced complexity, unused-code or duplication findings after the repairs. The account cutover and production data remained outside these checks.

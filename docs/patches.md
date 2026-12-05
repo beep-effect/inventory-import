@@ -33,6 +33,10 @@ The `alchemy state` patch adds `--read-only` to `read` and `list`. It keeps save
 to workstation exports and prevents state store provisioning, convergence and upgrades. The [security audit plan](../goals/security-audit/PLAN.md)
 tracks the upstream handoff. Drop the patch when the pinned commands support both guarantees and the patch proof passes without it.
 
+The Alchemy deploy patch adds repeatable `--retain-protected-resource` flags. A deploy with those flags checks the
+named resources in the plan it applies. Staging names its exact D1 database and model Worker declarations.
+Remove the patch when a pinned Alchemy release enforces the same-plan checks and passes the proof without it.
+
 One patch is of another kind, by Benjamin's decision (2026-11-22: "Teach the prover"): `03-a-schemas-own-guards`
 began as a patch that fixed no wrong answer. On the first pin the prover of `@alchemy.run/domain` read a case told with
 `effect/Match` and nothing a schema gives for the same question, so the review's model told every case twice; and it

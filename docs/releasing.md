@@ -215,4 +215,19 @@ verify the account binding, token scope and restored records. Verify that Alchem
 and model Worker under `Database` and `ModelWorker`. Then set the flag to `true` only in the protected `staging`
 environment, with no broader definition. Keep the legacy resources until migration and access verification are recorded.
 
+Use the same retention flags as the workflow for an authorized staging deployment from a workstation, with the
+[staging settings loaded](operations.md#which-account-a-command-reaches). Leave out `--yes` to review and approve the plan interactively.
+
+```bash
+bunx alchemy deploy --stage staging \
+  --retain-protected-resource Database=Cloudflare.D1Database \
+  --retain-protected-resource ModelWorker=Cloudflare.Worker
+```
+
+The flags make Alchemy check the plan it will apply under the stage's lease. They require both names to retain
+their existing protected resources. Use `alchemy drift` separately if you need to inspect or repair drift. The
+workflow also shows a dry-run plan earlier in the job. An intentional migration and adoption before activation
+uses the separate cutover procedure.
+
+
 To configure the three GitHub environments, place separate `op://` references for `STAGING_CLOUDFLARE_ACCOUNT_ID`, `STAGING_CLOUDFLARE_API_TOKEN` and `STAGING_TEST_ACCOUNT_PASSWORD` in the ignored `packages/infra/env/op.env.local`. Use `bun run beep infra setup --staging --dry-run` to preview the setup steps. Review the actual Alchemy plan at the confirmation prompt when running authorized interactive setup. Setup leaves activation to the migration operator. Confirm the protected staging environment contains the new settings and has removed the previous generic deploy credentials before permitting deployment.
