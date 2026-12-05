@@ -25,6 +25,7 @@ import type { GenericEndpointContext } from "@better-auth/core"
 import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth"
 import { APIError, createAuthMiddleware } from "better-auth/api"
 import { verifyPassword } from "better-auth/crypto"
+import { lastLoginMethod } from "better-auth/plugins"
 import { emailOTP } from "better-auth/plugins/email-otp"
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned"
 import { organization } from "better-auth/plugins/organization"
@@ -32,6 +33,7 @@ import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
 
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
 import { HookRefused, hook } from "@beep/better-auth/Hooks"
+import { lastLoginMethodCookie } from "@beep/better-auth/LastLoginMethod"
 import { Shipped } from "@beep/locale/LocaleTag"
 
 import { ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
@@ -443,7 +445,11 @@ export const authRules = (input: AuthRulesInput) => {
         organizationHooks: {
           beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } }))
         }
-      })
+      }),
+      // The way a person last signed in, in a cookie the sign-in page reads: written only by a request that opened a
+      // session, so a refused sign-in leaves it as it was. It takes the session cookie's path, SameSite and Secure, is
+      // readable by the page and lasts 30 days. Nothing is stored in the database.
+      lastLoginMethod({ cookieName: lastLoginMethodCookie })
     ]
   } satisfies Omit<BetterAuthOptions, "database" | "secret">
 }

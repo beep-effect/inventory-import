@@ -15,7 +15,8 @@
     "./BetterAuthTest": "./src/BetterAuth.test-layer.ts",
     "./Client": "./src/BetterAuthClient.service.ts",
     "./ClientSchema": "./src/BetterAuthClient.schema.ts",
-    "./Hooks": "./src/BetterAuth.hook.ts"
+    "./Hooks": "./src/BetterAuth.hook.ts",
+    "./LastLoginMethod": "./src/LastLoginMethod.schema.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",

@@ -31,5 +31,8 @@ export const auth: BetterAuthClient<ChunkNotLoaded> = {
   signUp: flow(betterAuthClient.signUp, asChunk),
   signOut: asChunk(betterAuthClient.signOut),
   createOrganization: flow(betterAuthClient.createOrganization, asChunk),
-  setActiveOrganization: flow(betterAuthClient.setActiveOrganization, asChunk)
+  setActiveOrganization: flow(betterAuthClient.setActiveOrganization, asChunk),
+  lastLoginMethod: Effect.catchTag(betterAuthClient.lastLoginMethod, "BetterAuthClientNotLoaded", ({ cause }) =>
+    Effect.fail(ChunkNotLoaded.make({ cause }))
+  )
 }

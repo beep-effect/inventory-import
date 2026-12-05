@@ -17,6 +17,7 @@ import * as S from "effect/Schema"
 
 import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
 import { BetterAuthClientNotLoaded, BetterAuthRefused, ClientAnswer } from "./BetterAuthClient.schema.ts"
+import { LoginMethod } from "./LastLoginMethod.schema.ts"
 
 /** No answer came, or one that could not be read: nothing to say but that it failed. */
 const unanswered = () => BetterAuthRefused.make({ status: O.none(), sentence: O.none() })
@@ -54,7 +55,12 @@ export interface BrowserClient {
       readonly fetchOptions: { readonly signal: AbortSignal }
     }) => ClientReply
   }
+  /** The last sign-in method's name, as the page's cookie holds it; null when there is none or no page. */
+  readonly getLastUsedLoginMethod: () => string | null
 }
+
+/** A cookie's method name, when it is one the app offers. */
+const readLoginMethod = S.decodeUnknownOption(LoginMethod)
 
 /** One call of the client: its Promise taken in here, its answer decoded, an error in it a `BetterAuthRefused`. */
 const asked = Effect.fnUntraced(function* (call: ClientCall): Effect.fn.Return<void, BetterAuthRefused> {
@@ -96,6 +102,11 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
    * request is aborted, so an abandoned switch does not complete.
    */
   readonly setActiveOrganization: (organizationId: string) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /**
+   * How this browser last signed in, from the cookie the server wrote when that sign-in opened a session: none when
+   * it holds nothing, or a method this list does not name. Reading it fetches the client, as any call does.
+   */
+  readonly lastLoginMethod: Effect.Effect<O.Option<LoginMethod>, NotLoaded>
 }
 
 /**
@@ -159,6 +170,9 @@ export const makeBetterAuthClient = <NotLoaded>(
       // the-session-answers.md).
       return yield* asked((signal) => client.organization.setActive({ organizationId, fetchOptions: { signal } }))
     }
+  ),
+  lastLoginMethod: Effect.map(load, (client) => readLoginMethod(client.getLastUsedLoginMethod())).pipe(
+    Effect.withSpan("BetterAuthClient.lastLoginMethod")
   )
 })
 

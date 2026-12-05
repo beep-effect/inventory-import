@@ -1,0 +1,233 @@
+/**
+ * The last sign-in method, through Better Auth's own routes: a password sign-in marks `email` and a sign-in by code
+ * marks `email-otp` in a cookie the page can read, named under the app's prefix and scoped as the session cookie is;
+ * a refused sign-in writes nothing, so the browser keeps the method it had.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it, layer } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Cookies from "effect/http/Cookies"
+
+import { betterAuth } from "better-auth"
+import { memoryAdapter } from "better-auth/adapters/memory"
+import { hashPassword } from "better-auth/crypto"
+
+import { LoginMethod, lastLoginMethodCookie } from "@beep/better-auth/LastLoginMethod"
+
+import { SignInCodeDelivery, SyntheticMailbox } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import { authOptions, withSignInCodes } from "@inventory/access-host/AuthOptions"
+
+import type { AuthCallFailed } from "./support/authOptions.ts"
+import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
+
+const origin = "http://inventory.localhost"
+const approved = { id: "user_ana", email: "ana@example.test", password: "ana-long-password" }
+const at = (millis: number) => DateTime.makeUnsafe(millis).pipe(DateTime.toDateUtc)
+
+type Store = Parameters<typeof memoryAdapter>[0]
+
+/** One approved account with a password and a verified address, a member of one organization. */
+const makeStore = Effect.fnUntraced(function* (): Effect.fn.Return<Store, AuthCallFailed> {
+  const hash = yield* Effect.tryPromise({ try: () => hashPassword(approved.password), catch: rejectedAuthCall })
+  return {
+    user: [
+      { id: approved.id, name: "Ana", email: approved.email, emailVerified: true, createdAt: at(0), updatedAt: at(0) }
+    ],
+    account: [
+      {
+        id: "acct_ana",
+        userId: approved.id,
+        accountId: approved.id,
+        providerId: "credential",
+        password: hash,
+        createdAt: at(0),
+        updatedAt: at(0)
+      }
+    ],
+    session: [],
+    verification: [],
+    member: [{ id: "mem_ana", userId: approved.id, organizationId: "org_ana", role: "editor", createdAt: at(0) }],
+    organization: []
+  }
+})
+
+const RequestBody = S.fromJsonString(S.Record(S.String, S.String))
+
+/** One POST: the route under /api/auth and its JSON body. */
+interface Sent {
+  readonly path: string
+  readonly body: Record<string, string>
+}
+
+/** What one POST answered: its status and the cookies it set. */
+interface Answer {
+  readonly status: number
+  readonly set: Cookies.Cookies
+}
+
+/**
+ * A browser on the site's own origin over Better Auth with sign-in by code: it posts, keeps the cookies each answer
+ * sets as a browser does, and shows what it holds.
+ */
+const makeBrowser = Effect.fnUntraced(function* (input: { readonly secureCookies: boolean }): Effect.fn.Return<
+  {
+    readonly post: (sent: Sent) => Effect.Effect<Answer, AuthCallFailed>
+    readonly jar: () => Cookies.Cookies
+  },
+  AuthCallFailed,
+  SignInCodeDelivery
+> {
+  const store = yield* makeStore()
+  const delivery = yield* SignInCodeDelivery
+  const auth = betterAuth(
+    withSignInCodes(
+      authOptions({
+        ...choices,
+        secureCookies: input.secureCookies,
+        database: memoryAdapter(store),
+        secret,
+        rateLimit: false
+      }),
+      delivery
+    )
+  )
+  let jar = Cookies.empty
+  const post = Effect.fnUntraced(function* ({ path, body }: Sent): Effect.fn.Return<Answer, AuthCallFailed> {
+    const json = yield* S.encodeEffect(RequestBody)(body).pipe(Effect.mapError(rejectedAuthCall))
+    const headers = new Headers({ "content-type": "application/json", origin })
+    const cookie = Cookies.toCookieHeader(jar)
+    if (Str.isNonEmpty(cookie)) headers.set("cookie", cookie)
+    const request = new Request(`${origin}/api/auth${path}`, { method: "POST", headers, body: json })
+    const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: rejectedAuthCall })
+    const set = Cookies.fromSetCookie(response.headers.getSetCookie())
+    jar = Cookies.merge(jar, set)
+    return { status: response.status, set }
+  })
+  return { post, jar: () => jar }
+})
+
+/** The newest code the synthetic mailbox holds, opened. */
+const newestCode = Effect.gen(function* () {
+  const mailbox = yield* SyntheticMailbox
+  const received = yield* mailbox.received
+  const newest = yield* Effect.fromOption(A.last(received)).pipe(Effect.mapError(rejectedAuthCall))
+  return Redacted.value(newest.code)
+})
+
+/** The method a browser's cookies mark, decoded as the page decodes it. */
+const markedIn = (cookies: Cookies.Cookies): O.Option<LoginMethod> =>
+  O.flatMap(Cookies.get(cookies, lastLoginMethodCookie), (cookie) => S.decodeUnknownOption(LoginMethod)(cookie.value))
+
+const thirtyDays = Duration.toSeconds(Duration.days(30))
+
+describe("the last sign-in method's cookie name", () => {
+  it("is under the session cookie's prefix", () => {
+    expect(Str.startsWith("inventory.")(lastLoginMethodCookie)).toBe(true)
+  })
+})
+
+layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("the last sign-in method", (it) => {
+  it.effect(
+    "marks a password sign-in as email, in a cookie scoped as the session cookie and readable by the page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery> {
+      const browser = yield* makeBrowser({ secureCookies: false })
+      const signedIn = yield* browser.post({
+        path: "/sign-in/email",
+        body: { email: approved.email, password: approved.password }
+      })
+      expect(signedIn.status).toBe(200)
+      assertSome(markedIn(signedIn.set), LoginMethod.Enum.email)
+      const session = yield* Effect.fromOption(Cookies.get(signedIn.set, "inventory.session_token")).pipe(
+        Effect.mapError(rejectedAuthCall)
+      )
+      const mark = yield* Effect.fromOption(Cookies.get(signedIn.set, lastLoginMethodCookie)).pipe(
+        Effect.mapError(rejectedAuthCall)
+      )
+      expect(session.options?.httpOnly).toBe(true)
+      expect(mark.options?.httpOnly).not.toBe(true)
+      expect(mark.options?.path).toBe(session.options?.path)
+      expect(mark.options?.sameSite).toBe(session.options?.sameSite)
+      expect(mark.options?.secure).toBe(session.options?.secure)
+      expect(
+        O.map(O.fromUndefinedOr(mark.options?.maxAge), (age) => Duration.toSeconds(Duration.fromInputUnsafe(age)))
+      ).toEqual(O.some(thirtyDays))
+    })
+  )
+
+  it.effect(
+    "is Secure where the session cookie is, and keeps its own name beside the __Secure- session cookie",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery> {
+      const browser = yield* makeBrowser({ secureCookies: true })
+      const signedIn = yield* browser.post({
+        path: "/sign-in/email",
+        body: { email: approved.email, password: approved.password }
+      })
+      expect(signedIn.status).toBe(200)
+      const session = yield* Effect.fromOption(Cookies.get(signedIn.set, "__Secure-inventory.session_token")).pipe(
+        Effect.mapError(rejectedAuthCall)
+      )
+      const mark = yield* Effect.fromOption(Cookies.get(signedIn.set, lastLoginMethodCookie)).pipe(
+        Effect.mapError(rejectedAuthCall)
+      )
+      expect(session.options?.secure).toBe(true)
+      expect(mark.options?.secure).toBe(true)
+      expect(mark.options?.sameSite).toBe(session.options?.sameSite)
+      expect(mark.value).toBe(LoginMethod.Enum.email)
+    })
+  )
+
+  it.effect(
+    "marks a sign-in by code as email-otp, and a refused sign-in after it leaves that mark",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery | SyntheticMailbox> {
+      const browser = yield* makeBrowser({ secureCookies: false })
+      const asked = yield* browser.post({
+        path: "/email-otp/send-verification-otp",
+        body: { email: approved.email, type: "sign-in" }
+      })
+      expect(asked.status).toBe(200)
+      // Asking for a code opens no session, so it marks nothing.
+      expect(markedIn(asked.set)).toEqual(O.none())
+      const code = yield* newestCode
+      const signedIn = yield* browser.post({ path: "/sign-in/email-otp", body: { email: approved.email, otp: code } })
+      expect(signedIn.status).toBe(200)
+      assertSome(markedIn(browser.jar()), LoginMethod.Enum["email-otp"])
+
+      const refused = yield* browser.post({
+        path: "/sign-in/email",
+        body: {
+          email: approved.email,
+          password: "a-wrong-long-password"
+        }
+      })
+      expect(refused.status).toBe(401)
+      expect(Cookies.get(refused.set, lastLoginMethodCookie)).toEqual(O.none())
+      assertSome(markedIn(browser.jar()), LoginMethod.Enum["email-otp"])
+    })
+  )
+
+  it.effect(
+    "writes nothing for a refused first sign-in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery> {
+      const browser = yield* makeBrowser({ secureCookies: false })
+      const refused = yield* browser.post({
+        path: "/sign-in/email",
+        body: {
+          email: approved.email,
+          password: "a-wrong-long-password"
+        }
+      })
+      expect(refused.status).toBe(401)
+      expect(markedIn(browser.jar())).toEqual(O.none())
+    })
+  )
+})
