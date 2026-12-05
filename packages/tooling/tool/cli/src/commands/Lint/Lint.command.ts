@@ -32,8 +32,8 @@ const staged = Flag.Boolean("staged").pipe(
  */
 export const lintFixCommand = Command.make("fix", { full, staged }, (flags) =>
   flags.staged
-    ? lintFixStaged().pipe(Effect.provide(SafeFixes.layer), Effect.catchTag("RepoError", stagedStopped))
-    : lintFix(flags.full).pipe(Effect.provide(SafeFixes.layer))
+    ? lintFixStaged(SafeFixes.layer).pipe(Effect.catchTag("RepoError", stagedStopped))
+    : lintFix({ full: flags.full, safeFixes: SafeFixes.layer })
 ).pipe(
   Command.withShortDescription(
     "the laws' safe fixes, laws imports --write, Effect pipe suggestions, oxlint --fix (each package's lint, type-imports, sort-imports), then oxfmt, over the files changed since HEAD and the untracked ones; --full for every file, --staged for the pre-commit hook"

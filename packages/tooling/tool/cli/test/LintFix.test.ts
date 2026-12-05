@@ -3,10 +3,11 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import type { RepoError } from "../src/Cli.errors.ts"
+import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import {
   AppliedRewrite,
@@ -212,7 +213,7 @@ describe("lint:fix", () => {
         const repo = yield* Repo
         yield* executable()
         yield* onMain()
-        yield* lintFix(false).pipe(Effect.provide(SafeFixes.layer))
+        yield* lintFix({ full: false, safeFixes: SafeFixes.layer })
         const called = yield* repo.exists(repo.join(repo.root, "calls.txt"))
         expect(called).toBe(false)
       })
@@ -230,7 +231,7 @@ describe("lint:fix", () => {
         yield* repo.write(repo.join(repo.root, "src/new.ts"), "export const n = 1\n")
         yield* repo.remove(repo.join(repo.root, "src/gone.ts"))
         yield* repo.write(repo.join(repo.root, "node_modules/.bin/oxlint"), fakeTool({ name: "oxlint", code: 1 }))
-        const exit = yield* Effect.exit(lintFix(false).pipe(Effect.provide(SafeFixes.layer)))
+        const exit = yield* Effect.exit(lintFix({ full: false, safeFixes: SafeFixes.layer }))
         expect(Exit.isFailure(exit)).toBe(true)
         const written = yield* repo.text(repo.join(repo.root, "calls.txt"))
         const calls = A.filter(Str.split("\n")(written), Str.isNonEmpty)
@@ -268,7 +269,7 @@ describe("lint:fix", () => {
           yield* repo.run("git", ["add", "src/whole.ts", "src/partial.ts"])
           yield* repo.write(repo.join(repo.root, "src/partial.ts"), "export const p = 3\n")
           // It never fails, so any failure here fails the test.
-          yield* lintFixStaged().pipe(Effect.provide(SafeFixes.layer))
+          yield* lintFixStaged(SafeFixes.layer)
           const written = yield* repo.text(repo.join(repo.root, "calls.txt"))
           const calls = A.filter(Str.split("\n")(written), Str.isNonEmpty)
           expect(A.every(calls, (call) => Str.endsWith(" src/whole.ts")(call))).toBe(true)
@@ -328,10 +329,10 @@ describe("lint:fix's safe fixes", () => {
         yield* executable()
         yield* onMain()
         yield* repo.write(repo.join(repo.root, fixedFile), marked)
-        yield* lintFix(false).pipe(Effect.provide(SafeFixes.layer))
+        yield* lintFix({ full: false, safeFixes: SafeFixes.layer })
         const fixed = yield* textOf(fixedFile)
         expect(fixed).toBe(fixedMark)
-        yield* lintFix(false).pipe(Effect.provide(SafeFixes.layer))
+        yield* lintFix({ full: false, safeFixes: SafeFixes.layer })
         const again = yield* textOf(fixedFile)
         expect(again).toBe(fixedMark)
       })
@@ -344,10 +345,10 @@ describe("lint:fix's safe fixes", () => {
       Effect.gen(function* () {
         yield* executable()
         yield* onMain()
-        yield* lintFix(true).pipe(Effect.provide(SafeFixes.layer))
+        yield* lintFix({ full: true, safeFixes: SafeFixes.layer })
         const fixed = yield* textOf(fixedFile)
         expect(fixed).toBe(fixedMark)
-        yield* lintFix(true).pipe(Effect.provide(SafeFixes.layer))
+        yield* lintFix({ full: true, safeFixes: SafeFixes.layer })
         const again = yield* textOf(fixedFile)
         expect(again).toBe(fixedMark)
       })
@@ -363,7 +364,7 @@ describe("lint:fix's safe fixes", () => {
         yield* onMain()
         yield* repo.write(repo.join(repo.root, fixedFile), marked)
         yield* repo.run("git", ["add", fixedFile])
-        yield* lintFixStaged().pipe(Effect.provide(SafeFixes.layer))
+        yield* lintFixStaged(SafeFixes.layer)
         const fixed = yield* textOf(fixedFile)
         expect(fixed).toBe(fixedMark)
         const staged = yield* repo.run("git", ["show", `:${fixedFile}`])
@@ -382,7 +383,7 @@ describe("lint:fix's safe fixes", () => {
         yield* executable()
         yield* onMain()
         yield* repo.write(repo.join(repo.root, fixedTestFile), marked)
-        yield* lintFix(false).pipe(Effect.provide(SafeFixes.layer))
+        yield* lintFix({ full: false, safeFixes: SafeFixes.layer })
         const left = yield* textOf(fixedTestFile)
         expect(left).toBe(marked)
       })
@@ -397,10 +398,54 @@ describe("lint:fix's safe fixes", () => {
         yield* executable()
         yield* onMain()
         yield* repo.write(repo.join(repo.root, fixedFile), marked)
-        const exit = yield* Effect.exit(lintFix(false).pipe(Effect.provide(SafeFixes.layerOf([stopping, hazardsSpec]))))
+        const exit = yield* Effect.exit(lintFix({ full: false, safeFixes: SafeFixes.layerOf([stopping, hazardsSpec]) }))
         expect(Exit.isFailure(exit)).toBe(true)
         const left = yield* textOf(fixedFile)
         expect(left).toBe(marked)
+      })
+    )
+  )
+
+  it.effect("runs every other fixer when the safe fixes cannot be made, and fails", () =>
+    inTree(
+      tools,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* executable()
+        yield* onMain()
+        yield* repo.write(repo.join(repo.root, fixedFile), marked)
+        const unmade = Layer.effect(
+          SafeFixes,
+          Effect.fail(RepoError.make({ path: "laws", message: "the laws could not be listed" }))
+        )
+        const exit = yield* Effect.exit(lintFix({ full: false, safeFixes: unmade }))
+        expect(Exit.isFailure(exit)).toBe(true)
+        const left = yield* textOf(fixedFile)
+        expect(left).toBe(marked)
+        const written = yield* textOf("calls.txt")
+        const calls = A.filter(Str.split("\n")(written), Str.isNonEmpty)
+        expect(calls[calls.length - 1]).toBe(`oxfmt --no-error-on-unmatched-pattern ${fixedFile}`)
+      })
+    )
+  )
+
+  it.effect("--staged runs every other fixer when the safe fixes cannot be made, and never fails", () =>
+    inTree(
+      tools,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* executable()
+        yield* onMain()
+        yield* repo.write(repo.join(repo.root, fixedFile), marked)
+        yield* repo.run("git", ["add", fixedFile])
+        const unmade = Layer.effect(
+          SafeFixes,
+          Effect.fail(RepoError.make({ path: "laws", message: "the laws could not be listed" }))
+        )
+        // It never fails, so any failure here fails the test.
+        yield* lintFixStaged(unmade)
+        const written = yield* textOf("calls.txt")
+        expect(written).toContain("oxfmt")
       })
     )
   )
@@ -413,7 +458,7 @@ describe("lint:fix's safe fixes", () => {
         yield* executable()
         yield* onMain()
         yield* repo.write(repo.join(repo.root, "vendor/fixed/a.ts"), marked)
-        yield* lintFix(false).pipe(Effect.provide(SafeFixes.layer))
+        yield* lintFix({ full: false, safeFixes: SafeFixes.layer })
         const left = yield* textOf("vendor/fixed/a.ts")
         expect(left).toBe(marked)
       })

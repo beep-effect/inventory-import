@@ -13,6 +13,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import { pipe } from "effect/Function"
+import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
@@ -255,34 +256,43 @@ const safeFixFile = Effect.fn("LintFix.safeFixFile")(
     )
 )
 
-/**
- * The laws' safe fixes over the code files of `input` that no ledger of theirs names, printed as `safeFixesLines`
- * says; whether they left a problem. A failure to read or write stops them and counts as a problem, as the imports
- * repair's does.
- */
-const runSafeFixes = Effect.fn("LintFix.safeFixes")(
-  function* (input: LintFixInput): Effect.fn.Return<boolean, RepoError, Repo | SafeFixes> {
-    yield* Console.log(`lint:fix: ${safeFixesLabel}`)
-    const ledgers = yield* registeredLedgers(safeFixSpecs)
-    const held = ledgerHolds(ledgers)
-    const code = A.filter(A.dedupe(input.files), isLinted)
-    const files = yield* Effect.forEach(
-      A.filter(code, (file) => !held(file)),
-      (file) => safeFixFile(file),
-      { concurrency: 1 }
-    )
-    const run = safeFixesRun({
-      files,
-      ledgered: A.filter(code, ledgerNames(ledgers)),
-      unreadLedgers: A.flatMap(ledgers, (ledger) => O.toArray(Result.getFailure(ledger)))
-    })
-    yield* printLines(safeFixesLines(run))
-    return safeFixesLeftProblems(run)
-  },
-  Effect.catchTag("RepoError", (error) =>
-    Console.error(`lint:fix: the safe fixes could not run: ${error.message}`).pipe(Effect.as(true))
+/** The laws' safe fixes over the code files of `input` that no ledger of theirs names; whether they left a problem. */
+const safeFixesOver = Effect.fn("LintFix.safeFixesOver")(function* (
+  input: LintFixInput
+): Effect.fn.Return<boolean, RepoError, Repo | SafeFixes> {
+  yield* Console.log(`lint:fix: ${safeFixesLabel}`)
+  const ledgers = yield* registeredLedgers(safeFixSpecs)
+  const held = ledgerHolds(ledgers)
+  const code = A.filter(A.dedupe(input.files), isLinted)
+  const files = yield* Effect.forEach(
+    A.filter(code, (file) => !held(file)),
+    (file) => safeFixFile(file),
+    { concurrency: 1 }
   )
-)
+  const run = safeFixesRun({
+    files,
+    ledgered: A.filter(code, ledgerNames(ledgers)),
+    unreadLedgers: A.flatMap(ledgers, (ledger) => O.toArray(Result.getFailure(ledger)))
+  })
+  yield* printLines(safeFixesLines(run))
+  return safeFixesLeftProblems(run)
+})
+
+/**
+ * The laws' safe fixes with `SafeFixes` made from `safeFixes`, printed as `safeFixesLines` says; whether they left a
+ * problem. A failure to make `SafeFixes`, to read or to write stops them and counts as a problem, as the imports
+ * repair's does, and the fixers after them still run.
+ */
+const runSafeFixes = (at: {
+  readonly input: LintFixInput
+  readonly safeFixes: Layer.Layer<SafeFixes, RepoError, Repo>
+}): Effect.Effect<boolean, never, Repo> =>
+  safeFixesOver(at.input).pipe(
+    Effect.provide(at.safeFixes),
+    Effect.catchTag("RepoError", (error) =>
+      Console.error(`lint:fix: the safe fixes could not run: ${error.message}`).pipe(Effect.as(true))
+    )
+  )
 
 /**
  * Every fixer over the files, in this order: the laws' safe fixes, the imports repair, the Effect pipe suggestions,
@@ -295,13 +305,14 @@ const runSafeFixes = Effect.fn("LintFix.safeFixes")(
  * sort and the formatter like any other text; each runs to its own fixed point, and none of the fixers after them
  * writes a place one of the safe fixes' laws refuses, so a second run finds nothing to fix.
  */
-const runFixers = Effect.fn("LintFix.run")(function* (
-  input: LintFixInput
-): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | SafeFixes | ChildProcessSpawner.ChildProcessSpawner> {
-  const plan = lintFixPlan(input)
+const runFixers = Effect.fn("LintFix.run")(function* (at: {
+  readonly input: LintFixInput
+  readonly safeFixes: Layer.Layer<SafeFixes, RepoError, Repo>
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | ChildProcessSpawner.ChildProcessSpawner> {
+  const plan = lintFixPlan(at.input)
   yield* Console.log(plan.sentence)
-  const safeLeft = yield* runSafeFixes(input)
-  const importsLeft = yield* repairImports(input)
+  const safeLeft = yield* runSafeFixes(at)
+  const importsLeft = yield* repairImports(at.input)
   const codes = yield* Effect.forEach(
     plan.steps,
     (step) => Console.log(`lint:fix: ${step.label}`).pipe(Effect.andThen(fixStep(step))),
@@ -330,21 +341,24 @@ const leftProblems = (failed: ReadonlyArray<string>): string =>
 
 /**
  * `lint:fix`: the changed files' safe fixes, imports, oxlint fixes and format, or every file's with `--full`; exits 1
- * when any step failed, a file the safe fixes left as it was included. It needs `SafeFixes`: the command gives it
- * `SafeFixes.layer`.
+ * when any step failed, a file the safe fixes left as it was included. The safe fixes are made from `safeFixes` (the
+ * command gives `SafeFixes.layer`), only around their own step: when it cannot be made, that step is a problem and the
+ * other fixers still run.
  *
  * @category programs
  */
-export const lintFix = Effect.fn("Lint.fix")(function* (
-  full: boolean
-): Effect.fn.Return<
+export const lintFix = Effect.fn("Lint.fix")(function* (at: {
+  readonly full: boolean
+  readonly safeFixes: Layer.Layer<SafeFixes, RepoError, Repo>
+}): Effect.fn.Return<
   void,
   RepoError | CheckFailed | PlatformError.PlatformError,
-  Repo | SafeFixes | ChildProcessSpawner.ChildProcessSpawner
+  Repo | ChildProcessSpawner.ChildProcessSpawner
 > {
-  const files = yield* filesToFix(full)
+  const files = yield* filesToFix(at.full)
   if (A.isReadonlyArrayEmpty(files)) return yield* Console.log("lint:fix: no changed files")
-  const failed = yield* runFixers(LintFixInput.make({ files, scope: full ? "every" : "changed" }))
+  const input = LintFixInput.make({ files, scope: at.full ? "every" : "changed" })
+  const failed = yield* runFixers({ input, safeFixes: at.safeFixes })
   if (A.isReadonlyArrayEmpty(failed)) return yield* Console.log("lint:fix: done")
   yield* Console.error(leftProblems(failed))
   return yield* CheckFailed.make()
@@ -378,8 +392,8 @@ const linksIn = (entries: ReadonlyArray<string>): ReadonlyArray<string> =>
 const addBatch = 400
 
 /**
- * What the pre-commit hook's run prints when a read, a write or git stops it, or `SafeFixes` cannot be made for it: the
- * commit goes ahead.
+ * What the pre-commit hook's run prints when a read, a write or git stops it outside the safe fixes (whose own stop,
+ * `SafeFixes` that cannot be made included, is printed as a left problem): the commit goes ahead.
  *
  * @category programs
  */
@@ -392,12 +406,14 @@ export const stagedStopped = (error: RepoError): Effect.Effect<void> =>
  * The pre-commit hook's fixer: the staged files whose working copy is the staged one get every fix, and the fixes are
  * added to the commit. A partially staged file is left alone and named, so no held-back hunk is staged; a symbolic
  * link and a submodule are never handed to a fixer; a merge being committed is left alone. Nothing it meets fails the commit: what it cannot fix, or a fixer it cannot start,
- * is printed, and hosted CI stays the check.
+ * is printed, and hosted CI stays the check. The safe fixes are made from `safeFixes`, only around their own step.
  *
  * @category programs
  */
 export const lintFixStaged = Effect.fn("Lint.fixStaged")(
-  function* (): Effect.fn.Return<void, RepoError, Repo | SafeFixes | ChildProcessSpawner.ChildProcessSpawner> {
+  function* (
+    safeFixes: Layer.Layer<SafeFixes, RepoError, Repo>
+  ): Effect.fn.Return<void, RepoError, Repo | ChildProcessSpawner.ChildProcessSpawner> {
     const repo = yield* Repo
     const merging = yield* repo.run("git", ["rev-parse", "-q", "--verify", "MERGE_HEAD"])
     if (merging.code === 0) return yield* Console.log("lint:fix --staged: a merge is being committed; nothing fixed")
@@ -418,7 +434,7 @@ export const lintFixStaged = Effect.fn("Lint.fixStaged")(
       { concurrency: 1, discard: true }
     )
     if (A.isReadonlyArrayEmpty(whole)) return yield* Console.log("lint:fix --staged: no wholly staged file to fix")
-    const failed = yield* runFixers(LintFixInput.make({ files: whole, scope: "staged" }))
+    const failed = yield* runFixers({ input: LintFixInput.make({ files: whole, scope: "staged" }), safeFixes })
     // Only a path of the selection is added again, whatever git lists.
     const changed = yield* gitPaths(["diff", "--name-only", "-z", "--", ...whole])
     const fixed = A.intersection(changed, whole)
