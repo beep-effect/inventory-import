@@ -224,18 +224,52 @@ export const blockFilesCommand = Command.make("block-files", {}, () =>
 )
 
 /**
- * `laws boundaries`: every workspace imports only what its row allows and what it declares.
+ * `laws boundaries [--write] [--package <folder>...]`: every workspace imports only what its row allows and what it
+ * declares; `--write` writes each workspace's generated Oxlint restriction from the same row
+ * (goals/architectural-boundaries).
  *
  * @category programs
  */
-export const boundariesCommand = Command.make("boundaries", {}, () =>
-  Effect.flatMap(
-    Effect.promise(() => import("./Boundaries.check.ts")),
-    ({ boundaries, BoundariesFinding }) => Effect.flatMap(boundaries(), emit(BoundariesFinding.boundariesSentence))
-  )
+export const boundariesCommand = Command.make(
+  "boundaries",
+  {
+    write: Flag.Boolean("write").pipe(
+      Flag.withDescription(
+        "Write each workspace's .oxlintrc.boundaries.json from the law's table, and make its .oxlintrc.json extend it"
+      ),
+      Flag.withDefault(false)
+    ),
+    folders: Flag.String("package").pipe(
+      Flag.withDescription("Only the workspace in this folder, from where the command is run; may be given again"),
+      Flag.atLeast(0)
+    )
+  },
+  (flags) =>
+    flags.write
+      ? Effect.flatMap(
+          Effect.promise(() => import("./BoundaryOverrides.task.ts")),
+          ({ writeOverrides }) =>
+            Effect.promise(() => import("../CreatePackage/CreatePackage.task.ts")).pipe(
+              Effect.flatMap(({ rootFormat }) => writeOverrides({ folders: flags.folders, format: rootFormat })),
+              Effect.flatMap(emit((line: Line) => line))
+            )
+        )
+      : Effect.flatMap(
+          Effect.promise(() => import("./Boundaries.check.ts")),
+          ({ boundaries, BoundariesFinding }) =>
+            Effect.flatMap(boundaries(), emit(BoundariesFinding.boundariesSentence))
+        )
 ).pipe(
-  Command.withDescription("Every workspace imports only what it declares and what its family and layer allow"),
-  example({ does: "Checks that every workspace imports only what it declares and its layer allows" })
+  Command.withDescription(
+    "Every workspace imports only what it declares and what its family and layer allow; --write writes each workspace's generated Oxlint restriction from the same table"
+  ),
+  examples([
+    { does: "Checks that every workspace imports only what it declares and its layer allows" },
+    {
+      words: "--write --package packages/catalog/domain",
+      does: "Writes the catalog domain's generated Oxlint restriction"
+    }
+  ])
 )
 
 /**
