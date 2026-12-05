@@ -57,16 +57,7 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
         }),
       catch: () => "Chrome could not start. Inspect the saved profile and the session lock receipt."
     }),
-    // A close that hangs would hold every caller's scope open; the lease's watchdog still owns the process.
-    (opened) =>
-      Effect.promise(() => opened.close()).pipe(
-        Effect.interruptible,
-        Effect.timeoutOrElse({
-          duration: "20 seconds",
-          orElse: () => Effect.fail("Chrome did not close within 20 seconds.")
-        }),
-        Effect.ignore({ log: "Warn", message: "The owned browser did not close" })
-      )
+    (opened) => Effect.promise(() => opened.close())
   )
   const browser = context.browser()
   if (browser === null) return yield* Effect.fail("Could not identify the owned browser.")

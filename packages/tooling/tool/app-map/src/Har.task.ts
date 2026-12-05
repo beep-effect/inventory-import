@@ -38,19 +38,17 @@ const readArchive = (file: string) =>
     )
   )
 
-// A release cannot be interrupted, so a flush the browser never finishes is bounded here, not by the caller's timeout.
 interface ArchiveRun<A, E, R> {
   readonly path: string
   readonly urlFilter: RegExp
   readonly during: Effect.Effect<A, E, R>
-  readonly archive: string
 }
 
 const withArchive: {
   <A, E, R>(run: ArchiveRun<A, E, R>): (tracing: Tracing) => Effect.Effect<A, E | string, R>
   <A, E, R>(tracing: Tracing, run: ArchiveRun<A, E, R>): Effect.Effect<A, E | string, R>
 } = dual(2, <A, E, R>(tracing: Tracing, run: ArchiveRun<A, E, R>): Effect.Effect<A, E | string, R> => {
-  const { path, urlFilter, during, archive } = run
+  const { path, urlFilter, during } = run
   return Effect.acquireUseRelease(
     Effect.tryPromise({
       try: () => tracing.startHar(path, { content: "embed", mode: "minimal", urlFilter }),
@@ -61,18 +59,7 @@ const withArchive: {
       Effect.tryPromise({
         try: () => tracing.stopHar(),
         catch: () => "The browser could not finish the HAR. Any partial recording remains in the raw run folder."
-      }).pipe(
-        Effect.interruptible,
-        Effect.timeoutOrElse({
-          duration: "20 seconds",
-          orElse: () =>
-            Effect.fail(
-              "The " +
-                archive +
-                " HAR did not finish within 20 seconds. Any partial recording remains in the raw run folder."
-            )
-        })
-      )
+      })
   )
 })
 
@@ -105,10 +92,8 @@ const capture = Effect.fn("Map.captureArtifacts")(function* <E, R>(input: {
         during: withArchive(input.context.request.tracing, {
           path: outbound,
           urlFilter: filter.value,
-          during: observe(input.during(pendingStreams)),
-          archive: "transport"
-        }),
-        archive: "browser"
+          during: observe(input.during(pendingStreams))
+        })
       })
   })
   const fs = yield* FileSystem.FileSystem
