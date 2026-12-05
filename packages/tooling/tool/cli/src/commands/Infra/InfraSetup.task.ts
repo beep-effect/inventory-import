@@ -863,30 +863,12 @@ export const subdomainSaid = (answer: Answered.Encoded): Result.Result<string, s
     Result.map(({ sentence }) => sentence)
   )
 
-/**
- * Whether the previews' token works and is allowed what a deploy needs, and its account has the workers.dev
- * subdomain the state store needs, said before anything is made with it. A token that cannot show its own
- * permissions, or lacks one, is his to go on with or not; an account with no subdomain stops the run.
- */
-const tokenChecked = Effect.gen(function* () {
+const checkPreviewPermissions = Effect.fn("InfraSetup.checkPreviewPermissions")(function* (
+  tokenId: CloudflareId
+): Effect.fn.Return<void, RepoError | SetupStopped, Workstation> {
   const workstation = yield* Workstation
-  const verified = yield* heard(Verified, {
-    call: asPreviews("cf accounts tokens verify"),
-    what: "`cf accounts tokens verify`"
-  })
-  if (Result.isFailure(verified)) {
-    return yield* stop(
-      `The token ${localEnvFile} names for the previews' account was not verified: ${verified.failure}. That decides nothing about the token: if cf's words are about it, check ${previewTokenName} and ${previewAccountIdName} there; if they are about the network or cf itself, run this again. Nothing was changed.`
-    )
-  }
-  if (!TokenStatus.is.active(verified.success.status)) {
-    return yield* stop(
-      `cf says the token ${localEnvFile} names for the previews' account is "${verified.success.status}", not active (\`cf accounts tokens verify\`). Check ${previewTokenName} there, or the token in the dashboard. Nothing was changed.`
-    )
-  }
-  // The token's id is a CloudflareId by the time it is read: one that is not was refused as unreadable above.
   const needs = A.join(previewTokenNeeds, ", ")
-  const getCall = `cf accounts tokens get ${verified.success.id}`
+  const getCall = `cf accounts tokens get ${tokenId}`
   const permitted = yield* heard(Permitted, { call: asPreviews(getCall), what: `\`${getCall}\`` })
   const lacking = Result.map(permitted, (token) => {
     const allowed = A.flatMap(token.policies, (policy) =>
@@ -908,6 +890,30 @@ const tokenChecked = Effect.gen(function* () {
     const yes = yield* workstation.confirm("Go on with this token?")
     if (!yes) return yield* stop("Stopped at the previews' token. Nothing was changed.")
   }
+})
+
+/**
+ * Whether the previews' token works and is allowed what a deploy needs, and its account has the workers.dev
+ * subdomain the state store needs, said before anything is made with it. A token that cannot show its own
+ * permissions, or lacks one, is his to go on with or not; an account with no subdomain stops the run.
+ */
+const tokenChecked = Effect.gen(function* () {
+  const workstation = yield* Workstation
+  const verified = yield* heard(Verified, {
+    call: asPreviews("cf accounts tokens verify"),
+    what: "`cf accounts tokens verify`"
+  })
+  if (Result.isFailure(verified)) {
+    return yield* stop(
+      `The token ${localEnvFile} names for the previews' account was not verified: ${verified.failure}. That decides nothing about the token: if cf's words are about it, check ${previewTokenName} and ${previewAccountIdName} there; if they are about the network or cf itself, run this again. Nothing was changed.`
+    )
+  }
+  if (!TokenStatus.is.active(verified.success.status)) {
+    return yield* stop(
+      `cf says the token ${localEnvFile} names for the previews' account is "${verified.success.status}", not active (\`cf accounts tokens verify\`). Check ${previewTokenName} there, or the token in the dashboard. Nothing was changed.`
+    )
+  }
+  yield* checkPreviewPermissions(verified.success.id)
   const subdomain = yield* heard(SubdomainAnswer, {
     call: subdomainCall,
     what: "Cloudflare's workers.dev subdomain question"
@@ -953,6 +959,101 @@ const ownText = Effect.gen(function* () {
   return (yield* repo.exists(file)) ? yield* repo.text(file) : ""
 })
 
+const passwordVault = Effect.fn("InfraSetup.passwordVault")(function* (
+  wantedVault: SetupOptions["vault"]
+): Effect.fn.Return<Named, RepoError | SetupStopped, Workstation> {
+  const workstation = yield* Workstation
+  const vaults = yield* heard(S.Array(Named), {
+    call: toolCall({ command: "op", args: ["vault", "list", "--format", "json"] }),
+    what: "`op vault list`",
+    refused: "that the service account may list its vaults"
+  })
+  if (Result.isFailure(vaults)) return yield* opFailed("`op vault list`", vaults.failure)
+  const all = vaults.success
+  if (!A.isReadonlyArrayNonEmpty(all)) return yield* opFailed("`op vault list`", "no vault is visible")
+  return yield* O.match(wantedVault, {
+    onSome: (wanted) =>
+      O.match(
+        A.findFirst(all, (one) => one.id === wanted || one.name === wanted),
+        {
+          onNone: () => stop(`1Password has no vault "${wanted}". Nothing was written.`),
+          onSome: (one) => Effect.succeed(one)
+        }
+      ),
+    onNone: () => {
+      const [only, ...others] = all
+      if (!A.isReadonlyArrayNonEmpty(others)) return Effect.succeed(only)
+      return workstation
+        .choose(
+          "Which 1Password vault holds the previews' password?",
+          A.map(all, (one) => promptChoice({ title: one.name, value: one.id }))
+        )
+        .pipe(
+          Effect.map((id) =>
+            O.getOrElse(
+              A.findFirst(all, (one) => one.id === id),
+              () => only
+            )
+          )
+        )
+    }
+  })
+})
+
+const passwordItem = Effect.fn("InfraSetup.passwordItem")(function* (
+  vault: Named
+): Effect.fn.Return<Titled, RepoError | SetupStopped, Workstation> {
+  const workstation = yield* Workstation
+  const items = heard(S.Array(Titled), {
+    call: toolCall({ command: "op", args: ["item", "list", "--vault", vault.id, "--format", "json"] }),
+    what: "`op item list`",
+    refused: `that the service account may read the vault "${vault.name}" (or name another with \`--vault\`)`
+  }).pipe(
+    Effect.flatMap(
+      Result.match({
+        onFailure: (why) => opFailed("`op item list`", why),
+        onSuccess: (listed) => Effect.succeed(A.filter(listed, (item) => item.title === previewPasswordItem))
+      })
+    )
+  )
+  const before = yield* items
+  if (before.length > 1) {
+    return yield* stop(
+      `1Password: the vault "${vault.name}" holds ${before.length} items titled "${previewPasswordItem}". Keep one, and run this again. Nothing was written.`
+    )
+  }
+  if (A.isReadonlyArrayNonEmpty(before)) {
+    yield* workstation.say(`1Password: the item is in the vault "${vault.name}". Using it; its password is not read.`)
+    return A.headNonEmpty(before)
+  }
+  yield* workstation.say(
+    `1Password: no such item in the vault "${vault.name}". Making it with a password 1Password generates; this command never sees it.`
+  )
+  const made = yield* workstation.quiet("op", [
+    "item",
+    "create",
+    "--category",
+    "password",
+    "--title",
+    previewPasswordItem,
+    "--vault",
+    vault.id,
+    "--generate-password"
+  ])
+  if (made.code !== 0) {
+    return yield* onePasswordFailed(
+      "`op item create`",
+      made.stderr,
+      `that the service account may make items in the vault "${vault.name}" (or name another with \`--vault\`)`
+    )
+  }
+
+  const after = yield* items
+  if (!A.isReadonlyArrayNonEmpty(after) || after.length !== 1)
+    return yield* opFailed("`op item create`", "the item is not there afterwards")
+  return A.headNonEmpty(after)
+})
+
 const previewPassword: {
   (found: Found): (options: SetupOptions) => Effect.Effect<Found, RepoError | SetupStopped, Workstation | Repo>
   (options: SetupOptions, found: Found): Effect.Effect<Found, RepoError | SetupStopped, Workstation | Repo>
@@ -982,93 +1083,11 @@ const previewPassword: {
     yield* workstation.say(
       `1Password: ${opEnvFile} names no ${previewPasswordName}. Looking for the item "${previewPasswordItem}" through the workstation’s op shim.`
     )
-    const vaults = yield* heard(S.Array(Named), {
-      call: toolCall({ command: "op", args: ["vault", "list", "--format", "json"] }),
-      what: "`op vault list`",
-      refused: "that the service account may list its vaults"
-    })
-    if (Result.isFailure(vaults)) return yield* opFailed("`op vault list`", vaults.failure)
-    const all = vaults.success
-    if (!A.isReadonlyArrayNonEmpty(all)) return yield* opFailed("`op vault list`", "no vault is visible")
-    const vault = yield* O.match(options.vault, {
-      onSome: (wanted) =>
-        O.match(
-          A.findFirst(all, (one) => one.id === wanted || one.name === wanted),
-          {
-            onNone: () => stop(`1Password has no vault "${wanted}". Nothing was written.`),
-            onSome: (one) => Effect.succeed(one)
-          }
-        ),
-      onNone: () => {
-        const [only, ...others] = all
-        if (!A.isReadonlyArrayNonEmpty(others)) return Effect.succeed(only)
-        return workstation
-          .choose(
-            "Which 1Password vault holds the previews' password?",
-            A.map(all, (one) => promptChoice({ title: one.name, value: one.id }))
-          )
-          .pipe(
-            Effect.map((id) =>
-              O.getOrElse(
-                A.findFirst(all, (one) => one.id === id),
-                () => only
-              )
-            )
-          )
-      }
-    })
-    const items = heard(S.Array(Titled), {
-      call: toolCall({ command: "op", args: ["item", "list", "--vault", vault.id, "--format", "json"] }),
-      what: "`op item list`",
-      refused: `that the service account may read the vault "${vault.name}" (or name another with \`--vault\`)`
-    }).pipe(
-      Effect.flatMap(
-        Result.match({
-          onFailure: (why) => opFailed("`op item list`", why),
-          onSuccess: (listed) => Effect.succeedSome(A.filter(listed, (item) => item.title === previewPasswordItem))
-        })
-      )
-    )
-    const before = yield* items
-    if (O.isNone(before)) return yield* opFailed("`op item list`", "it gave no list of items")
-    if (before.value.length > 1) {
-      return yield* stop(
-        `1Password: the vault "${vault.name}" holds ${before.value.length} items titled "${previewPasswordItem}". Keep one, and run this again. Nothing was written.`
-      )
-    }
-    if (A.isReadonlyArrayEmpty(before.value)) {
-      yield* workstation.say(
-        `1Password: no such item in the vault "${vault.name}". Making it with a password 1Password generates; this command never sees it.`
-      )
-      const made = yield* workstation.quiet("op", [
-        "item",
-        "create",
-        "--category",
-        "password",
-        "--title",
-        previewPasswordItem,
-        "--vault",
-        vault.id,
-        "--generate-password"
-      ])
-      if (made.code !== 0) {
-        return yield* onePasswordFailed(
-          "`op item create`",
-          made.stderr,
-          `that the service account may make items in the vault "${vault.name}" (or name another with \`--vault\`)`
-        )
-      }
-    } else {
-      yield* workstation.say(`1Password: the item is in the vault "${vault.name}". Using it; its password is not read.`)
-    }
-    const after = before.value.length === 1 ? before : yield* items
-    const item = O.flatMap(after, A.head)
-    if (O.isNone(item) || O.exists(after, (list) => list.length !== 1)) {
-      return yield* opFailed("`op item create`", "the item is not there afterwards")
-    }
+    const vault = yield* passwordVault(options.vault)
+    const item = yield* passwordItem(vault)
     yield* repo.write(
       file,
-      withReference({ text, name: previewPasswordName, reference: `op://${vault.id}/${item.value.id}/password` })
+      withReference({ text, name: previewPasswordName, reference: `op://${vault.id}/${item.id}/password` })
     )
     yield* workstation.say(
       `1Password: wrote the reference for ${previewPasswordName} to ${opEnvFile} (ids of the vault and the item, no value). Commit that file when you like. You sign in to a preview with the password shown in 1Password.`
@@ -1246,6 +1265,28 @@ const setupFiles = Effect.fn("InfraSetup.setupFiles")(function* (
   return { stopsBefore, previewByToken }
 })
 
+const checkedSetupOptions = Effect.fn("InfraSetup.checkedSetupOptions")(function* (
+  given: SetupOptions
+): Effect.fn.Return<SetupOptions, SetupStopped> {
+  if (!A.isReadonlyArrayNonEmpty(given.sizes)) {
+    if (given.dryRun)
+      return {
+        ...given,
+        sizes: SetupSize.literals,
+        user: S.is(StageName)(given.user) ? given.user : "<user>"
+      }
+    return yield* stop(
+      "Say how much to set up: `--test-stage` (a test stage and its address), `--staging` (the repository's stack) or `--production`. `--dry-run` prints the steps and starts nothing."
+    )
+  }
+  if (has(given.sizes, "test-stage") && !S.is(StageName)(given.user)) {
+    return yield* stop(
+      `"test_${given.user}" is not a stage name (lower-case letters, digits, - and _). Pass \`--user <name>\`.`
+    )
+  }
+  return given
+})
+
 /**
  * Runs the setup: a dry run prints its steps and starts nothing; a real run refuses anything but a person at a
  * terminal, then does each step in order and stops at the first one that cannot go on.
@@ -1256,26 +1297,12 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
   given: SetupOptions
 ): Effect.fn.Return<void, RepoError | SetupStopped, Workstation | Repo> {
   const workstation = yield* Workstation
-  // A dry run with no size prints the steps of all three, so the command the agents' rule names prints steps.
-  const unsized = !A.isReadonlyArrayNonEmpty(given.sizes)
-  // Nobody asked for a test stage, so a name this machine's user does not make is shown as the placeholder.
-  const options: SetupOptions =
-    unsized && given.dryRun
-      ? { ...given, sizes: SetupSize.literals, user: S.is(StageName)(given.user) ? given.user : "<user>" }
-      : given
-  if (!A.isReadonlyArrayNonEmpty(options.sizes)) {
-    return yield* stop(
-      "Say how much to set up: `--test-stage` (a test stage and its address), `--staging` (the repository's stack) or `--production`. `--dry-run` prints the steps and starts nothing."
-    )
-  }
-  if (has(options.sizes, "test-stage") && !S.is(StageName)(options.user) && !(unsized && options.dryRun)) {
-    return yield* stop(
-      `"test_${options.user}" is not a stage name (lower-case letters, digits, - and _). Pass \`--user <name>\`.`
-    )
-  }
+  const options = yield* checkedSetupOptions(given)
   const { stopsBefore, previewByToken } = yield* setupFiles(options.sizes)
   if (options.dryRun) {
-    const said = unsized ? ["No size was given, so these are the steps of all three sizes at once."] : []
+    const said = !A.isReadonlyArrayNonEmpty(given.sizes)
+      ? ["No size was given, so these are the steps of all three sizes at once."]
+      : []
     return yield* Effect.forEach([...said, ...dryRun({ options, previewByToken, stopsBefore })], workstation.say, {
       concurrency: 1,
       discard: true
