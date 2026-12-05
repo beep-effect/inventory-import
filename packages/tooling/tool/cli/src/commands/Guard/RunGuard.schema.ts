@@ -38,6 +38,9 @@ import {
   runOf
 } from "../Check/ProcessTable.schema.ts"
 
+/** A process identity codec that retains the opaque type when its key annotations rebuild it. */
+const GuardIdentity = S.toEncoded(ProcessIdentity).pipe(S.decodeTo(ProcessIdentity))
+
 /**
  * What a guard is told: whose death to watch for, which child to end, and how
  *
@@ -45,19 +48,19 @@ import {
  */
 export class GuardOrder extends S.Opaque<GuardOrder, { readonly brand: unique symbol }>()(
   S.Struct({
-    owner: ProcessIdentity.pipe(
+    owner: GuardIdentity.pipe(
       S.annotateKey({
         description: "The process whose death the guard watches for: the CLI process that spawned the child"
       })
     ),
-    launcher: ProcessIdentity.pipe(
+    launcher: GuardIdentity.pipe(
       S.annotateKey({
         description:
           "The bun run that started the owner, when one did: its death makes the guard send the owner SIGTERM"
       }),
       S.OptionFromOptionalKey
     ),
-    target: ProcessIdentity.pipe(
+    target: GuardIdentity.pipe(
       S.annotateKey({
         description:
           "The child to end, which leads its own process group: its pid is the one group the guard may signal"

@@ -930,7 +930,12 @@ describe("the owner's side of a guard", () => {
     "starts the guard in its own group with no terminal streams or hook variables, then unrefs it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { commands, events, watched } = yield* ownerSide({ target: O.some(turbo) })
-      yield* settled(Effect.map(Ref.get(events), (now) => A.length(now) >= 2))
+      yield* settled(
+        events.pipe(
+          Ref.get,
+          Effect.map((now) => A.length(now) >= 2)
+        )
+      )
       const started = yield* Ref.get(events)
       deepStrictEqual(started, ["spawn", "unref"])
       const spawned = yield* Ref.get(commands)
@@ -958,7 +963,7 @@ describe("the owner's side of a guard", () => {
         parent: FixtureProcess
       ): Effect.fn.Return<ReadonlyArray<string>, never, Scope.Scope> {
         const side = yield* ownerSide({ target: O.some(turbo), parent })
-        yield* settled(Effect.map(Ref.get(side.commands), A.isReadonlyArrayNonEmpty))
+        yield* settled(side.commands.pipe(Ref.get, Effect.map(A.isReadonlyArrayNonEmpty)))
         const spawned = yield* Ref.get(side.commands)
         yield* Scope.close(side.watched, Exit.void)
         return A.drop(A.filter(O.getOrThrow(A.head(spawned)).args, P.isString), 2)
@@ -983,7 +988,12 @@ describe("the owner's side of a guard", () => {
     "sends SIGTERM once to a guard still running when the run ends",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { events, watched } = yield* ownerSide({ target: O.some(turbo) })
-      yield* settled(Effect.map(Ref.get(events), (now) => A.length(now) >= 2))
+      yield* settled(
+        events.pipe(
+          Ref.get,
+          Effect.map((now) => A.length(now) >= 2)
+        )
+      )
       yield* Scope.close(watched, Exit.void)
       const ended = yield* Ref.get(events)
       deepStrictEqual(ended, ["spawn", "unref", "kill SIGTERM"])
@@ -994,7 +1004,12 @@ describe("the owner's side of a guard", () => {
     "never signals a guard that has ended on its own",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { events, exit, watched } = yield* ownerSide({ target: O.some(turbo) })
-      yield* settled(Effect.map(Ref.get(events), (now) => A.length(now) >= 2))
+      yield* settled(
+        events.pipe(
+          Ref.get,
+          Effect.map((now) => A.length(now) >= 2)
+        )
+      )
       yield* Deferred.succeed(exit, 0)
       yield* Scope.close(watched, Exit.void)
       const afterExit = yield* Ref.get(events)
@@ -1008,7 +1023,12 @@ describe("the owner's side of a guard", () => {
     "says so in one line when the guard ends early with a failure",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { events, exit, watched } = yield* ownerSide({ target: O.some(turbo) })
-      yield* settled(Effect.map(Ref.get(events), (now) => A.length(now) >= 2))
+      yield* settled(
+        events.pipe(
+          Ref.get,
+          Effect.map((now) => A.length(now) >= 2)
+        )
+      )
       yield* Deferred.succeed(exit, 1)
       yield* settled(Effect.map(TestConsole.errorLines, A.isReadonlyArrayNonEmpty))
       const said = yield* TestConsole.errorLines
@@ -1023,7 +1043,12 @@ describe("the owner's side of a guard", () => {
       const guardError =
         "Process group 200 has live members of uncertain ownership. Check the processes before cleanup."
       const { events, exit, watched } = yield* ownerSide({ target: O.some(turbo), guardError })
-      yield* settled(Effect.map(Ref.get(events), (now) => A.length(now) >= 2))
+      yield* settled(
+        events.pipe(
+          Ref.get,
+          Effect.map((now) => A.length(now) >= 2)
+        )
+      )
       yield* Deferred.succeed(exit, 1)
       yield* settled(Effect.map(TestConsole.errorLines, A.isReadonlyArrayNonEmpty))
       deepStrictEqual(yield* TestConsole.errorLines, [`the guard of turbo: ${guardError}`])
@@ -1088,7 +1113,7 @@ describe("a pre-push call", () => {
         args: ["run", "--silent", "beep", "check", "laws"],
         guarded: true
       }).pipe(withGuard, Effect.provideContext(spawner), Effect.forkChild({ startImmediately: true }))
-      yield* settled(Effect.map(Ref.get(watched), A.isReadonlyArrayNonEmpty))
+      yield* settled(watched.pipe(Ref.get, Effect.map(A.isReadonlyArrayNonEmpty)))
       const asked = yield* Ref.get(watched)
       deepStrictEqual(asked, ["SIGTERM 40000ms bun run --silent beep check laws for 900"])
       // The push is interrupted: the step's scope closes first, so its stop and grace run while its guard still watches.

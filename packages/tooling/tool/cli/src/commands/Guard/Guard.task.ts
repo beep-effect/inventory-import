@@ -127,9 +127,9 @@ export const keepGuard = Effect.fn("Guard.keep")(function* (
   const own = yield* table.self
   let phase: GuardPhase = GuardPhase.Watching({ run: [] })
   for (;;) {
-    const step = yield* pollOnce({ order, phase, self: own.pid })
+    const step: GuardStep = yield* pollOnce({ order, phase, self: own.pid })
     if (GuardStep.$is("Exit")(step)) return step.end
-    let next = step.next
+    let next: GuardPhase = step.next
     if (GuardStep.$is("Send")(step)) {
       const signal = step.signal
       const sent = yield* Effect.forEach(step.targets, (target) => sendProved({ target, signal }), {

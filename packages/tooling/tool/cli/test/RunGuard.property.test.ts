@@ -56,7 +56,7 @@ describe("the words of an order", () => {
     [
       Arbitrary.schema(Pid),
       Arbitrary.schema(Start),
-      Arbitrary.schema(S.Option(S.Tuple([Pid, Start]))),
+      S.Tuple([Pid, Start]).pipe(S.Option, Arbitrary.schema),
       Arbitrary.schema(Pid),
       Arbitrary.schema(Start),
       Arbitrary.schema(StopSignal),

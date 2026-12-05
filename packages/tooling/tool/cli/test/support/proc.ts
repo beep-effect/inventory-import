@@ -383,7 +383,7 @@ export const guardRecorded = (input: {
   readonly events: Ref.Ref<ReadonlyArray<string>>
 }): RunGuardShape =>
   RunGuard.of({
-    watch: (call) =>
+    watch: Effect.fn("RunGuard.watch")((call) =>
       Effect.andThen(
         Ref.update(
           input.watched,
@@ -391,4 +391,5 @@ export const guardRecorded = (input: {
         ),
         Effect.addFinalizer(() => Ref.update(input.events, A.append("guard end")))
       )
+    )
   })
