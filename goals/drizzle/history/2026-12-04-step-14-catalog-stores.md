@@ -206,7 +206,7 @@ Built on `ItemStore`'s pull request: the batched reads answer aliased columns, w
 
 `ImportStore` is built of parts in `internal/` that share one kit, and it holds about a hundred and ten raw
 statements. It moves in four pull requests, the confirm and the take-back last: the kit and the reads; the uploads,
-the removal, the failed lines and the columns; the lists; then the confirm, the take-back and
+the removal and the failed lines; the lists and the columns; then the confirm, the take-back and
 `TakeBackPreviewStore`, when the kit drops `sql`.
 
 - **Moved:** the fourteen reads of `internal/importReads.ts`, through `Drizzle.query`.
@@ -216,9 +216,8 @@ the removal, the failed lines and the columns; the lists; then the confirm, the 
     `takeBackId IS NOT NULL` and two correlated `NOT EXISTS`, over `item` and `importReplaced`.
   - Items are read with `itemSelection`. `itemColumns` had no reader left and is gone.
 - **Outside the reads:**
-  - The kit gains `query` (the bound Drizzle reader) and `drizzle` (the service, for the statements the next parts
-    resolve). It requires `Drizzle`, so `ImportStoreD1` and `TakeBackPreviewStoreD1` provide `Drizzle.layer` and
-    require `D1Client`.
+  - The kit gains `query` (the bound Drizzle reader). It requires `Drizzle`, so `ImportStoreD1` and
+    `TakeBackPreviewStoreD1` provide `Drizzle.layer` and require `D1Client`.
   - Seven functions of the other parts name `D1Error` beside `SqlError`, since a read they call now fails with it.
   - The app's test support lets a stand-in store need `D1Client`.
 - **Stays raw, with a reason:**
@@ -227,6 +226,32 @@ the removal, the failed lines and the columns; the lists; then the confirm, the 
   - The confirm stamp's `CASE` and the staged flag.
 - **Checked:**
   - `catalog-host` (source and tests), `apps/model` and `apps/inventory` (app, tests, worker) type-check.
+  - `catalog-host` lints clean. The laws for defaults, dual, fn-return, schema-types, identity, imports,
+    boundaries, comment paths, collections, hazards and format pass.
+- **Not checked here:** no suite ran locally. Hosted CI runs the import slow tests and the journeys.
+
+## ImportStore, part 2: the uploads, the removal and the failed lines
+
+- **Moved:** every statement of `internal/importUploads.ts`, `internal/importRemoving.ts` and
+  `internal/importFailed.ts`, through `Drizzle.statement`, each resolved once where `ImportStoreD1` is built.
+  - Each part is now an `Effect.fnUntraced` that needs `Drizzle` and returns its `Pick` of `ImportStoreShape`.
+  - The guards are Drizzle conditions: `stillUploading` an `exists` over `importUpload`; `removable` the open draft's
+    `exists` and two `notExists`, over `item` and over `importReplaced` joined to `importBatch`.
+  - `stillOpen` moved from the uploads to the removal, its only reader. The removal deletes the seven children
+    through one statement over each table, in the same order, the draft last.
+  - The begin's insert is `onConflictDoNothing` on the upload's key; a piece's is an insert from a source-less select
+    under the upload guard, `onConflictDoNothing` on its place.
+  - The finish copies the upload into `importDraft` and its pieces into `importChunk` by insert from select.
+  - A failed attempt's line is an insert from `importDraft` with `notExists` over the attempt's own write.
+- **Outside the statements:** the kit drops the `drizzle` it carried for these parts, which take it from context.
+- **Changed in the SQL text:** the draft's status `'Open'` in the removal guard is a bound value, not a literal.
+- **Stays raw, with a reason:**
+  - The `(SELECT 1)` sources of the piece insert and the `Uploaded` and `Removed` lines: no builder writes a select
+    without a table.
+  - The literal fields of the activity lines and the failed line's `json_object` fact.
+  - The confirms' `json_each` in the failed confirm's guard: one bound value for the confirms it sent.
+- **Checked:**
+  - `catalog-host` (source and tests) and `apps/inventory` (app, tests, worker) type-check.
   - `catalog-host` lints clean. The laws for defaults, dual, fn-return, schema-types, identity, imports,
     boundaries, comment paths, collections, hazards and format pass.
 - **Not checked here:** no suite ran locally. Hosted CI runs the import slow tests and the journeys.
@@ -244,3 +269,4 @@ the removal, the failed lines and the columns; the lists; then the confirm, the 
 | `ImportBatchStore` | the pieces' `json_each` source and `json_extract` fields; the reason-format `CASE`; `(SELECT 1)` sources; `excluded.*` | one bound value per piece of 500 rows; no builder for a JSON table source, a `CASE`, a source-less select or `excluded` |
 | `DraftStore` | `ORDER BY rowid` twice; `(SELECT 1)` sources; `excluded.*`; the member-name and upload scalar subqueries; `'Open'` | no declared column holds the write order; no builder for a source-less select, `excluded` or a subquery as a value |
 | `ImportStore` (reads) | `rowid` order twice; the keys' `json_each`; the confirm stamp's `CASE … json_object`; the staged flag | no declared column holds the write order; one bound value per piece; no builder for a `CASE` or `IS NOT NULL` as a value |
+| `ImportStore` (uploads, removal, failed lines) | `(SELECT 1)` sources; the activity lines' literal fields and `json_object` fact; the confirms' `json_each` | no builder for a select without a table or a literal field; one bound value for the confirms a failed confirm sent |

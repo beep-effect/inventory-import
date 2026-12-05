@@ -1,7 +1,8 @@
 /**
  * The merge driver as git runs it, and its registration. `conflicts merge` reads the base, this side and the other
  * side git wrote out, writes the merge into this side's file, and fails when something is left in conflict, which git
- * reads as a conflict. `conflicts install` writes the driver into the clone's git configuration.
+ * reads as a conflict. `conflicts install` writes the driver into the clone's git configuration, and the SSH keepalive a
+ * push needs where no configuration git reads has an SSH command.
  *
  * The one thing not to break: the driver says nothing on standard output, since `git merge-tree` prints its own answer
  * there and the census reads it.
@@ -14,13 +15,15 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
-import { err, out } from "../../Report.schema.ts"
+import { Stream, err, out } from "../../Report.schema.ts"
 import { DriverKind } from "./Conflicts.schema.ts"
 import { driverCommand, driverKindOf, driverName, driverWords } from "./Driver.data.ts"
+import { KeepaliveStep, keepaliveClause, keepaliveCommand, keepaliveKey, keepaliveStepOf } from "./Keepalive.schema.ts"
 import { commonHeadings, cutPlan, keyedOnce, mergeRows, putBack } from "./PlanMerge.rules.ts"
 
 /** The three files git wrote, and the path of the file they are versions of. */
@@ -148,8 +151,53 @@ const registration: ReadonlyArray<readonly [string, string]> = [
 ]
 
 /**
- * Registers the driver in this clone's git configuration, the same values each time; outside a git clone it says so
- * and writes nothing.
+ * The SSH keepalive written in the clone where no configuration git reads has an SSH command: what the install's one
+ * line says of it, and a sentence for standard error when git cannot read or write the value, which never fails the
+ * install.
+ */
+const setKeepalive = Effect.fn("Driver.setKeepalive")(function* (): Effect.fn.Return<
+  readonly [O.Option<string>, ReadonlyArray<Line>],
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  // Every configuration git reads for a push, includes followed: a value set for the person or the system is theirs too,
+  // and one written in the clone would take its place. git config --get exits 1 when no configuration sets the key.
+  const reading = yield* repo.run("git", ["config", "--get", keepaliveKey])
+  if (reading.code !== 0 && reading.code !== 1)
+    return [
+      O.none(),
+      [
+        err(
+          `conflicts install: git config could not read ${keepaliveKey}, so the keepalive a push needs is not set: ${Str.trim(reading.stderr)}`
+        )
+      ]
+    ] as const
+  const step = keepaliveStepOf(reading.code === 0 ? O.some(reading.stdout) : O.none())
+  if (KeepaliveStep.guards.Write(step)) {
+    const written = yield* repo.run("git", ["config", "--local", keepaliveKey, keepaliveCommand])
+    if (written.code !== 0)
+      return [
+        O.none(),
+        [
+          err(
+            `conflicts install: git config could not set ${keepaliveKey} to ${keepaliveCommand}, the keepalive a push needs: ${Str.trim(written.stderr)}`
+          )
+        ]
+      ] as const
+  }
+  return [keepaliveClause(step), A.empty<Line>()] as const
+})
+
+/**
+ * Registers the driver in this clone's git configuration, the same values each time, and the SSH keepalive a push
+ * needs where no configuration git reads has an SSH command; outside a git clone it says so and writes nothing.
+ *
+ * **Details**
+ *
+ * An SSH command already set, in the clone, for the person or for the system, is left as it is, and the line says
+ * what to add to it. A failure to write the
+ * keepalive is a sentence on standard error, never a failed install.
  *
  * @category tasks
  */
@@ -172,6 +220,8 @@ export const installDriver = Effect.fn("Driver.install")(function* (): Effect.fn
       path: "git config",
       message: `git config could not register the driver: ${failed.value.stderr}`
     })
+  const [clause, troubles] = yield* setKeepalive()
+  const said = (head: string): string => O.match(clause, { onNone: () => head, onSome: (words) => `${head}; ${words}` })
   if (yield* repo.exists(repo.join(repo.root, "lefthook.yml"))) {
     const hook = yield* repo.run("bun", ["run", "--silent", "lefthook", "install", "pre-push"])
     if (hook.code !== 0)
@@ -184,10 +234,26 @@ export const installDriver = Effect.fn("Driver.install")(function* (): Effect.fn
   if (hooks.code !== 0)
     return [
       out(
-        "conflicts install: driver registered. Automatic page regeneration needs Git with configurable hooks (2.54+). Use git merge --no-commit and bun run beep conflicts regenerate before committing on older Git."
-      )
+        `${said("conflicts install: driver registered")}. Automatic page regeneration needs Git with configurable hooks (2.54+). Use git merge --no-commit and bun run beep conflicts regenerate before committing on older Git.`
+      ),
+      ...troubles
     ]
-  return [out(`conflicts install OK  merge.${driverName}.driver is ${driverCommand}`)]
+  return [out(said(`conflicts install OK  merge.${driverName}.driver is ${driverCommand}`)), ...troubles]
+})
+
+/**
+ * `conflicts install` as a person and `bun install` run it: each line of the install on its own stream, and no
+ * failure for a line on standard error, since a keepalive git could not write must not fail an install.
+ *
+ * @category programs
+ */
+export const runInstall = Effect.fn("Driver.runInstall")(function* (): Effect.fn.Return<void, RepoError, Repo> {
+  const lines = yield* installDriver()
+  yield* Effect.forEach(
+    lines,
+    (line) => Stream.match({ Out: () => Console.log(line.text), Err: () => Console.error(line.text) })(line.to),
+    { concurrency: 1, discard: true }
+  )
 })
 
 /**
