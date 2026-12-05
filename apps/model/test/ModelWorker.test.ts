@@ -44,7 +44,8 @@ import { NotPermitted, Command as TakeCall } from "@inventory/usage-domain/Allow
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { CatalogTwins, PeopleStillIn, ana, as, at, hal, stageRequest, throughBinding } from "./support/binding.ts"
+import { CatalogTwins, PeopleStillIn, ana, as, at, hal, stageRequest } from "./support/binding.ts"
+import { throughBinding } from "./support/throughBinding.ts"
 
 /** What the usage model's member Api's read can fail with: its refusals, its session's, and the transport's. */
 type AllowanceReadError = Domain.Api.ReadError<(typeof AllowanceToday)["definition"]>

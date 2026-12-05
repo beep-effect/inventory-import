@@ -9,13 +9,15 @@ import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Result from "effect/Result"
+import * as Str from "effect/String"
 
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { FormatChoiceId } from "./FormatChoice.ts"
 import type { GroupPath } from "./Group.ts"
 import type { Calculation } from "./Totals.ts"
 import type { ColumnLayout } from "./TableView.ts"
-import { ColumnPin } from "./TableView.ts"
+import { ColumnPin, ColumnRun } from "./TableView.ts"
 import { ColumnView, TableView } from "./TableView.ts"
 
 /**
@@ -128,6 +130,14 @@ export const chooseTotal: {
 export const switchCoverage = (view: TableView): TableView => TableView.make({ ...view, coverage: !view.coverage })
 
 /**
+ * Switches the headings' type icons on or off, as the View list's "Type icons" does (decision
+ * type-icons-are-off-until-switched-on-from-view).
+ *
+ * @category rules
+ */
+export const switchTypeIcons = (view: TableView): TableView => TableView.make({ ...view, typeIcons: !view.typeIcons })
+
+/**
  * Groups the rows by these columns, outermost first, as the Group menu sets them; every group opens again, since a path
  * names a group only under the grouping it was closed in. None: the rows are not grouped.
  *
@@ -209,8 +219,27 @@ export const shownColumns = (view: TableView): ReadonlyArray<ColumnView> =>
   A.filter(view.columns, (column) => !column.hidden)
 
 /**
+ * The room a heading's type icon takes beside its label, in pixels: the icon (16) and the gap after it (6).
+ *
+ * @category constants
+ */
+export const typeIconRoom = 22
+
+/**
+ * What the view adds to every column it draws: {@link typeIconRoom} while the View list's "Type icons" is on, so a
+ * label reads as whole beside its icon as it does without one (the rationale of decision
+ * type-icons-are-off-until-switched-on-from-view: shown icons widen columns so their labels still read whole); nothing
+ * at rest, so the table is drawn at its set widths.
+ * A width the view holds is always the column's own, without it.
+ *
+ * @category rules
+ */
+export const iconRoom = (view: TableView): number => (view.typeIcons ? typeIconRoom : 0)
+
+/**
  * Each shown column's width in pixels: its own, or, for a column with no width, the room the shown columns with a
- * width leave beside `around`, never less than {@link leastFlexible} (today's held list's flexible column).
+ * width leave beside `around`, never less than {@link leastFlexible} (today's held list's flexible column); each with
+ * the view's {@link iconRoom} added.
  *
  * @category rules
  */
@@ -219,9 +248,12 @@ export const shownWidths: {
   (view: TableView, room: number, around: number): ReadonlyArray<readonly [PropertyApiName, number]>
 } = dual(3, (view: TableView, room: number, around: number): ReadonlyArray<readonly [PropertyApiName, number]> => {
   const shown = shownColumns(view)
-  const fixed = A.reduce(shown, 0, (sum, column) => sum + O.getOrElse(column.width, () => 0))
-  const flexible = Num.max(leastFlexible, room - around - fixed)
-  return A.map(shown, (column) => [column.property, O.getOrElse(column.width, () => flexible)] as const)
+  const added = iconRoom(view)
+  const fixed = A.reduce(shown, 0, (sum, column) =>
+    sum + O.match(column.width, { onNone: () => 0, onSome: (width) => width + added }))
+  const flexible = Num.max(leastFlexible + added, room - around - fixed)
+  return A.map(shown, (column) =>
+    [column.property, O.match(column.width, { onNone: () => flexible, onSome: (width) => width + added })] as const)
 })
 
 /**
@@ -286,5 +318,586 @@ export const shownLayout: {
       width,
       pin: column.pin
     }))
+  )
+)
+
+// -----------------------------------------------------------------------------
+// Moving, pinning and sizing a column
+// -----------------------------------------------------------------------------
+
+// The view with these columns, in this order; a view always has a column, so an empty list leaves it as it was.
+const withColumns = (view: TableView, columns: ReadonlyArray<ColumnView>): TableView =>
+  A.isReadonlyArrayNonEmpty(columns) ? TableView.make({ ...view, columns }) : view
+
+/**
+ * The view with its columns grouped by where they are held: the ones held at the start first, then the rest, then the
+ * ones held at the end, each group in its own order (a stable sort). Every rule below keeps a view grouped this way, so
+ * the array's order is the drawn order and the View list, the heading row and the cards read one order. Idempotent.
+ *
+ * @category rules
+ */
+export const groupByPin = (view: TableView): TableView =>
+  withColumns(
+    view,
+    A.map(
+      A.sort(
+        A.map(view.columns, (column, index) => [column, index] as const),
+        Order.combine(
+          Order.mapInput(Num.Order, ([column]: readonly [ColumnView, number]) => pinOrder[column.pin]),
+          Order.mapInput(Num.Order, ([, index]: readonly [ColumnView, number]) => index)
+        )
+      ),
+      ([column]) => column
+    )
+  )
+
+/**
+ * Whether the table's definition holds a column (its pin in the view the table opened with is not None): it stays as
+ * defined in the view, offering no Pin to start, no Unpin and no Move, and no column moves past it. A frame too narrow
+ * to hold it draws it scrolling with the rest ({@link heldInRoom}), which changes only the drawing, never the view.
+ *
+ * PROVISIONAL (build 3's rule 2): a column the definition pins is part of the table's design, as the end's row actions
+ * are, so a person neither unpins nor moves it. Assumes a definition pins only what must stay (Every type's String).
+ * That a definition may hold a column at the end, though a link may not, is decided (a link cannot pin a column to the
+ * end); that a person cannot unpin or move such a column is not.
+ *
+ * @category predicates
+ */
+export const heldByDefinition: {
+  (property: PropertyApiName): (base: TableView) => boolean
+  (base: TableView, property: PropertyApiName): boolean
+} = dual(2, (base: TableView, property: PropertyApiName): boolean =>
+  A.some(base.columns, (column) => column.property === property && !ColumnPin.is.None(column.pin))
+)
+
+const indexOf = (view: TableView, property: PropertyApiName): O.Option<number> =>
+  A.findFirstIndex(view.columns, (column) => column.property === property)
+
+
+/**
+ * Where a column goes in a gesture: towards the start of the row (`Left`, the menu's "Move left") or its end.
+ *
+ * @category models
+ */
+export type MoveSide = "Left" | "Right"
+
+/**
+ * The shown column a move would swap a column with: the nearest shown one on that side held where it is held (a
+ * hidden one keeps its slot), none at its group's edge or when either is held by the definition.
+ *
+ * @category rules
+ */
+export const moveTarget: {
+  (base: TableView, property: PropertyApiName, side: MoveSide): (view: TableView) => O.Option<number>
+  (view: TableView, base: TableView, property: PropertyApiName, side: MoveSide): O.Option<number>
+} = dual(4, (view: TableView, base: TableView, property: PropertyApiName, side: MoveSide): O.Option<number> =>
+  O.flatMap(indexOf(view, property), (at) => {
+    const column = view.columns[at]!
+    if (heldByDefinition(base, property)) return O.none()
+    const sameGroup = A.filterMap(
+      A.map(view.columns, (other, index) => [other, index] as const),
+      ([other, index]) =>
+        other.pin === column.pin && !other.hidden && (side === "Left" ? index < at : index > at)
+          ? Result.succeed(index)
+          : Result.failVoid
+    )
+    const nearest = side === "Left" ? A.last(sameGroup) : A.head(sameGroup)
+    return O.filter(nearest, (index) => !heldByDefinition(base, view.columns[index]!.property))
+  })
+)
+
+/**
+ * A heading's "Move left" or "Move right": the column swaps places with the nearest shown column on that side among
+ * the columns held where it is held (start, none or end), never across that boundary; hidden columns keep their slots.
+ * None where it cannot move (its heading then offers no entry).
+ *
+ * @category rules
+ */
+export const moveColumn: {
+  (base: TableView, property: PropertyApiName, side: MoveSide): (view: TableView) => O.Option<TableView>
+  (view: TableView, base: TableView, property: PropertyApiName, side: MoveSide): O.Option<TableView>
+} = dual(4, (view: TableView, base: TableView, property: PropertyApiName, side: MoveSide): O.Option<TableView> =>
+  O.flatMap(indexOf(view, property), (at) =>
+    O.map(moveTarget(view, base, property, side), (other) =>
+      withColumns(
+        view,
+        A.map(view.columns, (column, index) =>
+          index === at ? view.columns[other]! : index === other ? view.columns[at]! : column
+        )
+      )
+    )
+  )
+)
+
+/**
+ * The View list's reorder: `order` is the columns the list shows, in their new order (a permutation of them); the
+ * columns it does not list (the ones always shown) keep their slots. None when it is not a permutation, when a column
+ * would leave the columns held where it is held, or when a column the definition holds would move.
+ *
+ * @category rules
+ */
+export const reorderColumns: {
+  (base: TableView, order: ReadonlyArray<PropertyApiName>): (view: TableView) => O.Option<TableView>
+  (view: TableView, base: TableView, order: ReadonlyArray<PropertyApiName>): O.Option<TableView>
+} = dual(3, (view: TableView, base: TableView, order: ReadonlyArray<PropertyApiName>): O.Option<TableView> => {
+  const slots = A.filterMap(
+    A.map(view.columns, (column, index) => [column, index] as const),
+    ([column, index]) => (A.contains(order, column.property) ? Result.succeed(index) : Result.failVoid)
+  )
+  if (slots.length !== order.length || A.dedupe(order).length !== order.length) return O.none()
+  const placed = A.map(view.columns, (column, index) =>
+    O.match(A.findFirstIndex(slots, (slot) => slot === index), {
+      onNone: () => column,
+      onSome: (n) => O.getOrElse(A.findFirst(view.columns, (found) => found.property === order[n]), () => column)
+    })
+  )
+  const moved = A.some(placed, (column, index) => column.property !== view.columns[index]!.property)
+  const keepsGroups = A.every(placed, (column, index) => column.pin === view.columns[index]!.pin)
+  const keepsHeld = A.every(
+    placed,
+    (column, index) => !heldByDefinition(base, column.property) || column.property === view.columns[index]!.property
+  )
+  return !moved ? O.some(view) : keepsGroups && keepsHeld ? O.some(withColumns(view, placed)) : O.none()
+})
+
+/**
+ * The run a column moves within in the View list: where it is held, or `Held` for a column the definition holds, which
+ * does not move. {@link reorderColumns} refuses a move out of it, so the list offers none.
+ *
+ * @category rules
+ */
+export const runOf: {
+  (base: TableView, property: PropertyApiName): (view: TableView) => ColumnRun
+  (view: TableView, base: TableView, property: PropertyApiName): ColumnRun
+} = dual(3, (view: TableView, base: TableView, property: PropertyApiName): ColumnRun =>
+  heldByDefinition(base, property)
+    ? "Held"
+    : O.getOrElse(
+        O.map(
+          A.findFirst(view.columns, (column) => column.property === property),
+          (column): ColumnRun => column.pin
+        ),
+        (): ColumnRun => "None"
+      )
+)
+
+// A column as the View list holds it: its id and the run it moves within.
+interface ListedColumn {
+  readonly id: string
+  readonly run: ColumnRun
+}
+
+/**
+ * One step of a column in the View list's order, by key: the listed ids with the column swapped with its neighbour
+ * above (-1) or below (1). None at the list's ends and where the neighbour is of another run, so a step never leaves
+ * the column's run and never moves a held one.
+ *
+ * @category rules
+ */
+export const stepInList: {
+  (id: string, by: -1 | 1): (listed: ReadonlyArray<ListedColumn>) => O.Option<ReadonlyArray<string>>
+  (listed: ReadonlyArray<ListedColumn>, id: string, by: -1 | 1): O.Option<ReadonlyArray<string>>
+} = dual(3, (listed: ReadonlyArray<ListedColumn>, id: string, by: -1 | 1): O.Option<ReadonlyArray<string>> =>
+  O.flatMap(A.findFirstIndex(listed, (column) => column.id === id), (at) =>
+    O.flatMap(O.all([A.get(listed, at), A.get(listed, at + by)]), ([column, neighbour]) =>
+      ColumnRun.is.Held(column.run) || column.run !== neighbour.run
+        ? O.none()
+        : O.some(
+            A.map(listed, (entry, index) =>
+              index === at ? neighbour.id : index === at + by ? column.id : entry.id
+            )
+          )
+    )
+  )
+)
+
+// The width a column is drawn at in the rules below: its own, else the least a flexible column gets, with the view's
+// icon room.
+const setWidth = (view: TableView, column: ColumnView): number =>
+  O.getOrElse(column.width, () => leastFlexible) + iconRoom(view)
+
+const heldTotal = (view: TableView): number =>
+  A.reduce(
+    A.filter(shownColumns(view), (column) => !ColumnPin.is.None(column.pin)),
+    0,
+    (sum, column) => sum + setWidth(view, column)
+  )
+
+const widestFree = (view: TableView): number =>
+  A.reduce(
+    A.filter(shownColumns(view), (column) => ColumnPin.is.None(column.pin)),
+    0,
+    (widest, column) => Num.max(widest, setWidth(view, column))
+  )
+
+/**
+ * Whether every value can still be scrolled clear of the held columns in `room` pixels (the frame's width less what
+ * the table cannot use): the held columns at both edges and the widest column that is not held fit in it together.
+ *
+ * Decided (Pin to start is offered while the pins and the widest column fit): checked when a column is pinned and when
+ * a column is sized, and, for a frame narrower than the one the view was made in, by {@link heldInRoom} as the frame is
+ * drawn. A value is taken to be no wider than its column.
+ *
+ * @category predicates
+ */
+export const leavesRoom: {
+  (room: number): (view: TableView) => boolean
+  (view: TableView, room: number): boolean
+} = dual(2, (view: TableView, room: number): boolean =>
+  A.every(view.columns, (column) => ColumnPin.is.None(column.pin)) || heldTotal(view) + widestFree(view) <= room
+)
+
+/**
+ * The view as a frame of `room` pixels draws it: its held columns let go one at a time until {@link leavesRoom} holds,
+ * first the ones a person held at the start, from the last one back, then the ones the definition holds, the last
+ * drawn first (one held at the end before those at the start); and the ones let go, in the order they were let go. The
+ * view itself (and so the address) keeps them held; only the drawing scrolls them with the rest, and the screen says
+ * which. With every column let go nothing is held, so the view drawn always leaves room.
+ *
+ * Decided (pins a narrower screen cannot hold scroll with the rest; a column the definition pins scrolls too where a
+ * screen cannot hold it): a view held where it was made can open in a narrower frame (a shared link, a phone turned, a
+ * window made smaller), and a column can be sized wider than a narrower frame holds, where its held columns would cover
+ * every other one. No value is ever covered and nothing the person chose is changed or dropped: the pins the frame
+ * cannot keep are drawn as not held, stay in the view and the link, are said by name, and hold again once the frame is
+ * wide enough. A column the definition holds still offers no Pin, Unpin or Move while it is drawn as not held: the view
+ * has not changed, only its drawing.
+ *
+ * @category rules
+ */
+export const heldInRoom: {
+  (base: TableView, room: number): (view: TableView) => {
+    readonly view: TableView
+    readonly released: ReadonlyArray<PropertyApiName>
+  }
+  (view: TableView, base: TableView, room: number): {
+    readonly view: TableView
+    readonly released: ReadonlyArray<PropertyApiName>
+  }
+} = dual(3, (view: TableView, base: TableView, room: number) => {
+  const step = (
+    drawn: TableView,
+    released: ReadonlyArray<PropertyApiName>
+  ): { readonly view: TableView; readonly released: ReadonlyArray<PropertyApiName> } =>
+    leavesRoom(drawn, room)
+      ? { view: drawn, released }
+      : O.match(
+          O.orElse(
+            A.findLast(
+              drawn.columns,
+              (column) => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, column.property)
+            ),
+            () => A.findLast(drawn.columns, (column) => !ColumnPin.is.None(column.pin))
+          ),
+          {
+            onNone: () => ({ view: drawn, released }),
+            onSome: (last) =>
+              step(
+                withColumns(
+                  drawn,
+                  A.map(drawn.columns, (column) =>
+                    column.property === last.property ? ColumnView.make({ ...column, pin: "None" }) : column
+                  )
+                ),
+                A.append(released, last.property)
+              )
+          }
+        )
+  return step(view, [])
+})
+
+/**
+ * A heading's "Pin to start": the column is held at the start, after the columns held there already. None when the
+ * definition holds it, it is held already, it is hidden, or holding it would leave no room ({@link leavesRoom}). A
+ * person never holds a column at the end: the end is the definition's place for a row's actions.
+ *
+ * @category rules
+ */
+export const pinColumn: {
+  (base: TableView, property: PropertyApiName, room: number): (view: TableView) => O.Option<TableView>
+  (view: TableView, base: TableView, property: PropertyApiName, room: number): O.Option<TableView>
+} = dual(4, (view: TableView, base: TableView, property: PropertyApiName, room: number): O.Option<TableView> =>
+  O.flatMap(
+    O.filter(
+      A.findFirst(view.columns, (column) => column.property === property),
+      (column) => !column.hidden && ColumnPin.is.None(column.pin) && !heldByDefinition(base, property)
+    ),
+    (column) => {
+      const others = A.filter(view.columns, (other) => other.property !== property)
+      const starts = A.filter(others, (other) => ColumnPin.is.Start(other.pin))
+      const rest = A.filter(others, (other) => !ColumnPin.is.Start(other.pin))
+      const pinned = withColumns(
+        view,
+        A.appendAll(A.append(starts, ColumnView.make({ ...column, pin: "Start" })), rest)
+      )
+      return leavesRoom(pinned, room) ? O.some(pinned) : O.none()
+    }
+  )
+)
+
+/**
+ * A heading's "Unpin": a column a person held at the start is held nowhere again, back in its place among the columns
+ * held nowhere as the definition orders them (before the first of them the definition puts after it), so pinning and
+ * unpinning with nothing else changed gives the view back. None for a column the definition holds or one not held.
+ *
+ * Decided (an unpinned column returns to its defined place).
+ *
+ * @category rules
+ */
+export const unpinColumn: {
+  (base: TableView, property: PropertyApiName): (view: TableView) => O.Option<TableView>
+  (view: TableView, base: TableView, property: PropertyApiName): O.Option<TableView>
+} = dual(3, (view: TableView, base: TableView, property: PropertyApiName): O.Option<TableView> =>
+  O.map(
+    O.filter(
+      A.findFirst(view.columns, (column) => column.property === property),
+      (column) => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, property)
+    ),
+    (column) => {
+      const placeOf = (name: PropertyApiName) =>
+        O.getOrElse(indexOf(base, name), () => base.columns.length)
+      const own = placeOf(property)
+      const others = A.filter(view.columns, (other) => other.property !== property)
+      const before = O.getOrElse(
+        A.findFirstIndex(others, (other) => ColumnPin.is.None(other.pin) && placeOf(other.property) > own),
+        () =>
+          O.getOrElse(
+            A.findFirstIndex(others, (other) => ColumnPin.is.End(other.pin)),
+            () => others.length
+          )
+      )
+      const unpinned = ColumnView.make({ ...column, pin: "None" })
+      return withColumns(
+        view,
+        O.getOrElse(A.insertAt(others, before, unpinned), () => A.append(others, unpinned))
+      )
+    }
+  )
+)
+
+/**
+ * The least and the most a column may be sized to in `room` pixels: 48 to 800 ({@link ColumnWidth}), and, while a
+ * column is held, no wider than keeps every value clear of the held columns ({@link leavesRoom}), never below 48. The
+ * range is of the column's own width; the view's {@link iconRoom} is drawn beside it.
+ *
+ * @category rules
+ */
+export const widthRange: {
+  (property: PropertyApiName, room: number): (view: TableView) => readonly [number, number]
+  (view: TableView, property: PropertyApiName, room: number): readonly [number, number]
+} = dual(3, (view: TableView, property: PropertyApiName, room: number): readonly [number, number] => {
+  const without = withColumns(
+    view,
+    A.map(view.columns, (column) =>
+      column.property === property ? ColumnView.make({ ...column, width: O.some(widthLeast) }) : column
+    )
+  )
+  const held = A.some(view.columns, (column) => !ColumnPin.is.None(column.pin))
+  const column = A.findFirst(view.columns, (found) => found.property === property)
+  const pinned = O.exists(column, (found) => !ColumnPin.is.None(found.pin))
+  // The room the column may take: what the others need beside it, held or not, taken off the frame; the column's own
+  // width is that room less its icon room, which is drawn beside it.
+  const added = iconRoom(view)
+  const others = pinned
+    ? heldTotal(without) - (widthLeast + added) + widestFree(without)
+    : heldTotal(without)
+  const most = held ? Num.min(widthMost, Num.max(widthLeast, Math.floor(room - others) - added)) : widthMost
+  return [widthLeast, most] as const
+})
+
+/**
+ * The least width a person may give a column, in pixels.
+ *
+ * @category constants
+ */
+export const widthLeast = 48
+
+/**
+ * The most width a person may give a column, in pixels.
+ *
+ * @category constants
+ */
+export const widthMost = 800
+
+/**
+ * The step a resize handle's arrow keys size a column by, in pixels.
+ *
+ * Decided (F2 reaches a column's resize handle, and a key press is 8 px): 8 pixels a press.
+ *
+ * @category constants
+ */
+export const widthStep = 8
+
+/**
+ * A width held to a range and made whole.
+ *
+ * @category rules
+ */
+export const clampWidth: {
+  (range: readonly [number, number]): (pixels: number) => number
+  (pixels: number, range: readonly [number, number]): number
+} = dual(2, (pixels: number, [least, most]: readonly [number, number]): number =>
+  Num.clamp(Math.round(pixels), { minimum: least, maximum: Num.max(least, most) })
+)
+
+/**
+ * A resize handle's drag or arrow key: the column takes `pixels`, held to {@link widthRange}. A column that had no
+ * width (it took the room the others leave) has one from here on.
+ *
+ * @category rules
+ */
+export const resizeColumn: {
+  (property: PropertyApiName, pixels: number, room: number): (view: TableView) => TableView
+  (view: TableView, property: PropertyApiName, pixels: number, room: number): TableView
+} = dual(4, (view: TableView, property: PropertyApiName, pixels: number, room: number): TableView =>
+  changeColumn(view, property, (column) =>
+    ColumnView.make({ ...column, width: O.some(clampWidth(pixels, widthRange(view, property, room))) })
+  )
+)
+
+/**
+ * A resize handle's reset (a double click, or Enter): the column's width as the table opened with it (none for a
+ * column that takes the room the others leave).
+ *
+ * @category rules
+ */
+export const resetWidth: {
+  (base: TableView, property: PropertyApiName): (view: TableView) => TableView
+  (view: TableView, base: TableView, property: PropertyApiName): TableView
+} = dual(3, (view: TableView, base: TableView, property: PropertyApiName): TableView =>
+  changeColumn(view, property, (column) =>
+    ColumnView.make({
+      ...column,
+      width: O.flatMap(
+        A.findFirst(base.columns, (found) => found.property === property),
+        (found) => found.width
+      )
+    })
+  )
+)
+
+// One column's place, width and pin, compared by value: what "Reset columns" puts back.
+const layoutOf = (column: ColumnView) => `${column.property}|${column.pin}|${O.getOrElse(column.width, () => 0)}`
+
+/**
+ * Whether the view's columns are laid out apart from the definition's: a column moved, pinned or unpinned, or sized,
+ * against the view the table opened with. Which columns are shown, their formats and calculations, the coverage line,
+ * the type icons and the grouping are not the layout. While it holds, View offers "Reset columns" (decided: View offers Reset columns
+ * after a change); at rest it does not, and the View list is as it was.
+ *
+ * @category predicates
+ */
+export const laidOutApart: {
+  (base: TableView): (view: TableView) => boolean
+  (view: TableView, base: TableView): boolean
+} = dual(
+  2,
+  (view: TableView, base: TableView): boolean =>
+    !A.makeEquivalence(Str.Equivalence)(A.map(view.columns, layoutOf), A.map(base.columns, layoutOf))
+)
+
+/**
+ * "Reset columns": the definition's order, widths and pins, each column keeping whether it is shown, its format and
+ * its calculation; the coverage line, the type icons and the grouping stay. A column the view holds that the definition does not
+ * (none today) keeps its place after them.
+ *
+ * @category rules
+ */
+export const resetColumns: {
+  (base: TableView): (view: TableView) => TableView
+  (view: TableView, base: TableView): TableView
+} = dual(2, (view: TableView, base: TableView): TableView =>
+  TableView.make({
+    ...view,
+    columns: A.appendAll(
+      A.map(base.columns, (defined) =>
+        O.match(A.findFirst(view.columns, (column) => column.property === defined.property), {
+          onNone: () => defined,
+          onSome: (column) => ColumnView.make({ ...column, pin: defined.pin, width: defined.width })
+        })
+      ),
+      A.filter(view.columns, (column) => !A.some(base.columns, (defined) => defined.property === column.property))
+    )
+  })
+)
+
+/**
+ * What a drag works from: the set widths of the shown columns drawn before the dragged one (`before`), its own set
+ * width (`own`) and the set widths of the shown columns after it (`after`), and the frame's inner width (`frame`).
+ *
+ * @category models
+ */
+export interface DragFrame {
+  readonly before: number
+  readonly own: number
+  readonly after: number
+  readonly frame: number
+}
+
+/**
+ * Where a column's trailing edge is drawn, from the table's start edge, when it is set to `own` pixels: a table
+ * narrower than its frame is spread to fill it, each column in proportion to its set width (the browser's fixed
+ * layout), else drawn at the set widths.
+ *
+ * @category rules
+ */
+export const drawnEdge = (frame: DragFrame): number => {
+  const total = frame.before + frame.own + frame.after
+  return total >= frame.frame ? frame.before + frame.own : ((frame.before + frame.own) * frame.frame) / total
+}
+
+/**
+ * The width a column must be set to so that its trailing edge is drawn at `edge` pixels from the table's start: the
+ * pointer's place during a drag. Where the table is spread to fill its frame, every column before it widens or
+ * narrows with it, so the set width is worked back through {@link drawnEdge}; held to `range`, and of the whole widths
+ * either side of it, the one whose drawn edge is nearer the pointer.
+ *
+ * @category rules
+ */
+export const widthForEdge: {
+  (frame: Omit<DragFrame, "own">, range: readonly [number, number]): (edge: number) => number
+  (edge: number, frame: Omit<DragFrame, "own">, range: readonly [number, number]): number
+} = dual(3, (edge: number, frame: Omit<DragFrame, "own">, range: readonly [number, number]): number => {
+  const plain = edge - frame.before
+  const others = frame.before + frame.after
+  // Drawn at the set widths once the row fills the frame; else spread, and the edge solves
+  // edge = (before + own) * frame / (others + own) for own.
+  const own =
+    others + plain >= frame.frame || edge >= frame.frame
+      ? plain
+      : (edge * frame.after - frame.before * (frame.frame - edge)) / (frame.frame - edge)
+  // The drawn edge does not move in step with the width where the table is spread, so rounding the solved width can
+  // pick the farther of the two whole widths either side of it: each is drawn, and the nearer edge wins (the wider on
+  // a tie). The drawn edge grows with the width, so no other whole width in range is nearer.
+  const missBy = (width: number) => Math.abs(drawnEdge({ ...frame, own: width }) - edge)
+  const narrower = clampWidth(Math.floor(own), range)
+  const wider = clampWidth(Math.ceil(own), range)
+  return missBy(narrower) < missBy(wider) ? narrower : wider
+})
+
+/**
+ * Things named by a column, in the view's order of their columns: the View list's entries and the field pickers of the
+ * Sort, Filter and Group menus, so each reads the columns as the table draws them. A thing whose column the view does
+ * not hold comes after, in its own order. With nothing moved it is the definition's order.
+ *
+ * @category rules
+ */
+export const inViewOrder: {
+  <A>(view: TableView, nameOf: (item: A) => string): (items: ReadonlyArray<A>) => ReadonlyArray<A>
+  <A>(items: ReadonlyArray<A>, view: TableView, nameOf: (item: A) => string): ReadonlyArray<A>
+} = dual(3, <A>(items: ReadonlyArray<A>, view: TableView, nameOf: (item: A) => string): ReadonlyArray<A> =>
+  A.map(
+    A.sort(
+      A.map(items, (item, index) => [item, index] as const),
+      Order.combine(
+        Order.mapInput(Num.Order, ([item]: readonly [A, number]) =>
+          O.getOrElse(
+            A.findFirstIndex(view.columns, (column) => column.property === nameOf(item)),
+            () => view.columns.length
+          )
+        ),
+        Order.mapInput(Num.Order, ([, index]: readonly [A, number]) => index)
+      )
+    ),
+    ([item]) => item
   )
 )

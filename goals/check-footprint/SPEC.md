@@ -130,7 +130,7 @@ Answered on 2026-12-04 as the steps were designed:
 - [The baseline runs in quiet hours, with other sessions' checks held](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-when-the-baseline-may-load-the-workstation.md)
 - [A check on CI records too, one line a job](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-a-check-on-ci-records-too.md)
 - [The hook never runs wider than the host's budget, alone or not](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-hook-never-runs-wider-than-the-budget.md)
-- [A bare Vitest run takes the budget file's worker count, else four](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-how-many-workers-a-bare-vitest-starts.md)
+- [A bare Vitest run starts four workers, and the budget file is not read for it](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-a-bare-vitest-run-starts-four-workers.md)
 - [The packages' lint lines keep their threads until a lint task is measured](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-package-lint-lines-keep-their-threads.md)
 - [The hook's old unmarked leftovers are removed on request](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-hooks-old-unmarked-leftovers.md)
 

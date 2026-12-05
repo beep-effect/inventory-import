@@ -147,7 +147,6 @@ describe("each command's refusals, closed once", () => {
     expect(statuses(ImportsApi.endpoints.putChunk)).toEqual([403, 404])
     expect(statuses(ImportsApi.endpoints.finishUpload)).toEqual([403, 404])
     expect(statuses(ImportsApi.endpoints.suggest)).toEqual([403, 404, 409])
-    expect(statuses(ImportsApi.endpoints.decide)).toEqual([403, 404, 409, 400, 409])
     expect(statuses(ImportsApi.endpoints.commit)).toEqual([403, 404, 409, 409, 409, 400, 409])
     expect(statuses(ImportsApi.endpoints.takeBack)).toEqual([403, 404, 409, 409])
     expect(statuses(ImportsApi.endpoints.reopen)).toEqual([403, 404, 409])

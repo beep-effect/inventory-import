@@ -21,7 +21,9 @@
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as Match from "effect/Match"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import type * as S from "effect/Schema"
@@ -225,31 +227,21 @@ const literals = (values: A.NonEmptyReadonlyArray<CheckLiteral>): ReadonlyArray<
 const listed = (values: A.NonEmptyReadonlyArray<CheckLiteral>): O.Option<ColumnRule> =>
   O.some(ColumnRule.make({ nullable: false, values: literals(values) }))
 
-/** The tighter of two lower ends: the higher, and at the same value the one that leaves the value out. */
-const higher = (bounds: { readonly kept: O.Option<Bound>; readonly next: Bound }): O.Option<Bound> =>
+/** Intersect two range ends, keeping an exclusive end when their values coincide. */
+const tighterBound = (bounds: {
+  readonly kept: O.Option<Bound>
+  readonly next: Bound
+  readonly prefer: typeof Num.isGreaterThan
+}): O.Option<Bound> =>
   O.some(
     O.match(bounds.kept, {
       onNone: () => bounds.next,
-      onSome: (kept) =>
-        kept.value === bounds.next.value
-          ? Bound.make({ value: kept.value, exclusive: kept.exclusive || bounds.next.exclusive })
-          : kept.value > bounds.next.value
-            ? kept
-            : bounds.next
-    })
-  )
-
-/** The tighter of two upper ends: the lower, and at the same value the one that leaves the value out. */
-const lower = (bounds: { readonly kept: O.Option<Bound>; readonly next: Bound }): O.Option<Bound> =>
-  O.some(
-    O.match(bounds.kept, {
-      onNone: () => bounds.next,
-      onSome: (kept) =>
-        kept.value === bounds.next.value
-          ? Bound.make({ value: kept.value, exclusive: kept.exclusive || bounds.next.exclusive })
-          : kept.value < bounds.next.value
-            ? kept
-            : bounds.next
+      onSome: (kept) => {
+        if (kept.value === bounds.next.value) {
+          return Bound.make({ value: kept.value, exclusive: kept.exclusive || bounds.next.exclusive })
+        }
+        return bounds.prefer(kept.value, bounds.next.value) ? kept : bounds.next
+      }
     })
   )
 
@@ -275,19 +267,21 @@ const boundAt = (found: PayloadKey & { readonly exclusive: boolean }): O.Option<
 const filtersOf = (checks: ReadonlyArray<SchemaAST.Check<never>>): ReadonlyArray<SchemaAST.Filter<never>> =>
   A.flatMap(checks, (one) => ("checks" in one ? filtersOf(one.checks) : [one]))
 
-/** The rule with a lower end, the tighter of it and the one it had. */
-const withMinimum = (step: { readonly rule: ValueRule; readonly bound: O.Option<Bound> }): ValueRule =>
-  O.match(step.bound, {
-    onNone: () => step.rule,
-    onSome: (next) => ValueRule.make({ ...step.rule, minimum: higher({ kept: step.rule.minimum, next }) })
-  })
+/** The stricter end of a range is the greater minimum or the lesser maximum. */
+const preferBound = { minimum: Num.isGreaterThan, maximum: Num.isLessThan }
 
-/** The rule with an upper end, the tighter of it and the one it had. */
-const withMaximum = (step: { readonly rule: ValueRule; readonly bound: O.Option<Bound> }): ValueRule =>
-  O.match(step.bound, {
-    onNone: () => step.rule,
-    onSome: (next) => ValueRule.make({ ...step.rule, maximum: lower({ kept: step.rule.maximum, next }) })
-  })
+/** Apply a bound to one end of a rule, keeping the stricter of the two. */
+const withBound =
+  (end: keyof typeof preferBound) =>
+  (step: { readonly rule: ValueRule; readonly bound: O.Option<Bound> }): ValueRule =>
+    O.match(step.bound, {
+      onNone: () => step.rule,
+      onSome: (next) =>
+        ValueRule.make({ ...step.rule, [end]: tighterBound({ kept: step.rule[end], next, prefer: preferBound[end] }) })
+    })
+
+const withMinimum = withBound("minimum")
+const withMaximum = withBound("maximum")
 
 /** The more of two fewest lengths: a text must have both. */
 const fewest = (lengths: { readonly kept: O.Option<number>; readonly next: O.Option<number> }): O.Option<number> =>
@@ -421,36 +415,25 @@ const deepest = 16
 const one = (rule: ValueRule): O.Option<ColumnRule> => O.some(ColumnRule.make({ nullable: false, values: [rule] }))
 
 /** The rule an encoded node holds, if the reader knows the node. */
-const read = (node: { readonly ast: SchemaAST.AST; readonly depth: number }): O.Option<ColumnRule> => {
-  const { ast } = node
-  return SchemaAST.isNull(ast)
-    ? O.some(ColumnRule.make({ nullable: true, values: [] }))
-    : SchemaAST.isString(ast)
-      ? one(withFilters({ start: typed(["text"]), ast }))
-      : SchemaAST.isTemplateLiteral(ast)
-        ? one(typed(["text"]))
-        : SchemaAST.isNumber(ast)
-          ? one(withFilters({ start: typed(["integer", "real"]), ast }))
-          : SchemaAST.isBoolean(ast)
-            ? listed([false, true])
-            : SchemaAST.isLiteral(ast)
-              ? P.isBigInt(ast.literal)
-                ? O.none()
-                : listed([ast.literal])
-              : SchemaAST.isEnum(ast)
-                ? A.match(
-                    A.map(ast.enums, ([, value]) => value),
-                    {
-                      onEmpty: () => O.none(),
-                      onNonEmpty: listed
-                    }
-                  )
-                : SchemaAST.isUnion(ast)
-                  ? O.map(O.all(A.map(ast.types, (member) => read({ ast: member, depth: node.depth }))), joined)
-                  : SchemaAST.isSuspend(ast) && node.depth < deepest
-                    ? read({ ast: ast.thunk(), depth: node.depth + 1 })
-                    : O.none()
-}
+const read = (node: { readonly ast: SchemaAST.AST; readonly depth: number }): O.Option<ColumnRule> =>
+  Match.value(node.ast).pipe(
+    Match.tags({
+      Null: () => O.some(ColumnRule.make({ nullable: true, values: [] })),
+      String: (ast) => one(withFilters({ start: typed(["text"]), ast })),
+      TemplateLiteral: () => one(typed(["text"])),
+      Number: (ast) => one(withFilters({ start: typed(["integer", "real"]), ast })),
+      Boolean: () => listed([false, true]),
+      Literal: (ast) => (P.isBigInt(ast.literal) ? O.none() : listed([ast.literal])),
+      Enum: (ast) =>
+        A.match(
+          A.map(ast.enums, ([, value]) => value),
+          { onEmpty: O.none, onNonEmpty: listed }
+        ),
+      Union: (ast) => O.map(O.all(A.map(ast.types, (member) => read({ ast: member, depth: node.depth }))), joined),
+      Suspend: (ast) => (node.depth < deepest ? read({ ast: ast.thunk(), depth: node.depth + 1 }) : O.none())
+    }),
+    Match.orElse(() => O.none())
+  )
 
 /**
  * The rule a column's schema holds on its encoded side, the side SQLite stores: the type guard of its type, and the

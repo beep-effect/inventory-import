@@ -10,6 +10,8 @@
     ".scratch/**",
     ".claude/worktrees/**",
     "apps/inventory/public/**",
+    // These first-party Vite build helpers live under Fallow's default build-output exclusion.
+    "!apps/inventory/src/build/**",
     "packages/foundation/package.json",
     "packages/tooling/package.json"
   ],
@@ -151,11 +153,10 @@
     "policy-violation": "off",
     // Decision 9: off until its warnings are triaged.
     "private-type-leaks": "off",
-    // Decision 2: the audit fails a pull request on new dead code, dependency and cycle findings only. Complexity and
-    // clones it introduces are reported as warnings, since `bun run check` and `beep quality ceilings` already hold
-    // those numbers.
-    "complexity-cyclomatic": "warn",
-    "complexity-cognitive": "warn",
+    // The Fallow burndown gates newly introduced functions above either per-function limit.
+    // CRAP needs measured coverage, and clone groups need a review of their shared behavior.
+    "complexity-cyclomatic": "error",
+    "complexity-cognitive": "error",
     "complexity-crap": "warn",
     "complexity-file-lines": "warn",
     "introduced-clone-group": "warn"
@@ -176,5 +177,5 @@
   // The patch tests' prover fixtures repeat on purpose: each aggregate under packages/patches/test/ stands alone as
   // one case the patch must be shown to handle (docs/patches.md), so two cases alike in part are not a clone to share.
   "duplicates": { "ignore": ["packages/foundation/ui-system/ui/src/components/**", "packages/patches/test/**"] },
-  "health": { "ignore": ["packages/foundation/ui-system/ui/src/components/**"] }
+  "health": { "maxCyclomatic": 7, "maxCognitive": 10, "ignore": ["packages/foundation/ui-system/ui/src/components/**"] }
 }

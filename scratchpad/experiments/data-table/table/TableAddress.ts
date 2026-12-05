@@ -122,12 +122,25 @@ export declare namespace QueryKey {
 }
 
 /**
- * The keys a table's view writes. A column may not be named as one of them either: its filter would be read as the
- * view.
+ * The keys a table's view writes: besides what is hidden, held, formatted, totalled and grouped, the columns' order
+ * (`order`) and widths (`width`), each written only where the view differs from the one the table opened with. A
+ * column may not be named as one of them either: its filter would be read as the view.
  *
  * @category models
  */
-export const ViewKey = LiteralKit(["hide", "show", "pin", "format", "total", "coverage", "group", "closed"]).pipe(
+export const ViewKey = LiteralKit([
+  "hide",
+  "show",
+  "pin",
+  "format",
+  "total",
+  "coverage",
+  "icons",
+  "group",
+  "closed",
+  "order",
+  "width"
+]).pipe(
   $I.annotate("ViewKey", { description: "A key of the address a table's view writes." })
 )
 

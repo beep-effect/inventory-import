@@ -42,7 +42,6 @@
   "apps/inventory/test/server/RefusalLines.test.ts": 1,
   "apps/inventory/test/server/RequestTelemetry.test.ts": 1,
   "apps/inventory/test/server/StorageRefused.slow.test.ts": 1,
-  "apps/inventory/test/server/WaitedRows.slow.test.ts": 1,
   "apps/inventory/test/server/WorkerFaults.slow.test.ts": 1,
   "apps/inventory/test/server/WriteLimits.slow.test.ts": 1,
   "apps/inventory/test/server/support/app.ts": 1,

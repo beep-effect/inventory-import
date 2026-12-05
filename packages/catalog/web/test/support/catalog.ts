@@ -89,7 +89,6 @@ import { settle, testTime } from "@inventory/client/TestWorld"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 declare const typedClient: CatalogApiClient
-export type SaveAnswer = Effect.Success<ReturnType<typeof typedClient.imports.decide<"decoded-only">>>
 export type SuggestAnswer = Effect.Success<ReturnType<typeof typedClient.imports.suggest<"decoded-only">>>
 
 type EndpointStandIns = {
@@ -122,7 +121,6 @@ export const catalogClientWith = (endpoints: EndpointStandIns): CatalogApiClient
         table: unused,
         match: unused,
         suggest: unused,
-        decide: unused,
         commit: unused,
         takeBack: unused,
         reopen: unused,
