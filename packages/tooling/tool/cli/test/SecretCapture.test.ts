@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as NodePath from "@effect/platform-node/NodePath"
 import { expect, it } from "@effect/vitest"
 import { assertExitFailure, assertExitSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -15,6 +16,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
+import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
@@ -44,11 +46,12 @@ import {
   gitHubSecretProvider,
   secretVaultLive
 } from "../src/commands/Secrets/SecretCapture.service.ts"
-import { generatePassword, mintGitHub } from "../src/commands/Secrets/Secrets.command.ts"
+import { generatePassword, importLocalSecret, mintGitHub } from "../src/commands/Secrets/Secrets.command.ts"
 
 const canary = "ghs_synthetic-blind-capture-canary"
 const token = Redacted.make(canary)
 const generatedCanary = "Ab9!synthetic-vault-canary-12345"
+const enrollment = "otpauth://totp/Fixture:demo?secret=JBSWY3DPEHPK3PXP&issuer=Fixture"
 const vaultId = Str.repeat(26)("v")
 const itemId = Str.repeat(26)("i")
 const reference = `op://${vaultId}/${itemId}/password`
@@ -62,7 +65,9 @@ const input = {
 }
 
 const decodeTemplate = S.decodeUnknownEffect(
-  S.fromJsonString(S.Struct({ fields: S.Tuple([S.Struct({ value: S.RedactedFromValue(S.String) })]) }))
+  S.fromJsonString(
+    S.Struct({ fields: S.Tuple([S.Struct({ id: S.String, type: S.String, value: S.RedactedFromValue(S.String) })]) })
+  )
 )
 
 const { Exited } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
@@ -101,15 +106,21 @@ const exercise = Effect.fnUntraced(function* ({
   createCode = 0,
   readBack = "",
   program = mintGitHub(input),
-  planted = canary
+  planted = canary,
+  local
 }: {
   readonly mint: Effect.Effect<Redacted.Redacted<string>, RepoError>
   readonly output: string
   readonly verifyCode: number
   readonly createCode?: number
   readonly readBack?: string
-  readonly program?: Effect.Effect<void, RepoError, GitHubSecretProvider | SecretVault | Digest.Digest>
+  readonly program?: Effect.Effect<
+    void,
+    RepoError,
+    GitHubSecretProvider | SecretVault | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner | Path.Path
+  >
   readonly planted?: string
+  readonly local?: { readonly command: "zbarimg" | "kdialog"; readonly stdout: string; readonly code: number }
 }): Effect.fn.Return<{
   readonly exit: Exit.Exit<void, RepoError>
   readonly stdout: ReadonlyArray<string>
@@ -126,12 +137,17 @@ const exercise = Effect.fnUntraced(function* ({
     ): Effect.fn.Return<ChildProcessSpawner.ChildProcessHandle, PlatformError.PlatformError> {
       if (!ChildProcess.isStandardCommand(command))
         return yield* Effect.die(RepoError.make({ path: "secret capture test", message: "Expected one op process" }))
-      expect(command.command).toBe("op")
       const args = A.filter(command.args, P.isString)
       expect(args.length).toBe(command.args.length)
       yield* Ref.update(calls, A.append(args))
       expect(A.some(args, Str.includes(planted))).toBe(false)
       expect(command.options.stderr).toBe("ignore")
+      if (command.command === local?.command) {
+        expect(command.options.stdin).toBe("ignore")
+        expect(command.options.stdout).toBe("pipe")
+        return answer({ stdout: local.stdout, diagnostic: planted, code: local.code })
+      }
+      expect(command.command).toBe("op")
       if (A.contains(command.args, "create")) {
         expect(command.options.stdout).toBe("pipe")
         if (A.contains(command.args, "--generate-password=letters,digits,symbols,32")) {
@@ -149,7 +165,10 @@ const exercise = Effect.fnUntraced(function* ({
             Effect.die(RepoError.make({ path: "secret capture test", message: "The op template could not be decoded" }))
           )
         )
-        expect(Redacted.value(template.fields[0].value) === canary).toBe(true)
+        const field = template.fields[0]
+        expect(Redacted.value(field.value) === planted).toBe(true)
+        expect(field.id).toBe(local?.command === "zbarimg" ? "otp" : "password")
+        expect(field.type).toBe(local?.command === "zbarimg" ? "OTP" : "CONCEALED")
         return answer({ stdout: output, code: 0 })
       }
       expect(command.options.stdin).toBe("ignore")
@@ -180,7 +199,9 @@ const exercise = Effect.fnUntraced(function* ({
   const exit = yield* program.pipe(
     Effect.tapCause(sayEnding),
     Effect.provideService(Console.Console, captureConsole),
+    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     Effect.provide([
+      NodePath.layer,
       Digest.layerWebCrypto,
       Logger.layer([
         Logger.make(({ message }) => {
@@ -203,6 +224,96 @@ const exercise = Effect.fnUntraced(function* ({
 })
 
 const created = `{"id":"${itemId}","vault":{"id":"${vaultId}"},"fields":[{"value":"${canary}"}]}`
+
+it.effect.each([
+  {
+    command: "zbarimg" as const,
+    value: enrollment,
+    field: "otp",
+    prefix: "otpa",
+    category: "login",
+    image: "fixture.png"
+  },
+  { command: "kdialog" as const, value: canary, field: "password", prefix: "ghs_", category: "password" }
+])(
+  "stores one explicit local input by stdin, verifies the field and prints only its receipt",
+  Effect.fnUntraced(function* ({
+    command,
+    value,
+    field,
+    prefix,
+    category,
+    image
+  }: {
+    readonly command: "zbarimg" | "kdialog"
+    readonly value: string
+    readonly field: string
+    readonly prefix: string
+    readonly category: string
+    readonly image?: string | undefined
+  }): Effect.fn.Return<void> {
+    const run = yield* exercise({
+      mint: Effect.succeed(token),
+      local: { command, stdout: `${value}\n`, code: 0 },
+      planted: value,
+      output: `{"id":"${itemId}","vault":{"id":"${vaultId}"},"fields":[{"value":"${value}"}]}`,
+      verifyCode: 0,
+      program: importLocalSecret({ ...input, image })
+    })
+    const expectedRef = `op://${vaultId}/${itemId}/${field}`
+    assertExitSuccess(run.exit, undefined)
+    expect(run.stdout).toEqual([
+      `{"reference":"${expectedRef}","length":${value.length},"prefix":"${prefix}","hash":"${field === "otp" ? "11c8311f" : "d1363cf8"}"}`
+    ])
+    expect(run.stderr).toEqual([])
+    expect(run.logs).toEqual([])
+    expect(run.calls).toHaveLength(3)
+    expect(run.calls[1]).toEqual([
+      "item",
+      "create",
+      "-",
+      "--category",
+      category,
+      "--title",
+      input.title,
+      "--vault",
+      input.vault,
+      "--format",
+      "json"
+    ])
+    expect(run.calls[2]).toEqual(["read", expectedRef])
+  })
+)
+
+it.effect.each([
+  { command: "zbarimg" as const, stdout: `${enrollment}\n${enrollment}\n`, code: 0 },
+  { command: "zbarimg" as const, stdout: `${enrollment}&secret=JBSWY3DP\n`, code: 0 },
+  { command: "zbarimg" as const, stdout: `otpauth://hotp/Fixture?secret=JBSWY3DP\n`, code: 0 },
+  { command: "zbarimg" as const, stdout: enrollment, code: 1 },
+  { command: "kdialog" as const, stdout: canary, code: 1 },
+  { command: "kdialog" as const, stdout: `${canary}\nextra\n`, code: 0 }
+])(
+  "suppresses invalid or cancelled local input and leaves the vault alone",
+  Effect.fnUntraced(function* (local: {
+    readonly command: "zbarimg" | "kdialog"
+    readonly stdout: string
+    readonly code: number
+  }): Effect.fn.Return<void> {
+    const run = yield* exercise({
+      mint: Effect.succeed(token),
+      local,
+      planted: Str.startsWith("otpauth://totp")(local.stdout) ? enrollment : canary,
+      output: created,
+      verifyCode: 0,
+      program: importLocalSecret({ ...input, image: local.command === "zbarimg" ? "fixture.png" : undefined })
+    })
+    expect(Exit.isFailure(run.exit)).toBe(true)
+    expect(run.stdout).toEqual([])
+    expect(run.stderr).toHaveLength(1)
+    expect(run.logs).toEqual([])
+    expect(run.calls).toHaveLength(1)
+  })
+)
 
 it.effect(
   "prints only the receipt once op has consumed stdin and verified the reference",

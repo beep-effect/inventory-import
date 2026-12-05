@@ -1,21 +1,23 @@
 /**
- * Stores GitHub installation tokens and 1Password-generated passwords and prints their receipts.
+ * Stores GitHub installation tokens, generated passwords and explicit local inputs in 1Password.
  *
  * @packageDocumentation
  */
 
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import type * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import type * as Digest from "effect/crypto/Digest"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
 import { GitHubMint, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
-import { GitHubSecretProvider, SecretVault } from "./SecretCapture.service.ts"
+import { GitHubSecretProvider, SecretVault, decodeEnrollmentQr, readSecretPaste } from "./SecretCapture.service.ts"
 
 const ReceiptJson = S.fromJsonString(SecretReceipt)
 
@@ -100,6 +102,60 @@ const destinationFlags = {
   title: Flag.String("title").pipe(Flag.withDescription("Title of the new 1Password item"))
 }
 
+/**
+ * Stores an enrollment QR or a submitted paste and prints the receipt after read-back.
+ *
+ * @category programs
+ */
+export const importLocalSecret = Effect.fnUntraced(function* (
+  input: PasswordDestination.Encoded & { readonly image?: string | undefined }
+): Effect.fn.Return<
+  void,
+  RepoError,
+  SecretVault | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner | Path.Path
+> {
+  const destination = yield* S.decodeEffect(PasswordDestination)({ vault: input.vault, title: input.title }).pipe(
+    secretFailure({
+      path: "secrets",
+      message: "Supply the destination 1Password agent vault and the new item title."
+    })
+  )
+  const vault = yield* SecretVault
+  const value = yield* input.image === undefined ? readSecretPaste(destination) : decodeEnrollmentQr(input.image)
+  const document = yield* Effect.suspend(() =>
+    vault.store({ destination, value, kind: input.image === undefined ? undefined : "Totp" })
+  ).pipe(
+    Effect.flatMap((reference) => receiptOf(reference)(value)),
+    Effect.flatMap(S.encodeEffect(ReceiptJson)),
+    secretFailure({
+      path: "op",
+      message:
+        "Could not confirm the vault write and receipt. Run op-doctor and inspect the requested vault before retrying."
+    })
+  )
+  yield* Console.log(document)
+}, Effect.withTracerEnabled(false))
+
+const importQr = Command.make(
+  "import-qr",
+  { ...destinationFlags, image: Flag.String("image").pipe(Flag.withDescription("Path to the enrollment QR image")) },
+  importLocalSecret
+).pipe(
+  Command.withDescription("Store a TOTP enrollment QR from a local image, then print its receipt after read-back."),
+  example({
+    words: '--image "./enrollment.png" --vault Agent --title "Service one-time password"',
+    does: "Decodes the supplied image and stores its enrollment URI in a new Login item"
+  })
+)
+
+const paste = Command.make("paste", destinationFlags, importLocalSecret).pipe(
+  Command.withDescription("Accept a new secret in a masked KDE dialog, then print its receipt after read-back."),
+  example({
+    words: '--vault Agent --title "Service token"',
+    does: "Opens a masked prompt for an explicit paste into a new Password item"
+  })
+)
+
 const generate = Command.make("generate-password", destinationFlags, generatePassword).pipe(
   Command.withDescription("Generate and store a password in 1Password, then print its receipt after read-back."),
   example({
@@ -137,5 +193,5 @@ const mint = Command.make(
 export const secretsCommand = Command.make("secrets").pipe(
   Command.withDescription("Write secrets directly to 1Password and print their receipts."),
   example({ words: "--help", does: "Lists the secret capture commands" }),
-  Command.withSubcommands([generate, mint])
+  Command.withSubcommands([generate, importQr, mint, paste])
 )
