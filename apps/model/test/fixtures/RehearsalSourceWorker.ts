@@ -2,11 +2,7 @@
 
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers"
 
-import type {
-  RehearsalBindings,
-  RehearsalCaptureReceipt,
-  RehearsalCaptureRequest
-} from "../../src/internal/rehearsalEntrypoints.ts"
+import type { RehearsalBindings } from "../../src/internal/rehearsalEntrypoints.ts"
 
 class OriginalCatalogDomain extends DurableObject<RehearsalBindings> {
   constructor(ctx: DurableObjectState, env: RehearsalBindings) {
@@ -51,10 +47,8 @@ export class OriginalMaintenance extends DurableObject {
   }
 }
 
-/** The RPC surface after the catalog or usage class is wrapped by the real source entry. */
-export type RehearsalSourceFixture = OriginalCatalogDomain & {
-  captureRehearsal(request: RehearsalCaptureRequest): Promise<RehearsalCaptureReceipt>
-}
+/** The original source fixture's methods, inherited by the source overlay. */
+export type RehearsalSourceFixture = OriginalCatalogDomain
 
 export { OriginalCatalogDomain as "Catalog.Domain", OriginalUsageDomain as "Usage.Domain" }
 

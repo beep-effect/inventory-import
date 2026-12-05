@@ -10,8 +10,12 @@ import type * as Scope from "effect/Scope"
 import type { DurableObjectNamespace } from "@cloudflare/workers-types"
 import { createTestHarness } from "wrangler"
 
-import type { CatalogRehearsalTarget } from "../src/internal/rehearsalDestination.ts"
+import type { CatalogRehearsalTarget, UsageRehearsalTarget } from "../src/internal/rehearsalDestination.ts"
 import { type RehearsalScope, signRehearsalRequest } from "../src/internal/rehearsalEnvelope.ts"
+import type {
+  "Catalog.Domain" as CatalogSource,
+  "Usage.Domain" as UsageSource
+} from "../src/internal/rehearsalSource.ts"
 import type { OriginalMaintenance, RehearsalSourceFixture } from "./fixtures/RehearsalSourceWorker.ts"
 
 it.effect(
@@ -50,7 +54,7 @@ it.effect(
                 main: fileURLToPath(new URL("../src/internal/rehearsalSource.ts", import.meta.url)),
                 compatibility_date: "2026-11-27",
                 alias: {
-                  "rehearsal-original-model-worker": fileURLToPath(
+                  "./rehearsalSourceArtifact.ts": fileURLToPath(
                     new URL("./fixtures/RehearsalSourceWorker.ts", import.meta.url)
                   )
                 },
@@ -83,8 +87,13 @@ it.effect(
                   REHEARSAL_WORKER_NAME: targetName,
                   REHEARSAL_AUTHORIZATION_SECRET: targetRun.authorizationSecret
                 },
-                durable_objects: { bindings: [{ name: "Catalog", class_name: "CatalogRehearsalTarget" }] },
-                migrations: [{ tag: "fixture", new_sqlite_classes: ["CatalogRehearsalTarget"] }]
+                durable_objects: {
+                  bindings: [
+                    { name: "Catalog", class_name: "CatalogRehearsalTarget" },
+                    { name: "Usage", class_name: "UsageRehearsalTarget" }
+                  ]
+                },
+                migrations: [{ tag: "fixture", new_sqlite_classes: ["CatalogRehearsalTarget", "UsageRehearsalTarget"] }]
               }
             }
           ]
@@ -95,24 +104,27 @@ it.effect(
     yield* Effect.promise(() => harness.listen())
     const source = harness.getWorker<
       {
-        readonly Catalog: DurableObjectNamespace<RehearsalSourceFixture>
-        readonly Usage: DurableObjectNamespace<RehearsalSourceFixture>
+        readonly Catalog: DurableObjectNamespace<InstanceType<typeof CatalogSource> & RehearsalSourceFixture>
+        readonly Usage: DurableObjectNamespace<InstanceType<typeof UsageSource> & RehearsalSourceFixture>
         readonly Unrelated: DurableObjectNamespace<OriginalMaintenance>
       },
       typeof import("./fixtures/RehearsalSourceWorker.ts")
     >(sourceName)
-    const target = harness.getWorker<{ readonly Catalog: DurableObjectNamespace<CatalogRehearsalTarget> }>(targetName)
+    const target = harness.getWorker<{
+      readonly Catalog: DurableObjectNamespace<CatalogRehearsalTarget>
+      readonly Usage: DurableObjectNamespace<UsageRehearsalTarget>
+    }>(targetName)
     const originalDefault = yield* Effect.promise(() => source.getExport())
-    expect(yield* Effect.promise(() => originalDefault.defaultFixture())).toBe("original default export")
+    const defaultReply = yield* Effect.promise(() => originalDefault.defaultFixture())
+    expect(defaultReply).toBe("original default export")
     const originalBindings = yield* Effect.promise(() => source.getEnv())
-    expect(yield* Effect.promise(() => originalBindings.Unrelated.getByName("untouched").namedFixture())).toBe(
-      "original named export"
-    )
+    const namedReply = yield* Effect.promise(() => originalBindings.Unrelated.getByName("untouched").namedFixture())
+    expect(namedReply).toBe("original named export")
     const catalogSource = originalBindings.Catalog
-    const catalogTarget = (yield* Effect.promise(() => target.getEnv())).Catalog
+    const targetBindings = yield* Effect.promise(() => target.getEnv())
     const scope: RehearsalScope = { runId, model: "Catalog", logicalName: "CatalogFixture/key" }
     const sourceObject = catalogSource.getByName(scope.logicalName)
-    const targetObject = catalogTarget.getByName(scope.logicalName)
+    const targetObject = targetBindings.Catalog.getByName(scope.logicalName)
     const seed = yield* Effect.promise(() => sourceObject.seedFixture(alarmMs))
     expect(seed).toBe("ready")
     const capturePermit = {
@@ -181,5 +193,22 @@ it.effect(
     })
     const retry = yield* Effect.promise(() => targetObject.restoreRehearsal(restore))
     expect(retry).toEqual({ ...receipt, disposition: "already-restored" })
+    const usageTarget = targetBindings.Usage.getByName(usageScope.logicalName)
+    const usageRestore = {
+      scope: usageScope,
+      envelope: usageCapture.envelope,
+      schemaSha256: usageCapture.schemaSha256
+    }
+    const usageRestoreToken = yield* Effect.promise(() =>
+      signRehearsalRequest(targetRun, usageScope, {
+        ...usageRestore,
+        operation: "restore",
+        binding: { ...restorePermit.binding, objectId: usageTarget.id.toString() }
+      })
+    )
+    const usageReceipt = yield* Effect.promise(() =>
+      usageTarget.restoreRehearsal({ ...usageRestore, token: usageRestoreToken })
+    )
+    expect(usageReceipt).toEqual(receipt)
   }, Effect.scoped)
 )

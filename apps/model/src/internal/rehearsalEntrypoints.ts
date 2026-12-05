@@ -64,6 +64,27 @@ export type RehearsalRestoreReceipt = Awaited<ReturnType<typeof restore>> & {
   readonly targetNativeAlarmMs: null
 }
 
+const configuredRun = (env: RehearsalBindings): RehearsalRun | undefined => {
+  const {
+    REHEARSAL_AUTHORIZATION_SECRET: authorizationSecret,
+    REHEARSAL_ENCRYPTION_SECRET: secret,
+    REHEARSAL_EXPIRES_AT: expiry,
+    REHEARSAL_RUN_ID: runId
+  } = env
+  if (
+    typeof runId !== "string" ||
+    typeof expiry !== "string" ||
+    !/^[1-9][0-9]{12}$/.test(expiry) ||
+    typeof authorizationSecret !== "string" ||
+    typeof secret !== "string" ||
+    secret === authorizationSecret ||
+    !/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(secret)
+  ) {
+    return undefined
+  }
+  return { authorizationSecret, expiresAt: Number(expiry), runId, secret }
+}
+
 const authorization = (input: {
   readonly role: "source" | "destination"
   readonly model: RehearsalScope["model"]
@@ -72,49 +93,29 @@ const authorization = (input: {
   readonly env: RehearsalBindings
 }): { readonly run: RehearsalRun; readonly binding: RehearsalBinding } | undefined => {
   const { ctx, env, model, role, scope } = input
-  const {
-    REHEARSAL_ACCOUNT_ID: accountId,
-    REHEARSAL_AUTHORIZATION_SECRET: authorizationSecret,
-    REHEARSAL_ENCRYPTION_SECRET: secret,
-    REHEARSAL_EXPIRES_AT: expiry,
-    REHEARSAL_RUN_ID: runId,
-    REHEARSAL_WORKER_NAME: workerName
-  } = env
+  const { REHEARSAL_ACCOUNT_ID: accountId, REHEARSAL_WORKER_NAME: workerName } = env
+  const run = configuredRun(env)
   if (
+    run === undefined ||
     env.REHEARSAL_ROLE !== role ||
     scope?.model !== model ||
     typeof ctx.id.name !== "string" ||
     ctx.id.name !== scope.logicalName ||
-    typeof runId !== "string" ||
-    runId !== scope.runId ||
-    typeof expiry !== "string" ||
-    !/^[1-9][0-9]{12}$/.test(expiry) ||
+    run.runId !== scope.runId ||
     typeof accountId !== "string" ||
-    typeof workerName !== "string" ||
-    typeof authorizationSecret !== "string" ||
-    typeof secret !== "string" ||
-    secret === authorizationSecret ||
-    !/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(secret)
+    typeof workerName !== "string"
   ) {
     return undefined
   }
-  return {
-    run: { authorizationSecret, expiresAt: Number(expiry), runId, secret },
-    binding: { accountId, workerName, objectId: ctx.id.toString() }
-  }
+  return { run, binding: { accountId, workerName, objectId: ctx.id.toString() } }
 }
 
 type NativeModelClass = abstract new (
   ctx: DurableObjectState,
   env: RehearsalBindings
 ) => DurableObject<RehearsalBindings>
-type CaptureClass<Base extends NativeModelClass> = Base &
-  (new (
-    ctx: DurableObjectState,
-    env: RehearsalBindings
-  ) => InstanceType<Base> & {
-    captureRehearsal(request: RehearsalCaptureRequest): Promise<RehearsalCaptureReceipt>
-  })
+type CaptureClass<Base extends NativeModelClass, Source extends DurableObject<RehearsalBindings>> = Base &
+  (new (ctx: DurableObjectState, env: RehearsalBindings) => InstanceType<Base> & Source)
 
 /** Adds a native capture RPC to one generated model export. The base bridge still dispatches model methods and events.
  * @category constructors
@@ -122,7 +123,7 @@ type CaptureClass<Base extends NativeModelClass> = Base &
 export const withRehearsalCapture = <Base extends NativeModelClass>(input: {
   readonly base: Base
   readonly model: RehearsalScope["model"]
-}): CaptureClass<Base> => {
+}) => {
   const { model } = input
   const base: NativeModelClass = input.base
   class RehearsalSource extends base {
@@ -149,7 +150,7 @@ export const withRehearsalCapture = <Base extends NativeModelClass>(input: {
         )
     }
   }
-  return RehearsalSource as CaptureClass<Base>
+  return RehearsalSource as CaptureClass<Base, RehearsalSource>
 }
 
 /** Verifies the exact restore permit before decoding the ciphertext, then imports into the inert object.

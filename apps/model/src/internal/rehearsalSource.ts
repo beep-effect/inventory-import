@@ -4,15 +4,14 @@
  * @packageDocumentation
  */
 
+import { withRehearsalCapture } from "./rehearsalEntrypoints.ts"
 import {
   "Catalog.Domain" as OriginalCatalogDomain,
   "Usage.Domain" as OriginalUsageDomain
-} from "rehearsal-original-model-worker"
+} from "./rehearsalSourceArtifact.ts"
 
-import { withRehearsalCapture } from "./rehearsalEntrypoints.ts"
-
-export { default } from "rehearsal-original-model-worker"
-export * from "rehearsal-original-model-worker"
+export { default } from "./rehearsalSourceArtifact.ts"
+export * from "./rehearsalSourceArtifact.ts"
 
 const CatalogDomain = withRehearsalCapture({ base: OriginalCatalogDomain, model: "Catalog" })
 const UsageDomain = withRehearsalCapture({ base: OriginalUsageDomain, model: "Usage" })
