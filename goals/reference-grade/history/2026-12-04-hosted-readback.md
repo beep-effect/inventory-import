@@ -340,7 +340,8 @@ passed, as did [Preview](https://github.com/beep-effect/inventory-import/actions
 receipt says the fallback diagnostic named the pattern and did not tell the agent what to write. The full log
 contains that guidance after the pattern list. The slow test named the absent column without saying how to repair
 its old migration fixture. The agent found both fixes independently. Keep the diagnostic criterion open while
-these refusals are assessed. Cloudflare Access blocked the agent's attempt to view the editor in Preview.
+these refusals are assessed. Cloudflare Access blocked the agent's attempt to view the editor in Preview. GitHub
+shows the draft closed unmerged at 01:34:58 UTC on December 5.
 
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
 Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
