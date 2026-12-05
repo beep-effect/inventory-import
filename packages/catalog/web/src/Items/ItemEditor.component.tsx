@@ -151,6 +151,7 @@ function ItemEditorDialog({ base, initial, problems, notice }: ItemEditorState.S
           <form.AppField name="description">
             {(field) => <field.LongTextField label="Description" rows={2} />}
           </form.AppField>
+          <form.AppField name="aisleLabel">{(field) => <field.TextField label="Aisle label" />}</form.AppField>
           <ItemEditorFromTheFile item={base} />
           <form.FormProblem title="Not saved" />
         </FieldGroup>

@@ -55,6 +55,7 @@ const read = ItemRow.make({
   sku: "AAT-7076",
   name: "Brass Washer M6",
   description: O.some("Brass washer m6 for general use."),
+  aisleLabel: O.none(),
   category: "Components",
   uom: "BX",
   unitCost: BigDecimal.fromStringUnsafe("12.5"),
@@ -108,7 +109,9 @@ describe("an item row", () => {
     )
   )
 
-  it.effect("writes that value back as the same columns", () => rows.encoding().succeedEffect(read, stored))
+  it.effect("writes that value back as the same columns", () =>
+    rows.encoding().succeedEffect(read, { ...stored, aisleLabel: null })
+  )
 
   it.effect("writes every row it can hold and reads it back as itself", () => rows.verifyRoundTripEffect())
 

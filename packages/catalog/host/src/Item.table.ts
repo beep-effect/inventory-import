@@ -28,6 +28,7 @@ export const item = sqliteTable(
     skuKey: text("skuKey").notNull(),
     name: text("name").notNull(),
     description: text("description"),
+    aisleLabel: text("aisleLabel"),
     category: text("category").notNull(),
     uom: text("uom").notNull(),
     unitCost: text("unitCost").notNull(),

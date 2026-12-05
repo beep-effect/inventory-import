@@ -27,6 +27,7 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import {
   ItemCellActive,
   ItemCellAdded,
+  ItemCellAisleLabel,
   ItemCellCategory,
   ItemCellDimensions,
   ItemCellDiscontinued,
@@ -223,6 +224,13 @@ export const buildColumns = (canImport: boolean) => {
       cell: ItemCellSku,
       meta: { label: labels.sku },
       size: widths.sku[0]
+    }),
+    col.accessor("aisleLabel", {
+      id: "aisleLabel",
+      header: labels.aisleLabel,
+      cell: ItemCellAisleLabel,
+      meta: { label: labels.aisleLabel },
+      size: widths.aisleLabel[0]
     }),
     col.accessor("category", {
       id: "category",

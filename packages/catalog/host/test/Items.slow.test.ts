@@ -440,7 +440,8 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       assertTrue(O.isSome(target), "the edit target must exist")
       const original = target.value
       const params = { id: original.id }
-      const payload = ItemEdit.make({ ...original, name: "Steel Bracket, checked" })
+      expect(original.aisleLabel).toEqual(O.none())
+      const payload = ItemEdit.make({ ...original, name: "Steel Bracket, checked", aisleLabel: O.some("A-04") })
       const edited = yield* items.edit({ params, payload })
       const retry = yield* items.edit({ params, payload })
       const stale = yield* items
@@ -448,6 +449,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
         .pipe(Effect.result)
       expect(edited.revision).toBe(original.revision + 1)
       expect(edited.name).toBe(payload.name)
+      expect(edited.aisleLabel).toEqual(O.some("A-04"))
       expect(retry).toEqual(edited)
       assertTrue(Result.isFailure(stale), "the conflicting revision must be refused")
       assertTrue(S.is(ItemChanged)(stale.failure), "the conflicting revision must return ItemChanged")

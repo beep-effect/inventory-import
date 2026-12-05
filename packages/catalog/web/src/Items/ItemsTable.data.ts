@@ -16,6 +16,7 @@ const tableOptions = {
   columns: {
     name: { variant: "text" },
     sku: { variant: "text" },
+    aisleLabel: { enableSorting: false },
     category: { variant: "select" },
     uom: { variant: "select" },
     unitCost: { variant: "number" },

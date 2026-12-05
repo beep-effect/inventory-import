@@ -79,4 +79,6 @@ export const sameAsEdit: {
    * ```
    */
   (edit: ItemEdit): (item: StoredItem) => boolean
-} = dual(2, sameEditableFields)
+} = dual(2, (item: StoredItem, edit: ItemEdit): boolean =>
+  sameEditableFields(item, { aisleLabel: item.aisleLabel, ...edit })
+)

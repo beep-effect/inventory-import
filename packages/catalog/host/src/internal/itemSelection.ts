@@ -18,6 +18,7 @@ export const itemSelection = {
   sku: item.sku,
   name: item.name,
   description: item.description,
+  aisleLabel: item.aisleLabel,
   category: item.category,
   uom: item.uom,
   unitCost: item.unitCost,

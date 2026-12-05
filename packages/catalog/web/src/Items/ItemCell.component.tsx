@@ -58,6 +58,18 @@ export type ItemCellCategoryProps = ItemCellRow
 export const ItemCellCategory = ({ row }: ItemCellCategoryProps) => categoryWords[row.original.category]
 export type ItemCellSkuProps = ItemCellRow
 export const ItemCellSku = ({ row }: ItemCellSkuProps) => <Code>{row.original.sku}</Code>
+/** The item whose aisle label the cell shows. */
+export type ItemCellAisleLabelProps = ItemCellRow
+/** Shows the saved aisle label in the Items list. */
+export const ItemCellAisleLabel = ({ row }: ItemCellAisleLabelProps) =>
+  O.match(row.original.aisleLabel, {
+    onNone: () => <NotSet />,
+    onSome: (label) => (
+      <span className="block truncate" title={label}>
+        {label}
+      </span>
+    )
+  })
 export type ItemCellUnitCostProps = ItemCellRow
 export const ItemCellUnitCost = ({ row }: ItemCellUnitCostProps) => (
   <div className="text-end tabular-nums">{costOf(row.original.unitCost)}</div>

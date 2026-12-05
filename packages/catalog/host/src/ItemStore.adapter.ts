@@ -326,6 +326,7 @@ export declare namespace EditRequest {
       readonly columns: {
         readonly name: ItemEdit.Encoded["name"]
         readonly description: ItemEdit.Encoded["description"]
+        readonly aisleLabel?: Exclude<ItemEdit.Encoded["aisleLabel"], undefined>
         readonly category: ItemEdit.Encoded["category"]
         readonly uom: ItemEdit.Encoded["uom"]
         readonly unitCost: ItemEdit.Encoded["unitCost"]

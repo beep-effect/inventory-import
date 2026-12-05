@@ -156,7 +156,9 @@ describe("the item form against the recorded reader verdicts", () => {
               return Effect.succeed(["problems", A.sort(R.toEntries(problems.fields), byField)])
             },
             onSuccess: (edited) =>
-              onTheWire(ItemEdit.make({ ...edited, revision })).pipe(Effect.map((wire) => ["edit", wire]))
+              onTheWire(ItemEdit.make({ ...edited, revision })).pipe(
+                Effect.map(({ aisleLabel: _aisleLabel, ...wire }) => ["edit", wire])
+              )
           })
         }),
         { concurrency: 1 }
@@ -190,6 +192,21 @@ const stored = StoredItem.make({
   createdBy: "Dana Whitfield",
   revision
 })
+
+it.effect(
+  "opens a saved aisle label and encodes a cleared box as null",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
+    const item = StoredItem.make({ ...stored, aisleLabel: O.some("A-04 / upper") })
+    const initial = yield* boxesOf(item)
+    expect(initial.aisleLabel).toBe("A-04 / upper")
+    const edited = yield* Effect.fromResult(itemEditForm.read(initial))
+    const wire = yield* onTheWire(ItemEdit.make({ ...edited, revision }))
+    expect(wire.aisleLabel).toBe("A-04 / upper")
+    const cleared = yield* Effect.fromResult(itemEditForm.read({ ...initial, aisleLabel: "  " }))
+    const clearedWire = yield* onTheWire(ItemEdit.make({ ...cleared, revision }))
+    expect(clearedWire.aisleLabel).toBeNull()
+  })
+)
 
 const storedCosts = A.map(["0", "12.50", "0.0001", "999999999999.9999", "3"], BigDecimal.fromStringUnsafe)
 const storedCounts = [0, 120, 999_999_999_999]
@@ -231,7 +248,7 @@ describe("a stored item's boxes against formOf", () => {
       const verdicts = yield* Effect.forEach(
         items,
         Effect.fnUntraced(function* (item): Effect.fn.Return<unknown, S.SchemaError> {
-          const boxes = yield* boxesOf(item)
+          const { aisleLabel: _aisleLabel, ...boxes } = yield* boxesOf(item)
           return A.sort(R.toEntries(boxes), byField)
         }),
         { concurrency: 1 }

@@ -2,8 +2,7 @@
  * The item editor's form, declared from schemas: a codec for each box, read with the import's own readers in the
  * sentences the editor has always said, the one rule over two boxes, and the values they become. The revision is not
  * a box: the editor adds the revision of the item it is open on as it saves, so a save answered meanwhile is the base
- * of the next. The one thing not to break: a box is read as the import reads a file's cell, so an edit cannot store
- * what a file could not.
+ * of the next. The one thing not to break: values shared with the import are read as it reads a file's cells.
  *
  * @packageDocumentation
  */
@@ -22,6 +21,7 @@ import * as English from "@beep/locale/English"
 import type { WordsShape } from "@beep/locale/Words"
 
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
+import { AisleLabel } from "@inventory/catalog-contract/Item/values/AisleLabel.value"
 import { Count } from "@inventory/catalog-contract/Item/values/Count.value"
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -148,7 +148,7 @@ const DiscontinuedField = fieldCodec(IsoDate.pipe(S.toType, S.Option))({
   show: O.match({ onNone: () => "", onSome: DateTime.formatIsoDateUtc })
 })
 
-/** The item editor's eleven boxes, each read on its own. */
+/** The item editor's boxes, each read on its own. */
 export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symbol }>()(
   S.Struct({
     name: NameField.annotateKey({ description: "The name, as typed" }),
@@ -165,6 +165,16 @@ export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symb
       S.withConstructorDefault(Effect.succeed(false))
     ),
     description: DescriptionField.annotateKey({ description: "The description, blank for none" }),
+    aisleLabel: S.String.pipe(
+      S.withConstructorDefault(Effect.succeed("")),
+      S.decodeTo(
+        AisleLabel,
+        SchemaTransformation.transform({
+          decode: identity,
+          encode: (value) => (value === null ? "" : value)
+        })
+      )
+    ).annotateKey({ description: "The aisle label, blank for none" }),
     reorderPoint: ReorderPointField.annotateKey({ description: "The reorder point, blank for none" }),
     firstReceivedOn: FirstReceivedField.annotateKey({ description: "The received date, blank for none" }),
     discontinuedOn: DiscontinuedField.annotateKey({ description: "The discontinued date, blank for none" })
@@ -182,6 +192,7 @@ export declare namespace ItemBoxes {
     readonly isActive: boolean
     readonly lotTracked: boolean
     readonly description: string
+    readonly aisleLabel: string
     readonly reorderPoint: string
     readonly firstReceivedOn: string
     readonly discontinuedOn: string
@@ -202,6 +213,7 @@ export declare namespace EditedItem {
   export interface Encoded {
     readonly name: string
     readonly description: string | null
+    readonly aisleLabel?: string | null
     readonly category: Category.Encoded
     readonly uom: Uom.Encoded
     readonly unitCost: string
@@ -225,8 +237,13 @@ export declare namespace EditedItem {
 const editValues = {
   decode: ({ isActive, discontinuedOn, ...read }: Pick<ItemBoxes, keyof ItemBoxes.Encoded>) =>
     EditedItem.makeEffect({ ...read, stocking: stockingOf({ isActive, discontinuedOn }) }),
-  encode: ({ stocking, ...edited }: EditedItem) =>
-    ItemBoxes.makeEffect({ ...edited, isActive: isActive(stocking), discontinuedOn: discontinuedOn(stocking) })
+  encode: ({ stocking, aisleLabel, ...edited }: EditedItem) =>
+    ItemBoxes.makeEffect({
+      ...edited,
+      aisleLabel: O.getOrElse(O.fromUndefinedOr(aisleLabel), O.none),
+      isActive: isActive(stocking),
+      discontinuedOn: discontinuedOn(stocking)
+    })
 }
 
 /**
@@ -269,6 +286,7 @@ export const encodeBoxesOf = (item: StoredItem): Result.Result<ItemBoxes.Encoded
     ItemBoxes.make({
       name: item.name,
       description: item.description,
+      aisleLabel: item.aisleLabel,
       category: item.category,
       uom: item.uom,
       unitCost: item.unitCost,
@@ -301,6 +319,7 @@ export const keepChangedBoxes: {
     isActive: keep("isActive"),
     lotTracked: keep("lotTracked"),
     description: keep("description"),
+    aisleLabel: keep("aisleLabel"),
     reorderPoint: keep("reorderPoint"),
     firstReceivedOn: keep("firstReceivedOn"),
     discontinuedOn: keep("discontinuedOn")

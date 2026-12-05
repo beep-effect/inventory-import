@@ -15,6 +15,7 @@ import { nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../internal/identity.ts"
 import { Category } from "../values/Category.value.ts"
+import { AisleLabel } from "./values/AisleLabel.value.ts"
 import { ItemFields } from "./values/ItemFields.value.ts"
 import { Stocking } from "./values/Stocking.value.ts"
 import { Uom } from "./values/Uom.value.ts"
@@ -51,6 +52,7 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
         messageMissingKey: "Give a description, or null for none."
       })
     ),
+    aisleLabel: S.optionalKey(AisleLabel).annotateKey({ description: "The aisle label; null clears it" }),
     category: Category.annotateKey({ messageMissingKey: "Choose the category." }),
     uom: Uom.annotateKey({ messageMissingKey: "Choose the unit of measure." }),
     unitCost: ItemFields.fields.unitCost.annotateKey({ messageMissingKey: "Give the unit cost." }),
@@ -81,6 +83,7 @@ export declare namespace ItemEdit {
     readonly revision: number
     readonly name: string
     readonly description: string | null
+    readonly aisleLabel?: string | null
     readonly category: Category.Encoded
     readonly uom: Uom.Encoded
     readonly unitCost: string

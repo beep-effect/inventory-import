@@ -13,6 +13,7 @@ import * as R from "effect/Record"
 export const widths = {
   name: [200, O.none()],
   sku: [104, O.none()],
+  aisleLabel: [128, O.none()],
   category: [136, O.none()],
   uom: [84, O.none()],
   unitCost: [104, O.none()],
@@ -39,6 +40,7 @@ export const quickFilters = ["category", "uom"] as const
 export const labels: Record<ColumnId, string> = {
   name: "Name",
   sku: "SKU",
+  aisleLabel: "Aisle label",
   category: "Category",
   uom: "UoM",
   unitCost: "Unit cost",
