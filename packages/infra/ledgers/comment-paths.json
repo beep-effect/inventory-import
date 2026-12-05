@@ -1,9 +1,6 @@
 {
   "packages/infra/src/GitHub.stack.ts": 7,
   "packages/infra/src/Inventory.stack.ts": 5,
-  "packages/infra/src/InventoryDev.stack.ts": 2,
   "packages/infra/src/StagePlan.rules.ts": 1,
-  "packages/infra/src/TurboCache.rules.ts": 1,
-  "packages/infra/test/Sources.test.ts": 1,
-  "packages/infra/test/raw.d.ts": 1
+  "packages/infra/src/TurboCache.rules.ts": 1
 }
