@@ -290,7 +290,8 @@ export const confirmOf = Effect.fnUntraced(function* (
   // Before a replace, in the same batch: the stored item as it is, so a take-back of this confirm can put it back.
   // revisionAfter is the revision the replace below gives it; one copy per item, however many rows name it. CROSS JOIN
   // keeps the order written: each row of the piece finds its item by the SKU's index. Left to choose, SQLite reads every
-  // item of the organization and scans the piece for each, which at 50,000 items takes minutes.
+  // item of the organization and scans the piece for each, which at 50,000 items takes minutes. The item's columns are
+  // read as expressions: Drizzle refuses a bare column of a table the select's own source does not name.
   const keepReplaced = yield* Drizzle.statement({
     Request: S.Struct({ ...CommitScope.fields, items: ItemsPiece }),
     Result: NoRows,
@@ -303,13 +304,13 @@ export const confirmOf = Effect.fnUntraced(function* (
               organizationId: sql`${r.org}`.as("organizationId"),
               importId: sql`${r.id}`.as("importId"),
               batchId: sql`${r.batch}`.as("batchId"),
-              itemId: item.id,
+              itemId: sql`${item.id}`.as("itemId"),
               ...fieldsFromJson({ of: "j.value", keys: { sourceRow: "rowNumber", sourcePart: "part" } }),
-              ...R.map(itemValues, (column) => item[column]),
-              revision: item.revision,
-              updatedById: item.updatedById,
-              updatedBy: item.updatedBy,
-              updatedAt: item.updatedAt,
+              ...R.map(itemValues, (column) => sql`${item[column]}`.as(column)),
+              revision: sql`${item.revision}`.as("revision"),
+              updatedById: sql`${item.updatedById}`.as("updatedById"),
+              updatedBy: sql`${item.updatedBy}`.as("updatedBy"),
+              updatedAt: sql`${item.updatedAt}`.as("updatedAt"),
               revisionAfter: sql`${item.revision} + 1`.as("revisionAfter")
             })
             .from(
