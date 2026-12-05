@@ -30,7 +30,7 @@ import {
 } from "./CacheEnrollment.schema.ts"
 import { WorkerCall, refusalCodeOf } from "./CacheWorker.schema.ts"
 import { CacheWorker } from "./CacheWorker.service.ts"
-import { SettingsChoice, settingsOf } from "./TurboCache.rules.ts"
+import { SettingsChoice, referenceOf, settingsOf } from "./TurboCache.rules.ts"
 import type { CacheInputs, RuntimePin } from "./TurboCache.schema.ts"
 import { CachePlan, MachineFile, TokenReading, cacheLine, driftWords, onPin } from "./TurboCache.schema.ts"
 import { TurboCache } from "./TurboCache.service.ts"
@@ -137,9 +137,11 @@ const statusLines = (input: { readonly inputs: CacheInputs; readonly plan: Cache
     Read: () => "Token: read with op read.",
     Unread: ({ why }) => `Token: could not be read (${why}).`,
     NotAsked: () =>
-      SettingsChoice.$is("Found")(choice)
-        ? "Token: a value in this checkout's environment, passed to turbo as it is."
-        : "Token: nothing to read."
+      !SettingsChoice.$is("Found")(choice)
+        ? "Token: nothing to read."
+        : O.isSome(referenceOf(choice))
+          ? "Token: not read, as this run uses no remote cache."
+          : "Token: a value in this checkout's environment, passed to turbo as it is."
   })
   return [
     ...(environment.ci ? ["CI is true: the workflow owns the cache, and the runner adds nothing."] : []),

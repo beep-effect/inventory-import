@@ -178,7 +178,7 @@ describe("cache enroll", () => {
             Effect.provideService(CacheWorker, worker)
           )
         )
-        expect(S.is(RepoError)(refused) && refused.message).toBe(
+        expect(RepoError.is(refused) && refused.message).toBe(
           "The enrollment was refused: --token is not a 1Password reference, op://<vault>/<item>/<field>. Nothing was written."
         )
         expect(Formatter.format(refused)).not.toContain(secret)
@@ -214,7 +214,7 @@ describe("cache enroll", () => {
             Effect.provideService(CacheWorker, worker)
           )
         )
-        expect(S.is(RepoError)(refused) && refused.message).toMatch(/answered 401\. Nothing was written\.$/)
+        expect(RepoError.is(refused) && refused.message).toMatch(/answered 401\. Nothing was written\.$/)
         const written = yield* fs.exists(file)
         expect(written).toBe(false)
         const [asked] = yield* Ref.get(seen)
@@ -248,7 +248,7 @@ describe("cache enroll", () => {
             Effect.provideService(CacheWorker, worker)
           )
         )
-        expect(S.is(RepoError)(refused) && refused.message).toContain("(op read failed). Nothing was written.")
+        expect(RepoError.is(refused) && refused.message).toContain("(op read failed). Nothing was written.")
         const written = yield* fs.exists(file)
         expect(written).toBe(false)
       })
@@ -672,5 +672,18 @@ describe("cache enroll on the real host", () => {
         expect(calls).toBe(0)
       })
     })
+  )
+
+  it.effect("status says the reference was not read for such a run, never that the token is a value", () =>
+    readHere({
+      machineFile: json({ api, team: "inventory", principal: "tbk-worker", reference }),
+      env: { TURBO_CACHE: "local:r" }
+    }).pipe(
+      Effect.flatMap(({ inputs }) => statusOf(inputs)),
+      Effect.map((run) => {
+        expect(run.lines).toContain("Token: not read, as this run uses no remote cache.")
+        expect(A.join(run.lines, "\n")).not.toContain("passed to turbo as it is")
+      })
+    )
   )
 })
