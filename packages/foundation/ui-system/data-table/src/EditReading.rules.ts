@@ -92,7 +92,33 @@ export const belowZeroSentence = (column: ReadColumn): string => `${column.label
  * @category converting
  */
 export const editValueOf: {
+  /**
+   * Data-last: the value first, for a pipe from the column's data type.
+   *
+   * **Example** (A whole number edits as one)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { EditValue } from "@beep/table-schema/Edit"
+   * import { editValueOf } from "@inventory/data-table/EditReading.rules"
+   *
+   * pipe("Integer" as const, editValueOf(8)) // => O.some(EditValue.cases.Integer.make({ value: 8 }))
+   * ```
+   */
   (value: unknown): (kind: PropertyTypeKind) => O.Option<EditValue>
+  /**
+   * Data-first: the column's data type and the value.
+   *
+   * **Example** (A float does not edit)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { editValueOf } from "@inventory/data-table/EditReading.rules"
+   *
+   * editValueOf("Float", 2.5) // => O.none()
+   * ```
+   */
   (kind: PropertyTypeKind, value: unknown): O.Option<EditValue>
 } = dual(2, (kind: PropertyTypeKind, value: unknown): O.Option<EditValue> =>
   PropertyTypeKind.match(kind, {

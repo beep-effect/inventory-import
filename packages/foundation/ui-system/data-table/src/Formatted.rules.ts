@@ -40,7 +40,33 @@ const number = (value: O.Option<BigDecimal.BigDecimal>): O.Option<FormatInput> =
  * @category formatting
  */
 export const formatInputOf: {
+  /**
+   * Data-last: the value first, for a pipe from the column's data type.
+   *
+   * **Example** (A text value)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { FormatInput } from "@beep/table-schema/ValueFormatBehavior"
+   * import { formatInputOf } from "@inventory/data-table/Formatted.rules"
+   *
+   * pipe("String" as const, formatInputOf("Bolt")) // => O.some(FormatInput.cases.Text.make({ value: "Bolt" }))
+   * ```
+   */
   (value: unknown): (tag: PropertyTypeKind) => O.Option<FormatInput>
+  /**
+   * Data-first: the column's data type and the value.
+   *
+   * **Example** (A value of another type prints nothing)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { formatInputOf } from "@inventory/data-table/Formatted.rules"
+   *
+   * formatInputOf("Boolean", "yes") // => O.none()
+   * ```
+   */
   (tag: PropertyTypeKind, value: unknown): O.Option<FormatInput>
 } = dual(2, (tag: PropertyTypeKind, value: unknown): O.Option<FormatInput> =>
   PropertyTypeKind.matchOrElse(
@@ -101,7 +127,34 @@ export const readerSettings = (): ReaderSettings => ({ formatters: readerFormatt
  * @category constructors
  */
 export const rowContext: {
+  /**
+   * Data-last: the reader's settings first, for a pipe from the row.
+   *
+   * **Example** (A rule reads the row's unit)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
+   *
+   * pipe({ unit: "kg" }, rowContext(readerSettings())).sibling(PropertyApiName.make("unit")) // => O.some("kg")
+   * ```
+   */
   (settings: ReaderSettings): (row: unknown) => FormatContext
+  /**
+   * Data-first: the row and the reader's settings.
+   *
+   * **Example** (An empty sibling reads as none)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
+   *
+   * rowContext({ unit: "" }, readerSettings()).sibling(PropertyApiName.make("unit")) // => O.none()
+   * ```
+   */
   (row: unknown, settings: ReaderSettings): FormatContext
 } = dual(2, (row: unknown, settings: ReaderSettings): FormatContext => ({
   ...settings,

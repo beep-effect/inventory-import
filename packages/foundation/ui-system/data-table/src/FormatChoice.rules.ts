@@ -314,7 +314,32 @@ const figureDrawnBy = (rule: ValueFormat): O.Option<number> =>
  * @category combinators
  */
 export const keptInItsUnit: {
+  /**
+   * Data-last: the column's own format first, for a pipe from its choices.
+   *
+   * **Example** (No choices keeps none)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { keptInItsUnit } from "@inventory/data-table/FormatChoice.rules"
+   *
+   * pipe([], keptInItsUnit(O.none())).length // => 0
+   * ```
+   */
   (own: O.Option<ValueFormat>): (choices: ReadonlyArray<FormatChoice>) => ReadonlyArray<FormatChoice>
+  /**
+   * Data-first: the column's choices and its own format.
+   *
+   * **Example** (A column with no format of its own)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { keptInItsUnit } from "@inventory/data-table/FormatChoice.rules"
+   *
+   * keptInItsUnit([], O.none()).length // => 0
+   * ```
+   */
   (choices: ReadonlyArray<FormatChoice>, own: O.Option<ValueFormat>): ReadonlyArray<FormatChoice>
 } = dual(2, (choices: ReadonlyArray<FormatChoice>, own: O.Option<ValueFormat>): ReadonlyArray<FormatChoice> =>
   own.pipe(O.flatMap(unitSiblingOf), O.isNone)
@@ -338,7 +363,34 @@ export const columnFormats = (
  * @category getters
  */
 export const choiceOf: {
+  /**
+   * Data-last: the id first, for a pipe from the column's choices.
+   *
+   * **Example** (A column with no choices)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { FormatChoiceId } from "@beep/table-schema/FormatChoice"
+   * import { choiceOf } from "@inventory/data-table/FormatChoice.rules"
+   *
+   * pipe([], choiceOf(FormatChoiceId.make("currency"))) // => O.none()
+   * ```
+   */
   (id: FormatChoiceId): (choices: ReadonlyArray<FormatChoice>) => O.Option<FormatChoice>
+  /**
+   * Data-first: the column's choices and the id.
+   *
+   * **Example** (An id the column does not offer)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { FormatChoiceId } from "@beep/table-schema/FormatChoice"
+   * import { choiceOf } from "@inventory/data-table/FormatChoice.rules"
+   *
+   * choiceOf([], FormatChoiceId.make("percent")) // => O.none()
+   * ```
+   */
   (choices: ReadonlyArray<FormatChoice>, id: FormatChoiceId): O.Option<FormatChoice>
 } = dual(2, (choices: ReadonlyArray<FormatChoice>, id: FormatChoiceId): O.Option<FormatChoice> =>
   A.findFirst(choices, (found) => found.id === id)
