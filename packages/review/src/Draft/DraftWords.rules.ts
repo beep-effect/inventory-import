@@ -310,49 +310,102 @@ export const choicesOf = (fix: {
  *
  * @category formatting
  */
-export const valueText = dual<
+export const valueText: {
+  /**
+   * Data-last. Using the original spelling for an unlisted choice.
+   *
+   * **Example** (Using the original spelling for an unlisted choice)
+   *
+   * ```ts
+   * import { valueText } from "@inventory/review/Draft/DraftWords.rules"
+   *
+   * const fix = { to: "EA", why: { alternatives: ["BOX"], labels: ["Each", "Box of units"] } }
+   *
+   * valueText("SET")(fix) // => "SET"
+   * ```
+   */
   (
     value: string
-  ) => (fix: {
+  ): (fix: {
     readonly to: string
     readonly why: { readonly alternatives: ReadonlyArray<string>; readonly labels: ReadonlyArray<string> }
-  }) => string,
+  }) => string
+  /**
+   * Data-first. Showing the alternative’s label.
+   *
+   * **Example** (Showing the alternative’s label)
+   *
+   * ```ts
+   * import { valueText } from "@inventory/review/Draft/DraftWords.rules"
+   *
+   * const fix = { to: "EA", why: { alternatives: ["BOX"], labels: ["Each", "Box of units"] } }
+   *
+   * valueText(fix, "BOX") // => "Box of units"
+   * ```
+   */
   (
     fix: {
       readonly to: string
       readonly why: { readonly alternatives: ReadonlyArray<string>; readonly labels: ReadonlyArray<string> }
     },
     value: string
-  ) => string
->(2, (fix, value) => {
-  const at = Why.choicePosition(fix, value)
-  return O.match(
-    O.flatMap(at, (at) => A.get(fix.why.labels, at)),
-    { onNone: () => value, onSome: (label) => label }
-  )
-})
+  ): string
+} = dual(
+  2,
+  (
+    fix: {
+      readonly to: string
+      readonly why: { readonly alternatives: ReadonlyArray<string>; readonly labels: ReadonlyArray<string> }
+    },
+    value: string
+  ): string => {
+    const at = Why.choicePosition(fix, value)
+    return O.match(
+      O.flatMap(at, (at) => A.get(fix.why.labels, at)),
+      { onNone: () => value, onSome: (label) => label }
+    )
+  }
+)
 
 /**
  * The column a pick of `value` writes: the fix's own column, or the one its `why.targets` names for that value.
  *
- * **Example** (Choosing the alternative column for a cleared value)
- *
- * ```ts
- * import { columnFor } from "@inventory/review/Draft/DraftWords.rules"
- *
- * columnFor({ column: "isActive", to: "false", why: { alternatives: [""], targets: ["isActive", "discontinuedOn"] } }, "") // => "discontinuedOn"
- * ```
- *
  * @category getters
  */
-export const columnFor = dual<
+export const columnFor: {
+  /**
+   * Data-last. Keeping the original column for an unlisted choice.
+   *
+   * **Example** (Keeping the original column for an unlisted choice)
+   *
+   * ```ts
+   * import { columnFor } from "@inventory/review/Draft/DraftWords.rules"
+   *
+   * const fix = { column: "isActive", to: "false", why: { alternatives: [""], targets: ["isActive", "discontinuedOn"] } }
+   *
+   * columnFor("new")(fix) // => "isActive"
+   * ```
+   */
   (
     value: string
-  ) => (fix: {
+  ): (fix: {
     readonly column: string
     readonly to: string
     readonly why: { readonly alternatives: ReadonlyArray<string>; readonly targets: ReadonlyArray<string> }
-  }) => string,
+  }) => string
+  /**
+   * Data-first. Choosing the alternative column for a cleared value.
+   *
+   * **Example** (Choosing the alternative column for a cleared value)
+   *
+   * ```ts
+   * import { columnFor } from "@inventory/review/Draft/DraftWords.rules"
+   *
+   * const fix = { column: "isActive", to: "false", why: { alternatives: [""], targets: ["isActive", "discontinuedOn"] } }
+   *
+   * columnFor(fix, "") // => "discontinuedOn"
+   * ```
+   */
   (
     fix: {
       readonly column: string
@@ -360,14 +413,24 @@ export const columnFor = dual<
       readonly why: { readonly alternatives: ReadonlyArray<string>; readonly targets: ReadonlyArray<string> }
     },
     value: string
-  ) => string
->(2, (fix, value) => {
-  const at = Why.choicePosition(fix, value)
-  return O.match(
-    O.flatMap(at, (at) => A.get(fix.why.targets, at)),
-    { onNone: () => fix.column, onSome: (column) => column }
-  )
-})
+  ): string
+} = dual(
+  2,
+  (
+    fix: {
+      readonly column: string
+      readonly to: string
+      readonly why: { readonly alternatives: ReadonlyArray<string>; readonly targets: ReadonlyArray<string> }
+    },
+    value: string
+  ): string => {
+    const at = Why.choicePosition(fix, value)
+    return O.match(
+      O.flatMap(at, (at) => A.get(fix.why.targets, at)),
+      { onNone: () => fix.column, onSome: (column) => column }
+    )
+  }
+)
 
 /** A number as a cell writes it plainly: digits, thousands commas and a decimal part, with a minus before it. */
 const PlainNumber = S.String.check(
@@ -379,43 +442,72 @@ const isPlainNumber = S.is(PlainNumber)
  * A cell's text as its column draws it: through `display`, then with the row's unit after a plain number when the
  * column takes its unit from another (`unitFrom`). Empty stays empty.
  *
- * **Example** (Displaying stock with the row’s unit)
- *
- * ```ts
- * import * as O from "effect/Option"
- * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
- * import { shownWith } from "@inventory/review/Draft/DraftWords.rules"
- *
- * shownWith({ display: (text) => text, unitFrom: O.some("uom") }, "120", totalCells([], { uom: "EA" })) // => "120 EA"
- * ```
- *
  * @category getters
  */
-export const shownWith = dual<
+export const shownWith: {
+  /**
+   * Data-last. Leaving an empty quantity empty.
+   *
+   * **Example** (Leaving an empty quantity empty)
+   *
+   * ```ts
+   * import { shownWith } from "@inventory/review/Draft/DraftWords.rules"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import * as O from "effect/Option"
+   *
+   * const cells = totalCells([], { uom: "EA" })
+   * const column = { display: (text: string) => text, unitFrom: O.some("uom") }
+   *
+   * shownWith("", cells)(column) // => ""
+   * ```
+   */
   (
     text: string,
     cells: TotalCells
-  ) => (column: { readonly display: ReviewColumn["display"]; readonly unitFrom: ReviewColumn["unitFrom"] }) => string,
+  ): (column: { readonly display: ReviewColumn["display"]; readonly unitFrom: ReviewColumn["unitFrom"] }) => string
+  /**
+   * Data-first. Displaying stock with the row’s unit.
+   *
+   * **Example** (Displaying stock with the row’s unit)
+   *
+   * ```ts
+   * import { shownWith } from "@inventory/review/Draft/DraftWords.rules"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import * as O from "effect/Option"
+   *
+   * const cells = totalCells([], { uom: "EA" })
+   * const column = { display: (text: string) => text, unitFrom: O.some("uom") }
+   *
+   * shownWith(column, "120", cells) // => "120 EA"
+   * ```
+   */
   (
     column: { readonly display: ReviewColumn["display"]; readonly unitFrom: ReviewColumn["unitFrom"] },
     text: string,
     cells: TotalCells
-  ) => string
->(3, (column, text, cells) => {
-  if (Str.isEmpty(text)) return text
-  const shown = column.display(text)
-  return O.match(column.unitFrom, {
-    onNone: () => shown,
-    onSome: (id) =>
-      O.match(TotalCells.text(cells, id), {
-        onNone: () => shown,
-        onSome: (text) => {
-          const unit = ReviewText.comparison(text)
-          return Str.isNonEmpty(unit) && isPlainNumber(ReviewText.comparison(shown)) ? `${shown} ${unit}` : shown
-        }
-      })
-  })
-})
+  ): string
+} = dual(
+  3,
+  (
+    column: { readonly display: ReviewColumn["display"]; readonly unitFrom: ReviewColumn["unitFrom"] },
+    text: string,
+    cells: TotalCells
+  ): string => {
+    if (Str.isEmpty(text)) return text
+    const shown = column.display(text)
+    return O.match(column.unitFrom, {
+      onNone: () => shown,
+      onSome: (id) =>
+        O.match(TotalCells.text(cells, id), {
+          onNone: () => shown,
+          onSome: (text) => {
+            const unit = ReviewText.comparison(text)
+            return Str.isNonEmpty(unit) && isPlainNumber(ReviewText.comparison(shown)) ? `${shown} ${unit}` : shown
+          }
+        })
+    })
+  }
+)
 
 /**
  * Words in a "Why?" answer, heading excluded. The region's budget is 25.

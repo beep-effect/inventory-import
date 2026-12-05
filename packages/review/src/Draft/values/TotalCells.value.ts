@@ -102,10 +102,36 @@ export type TotalCells = Completed
  *
  * @category getters
  */
-export const totalCells = dual<
-  (source: Readonly<Record<string, string>>) => (columns: ReadonlyArray<{ readonly id: string }>) => TotalCells,
-  (columns: ReadonlyArray<{ readonly id: string }>, source: Readonly<Record<string, string>>) => TotalCells
->(2, (columns, source) =>
+export const totalCells: {
+  /**
+   * Data-last. Retaining a file column outside the declared layout.
+   *
+   * **Example** (Retaining a file column outside the declared layout)
+   *
+   * ```ts
+   * import { TotalCells, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import * as O from "effect/Option"
+   *
+   * const complete = totalCells({ supplier: "Acme" })
+   * O.getOrNull(TotalCells.text(complete([{ id: "sku" }]), "supplier")) // => "Acme"
+   * ```
+   */
+  (source: Readonly<Record<string, string>>): (columns: ReadonlyArray<{ readonly id: string }>) => TotalCells
+  /**
+   * Data-first. Filling a declared column missing from the file.
+   *
+   * **Example** (Filling a declared column missing from the file)
+   *
+   * ```ts
+   * import { TotalCells, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import * as O from "effect/Option"
+   *
+   * const row = totalCells([{ id: "unit" }], {})
+   * O.getOrNull(TotalCells.text(row, "unit")) // => ""
+   * ```
+   */
+  (columns: ReadonlyArray<{ readonly id: string }>, source: Readonly<Record<string, string>>): TotalCells
+} = dual(2, (columns: ReadonlyArray<{ readonly id: string }>, source: Readonly<Record<string, string>>): TotalCells =>
   O.match(O.fromUndefinedOr(completedSources.get(source)), {
     onSome: (known) => (known.columns === columns ? known.cells : completeSource(source, columns)),
     onNone: () => completeSource(source, columns)
