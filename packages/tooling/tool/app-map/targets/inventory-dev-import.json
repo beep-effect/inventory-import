@@ -6,14 +6,26 @@
   "denyPaths": [],
   "rules": [
     {
-      "address": { "_tag": "Http", "method": "POST", "route": "/api/auth/sign-in/email" },
-      "action": { "_tag": "Call" },
+      "address": {
+        "_tag": "Http",
+        "method": "POST",
+        "route": "/api/auth/sign-in/email"
+      },
+      "action": {
+        "_tag": "Call"
+      },
       "fields": ["body.email", "body.password"],
       "idFields": []
     },
     {
-      "address": { "_tag": "Http", "method": "POST", "route": "/api/v1/imports/uploads" },
-      "action": { "_tag": "Call" },
+      "address": {
+        "_tag": "Http",
+        "method": "POST",
+        "route": "/api/v1/imports/uploads"
+      },
+      "action": {
+        "_tag": "Call"
+      },
       "fields": [
         "body.key",
         "body.chunkCount",
@@ -23,6 +35,10 @@
         "body.head.sheet",
         "body.head.headerRowNumber",
         "body.head.notes",
+        "body.head.notes.kind",
+        "body.head.notes.level",
+        "body.head.notes.message",
+        "body.head.notes.rows",
         "body.head.columns.index",
         "body.head.columns.letter",
         "body.head.columns.label"
@@ -30,26 +46,57 @@
       "idFields": []
     },
     {
-      "address": { "_tag": "Http", "method": "PUT", "route": "/api/v1/imports/uploads/:id/chunks" },
-      "action": { "_tag": "Call" },
+      "address": {
+        "_tag": "Http",
+        "method": "PUT",
+        "route": "/api/v1/imports/uploads/:id/chunks"
+      },
+      "action": {
+        "_tag": "Call"
+      },
       "fields": ["route.id", "body.seq", "body.rows.rowNumber", "body.rows.cells.text"],
       "idFields": []
     },
     {
-      "address": { "_tag": "Http", "method": "POST", "route": "/api/v1/imports/uploads/:id/finish" },
-      "action": { "_tag": "Call" },
+      "address": {
+        "_tag": "Http",
+        "method": "POST",
+        "route": "/api/v1/imports/uploads/:id/finish"
+      },
+      "action": {
+        "_tag": "Call"
+      },
       "fields": ["route.id"],
       "idFields": []
     },
     {
-      "address": { "_tag": "Http", "method": "POST", "route": "/api/model/catalog/member/" },
-      "action": { "_tag": "Call" },
-      "fields": [],
+      "address": {
+        "_tag": "Http",
+        "method": "POST",
+        "route": "/api/model/catalog/member/"
+      },
+      "action": {
+        "_tag": "Call"
+      },
+      "fields": [
+        "body._tag",
+        "body.id",
+        "body.tag",
+        "body.headers",
+        "body.payload.input.importId",
+        "body.payload.atLeast"
+      ],
       "idFields": []
     },
     {
-      "address": { "_tag": "Http", "method": "POST", "route": "/api/v1/imports/:id/commit" },
-      "action": { "_tag": "Call" },
+      "address": {
+        "_tag": "Http",
+        "method": "POST",
+        "route": "/api/v1/imports/:id/commit"
+      },
+      "action": {
+        "_tag": "Call"
+      },
       "fields": ["route.id", "body.commandId", "body.seen", "body.shown", "body.revision", "body.madeOn"],
       "idFields": []
     }
@@ -69,7 +116,8 @@
       "landingUrl": "http://localhost:5173/",
       "signedInSelector": "text=dana@example-works.test",
       "landingSurface": "The import's first step, signed in as the first test account"
-    }
+    },
+    "ignoredSockets": ["/"]
   },
   "components": [],
   "secrets": [],

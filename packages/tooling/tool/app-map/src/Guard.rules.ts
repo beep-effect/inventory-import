@@ -75,10 +75,13 @@ const allowedShape = ({
   readonly path: string
   readonly fields: ReadonlyArray<string>
 }): boolean => {
+  // An empty array or object is a value only at a field the rule lists; anywhere else it could select everything.
   if (A.isArray(value))
-    return A.isArrayNonEmpty(value) && A.every(value, (item) => allowedShape({ value: item, path, fields }))
+    return A.isArrayNonEmpty(value)
+      ? A.every(value, (item) => allowedShape({ value: item, path, fields }))
+      : A.contains(fields, path)
   if (!P.isObject(value)) return A.contains(fields, path)
-  if (R.isEmptyRecord(value) && !A.contains(["", "body", "route"], path)) return false
+  if (R.isEmptyRecord(value) && !A.contains(["", "body", "route"], path)) return A.contains(fields, path)
   return A.every(
     R.toEntries(value),
     ([key, item]) =>

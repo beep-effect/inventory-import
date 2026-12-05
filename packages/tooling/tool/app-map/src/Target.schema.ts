@@ -243,6 +243,15 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
         S.optionalKey,
         S.annotateKey({ description: "Lowercase request headers the target's client sends beyond the standard set" })
       ),
+      // A socket the app retries on its own, such as a dev server's hot reload: still refused and logged, never counted.
+      ignoredSockets: path.pipe(
+        S.Array,
+        S.optionalKey,
+        S.annotateKey({
+          description:
+            "WebSocket paths on the target's hosts that are refused and logged without counting toward the session's stop"
+        })
+      ),
       denyRoutes: S.Array(path).pipe(S.annotateKey({ description: "Routes that may never be recorded" })),
       denyDialogs: S.Array(text).pipe(S.annotateKey({ description: "Dialog selectors excluded from recording" })),
       maskFields: S.Array(text).pipe(S.annotateKey({ description: "Field selectors masked in captures" }))
@@ -414,6 +423,7 @@ export declare namespace Target {
       }
       readonly recordHosts?: ReadonlyArray<string>
       readonly requestHeaders?: ReadonlyArray<string>
+      readonly ignoredSockets?: ReadonlyArray<string>
       readonly denyRoutes: ReadonlyArray<string>
       readonly denyDialogs: ReadonlyArray<string>
       readonly maskFields: ReadonlyArray<string>

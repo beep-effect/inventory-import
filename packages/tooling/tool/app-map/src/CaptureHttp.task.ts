@@ -39,6 +39,7 @@ const decodeJson = S.decodeOption(jsonBody)
 const encodeJson = S.encodeOption(jsonBody)
 const jsonType = /^application\/json(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
 const graphqlType = /^application\/graphql(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
+const ndjsonMedia = /^application\/x-ndjson(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i
 const readMethod = (method: string) => A.contains(["GET", "HEAD", "OPTIONS"], method)
 const requestHeaders = HashSet.make(
   "accept",
@@ -257,6 +258,15 @@ const decodeBody = Effect.fn("Map.decodeCaptureHttpBody")(function* (input: {
   if (unsupportedBody({ raw, method })) return yield* Effect.fail("Unsupported HTTP body")
   const text = yield* Effect.try({ try: () => utf8.decode(raw), catch: () => "Invalid UTF-8 HTTP body" })
   if (graphql && graphqlType.test(type)) return text
+  // A stream of JSON lines: each line canonical, as the guard judges it line by line under a call rule naming the route.
+  if (ndjsonMedia.test(type)) {
+    const lines = A.map(A.filter(Str.split(text, "\n"), Str.isNonEmpty), (line) =>
+      O.flatMap(decodeJson(line), encodeJson)
+    )
+    return A.isReadonlyArrayNonEmpty(lines) && A.every(lines, O.isSome)
+      ? A.join(A.getSomes(lines), "\n") + "\n"
+      : yield* Effect.fail("Invalid HTTP NDJSON body")
+  }
   if (!jsonType.test(type)) return yield* Effect.fail("Unsupported HTTP media type")
   // Guard and server consume the same canonical JSON bytes.
   const canonical = O.flatMap(decodeJson(text), encodeJson)
@@ -296,6 +306,11 @@ const signInRedirect = ({
   const to = location === undefined ? null : URL.parse(location, from)
   return to !== null && plainTransport(to) && signInDestination({ target, to })
 }
+
+// A call the guard passed as a stream of JSON lines may be answered by one; any other stream is refused.
+const ndjsonReply = ({ req, headers }: { readonly req: GuardRequest; readonly headers: Record<string, string> }) =>
+  ndjsonMedia.test(R.get(req.headers, "content-type").pipe(O.getOrElse(() => ""))) &&
+  ndjsonMedia.test(headers["content-type"] ?? "")
 
 const streaming = (headers: Record<string, string>) =>
   /^(?:text\/event-stream|multipart\/|application\/(?:json-seq|x-ndjson|stream\+json))/i.test(
@@ -542,7 +557,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
         req,
         use: (response) =>
           (redirect(response.status()) && !(signingIn && signInRedirect({ target, from: req.url, response }))) ||
-          streaming(response.headers())
+          (streaming(response.headers()) && !ndjsonReply({ req, headers: response.headers() }))
             ? withheld("Unsupported HTTP response routing or stream")
             : replyBytes(response).pipe(
                 Effect.flatMap((body) => fulfill({ request, reply: browserReply({ response, body }) }))

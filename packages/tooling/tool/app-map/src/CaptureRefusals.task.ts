@@ -76,6 +76,14 @@ export interface CaptureRefusals {
   readonly receipt: Effect.Effect<string, S.SchemaError>
 }
 
+/**
+ * The label of a refused socket the target lists in `capture.ignoredSockets`: logged like any refusal, never counted
+ * toward the session's stop
+ *
+ * @category constants
+ */
+export const ignoredSocket = "socket-ignored"
+
 /** Keep request bodies, credentials and raw URLs out of the refusal receipt. A third identical refusal ends the run.
  * @category programs
  */
@@ -96,7 +104,7 @@ export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (): Ef
     if (O.isNone(previous)) order = A.append(order, signature)
     const count = O.getOrElse(previous, () => 0) + 1
     MutableHashMap.set(counts, signature, count)
-    if (count >= 3) stop("The same request was refused three times. The session ended.")
+    if (count >= 3 && key !== ignoredSocket) stop("The same request was refused three times. The session ended.")
   })
   return {
     onRefusal,

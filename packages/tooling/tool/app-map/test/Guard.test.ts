@@ -124,6 +124,45 @@ const signIn = Target.make({
     }
   ]
 })
+// A call rule listing an empty array, an empty object and a selector-like key, and a create rule on the same route
+// shape, for the empty-field and line-stream cases.
+const calls = Target.make({
+  ...target,
+  rules: [
+    ...target.rules,
+    {
+      address: Target.address.cases.Http.make({ method: "POST", route: "/notes" }),
+      action: Target.action.cases.Call.make({}),
+      fields: ["body.notes", "body.madeOn", "body.where"],
+      idFields: []
+    },
+    {
+      address: Target.address.cases.Http.make({ method: "POST", route: "/rpc" }),
+      action: Target.action.cases.Call.make({}),
+      fields: ["body.tag", "body.id"],
+      idFields: []
+    },
+    {
+      address: Target.address.cases.Http.make({ method: "POST", route: "/items" }),
+      action: Target.action.cases.Create.make({ nameField: "body.name" }),
+      fields: ["body.name"],
+      idFields: []
+    }
+  ]
+})
+const reasonOf = (decision: Decision.Encoded): string => (Decision.guards.Refuse(decision) ? decision.reason : "Pass")
+const post = ({
+  route,
+  body,
+  type = "application/json"
+}: {
+  readonly route: string
+  readonly body: string
+  readonly type?: string
+}) => ({
+  changes: { url: "https://fixture.test" + route, headers: { "content-type": type }, body },
+  policy: calls
+})
 const form = { "content-type": "application/x-www-form-urlencoded" }
 const foreignEdit = 'mutation { edit(ids:["other"]) }'
 
@@ -384,5 +423,40 @@ describe("request policy", () => {
         ]
       })
     ).toBe(false)
+  })
+  it("passes an empty array or object only at a field the rule lists, never at a selector-like key", () => {
+    expect(Decision.guards.Pass(run(post({ route: "/notes", body: '{"notes":[],"madeOn":{}}' })))).toBe(true)
+    expect(reasonOf(run(post({ route: "/notes", body: '{"notes":[],"other":[]}' })))).toBe(
+      "Unlisted argument or selector"
+    )
+    expect(reasonOf(run(post({ route: "/notes", body: '{"madeOn":{},"other":{}}' })))).toBe(
+      "Unlisted argument or selector"
+    )
+    // Listed or not, a selector-like key is refused, empty or full.
+    expect(reasonOf(run(post({ route: "/notes", body: '{"notes":[],"where":{}}' })))).toBe(
+      "Unlisted argument or selector"
+    )
+    expect(reasonOf(run(post({ route: "/notes", body: '{"where":[]}' })))).toBe("Unlisted argument or selector")
+    // A listed empty object holds no unlisted member.
+    expect(reasonOf(run(post({ route: "/notes", body: '{"madeOn":{"x":1}}' })))).toBe("Unlisted argument or selector")
+  })
+  it("passes a stream of JSON lines only under a call rule naming its route, each line judged", () => {
+    const ndjson = "application/x-ndjson"
+    expect(
+      Decision.guards.Pass(run(post({ route: "/rpc", body: '{"tag":"A","id":0}\n{"tag":"B","id":1}\n', type: ndjson })))
+    ).toBe(true)
+    expect(
+      reasonOf(run(post({ route: "/rpc", body: '{"tag":"A","id":0}\n{"tag":"B","where":"all"}\n', type: ndjson })))
+    ).toBe("Unlisted argument or selector")
+    expect(reasonOf(run(post({ route: "/rpc", body: '{"tag":"A"}\nnot json\n', type: ndjson })))).toBe(
+      "Invalid HTTP body"
+    )
+    expect(reasonOf(run(post({ route: "/rpc", body: "\n", type: ndjson })))).toBe("Invalid HTTP body")
+    expect(reasonOf(run(post({ route: "/items", body: '{"name":"Fixture1-a"}\n', type: ndjson })))).toBe(
+      "Unsupported HTTP write"
+    )
+    expect(reasonOf(run(post({ route: "/unlisted", body: '{"tag":"A"}\n', type: ndjson })))).toBe(
+      "Unlisted HTTP request"
+    )
   })
 })

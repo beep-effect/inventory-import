@@ -224,20 +224,52 @@ export const matchHttpRule = ({
   return matches.length === 1 ? matches[0] : undefined
 }
 
-const httpWrite = ({ target, records, req, url, allowRecordWrite }: RequestContext): Decision => {
-  const match = matchHttpRule({ target, method: req.method, host: url.host, pathname: url.pathname })
-  if (match === undefined) return refuse("Unlisted HTTP request")
-  const body = req.body === undefined ? {} : readJson(req.body)
-  return P.isObject(body) && !A.isArray(body)
+/**
+ * The media type of a stream of JSON lines, which a call rule may carry when it names the route
+ *
+ * @category constants
+ */
+export const ndjsonType = "application/x-ndjson"
+
+// One JSON object a rule judges: the whole body, or one line of a stream of JSON lines.
+const judgeBody = ({
+  ctx,
+  match,
+  body
+}: {
+  readonly ctx: RequestContext
+  readonly match: Match
+  readonly body: unknown
+}) =>
+  P.isObject(body) && !A.isArray(body)
     ? judgeRule({
-        target,
-        records,
+        target: ctx.target,
+        records: ctx.records,
         rule: match.rule,
         args: { body, route: match.route },
         schemaIds: [],
-        allowRecordWrite
+        allowRecordWrite: ctx.allowRecordWrite
       })
     : refuse("Invalid HTTP body")
+
+type Match = NonNullable<ReturnType<typeof matchHttpRule>>
+
+// A stream of JSON lines passes only under a call rule that names its route, and only when every line passes it.
+const ndjsonWrite = ({ ctx, match }: { readonly ctx: RequestContext; readonly match: Match }): Decision => {
+  if (!Target.action.guards.Call(match.rule.action)) return refuse("Unsupported HTTP write")
+  const lines = A.filter(Str.split(ctx.req.body ?? "", "\n"), Str.isNonEmpty)
+  if (!A.isReadonlyArrayNonEmpty(lines)) return refuse("Invalid HTTP body")
+  return A.reduce(lines, pass, (decision: Decision, line) =>
+    Decision.guards.Pass(decision) ? judgeBody({ ctx, match, body: readJson(line) }) : decision
+  )
+}
+
+const httpWrite = ({ ctx, type }: { readonly ctx: RequestContext; readonly type: string }): Decision => {
+  const { target, req, url } = ctx
+  const match = matchHttpRule({ target, method: req.method, host: url.host, pathname: url.pathname })
+  if (match === undefined) return refuse("Unlisted HTTP request")
+  if (type === ndjsonType) return ndjsonWrite({ ctx, match })
+  return judgeBody({ ctx, match, body: req.body === undefined ? {} : readJson(req.body) })
 }
 
 // Writes reach the API host, or another host only where a rule names it.
@@ -245,14 +277,14 @@ const supportedWrite = ({ ctx, type }: { readonly ctx: RequestContext; readonly 
   (ctx.url.host === ctx.target.apiHost ||
     A.some(ctx.target.rules, ({ address }) => Target.address.guards.Http(address) && address.host === ctx.url.host)) &&
   Str.isEmpty(ctx.url.search) &&
-  (ctx.req.body === undefined || type === "application/json")
+  (ctx.req.body === undefined || type === "application/json" || type === ndjsonType)
 
 const judgeHttp = ({ ctx, type }: { readonly ctx: RequestContext; readonly type: string }): Decision => {
   const { req } = ctx
   if (ambiguousEndpoint(ctx) || req.socket) return refuse("Unrecognized endpoint")
   if (A.contains(["GET", "HEAD", "OPTIONS"], req.method) && req.body === undefined) return pass
   if (!supportedWrite({ ctx, type })) return refuse("Unsupported HTTP write")
-  return httpWrite(ctx)
+  return httpWrite({ ctx, type })
 }
 
 const requestMediaType = ({ req, url }: RequestContext): string | undefined => {

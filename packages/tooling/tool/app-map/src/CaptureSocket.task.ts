@@ -23,6 +23,7 @@ import type { BrowserContext, WebSocketRoute } from "playwright-core"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Refusal } from "./CaptureRefusals.task.ts"
+import { ignoredSocket } from "./CaptureRefusals.task.ts"
 import { Decision } from "./Guard.rules.ts"
 import { GuardRequest } from "./Guard.schema.ts"
 import type { RecordJournalShape } from "./RecordJournal.service.ts"
@@ -258,6 +259,14 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       if (!Queue.offerUnsafe(messages, message)) fork(refuse("socket-frame", "Too many queued WebSocket frames."))
     })
 
+    // A socket the target names as ignorable, on one of its hosts, is refused without counting toward the stop.
+    if (
+      parsed !== null &&
+      A.contains(target.hosts, parsed.host) &&
+      A.contains(target.capture.ignoredSockets ?? [], parsed.pathname)
+    ) {
+      return yield* refuse(ignoredSocket, "Ignored WebSocket refused.")
+    }
     if (unsupportedEndpoint({ parsed, protocol, others })) {
       return yield* refuse("socket-upgrade", "Unsupported GraphQL WebSocket endpoint or protocol.")
     }
