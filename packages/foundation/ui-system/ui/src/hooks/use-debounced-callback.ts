@@ -52,6 +52,7 @@ export const useDebouncedCallback: {
    *
    * ```ts
    * import * as Duration from "effect/Duration"
+   * import * as Effect from "effect/Effect"
    * import * as React from "react"
    * import { expect, vi } from "vitest"
    * import { renderButton } from "../../test/support/renderButton.ts"
@@ -63,7 +64,7 @@ export const useDebouncedCallback: {
    *   const submit = useDebouncedCallback(Duration.millis(10))((text: string) => { calls.push(text) })
    *   return React.createElement("button", { onClick: () => submit(term) }, "Search")
    * }
-   * const press = await renderButton(Search)
+   * const press = await Effect.runPromise(renderButton(Search))
    * press()
    * term = "steel"
    * press()
@@ -94,7 +95,7 @@ export const useDebouncedCallback: {
    *     else apply(action)
    *   } }, "Apply filter")
    * }
-   * const press = await renderButton(Filter)
+   * const press = await Effect.runPromise(renderButton(Filter))
    * press()
    * action = "clear"
    * press()
