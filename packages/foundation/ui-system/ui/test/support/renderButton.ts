@@ -12,7 +12,7 @@ import * as ReactDOM from "react-dom"
 import { assert, onTestFinished, vi } from "vitest"
 
 /** Presses the mounted component’s button. The example owns the document until its test finishes. */
-export const renderButton = Effect.fnUntraced(function* (Button: React.ComponentType) {
+export const renderButton = Effect.fnUntraced(function* (Button: React.ComponentType): Effect.fn.Return<() => void> {
   const dom = new JSDOM("<main></main>", { url: "https://example.test/" })
   vi.stubGlobal("window", dom.window)
   vi.stubGlobal("document", dom.window.document)
