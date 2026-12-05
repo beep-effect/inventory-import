@@ -8,7 +8,7 @@
  * written empty; and the commands page and the map page written by their own `--write` from the same tree the check
  * reads (each a document of the corpus too, with its own frontmatter), beside the two READMEs the map page links to
  * and the links from the commands page, with each folder's root `index.md`.
- * Only the two forwarded CLIs' `help-tree` answer is a stand-in, since their packages are not in the tree. Each part
+ * Only the forwarded CLIs' `help-tree` answer is a stand-in, since their packages are not in the tree. Each part
  * before the corpus is seen to say it held, so a `docs check` that dropped any part would fail here too.
  *
  * @packageDocumentation
@@ -35,6 +35,7 @@ import { example } from "../src/Door.data.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { docsCommand } from "../src/commands/Docs/Docs.command.ts"
 import { glossaryPage } from "../src/commands/Docs/Glossary.rules.ts"
+import { forwardTargets } from "../src/commands/Forward/Forward.data.ts"
 import { kindGuides } from "../src/commands/Laws/KindGuides.data.ts"
 import { lawsCommand } from "../src/commands/Laws/Laws.command.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
@@ -130,16 +131,20 @@ const runCommand =
       Effect.gen(function* () {
         yield* onMain()
         const repo = yield* Repo
-        const app = yield* forwardedHelp("app")
-        const ontology = yield* forwardedHelp("ontology")
-        // The two forwarded CLIs answer with their help; every other process runs.
+        const helpEntries = yield* Effect.forEach(
+          R.toEntries(forwardTargets),
+          ([name, target]) =>
+            Effect.map(forwardedHelp(name), (help) => [repo.join(repo.root, target.folder), help] as const),
+          { concurrency: 1 }
+        )
+        const helpByFolder = R.fromEntries(helpEntries)
         const runner = yield* Layer.build(
           repoRunLayer((command, args, options) =>
             A.contains(args, "help-tree")
               ? Effect.succeed(
                   toolAnswer({
                     bytes: new Uint8Array(),
-                    stdout: Str.includes("ontology")(options?.cwd ?? "") ? ontology : app,
+                    stdout: helpByFolder[options?.cwd ?? ""] ?? "",
                     stderr: "",
                     code: 0
                   })
@@ -245,7 +250,7 @@ describe("docs check, whole", () => {
         "docs:check OK  the 0 status cells of 0 plans are each one word",
         "docs:check OK  the plans were not compared with main",
         "docs:check OK  docs/commands.md is what the CLIs' help",
-        "docs:check OK  the help of 4 CLIs is whole",
+        "docs:check OK  the help of 5 CLIs is whole",
         "docs:check OK  docs/glossary.md is current, 0 terms",
         "docs:check OK  docs/map.md is what the kinds",
         "docs:check OK  the 0 items of docs/laws.md's 0 lists",
