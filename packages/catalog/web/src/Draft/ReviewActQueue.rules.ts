@@ -5,13 +5,106 @@
  */
 
 import * as A from "effect/Array"
+import * as Equivalence from "effect/Equivalence"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { RequestId } from "@inventory/kernel/Ids"
 
+import { QueuedCommand } from "./values/QueuedCommand.value.ts"
+import { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
 import { ActSent, ActWaiting, ReviewActEntry } from "./values/ReviewActEntry.value.ts"
 import { ReviewActSend } from "./values/ReviewActSend.value.ts"
+
+const isRow = QueuedCommand.guards.DecideRow
+const targetsRow = QueuedCommand.isAnyOf(["DecideRow", "UndoRowStep"])
+const pending = ReviewActEntry.isAnyOf(["Waiting", "Sent"])
+const sameRowView = Equivalence.Struct({
+  opening: Equivalence.Number,
+  madeOn: Equivalence.Number,
+  saw: Equivalence.Number,
+  sawUndone: Equivalence.Number,
+  sawGroup: Equivalence.Number
+})
+
+/**
+ * Link a new row press to the pending press it follows on the same view of that row.
+ *
+ * @category constructors
+ */
+export const waitingReviewPress: {
+  /**
+   * Data-last. Supply the new press before passing in the queue.
+   *
+   * **Example** (Queueing the first press on a row)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+   * import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+   * import { waitingReviewPress } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
+   * import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+   * import { RequestId } from "@inventory/kernel/Ids"
+   *
+   * const act = QueuedReviewAct.make({
+   *   commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
+   *   command: DecideRow.Command.make({
+   *     importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"), row: RowId.make("row-2"),
+   *     step: "accept-sku", label: "Accept SKU", notice: "", flags: '{"accepted":["sku"]}',
+   *     opening: 0, madeOn: 1, saw: 0, sawUndone: 0, sawGroup: 0, covered: false, asItReads: false
+   *   })
+   * })
+   * O.isNone(pipe([], waitingReviewPress(act)).follows)
+   * // => true
+   * ```
+   */
+  (act: QueuedReviewAct): (queue: ReadonlyArray<ReviewActEntry>) => ActWaiting
+  /**
+   * Data-first. Supply the queue followed by the new press.
+   *
+   * **Example** (Linking a second press to the first send)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+   * import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+   * import { waitingReviewPress } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
+   * import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+   * import { ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+   * import { RequestId } from "@inventory/kernel/Ids"
+   *
+   * const act = QueuedReviewAct.make({
+   *   commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
+   *   command: DecideRow.Command.make({
+   *     importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"), row: RowId.make("row-2"),
+   *     step: "accept-sku", label: "Accept SKU", notice: "", flags: '{"accepted":["sku"]}',
+   *     opening: 0, madeOn: 1, saw: 0, sawUndone: 0, sawGroup: 0, covered: false, asItReads: false
+   *   })
+   * })
+   * const next = QueuedReviewAct.make({ ...act, commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62") })
+   * const waiting = waitingReviewPress([ActSent.make({ act })], next)
+   * O.contains(waiting.follows, act.commandId)
+   * // => true
+   * ```
+   */
+  (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct): ActWaiting
+} = dual(2, (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct): ActWaiting => {
+  const { command } = act
+  if (!isRow(command) || O.isSome(command.redoes)) return ActWaiting.make({ act })
+  // A group command or an undo on this row breaks the sequence. Other rows can progress independently.
+  const prior = A.findLast(queue, ({ act: { command: other } }) =>
+    targetsRow(other) ? other.row === command.row : true
+  )
+  const follows = O.flatMap(prior, (entry) => {
+    const previous = entry.act.command
+    return pending(entry) && isRow(previous) && sameRowView(previous, command) ? O.some(entry.act.commandId) : O.none()
+  })
+  return ActWaiting.make({ act, follows })
+})
 
 /** Claim the oldest waiting act only when this tab has no send in flight. */
 export const sendNextAct = (queue: ReadonlyArray<ReviewActEntry>): O.Option<ReviewActSend> => {
@@ -30,6 +123,93 @@ export const acknowledgeAct: {
   (queue: ReadonlyArray<ReviewActEntry>, commandId: RequestId): ReadonlyArray<ReviewActEntry>
 } = dual(2, (queue: ReadonlyArray<ReviewActEntry>, commandId: RequestId): ReadonlyArray<ReviewActEntry> =>
   A.filter(queue, (entry) => !ReviewActEntry.guards.Sent(entry) || entry.act.commandId !== commandId)
+)
+
+/**
+ * Persist the row change from this receipt with the next press that explicitly followed it.
+ *
+ * @category combinators
+ */
+export const applyReviewReceipt: {
+  /**
+   * Data-last. Supply the acknowledged press and its recorded change before the queue.
+   *
+   * **Example** (Clearing the last outstanding send)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+   * import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+   * import { applyReviewReceipt } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
+   * import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+   * import { ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+   * import { RequestId } from "@inventory/kernel/Ids"
+   *
+   * const act = QueuedReviewAct.make({
+   *   commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
+   *   command: DecideRow.Command.make({
+   *     importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"), row: RowId.make("row-2"),
+   *     step: "accept-sku", label: "Accept SKU", notice: "", flags: '{"accepted":["sku"]}',
+   *     opening: 0, madeOn: 1, saw: 0, sawUndone: 0, sawGroup: 0, covered: false, asItReads: false
+   *   })
+   * })
+   * pipe([ActSent.make({ act })], applyReviewReceipt(act, 4)).length
+   * // => 0
+   * ```
+   */
+  (act: QueuedReviewAct, change: number): (queue: ReadonlyArray<ReviewActEntry>) => ReadonlyArray<ReviewActEntry>
+  /**
+   * Data-first. Supply the queue, the acknowledged press and its recorded change.
+   *
+   * **Example** (Advancing the linked press to the acknowledged row version)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+   * import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+   * import { applyReviewReceipt, waitingReviewPress } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
+   * import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+   * import { ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+   * import { RequestId } from "@inventory/kernel/Ids"
+   *
+   * const act = QueuedReviewAct.make({
+   *   commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
+   *   command: DecideRow.Command.make({
+   *     importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"), row: RowId.make("row-2"),
+   *     step: "accept-sku", label: "Accept SKU", notice: "", flags: '{"accepted":["sku"]}',
+   *     opening: 0, madeOn: 1, saw: 0, sawUndone: 0, sawGroup: 0, covered: false, asItReads: false
+   *   })
+   * })
+   * const next = QueuedReviewAct.make({ ...act, commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62") })
+   * const sent = ActSent.make({ act })
+   * const waiting = waitingReviewPress([sent], next)
+   * const [remaining] = applyReviewReceipt([sent, waiting], act, 4)
+   * const command = remaining?.act.command
+   * command?._tag === "DecideRow" && command.saw === 4
+   * // => true
+   * ```
+   */
+  (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct, change: number): ReadonlyArray<ReviewActEntry>
+} = dual(
+  3,
+  (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct, change: number): ReadonlyArray<ReviewActEntry> => {
+    const remaining = acknowledgeAct(queue, act.commandId)
+    if (!isRow(act.command)) return remaining
+    // A no-op records zero. It can still pass on the change an earlier press in this sequence recorded.
+    const saw = Math.max(change, act.command.saw)
+    return A.map(remaining, (entry) => {
+      if (!ReviewActEntry.guards.Waiting(entry) || !O.contains(entry.follows, act.commandId)) return entry
+      const { command } = entry.act
+      if (!isRow(command) || saw <= command.saw) return ActWaiting.make({ act: entry.act })
+      return ActWaiting.make({
+        act: QueuedReviewAct.make({
+          ...entry.act,
+          command: DecideRow.Command.make({ ...command, saw, covered: false, asItReads: false })
+        })
+      })
+    })
+  }
 )
 
 /** On reload any send can have landed. Requeue it in place with its unchanged command id. */

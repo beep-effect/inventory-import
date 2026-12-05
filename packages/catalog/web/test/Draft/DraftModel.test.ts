@@ -38,7 +38,13 @@ import { ActionNotice, ActionNoticeText } from "@inventory/catalog-domain/Review
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { catalogModel } from "@inventory/catalog-web/Catalog.runtime"
 import { retryQueuedReviewAct } from "@inventory/catalog-web/Draft/RetryQueuedReviewAct.rules"
-import { acknowledgeAct, resumeActs, sendNextAct } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
+import {
+  acknowledgeAct,
+  applyReviewReceipt,
+  resumeActs,
+  sendNextAct,
+  waitingReviewPress
+} from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
 import {
   ReviewQueueNotKept,
   claimReviewAct,
@@ -53,7 +59,7 @@ import {
   sendQueuedReviewAct
 } from "@inventory/catalog-web/Draft/SendQueuedReviewAct.rules"
 import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
-import { ActWaiting } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+import { ActSent, ActWaiting } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import {
   liveReviewLinesOf,
@@ -772,6 +778,38 @@ it.effect(
     expect(recorded.entries).toHaveLength(2)
   })
 )
+
+it.each([{ opening: 1 }, { madeOn: 1 }, { saw: 1 }, { sawUndone: 1 }, { sawGroup: 1 }, { redoes: O.some(1) }])(
+  "keeps the row guard captured by a different view or a history redo (%o)",
+  (changed) => {
+    const first = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
+    const next = QueuedReviewAct.make({
+      commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"),
+      command: DecideRow.Command.make({ ...press, ...changed })
+    })
+    expect(waitingReviewPress([ActSent.make({ act: first })], next)).toEqual(ActWaiting.make({ act: next }))
+  }
+)
+
+it("a receipt advances only the waiting press linked to it, even after restoring the queue", () => {
+  const original = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
+  const later = QueuedReviewAct.make({
+    commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"),
+    command: DecideRow.Command.make({ ...press, step: "put-back", flags: "{}" })
+  })
+  const independent = QueuedReviewAct.make({
+    ...later,
+    commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
+  })
+  const sending = [ActSent.make({ act: original })]
+  const restored = resumeActs([...sending, waitingReviewPress(sending, later), ActWaiting.make({ act: independent })])
+  const claimed = O.getOrThrow(sendNextAct(restored))
+  const remaining = applyReviewReceipt(claimed.queue, claimed.act, 4)
+  expect(remaining).toMatchObject([
+    { act: { commandId: later.commandId, command: { saw: 4, sawGroup: 0, madeOn: 0, sawUndone: 0 } } },
+    { act: independent }
+  ])
+})
 
 it.effect(
   "a fresh untick and retick survive a colleague's rematch while the first accept is awaiting its reply",
