@@ -1,7 +1,6 @@
 /**
- * A diary that writes down the UTC day of its last entry: the smallest model whose `decide` reads `now` and records
- * what it read. Verify's search runs every command of a short sequence at one time, the solver's first, and a story
- * starts at 2026-01-01; the day written is what tells the two apart.
+ * Records the UTC day of each diary entry. The model reads the clock when deciding a command so a replay that starts
+ * on a different day from the search produces a different event.
  *
  * @packageDocumentation
  */
