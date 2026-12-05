@@ -122,7 +122,11 @@ const atomTypes: ReadonlyArray<{ readonly module: string; readonly names: Readon
 /** How many aliases the law follows from one prop's type before it passes it unread. */
 const followSteps = 8
 
-/** An event prop's name: `on` and a capital letter. */
+/**
+ * An event prop's name, beginning with `on` and a capital letter.
+ *
+ * @category schemas
+ */
 export const EventPropName = S.String.check(S.isPattern(/^on[A-Z]/)).pipe(
   $I.annotate("EventPropName", { description: "An event prop's name, beginning with on and a capital letter" }),
   withStatics((schema) => ({
@@ -130,9 +134,16 @@ export const EventPropName = S.String.check(S.isPattern(/^on[A-Z]/)).pipe(
   }))
 )
 
+/** The name of an event prop after validation. */
 export type EventPropName = typeof EventPropName.Type
 
+/** The event prop's name as it is written. */
 export declare namespace EventPropName {
+  /**
+   * The text of the prop's name.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

@@ -48,6 +48,7 @@ describe("LiteralKit whole-schema guard", () => {
       S.check(S.makeFilter((value) => value !== "Blocked" || "This action is blocked")),
       withLiteralKitStatics(Base)
     )
+    type Wrapped = typeof Wrapped.Type
     const value: unknown = "Ready"
 
     expect(Base.is("Blocked")).toBe(true)
@@ -57,7 +58,7 @@ describe("LiteralKit whole-schema guard", () => {
     expect(Annotated.is.Blocked("Blocked")).toBe(true)
     expect(Wrapped.is.Blocked("Blocked")).toBe(true)
     if (Wrapped.is(value)) {
-      expectTypeOf(value).toEqualTypeOf<typeof Wrapped.Type>()
+      expectTypeOf(value).toEqualTypeOf<Wrapped>()
       expect(value).toBe("Ready")
     }
   })

@@ -43,7 +43,7 @@ import type { Report } from "../../Report.schema.ts"
 import { render } from "../../Report.schema.ts"
 import { IdiomHookOutput } from "../IdiomHook/IdiomHook.schema.ts"
 import { collections, collectionsSentence } from "../Laws/Collections.check.ts"
-import { defaults, exemptions, DefaultsFinding } from "../Laws/Defaults.check.ts"
+import { DefaultsFinding, defaults, exemptions } from "../Laws/Defaults.check.ts"
 import {
   causeString,
   causeStringSentence,
@@ -69,9 +69,9 @@ import {
 } from "../Laws/IdiomRules.check.ts"
 import { schemaOperationHints } from "../Laws/SchemaOperations.check.ts"
 import { checkoutOf } from "../Laws/Scripts.check.ts"
-import { sweepFiles, SweepFinding } from "../Laws/Sweep.check.ts"
+import { SweepFinding, sweepFiles } from "../Laws/Sweep.check.ts"
 import { SwitchFinding, readSwitches, readsSwitches } from "../Laws/Switch.check.ts"
-import { unionsFiles, UnionsFinding } from "../Laws/Unions.check.ts"
+import { UnionsFinding, unionsFiles } from "../Laws/Unions.check.ts"
 import { LawRead } from "../Laws/internal/budget.ts"
 import { SCHEMA_IDIOM_STATE_ENV, schemaIdiomHookOutput } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
 import { filterIdiomHints } from "./FilterIdioms.rules.ts"
@@ -202,7 +202,7 @@ const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
   return A.flatten(said)
 })
 
-/** Render syntax-based idiom suggestions as one edit-hook response. */
+/** Render idiom suggestions as one edit-hook response. */
 const idiomAdvice = Effect.fn("EditHook.idiomAdvice")(function* (
   edited: Edited
 ): Effect.fn.Return<string, RepoError | S.SchemaError | PlatformError.BadArgument, Repo | Platform> {

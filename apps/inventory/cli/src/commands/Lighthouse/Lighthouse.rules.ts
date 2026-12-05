@@ -14,6 +14,7 @@ import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
+import { $I } from "../../../../src/internal/identity.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 
 /**
@@ -91,21 +92,24 @@ const Report = S.fromJsonString(
  * An audit's items, when they are a list (some audits keep an object there): each item's element, when it names one.
  * Only the summary reads them, and an audit whose items are not a list names no element.
  */
-const AuditItems = S.Struct({
-  node: S.OptionFromOptionalKey(
-    S.Struct({
-      snippet: S.OptionFromOptionalKey(S.String).pipe(S.annotateKey({ description: "The element's HTML" }))
-    })
-  ).pipe(S.annotateKey({ description: "The element the item names" }))
-}).pipe(
-  S.Array,
-  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
-)
+class AuditItem extends S.Opaque<AuditItem, { readonly brand: unique symbol }>()(
+  S.Struct({
+    node: S.OptionFromOptionalKey(
+      S.Struct({
+        snippet: S.OptionFromOptionalKey(S.String).pipe(S.annotateKey({ description: "The element's HTML" }))
+      })
+    ).pipe(S.annotateKey({ description: "The element the item names" }))
+  }).pipe($I.annotate("AuditItem", { description: "A Lighthouse audit item and the element it names" }))
+) {
+  static readonly Collection = S.Array(AuditItem).pipe(
+    withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+  )
+}
 
 /** The HTML of the first element an audit's items name, or nothing when they name none. */
 const elementOf = (items: O.Option<unknown>): string =>
   items.pipe(
-    O.flatMap(AuditItems.decodeUnknownOption),
+    O.flatMap(AuditItem.Collection.decodeUnknownOption),
     O.flatMap((list) => A.findFirst(list, (item) => O.isSome(item.node))),
     O.flatMap((item) => O.flatMap(item.node, (node) => node.snippet)),
     O.getOrElse(() => "")

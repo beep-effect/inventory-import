@@ -33,13 +33,13 @@ import { CheckFailed, CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import type { Typed } from "./GridKeys.rules.ts"
 import {
+  NamedKey,
   commitKey,
   delays,
   headerLine,
   lastLine,
   lateWords,
   loggedLine,
-  NamedKey,
   noBrowser,
   resultLine,
   stoppedWords,

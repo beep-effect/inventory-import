@@ -207,7 +207,17 @@ remain where their consumers determine them.
 The subsequent sweeps moved arbitrary JSON readers and writers to `UnknownValue.FromJson` and named arrays to
 their row schema's `Collection` view. That includes both independent ledger-row test schemas and the SQLite
 planner's result rows. The repository-wide ownership law, with both collection shapes enabled, reported zero
-app findings. Targeted fast runs passed 146 Inventory tests, 83 Model tests and the Taxonomy test. The Taxonomy
-package type check and the changed app files' format, lint and whitespace checks passed.
+app findings. Targeted fast runs passed 146 Inventory tests, 83 Model tests and the Taxonomy test. All three app package type
+checks passed, as did the changed app files' format, lint and whitespace checks.
 
 The [collection decision](../../explorations/ideal-architecture/decisions/2026-12-05-collection-is-the-ordinary-sequence-view.md) moved both independent migration-ledger projections onto their respective `LedgerRow.Collection` schemas. The Wrangler envelope uses `StatementRows.Collection.FromJson`. The [arbitrary JSON decision](../../explorations/ideal-architecture/decisions/2026-12-05-one-shared-unknown-json-view.md) replaced generic JSON bindings across the app.
+
+### Edit hook timing
+
+The production `beep hook idioms` entry point was invoked three times per file using Claude Code's edit payload for
+the existing source. Each run used a fresh CLI process and stayed within the configured 20-second timeout.
+[JobsReview.component.tsx](../../apps/inventory/src/web/Gallery/JobsReview.component.tsx) took 2.31–2.50 seconds and
+[Models.service.ts](../../apps/inventory/src/server/Models.service.ts) took 4.29–4.55 seconds. All six runs exited
+zero without output on these migrated files. The policy fixture separately verifies that a violation emits an
+advisory and still lets the edit succeed. The [proof syntax controls](INVENTORY.md#patch-proof-syntax-controls)
+are confined to the upstream prover's patch fixtures.

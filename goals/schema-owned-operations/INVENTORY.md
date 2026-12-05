@@ -45,3 +45,17 @@ The unconfigured `S.fromJsonString(S.Unknown)` contract is now `UnknownValue.Fro
 | Gave a decision helper a second name at module scope | Callers use `RowDecision.fromFlags`, `.toFlags` and `.fromParts`. | Trace the subject and dependencies. Deriving a named parser or alias admits a deterministic check. Deciding where a hand-written algorithm belongs requires reading its behavior. |
 
 Run `bun run beep laws schema-operations` at the repository root to repeat the blocking census. The same check reads generated package and scratch templates in memory. Its [fixtures](../../packages/tooling/tool/cli/test/SchemaOperations.test.ts) contain cases for symbol aliases, shadowed names, operation modes, collection and JSON views, mutable values and structural lookalikes. The [app census](APPS.md), [product census](PRODUCT.md) and [tooling census](TOOLING.md) retain the wider judgment-based searches and their dispositions.
+
+## Patch proof syntax controls
+
+The prover's [schema guard patch](../../packages/patches/alchemy-domain/03-a-schemas-own-guards.patch) reads the
+source expression `Schema.is(Schema)(value)`. Its [guard aggregates](../../packages/patches/test/alchemy-domain/03-a-schemas-own-guards/)
+exercise the native expression on classes, fields, checks, unions, tuples and deliberately unsupported values.
+The [UTC and identifier proof](../../packages/patches/test/alchemy-domain/09-utc-day-and-kernel-id/Stamp.aggregate.ts)
+also exercises the native expression for an anchored identifier check.
+
+Each retained guard has a `schema-operation-proof` block comment inside its schema argument. The comment names the
+matching patch and the behavior proved at that site. The allowance applies to that one applied Effect guard
+factory in its proof aggregate. The law fixture verifies that the next unmarked call, a mismatched patch name and
+the same comment outside the proof directory still produce findings. The ordinary patch test readers now use the
+class's guard, the test project's codec or Effect's schema fixture verifier. All 34 affected patch tests passed.

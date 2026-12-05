@@ -16,9 +16,10 @@ import { emit } from "../../Report.schema.ts"
 import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
-import { atomNames, AtomNamesFinding } from "./AtomNames.check.ts"
+import { AtomNamesFinding, atomNames } from "./AtomNames.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
 import {
+  LedgerWritten,
   commentLedgers,
   commentPaths,
   commentPathsSentence,
@@ -28,18 +29,17 @@ import {
   hazards,
   hazardsSentence,
   provenance,
-  provenanceSentence,
-  LedgerWritten
+  provenanceSentence
 } from "./Comments.check.ts"
-import { conflictMarkers, ConflictMarkersFinding } from "./ConflictMarkers.check.ts"
-import { deprecatedApis, DeprecatedApisFinding } from "./DeprecatedApis.check.ts"
-import { diagnostics, DiagnosticsFinding } from "./Diagnostics.check.ts"
+import { ConflictMarkersFinding, conflictMarkers } from "./ConflictMarkers.check.ts"
+import { DeprecatedApisFinding, deprecatedApis } from "./DeprecatedApis.check.ts"
+import { DiagnosticsFinding, diagnostics } from "./Diagnostics.check.ts"
 import type { DocLaw } from "./DocLaw.data.ts"
 import { docLawNames } from "./DocLaw.data.ts"
 import type { documentationLaw } from "./DocLaw.task.ts"
 import { EffectImportsFinding } from "./EffectImports.schema.ts"
-import { eventProps, EventPropsFinding } from "./EventProps.check.ts"
-import { exactExports, ExportsFinding } from "./Exports.check.ts"
+import { EventPropsFinding, eventProps } from "./EventProps.check.ts"
+import { ExportsFinding, exactExports } from "./Exports.check.ts"
 import {
   causeString,
   causeStringSentence,
@@ -62,8 +62,8 @@ import {
   swallow,
   swallowSentence
 } from "./Failures.check.ts"
-import { fallowProjects, FallowProjectsFinding } from "./FallowProjects.check.ts"
-import { fastRefresh, FastRefreshFinding } from "./FastRefresh.check.ts"
+import { FallowProjectsFinding, fallowProjects } from "./FallowProjects.check.ts"
+import { FastRefreshFinding, fastRefresh } from "./FastRefresh.check.ts"
 import { formatHookMain } from "./FormatHook.task.ts"
 import {
   emptyChecks,
@@ -73,18 +73,18 @@ import {
   nativeArrays,
   nativeArraysSentence
 } from "./IdiomRules.check.ts"
-import { InternalsRule, InternalsFinding } from "./Internals.schema.ts"
-import { keys, KeysFinding } from "./Keys.check.ts"
-import { literalCase, LiteralCaseFinding } from "./LiteralCase.check.ts"
+import { InternalsFinding, InternalsRule } from "./Internals.schema.ts"
+import { KeysFinding, keys } from "./Keys.check.ts"
+import { LiteralCaseFinding, literalCase } from "./LiteralCase.check.ts"
 import { directionRule, formatRule, messageRule, pluralRule } from "./Locale.data.ts"
 import { logKeysSpec, logPayloadsSpec, redactedOpeningsSpec, schemaReportInputSpec } from "./LoggingPrivacy.check.ts"
-import { moduleFolders, ModuleFoldersFinding } from "./ModuleFolders.check.ts"
-import { orDie, OrDieFinding } from "./OrDie.check.ts"
-import { patternKeys, PatternKeysFinding } from "./PatternKeys.check.ts"
-import { privatePaths, PrivatePathsFinding } from "./PrivatePaths.check.ts"
-import { propsTypes, PropsTypesFinding } from "./PropsTypes.check.ts"
+import { ModuleFoldersFinding, moduleFolders } from "./ModuleFolders.check.ts"
+import { OrDieFinding, orDie } from "./OrDie.check.ts"
+import { PatternKeysFinding, patternKeys } from "./PatternKeys.check.ts"
+import { PrivatePathsFinding, privatePaths } from "./PrivatePaths.check.ts"
+import { PropsTypesFinding, propsTypes } from "./PropsTypes.check.ts"
 import { withReach } from "./Reach.schema.ts"
-import { screens, ScreensFinding } from "./Screens.check.ts"
+import { ScreensFinding, screens } from "./Screens.check.ts"
 import { scripts, scriptsExceptions, scriptsHookMain, scriptsSentence } from "./Scripts.check.ts"
 import {
   dualGenerators,
@@ -105,9 +105,9 @@ import {
   serviceShapes
 } from "./ShapeRules.check.ts"
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
-import { silenced, SilencedFinding } from "./Silenced.check.ts"
-import { sweepFiles, sweepLower, sweepPlaces, SweepFinding } from "./Sweep.check.ts"
-import { throwStatements, ThrowFinding } from "./Throw.check.ts"
+import { SilencedFinding, silenced } from "./Silenced.check.ts"
+import { SweepFinding, sweepFiles, sweepLower, sweepPlaces } from "./Sweep.check.ts"
+import { ThrowFinding, throwStatements } from "./Throw.check.ts"
 import {
   configsCommand,
   cyclesCommand,
@@ -115,14 +115,14 @@ import {
   sortImportsCommand,
   typeImportsCommand
 } from "./ToolLaws.command.ts"
-import { trackedIgnored, TrackedIgnoredFinding } from "./TrackedIgnored.check.ts"
-import { tryStatements, TryFinding } from "./Try.check.ts"
-import { unchecked, UncheckedFinding } from "./Unchecked.check.ts"
-import { unions, UnionsFinding } from "./Unions.check.ts"
+import { TrackedIgnoredFinding, trackedIgnored } from "./TrackedIgnored.check.ts"
+import { TryFinding, tryStatements } from "./Try.check.ts"
+import { UncheckedFinding, unchecked } from "./Unchecked.check.ts"
+import { UnionsFinding, unions } from "./Unions.check.ts"
 import { exampleLedger, unrunExamples } from "./UnrunExamples.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
-import { words, WordsFinding } from "./Words.check.ts"
-import { workflowFingerprints, WorkflowFingerprintsFinding } from "./WorkflowFingerprints.check.ts"
+import { WordsFinding, words } from "./Words.check.ts"
+import { WorkflowFingerprintsFinding, workflowFingerprints } from "./WorkflowFingerprints.check.ts"
 import type { ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedLawOf, listedSentence } from "./internal/listed.ts"
 import { uiPackages } from "./internal/uiPackages.ts"

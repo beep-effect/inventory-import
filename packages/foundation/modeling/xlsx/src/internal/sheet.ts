@@ -84,7 +84,11 @@ export interface ReadRow {
 const zero = Effect.succeed(0)
 const empty = Effect.succeed([])
 
-/** What a sheet's XML says beside its rows. */
+/**
+ * What a sheet's XML says beside its rows.
+ *
+ * @category models
+ */
 export class SheetLayout extends S.Opaque<SheetLayout, { readonly brand: unique symbol }>()(
   S.Struct({
     declared: XlsxSheetInfo.fields.declared,
@@ -108,7 +112,13 @@ export class SheetLayout extends S.Opaque<SheetLayout, { readonly brand: unique 
   static readonly empty: SheetLayout = SheetLayout.make({})
 }
 
+/** The sheet layout as it is written. */
 export declare namespace SheetLayout {
+  /**
+   * The encoded counts, extents and column visibility of a sheet.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly declared?: O.Option<XlsxRange.Encoded>
     readonly rows: XlsxSheetCount.Encoded["rows"]

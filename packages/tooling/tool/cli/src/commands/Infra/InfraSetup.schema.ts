@@ -574,6 +574,11 @@ export declare namespace PreviewAccount {
   export type Encoded = ByToken.Encoded | Chosen.Encoded | Unchosen.Encoded
 }
 
+/**
+ * The accounts, approver and zone holder determined by setup so far.
+ *
+ * @category models
+ */
 export class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
   S.Struct({
     preview: PreviewAccount.pipe(
@@ -608,7 +613,13 @@ export class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
   } = dual(2, (found: Found, changes: Partial<Found>): Found => Found.make({ ...found, ...changes }))
 }
 
+/** The setup state as it is written. */
 export declare namespace Found {
+  /**
+   * The encoded setup state and the accounts already held by each profile.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly preview: PreviewAccount.Encoded
     readonly production: O.Option<Account.Encoded>

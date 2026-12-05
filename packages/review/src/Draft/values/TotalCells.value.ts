@@ -39,7 +39,7 @@ export const TotalCells = S.declare<Completed>(
   {
     toCodecArbitrary: () =>
       S.link<Completed>()(S.Record(S.String, S.String), {
-        decode: SchemaGetter.transform((source) => totalCells([], source)),
+        decode: SchemaGetter.transform((source): Completed => totalCells([], source)),
         encode: SchemaGetter.forbiddenEncoding
       })
   }
@@ -63,7 +63,10 @@ export const originText: {
 } = dual(2, TotalCells.textOrEmpty)
 
 /** Complete row text; a sparse record cannot be assigned to this type. */
-export type TotalCells = Completed
+export type TotalCells = typeof TotalCells.Type
+export declare namespace TotalCells {
+  export type Encoded = Completed
+}
 
 /**
  * Completes one row at entry and retains extra file keys. Only this constructor grants membership in TotalCells.

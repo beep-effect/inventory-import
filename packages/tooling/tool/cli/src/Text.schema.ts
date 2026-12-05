@@ -578,8 +578,13 @@ export const PositiveIntegerText = S.NumberFromString.check(S.isInt(), S.isGreat
 /** The number read from the text. */
 export type PositiveIntegerText = typeof PositiveIntegerText.Type
 
+/** A positive integer as written. */
 export declare namespace PositiveIntegerText {
-  /** The text that holds the number. */
+  /**
+   * The text holding the number.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

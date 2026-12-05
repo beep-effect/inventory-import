@@ -71,7 +71,7 @@ import {
   tagsOf,
   wasRead
 } from "./CellReading.rules.ts"
-import { canonical, cellValue, hasSpacesRound, inCapitals, isBlank, isSku, sameValues } from "./CellRules.rules.ts"
+import { canonical, cellValue, hasSpacesRound, inCapitals, isBlank, sameValues } from "./CellRules.rules.ts"
 import { keepSome } from "./Mapping.rules.ts"
 import { costText, countText } from "./ValueText.rules.ts"
 import type { Context, FileRow } from "./internal/context.ts"
@@ -336,6 +336,9 @@ export const differenceLine = (difference: {
 }): string =>
   `${fieldLabels[difference.field]} is ${compared(difference.stored)} in Items, ${compared(difference.file)} in this file`
 
+const isCountField = (field: Field): boolean => Field.is.quantityOnHand(field) || Field.is.reorderPoint(field)
+const isFlagField = (field: Field): boolean => Field.is.isActive(field) || Field.is.lotTracked(field)
+
 /** A side of a comparison keeps its typed amount or count until the catalog writes it. */
 const comparedValue = (input: {
   readonly field: Field
@@ -344,29 +347,30 @@ const comparedValue = (input: {
 }): ComparedValue => {
   const { field, text, unit } = input
   if (Str.isEmpty(text)) return ComparedValue.cases.Empty.make({})
-  if (Field.is.unitCost(field)) {
-    const amount = readUnitCost(text)
-    if (O.isSome(amount)) return ComparedValue.cases.Dollars.make({ amount: amount.value })
-  }
-  if (Field.is.quantityOnHand(field) || Field.is.reorderPoint(field)) {
-    const count = readCount(text)
-    if (O.isSome(count)) return ComparedValue.cases.Quantity.make({ count: count.value, unit })
-  }
-  if (Field.is.isActive(field) || Field.is.lotTracked(field)) {
+  const plain = () => ComparedValue.cases.Text.make({ text })
+  if (Field.is.unitCost(field))
+    return O.match(readUnitCost(text), {
+      onNone: plain,
+      onSome: (amount) => ComparedValue.cases.Dollars.make({ amount })
+    })
+  if (isCountField(field))
+    return O.match(readCount(text), {
+      onNone: plain,
+      onSome: (count) => ComparedValue.cases.Quantity.make({ count, unit })
+    })
+  if (isFlagField(field)) {
     if (text === "true") return ComparedValue.cases.Yes.make({})
     if (text === "false") return ComparedValue.cases.No.make({})
   }
-  return ComparedValue.cases.Text.make({ text })
+  return plain()
 }
 
 /** One side of a difference as Items shows it: money as dollars and cents, a count with its separators and unit. */
 const shownSide = (input: { readonly field: Field; readonly text: string; readonly uom: string }): string => {
   const { field, text, uom } = input
   if (Field.is.unitCost(field)) return costText(text)
-  if ((Field.is.quantityOnHand(field) || Field.is.reorderPoint(field)) && /^\s*\d+\s*$/.test(text))
-    return `${countText(text)} ${uom}`
-  if (Field.is.isActive(field) || Field.is.lotTracked(field))
-    return text === "true" ? "Yes" : text === "false" ? "No" : text
+  if (isCountField(field) && /^\s*\d+\s*$/.test(text)) return `${countText(text)} ${uom}`
+  if (isFlagField(field)) return text === "true" ? "Yes" : text === "false" ? "No" : text
   return text
 }
 
@@ -836,6 +840,49 @@ const toneOf: {
     : "Blocker"
 )
 
+const rivalProblems = ({
+  rivals,
+  sku,
+  formatters
+}: {
+  readonly rivals: ReadonlyArray<Rival>
+  readonly sku: string
+  readonly formatters: Formatters
+}): ReadonlyArray<Problem> => {
+  const ids = A.map(rivals, (rival) => rival.id)
+  // The first rows by name, then how many more: a SKU on thousands of rows would otherwise name them all.
+  const places = A.map(A.take(rivals, maxRowsNamed), (rival) => rival.place)
+  const remaining = rivals.length - places.length
+  const first = A.join(
+    A.map(places, (place) => named(rowPlace(place))),
+    ", "
+  )
+  const where =
+    rivals.length > maxRowsNamed ? `${first} and ${formatters.count(rivals.length - maxRowsNamed)} more` : first
+  // Rows that agree in every field are copies; rows that share only the SKU are two items clashing over it.
+  const copies = A.every(rivals, (rival) => rival.same)
+  return A.isReadonlyArrayNonEmpty(places)
+    ? [
+        Problem.make({
+          kind: copies ? "Duplicate" : "Clash",
+          tone: "Decision",
+          field: O.some("sku"),
+          reason: copies
+            ? RowReason.cases.CopyOfRows.make({
+                rivals: { places: A.map(places, (place) => RowLocation.make(place)), remaining }
+              })
+            : RowReason.cases.ClashingRows.make({
+                sku: inCapitals(cellValue(sku)),
+                rivals: { places: A.map(places, (place) => RowLocation.make(place)), remaining }
+              }),
+          ask: O.some("Type another SKU"),
+          note: O.some(`${copies ? "copy of" : "also"} row ${where}`),
+          rivals: ids
+        })
+      ]
+    : []
+}
+
 /**
  * The problems of one row given the values it would be imported with. A value that still reads as the file has it
  * carries its proposal; a value the person typed does not. Values only the person can give come first, then the
@@ -899,38 +946,7 @@ const problemsOf: {
             })
           ]
         : []
-    const ids = A.map(rivals, (rival) => rival.id)
-    // The first rows by name, then how many more: a SKU on thousands of rows would otherwise name them all.
-    const places = A.map(A.take(rivals, maxRowsNamed), (rival) => rival.place)
-    const remaining = rivals.length - places.length
-    const first = A.join(
-      A.map(places, (place) => named(rowPlace(place))),
-      ", "
-    )
-    const where =
-      rivals.length > maxRowsNamed ? `${first} and ${ctx.formatters.count(rivals.length - maxRowsNamed)} more` : first
-    // Rows that agree in every field are copies; rows that share only the SKU are two items clashing over it.
-    const copies = A.every(rivals, (rival) => rival.same)
-    const twice: ReadonlyArray<Problem> = A.isReadonlyArrayNonEmpty(places)
-      ? [
-          Problem.make({
-            kind: copies ? "Duplicate" : "Clash",
-            tone: "Decision",
-            field: O.some("sku"),
-            reason: copies
-              ? RowReason.cases.CopyOfRows.make({
-                  rivals: { places: A.map(places, (place) => RowLocation.make(place)), remaining }
-                })
-              : RowReason.cases.ClashingRows.make({
-                  sku: inCapitals(cellValue(values.sku)),
-                  rivals: { places: A.map(places, (place) => RowLocation.make(place)), remaining }
-                }),
-            ask: O.some("Type another SKU"),
-            note: O.some(`${copies ? "copy of" : "also"} row ${where}`),
-            rivals: ids
-          })
-        ]
-      : []
+    const twice = rivalProblems({ rivals, sku: values.sku, formatters: ctx.formatters })
     const safe = (problem: Problem): boolean => O.exists(problem.proposal, (p) => proposalTraits(p.reading).lossless)
     return [...A.filter(found, (p) => !safe(p)), ...taken, ...A.fromOption(changed), ...twice, ...A.filter(found, safe)]
   }
@@ -958,11 +974,7 @@ const problemsOf: {
  */
 export const readsAsItem = (values: Readonly<Record<Field, string>>): boolean => O.isSome(toItem(values))
 
-/**
- * The item a row's values make, or none when one of them does not read. Empty optional cells take the brief's
- * defaults: quantity on hand 0, active true, lot tracked false.
- */
-const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> => {
+const readItemFields = (values: Readonly<Record<Field, string>>) => {
   const blank = (field: Field): boolean => isBlank(values[field])
   const category = categoryFromWord(values.category)
   const uom = A.findFirst(uoms, (candidate) => candidate === values.uom)
@@ -987,45 +999,55 @@ const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> =
   const date = (field: DateField) => (blank(field) ? O.some(O.none()) : O.map(readDate(values[field]), O.some))
   const received = date("firstReceivedOn")
   const discontinued = date("discontinuedOn")
+  return O.all({
+    category,
+    uom,
+    unitCost: cost,
+    quantityOnHand: quantity,
+    reorderPoint: reorder,
+    active,
+    lotTracked: lot,
+    firstReceivedOn: received,
+    discontinued
+  })
+}
+
+const readItemDetails = (values: Readonly<Record<Field, string>>) => {
   const dimensions = readDimensions(values.dimensions)
   const vendors = readVendors(values.vendors)
-  if (
-    !isSku(values.sku)
-    || !ItemFields.isName(values.name)
-    || hasSpacesRound(values.name)
-    || O.isNone(category)
-    || O.isNone(uom)
-    || O.isNone(cost)
-    || O.isNone(quantity)
-    || O.isNone(reorder)
-    || O.isNone(active)
-    || O.isNone(lot)
-    || O.isNone(received)
-    || O.isNone(discontinued)
-    || !wasRead(dimensions)
-    || !wasRead(vendors)
-    || preferredOf(vendors.value).length > 1
-    || (canonicalTags(values.tags) !== values.tags && Str.isNonEmpty(canonicalTags(values.tags)))
-    || (O.isSome(discontinued.value) && active.value)
-  ) {
-    return O.none()
-  }
-  return O.some(
+  if (!wasRead(dimensions) || !wasRead(vendors) || preferredOf(vendors.value).length > 1) return O.none()
+  return O.some({ dimensions: dimensions.value, vendors: vendors.value })
+}
+
+const hasItemText = (values: Readonly<Record<Field, string>>): boolean => {
+  const tags = canonicalTags(values.tags)
+  return (
+    ItemFields.isSku(values.sku)
+    && ItemFields.isName(values.name)
+    && !hasSpacesRound(values.name)
+    && (tags === values.tags || Str.isEmpty(tags))
+  )
+}
+
+/**
+ * The item a row's values make, or none when one of them does not read. Empty optional cells take the brief's
+ * defaults: quantity on hand 0, active true, lot tracked false.
+ */
+const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> => {
+  if (!hasItemText(values)) return O.none()
+  const fields = readItemFields(values)
+  if (O.isNone(fields)) return O.none()
+  const { active, discontinued, ...item } = fields.value
+  if (active && O.isSome(discontinued)) return O.none()
+  return O.map(readItemDetails(values), (details) =>
     ItemFields.make({
+      ...item,
+      ...details,
       sku: values.sku,
       name: values.name,
-      description: blank("description") ? O.none() : O.some(values.description),
-      category: category.value,
-      uom: uom.value,
-      unitCost: cost.value,
-      quantityOnHand: quantity.value,
-      reorderPoint: reorder.value,
-      stocking: stockingOf({ isActive: active.value, discontinuedOn: discontinued.value }),
-      lotTracked: lot.value,
-      tags: tagsOf(values.tags),
-      firstReceivedOn: received.value,
-      dimensions: dimensions.value,
-      vendors: vendors.value
+      description: isBlank(values.description) ? O.none() : O.some(values.description),
+      stocking: stockingOf({ isActive: active, discontinuedOn: discontinued }),
+      tags: tagsOf(values.tags)
     })
   )
 }
@@ -1089,6 +1111,40 @@ export const leftOutForKept = (input: {
     ? RowReason.cases.KeptCopy.make({ kept: input.kept })
     : RowReason.cases.KeptClash.make({ sku: inCapitals(input.sku), kept: input.kept })
 
+const standingFor = ({
+  out,
+  already,
+  problems,
+  item
+}: {
+  readonly out: boolean
+  readonly already: boolean
+  readonly problems: ReadonlyArray<Problem>
+  readonly item: O.Option<ItemFields>
+}): Standing => {
+  if (out) return Standing.Out()
+  if (already) return Standing.Already()
+  if (A.isReadonlyArrayNonEmpty(problems)) return Standing.Waiting()
+  return O.match(item, { onNone: () => Standing.Waiting(), onSome: (item) => Standing.Ready({ item }) })
+}
+
+const actedOn = (decision: RowDecision): boolean =>
+  !R.isEmptyRecord(decision.edits)
+  || A.isReadonlyArrayNonEmpty(decision.accepted)
+  || StoredChoice.guards.Replace(decision.stored)
+
+const alreadyStored = (input: {
+  readonly storedItem: O.Option<ItemFields>
+  readonly sku: string
+  readonly item: O.Option<ItemFields>
+  readonly differs: boolean
+  readonly decision: RowDecision
+}): boolean => {
+  if (O.isNone(input.storedItem) || !ItemFields.isSku(input.sku)) return false
+  if (O.isNone(input.item)) return !actedOn(input.decision)
+  return !input.differs || StoredChoice.guards.Keep(input.decision.stored)
+}
+
 /**
  * Reviews the file. Every row lands in exactly one of four places and the counts add up to the rows. A row is ready
  * only when every value reads exactly as an item stores it, through the file's own text, a form-only rule fix nobody
@@ -1126,6 +1182,57 @@ export const review = (input: {
   const ctx = makeContext(input)
   const created = HashSet.fromIterable(input.createdIds)
   const decisionForRow = (row: FileRow): RowDecision => decidedFor(input.decisions, row.id)
+
+  const storedFor = ({
+    mine,
+    key,
+    sourceSku
+  }: {
+    readonly mine: boolean
+    readonly key: string
+    readonly sourceSku: string
+  }): O.Option<ItemFields> =>
+    !mine && Str.isNonEmpty(key) && skuKey({ sku: sourceSku }) === key ? ctx.storedOf(key) : O.none<ItemFields>()
+
+  const storedStatus = ({
+    row,
+    key,
+    values,
+    decision
+  }: {
+    readonly row: FileRow
+    readonly key: string
+    readonly values: Readonly<Record<Field, string>>
+    readonly decision: RowDecision
+  }) => {
+    const mine = HashSet.has(created, row.id)
+    // The file's own SKU is stored. Compared by key, so a SKU whose spaces were trimmed is still the file's SKU.
+    const storedItem = storedFor({ mine, key, sourceSku: row.file.sku })
+    const item = toItem(values)
+    // It differs only when the row reads as an item and that item says something else than what is stored: then it
+    // asks. A row whose SKU reads and is stored, with another cell that does not read yet, is already there all the
+    // same: the item is stored, nothing in the row is compared, and nothing stored changes. Two things keep such a
+    // row waiting: a SKU that does not read yet as written (lower case, with its proposal open), until it reads, and
+    // the person's own act on the row.
+    const stored = O.isSome(storedItem) && O.isSome(item) ? differences(storedItem.value, item.value) : []
+    const differs = A.isReadonlyArrayNonEmpty(stored)
+    const replace = differs && StoredChoice.guards.Replace(decision.stored)
+    // What the person did to this row stands: a row they typed a value on, accepted a proposal on, or chose to
+    // replace the stored item with, is not put away as already there because a cell of it does not read. It waits
+    // and shows that cell. An accepted proposal counts as a typed value does: the same SKU reached either way gives
+    // the same outcome. Decided in DECISIONS.md: "A stored SKU that reads, with another cell that does not, on a row
+    // the person acted on".
+    const already = mine || alreadyStored({ storedItem, sku: values.sku, item, differs, decision })
+    return {
+      item,
+      stored,
+      comparedSku: O.map(storedItem, skuKey),
+      replace,
+      already,
+      mine,
+      keptStored: differs && StoredChoice.guards.Keep(decision.stored)
+    }
+  }
 
   const first = A.map(ctx.rows, (row) => {
     const decision = decisionForRow(row)
@@ -1165,47 +1272,14 @@ export const review = (input: {
       Filter.fromPredicateOption((field) => resolved[field].change)
     )
     const key = skuKey({ sku: values.sku })
-    const mine = HashSet.has(created, row.id)
-    // The file's own SKU is stored. Compared by key, so a SKU whose spaces were trimmed is still the file's SKU.
-    const storedItem =
-      !mine && Str.isNonEmpty(key) && skuKey({ sku: row.file.sku }) === key ? ctx.storedOf(key) : O.none<ItemFields>()
-    const item = toItem(values)
-    // It differs only when the row reads as an item and that item says something else than what is stored: then it
-    // asks. A row whose SKU reads and is stored, with another cell that does not read yet, is already there all the
-    // same: the item is stored, nothing in the row is compared, and nothing stored changes. Two things keep such a
-    // row waiting: a SKU that does not read yet as written (lower case, with its proposal open), until it reads, and
-    // the person's own act on the row (`theirs`, below).
-    const stored = O.isSome(storedItem) && O.isSome(item) ? differences(storedItem.value, item.value) : []
-    const differs = A.isReadonlyArrayNonEmpty(stored)
-    const replace = differs && StoredChoice.guards.Replace(decision.stored)
-    // What the person did to this row stands: a row they typed a value on, accepted a proposal on, or chose to
-    // replace the stored item with, is not put away as already there because a cell of it does not read. It waits
-    // and shows that cell. An accepted proposal counts as a typed value does: the same SKU reached either way gives
-    // the same outcome. Decided in DECISIONS.md: "A stored SKU that reads, with another cell that does not, on a row
-    // the person acted on".
-    const theirs =
-      !R.isEmptyRecord(decision.edits)
-      || A.isReadonlyArrayNonEmpty(decision.accepted)
-      || StoredChoice.guards.Replace(decision.stored)
-    const already =
-      mine
-      || (O.isSome(storedItem)
-        && isSku(values.sku)
-        && (O.isNone(item) ? !theirs : !differs || StoredChoice.guards.Keep(decision.stored)))
     return {
+      ...storedStatus({ row, key, values, decision }),
       row,
       decision,
       proposals,
       values,
       changes,
       key,
-      item,
-      stored,
-      comparedSku: O.map(storedItem, skuKey),
-      replace,
-      already,
-      mine,
-      keptStored: differs && StoredChoice.guards.Keep(decision.stored),
       out: RowPlace.guards.LeftOut(decision.place)
     }
   })
@@ -1215,7 +1289,8 @@ export const review = (input: {
     A.filter(first, (entry) => Str.isNonEmpty(entry.key) && !entry.already),
     (entry) => `sku:${entry.key}`
   )
-  const rows = A.map(first, (entry): ReviewedRow => {
+  type Entry = (typeof first)[number]
+  const rivalsOf = (entry: Entry) => {
     const group = O.match(R.get(groups, `sku:${entry.key}`), { onNone: A.empty, onSome: identity })
     const twins = A.filter(group, (other) => other.row.id !== entry.row.id)
     const kept = A.some(group, (other) => RivalStanding.is.Kept(standingOf(other.decision)))
@@ -1224,7 +1299,19 @@ export const review = (input: {
       rivals: A.map(twins, (other) => ({ standing: standingOf(other.decision), entry: other }))
     })
     // Left out by the keep of another row with its SKU. A row already there is skipped whatever its rivals hold.
-    const keeper = entry.out || entry.already ? O.none() : O.map(among.leftOutFor, (rival) => rival.entry)
+    const keeper = entry.out || entry.already ? O.none<Entry>() : O.map(among.leftOutFor, (rival) => rival.entry)
+    const rivals = entry.already
+      ? []
+      : // Once a row is kept, the rows left out for it are no longer in question: only the ones still contending are named.
+        A.map(kept ? A.map(among.contenders, (rival) => rival.entry) : twins, (other) => ({
+          id: other.row.id,
+          place: placeOf(other.row),
+          same: sameValues(entry.values, other.values)
+        }))
+    return { keeper, rivals, contending: A.isReadonlyArrayNonEmpty(among.contenders) }
+  }
+
+  const storedProblem = (entry: Entry): O.Option<Problem> => {
     const sku = cellValue(entry.values.sku)
     const storedUnit = O.match(
       A.findFirst(entry.stored, (diff) => Field.is.uom(diff.field)),
@@ -1233,51 +1320,91 @@ export const review = (input: {
         onSome: (diff) => diff.stored
       }
     )
-    const changed: O.Option<Problem> =
-      A.isReadonlyArrayNonEmpty(entry.stored) && StoredChoice.guards.Undecided(entry.decision.stored)
-        ? Problem.makeOption({
-            kind: "Changed",
-            tone: "Decision",
-            field: O.some("sku"),
-            // Every field that differs, as Items holds it beside the file's value, so the person sees what a replace
-            // writes over before choosing.
-            reason: RowReason.cases.StoredDiffers.make({
-              sku,
-              differences: A.map(entry.stored, (diff) => ({
-                field: diff.field,
-                stored: comparedValue({ field: diff.field, text: diff.stored, unit: storedUnit }),
-                file: comparedValue({ field: diff.field, text: diff.file, unit: entry.values.uom })
-              }))
-            }),
-            ask: O.none(),
-            choices: ["Keep", "Replace"],
-            note: O.some(`${plural(entry.stored.length, "value differs", "values differ")}`)
-          })
-        : O.none()
-    const all = problemsOf(
-      entry.row,
-      ctx,
-      entry.values,
-      entry.already
-        ? []
-        : // Once a row is kept, the rows left out for it are no longer in question: only the ones still contending are named.
-          A.map(kept ? A.map(among.contenders, (rival) => rival.entry) : twins, (other) => ({
-            id: other.row.id,
-            place: placeOf(other.row),
-            same: sameValues(entry.values, other.values)
-          })),
-      changed
-    )
+    return A.isReadonlyArrayNonEmpty(entry.stored) && StoredChoice.guards.Undecided(entry.decision.stored)
+      ? Problem.makeOption({
+          kind: "Changed",
+          tone: "Decision",
+          field: O.some("sku"),
+          // Every field that differs, as Items holds it beside the file's value, so the person sees what a replace
+          // writes over before choosing.
+          reason: RowReason.cases.StoredDiffers.make({
+            sku,
+            differences: A.map(entry.stored, (diff) => ({
+              field: diff.field,
+              stored: comparedValue({ field: diff.field, text: diff.stored, unit: storedUnit }),
+              file: comparedValue({ field: diff.field, text: diff.file, unit: entry.values.uom })
+            }))
+          }),
+          ask: O.none(),
+          choices: ["Keep", "Replace"],
+          note: O.some(`${plural(entry.stored.length, "value differs", "values differ")}`)
+        })
+      : O.none()
+  }
+
+  type RowProjection = {
+    readonly entry: Entry
+    readonly standing: Standing
+    readonly keeper: O.Option<Entry>
+    readonly reason: O.Option<RowReason>
+    readonly problems: ReadonlyArray<Problem>
+  }
+  const rowFields = ({ entry, standing, keeper, reason, problems }: RowProjection) => {
+    const waits = Standing.$is("Waiting")(standing)
+    const shown = waits ? problems : []
+    return {
+      rowNumber: entry.row.rowNumber,
+      part: entry.row.part,
+      id: entry.row.id,
+      file: entry.row.file,
+      values: entry.values,
+      proposals: entry.proposals,
+      problems: shown,
+      kept: hasKeep(entry.decision),
+      leftOutFor: O.map(keeper, (kept) => kept.row.id),
+      changes: entry.changes,
+      stored: entry.stored,
+      comparedSku: entry.comparedSku,
+      reason,
+      // Every problem of a row that waits, in the order the screen asks them: a row with two names both.
+      reasons:
+        waits && A.isReadonlyArrayNonEmpty(problems)
+          ? A.dedupeWith(
+              A.map(problems, (problem) => problem.reason),
+              RowReason.equivalence
+            )
+          : A.fromOption(reason)
+    }
+  }
+
+  const rowFor = (projection: RowProjection): ReviewedRow => {
+    const { entry, standing } = projection
+    const fields = rowFields(projection)
+    const item = Standing.$is("Ready")(standing) ? O.some(standing.item) : O.none<ItemFields>()
+    if (O.isSome(item)) {
+      return ReviewedReady.make({ ...fields, item, update: entry.replace })
+    }
+    const blocked = { ...fields, item }
+    if (Standing.$is("Out")(standing)) return ReviewedOut.make(blocked)
+    if (Standing.$is("Already")(standing)) return ReviewedAlready.make(blocked)
+    return A.isReadonlyArrayEmpty(fields.problems) || A.some(fields.problems, (problem) => problem.tone === "Blocker")
+      ? ReviewedCannot.make(blocked)
+      : ReviewedDecision.make(blocked)
+  }
+
+  const rows = A.map(first, (entry): ReviewedRow => {
+    const { keeper, rivals, contending } = rivalsOf(entry)
+    const sku = cellValue(entry.values.sku)
+    const changed = storedProblem(entry)
+    const all = problemsOf(entry.row, ctx, entry.values, rivals, changed)
     const twice = (problem: Problem): boolean => problem.kind === "Duplicate" || problem.kind === "Clash"
-    const problems = A.filter(all, (problem) => !twice(problem) || A.isReadonlyArrayNonEmpty(among.contenders))
-    const standing: Standing =
-      entry.out || O.isSome(keeper)
-        ? Standing.Out()
-        : entry.already
-          ? Standing.Already()
-          : A.isReadonlyArrayNonEmpty(problems)
-            ? Standing.Waiting()
-            : O.match(entry.item, { onNone: () => Standing.Waiting(), onSome: (item) => Standing.Ready({ item }) })
+    const problems = A.filter(all, (problem) => !twice(problem) || contending)
+    const standing = standingFor({
+      out: entry.out || O.isSome(keeper),
+      already: entry.already,
+      problems,
+      item: entry.item
+    })
     const reason = Standing.$match(standing, {
       Out: () =>
         O.some(
@@ -1307,41 +1434,7 @@ export const review = (input: {
         ),
       Ready: () => O.none()
     })
-    const waits = Standing.$is("Waiting")(standing)
-    const shown = waits ? problems : []
-    const fields = {
-      rowNumber: entry.row.rowNumber,
-      part: entry.row.part,
-      id: entry.row.id,
-      file: entry.row.file,
-      values: entry.values,
-      proposals: entry.proposals,
-      problems: shown,
-      kept: hasKeep(entry.decision),
-      leftOutFor: O.map(keeper, (kept) => kept.row.id),
-      changes: entry.changes,
-      stored: entry.stored,
-      comparedSku: entry.comparedSku,
-      reason,
-      // Every problem of a row that waits, in the order the screen asks them: a row with two names both.
-      reasons:
-        waits && A.isReadonlyArrayNonEmpty(problems)
-          ? A.dedupeWith(
-              A.map(problems, (problem) => problem.reason),
-              RowReason.equivalence
-            )
-          : A.fromOption(reason)
-    }
-    const item = Standing.$is("Ready")(standing) ? O.some(standing.item) : O.none<ItemFields>()
-    if (O.isSome(item)) {
-      return ReviewedReady.make({ ...fields, item, update: entry.replace })
-    }
-    const blocked = { ...fields, item }
-    if (Standing.$is("Out")(standing)) return ReviewedOut.make(blocked)
-    if (Standing.$is("Already")(standing)) return ReviewedAlready.make(blocked)
-    return A.isReadonlyArrayEmpty(shown) || A.some(shown, (problem) => problem.tone === "Blocker")
-      ? ReviewedCannot.make(blocked)
-      : ReviewedDecision.make(blocked)
+    return rowFor({ entry, standing, keeper, reason, problems })
   })
 
   const ready = A.filter(rows, ReviewedRow.guards.Ready)

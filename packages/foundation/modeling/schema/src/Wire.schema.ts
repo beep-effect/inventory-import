@@ -227,7 +227,12 @@ export const JsonValue = S.Json.pipe(
 /** The value admitted by JSON. */
 export type JsonValue = typeof JsonValue.Type
 
+/** The JSON value on its encoded side. */
 export declare namespace JsonValue {
-  /** The JSON value before it is written as text. */
+  /**
+   * The JSON value before it is written as text.
+   *
+   * @category models
+   */
   export type Encoded = S.Json
 }
