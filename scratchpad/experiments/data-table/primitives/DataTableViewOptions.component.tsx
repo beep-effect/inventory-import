@@ -1,7 +1,7 @@
 /**
  * Today's View list (`data-table-view-options.tsx`), carried over the table's own view: every column that can be
  * hidden, in the table's order, ticked while shown, searched by its name; after them, apart, the coverage line's
- * switch. Given a reorder, each column also has a grip, made of the sort list's parts, that moves it in the list and
+ * switch and the headings' type icons' switch. Given a reorder, each column also has a grip, made of the sort list's parts, that moves it in the list and
  * so in the table: not drawn until its item is hovered, so the list reads as today's when it opens. The grips are no
  * Tab stop: the list keeps today's one stop, its search box, and the arrows through the options; Ctrl+Up and Ctrl+Down
  * move the highlighted column a place. A column moves only within its run (pinned, not pinned), and each move, or
@@ -70,6 +70,12 @@ export interface DataTableViewOptionsProps {
     readonly on: boolean
     readonly onSwitch: () => void
   }
+  /** The headings' type icons: its words, whether they are on, and its switch, listed under Coverage; none offers none. */
+  readonly typeIcons?: {
+    readonly label: string
+    readonly on: boolean
+    readonly onSwitch: () => void
+  }
   /** "Reset columns": the table's defined order, widths and pins; none offers no entry (nothing was moved, pinned or sized). */
   readonly onReset?: () => void
   /** Today's word overrides. */
@@ -94,6 +100,7 @@ const english = {
 
 // The switch's value and the reset's in the list: no column's name is written this way.
 const coverageValue = "\u0000coverage"
+const typeIconsValue = "\u0000typeIcons"
 const resetValue = "\u0000reset"
 
 // The keys a grip keeps from the list around it: the list would otherwise move its highlight or tick its item. While
@@ -295,6 +302,7 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
   const setSearch = useAtomSet(viewListSearch)
   const words = props.labels ?? english
   const coverage = props.coverage
+  const typeIcons = props.typeIcons
   const shown = A.map(
     A.filter(props.columns, (column) => column.shown),
     (column) => column.id
@@ -302,7 +310,10 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
   return (
   <Faceted
     multiple
-    value={coverage?.on === true ? A.append(shown, coverageValue) : shown}
+    value={A.appendAll(
+      shown,
+      A.appendAll(coverage?.on === true ? [coverageValue] : [], typeIcons?.on === true ? [typeIconsValue] : [])
+    )}
     // Each opening starts with an empty search box, as the list did when it held its own.
     onOpenChange={() => setSearch("")}
   >
@@ -335,14 +346,22 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
         ) : (
           <ReorderedColumns columns={props.columns} onToggle={props.onToggle} onReorder={props.onReorder} />
         )}
-        {coverage === undefined ? null : (
+        {coverage === undefined && typeIcons === undefined ? null : (
           <>
             <FacetedSeparator />
             <FacetedGroup>
-              <FacetedItem value={coverageValue} keywords={[coverage.label]} onSelect={coverage.onSwitch}>
-                {coverage.label}
-                <FacetedItemIndicator />
-              </FacetedItem>
+              {coverage === undefined ? null : (
+                <FacetedItem value={coverageValue} keywords={[coverage.label]} onSelect={coverage.onSwitch}>
+                  {coverage.label}
+                  <FacetedItemIndicator />
+                </FacetedItem>
+              )}
+              {typeIcons === undefined ? null : (
+                <FacetedItem value={typeIconsValue} keywords={[typeIcons.label]} onSelect={typeIcons.onSwitch}>
+                  {typeIcons.label}
+                  <FacetedItemIndicator />
+                </FacetedItem>
+              )}
             </FacetedGroup>
           </>
         )}

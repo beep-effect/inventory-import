@@ -699,6 +699,9 @@ const totalsOf = (view: TableView): ReadonlyArray<string> =>
 /** The `coverage` key's one value: the coverage line is on. */
 const coverageOn = "on"
 
+/** The `icons` key's one value: the headings show their type icons. */
+const iconsOn = "on"
+
 // One level of a closed group's path as a list's item: Not set's empty text is quoted, so it reads back as itself.
 const pathItemText = (text: string): string => (Str.isEmpty(text) ? '""' : listText([text]))
 
@@ -758,7 +761,8 @@ const widthsOf = (view: TableView, base: TableView): ReadonlyArray<string> =>
  * Writes a view as address keys: `hide`, the hidden columns (`show`, the ones it opened hidden, when none is),
  * `pin`, the held ones (`name.start`), `format`, the formatted ones (`quantityOnHand.Number.Scale.Thousands`, an
  * id with a comma quoted as a list's item), `total`, the calculations under the columns (`unitCost.Sum`),
- * `coverage=on`, the coverage line, `group`, the columns the rows are grouped by (`category,uom`), and `closed`, the
+ * `coverage=on`, the coverage line, `icons=on`, the headings' type icons, `group`, the columns the rows are grouped by
+ * (`category,uom`), and `closed`, the
  * closed groups (each path a list quoted as one item: `"components,BX"`), `order`, every column in the view's order
  * (only when it is not the order the table opened with and the held columns give), and `width`, each column sized apart
  * from how it opened (`unitCost.144`), each only when it differs from the view the table opened with. An empty list
@@ -793,15 +797,18 @@ export const writeView: {
           A.appendAll(
             view.coverage && !options.base.coverage ? [[keyOf(options.prefix, "coverage"), coverageOn] as const] : [],
             A.appendAll(
-              sameList(view.groupBy, options.base.groupBy) ? [] : listKey(options.prefix, "group", view.groupBy),
+              view.typeIcons && !options.base.typeIcons ? [[keyOf(options.prefix, "icons"), iconsOn] as const] : [],
               A.appendAll(
-                A.isReadonlyArrayEmpty(view.closed) ? [] : [[keyOf(options.prefix, "closed"), closedText(view)] as const],
+                sameList(view.groupBy, options.base.groupBy) ? [] : listKey(options.prefix, "group", view.groupBy),
                 A.appendAll(
-                  // A view out of its held groups (none a gesture makes) is written as it is drawn, grouped.
-                  sameList(namesIn(groupByPin(view).columns), orderFromPins(view, options.base))
-                    ? []
-                    : listKey(options.prefix, "order", namesIn(groupByPin(view).columns)),
-                  listKey(options.prefix, "width", widthsOf(view, options.base))
+                  A.isReadonlyArrayEmpty(view.closed) ? [] : [[keyOf(options.prefix, "closed"), closedText(view)] as const],
+                  A.appendAll(
+                    // A view out of its held groups (none a gesture makes) is written as it is drawn, grouped.
+                    sameList(namesIn(groupByPin(view).columns), orderFromPins(view, options.base))
+                      ? []
+                      : listKey(options.prefix, "order", namesIn(groupByPin(view).columns)),
+                    listKey(options.prefix, "width", widthsOf(view, options.base))
+                  )
                 )
               )
             )
@@ -822,10 +829,10 @@ const namedBefore = (parts: ReadonlyArray<string>, index: number, name: string):
 /**
  * Reads a view from the address over the view the table opened with: `hide` says every hidden column (else `show`, the
  * columns shown that it opened hidden), `pin` every held one, `format` every formatted one, `total` every calculation
- * under a column, `coverage=on` the coverage line, `group` the columns the rows are grouped by, `closed` the closed
+ * under a column, `coverage=on` the coverage line, `icons=on` the headings' type icons, `group` the columns the rows are grouped by, `closed` the closed
  * groups, `order` the columns' order (a column it leaves out keeps the table's order after the ones it names, so a link
  * still opens when the table gains a column), `width` each column's width. A name the table does not have, a format or
- * a calculation its column does not offer, another `coverage`, a column that may not be grouped (a list, a group of
+ * a calculation its column does not offer, another `coverage` or `icons`, a column that may not be grouped (a list, a group of
  * fields) or one grouped twice, a column ordered twice, a width that is not a whole number from 48 to 800, a second
  * width of a column, a pin to the end (a link pins to the start only; a column the definition holds at the end stays
  * there, so a pin of it to the start is refused too) or a key said twice (its first is read), is refused with why; the rest still apply. A closed path that names no group is kept harmlessly.
@@ -926,6 +933,9 @@ export const readView: {
   const totalled = O.map(totals, A.getSuccesses)
   const coverage = O.map(at("coverage"), (text) =>
     text === coverageOn ? Result.succeed(true) : Result.fail(`coverage: "${text}"`)
+  )
+  const icons = O.map(at("icons"), (text) =>
+    text === iconsOn ? Result.succeed(true) : Result.fail(`icons: "${text}"`)
   )
   const groups = O.map(at("group"), (text) =>
     A.map(namesOf(text), (name, index): Result.Result<PropertyApiName, string> =>
@@ -1039,6 +1049,7 @@ export const readView: {
         })
       ),
       coverage: O.match(O.flatMap(coverage, O.getSuccess), { onNone: () => options.base.coverage, onSome: (on) => on }),
+      typeIcons: O.match(O.flatMap(icons, O.getSuccess), { onNone: () => options.base.typeIcons, onSome: (on) => on }),
       groupBy: O.getOrElse(grouped, () => options.base.groupBy),
       closed: O.getOrElse(closed, () => options.base.closed)
       })
@@ -1056,7 +1067,10 @@ export const readView: {
         A.appendAll(
           O.match(coverage, { onNone: () => [], onSome: (read) => read.pipe(Result.getFailure, O.toArray) }),
           A.appendAll(
-            O.match(groups, { onNone: () => [], onSome: A.getFailures }),
+            A.appendAll(
+              O.match(icons, { onNone: () => [], onSome: (read) => read.pipe(Result.getFailure, O.toArray) }),
+              O.match(groups, { onNone: () => [], onSome: A.getFailures })
+            ),
             A.appendAll(
               O.match(ordering, { onNone: () => [], onSome: A.getFailures }),
               A.appendAll(

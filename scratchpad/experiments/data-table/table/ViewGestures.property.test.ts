@@ -2,7 +2,8 @@
  * A person's gestures on a view, in any order: moving, pinning, unpinning, hiding, showing and sizing columns never
  * lose or repeat a column, keep the columns grouped by where they are held, leave a column the definition holds where
  * it was, and keep every width whole and from 48 to 800 pixels; the address reads back every view they reach. "Reset
- * columns" after any of them gives the definition's layout with the columns shown as they were.
+ * columns" after any of them gives the definition's layout with the columns shown as they were. The View list's "Type
+ * icons" is one of the gestures: written only while on, read back, and kept by a reset.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -25,6 +26,7 @@ import {
   resetColumns,
   resetWidth,
   resizeColumn,
+  switchTypeIcons,
   toggleColumn,
   unpinColumn,
   widthForEdge,
@@ -34,7 +36,7 @@ import {
 import type { TableView } from "./TableView.ts"
 
 const Gesture = S.Struct({
-  kind: S.Literals(["Left", "Right", "Pin", "Unpin", "Hide", "Toggle", "Resize", "Reset", "Reorder"]),
+  kind: S.Literals(["Left", "Right", "Pin", "Unpin", "Hide", "Toggle", "Resize", "Reset", "Reorder", "Icons"]),
   column: S.Int.check(S.isBetween({ minimum: 0, maximum: 14 })),
   pixels: S.Int.check(S.isBetween({ minimum: -100, maximum: 1200 })),
   room: S.Int.check(S.isBetween({ minimum: 300, maximum: 2600 }))
@@ -65,6 +67,9 @@ const apply = (base: TableView) => (view: TableView, gesture: Gesture): TableVie
       return resizeColumn(view, column, gesture.pixels, gesture.room)
     case "Reset":
       return resetWidth(view, base, column)
+    case "Icons":
+      // The View list's "Type icons": not the layout, so it is kept by a reset and written as `icons=on`.
+      return switchTypeIcons(view)
     case "Reorder": {
       // The View list's drag: the column taken to another column's place, the rest closing up behind it.
       const listed = names(view)
@@ -151,7 +156,12 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
         A.map(base.columns, (column) => [column.property, column.pin, column.width])
       )
       A.forEach(base.columns, (column) => expect(shown(reset, column.property)).toEqual(shown(view, column.property)))
-      expect([reset.groupBy, reset.closed, reset.coverage]).toEqual([view.groupBy, view.closed, view.coverage])
+      expect([reset.groupBy, reset.closed, reset.coverage, reset.typeIcons]).toEqual([
+        view.groupBy,
+        view.closed,
+        view.coverage,
+        view.typeIcons
+      ])
       expect(laidOutApart(reset, base)).toBe(false)
       expect(resetColumns(reset, base)).toEqual(reset)
       // Offered exactly while the order, a width or a pin differs from the definition's.
@@ -180,6 +190,8 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
       const options = { prefix: "", base }
       expect(writeView(base, options)).toEqual([])
       expect(readView(writeView(view, options), options)).toEqual({ value: view, refused: [] })
+      // The type icons write their key only while on, and the key reads back as on.
+      expect(A.some(writeView(view, options), ([key, value]) => key === "icons" && value === "on")).toBe(view.typeIcons)
     },
     { arbitrary: { runs: 80 } }
   )

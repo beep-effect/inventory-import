@@ -130,6 +130,14 @@ export const chooseTotal: {
 export const switchCoverage = (view: TableView): TableView => TableView.make({ ...view, coverage: !view.coverage })
 
 /**
+ * Switches the headings' type icons on or off, as the View list's "Type icons" does (decision
+ * type-icons-are-off-until-switched-on-from-view).
+ *
+ * @category rules
+ */
+export const switchTypeIcons = (view: TableView): TableView => TableView.make({ ...view, typeIcons: !view.typeIcons })
+
+/**
  * Groups the rows by these columns, outermost first, as the Group menu sets them; every group opens again, since a path
  * names a group only under the grouping it was closed in. None: the rows are not grouped.
  *
@@ -737,8 +745,8 @@ const layoutOf = (column: ColumnView) => `${column.property}|${column.pin}|${O.g
 
 /**
  * Whether the view's columns are laid out apart from the definition's: a column moved, pinned or unpinned, or sized,
- * against the view the table opened with. Which columns are shown, their formats and calculations, the coverage line
- * and the grouping are not the layout. While it holds, View offers "Reset columns" (decided: View offers Reset columns
+ * against the view the table opened with. Which columns are shown, their formats and calculations, the coverage line,
+ * the type icons and the grouping are not the layout. While it holds, View offers "Reset columns" (decided: View offers Reset columns
  * after a change); at rest it does not, and the View list is as it was.
  *
  * @category predicates
@@ -754,7 +762,7 @@ export const laidOutApart: {
 
 /**
  * "Reset columns": the definition's order, widths and pins, each column keeping whether it is shown, its format and
- * its calculation; the coverage line and the grouping stay. A column the view holds that the definition does not
+ * its calculation; the coverage line, the type icons and the grouping stay. A column the view holds that the definition does not
  * (none today) keeps its place after them.
  *
  * @category rules

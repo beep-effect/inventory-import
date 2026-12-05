@@ -73,11 +73,13 @@ import { groupWords } from "./primitives/GroupWords.data.ts"
 import { queryWords } from "./primitives/QueryWords.data.ts"
 import type { CountNoun } from "./primitives/QueryWords.rules.ts"
 import { countSentence, itemsNoun } from "./primitives/QueryWords.rules.ts"
+import { columnWords } from "./primitives/ColumnWords.data.ts"
 import { heldLetGoSentence } from "./primitives/ColumnWords.rules.ts"
 import { RefusalNote } from "./primitives/RefusalNote.component.tsx"
 import { SearchScope } from "./primitives/Search.atoms.ts"
 import { TableSearch } from "./primitives/TableSearch.component.tsx"
 import { totalsWords } from "./primitives/TotalsWords.data.ts"
+import { typeIcon } from "./primitives/TypeIcon.rules.ts"
 import { LeftOutNote, UntypedNote } from "./primitives/UntypedNote.component.tsx"
 import { TableTab, shownTab } from "./reference/TodaysTable.atoms.ts"
 import { TodaysMenus } from "./reference/TodaysMenus.component.tsx"
@@ -126,6 +128,7 @@ import {
   shownColumns,
   shownWidths,
   switchCoverage,
+  switchTypeIcons,
   toggleColumn,
   toggleGroup,
   toggleGroupBy,
@@ -586,6 +589,7 @@ const DerivedTable = <Row,>(props: {
           }
         : {}),
       moves: movesOf(PropertyApiName.make(name)),
+      ...(view.typeIcons ? { typeIcon: typeIcon(column.property.definition.dataType.type) } : {}),
       ...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})
     }
     return (
@@ -642,6 +646,11 @@ const DerivedTable = <Row,>(props: {
                 O.map(reorderColumns(view, opened, A.map(listed, (id) => PropertyApiName.make(id))), (next) => setView(next))
               }
               coverage={{ label: totalsWords.coverage, on: view.coverage, onSwitch: () => setView(switchCoverage(view)) }}
+              typeIcons={{
+                label: columnWords.typeIcons,
+                on: view.typeIcons,
+                onSwitch: () => setView(switchTypeIcons(view))
+              }}
               {...(laidOutApart(view, opened) ? { onReset: () => setView(resetColumns(view, opened)) } : {})}
             />
           </React.Suspense>
