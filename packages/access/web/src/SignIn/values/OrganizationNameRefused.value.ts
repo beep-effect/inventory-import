@@ -1,6 +1,10 @@
 /**
- * The page that creates a first organization refused the name typed: empty, or spaces only. Sign-up refuses the same
- * name with the same sentence (Benjamin, 2026-11-29, "a name of spaces only at sign-up").
+ * Describes a first-organization name that is empty or contains only spaces. Organization creation and sign-up
+ * show the same message for that input.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-a-name-of-spaces-only-at-sign-up
  *
  * @packageDocumentation
  */

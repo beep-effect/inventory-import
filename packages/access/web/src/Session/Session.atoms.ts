@@ -1,15 +1,16 @@
 /**
- * Who is signed in, as atoms, read through the browser HTTP boundary: this module is in the sign-in screen's first
- * download, without the API client or contract. The answer is read by `askSession` (./Session.runtime.ts) and decoded
- * by a module of its own (./SessionDecode.rules.ts), asked for beside the first request. The rule this file
- * protects: the session is asked for once per page load and shared; it is asked again after signing in, creating an
- * organization, switching organization, and when the server says this page's idea of who is signed in is out of date.
- * One page is one member's: asked again, the page keeps the member it had, and an answer that is somebody else, another
- * organization or nobody leaves the page (a full page load, as signing out is), so nothing a person typed, chose or
- * read is there for whoever is next. Only the person's own switch of organization goes on without one, as Benjamin
- * decided (2026-11-19, "atoms, the reads after a sign-out or a switch"): a switch back shows the rows at once. Every tab
- * of the browser shares one session cookie, so each sign-in, sign-out, switch and session found ended is said to the
- * other tabs (`changedKey` in localStorage), and each of them asks again at once, as it does when it is shown again.
+ * The session atoms share one request per page load. Signing in, creating or switching organization, and a server
+ * response that invalidates the current session each trigger a fresh read. The first sign-in screen can draw while
+ * `askSession` loads `decodeSession` alongside the request.
+ *
+ * **Details**
+ *
+ * A page belongs to one member. When a refresh finds an unexpected member, organization, or signed-out session,
+ * the page stops writes and offers Reload. An intentional switch keeps the same member's per-organization reads,
+ * so switching back can show the previous rows immediately. Tabs share the session cookie and use `changedKey` to
+ * tell each other to refresh after a sign-in, sign-out, switch, or expiry. Returning to a tab also refreshes it.
+ *
+ * decision: 2026-11-19-atoms-the-reads-after-a-sign-out-or-a-switch
  *
  * @packageDocumentation
  */
@@ -51,9 +52,12 @@ import { SessionView } from "./values/SessionView.value.ts"
 import { StalePage } from "./values/StalePage.value.ts"
 
 /**
- * Set once the session's answer is not this page's member any more (Benjamin, 2026-11-29: a stale page says so before
- * it reloads). The page stays as it is, asks and writes nothing as whoever is signed in now, and shows the sentence
- * with a Reload button; none while the page is its member's.
+ * Holds the notice when the session no longer belongs to this page's member. The stale page stops reads and writes
+ * and shows the notice with a Reload button.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-a-stale-page-says-so-before-it-reloads
  *
  * @category constants
  */
@@ -84,8 +88,11 @@ const switchingTo = Atom.make<O.Option<OrganizationSwitch>>(O.none()).pipe(Atom.
 const switchRun = Atom.make<O.Option<Fiber.Fiber<void, SwitchRefused | ChunkNotLoaded>>>(O.none()).pipe(Atom.keepAlive)
 
 /**
- * True from the person's press of another organization until the session has answered for it (Benjamin, 2026-12-01,
- * "switching organization locks until the session answers"): the organization picker is locked meanwhile.
+ * Locks the organization picker from the press until the session confirms the chosen organization.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-switching-organization-locks-until-the-session-answers
  *
  * @category getters
  */
