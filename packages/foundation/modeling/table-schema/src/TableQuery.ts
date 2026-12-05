@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -13,7 +14,11 @@ import { WithinRange } from "./RelativeRange.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * The words typed in a table's search box, at most 200 characters (the Items page's limit).
+ * The words typed in a table's search box, at most 200 characters.
+ *
+ * **Details**
+ *
+ * (the Items page's limit).
  *
  * @category models
  */
@@ -23,21 +28,28 @@ export const SearchText = S.String.check(S.isMaxLength(200)).pipe(
   })
 )
 
-/**
- * Runtime type of {@link SearchText}.
- *
- * @category models
- */
 export type SearchText = typeof SearchText.Type
 
+export declare namespace SearchText {
+  /**
+   * `SearchText` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
 /**
- * A table's query: which rows (the port's filter tree), in what order (the port's sort keys, most significant first)
- * and the words of the search box. Grouping, totals and a page come with the slices that build them.
+ * A table's query: the rows to keep, their order and the words of the search box.
+ *
+ * **Details**
+ *
+ * A table's query: which rows (the port's filter tree), in what order (the port's sort keys, most significant first) and the words of the search box. Grouping, totals and a page come with the slices that build them.
  *
  * **Example** (Start from the empty query)
  *
  * ```ts
- * import { TableQuery } from "./TableQuery.ts"
+ * import { TableQuery } from "@beep/table-schema/TableQuery"
  *
  * const query = TableQuery.empty
  * const parts = [query.orderBy.length, query.search]
@@ -80,16 +92,11 @@ export class TableQuery extends S.Opaque<TableQuery, { readonly brand: unique sy
   static readonly empty: TableQuery = TableQuery.make({})
 }
 
-/**
- * Companion namespace for {@link TableQuery}.
- *
- * @category type-level
- */
 export declare namespace TableQuery {
   /**
-   * Encoded form of {@link TableQuery}.
+   * `TableQuery` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly where?: ObjectFilter.Encoded

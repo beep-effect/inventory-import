@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -14,6 +15,10 @@ import { ScalarValue } from "./Value.model.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * The value one group holds in its column, or Not set.
+ *
+ * **Details**
+ *
  * The value one group holds in its column.
  *
  * - `Value`: the value as the wire carries it (the port's operand: a day or an instant as its text, a long or a
@@ -32,31 +37,25 @@ export const GroupedValue = S.TaggedUnion({
   NotSet: {}
 }).pipe($I.annotate("GroupedValue", { description: "The value one group holds in its column, or Not set." }))
 
-/**
- * Runtime type of {@link GroupedValue}.
- *
- * @category models
- */
 export type GroupedValue = typeof GroupedValue.Type
 
-/**
- * Companion namespace for {@link GroupedValue}.
- *
- * @category type-level
- */
 export declare namespace GroupedValue {
   /**
-   * Encoded form of {@link GroupedValue}.
+   * `GroupedValue` on the wire.
    *
-   * @category type-level
+   * @category models
    */
-  export type Encoded = typeof GroupedValue.Encoded
+  export type Encoded =
+    | { readonly value: string | number | boolean; readonly _tag: "Value"; readonly unit?: string }
+    | { readonly _tag: "NotSet" }
 }
 
 /**
- * A group named from the outermost level in: each level's key as its text (`groupedValueText`: the value as the wire
- * carries it, its unit after a space, the empty text for Not set). The view keeps the closed groups this way, and the
- * address writes them so; a path that names no group is kept harmlessly.
+ * A group named by each level's key, outermost first.
+ *
+ * **Details**
+ *
+ * A group named from the outermost level in: each level's key as its text (`groupedValueText`: the value as the wire carries it, its unit after a space, the empty text for Not set). The view keeps the closed groups this way, and the address writes them so; a path that names no group is kept harmlessly.
  *
  * @category models
  */
@@ -64,30 +63,23 @@ export const GroupPath = S.NonEmptyArray(
   S.String.annotateKey({ description: "One level's key, as its text; empty for Not set." })
 ).pipe($I.annotate("GroupPath", { description: "A group named by each level's key, outermost first." }))
 
-/**
- * Runtime type of {@link GroupPath}.
- *
- * @category models
- */
 export type GroupPath = typeof GroupPath.Type
 
-/**
- * Companion namespace for {@link GroupPath}.
- *
- * @category type-level
- */
 export declare namespace GroupPath {
   /**
-   * Encoded form of {@link GroupPath}.
+   * `GroupPath` on the wire.
    *
-   * @category type-level
+   * @category models
    */
-  export type Encoded = typeof GroupPath.Encoded
+  export type Encoded = readonly [string, ...ReadonlyArray<string>]
 }
 
 /**
- * One level a screen asks a source to group rows by: the column, and the sibling whose text is its unit (none where its
- * own format reads no unit), so a group holds one value in one unit.
+ * One level a screen asks a source to group rows by.
+ *
+ * **Details**
+ *
+ * The column, and the sibling whose text is its unit (none where its own format reads no unit), so a group holds one value in one unit.
  *
  * @category models
  */
@@ -103,16 +95,11 @@ export class GroupLevel extends S.Opaque<GroupLevel, { readonly brand: unique sy
   }).pipe($I.annotate("GroupLevel", { description: "One level a screen asks a source to group rows by." }))
 ) {}
 
-/**
- * Companion namespace for {@link GroupLevel}.
- *
- * @category type-level
- */
 export declare namespace GroupLevel {
   /**
-   * Encoded form of {@link GroupLevel}.
+   * `GroupLevel` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly property: string

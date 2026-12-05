@@ -6,6 +6,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
+import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { FlagWords, FormatParameters } from "@beep/table-schema/FormatChoice"
@@ -29,6 +30,7 @@ import { Affix } from "@beep/table-schema/ValueFormat.model"
 import { itemsDefinitionJson as itemsJson } from "./TableDefinition.fixture.ts"
 
 const decode = S.decodeUnknownResult(TableDefinition, { errors: "all", onExcessProperty: "error" })
+const decodeEffect = S.decodeUnknownEffect(TableDefinition, { errors: "all", onExcessProperty: "error" })
 
 // One copy of the Items definition with one part changed.
 const withColumns = (columns: ReadonlyArray<unknown>) => ({ ...itemsJson, columns })
@@ -52,13 +54,12 @@ describe("a table's definition as a schema", () => {
 
   it.effect(
     "generates definitions with valid opening names and round-trips them",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { objectType, keep, derived, columns } = TableDefinition.fields
-      const parts = S.Struct({ objectType, keep, derived, columns })
       const equivalent = S.toEquivalence(TableDefinition)
       const isDefinition = S.is(TableDefinition)
       const result = yield* Arbitrary.checkEffect(
-        Arbitrary.schema(parts),
+        Arbitrary.schema(S.Struct({ objectType, keep, derived, columns })),
         (generated) => {
           const names = A.map(generated.columns, (column) => column.property)
           // The opening's names depend on the generated columns, so construct it from those columns.
@@ -224,48 +225,34 @@ describe("a table's definition as a schema", () => {
         (input) => Result.isFailure(decode(input))
       )
     ).toEqual([true, true, true, true, true, true, true, true, true])
-    // Not refused: columns with no place, beside one with a place.
-    expect(
-      Result.isSuccess(
-        decode({
-          objectType: "@beep/table-schema/EveryTypeRow",
-          columns: [
-            { property: "name", access: "Reads" },
-            { property: "sku", access: "Edits" },
-            { property: "tags", access: "Reads", opening: { stepsAside: 1 } }
-          ]
-        })
-      )
-    ).toBe(true)
   })
 
-  it("refuses repeated sort and quick keys and an always-shown column that steps aside", () => {
-    const { order } = itemsJson.opening
-    expect(
-      Result.isFailure(
-        decode({
-          ...itemsJson,
-          opening: { ...itemsJson.opening, order: [...order, { property: "sku", direction: "Desc" }] }
-        })
-      )
-    ).toBe(true)
-    expect(
-      Result.isFailure(
-        decode({
-          ...itemsJson,
-          opening: { ...itemsJson.opening, quickFacets: ["uom", "uom"] }
-        })
-      )
-    ).toBe(true)
-    expect(
-      Result.isFailure(
-        decode({
-          ...itemsJson,
-          opening: { ...itemsJson.opening, alwaysShown: ["reorderPoint"] }
-        })
-      )
-    ).toBe(true)
-  })
+  it.effect(
+    "admits columns with no place beside one with a place",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      yield* decodeEffect({
+        objectType: "@beep/table-schema/EveryTypeRow",
+        columns: [
+          { property: "name", access: "Reads" },
+          { property: "sku", access: "Edits" },
+          { property: "tags", access: "Reads", opening: { stepsAside: 1 } }
+        ]
+      })
+    })
+  )
+
+  it.effect(
+    "refuses repeated sort and quick keys and an always-shown column that steps aside",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TableDefinition> {
+      const { order } = itemsJson.opening
+      const refused = [
+        { ...itemsJson, opening: { ...itemsJson.opening, order: [...order, { property: "sku", direction: "Desc" }] } },
+        { ...itemsJson, opening: { ...itemsJson.opening, quickFacets: ["uom", "uom"] } },
+        { ...itemsJson, opening: { ...itemsJson.opening, alwaysShown: ["reorderPoint"] } }
+      ]
+      yield* Effect.forEach(refused, (input) => Effect.flip(decodeEffect(input)), { concurrency: 1, discard: true })
+    })
+  )
 
   it("describes range-filter elements in the schema AST", () => {
     const { ast } = TableOpening.fields.rangeFilters
@@ -280,7 +267,7 @@ describe("a table's definition as a schema", () => {
       onSuccess: () => DefinitionProblem.cases.NotADefinition.make({ issue: "" })
     })
     expect(DefinitionProblem.guards.NotADefinition(problem)).toBe(true)
-    expect(problem.issue.length > 0).toBe(true)
+    expect(Str.isNonEmpty(problem.issue)).toBe(true)
     expect(S.encodeUnknownResult(DefinitionProblem)(problem)).toEqual(
       Result.succeed({ _tag: "NotADefinition", issue: problem.issue })
     )

@@ -1,3 +1,9 @@
+/**
+ * Which filter operators and operands a property type admits, and the check of a filter against an object type.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual, flow, identity, pipe } from "effect/Function"
 import * as Match from "effect/Match"
@@ -6,12 +12,6 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
-/**
- * Which filter operators and operands a property type admits, and the check of a filter against an object type.
- *
- * @packageDocumentation
- * @since 0.0.0
- */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { PropertyTypeKind } from "./DataType.values.ts"
@@ -29,15 +29,16 @@ import { $I } from "./internal/identity.ts"
 // -----------------------------------------------------------------------------
 
 /**
- * Every filter operator: the `type` tags of the filter union.
+ * Every filter operator: the type tags of the filter union.
  *
  * **Details**
+ *
+ * Every filter operator: the `type` tags of the filter union.
  *
  * The kit is built from the union's own discriminants, so an operator cannot
  * exist in one and be missing from the other.
  *
  * @category models
- * @since 0.0.0
  */
 export const FilterOperator = LiteralKit(ObjectFilter.discriminants).pipe(
   $I.annotate("FilterOperator", {
@@ -45,38 +46,43 @@ export const FilterOperator = LiteralKit(ObjectFilter.discriminants).pipe(
   })
 )
 
-/**
- * Runtime type of {@link FilterOperator}.
- *
- * @category models
- * @since 0.0.0
- */
 export type FilterOperator = typeof FilterOperator.Type
 
-/**
- * Companion namespace for {@link FilterOperator}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace FilterOperator {
   /**
-   * Encoded form of {@link FilterOperator}.
+   * `FilterOperator` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof FilterOperator.Encoded
+  export type Encoded =
+    | "Lt"
+    | "Gt"
+    | "Lte"
+    | "Gte"
+    | "Eq"
+    | "In"
+    | "IsNull"
+    | "Contains"
+    | "ContainsText"
+    | "StartsWith"
+    | "EndsWith"
+    | "And"
+    | "Or"
+    | "Not"
 }
 
 /**
+ * Operators that test one property: every filter operator except the logical combinators.
+ *
+ * **Details**
+ *
  * Operators that test one property: every operator except the logical combinators.
  *
  * **Example** (Tell a property operator from a combinator)
  *
- * ```ts import.meta.vitest name="Tell a property operator from a combinator"
+ * ```ts
  * import * as S from "effect/Schema"
- * import { PropertyOperator } from "./Filter.policy.ts"
+ * import { PropertyOperator } from "@beep/table-schema/Filter.policy"
  *
  * const isPropertyOperator = S.is(PropertyOperator)
  * const verdicts = [isPropertyOperator("Eq"), isPropertyOperator("And"), PropertyOperator.literals.length]
@@ -84,7 +90,6 @@ export declare namespace FilterOperator {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const PropertyOperator = FilterOperator.omit(["And", "Or", "Not"]).pipe(
   $I.annotate("PropertyOperator", {
@@ -92,28 +97,26 @@ export const PropertyOperator = FilterOperator.omit(["And", "Or", "Not"]).pipe(
   })
 )
 
-/**
- * Runtime type of {@link PropertyOperator}.
- *
- * @category models
- * @since 0.0.0
- */
 export type PropertyOperator = typeof PropertyOperator.Type
 
-/**
- * Companion namespace for {@link PropertyOperator}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PropertyOperator {
   /**
-   * Encoded form of {@link PropertyOperator}.
+   * `PropertyOperator` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof PropertyOperator.Encoded
+  export type Encoded =
+    | "Lt"
+    | "Gt"
+    | "Lte"
+    | "Gte"
+    | "Eq"
+    | "In"
+    | "IsNull"
+    | "Contains"
+    | "ContainsText"
+    | "StartsWith"
+    | "EndsWith"
 }
 
 /**
@@ -121,14 +124,13 @@ export declare namespace PropertyOperator {
  *
  * **Example** (List the comparison operators)
  *
- * ```ts import.meta.vitest name="List the comparison operators"
- * import { ComparisonOperator } from "./Filter.policy.ts"
+ * ```ts
+ * import { ComparisonOperator } from "@beep/table-schema/Filter.policy"
  *
  * ComparisonOperator.literals // => ["Lt", "Gt", "Lte", "Gte", "Eq"]
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const ComparisonOperator = FilterOperator.pick(["Lt", "Gt", "Lte", "Gte", "Eq"]).pipe(
   $I.annotate("ComparisonOperator", {
@@ -136,28 +138,15 @@ export const ComparisonOperator = FilterOperator.pick(["Lt", "Gt", "Lte", "Gte",
   })
 )
 
-/**
- * Runtime type of {@link ComparisonOperator}.
- *
- * @category models
- * @since 0.0.0
- */
 export type ComparisonOperator = typeof ComparisonOperator.Type
 
-/**
- * Companion namespace for {@link ComparisonOperator}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ComparisonOperator {
   /**
-   * Encoded form of {@link ComparisonOperator}.
+   * `ComparisonOperator` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof ComparisonOperator.Encoded
+  export type Encoded = "Lt" | "Gt" | "Lte" | "Gte" | "Eq"
 }
 
 /**
@@ -165,14 +154,13 @@ export declare namespace ComparisonOperator {
  *
  * **Example** (List the membership operators)
  *
- * ```ts import.meta.vitest name="List the membership operators"
- * import { MembershipOperator } from "./Filter.policy.ts"
+ * ```ts
+ * import { MembershipOperator } from "@beep/table-schema/Filter.policy"
  *
  * MembershipOperator.literals // => ["In", "IsNull", "Contains"]
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const MembershipOperator = FilterOperator.pick(["In", "IsNull", "Contains"]).pipe(
   $I.annotate("MembershipOperator", {
@@ -180,28 +168,15 @@ export const MembershipOperator = FilterOperator.pick(["In", "IsNull", "Contains
   })
 )
 
-/**
- * Runtime type of {@link MembershipOperator}.
- *
- * @category models
- * @since 0.0.0
- */
 export type MembershipOperator = typeof MembershipOperator.Type
 
-/**
- * Companion namespace for {@link MembershipOperator}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace MembershipOperator {
   /**
-   * Encoded form of {@link MembershipOperator}.
+   * `MembershipOperator` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof MembershipOperator.Encoded
+  export type Encoded = "In" | "IsNull" | "Contains"
 }
 
 /**
@@ -209,8 +184,8 @@ export declare namespace MembershipOperator {
  *
  * **Example** (List the text operators)
  *
- * ```ts import.meta.vitest name="List the text operators"
- * import { TextOperator } from "./Filter.policy.ts"
+ * ```ts
+ * import { TextOperator } from "@beep/table-schema/Filter.policy"
  *
  * TextOperator.literals // => ["ContainsText", "StartsWith", "EndsWith"]
  * ```
@@ -223,25 +198,15 @@ export const TextOperator = FilterOperator.pick(["ContainsText", "StartsWith", "
   })
 )
 
-/**
- * Runtime type of {@link TextOperator}.
- *
- * @category models
- */
 export type TextOperator = typeof TextOperator.Type
 
-/**
- * Companion namespace for {@link TextOperator}.
- *
- * @category type-level
- */
 export declare namespace TextOperator {
   /**
-   * Encoded form of {@link TextOperator}.
+   * `TextOperator` on the wire.
    *
-   * @category type-level
+   * @category models
    */
-  export type Encoded = typeof TextOperator.Encoded
+  export type Encoded = "ContainsText" | "StartsWith" | "EndsWith"
 }
 
 /**
@@ -249,14 +214,13 @@ export declare namespace TextOperator {
  *
  * **Example** (List the logical operators)
  *
- * ```ts import.meta.vitest name="List the logical operators"
- * import { LogicalOperator } from "./Filter.policy.ts"
+ * ```ts
+ * import { LogicalOperator } from "@beep/table-schema/Filter.policy"
  *
  * LogicalOperator.literals // => ["And", "Or", "Not"]
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const LogicalOperator = FilterOperator.pick(["And", "Or", "Not"]).pipe(
   $I.annotate("LogicalOperator", {
@@ -264,28 +228,15 @@ export const LogicalOperator = FilterOperator.pick(["And", "Or", "Not"]).pipe(
   })
 )
 
-/**
- * Runtime type of {@link LogicalOperator}.
- *
- * @category models
- * @since 0.0.0
- */
 export type LogicalOperator = typeof LogicalOperator.Type
 
-/**
- * Companion namespace for {@link LogicalOperator}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace LogicalOperator {
   /**
-   * Encoded form of {@link LogicalOperator}.
+   * `LogicalOperator` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof LogicalOperator.Encoded
+  export type Encoded = "And" | "Or" | "Not"
 }
 
 // -----------------------------------------------------------------------------
@@ -305,9 +256,9 @@ const structOperators = ["IsNull"] as const
  *
  * **Example** (Look up the operators of a type tag)
  *
- * ```ts import.meta.vitest name="Look up the operators of a type tag"
+ * ```ts
  * import * as A from "effect/Array"
- * import { allowedOperators } from "./Filter.policy.ts"
+ * import { allowedOperators } from "@beep/table-schema/Filter.policy"
  *
  * const allows = (operators: ReadonlyArray<string>, operator: string) => A.contains(operators, operator)
  * const verdicts = [
@@ -321,8 +272,7 @@ const structOperators = ["IsNull"] as const
  * verdicts // => [true, false, false, true, false, ["IsNull"]]
  * ```
  *
- * @category policies
- * @since 0.0.0
+ * @category predicates
  */
 export const allowedOperators = {
   Boolean: identityOperators,
@@ -344,8 +294,7 @@ export const allowedOperators = {
 /**
  * The operators a tag allows, as a type: read from {@link allowedOperators}, so the two never disagree.
  *
- * @category type-level
- * @since 0.0.0
+ * @category models
  */
 export type OperatorOf<T extends PropertyTypeKind> = (typeof allowedOperators)[T][number]
 
@@ -361,19 +310,18 @@ export type OperatorOf<T extends PropertyTypeKind> = (typeof allowedOperators)[T
  *
  * **Example** (An array of integers admits the orderings)
  *
- * ```ts import.meta.vitest name="An array of integers admits the orderings"
+ * ```ts
  * import * as A from "effect/Array"
- * import { IntegerType } from "./DataType.model.ts"
- * import { ArrayType } from "./Property.model.ts"
- * import { operatorsOf } from "./Filter.policy.ts"
+ * import { IntegerType } from "@beep/table-schema/DataType.model"
+ * import { ArrayType } from "@beep/table-schema/Property.model"
+ * import { operatorsOf } from "@beep/table-schema/Filter.policy"
  *
  * const operators = operatorsOf(ArrayType.make({ elementType: IntegerType.make({}) }))
  * const verdicts = [A.contains(operators, "Contains"), A.contains(operators, "Lt"), A.contains(operators, "Regex")]
  * verdicts // => [true, true, false]
  * ```
  *
- * @category policies
- * @since 0.0.0
+ * @category predicates
  */
 export const operatorsOf = (type: PropertyType): ReadonlyArray<PropertyOperator> =>
   PropertyType.guards.Array(type)
@@ -389,14 +337,13 @@ export const operatorsOf = (type: PropertyType): ReadonlyArray<PropertyOperator>
  *
  * **Example** (List the operand families)
  *
- * ```ts import.meta.vitest name="List the operand families"
- * import { OperandFamily } from "./Filter.policy.ts"
+ * ```ts
+ * import { OperandFamily } from "@beep/table-schema/Filter.policy"
  *
  * OperandFamily.literals // => ["Text", "Number", "Boolean"]
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const OperandFamily = LiteralKit(["Text", "Number", "Boolean"]).pipe(
   $I.annotate("OperandFamily", {
@@ -404,28 +351,15 @@ export const OperandFamily = LiteralKit(["Text", "Number", "Boolean"]).pipe(
   })
 )
 
-/**
- * Runtime type of {@link OperandFamily}.
- *
- * @category models
- * @since 0.0.0
- */
 export type OperandFamily = typeof OperandFamily.Type
 
-/**
- * Companion namespace for {@link OperandFamily}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace OperandFamily {
   /**
-   * Encoded form of {@link OperandFamily}.
+   * `OperandFamily` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof OperandFamily.Encoded
+  export type Encoded = "Number" | "Boolean" | "Text"
 }
 
 /**
@@ -433,15 +367,14 @@ export declare namespace OperandFamily {
  *
  * **Example** (Classify operands by their JSON form)
  *
- * ```ts import.meta.vitest name="Classify operands by their JSON form"
- * import { operandFamily } from "./Filter.policy.ts"
+ * ```ts
+ * import { operandFamily } from "@beep/table-schema/Filter.policy"
  *
  * const families = [operandFamily("Ishmael"), operandFamily("2021-01-04"), operandFamily(3.5), operandFamily(true)]
  * families // => ["Text", "Text", "Number", "Boolean"]
  * ```
  *
  * @category getters
- * @since 0.0.0
  */
 export const operandFamily: (operand: ScalarValue) => OperandFamily = Match.type<ScalarValue>().pipe(
   Match.when(P.isString, () => OperandFamily.Enum.Text),
@@ -457,8 +390,7 @@ const noOperand: ReadonlyArray<OperandFamily> = A.empty()
 /**
  * The operand families a comparison with each property type admits, keyed by type tag.
  *
- * @category policies
- * @since 0.0.0
+ * @category predicates
  */
 export const allowedOperands: { readonly [K in PropertyTypeKind]: ReadonlyArray<OperandFamily> } = {
   Boolean: ["Boolean"],
@@ -482,16 +414,15 @@ export const allowedOperands: { readonly [K in PropertyTypeKind]: ReadonlyArray<
  *
  * **Example** (An array of longs compares as a long does)
  *
- * ```ts import.meta.vitest name="An array of longs compares as a long does"
- * import { LongType } from "./DataType.model.ts"
- * import { ArrayType } from "./Property.model.ts"
- * import { operandsOf } from "./Filter.policy.ts"
+ * ```ts
+ * import { LongType } from "@beep/table-schema/DataType.model"
+ * import { ArrayType } from "@beep/table-schema/Property.model"
+ * import { operandsOf } from "@beep/table-schema/Filter.policy"
  *
  * operandsOf(ArrayType.make({ elementType: LongType.make({}) })) // => ["Text", "Number"]
  * ```
  *
- * @category policies
- * @since 0.0.0
+ * @category predicates
  */
 export const operandsOf = (type: PropertyType): ReadonlyArray<OperandFamily> => allowedOperands[operandType(type).type]
 
@@ -505,7 +436,6 @@ const FilterViolationKind = LiteralKit(["UnknownProperty", "OperatorNotAllowed",
  * A filter tests a property, or a struct field, that the object type does not declare.
  *
  * @category models
- * @since 0.0.0
  */
 export class UnknownProperty extends S.Opaque<UnknownProperty, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -519,18 +449,11 @@ export class UnknownProperty extends S.Opaque<UnknownProperty, { readonly brand:
   )
 ) {}
 
-/**
- * Companion namespace for {@link UnknownProperty}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace UnknownProperty {
   /**
-   * Encoded form of {@link UnknownProperty}.
+   * `UnknownProperty` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "UnknownProperty"
@@ -543,7 +466,6 @@ export declare namespace UnknownProperty {
  * A filter applies an operator that the property's type does not admit.
  *
  * @category models
- * @since 0.0.0
  */
 export class OperatorNotAllowed extends S.Opaque<OperatorNotAllowed, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -559,18 +481,11 @@ export class OperatorNotAllowed extends S.Opaque<OperatorNotAllowed, { readonly 
   )
 ) {}
 
-/**
- * Companion namespace for {@link OperatorNotAllowed}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace OperatorNotAllowed {
   /**
-   * Encoded form of {@link OperatorNotAllowed}.
+   * `OperatorNotAllowed` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "OperatorNotAllowed"
@@ -585,7 +500,6 @@ export declare namespace OperatorNotAllowed {
  * A filter compares a property with an operand of a family its type does not admit.
  *
  * @category models
- * @since 0.0.0
  */
 export class OperandMismatch extends S.Opaque<OperandMismatch, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -602,18 +516,11 @@ export class OperandMismatch extends S.Opaque<OperandMismatch, { readonly brand:
   )
 ) {}
 
-/**
- * Companion namespace for {@link OperandMismatch}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace OperandMismatch {
   /**
-   * Encoded form of {@link OperandMismatch}.
+   * `OperandMismatch` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "OperandMismatch"
@@ -626,16 +533,17 @@ export declare namespace OperandMismatch {
 }
 
 /**
- * An `and` or an `or` combines no filters at all.
+ * An and or an or combines no filters at all.
  *
  * **Details**
+ *
+ * An `and` or an `or` combines no filters at all.
  *
  * The platform accepts it: an empty `and` matches every object and an empty
  * `or` matches none. It is reported because it is almost always the result of
  * building a filter from an empty list by mistake.
  *
  * @category models
- * @since 0.0.0
  */
 export class EmptyCombinator extends S.Opaque<EmptyCombinator, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -648,18 +556,11 @@ export class EmptyCombinator extends S.Opaque<EmptyCombinator, { readonly brand:
   )
 ) {}
 
-/**
- * Companion namespace for {@link EmptyCombinator}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace EmptyCombinator {
   /**
-   * Encoded form of {@link EmptyCombinator}.
+   * `EmptyCombinator` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "EmptyCombinator"
@@ -672,20 +573,19 @@ export declare namespace EmptyCombinator {
  *
  * **Example** (Explain a violation in words)
  *
- * ```ts import.meta.vitest name="Explain a violation in words"
- * import { EmptyCombinator, FilterViolation } from "./Filter.policy.ts"
+ * ```ts
+ * import { EmptyCombinator, FilterViolation } from "@beep/table-schema/Filter.policy"
  *
  * const explain = FilterViolation.match({
- *   unknownProperty: ({ operator }) => `${operator} tests an undeclared property`,
- *   operatorNotAllowed: ({ operator, propertyType }) => `${operator} does not apply to ${propertyType}`,
- *   operandMismatch: ({ operand, propertyType }) => `${propertyType} does not compare with ${operand}`,
- *   emptyCombinator: ({ operator }) => `${operator} has no operands`,
+ *   UnknownProperty: ({ operator }) => `${operator} tests an undeclared property`,
+ *   OperatorNotAllowed: ({ operator, propertyType }) => `${operator} does not apply to ${propertyType}`,
+ *   OperandMismatch: ({ operand, propertyType }) => `${propertyType} does not compare with ${operand}`,
+ *   EmptyCombinator: ({ operator }) => `${operator} has no operands`,
  * })
- * explain(EmptyCombinator.make({ operator: "Or" })) // => "or has no operands"
+ * explain(EmptyCombinator.make({ operator: "Or" })) // => "Or has no operands"
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const FilterViolation = FilterViolationKind.mapMembers(() =>
   Tuple.make(UnknownProperty, OperatorNotAllowed, OperandMismatch, EmptyCombinator)
@@ -696,26 +596,13 @@ export const FilterViolation = FilterViolationKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link FilterViolation}.
- *
- * @category models
- * @since 0.0.0
- */
 export type FilterViolation = typeof FilterViolation.Type
 
-/**
- * Companion namespace for {@link FilterViolation}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace FilterViolation {
   /**
-   * Encoded form of {@link FilterViolation}.
+   * `FilterViolation` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded =
     | UnknownProperty.Encoded
@@ -747,7 +634,10 @@ const comparandsOf: (filter: PropertyFilter) => ReadonlyArray<ScalarValue> = Pro
   EndsWith: oneComparand
 })
 
-const checkTyped = (filter: PropertyFilter, dataType: PropertyType): ReadonlyArray<FilterViolation> => {
+const checkTyped: {
+  (filter: PropertyFilter, dataType: PropertyType): ReadonlyArray<FilterViolation>
+  (dataType: PropertyType): (filter: PropertyFilter) => ReadonlyArray<FilterViolation>
+} = dual(2, (filter: PropertyFilter, dataType: PropertyType): ReadonlyArray<FilterViolation> => {
   const allowed = operatorsOf(dataType)
   const expected = operandsOf(dataType)
   return A.contains(allowed, filter.type)
@@ -774,7 +664,7 @@ const checkTyped = (filter: PropertyFilter, dataType: PropertyType): ReadonlyArr
           allowed
         })
       )
-}
+})
 
 const checkProperty = (properties: PropertyTable) => {
   // Outer none: the selector names something the table does not declare.
@@ -799,11 +689,51 @@ const checkOperands =
 /**
  * Checks a filter against the properties of an object type and returns every violation, in tree order.
  *
- * @category validation
- * @since 0.0.0
+ * @category predicates
  */
 export const checkFilter: {
+  /**
+   * Data-last: the arguments other than the value it reads, for a pipe.
+   *
+   * **Example** (Refuse an order test on a yes or no, in a pipe)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import { BooleanType, StringType } from "@beep/table-schema/DataType.model"
+   * import { gt } from "@beep/table-schema/Filter.behavior"
+   * import { checkFilter } from "@beep/table-schema/Filter.policy"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
+   *
+   * const properties = {
+   *   [PropertyApiName.make("name")]: PropertyDefinition.make({ dataType: StringType.make({}) }),
+   *   [PropertyApiName.make("active")]: PropertyDefinition.make({ dataType: BooleanType.make({}) })
+   * }
+   * const found = pipe(gt("active", true), checkFilter(properties))
+   * A.map(found, (violation) => violation.type) // => ["OperatorNotAllowed"]
+   * ```
+   */
   (properties: PropertyTable): (filter: ObjectFilter) => ReadonlyArray<FilterViolation>
+  /**
+   * Data-first: the value it reads, then the other arguments.
+   *
+   * **Example** (Admit a test on a name)
+   *
+   * ```ts
+   * import { BooleanType, StringType } from "@beep/table-schema/DataType.model"
+   * import { eq } from "@beep/table-schema/Filter.behavior"
+   * import { checkFilter } from "@beep/table-schema/Filter.policy"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
+   *
+   * const properties = {
+   *   [PropertyApiName.make("name")]: PropertyDefinition.make({ dataType: StringType.make({}) }),
+   *   [PropertyApiName.make("active")]: PropertyDefinition.make({ dataType: BooleanType.make({}) })
+   * }
+   * checkFilter(eq("name", "Washer"), properties) // => []
+   * ```
+   */
   (filter: ObjectFilter, properties: PropertyTable): ReadonlyArray<FilterViolation>
 } = dual(2, (filter: ObjectFilter, properties: PropertyTable): ReadonlyArray<FilterViolation> =>
   foldFilter(filter, {

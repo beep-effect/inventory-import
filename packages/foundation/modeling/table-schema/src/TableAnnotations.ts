@@ -4,19 +4,22 @@
  *
  * @packageDocumentation
  */
+
 import type * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
+import type { FormatParameters } from "./FormatChoice.ts"
 import { PropertyApiName } from "./Identifier.model.ts"
+import type { ColumnDrawing, ColumnOpening, OfferRemovals } from "./TableDefinition.ts"
 import { ColumnDefinition, TableOpening } from "./TableDefinition.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
  * The keys of a row that hold a symbol: an `S.Opaque` class's `brand`, which is a type and never a field.
  *
- * @category type-level
+ * @category models
  */
 export type SymbolKeys<Row> = { readonly [K in keyof Row]-?: Row[K] extends symbol ? K : never }[keyof Row]
 
@@ -24,11 +27,15 @@ export type SymbolKeys<Row> = { readonly [K in keyof Row]-?: Row[K] extends symb
  * The names a table may name: the row's string keys, less an Opaque class's `brand`. Written over the decoded row,
  * not the schema's fields, so an unknown name's error lists the real names. A run-time row's are every string.
  *
- * @category type-level
+ * @category models
  */
 export type ColumnName<Row> = Exclude<Extract<keyof Row, string>, SymbolKeys<Row>>
 
-/** The default table's ordered columns, limited to the annotating row's fields. */
+/**
+ * The default table's ordered columns, limited to the annotating row's fields.
+ *
+ * @category models
+ */
 export interface TableAnnotationOf<Row> {
   readonly columns: A.NonEmptyReadonlyArray<ColumnName<Row>>
   readonly opening: TableOpening
@@ -61,8 +68,11 @@ export const annotateOptionalColumn =
     S.OptionFromOptionalKey(field.annotateKey(annotations)).annotateKey(annotations)
 
 /**
- * A field's default column settings. The name is the field's and the label is its key title. A column read from an
- * annotation reads: whether a value may be changed in its cell is said by a table's definition, never by the row.
+ * How a row's default table shows one field.
+ *
+ * **Details**
+ *
+ * A field's default column settings. The name is the field's and the label is its key title. A column read from an annotation reads: whether a value may be changed in its cell is said by a table's definition, never by the row.
  *
  * @category models
  */
@@ -72,13 +82,25 @@ export class ColumnAnnotation extends S.Opaque<ColumnAnnotation, { readonly bran
   )
 ) {}
 
-/** Encoded forms of {@link ColumnAnnotation}. */
 export declare namespace ColumnAnnotation {
-  /** Column settings with the row-supplied name and title omitted. */
-  export type Encoded = Omit<ColumnDefinition.Encoded, "property" | "label" | "access">
+  /**
+   * `ColumnAnnotation` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly drawing?: ColumnDrawing.Encoded
+    readonly parameters?: FormatParameters.Encoded
+    readonly without?: OfferRemovals.Encoded
+    readonly opening?: ColumnOpening.Encoded
+  }
 }
 
 /**
+ * A row's default table.
+ *
+ * **Details**
+ *
  * The default table declared by a row, before the reader checks its names against that row.
  *
  * @category models
@@ -92,9 +114,12 @@ export class TableAnnotation extends S.Opaque<TableAnnotation, { readonly brand:
   }).pipe($I.annotate("TableAnnotation", { description: "A row's default table." }))
 ) {}
 
-/** Encoded forms of {@link TableAnnotation}. */
 export declare namespace TableAnnotation {
-  /** The written columns and opening of the default table. */
+  /**
+   * `TableAnnotation` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly columns: A.NonEmptyReadonlyArray<PropertyApiName.Encoded>
     readonly opening: TableOpening.Encoded
@@ -103,7 +128,15 @@ export declare namespace TableAnnotation {
 
 const field = S.String.annotateKey({ description: "The field named by the problem." })
 
-/** A reason an annotated row could not supply a default table. */
+/**
+ * A refusal to read a row's default table.
+ *
+ * **Details**
+ *
+ * A reason an annotated row could not supply a default table.
+ *
+ * @category models
+ */
 export const AnnotationProblem = S.TaggedUnion({
   TableAnnotationMissing: {},
   TableAnnotationHidden: {},
@@ -116,12 +149,14 @@ export const AnnotationProblem = S.TaggedUnion({
   }
 }).pipe($I.annotate("AnnotationProblem", { description: "A refusal to read a row's default table." }))
 
-/** The runtime type of {@link AnnotationProblem}. */
 export type AnnotationProblem = typeof AnnotationProblem.Type
 
-/** Encoded form of {@link AnnotationProblem}. */
 export declare namespace AnnotationProblem {
-  /** The problem as data. */
+  /**
+   * `AnnotationProblem` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "TableAnnotationMissing" }
     | { readonly _tag: "TableAnnotationHidden" }

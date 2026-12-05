@@ -1,8 +1,12 @@
+/**
+ * Names used by table metadata and property selectors.
+ *
+ * @packageDocumentation
+ */
+
 import * as S from "effect/Schema"
 
 import { $I } from "./internal/identity.ts"
-
-/** Names used by table metadata and property selectors. */
 
 // -----------------------------------------------------------------------------
 // API names
@@ -13,17 +17,16 @@ import { $I } from "./internal/identity.ts"
  *
  * **Example** (Brand an object type name)
  *
- * ```ts import.meta.vitest name="Brand an object type name"
+ * ```ts
  * import * as S from "effect/Schema"
- * import { ObjectTypeApiName } from "./Identifier.model.ts"
+ * import { ObjectTypeApiName } from "@beep/table-schema/Identifier.model"
  *
  * const employee = ObjectTypeApiName.make("Employee")
  * const accepted = S.is(ObjectTypeApiName)(employee)
  * accepted // => true
  * ```
  *
- * @category identifiers
- * @since 0.0.0
+ * @category models
  */
 export const ObjectTypeApiName = S.NonEmptyString.pipe(
   S.brand("ObjectTypeApiName"),
@@ -32,35 +35,21 @@ export const ObjectTypeApiName = S.NonEmptyString.pipe(
   })
 )
 
-/**
- * Runtime type of {@link ObjectTypeApiName}.
- *
- * @category identifiers
- * @since 0.0.0
- */
 export type ObjectTypeApiName = typeof ObjectTypeApiName.Type
 
-/**
- * Companion namespace for {@link ObjectTypeApiName}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ObjectTypeApiName {
   /**
-   * Encoded form of {@link ObjectTypeApiName}.
+   * `ObjectTypeApiName` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof ObjectTypeApiName.Encoded
+  export type Encoded = string
 }
 
 /**
  * API name of a property, unique within the object or interface type that declares it.
  *
- * @category identifiers
- * @since 0.0.0
+ * @category models
  */
 export const PropertyApiName = S.NonEmptyString.pipe(
   S.brand("PropertyApiName"),
@@ -69,35 +58,21 @@ export const PropertyApiName = S.NonEmptyString.pipe(
   })
 )
 
-/**
- * Runtime type of {@link PropertyApiName}.
- *
- * @category identifiers
- * @since 0.0.0
- */
 export type PropertyApiName = typeof PropertyApiName.Type
 
-/**
- * Companion namespace for {@link PropertyApiName}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PropertyApiName {
   /**
-   * Encoded form of {@link PropertyApiName}.
+   * `PropertyApiName` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof PropertyApiName.Encoded
+  export type Encoded = string
 }
 
 /**
  * API name of one field inside a struct property.
  *
- * @category identifiers
- * @since 0.0.0
+ * @category models
  */
 export const StructFieldApiName = S.NonEmptyString.pipe(
   S.brand("StructFieldApiName"),
@@ -106,35 +81,21 @@ export const StructFieldApiName = S.NonEmptyString.pipe(
   })
 )
 
-/**
- * Runtime type of {@link StructFieldApiName}.
- *
- * @category identifiers
- * @since 0.0.0
- */
 export type StructFieldApiName = typeof StructFieldApiName.Type
 
-/**
- * Companion namespace for {@link StructFieldApiName}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace StructFieldApiName {
   /**
-   * Encoded form of {@link StructFieldApiName}.
+   * `StructFieldApiName` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof StructFieldApiName.Encoded
+  export type Encoded = string
 }
 
 /**
  * API name of a value type, a reusable constrained base type that properties may reference.
  *
- * @category identifiers
- * @since 0.0.0
+ * @category models
  */
 export const ValueTypeApiName = S.NonEmptyString.pipe(
   S.brand("ValueTypeApiName"),
@@ -143,26 +104,13 @@ export const ValueTypeApiName = S.NonEmptyString.pipe(
   })
 )
 
-/**
- * Runtime type of {@link ValueTypeApiName}.
- *
- * @category identifiers
- * @since 0.0.0
- */
 export type ValueTypeApiName = typeof ValueTypeApiName.Type
 
-/**
- * Companion namespace for {@link ValueTypeApiName}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ValueTypeApiName {
   /**
-   * Encoded form of {@link ValueTypeApiName}.
+   * `ValueTypeApiName` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof ValueTypeApiName.Encoded
+  export type Encoded = string
 }

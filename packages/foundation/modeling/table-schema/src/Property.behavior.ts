@@ -2,8 +2,8 @@
  * Projections from a property type to the codecs of its values, and from a selector to the type it addresses.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
+
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
@@ -38,19 +38,18 @@ import { structCodec } from "./internal/projectedCodec.ts"
  *
  * **Example** (Count the leaf rows and find one in the shared table)
  *
- * ```ts import.meta.vitest name="Count the leaf rows and find one in the shared table"
+ * ```ts
  * import * as A from "effect/Array"
  * import * as R from "effect/Record"
- * import { leafCodec } from "./Property.behavior.ts"
- * import { sharedCodec } from "./Value.behavior.ts"
+ * import { leafCodec } from "@beep/table-schema/Property.behavior"
+ * import { sharedCodec } from "@beep/table-schema/Value.behavior"
  *
  * const tags: ReadonlyArray<string> = R.keys(leafCodec)
  * const facts = [tags.length, A.contains(tags, "vector"), leafCodec.Date === sharedCodec.Date]
  * facts // => [11, false, true]
  * ```
  *
- * @category projections
- * @since 0.0.0
+ * @category getters
  */
 export const leafCodec = sharedCodec
 
@@ -59,15 +58,14 @@ export const leafCodec = sharedCodec
  *
  * **Example** (Build the property type a scalar tag names)
  *
- * ```ts import.meta.vitest name="Build the property type a scalar tag names"
- * import { scalarPropertyType } from "./Property.behavior.ts"
+ * ```ts
+ * import { scalarPropertyType } from "@beep/table-schema/Property.behavior"
  *
  * const tags = [scalarPropertyType("Decimal").type, scalarPropertyType("Date").type]
  * tags // => ["Decimal", "Date"]
  * ```
  *
  * @category constructors
- * @since 0.0.0
  */
 export const scalarPropertyType: (tag: SharedValueKind) => PropertyType = SharedValueKind.match({
   Boolean: (): PropertyType => BooleanType.make({}),
@@ -88,21 +86,20 @@ export const scalarPropertyType: (tag: SharedValueKind) => PropertyType = Shared
  *
  * **Example** (Project an array-of-timestamps type to its codec)
  *
- * ```ts import.meta.vitest name="Project an array-of-timestamps type to its codec"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { TimestampType } from "./DataType.model.ts"
- * import { ArrayType } from "./Property.model.ts"
-import { valueCodec } from "./Property.behavior.ts"
+ * import { TimestampType } from "@beep/table-schema/DataType.model"
+ * import { ArrayType } from "@beep/table-schema/Property.model"
+ * import { valueCodec } from "@beep/table-schema/Property.behavior"
  *
  * const codec = valueCodec(ArrayType.make({ elementType: TimestampType.make({}) }))
- * const decoded = await Effect.runPromise(S.decodeUnknownEffect(codec)(["2021-01-04T05:00:00Z"]))
+ * const decoded = await Effect.runPromise(S.decodeEffect(codec)(["2021-01-04T05:00:00Z"]))
  * const wire = await Effect.runPromise(S.encodeUnknownEffect(codec)(decoded))
  * wire // => ["2021-01-04T05:00:00.000Z"]
  * ```
  *
- * @category projections
- * @since 0.0.0
+ * @category getters
  */
 export const valueCodec: (type: PropertyType) => S.Codec<unknown, unknown> = PropertyType.matchOrElse(
   {
@@ -117,20 +114,19 @@ export const valueCodec: (type: PropertyType) => S.Codec<unknown, unknown> = Pro
  *
  * **Example** (Decode an absent field to none)
  *
- * ```ts import.meta.vitest name="Decode an absent field to none"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { StringType } from "./DataType.model.ts"
- * import { fieldCodec } from "./Property.behavior.ts"
+ * import { StringType } from "@beep/table-schema/DataType.model"
+ * import { fieldCodec } from "@beep/table-schema/Property.behavior"
  *
  * const Row = S.Struct({ nickname: fieldCodec(StringType.make({})) })
- * const row = await Effect.runPromise(S.decodeUnknownEffect(Row)({}))
+ * const row = await Effect.runPromise(S.decodeEffect(Row)({}))
  * O.isNone(row.nickname) // => true
  * ```
  *
- * @category projections
- * @since 0.0.0
+ * @category getters
  */
 export const fieldCodec = (type: PropertyType) => S.OptionFromOptionalNullOr(valueCodec(type))
 
@@ -146,21 +142,21 @@ export const fieldCodec = (type: PropertyType) => S.OptionFromOptionalNullOr(val
  * operand codec, the operand table of the filter policy and the in-memory
  * transport all read this one rule.
  *
+ * `type`: The type of the property an operator is applied to.
+ *
  * **Example** (Look through an array of arrays to what its operands are compared with)
  *
- * ```ts import.meta.vitest name="Look through an array of arrays to what its operands are compared with"
- * import { DateType, StringType } from "./DataType.model.ts"
- * import { ArrayType } from "./Property.model.ts"
-import { operandType } from "./Property.behavior.ts"
+ * ```ts
+ * import { DateType, StringType } from "@beep/table-schema/DataType.model"
+ * import { ArrayType } from "@beep/table-schema/Property.model"
+ * import { operandType } from "@beep/table-schema/Property.behavior"
  *
  * const calendar = ArrayType.make({ elementType: ArrayType.make({ elementType: DateType.make({}) }) })
  * const tags = [operandType(calendar).type, operandType(StringType.make({})).type]
  * tags // => ["Date", "String"]
  * ```
  *
- * @param type - The type of the property an operator is applied to.
- * @category projections
- * @since 0.0.0
+ * @category getters
  */
 export const operandType = (type: PropertyType): PropertyType =>
   PropertyType.guards.Array(type) ? operandType(type.elementType) : type
@@ -168,15 +164,19 @@ export const operandType = (type: PropertyType): PropertyType =>
 /**
  * The codec of a comparison operand of the given property type: the wire scalar encoded, the property's value decoded.
  *
+ * **Details**
+ *
+ * `type`: The type of the property the operand is compared with.
+ *
  * **Example** (Read a wire operand as a value of the property it is compared with)
  *
- * ```ts import.meta.vitest name="Read a wire operand as a value of the property it is compared with"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { DateType, LongType } from "./DataType.model.ts"
- * import { ArrayType } from "./Property.model.ts"
-import { operandCodec } from "./Property.behavior.ts"
+ * import { DateType, LongType } from "@beep/table-schema/DataType.model"
+ * import { ArrayType } from "@beep/table-schema/Property.model"
+ * import { operandCodec } from "@beep/table-schema/Property.behavior"
  *
  * const badge = await Effect.runPromise(S.decodeEffect(operandCodec(LongType.make({})))("9007199254740993"))
  * const hired = operandCodec(ArrayType.make({ elementType: DateType.make({}) }))
@@ -186,9 +186,7 @@ import { operandCodec } from "./Property.behavior.ts"
  * facts // => [BigInt("9007199254740993"), "2021-01-04", "2021-01-04", true]
  * ```
  *
- * @param type - The type of the property the operand is compared with.
- * @category projections
- * @since 0.0.0
+ * @category getters
  */
 export const operandCodec = (type: PropertyType): S.Codec<unknown, ScalarValue> =>
   ScalarValue.pipe(S.decodeTo(valueCodec(operandType(type))))
@@ -197,7 +195,10 @@ export const operandCodec = (type: PropertyType): S.Codec<unknown, ScalarValue> 
 // Selector -> the type it addresses
 // -----------------------------------------------------------------------------
 
-const structFieldType = (type: PropertyType, field: StructFieldApiName): O.Option<PropertyType> =>
+const structFieldType: {
+  (type: PropertyType, field: StructFieldApiName): O.Option<PropertyType>
+  (field: StructFieldApiName): (type: PropertyType) => O.Option<PropertyType>
+} = dual(2, (type: PropertyType, field: StructFieldApiName): O.Option<PropertyType> =>
   PropertyType.matchOrElse(
     type,
     {
@@ -211,6 +212,7 @@ const structFieldType = (type: PropertyType, field: StructFieldApiName): O.Optio
     },
     O.none<PropertyType>
   )
+)
 
 const selectIn = (properties: Readonly<Record<PropertyApiName, PropertyDefinition>>) => {
   const select: (selector: PropertySelector) => O.Option<O.Option<PropertyType>> = PropertySelector.match({
@@ -231,13 +233,55 @@ const selectIn = (properties: Readonly<Record<PropertyApiName, PropertyDefinitio
 /**
  * The type of what a selector addresses in a table of properties, in two layers.
  *
- * @category projections
- * @since 0.0.0
+ * @category getters
  */
 export const selectedType: {
+  /**
+   * Data-last: the arguments other than the value it reads, for a pipe.
+   *
+   * **Example** (Read a declared property's type, in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType.model"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { selectedType } from "@beep/table-schema/Property.behavior"
+   * import { PropertyByName, PropertyDefinition } from "@beep/table-schema/Property.model"
+   *
+   * const quantity = PropertyApiName.make("quantity")
+   * const properties = { [quantity]: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const type = pipe(
+   *   PropertyByName.make({ apiName: quantity }),
+   *   selectedType(properties),
+   *   O.flatten,
+   *   O.map((found) => found.type),
+   *   O.getOrNull
+   * )
+   * type // => "Integer"
+   * ```
+   */
   (
     properties: Readonly<Record<PropertyApiName, PropertyDefinition>>
   ): (selector: PropertySelector) => O.Option<O.Option<PropertyType>>
+  /**
+   * Data-first: the value it reads, then the other arguments.
+   *
+   * **Example** (Find nothing for an undeclared property)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType.model"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { selectedType } from "@beep/table-schema/Property.behavior"
+   * import { PropertyByName, PropertyDefinition } from "@beep/table-schema/Property.model"
+   *
+   * const quantity = PropertyApiName.make("quantity")
+   * const properties = { [quantity]: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const missing = PropertyByName.make({ apiName: PropertyApiName.make("age") })
+   * O.isNone(selectedType(missing, properties)) // => true
+   * ```
+   */
   (
     selector: PropertySelector,
     properties: Readonly<Record<PropertyApiName, PropertyDefinition>>
@@ -252,13 +296,17 @@ export const selectedType: {
 
 // A struct field's value: a field that may be absent may be missing, null or `None`, and an `Option` is read through;
 // a required field is held to its type as it stands.
-const fieldConforms = (field: StructFieldType, raw: unknown): boolean =>
+const fieldConforms: {
+  (field: StructFieldType, raw: unknown): boolean
+  (raw: unknown): (field: StructFieldType) => boolean
+} = dual(2, (field: StructFieldType, raw: unknown): boolean =>
   field.presence === "Required"
     ? isValueOf(field.dataType)(raw)
     : O.match(O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw), {
         onNone: () => true,
         onSome: isValueOf(field.dataType)
       })
+)
 
 /**
  * Whether a value is of a property type all the way down: a scalar by its tag's guard, an array when every element
@@ -266,11 +314,11 @@ const fieldConforms = (field: StructFieldType, raw: unknown): boolean =>
  *
  * **Example** (Hold a list and a group of fields to their element and field types)
  *
- * ```ts import.meta.vitest name="Hold a list and a group of fields to their element and field types"
- * import { DoubleType } from "./DataType.model.ts"
- * import { StructFieldApiName } from "./Identifier.model.ts"
- * import { ArrayType, StructFieldType, StructType } from "./Property.model.ts"
- * import { isValueOf } from "./Property.behavior.ts"
+ * ```ts
+ * import { DoubleType } from "@beep/table-schema/DataType.model"
+ * import { StructFieldApiName } from "@beep/table-schema/Identifier.model"
+ * import { ArrayType, StructFieldType, StructType } from "@beep/table-schema/Property.model"
+ * import { isValueOf } from "@beep/table-schema/Property.behavior"
  *
  * const lengths = ArrayType.make({ elementType: DoubleType.make({}) })
  * const box = StructType.make({
@@ -280,8 +328,7 @@ const fieldConforms = (field: StructFieldType, raw: unknown): boolean =>
  * verdicts // => [true, false, false]
  * ```
  *
- * @category guards
- * @since 0.0.0
+ * @category predicates
  */
 export const isValueOf = (type: PropertyType): P.Predicate<unknown> =>
   PropertyType.matchOrElse(

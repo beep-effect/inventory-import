@@ -1,5 +1,3 @@
-import * as S from "effect/Schema"
-
 /**
  * Relative date ranges as data: the quick choices of a calendar filter ("Last 7 days", "Last 30 days", "This month",
  * "This year"), and one column kept within one of them. The query holds the range, never the days it covers: they are
@@ -8,12 +6,19 @@ import * as S from "effect/Schema"
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { PropertyApiName } from "./Identifier.model.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A range of days relative to today, worked out when the query runs.
+ *
+ * **Details**
+ *
  * A range of days counted back from today, or the calendar month or year today falls in.
  *
  * @category models
@@ -22,28 +27,22 @@ export const RelativeRange = LiteralKit(["Last7Days", "Last30Days", "ThisMonth",
   $I.annotate("RelativeRange", { description: "A range of days relative to today, worked out when the query runs." })
 )
 
-/**
- * Runtime type of {@link RelativeRange}.
- *
- * @category models
- */
 export type RelativeRange = typeof RelativeRange.Type
 
-/**
- * Companion namespace for {@link RelativeRange}.
- *
- * @category type-level
- */
 export declare namespace RelativeRange {
   /**
-   * Encoded form of {@link RelativeRange}.
+   * `RelativeRange` on the wire.
    *
-   * @category type-level
+   * @category models
    */
-  export type Encoded = typeof RelativeRange.Encoded
+  export type Encoded = "Last7Days" | "Last30Days" | "ThisMonth" | "ThisYear"
 }
 
 /**
+ * One column kept within a range of days relative to today.
+ *
+ * **Details**
+ *
  * One column of days or instants kept within a relative range: the rows whose value falls on one of its days.
  *
  * @category models
@@ -55,16 +54,11 @@ export class WithinRange extends S.Opaque<WithinRange, { readonly brand: unique 
   }).pipe($I.annotate("WithinRange", { description: "One column kept within a range of days relative to today." }))
 ) {}
 
-/**
- * Companion namespace for {@link WithinRange}.
- *
- * @category type-level
- */
 export declare namespace WithinRange {
   /**
-   * Encoded form of {@link WithinRange}.
+   * `WithinRange` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly property: string

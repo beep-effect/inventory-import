@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -14,35 +15,28 @@ import { DurationInputUnit } from "./ValueFormat.values.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * The id of one format choice of a column: "Number.Scale.Thousands", "Date.DateFormatDate". A view keeps only the id;
- * the rule is looked up in the column's catalogue when drawing, so a view never holds a rule its column does not offer.
+ * The id of one format choice of a column.
  *
- * @category identifiers
+ * **Details**
+ *
+ * "Number.Scale.Thousands", "Date.DateFormatDate". A view keeps only the id; the rule is looked up in the column's catalogue when drawing, so a view never holds a rule its column does not offer.
+ *
+ * @category models
  */
 export const FormatChoiceId = S.NonEmptyString.pipe(
   S.brand("FormatChoiceId"),
   $I.annotate("FormatChoiceId", { description: "The id of one format choice of a column." })
 )
 
-/**
- * Runtime type of {@link FormatChoiceId}.
- *
- * @category identifiers
- */
 export type FormatChoiceId = typeof FormatChoiceId.Type
 
-/**
- * Companion namespace for {@link FormatChoiceId}.
- *
- * @category type-level
- */
 export declare namespace FormatChoiceId {
   /**
-   * Encoded form of {@link FormatChoiceId}.
+   * `FormatChoiceId` on the wire.
    *
-   * @category type-level
+   * @category models
    */
-  export type Encoded = typeof FormatChoiceId.Encoded
+  export type Encoded = string
 }
 
 /**
@@ -57,16 +51,11 @@ export class FlagWords extends S.Opaque<FlagWords, { readonly brand: unique symb
   }).pipe($I.annotate("FlagWords", { description: "The two words a yes or no is printed as." }))
 ) {}
 
-/**
- * Companion namespace for {@link FlagWords}.
- *
- * @category type-level
- */
 export declare namespace FlagWords {
   /**
-   * Encoded form of {@link FlagWords}.
+   * `FlagWords` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly valueIfTrue: string
@@ -75,8 +64,11 @@ export declare namespace FlagWords {
 }
 
 /**
- * What a table declares a column's parametric rules may use. A rule whose parameter is not declared is not offered:
- * nothing a person types can make a unit or a currency the data does not hold (PF2).
+ * What a table declares a column's parametric rules may use.
+ *
+ * **Details**
+ *
+ * A rule whose parameter is not declared is not offered: nothing a person types can make a unit or a currency the data does not hold (PF2).
  *
  * @category models
  */
@@ -132,16 +124,11 @@ export class FormatParameters extends S.Opaque<FormatParameters, { readonly bran
   )
 ) {}
 
-/**
- * Companion namespace for {@link FormatParameters}.
- *
- * @category type-level
- */
 export declare namespace FormatParameters {
   /**
-   * Encoded form of {@link FormatParameters}.
+   * `FormatParameters` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly currency?: PropertyOrConstant.Encoded
@@ -157,7 +144,11 @@ export declare namespace FormatParameters {
 }
 
 /**
- * One choice of a column's Format menu: its id, its words, and the port's rule it prints by.
+ * One choice of a column's Format menu.
+ *
+ * **Details**
+ *
+ * Its id, its words, and the port's rule it prints by.
  *
  * @category models
  */
@@ -169,16 +160,11 @@ export class FormatChoice extends S.Opaque<FormatChoice, { readonly brand: uniqu
   }).pipe($I.annotate("FormatChoice", { description: "One choice of a column's Format menu." }))
 ) {}
 
-/**
- * Companion namespace for {@link FormatChoice}.
- *
- * @category type-level
- */
 export declare namespace FormatChoice {
   /**
-   * Encoded form of {@link FormatChoice}.
+   * `FormatChoice` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly id: string

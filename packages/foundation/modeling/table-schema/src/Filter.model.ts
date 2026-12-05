@@ -1,13 +1,18 @@
+/**
+ * Comparison, membership, null tests and logical filters for table rows.
+ *
+ * @packageDocumentation
+ */
+
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
-/** Comparison, membership, null tests and logical filters for table rows. */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { PropertySelector } from "./Property.model.ts"
+import { RecursiveArraySizeHint } from "./RecursionHint.ts"
 import { ScalarValue } from "./Value.model.ts"
 import { $I } from "./internal/identity.ts"
-import { RecursiveArraySizeHint } from "./internal/recursionHint.ts"
 
 // -----------------------------------------------------------------------------
 // Literal domains
@@ -19,7 +24,6 @@ const comparandField = ScalarValue.annotateKey({ description: "Value the propert
  * Matches objects whose property is less than a value.
  *
  * @category models
- * @since 0.0.0
  */
 export class LessThan extends S.Opaque<LessThan, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Lt"), property: PropertySelector, value: comparandField }).pipe(
@@ -27,18 +31,11 @@ export class LessThan extends S.Opaque<LessThan, { readonly brand: unique symbol
   )
 ) {}
 
-/**
- * Companion namespace for {@link LessThan}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace LessThan {
   /**
-   * Encoded form of {@link LessThan}.
+   * `LessThan` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Lt"
@@ -51,7 +48,6 @@ export declare namespace LessThan {
  * Matches objects whose property is greater than a value.
  *
  * @category models
- * @since 0.0.0
  */
 export class GreaterThan extends S.Opaque<GreaterThan, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Gt"), property: PropertySelector, value: comparandField }).pipe(
@@ -59,18 +55,11 @@ export class GreaterThan extends S.Opaque<GreaterThan, { readonly brand: unique 
   )
 ) {}
 
-/**
- * Companion namespace for {@link GreaterThan}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace GreaterThan {
   /**
-   * Encoded form of {@link GreaterThan}.
+   * `GreaterThan` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Gt"
@@ -83,7 +72,6 @@ export declare namespace GreaterThan {
  * Matches objects whose property is less than or equal to a value.
  *
  * @category models
- * @since 0.0.0
  */
 export class LessThanOrEqual extends S.Opaque<LessThanOrEqual, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Lte"), property: PropertySelector, value: comparandField }).pipe(
@@ -93,18 +81,11 @@ export class LessThanOrEqual extends S.Opaque<LessThanOrEqual, { readonly brand:
   )
 ) {}
 
-/**
- * Companion namespace for {@link LessThanOrEqual}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace LessThanOrEqual {
   /**
-   * Encoded form of {@link LessThanOrEqual}.
+   * `LessThanOrEqual` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Lte"
@@ -117,7 +98,6 @@ export declare namespace LessThanOrEqual {
  * Matches objects whose property is greater than or equal to a value.
  *
  * @category models
- * @since 0.0.0
  */
 export class GreaterThanOrEqual extends S.Opaque<GreaterThanOrEqual, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Gte"), property: PropertySelector, value: comparandField }).pipe(
@@ -127,18 +107,11 @@ export class GreaterThanOrEqual extends S.Opaque<GreaterThanOrEqual, { readonly 
   )
 ) {}
 
-/**
- * Companion namespace for {@link GreaterThanOrEqual}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace GreaterThanOrEqual {
   /**
-   * Encoded form of {@link GreaterThanOrEqual}.
+   * `GreaterThanOrEqual` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Gte"
@@ -151,7 +124,6 @@ export declare namespace GreaterThanOrEqual {
  * Matches objects whose property equals a value.
  *
  * @category models
- * @since 0.0.0
  */
 export class Equals extends S.Opaque<Equals, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Eq"), property: PropertySelector, value: comparandField }).pipe(
@@ -159,18 +131,11 @@ export class Equals extends S.Opaque<Equals, { readonly brand: unique symbol }>(
   )
 ) {}
 
-/**
- * Companion namespace for {@link Equals}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace Equals {
   /**
-   * Encoded form of {@link Equals}.
+   * `Equals` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Eq"
@@ -187,7 +152,6 @@ export declare namespace Equals {
  * An empty list matches every object, not none.
  *
  * @category models
- * @since 0.0.0
  */
 export class OneOf extends S.Opaque<OneOf, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -197,18 +161,11 @@ export class OneOf extends S.Opaque<OneOf, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("OneOf", { description: "Matches objects whose property equals any of the listed values." }))
 ) {}
 
-/**
- * Companion namespace for {@link OneOf}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace OneOf {
   /**
-   * Encoded form of {@link OneOf}.
+   * `OneOf` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "In"
@@ -221,7 +178,6 @@ export declare namespace OneOf {
  * Matches objects by whether their property has a value at all.
  *
  * @category models
- * @since 0.0.0
  */
 export class IsNull extends S.Opaque<IsNull, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -233,18 +189,11 @@ export class IsNull extends S.Opaque<IsNull, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("IsNull", { description: "Matches objects by whether their property has a value at all." }))
 ) {}
 
-/**
- * Companion namespace for {@link IsNull}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace IsNull {
   /**
-   * Encoded form of {@link IsNull}.
+   * `IsNull` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "IsNull"
@@ -257,7 +206,6 @@ export declare namespace IsNull {
  * Matches objects whose array property contains a value.
  *
  * @category models
- * @since 0.0.0
  */
 export class Contains extends S.Opaque<Contains, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -267,18 +215,11 @@ export class Contains extends S.Opaque<Contains, { readonly brand: unique symbol
   }).pipe($I.annotate("Contains", { description: "Matches objects whose array property contains a value." }))
 ) {}
 
-/**
- * Companion namespace for {@link Contains}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace Contains {
   /**
-   * Encoded form of {@link Contains}.
+   * `Contains` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Contains"
@@ -309,16 +250,11 @@ export class ContainsText extends S.Opaque<ContainsText, { readonly brand: uniqu
   )
 ) {}
 
-/**
- * Companion namespace for {@link ContainsText}.
- *
- * @category type-level
- */
 export declare namespace ContainsText {
   /**
-   * Encoded form of {@link ContainsText}.
+   * `ContainsText` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly type: "ContainsText"
@@ -349,16 +285,11 @@ export class StartsWith extends S.Opaque<StartsWith, { readonly brand: unique sy
   )
 ) {}
 
-/**
- * Companion namespace for {@link StartsWith}.
- *
- * @category type-level
- */
 export declare namespace StartsWith {
   /**
-   * Encoded form of {@link StartsWith}.
+   * `StartsWith` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly type: "StartsWith"
@@ -389,16 +320,11 @@ export class EndsWith extends S.Opaque<EndsWith, { readonly brand: unique symbol
   )
 ) {}
 
-/**
- * Companion namespace for {@link EndsWith}.
- *
- * @category type-level
- */
 export declare namespace EndsWith {
   /**
-   * Encoded form of {@link EndsWith}.
+   * `EndsWith` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly type: "EndsWith"
@@ -413,7 +339,6 @@ const suspendedObjectFilter = S.suspend((): S.Codec<ObjectFilter, ObjectFilter.E
  * Matches objects that satisfy every listed filter.
  *
  * @category models
- * @since 0.0.0
  */
 export class And extends S.Opaque<And, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -424,18 +349,11 @@ export class And extends S.Opaque<And, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("And", { description: "Matches objects that satisfy every listed filter." }))
 ) {}
 
-/**
- * Companion namespace for {@link And}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace And {
   /**
-   * Encoded form of {@link And}, declared explicitly because the filter is recursive.
+   * `And` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "And"
@@ -447,7 +365,6 @@ export declare namespace And {
  * Matches objects that satisfy at least one of the listed filters.
  *
  * @category models
- * @since 0.0.0
  */
 export class Or extends S.Opaque<Or, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -458,18 +375,11 @@ export class Or extends S.Opaque<Or, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Or", { description: "Matches objects that satisfy at least one of the listed filters." }))
 ) {}
 
-/**
- * Companion namespace for {@link Or}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace Or {
   /**
-   * Encoded form of {@link Or}, declared explicitly because the filter is recursive.
+   * `Or` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Or"
@@ -481,7 +391,6 @@ export declare namespace Or {
  * Matches objects that do not satisfy a filter.
  *
  * @category models
- * @since 0.0.0
  */
 export class Not extends S.Opaque<Not, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -490,18 +399,11 @@ export class Not extends S.Opaque<Not, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Not", { description: "Matches objects that do not satisfy a filter." }))
 ) {}
 
-/**
- * Companion namespace for {@link Not}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace Not {
   /**
-   * Encoded form of {@link Not}, declared explicitly because the filter is recursive.
+   * `Not` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Not"
@@ -533,15 +435,19 @@ const ObjectFilterKind = LiteralKit([
 const PropertyFilterKind = ObjectFilterKind.omit(["And", "Or", "Not"])
 
 /**
+ * A filter that tests exactly one property of an object.
+ *
+ * **Details**
+ *
  * A filter that tests exactly one property: every {@link ObjectFilter} case except the logical combinators.
  *
  * **Example** (Read the property a leaf filter tests)
  *
- * ```ts import.meta.vitest name="Read the property a leaf filter tests"
+ * ```ts
  * import * as S from "effect/Schema"
- * import { PropertyApiName } from "./Identifier.model.ts"
- * import { PropertyByName } from "./Property.model.ts"
- * import { And, GreaterThan, PropertyFilter } from "./Filter.model.ts"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+ * import { PropertyByName } from "@beep/table-schema/Property.model"
+ * import { And, GreaterThan, PropertyFilter } from "@beep/table-schema/Filter.model"
  *
  * const older = GreaterThan.make({ property: PropertyByName.make({ apiName: PropertyApiName.make("age") }), value: 21 })
  * const isLeaf = S.is(PropertyFilter)
@@ -550,7 +456,6 @@ const PropertyFilterKind = ObjectFilterKind.omit(["And", "Or", "Not"])
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const PropertyFilter = PropertyFilterKind.mapMembers(() =>
   Tuple.make(
@@ -573,26 +478,13 @@ export const PropertyFilter = PropertyFilterKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link PropertyFilter}.
- *
- * @category models
- * @since 0.0.0
- */
 export type PropertyFilter = typeof PropertyFilter.Type
 
-/**
- * Companion namespace for {@link PropertyFilter}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PropertyFilter {
   /**
-   * Encoded form of {@link PropertyFilter}.
+   * `PropertyFilter` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded =
     | LessThan.Encoded
@@ -612,7 +504,6 @@ export declare namespace PropertyFilter {
  * A predicate over the objects of one type: property tests combined with and, or and not.
  *
  * @category models
- * @since 0.0.0
  */
 export const ObjectFilter = ObjectFilterKind.mapMembers(() =>
   Tuple.make(
@@ -638,26 +529,13 @@ export const ObjectFilter = ObjectFilterKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link ObjectFilter}.
- *
- * @category models
- * @since 0.0.0
- */
 export type ObjectFilter = PropertyFilter | And | Or | Not
 
-/**
- * Companion namespace for {@link ObjectFilter}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ObjectFilter {
   /**
-   * Encoded form of {@link ObjectFilter}, declared explicitly because the union is recursive.
+   * `ObjectFilter` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded = PropertyFilter.Encoded | And.Encoded | Or.Encoded | Not.Encoded
 }

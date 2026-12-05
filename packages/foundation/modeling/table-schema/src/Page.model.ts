@@ -1,3 +1,9 @@
+/**
+ * Cursor pagination: the request a caller sends and the page of results that comes back.
+ *
+ * @packageDocumentation
+ */
+
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
@@ -6,21 +12,16 @@ import type * as Identity from "@beep/identity/Identity"
 
 import { $I } from "./internal/identity.ts"
 
-/**
- * Cursor pagination: the request a caller sends and the page of results that comes back.
- *
- * @packageDocumentation
- * @since 0.0.0
- */
-
 // -----------------------------------------------------------------------------
 // Cursor and counters
 // -----------------------------------------------------------------------------
 
 /**
- * Opaque cursor naming where the next page starts.
+ * Opaque cursor naming where the next page starts, issued by the previous response.
  *
  * **Details**
+ *
+ * Opaque cursor naming where the next page starts.
  *
  * A token is only meaningful to the endpoint that issued it and only for the
  * same query. Send none on the first request, then copy the previous
@@ -28,17 +29,16 @@ import { $I } from "./internal/identity.ts"
  *
  * **Example** (Brand a page token)
  *
- * ```ts import.meta.vitest name="Brand a page token"
+ * ```ts
  * import * as S from "effect/Schema"
- * import { PageToken } from "./Page.model.ts"
+ * import { PageToken } from "@beep/table-schema/Page.model"
  *
  * const isToken = S.is(PageToken)
  * const verdicts = [isToken(PageToken.make("v1.000000000000000a")), isToken("")]
  * verdicts // => [true, false]
  * ```
  *
- * @category identifiers
- * @since 0.0.0
+ * @category models
  */
 export const PageToken = S.NonEmptyString.pipe(
   S.brand("PageToken"),
@@ -47,28 +47,15 @@ export const PageToken = S.NonEmptyString.pipe(
   })
 )
 
-/**
- * Runtime type of {@link PageToken}.
- *
- * @category identifiers
- * @since 0.0.0
- */
 export type PageToken = typeof PageToken.Type
 
-/**
- * Companion namespace for {@link PageToken}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PageToken {
   /**
-   * Encoded form of {@link PageToken}.
+   * `PageToken` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof PageToken.Encoded
+  export type Encoded = string
 }
 
 /**
@@ -79,20 +66,20 @@ export declare namespace PageToken {
  * The size is a request, not a promise: read the page token, not the number
  * of items returned, to learn whether more pages exist.
  *
+ * A page size is an integer of at least one.
+ *
  * **Example** (Reject an empty page size)
  *
- * ```ts import.meta.vitest name="Reject an empty page size"
+ * ```ts
  * import * as S from "effect/Schema"
- * import { PageSize } from "./Page.model.ts"
+ * import { PageSize } from "@beep/table-schema/Page.model"
  *
  * const isPageSize = S.is(PageSize)
  * const verdicts = [isPageSize(100), isPageSize(0), isPageSize(2.5)]
  * verdicts // => [true, false, false]
  * ```
  *
- * @invariant A page size is an integer of at least one.
  * @category models
- * @since 0.0.0
  */
 export const PageSize = S.Int.check(
   S.isGreaterThanOrEqualTo(1, {
@@ -106,45 +93,36 @@ export const PageSize = S.Int.check(
   })
 )
 
-/**
- * Runtime type of {@link PageSize}.
- *
- * @category models
- * @since 0.0.0
- */
 export type PageSize = typeof PageSize.Type
 
-/**
- * Companion namespace for {@link PageSize}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PageSize {
   /**
-   * Encoded form of {@link PageSize}.
+   * `PageSize` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof PageSize.Encoded
+  export type Encoded = number
 }
 
 /**
- * Number of items across every page of a listing, decoded from the decimal string the wire carries.
+ * Number of items across every page of a listing, carried on the wire as a decimal string.
  *
  * **Details**
+ *
+ * Number of items across every page of a listing, decoded from the decimal string the wire carries.
  *
  * The platform sends the count as a decimal string. It decodes to a `bigint`,
  * so a count beyond the exact range of a JSON number loses no digit, and
  * encodes back to a decimal string.
  *
+ * A total count is never negative.
+ *
  * **Example** (Decode a total count)
  *
- * ```ts import.meta.vitest name="Decode a total count"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { TotalCount } from "./Page.model.ts"
+ * import { TotalCount } from "@beep/table-schema/Page.model"
  *
  * const count = await Effect.runPromise(S.decodeEffect(TotalCount)("9007199254740993"))
  * const wire = await Effect.runPromise(S.encodeEffect(TotalCount)(count))
@@ -153,20 +131,18 @@ export declare namespace PageSize {
  *
  * **Example** (Reject a count that is not a whole number of items)
  *
- * ```ts import.meta.vitest name="Reject a count that is not a whole number of items"
+ * ```ts
  * import * as A from "effect/Array"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { TotalCount } from "./Page.model.ts"
+ * import { TotalCount } from "@beep/table-schema/Page.model"
  *
  * const decode = S.decodeOption(TotalCount)
  * const accepted = A.map(["0", "42", "-1", "1.5", "many"], (wire) => O.isSome(decode(wire)))
  * accepted // => [true, true, false, false, false]
  * ```
  *
- * @invariant A total count is never negative.
- * @category codecs
- * @since 0.0.0
+ * @category models
  */
 export const TotalCount = S.BigIntFromString.check(
   S.isGreaterThanOrEqualToBigInt(BigInt("0"), {
@@ -180,28 +156,15 @@ export const TotalCount = S.BigIntFromString.check(
   })
 )
 
-/**
- * Runtime type of {@link TotalCount}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type TotalCount = typeof TotalCount.Type
 
-/**
- * Companion namespace for {@link TotalCount}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace TotalCount {
   /**
-   * Encoded form of {@link TotalCount}.
+   * `TotalCount` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof TotalCount.Encoded
+  export type Encoded = string
 }
 
 // -----------------------------------------------------------------------------
@@ -220,11 +183,11 @@ export declare namespace TotalCount {
  *
  * **Example** (Ask for the first page)
  *
- * ```ts import.meta.vitest name="Ask for the first page"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { PageRequest } from "./Page.model.ts"
+ * import { PageRequest } from "@beep/table-schema/Page.model"
  *
  * const first = PageRequest.make({ pageSize: O.some(50) })
  * const wire = await Effect.runPromise(S.encodeEffect(PageRequest)(first))
@@ -232,7 +195,6 @@ export declare namespace TotalCount {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class PageRequest extends S.Opaque<PageRequest, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -251,18 +213,11 @@ export class PageRequest extends S.Opaque<PageRequest, { readonly brand: unique 
   )
 ) {}
 
-/**
- * Companion namespace for {@link PageRequest}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PageRequest {
   /**
-   * Encoded form of {@link PageRequest}.
+   * `PageRequest` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly pageSize?: PageSize.Encoded
@@ -313,51 +268,61 @@ const pageImpl = <const Identifier extends string, Item extends S.Constraint>(
  * An endpoint that always reports its count spreads the page's fields and
  * declares `totalCount` again as required, as the object load response does.
  *
- * **Example** (Decode a page of names)
+ * `Identifier`: Identifier the page schema is annotated with.
  *
- * ```ts import.meta.vitest name="Decode a page of names"
- * import * as Effect from "effect/Effect"
- * import * as O from "effect/Option"
- * import * as S from "effect/Schema"
- * import { Page } from "./Page.model.ts"
+ * `Item`: Schema of one item of the page.
  *
- * const NamePage = Page("NamePage", S.NonEmptyString)
- * const page = await Effect.runPromise(
- *   S.decodeEffect(NamePage)({ data: ["Ada", "Grace"], nextPageToken: "v1.next", totalCount: "2" })
- * )
- * const summary = [page.data.length, O.isSome(page.nextPageToken), O.isSome(page.totalCount)]
- * summary // => [2, true, true]
- * ```
+ * `identifier`: Name that tells this page schema apart from every other page.
  *
- * **Example** (Recognise the last page)
+ * `item`: Schema that decodes one item.
  *
- * ```ts import.meta.vitest name="Recognise the last page"
- * import * as Effect from "effect/Effect"
- * import * as O from "effect/Option"
- * import * as S from "effect/Schema"
- * import { Page } from "./Page.model.ts"
+ * It returns a struct schema of `data`, `nextPageToken` and `totalCount`.
  *
- * const pageOfNames = Page(S.NonEmptyString)
- * const NamePage = pageOfNames("NamePage")
- * const page = await Effect.runPromise(S.decodeEffect(NamePage)({ data: ["Ada"] }))
- * const isLast = O.isNone(page.nextPageToken)
- * isLast // => true
- * ```
- *
- * @typeParam Identifier - Identifier the page schema is annotated with.
- * @typeParam Item - Schema of one item of the page.
- * @param identifier - Name that tells this page schema apart from every other page.
- * @param item - Schema that decodes one item.
- * @returns A struct schema of `data`, `nextPageToken` and `totalCount`.
- * @category factories
- * @since 0.0.0
+ * @category constructors
  */
 export const Page: {
+  /**
+   * Data-last: the arguments other than the value it reads, for a pipe.
+   *
+   * **Example** (Recognise the last page)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import * as S from "effect/Schema"
+   * import { Page } from "@beep/table-schema/Page.model"
+   *
+   * const pageOfNames = Page(S.NonEmptyString)
+   * const NamePage = pageOfNames("NamePage")
+   * const page = await Effect.runPromise(S.decodeEffect(NamePage)({ data: ["Ada"] }))
+   * const isLast = O.isNone(page.nextPageToken)
+   * isLast // => true
+   * ```
+   */
   <Item extends S.Constraint>(
     item: Item
   ): <const Identifier extends string>(
     identifier: Identity.Name<Identifier>
   ) => ReturnType<typeof pageImpl<Identifier, Item>>
+  /**
+   * Data-first: the value it reads, then the other arguments.
+   *
+   * **Example** (Decode a page of names)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import * as S from "effect/Schema"
+   * import { Page } from "@beep/table-schema/Page.model"
+   *
+   * const NamePage = Page("NamePage", S.NonEmptyString)
+   * const page = await Effect.runPromise(
+   *   S.decodeEffect(NamePage)({ data: ["Ada", "Grace"], nextPageToken: "v1.next", totalCount: "2" })
+   * )
+   * const summary = [page.data.length, O.isSome(page.nextPageToken), O.isSome(page.totalCount)]
+   * summary // => [2, true, true]
+   * ```
+   */
   <const Identifier extends string, Item extends S.Constraint>(
     identifier: Identity.Name<Identifier>,
     item: Item

@@ -1,3 +1,9 @@
+/**
+ * How a list is sorted: a property and the direction to sort it in, one key or several.
+ *
+ * @packageDocumentation
+ */
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -17,15 +23,14 @@ import { $I } from "./internal/identity.ts"
  *
  * **Example** (Flip a sort direction)
  *
- * ```ts import.meta.vitest name="Flip a sort direction"
- * import { SortDirection } from "./Ordering.model.ts"
+ * ```ts
+ * import { SortDirection } from "@beep/table-schema/Ordering.model"
  *
  * const flip = SortDirection.match({ Asc: () => SortDirection.Enum.Desc, Desc: () => SortDirection.Enum.Asc })
  * flip("Asc") // => "Desc"
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const SortDirection = LiteralKit(["Asc", "Desc"]).pipe(
   $I.annotate("SortDirection", {
@@ -33,35 +38,21 @@ export const SortDirection = LiteralKit(["Asc", "Desc"]).pipe(
   })
 )
 
-/**
- * Runtime type of {@link SortDirection}.
- *
- * @category models
- * @since 0.0.0
- */
 export type SortDirection = typeof SortDirection.Type
 
-/**
- * Companion namespace for {@link SortDirection}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace SortDirection {
   /**
-   * Encoded form of {@link SortDirection}.
+   * `SortDirection` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof SortDirection.Encoded
+  export type Encoded = "Asc" | "Desc"
 }
 
 /**
  * One key of a sort: a property and, optionally, the direction to sort it in.
  *
  * @category models
- * @since 0.0.0
  */
 export class PropertyOrdering extends S.Opaque<PropertyOrdering, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -77,18 +68,11 @@ export class PropertyOrdering extends S.Opaque<PropertyOrdering, { readonly bran
   )
 ) {}
 
-/**
- * Companion namespace for {@link PropertyOrdering}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PropertyOrdering {
   /**
-   * Encoded form of {@link PropertyOrdering}.
+   * `PropertyOrdering` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly property: PropertyApiName.Encoded
@@ -100,7 +84,6 @@ export declare namespace PropertyOrdering {
  * Orders results by the listed properties, the first one deciding and each later one breaking ties.
  *
  * @category models
- * @since 0.0.0
  */
 export class OrderByFields extends S.Opaque<OrderByFields, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -113,18 +96,11 @@ export class OrderByFields extends S.Opaque<OrderByFields, { readonly brand: uni
   )
 ) {}
 
-/**
- * Companion namespace for {@link OrderByFields}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace OrderByFields {
   /**
-   * Encoded form of {@link OrderByFields}.
+   * `OrderByFields` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Fields"

@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -23,8 +24,11 @@ import { ScalarValue } from "./Value.model.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * An operand of the right family that the property's data type still cannot read: 21.5 for a whole number, "4.5x"
- * for a decimal, a day that never happened.
+ * An operand of the right family that the property's data type still cannot read.
+ *
+ * **Details**
+ *
+ * 21.5 for a whole number, "4.5x" for a decimal, a day that never happened.
  *
  * @category models
  */
@@ -42,16 +46,11 @@ export class OperandUnreadable extends S.Opaque<OperandUnreadable, { readonly br
   )
 ) {}
 
-/**
- * Companion namespace for {@link OperandUnreadable}.
- *
- * @category type-level
- */
 export declare namespace OperandUnreadable {
   /**
-   * Encoded form of {@link OperandUnreadable}.
+   * `OperandUnreadable` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly type: "OperandUnreadable"
@@ -75,8 +74,11 @@ const RefusalKind = LiteralKit([
 ])
 
 /**
- * One reason a query was refused: a violation of the port's filter, ordering, metrics or groupings policy, or an
- * operand the property's data type cannot read.
+ * One reason a query was refused: a policy violation, or an operand its data type cannot read.
+ *
+ * **Details**
+ *
+ * One reason a query was refused: a violation of the port's filter, ordering, metrics or groupings policy, or an operand the property's data type cannot read.
  *
  * @category models
  */
@@ -99,15 +101,32 @@ export const Refusal = RefusalKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link Refusal}.
- *
- * @category models
- */
 export type Refusal = typeof Refusal.Type
 
+export declare namespace Refusal {
+  /**
+   * `Refusal` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | MetricNotAllowed.Encoded
+    | GroupingNotAllowed.Encoded
+    | UnknownProperty.Encoded
+    | OperatorNotAllowed.Encoded
+    | OperandMismatch.Encoded
+    | EmptyCombinator.Encoded
+    | UnknownSortProperty.Encoded
+    | NotOrderable.Encoded
+    | OperandUnreadable.Encoded
+}
+
 /**
- * A table's query that was not run, with every reason; nothing of it is skipped silently.
+ * A table's query that was not run, with every reason.
+ *
+ * **Details**
+ *
+ * ; nothing of it is skipped silently.
  *
  * @category errors
  */
@@ -116,3 +135,15 @@ export class QueryRefused extends S.TaggedError<QueryRefused, { readonly brand: 
   { reasons: S.NonEmptyArray(Refusal) },
   { description: "A table's query that was not run, with every reason." }
 ) {}
+
+export declare namespace QueryRefused {
+  /**
+   * `QueryRefused` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "QueryRefused"
+    readonly reasons: readonly [Refusal.Encoded, ...ReadonlyArray<Refusal.Encoded>]
+  }
+}

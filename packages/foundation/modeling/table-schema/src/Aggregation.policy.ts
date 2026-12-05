@@ -1,15 +1,15 @@
+/**
+ * Which aggregations make sense for which property types, and the check that holds a request to it.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual, flow } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
-/**
- * Which aggregations make sense for which property types, and the check that holds a request to it.
- *
- * @packageDocumentation
- * @since 0.0.0
- */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { AggregationKind } from "./Aggregation.model.ts"
@@ -33,9 +33,8 @@ const distinctCounts = ["Filled", "ExactDistinct"] as const
 
 const dayMetrics = ["Filled", "ExactDistinct", "Min", "Max", "Percentile"] as const
 
-// PT7: a Timestamp has no median, as the port's percentile policy reads numbers only and
-// explorations/data-table/decisions/2026-12-04-thirteen-types-every-format-and-metric.md takes each type's metrics from
-// that policy; days were ruled in by decisions/2026-12-04-the-median-of-an-even-count.md. Not asked.
+// A Timestamp has no median: the port's percentile policy reads numbers only, and each type takes its metrics from
+// that policy (decision thirteen-types-every-format-and-metric); days were ruled in by the-median-of-an-even-count.
 const instantMetrics = ["Filled", "ExactDistinct", "Min", "Max"] as const
 
 const numericMetrics = ["Filled", "ExactDistinct", "Sum", "Avg", "Min", "Max", "Percentile"] as const
@@ -45,15 +44,14 @@ const numericMetrics = ["Filled", "ExactDistinct", "Sum", "Avg", "Min", "Max", "
  *
  * **Example** (Look up the metrics of a type tag)
  *
- * ```ts import.meta.vitest name="Look up the metrics of a type tag"
- * import { allowedMetrics } from "./Aggregation.policy.ts"
+ * ```ts
+ * import { allowedMetrics } from "@beep/table-schema/Aggregation.policy"
  *
  * const facts = [allowedMetrics.Timestamp, allowedMetrics.String]
  * facts // => [["Filled", "ExactDistinct", "Min", "Max"], ["Filled", "ExactDistinct"]]
  * ```
  *
- * @category policies
- * @since 0.0.0
+ * @category predicates
  */
 export const allowedMetrics = {
   Boolean: distinctCounts,
@@ -74,8 +72,7 @@ export const allowedMetrics = {
 /**
  * The metrics a tag allows, as a type: read from {@link allowedMetrics}.
  *
- * @category type-level
- * @since 0.0.0
+ * @category models
  */
 export type MetricOf<T extends PropertyTypeKind> = (typeof allowedMetrics)[T][number]
 
@@ -84,19 +81,18 @@ export type MetricOf<T extends PropertyTypeKind> = (typeof allowedMetrics)[T][nu
  *
  * **Example** (Read the metrics of an array of integers)
  *
- * ```ts import.meta.vitest name="Read the metrics of an array of integers"
+ * ```ts
  * import * as A from "effect/Array"
- * import { metricsFor } from "./Aggregation.policy.ts"
- * import { IntegerType, StringType } from "./DataType.model.ts"
- * import { ArrayType } from "./Property.model.ts"
+ * import { metricsFor } from "@beep/table-schema/Aggregation.policy"
+ * import { IntegerType, StringType } from "@beep/table-schema/DataType.model"
+ * import { ArrayType } from "@beep/table-schema/Property.model"
  *
  * const scores = ArrayType.make({ elementType: IntegerType.make({}) })
  * const facts = [A.contains(metricsFor(scores), "Sum"), A.contains(metricsFor(StringType.make({})), "Sum")]
  * facts // => [true, false]
  * ```
  *
- * @category projections
- * @since 0.0.0
+ * @category getters
  */
 export const metricsFor = (type: PropertyType): ReadonlyArray<PropertyMetricKind> =>
   PropertyType.matchOrElse(
@@ -116,8 +112,7 @@ const exactOnly = ["Exact"] as const
 /**
  * The ways objects can be grouped by a property of each type.
  *
- * @category policies
- * @since 0.0.0
+ * @category predicates
  */
 export const allowedGroupings = {
   Boolean: exactOnly,
@@ -138,8 +133,7 @@ export const allowedGroupings = {
 /**
  * The groupings a tag allows, as a type: read from {@link allowedGroupings}.
  *
- * @category type-level
- * @since 0.0.0
+ * @category models
  */
 export type GroupingOf<T extends PropertyTypeKind> = (typeof allowedGroupings)[T][number]
 
@@ -148,17 +142,16 @@ export type GroupingOf<T extends PropertyTypeKind> = (typeof allowedGroupings)[T
  *
  * **Example** (Read the groupings of an array of strings)
  *
- * ```ts import.meta.vitest name="Read the groupings of an array of strings"
- * import { groupingsFor } from "./Aggregation.policy.ts"
- * import { StringType } from "./DataType.model.ts"
- * import { ArrayType } from "./Property.model.ts"
+ * ```ts
+ * import { groupingsFor } from "@beep/table-schema/Aggregation.policy"
+ * import { StringType } from "@beep/table-schema/DataType.model"
+ * import { ArrayType } from "@beep/table-schema/Property.model"
  *
  * const tags = ArrayType.make({ elementType: StringType.make({}) })
  * groupingsFor(tags) // => ["Exact"]
  * ```
  *
- * @category projections
- * @since 0.0.0
+ * @category getters
  */
 export const groupingsFor = (type: PropertyType): ReadonlyArray<GroupByKind> =>
   PropertyType.matchOrElse(
@@ -178,19 +171,18 @@ export const groupingsFor = (type: PropertyType): ReadonlyArray<GroupByKind> =>
  *
  * **Example** (Describe a result kind)
  *
- * ```ts import.meta.vitest name="Describe a result kind"
- * import { MetricResultKind } from "./Aggregation.policy.ts"
+ * ```ts
+ * import { MetricResultKind } from "@beep/table-schema/Aggregation.policy"
  *
  * const describe = MetricResultKind.match({
- *   integer: () => "a whole number",
- *   numeric: () => "a number",
- *   sameAsProperty: () => "a value of the property's own type",
+ *   Integer: () => "a whole number",
+ *   Numeric: () => "a number",
+ *   SameAsProperty: () => "a value of the property's own type",
  * })
  * describe("SameAsProperty") // => "a value of the property's own type"
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const MetricResultKind = LiteralKit(["Integer", "Numeric", "SameAsProperty"]).pipe(
   $I.annotate("MetricResultKind", {
@@ -198,28 +190,15 @@ export const MetricResultKind = LiteralKit(["Integer", "Numeric", "SameAsPropert
   })
 )
 
-/**
- * Runtime type of {@link MetricResultKind}.
- *
- * @category models
- * @since 0.0.0
- */
 export type MetricResultKind = typeof MetricResultKind.Type
 
-/**
- * Companion namespace for {@link MetricResultKind}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace MetricResultKind {
   /**
-   * Encoded form of {@link MetricResultKind}.
+   * `MetricResultKind` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof MetricResultKind.Encoded
+  export type Encoded = "Integer" | "Numeric" | "SameAsProperty"
 }
 
 /**
@@ -227,15 +206,14 @@ export declare namespace MetricResultKind {
  *
  * **Example** (Tell which metrics keep the property's type)
  *
- * ```ts import.meta.vitest name="Tell which metrics keep the property's type"
- * import { metricResultKind } from "./Aggregation.policy.ts"
+ * ```ts
+ * import { metricResultKind } from "@beep/table-schema/Aggregation.policy"
  *
- * const facts = [metricResultKind.count, metricResultKind.avg, metricResultKind.max]
+ * const facts = [metricResultKind.Count, metricResultKind.Avg, metricResultKind.Max]
  * facts // => ["Integer", "Numeric", "SameAsProperty"]
  * ```
  *
- * @category policies
- * @since 0.0.0
+ * @category predicates
  */
 export const metricResultKind: { readonly [Metric in AggregationKind]: MetricResultKind } = {
   Count: "Integer",
@@ -259,7 +237,6 @@ const AggregationViolationKind = LiteralKit(["UnknownProperty", "MetricNotAllowe
  * A metric or a grouping reads a property, or a struct field, that the object type does not declare.
  *
  * @category models
- * @since 0.0.0
  */
 export class UnknownAggregatedProperty extends S.Opaque<UnknownAggregatedProperty, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -275,18 +252,11 @@ export class UnknownAggregatedProperty extends S.Opaque<UnknownAggregatedPropert
   )
 ) {}
 
-/**
- * Companion namespace for {@link UnknownAggregatedProperty}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace UnknownAggregatedProperty {
   /**
-   * Encoded form of {@link UnknownAggregatedProperty}.
+   * `UnknownAggregatedProperty` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "UnknownProperty"
@@ -296,10 +266,13 @@ export declare namespace UnknownAggregatedProperty {
 }
 
 /**
- * A request computes a metric that the property's type does not admit, such as the sum of a string.
+ * A request computes a metric that the property's type does not admit.
+ *
+ * **Details**
+ *
+ * , such as the sum of a string.
  *
  * @category models
- * @since 0.0.0
  */
 export class MetricNotAllowed extends S.Opaque<MetricNotAllowed, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -315,18 +288,11 @@ export class MetricNotAllowed extends S.Opaque<MetricNotAllowed, { readonly bran
   )
 ) {}
 
-/**
- * Companion namespace for {@link MetricNotAllowed}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace MetricNotAllowed {
   /**
-   * Encoded form of {@link MetricNotAllowed}.
+   * `MetricNotAllowed` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "MetricNotAllowed"
@@ -338,10 +304,13 @@ export declare namespace MetricNotAllowed {
 }
 
 /**
- * A request groups by a property in a way its type does not admit, such as exact grouping on a struct.
+ * A request groups by a property in a way its type does not admit.
+ *
+ * **Details**
+ *
+ * , such as exact grouping on a struct.
  *
  * @category models
- * @since 0.0.0
  */
 export class GroupingNotAllowed extends S.Opaque<GroupingNotAllowed, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -357,18 +326,11 @@ export class GroupingNotAllowed extends S.Opaque<GroupingNotAllowed, { readonly 
   )
 ) {}
 
-/**
- * Companion namespace for {@link GroupingNotAllowed}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace GroupingNotAllowed {
   /**
-   * Encoded form of {@link GroupingNotAllowed}.
+   * `GroupingNotAllowed` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "GroupingNotAllowed"
@@ -384,16 +346,15 @@ export declare namespace GroupingNotAllowed {
  *
  * **Example** (Explain a violation in words)
  *
- * ```ts import.meta.vitest name="Explain a violation in words"
- * import { AggregationViolation, MetricNotAllowed } from "./Aggregation.policy.ts"
- * import { PropertyApiName } from "./Identifier.model.ts"
- * import { PropertyByName } from "./Property.model.ts"
+ * ```ts
+ * import { AggregationViolation, MetricNotAllowed } from "@beep/table-schema/Aggregation.policy"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+ * import { PropertyByName } from "@beep/table-schema/Property.model"
  *
  * const explain = AggregationViolation.match({
- *   unknownProperty: ({ operation }) => `${operation} reads an undeclared property`,
- *   metricNotAllowed: ({ metric, propertyType }) => `${metric} does not apply to ${propertyType}`,
- *   groupingNotAllowed: ({ grouping, propertyType }) => `${propertyType} cannot be grouped by ${grouping}`,
- *   durationUnitNotAllowed: ({ unit, propertyType }) => `a ${propertyType} has no ${unit}`,
+ *   UnknownProperty: ({ operation }) => `${operation} reads an undeclared property`,
+ *   MetricNotAllowed: ({ metric, propertyType }) => `${metric} does not apply to ${propertyType}`,
+ *   GroupingNotAllowed: ({ grouping, propertyType }) => `${propertyType} cannot be grouped by ${grouping}`,
  * })
  * const violation = MetricNotAllowed.make({
  *   metric: "Sum",
@@ -401,11 +362,10 @@ export declare namespace GroupingNotAllowed {
  *   propertyType: "String",
  *   allowed: ["ExactDistinct"],
  * })
- * explain(violation) // => "sum does not apply to string"
+ * explain(violation) // => "Sum does not apply to String"
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const AggregationViolation = AggregationViolationKind.mapMembers(() =>
   Tuple.make(UnknownAggregatedProperty, MetricNotAllowed, GroupingNotAllowed)
@@ -416,26 +376,13 @@ export const AggregationViolation = AggregationViolationKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link AggregationViolation}.
- *
- * @category models
- * @since 0.0.0
- */
 export type AggregationViolation = typeof AggregationViolation.Type
 
-/**
- * Companion namespace for {@link AggregationViolation}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace AggregationViolation {
   /**
-   * Encoded form of {@link AggregationViolation}.
+   * `AggregationViolation` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded = UnknownAggregatedProperty.Encoded | MetricNotAllowed.Encoded | GroupingNotAllowed.Encoded
 }
@@ -472,7 +419,10 @@ const checkMetric =
       )
     })
 
-const checkTypedGrouping = (grouping: GroupBy, dataType: PropertyType): ReadonlyArray<AggregationViolation> =>
+const checkTypedGrouping: {
+  (grouping: GroupBy, dataType: PropertyType): ReadonlyArray<AggregationViolation>
+  (dataType: PropertyType): (grouping: GroupBy) => ReadonlyArray<AggregationViolation>
+} = dual(2, (grouping: GroupBy, dataType: PropertyType): ReadonlyArray<AggregationViolation> =>
   A.contains(groupingsFor(dataType), grouping.type)
     ? A.empty()
     : A.of(
@@ -483,6 +433,7 @@ const checkTypedGrouping = (grouping: GroupBy, dataType: PropertyType): Readonly
           allowed: groupingsFor(dataType)
         })
       )
+)
 
 const checkGrouping =
   (properties: PropertyTable) =>
@@ -501,16 +452,62 @@ const isPropertyMetric = (metric: Aggregation): metric is PropertyMetric => !Agg
 /**
  * Checks the metrics and groupings of a request against the properties of an object type and returns every violation.
  *
- * @category validation
- * @since 0.0.0
+ * @category predicates
  */
 export const checkAggregation: {
+  /**
+   * Data-last: the arguments other than the value it reads, for a pipe.
+   *
+   * **Example** (Refuse the sum of a text in a pipe)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import { sum } from "@beep/table-schema/Aggregation.behavior"
+   * import { AggregateRequest } from "@beep/table-schema/Aggregation.model"
+   * import { checkAggregation } from "@beep/table-schema/Aggregation.policy"
+   * import { IntegerType, StringType } from "@beep/table-schema/DataType.model"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
+   *
+   * const quantity = PropertyApiName.make("quantity")
+   * const name = PropertyApiName.make("name")
+   * const properties = {
+   *   [quantity]: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *   [name]: PropertyDefinition.make({ dataType: StringType.make({}) })
+   * }
+   * const found = pipe(AggregateRequest.make({ aggregations: [sum(name)] }), checkAggregation(properties))
+   * A.map(found, (violation) => violation.type) // => ["MetricNotAllowed"]
+   * ```
+   */
   (
     properties: PropertyTable
   ): (request: {
     readonly aggregations: ReadonlyArray<Aggregation>
     readonly groupBy: ReadonlyArray<GroupBy>
   }) => ReadonlyArray<AggregationViolation>
+  /**
+   * Data-first: the value it reads, then the other arguments.
+   *
+   * **Example** (Admit the sum of a quantity)
+   *
+   * ```ts
+   * import { sum } from "@beep/table-schema/Aggregation.behavior"
+   * import { AggregateRequest } from "@beep/table-schema/Aggregation.model"
+   * import { checkAggregation } from "@beep/table-schema/Aggregation.policy"
+   * import { IntegerType, StringType } from "@beep/table-schema/DataType.model"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
+   *
+   * const quantity = PropertyApiName.make("quantity")
+   * const name = PropertyApiName.make("name")
+   * const properties = {
+   *   [quantity]: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *   [name]: PropertyDefinition.make({ dataType: StringType.make({}) })
+   * }
+   * checkAggregation(AggregateRequest.make({ aggregations: [sum(quantity)] }), properties) // => []
+   * ```
+   */
   (
     request: { readonly aggregations: ReadonlyArray<Aggregation>; readonly groupBy: ReadonlyArray<GroupBy> },
     properties: PropertyTable

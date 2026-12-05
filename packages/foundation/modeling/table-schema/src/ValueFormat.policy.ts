@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -16,9 +17,16 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { PropertyTypeKind } from "./DataType.values.ts"
 import { PropertyApiName } from "./Identifier.model.ts"
-import type { PropertyDefinition, PropertyType } from "./Property.model.ts"
-import type { PropertyOrConstant, ValueFormat } from "./ValueFormat.model.ts"
-import { NumberFormat, ValueFormat as ValueFormatSchema } from "./ValueFormat.model.ts"
+import type { PropertyDefinition } from "./Property.model.ts"
+import { PropertyType } from "./Property.model.ts"
+import type { ValueFormat } from "./ValueFormat.model.ts"
+import {
+  DatetimeFormat,
+  DatetimeTimezone,
+  NumberFormat,
+  PropertyOrConstant,
+  ValueFormat as ValueFormatSchema
+} from "./ValueFormat.model.ts"
 import { DatetimePreset, NumberFormatKind, ValueFormatKind } from "./ValueFormat.values.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -38,13 +46,13 @@ const noFormats = [] as const
  * **Example** (Look up the rules of a type tag)
  *
  * ```ts
- * import { allowedFormats } from "./ValueFormat.policy.ts"
+ * import { allowedFormats } from "@beep/table-schema/ValueFormat.policy"
  *
  * const facts = [allowedFormats.Integer, allowedFormats.Array]
  * facts // => [["Number"], []]
  * ```
  *
- * @category policies
+ * @category predicates
  */
 export const allowedFormats = {
   Boolean: ["Boolean"],
@@ -71,7 +79,7 @@ const fractionalNumberFormats = A.filter(everyNumberFormat, (kind) => kind !== "
  * The number formats a property of each type admits: every one for a whole number, every one but fixed values (whose
  * keys are integers) for a number with a fraction, none for a type that is not a number.
  *
- * @category policies
+ * @category predicates
  */
 export const allowedNumberFormats: { readonly [Kind in PropertyTypeKind]: ReadonlyArray<NumberFormatKind> } = {
   Boolean: [],
@@ -93,7 +101,7 @@ export const allowedNumberFormats: { readonly [Kind in PropertyTypeKind]: Readon
  * The date presets a property of each type admits: on a day, the ones that print no time of day (a day has none); on
  * an instant, all seven.
  *
- * @category policies
+ * @category predicates
  */
 export const allowedDatetimePresets: { readonly [Kind in PropertyTypeKind]: ReadonlyArray<DatetimePreset> } = {
   Boolean: [],
@@ -124,6 +132,10 @@ const FormatViolationKind = LiteralKit([
 ])
 
 /**
+ * A column is given a kind of formatting rule its property's type does not admit.
+ *
+ * **Details**
+ *
  * A column is given a kind of rule its property's type does not admit, such as a number's rule on text.
  *
  * @category models
@@ -142,16 +154,11 @@ export class FormatNotAllowed extends S.Opaque<FormatNotAllowed, { readonly bran
   )
 ) {}
 
-/**
- * Companion namespace for {@link FormatNotAllowed}.
- *
- * @category type-level
- */
 export declare namespace FormatNotAllowed {
   /**
-   * Encoded form of {@link FormatNotAllowed}.
+   * `FormatNotAllowed` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly type: "FormatNotAllowed"
@@ -163,7 +170,11 @@ export declare namespace FormatNotAllowed {
 }
 
 /**
- * A number's rule uses a number format the property's type does not admit, such as fixed values on a decimal.
+ * A number's rule uses a number format the property's type does not admit.
+ *
+ * **Details**
+ *
+ * , such as fixed values on a decimal.
  *
  * @category models
  */
@@ -181,16 +192,11 @@ export class NumberFormatNotAllowed extends S.Opaque<NumberFormatNotAllowed, { r
   )
 ) {}
 
-/**
- * Companion namespace for {@link NumberFormatNotAllowed}.
- *
- * @category type-level
- */
 export declare namespace NumberFormatNotAllowed {
   /**
-   * Encoded form of {@link NumberFormatNotAllowed}.
+   * `NumberFormatNotAllowed` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly type: "NumberFormatNotAllowed"
@@ -202,7 +208,11 @@ export declare namespace NumberFormatNotAllowed {
 }
 
 /**
- * A date's or an instant's rule uses a preset the property's type does not admit, such as a time of day on a day.
+ * A date's or an instant's rule uses a preset the property's type does not admit.
+ *
+ * **Details**
+ *
+ * , such as a time of day on a day.
  *
  * @category models
  */
@@ -220,16 +230,11 @@ export class PresetNotAllowed extends S.Opaque<PresetNotAllowed, { readonly bran
   )
 ) {}
 
-/**
- * Companion namespace for {@link PresetNotAllowed}.
- *
- * @category type-level
- */
 export declare namespace PresetNotAllowed {
   /**
-   * Encoded form of {@link PresetNotAllowed}.
+   * `PresetNotAllowed` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly type: "PresetNotAllowed"
@@ -241,6 +246,10 @@ export declare namespace PresetNotAllowed {
 }
 
 /**
+ * A formatting rule reads its text from a sibling property the object type does not declare.
+ *
+ * **Details**
+ *
  * A rule reads its text (a unit, a currency, a zone) from a sibling property the object type does not declare.
  *
  * @category models
@@ -257,16 +266,11 @@ export class SiblingMissing extends S.Opaque<SiblingMissing, { readonly brand: u
   )
 ) {}
 
-/**
- * Companion namespace for {@link SiblingMissing}.
- *
- * @category type-level
- */
 export declare namespace SiblingMissing {
   /**
-   * Encoded form of {@link SiblingMissing}.
+   * `SiblingMissing` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly type: "SiblingMissing"
@@ -276,6 +280,10 @@ export declare namespace SiblingMissing {
 }
 
 /**
+ * A formatting rule reads its text from a sibling property that does not hold text.
+ *
+ * **Details**
+ *
  * A rule reads its text from a sibling property that does not hold text.
  *
  * @category models
@@ -293,16 +301,11 @@ export class SiblingNotText extends S.Opaque<SiblingNotText, { readonly brand: u
   )
 ) {}
 
-/**
- * Companion namespace for {@link SiblingNotText}.
- *
- * @category type-level
- */
 export declare namespace SiblingNotText {
   /**
-   * Encoded form of {@link SiblingNotText}.
+   * `SiblingNotText` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly type: "SiblingNotText"
@@ -313,7 +316,11 @@ export declare namespace SiblingNotText {
 }
 
 /**
- * One way a column's formatting rule can disagree with the property it prints or the object type it reads.
+ * One way a column's formatting rule can disagree with the property it prints or the object type.
+ *
+ * **Details**
+ *
+ * it reads.
  *
  * @category models
  */
@@ -326,23 +333,13 @@ export const FormatViolation = FormatViolationKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link FormatViolation}.
- *
- * @category models
- */
 export type FormatViolation = typeof FormatViolation.Type
 
-/**
- * Companion namespace for {@link FormatViolation}.
- *
- * @category type-level
- */
 export declare namespace FormatViolation {
   /**
-   * Encoded form of {@link FormatViolation}.
+   * `FormatViolation` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded =
     | FormatNotAllowed.Encoded
@@ -359,7 +356,10 @@ export declare namespace FormatViolation {
 type PropertyTable = Readonly<Record<PropertyApiName, PropertyDefinition>>
 
 const lookupOf = (source: PropertyOrConstant): ReadonlyArray<PropertyApiName> =>
-  source.type === "PropertyType" ? [source.propertyApiName] : []
+  PropertyOrConstant.match(source, {
+    PropertyType: ({ propertyApiName }): ReadonlyArray<PropertyApiName> => [propertyApiName],
+    Constant: (): ReadonlyArray<PropertyApiName> => []
+  })
 
 const optionalLookup = (source: O.Option<PropertyOrConstant>): ReadonlyArray<PropertyApiName> =>
   O.match(source, { onNone: () => [], onSome: lookupOf })
@@ -368,7 +368,7 @@ const optionalLookup = (source: O.Option<PropertyOrConstant>): ReadonlyArray<Pro
  * The sibling properties a rule reads its text from: a currency's code, a unit, an affix's two sides, an instant's
  * fixed zone. A rule with none of these reads only its own value.
  *
- * @category projections
+ * @category getters
  */
 export const siblingsOf = (rule: ValueFormat): ReadonlyArray<PropertyApiName> =>
   ValueFormatSchema.match(rule, {
@@ -384,24 +384,72 @@ export const siblingsOf = (rule: ValueFormat): ReadonlyArray<PropertyApiName> =>
         Scale: () => [],
         Ratio: () => []
       }),
-    Timestamp: ({ displayTimezone }) => (displayTimezone.type === "Static" ? lookupOf(displayTimezone.zoneId) : []),
+    Timestamp: ({ displayTimezone }) =>
+      DatetimeTimezone.guards.Static(displayTimezone) ? lookupOf(displayTimezone.zoneId) : [],
     Date: () => [],
     Boolean: () => [],
     KnownType: () => []
   })
 
 const presetOf = (rule: ValueFormat): O.Option<DatetimePreset> =>
-  (rule.type === "Date" || rule.type === "Timestamp") && rule.format.type === "LocalizedFormat"
+  ValueFormatSchema.isAnyOf(["Date", "Timestamp"])(rule) && DatetimeFormat.guards.LocalizedFormat(rule.format)
     ? O.some(rule.format.preset)
     : O.none()
 
 /**
  * Checks whether a named format parameter can read text from its sibling.
  *
- * @category validation
+ * @category predicates
  */
 export const checkFormatSibling: {
+  /**
+   * Data-last: the arguments other than the value it reads, for a pipe.
+   *
+   * **Example** (Admit a unit read from a text, in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { IntegerType, StringType } from "@beep/table-schema/DataType.model"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
+   * import { checkFormatSibling } from "@beep/table-schema/ValueFormat.policy"
+   *
+   * const quantity = PropertyApiName.make("quantityOnHand")
+   * const uom = PropertyApiName.make("uom")
+   * const count = PropertyApiName.make("count")
+   * const properties = {
+   *   [quantity]: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *   [uom]: PropertyDefinition.make({ dataType: StringType.make({}) }),
+   *   [count]: PropertyDefinition.make({ dataType: IntegerType.make({}) })
+   * }
+   * pipe(uom, checkFormatSibling(quantity, properties)) // => []
+   * ```
+   */
   (property: PropertyApiName, properties: PropertyTable): (sibling: PropertyApiName) => ReadonlyArray<FormatViolation>
+  /**
+   * Data-first: the value it reads, then the other arguments.
+   *
+   * **Example** (Refuse a unit read from a number)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { IntegerType, StringType } from "@beep/table-schema/DataType.model"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
+   * import { checkFormatSibling } from "@beep/table-schema/ValueFormat.policy"
+   *
+   * const quantity = PropertyApiName.make("quantityOnHand")
+   * const uom = PropertyApiName.make("uom")
+   * const count = PropertyApiName.make("count")
+   * const properties = {
+   *   [quantity]: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *   [uom]: PropertyDefinition.make({ dataType: StringType.make({}) }),
+   *   [count]: PropertyDefinition.make({ dataType: IntegerType.make({}) })
+   * }
+   * const found = checkFormatSibling(count, quantity, properties)
+   * A.map(found, (violation) => violation.type) // => ["SiblingNotText"]
+   * ```
+   */
   (sibling: PropertyApiName, property: PropertyApiName, properties: PropertyTable): ReadonlyArray<FormatViolation>
 } = dual(
   3,
@@ -409,7 +457,7 @@ export const checkFormatSibling: {
     O.match(R.get(properties, sibling), {
       onNone: () => [SiblingMissing.make({ property, sibling })],
       onSome: (definition) =>
-        definition.dataType.type === "String"
+        PropertyType.guards.String(definition.dataType)
           ? []
           : [SiblingNotText.make({ property, sibling, siblingType: definition.dataType.type })]
     })
@@ -420,13 +468,74 @@ export const checkFormatSibling: {
  * every violation: a kind of rule, a number format or a preset the property's type does not admit, and each sibling it
  * reads that is not declared or is not text (each naming both fields).
  *
- * @category validation
+ * @category predicates
  */
 export const checkFormat: {
+  /**
+   * Data-last: the arguments other than the value it reads, for a pipe.
+   *
+   * **Example** (Admit a quantity printed with its unit, in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { IntegerType, StringType } from "@beep/table-schema/DataType.model"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
+   * import { NumberFormat, NumberValueFormat, PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
+   * import { checkFormat } from "@beep/table-schema/ValueFormat.policy"
+   *
+   * const quantity = PropertyApiName.make("quantityOnHand")
+   * const uom = PropertyApiName.make("uom")
+   * const count = PropertyApiName.make("count")
+   * const properties = {
+   *   [quantity]: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *   [uom]: PropertyDefinition.make({ dataType: StringType.make({}) }),
+   *   [count]: PropertyDefinition.make({ dataType: IntegerType.make({}) })
+   * }
+   * const inUnit = (unit: PropertyApiName) =>
+   *   NumberValueFormat.make({
+   *     format: NumberFormat.cases.CustomUnit.make({
+   *       unit: PropertyOrConstant.cases.PropertyType.make({ propertyApiName: unit })
+   *     })
+   *   })
+   * pipe(inUnit(uom), checkFormat({ name: quantity, type: IntegerType.make({}) }, properties)) // => []
+   * ```
+   */
   (
     property: { readonly name: PropertyApiName; readonly type: PropertyType },
     properties: PropertyTable
   ): (rule: ValueFormat) => ReadonlyArray<FormatViolation>
+  /**
+   * Data-first: the value it reads, then the other arguments.
+   *
+   * **Example** (Refuse a unit read from an undeclared sibling)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { IntegerType, StringType } from "@beep/table-schema/DataType.model"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
+   * import { NumberFormat, NumberValueFormat, PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
+   * import { checkFormat } from "@beep/table-schema/ValueFormat.policy"
+   *
+   * const quantity = PropertyApiName.make("quantityOnHand")
+   * const uom = PropertyApiName.make("uom")
+   * const count = PropertyApiName.make("count")
+   * const properties = {
+   *   [quantity]: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *   [uom]: PropertyDefinition.make({ dataType: StringType.make({}) }),
+   *   [count]: PropertyDefinition.make({ dataType: IntegerType.make({}) })
+   * }
+   * const inUnit = (unit: PropertyApiName) =>
+   *   NumberValueFormat.make({
+   *     format: NumberFormat.cases.CustomUnit.make({
+   *       unit: PropertyOrConstant.cases.PropertyType.make({ propertyApiName: unit })
+   *     })
+   *   })
+   * const found = checkFormat(inUnit(PropertyApiName.make("unit")), { name: quantity, type: IntegerType.make({}) }, properties)
+   * A.map(found, (violation) => violation.type) // => ["SiblingMissing"]
+   * ```
+   */
   (
     rule: ValueFormat,
     property: { readonly name: PropertyApiName; readonly type: PropertyType },
@@ -445,7 +554,9 @@ export const checkFormat: {
       ? []
       : [FormatNotAllowed.make({ property: property.name, kind: rule.type, propertyType: tag, allowed: kinds })]
     const number: ReadonlyArray<FormatViolation> =
-      rule.type === "Number" && A.contains(kinds, rule.type) && !A.contains(allowedNumberFormats[tag], rule.format.type)
+      ValueFormatSchema.guards.Number(rule) &&
+      A.contains(kinds, rule.type) &&
+      !A.contains(allowedNumberFormats[tag], rule.format.type)
         ? [
             NumberFormatNotAllowed.make({
               property: property.name,

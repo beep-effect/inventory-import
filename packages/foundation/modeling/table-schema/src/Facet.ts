@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { PropertyApiName } from "./Identifier.model.ts"
@@ -20,15 +22,23 @@ export const RowCount = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
   $I.annotate("RowCount", { description: "A count of rows: a whole number, never below zero." })
 )
 
-/**
- * Runtime type of {@link RowCount}.
- *
- * @category models
- */
 export type RowCount = typeof RowCount.Type
 
+export declare namespace RowCount {
+  /**
+   * `RowCount` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = number
+}
+
 /**
- * How many values a facet lists at most: a whole number from 1.
+ * How many values a facet lists at most.
+ *
+ * **Details**
+ *
+ * A whole number from 1.
  *
  * @category models
  */
@@ -36,18 +46,25 @@ export const FacetLimit = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
   $I.annotate("FacetLimit", { description: "How many values a facet lists at most." })
 )
 
-/**
- * Runtime type of {@link FacetLimit}.
- *
- * @category models
- */
 export type FacetLimit = typeof FacetLimit.Type
+
+export declare namespace FacetLimit {
+  /**
+   * `FacetLimit` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = number
+}
 
 const property = PropertyApiName.annotateKey({ description: "The property the facet counts." })
 
 /**
- * What a screen asks a source to count for one column: its values (a quick filter's list, at most `limit` of them) or
- * its lowest and highest value (a range).
+ * What a screen asks a source to count for one column.
+ *
+ * **Details**
+ *
+ * Its values (a quick filter's list, at most `limit` of them) or its lowest and highest value (a range).
  *
  * @category models
  */
@@ -62,16 +79,25 @@ export const FacetRequest = S.TaggedUnion({
   Bounds: { property }
 }).pipe($I.annotate("FacetRequest", { description: "What a screen asks a source to count for one column." }))
 
-/**
- * Runtime type of {@link FacetRequest}.
- *
- * @category models
- */
 export type FacetRequest = typeof FacetRequest.Type
 
+export declare namespace FacetRequest {
+  /**
+   * `FacetRequest` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Values"; readonly property: string; readonly limit: number }
+    | { readonly _tag: "Bounds"; readonly property: string }
+}
+
 /**
- * One value of a facet and how many rows it would show: the same encoded scalar a condition holds, so ticking it
- * writes a condition with no conversion.
+ * One value of a facet and how many rows it would show.
+ *
+ * **Details**
+ *
+ * The same encoded scalar a condition holds, so ticking it writes a condition with no conversion.
  *
  * @category models
  */
@@ -82,16 +108,11 @@ export class FacetValue extends S.Opaque<FacetValue, { readonly brand: unique sy
   }).pipe($I.annotate("FacetValue", { description: "One value of a facet and how many rows it would show." }))
 ) {}
 
-/**
- * Companion namespace for {@link FacetValue}.
- *
- * @category type-level
- */
 export declare namespace FacetValue {
   /**
-   * Encoded form of {@link FacetValue}.
+   * `FacetValue` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly value: ScalarValue.Encoded
@@ -100,12 +121,11 @@ export declare namespace FacetValue {
 }
 
 /**
- * What a source counted for one column. `Values`: the declared codes (listed even at 0) and the values found, in the
- * order of the words shown, each with its count; `blank` the rows with no value (the "Not set" entry's count); `held`
- * the held rows with no value whatever the query (the entry is offered only when some are); `distinct` how
- * many values were found; `truncated` whether the limit cut the list. A list's facet counts each element, so one row
- * counts under several values. `Bounds`: the lowest and highest value of the column's own (none when every row is
- * blank), and the blank rows.
+ * What a source counted for one column: its values or its bounds.
+ *
+ * **Details**
+ *
+ * What a source counted for one column. `Values`: the declared codes (listed even at 0) and the values found, in the order of the words shown, each with its count; `blank` the rows with no value (the "Not set" entry's count); `held` the held rows with no value whatever the query (the entry is offered only when some are); `distinct` how many values were found; `truncated` whether the limit cut the list. A list's facet counts each element, so one row counts under several values. `Bounds`: the lowest and highest value of the column's own (none when every row is blank), and the blank rows.
  *
  * @category models
  */
@@ -130,15 +150,39 @@ export const Facet = S.TaggedUnion({
   }
 }).pipe($I.annotate("Facet", { description: "What a source counted for one column: its values or its bounds." }))
 
-/**
- * Runtime type of {@link Facet}.
- *
- * @category models
- */
 export type Facet = typeof Facet.Type
 
+export declare namespace Facet {
+  /**
+   * `Facet` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | {
+        readonly _tag: "Values"
+        readonly property: string
+        readonly values: readonly FacetValue.Encoded[]
+        readonly blank: number
+        readonly held: number
+        readonly distinct: number
+        readonly truncated: boolean
+      }
+    | {
+        readonly _tag: "Bounds"
+        readonly property: string
+        readonly min: O.Option<string | number | boolean>
+        readonly max: O.Option<string | number | boolean>
+        readonly blank: number
+      }
+}
+
 /**
- * What a quick facet has ticked on one property: the values, and whether "Not set" is ticked.
+ * What a quick facet has ticked on one property.
+ *
+ * **Details**
+ *
+ * The values, and whether "Not set" is ticked.
  *
  * @category models
  */
@@ -149,16 +193,11 @@ export class FacetChoice extends S.Opaque<FacetChoice, { readonly brand: unique 
   }).pipe($I.annotate("FacetChoice", { description: "What a quick facet has ticked on one property." }))
 ) {}
 
-/**
- * Companion namespace for {@link FacetChoice}.
- *
- * @category type-level
- */
 export declare namespace FacetChoice {
   /**
-   * Encoded form of {@link FacetChoice}.
+   * `FacetChoice` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly values: ReadonlyArray<ScalarValue.Encoded>

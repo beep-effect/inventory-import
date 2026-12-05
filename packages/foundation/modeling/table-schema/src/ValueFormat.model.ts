@@ -1,14 +1,15 @@
-import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as Tuple from "effect/Tuple"
-
 /**
  * Display-formatting rules: how an application prints the value of a property.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
+
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as R from "@beep/utils/Record"
 
@@ -38,7 +39,6 @@ const PropertyOrConstantKind = LiteralKit(["Constant", "PropertyType"])
  * Text that is the same for every object.
  *
  * @category models
- * @since 0.0.0
  */
 export class StringConstant extends S.Opaque<StringConstant, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -47,18 +47,11 @@ export class StringConstant extends S.Opaque<StringConstant, { readonly brand: u
   }).pipe($I.annotate("StringConstant", { description: "Text that is the same for every object." }))
 ) {}
 
-/**
- * Companion namespace for {@link StringConstant}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace StringConstant {
   /**
-   * Encoded form of {@link StringConstant}.
+   * `StringConstant` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Constant"
@@ -76,7 +69,6 @@ export declare namespace StringConstant {
  * loaded or is null there is no text.
  *
  * @category models
- * @since 0.0.0
  */
 export class PropertyLookup extends S.Opaque<PropertyLookup, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -91,18 +83,11 @@ export class PropertyLookup extends S.Opaque<PropertyLookup, { readonly brand: u
   )
 ) {}
 
-/**
- * Companion namespace for {@link PropertyLookup}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PropertyLookup {
   /**
-   * Encoded form of {@link PropertyLookup}.
+   * `PropertyLookup` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "PropertyType"
@@ -111,9 +96,11 @@ export declare namespace PropertyLookup {
 }
 
 /**
- * A piece of text a formatting rule needs: fixed, or read from a sibling property of the same object.
+ * Text a formatting rule needs: fixed, or read from a sibling property of the same object.
  *
  * **Details**
+ *
+ * A piece of text a formatting rule needs: fixed, or read from a sibling property of the same object.
  *
  * This is what makes a rule data-driven per object: the currency code of an
  * amount, the unit of a measurement, the affixes around a number and the time
@@ -121,12 +108,12 @@ export declare namespace PropertyLookup {
  *
  * **Example** (Resolve a currency code against an object)
  *
- * ```ts import.meta.vitest name="Resolve a currency code against an object"
+ * ```ts
  * import * as A from "effect/Array"
  * import * as O from "effect/Option"
  * import * as R from "effect/Record"
- * import { PropertyApiName } from "./Identifier.model.ts"
- * import { PropertyOrConstant } from "./ValueFormat.model.ts"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+ * import { PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
  *
  * const row: Record<string, string> = { currency: "EUR" }
  * const resolve = PropertyOrConstant.match({
@@ -142,7 +129,6 @@ export declare namespace PropertyLookup {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const PropertyOrConstant = PropertyOrConstantKind.mapMembers(() =>
   Tuple.make(StringConstant, PropertyLookup)
@@ -153,26 +139,13 @@ export const PropertyOrConstant = PropertyOrConstantKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link PropertyOrConstant}.
- *
- * @category models
- * @since 0.0.0
- */
 export type PropertyOrConstant = typeof PropertyOrConstant.Type
 
-/**
- * Companion namespace for {@link PropertyOrConstant}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PropertyOrConstant {
   /**
-   * Encoded form of {@link PropertyOrConstant}.
+   * `PropertyOrConstant` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded = StringConstant.Encoded | PropertyLookup.Encoded
 }
@@ -184,22 +157,24 @@ export declare namespace PropertyOrConstant {
 /**
  * Digit, grouping, notation and rounding settings applied to a number before any unit or affix.
  *
+ * **Details**
+ *
+ * Every digit count is a whole number.
+ *
  * **Example** (Encode only the settings that are set)
  *
- * ```ts import.meta.vitest name="Encode only the settings that are set"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { NumberFormatOptions } from "./ValueFormat.model.ts"
+ * import { NumberFormatOptions } from "@beep/table-schema/ValueFormat.model"
  *
  * const options = NumberFormatOptions.make({ maximumFractionDigits: O.some(2), notation: O.some("Compact") })
  * const wire = await Effect.runPromise(S.encodeEffect(NumberFormatOptions)(options))
- * wire // => { maximumFractionDigits: 2, notation: "COMPACT" }
+ * wire // => { maximumFractionDigits: 2, notation: "Compact" }
  * ```
  *
- * @invariant Every digit count is a whole number.
  * @category models
- * @since 0.0.0
  */
 export class NumberFormatOptions extends S.Opaque<NumberFormatOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -246,19 +221,11 @@ export class NumberFormatOptions extends S.Opaque<NumberFormatOptions, { readonl
   )
 ) {}
 
-/**
- * Companion namespace for {@link NumberFormatOptions}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberFormatOptions {
   /**
-   * Encoded form of {@link NumberFormatOptions}.
-   * upper-case wire literal.
+   * `NumberFormatOptions` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly useGrouping?: boolean
@@ -276,11 +243,15 @@ export declare namespace NumberFormatOptions {
 // Digit counts as a formatter accepts them: absent, or a whole number inside the engine's range.
 const IntegerDigitCount = S.Option(S.Int.check(S.isBetween({ minimum: 1, maximum: 21 })))
 const FractionDigitCount = S.Option(S.Int.check(S.isBetween({ minimum: 0, maximum: 100 })))
-const isOrdered = (minimum: O.Option<number>, maximum: O.Option<number>): boolean =>
+const isOrdered: {
+  (minimum: O.Option<number>, maximum: O.Option<number>): boolean
+  (maximum: O.Option<number>): (minimum: O.Option<number>) => boolean
+} = dual(2, (minimum: O.Option<number>, maximum: O.Option<number>): boolean =>
   minimum.pipe(
     O.zipWith(maximum, (least, most) => least <= most),
     O.getOrElse(() => true)
   )
+)
 
 /**
  * The digit-count bounds `Intl.NumberFormat` enforces when a number is actually rendered.
@@ -299,10 +270,10 @@ const isOrdered = (minimum: O.Option<number>, maximum: O.Option<number>): boolea
  *
  * **Example** (Reject settings a formatter would throw on)
  *
- * ```ts import.meta.vitest name="Reject settings a formatter would throw on"
+ * ```ts
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { IntlDigitBounds, NumberFormatOptions } from "./ValueFormat.model.ts"
+ * import { IntlDigitBounds, NumberFormatOptions } from "@beep/table-schema/ValueFormat.model"
  *
  * const isRenderable = S.is(NumberFormatOptions.check(IntlDigitBounds))
  * const verdicts = [
@@ -313,8 +284,7 @@ const isOrdered = (minimum: O.Option<number>, maximum: O.Option<number>): boolea
  * verdicts // => [true, false, false]
  * ```
  *
- * @category validation
- * @since 0.0.0
+ * @category predicates
  */
 export const IntlDigitBounds = S.makeFilterGroup<NumberFormatOptions>(
   [
@@ -379,9 +349,9 @@ const BaseFormatOptions = NumberFormatOptions.pipe(
  *
  * **Example** (Decorate a number with a trailing label)
  *
- * ```ts import.meta.vitest name="Decorate a number with a trailing label"
+ * ```ts
  * import * as O from "effect/Option"
- * import { Affix, PropertyOrConstant } from "./ValueFormat.model.ts"
+ * import { Affix, PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
  *
  * const total = Affix.make({ postfix: O.some(PropertyOrConstant.cases.Constant.make({ value: " total" })) })
  * const sides = [O.isSome(total.prefix), O.isSome(total.postfix)]
@@ -389,7 +359,6 @@ const BaseFormatOptions = NumberFormatOptions.pipe(
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class Affix extends S.Opaque<Affix, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -408,18 +377,11 @@ export class Affix extends S.Opaque<Affix, { readonly brand: unique symbol }>()(
   )
 ) {}
 
-/**
- * Companion namespace for {@link Affix}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace Affix {
   /**
-   * Encoded form of {@link Affix}.
+   * `Affix` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly prefix?: PropertyOrConstant.Encoded
@@ -434,10 +396,13 @@ export declare namespace Affix {
 const DurationFormatStyleKind = LiteralKit(["HumanReadable", "Timecode"])
 
 /**
+ * Duration printed as unit-labelled parts, such as 1h 1m 1s.
+ *
+ * **Details**
+ *
  * Duration printed as unit-labelled parts, such as "1h 1m 1s".
  *
  * @category models
- * @since 0.0.0
  */
 export class HumanReadableDuration extends S.Opaque<HumanReadableDuration, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -453,18 +418,11 @@ export class HumanReadableDuration extends S.Opaque<HumanReadableDuration, { rea
   )
 ) {}
 
-/**
- * Companion namespace for {@link HumanReadableDuration}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace HumanReadableDuration {
   /**
-   * Encoded form of {@link HumanReadableDuration}.
+   * `HumanReadableDuration` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "HumanReadable"
@@ -473,10 +431,13 @@ export declare namespace HumanReadableDuration {
 }
 
 /**
+ * Duration printed as a clock-style timecode, such as 01:01:01.
+ *
+ * **Details**
+ *
  * Duration printed as a clock-style timecode, such as "01:01:01".
  *
  * @category models
- * @since 0.0.0
  */
 export class TimecodeDuration extends S.Opaque<TimecodeDuration, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Timecode") }).pipe(
@@ -486,18 +447,11 @@ export class TimecodeDuration extends S.Opaque<TimecodeDuration, { readonly bran
   )
 ) {}
 
-/**
- * Companion namespace for {@link TimecodeDuration}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace TimecodeDuration {
   /**
-   * Encoded form of {@link TimecodeDuration}.
+   * `TimecodeDuration` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Timecode"
@@ -509,11 +463,11 @@ export declare namespace TimecodeDuration {
  *
  * **Example** (Encode a duration style)
  *
- * ```ts import.meta.vitest name="Encode a duration style"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { DurationFormatStyle } from "./ValueFormat.model.ts"
+ * import { DurationFormatStyle } from "@beep/table-schema/ValueFormat.model"
  *
  * const style = DurationFormatStyle.cases.HumanReadable.make({ showFullUnits: O.some(true) })
  * const wire = await Effect.runPromise(S.encodeEffect(DurationFormatStyle)(style))
@@ -521,7 +475,6 @@ export declare namespace TimecodeDuration {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const DurationFormatStyle = DurationFormatStyleKind.mapMembers(() =>
   Tuple.make(HumanReadableDuration, TimecodeDuration)
@@ -532,26 +485,13 @@ export const DurationFormatStyle = DurationFormatStyleKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link DurationFormatStyle}.
- *
- * @category models
- * @since 0.0.0
- */
 export type DurationFormatStyle = typeof DurationFormatStyle.Type
 
-/**
- * Companion namespace for {@link DurationFormatStyle}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DurationFormatStyle {
   /**
-   * Encoded form of {@link DurationFormatStyle}.
+   * `DurationFormatStyle` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded = HumanReadableDuration.Encoded | TimecodeDuration.Encoded
 }
@@ -564,7 +504,6 @@ export declare namespace DurationFormatStyle {
  * Number printed as it is, with no unit and no scaling.
  *
  * @category models
- * @since 0.0.0
  */
 export class NumberFormatStandard extends S.Opaque<NumberFormatStandard, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -577,18 +516,11 @@ export class NumberFormatStandard extends S.Opaque<NumberFormatStandard, { reado
   )
 ) {}
 
-/**
- * Companion namespace for {@link NumberFormatStandard}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberFormatStandard {
   /**
-   * Encoded form of {@link NumberFormatStandard}.
+   * `NumberFormatStandard` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Standard"
@@ -617,16 +549,18 @@ const FixedValueLabels = S.Record(S.String, S.String)
   .pipe(S.decodeTo(S.Record(FixedValueKey, S.String)))
 
 /**
- * Number replaced by a label looked up in a fixed table, such as 2 printed as "Second".
+ * Number replaced by a label looked up in a fixed table of integers.
  *
  * **Details**
+ *
+ * Number replaced by a label looked up in a fixed table, such as 2 printed as "Second".
  *
  * A stored number with no entry in the table has no label. JSON object keys
  * are strings, so the integer keys travel, and are kept, as decimal strings.
  *
- * @invariant Every key of `values` is an integer written in base ten.
+ * Every key of `values` is an integer written in base ten.
+ *
  * @category models
- * @since 0.0.0
  */
 export class NumberFormatFixedValues extends S.Opaque<NumberFormatFixedValues, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -641,19 +575,11 @@ export class NumberFormatFixedValues extends S.Opaque<NumberFormatFixedValues, {
   )
 ) {}
 
-/**
- * Companion namespace for {@link NumberFormatFixedValues}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberFormatFixedValues {
   /**
-   * Encoded form of {@link NumberFormatFixedValues}.
-   * strings.
+   * `NumberFormatFixedValues` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "FixedValues"
@@ -665,7 +591,6 @@ export declare namespace NumberFormatFixedValues {
  * Number printed as an amount of money in a currency.
  *
  * @category models
- * @since 0.0.0
  */
 export class NumberFormatCurrency extends S.Opaque<NumberFormatCurrency, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -682,18 +607,11 @@ export class NumberFormatCurrency extends S.Opaque<NumberFormatCurrency, { reado
   )
 ) {}
 
-/**
- * Companion namespace for {@link NumberFormatCurrency}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberFormatCurrency {
   /**
-   * Encoded form of {@link NumberFormatCurrency}.
+   * `NumberFormatCurrency` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Currency"
@@ -704,10 +622,13 @@ export declare namespace NumberFormatCurrency {
 }
 
 /**
+ * Number printed with a unit the locale knows how to write, such as meter or celsius.
+ *
+ * **Details**
+ *
  * Number printed with a unit the locale knows how to write, such as `meter` or `celsius`.
  *
  * @category models
- * @since 0.0.0
  */
 export class NumberFormatStandardUnit extends S.Opaque<NumberFormatStandardUnit, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -723,18 +644,11 @@ export class NumberFormatStandardUnit extends S.Opaque<NumberFormatStandardUnit,
   )
 ) {}
 
-/**
- * Companion namespace for {@link NumberFormatStandardUnit}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberFormatStandardUnit {
   /**
-   * Encoded form of {@link NumberFormatStandardUnit}.
+   * `NumberFormatStandardUnit` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "StandardUnit"
@@ -744,10 +658,13 @@ export declare namespace NumberFormatStandardUnit {
 }
 
 /**
+ * Number printed with a free-text unit after it, such as 1,500 widgets.
+ *
+ * **Details**
+ *
  * Number printed with a free-text unit after it, such as "1,500 widgets".
  *
  * @category models
- * @since 0.0.0
  */
 export class NumberFormatCustomUnit extends S.Opaque<NumberFormatCustomUnit, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -763,18 +680,11 @@ export class NumberFormatCustomUnit extends S.Opaque<NumberFormatCustomUnit, { r
   )
 ) {}
 
-/**
- * Companion namespace for {@link NumberFormatCustomUnit}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberFormatCustomUnit {
   /**
-   * Encoded form of {@link NumberFormatCustomUnit}.
+   * `NumberFormatCustomUnit` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "CustomUnit"
@@ -792,7 +702,6 @@ export declare namespace NumberFormatCustomUnit {
  * calls that record `decoration` so the case does not read `affix.affix`.
  *
  * @category models
- * @since 0.0.0
  */
 export class NumberFormatAffix extends S.Opaque<NumberFormatAffix, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -804,18 +713,11 @@ export class NumberFormatAffix extends S.Opaque<NumberFormatAffix, { readonly br
   }).pipe($I.annotate("NumberFormatAffix", { description: "Number printed between arbitrary text." }))
 ) {}
 
-/**
- * Companion namespace for {@link NumberFormatAffix}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberFormatAffix {
   /**
-   * Encoded form of {@link NumberFormatAffix}.
+   * `NumberFormatAffix` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Affix"
@@ -834,7 +736,6 @@ export declare namespace NumberFormatAffix {
  * {@link NumberFormatOptions}.
  *
  * @category models
- * @since 0.0.0
  */
 export class NumberFormatDuration extends S.Opaque<NumberFormatDuration, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -852,18 +753,11 @@ export class NumberFormatDuration extends S.Opaque<NumberFormatDuration, { reado
   )
 ) {}
 
-/**
- * Companion namespace for {@link NumberFormatDuration}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberFormatDuration {
   /**
-   * Encoded form of {@link NumberFormatDuration}.
+   * `NumberFormatDuration` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Duration"
@@ -874,10 +768,13 @@ export declare namespace NumberFormatDuration {
 }
 
 /**
- * Number divided by a power of ten and printed with a magnitude suffix, such as 1500 as "1.5K".
+ * Number divided by a power of ten and printed with a magnitude suffix.
+ *
+ * **Details**
+ *
+ * , such as 1500 as "1.5K".
  *
  * @category models
- * @since 0.0.0
  */
 export class NumberFormatScale extends S.Opaque<NumberFormatScale, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -891,18 +788,11 @@ export class NumberFormatScale extends S.Opaque<NumberFormatScale, { readonly br
   )
 ) {}
 
-/**
- * Companion namespace for {@link NumberFormatScale}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberFormatScale {
   /**
-   * Encoded form of {@link NumberFormatScale}.
+   * `NumberFormatScale` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Scale"
@@ -912,10 +802,13 @@ export declare namespace NumberFormatScale {
 }
 
 /**
+ * Fraction multiplied up and printed as a proportion, such as a percentage.
+ *
+ * **Details**
+ *
  * Fraction multiplied up and printed as a proportion, such as 0.15 as "15%".
  *
  * @category models
- * @since 0.0.0
  */
 export class NumberFormatRatio extends S.Opaque<NumberFormatRatio, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -929,18 +822,11 @@ export class NumberFormatRatio extends S.Opaque<NumberFormatRatio, { readonly br
   )
 ) {}
 
-/**
- * Companion namespace for {@link NumberFormatRatio}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberFormatRatio {
   /**
-   * Encoded form of {@link NumberFormatRatio}.
+   * `NumberFormatRatio` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Ratio"
@@ -950,9 +836,11 @@ export declare namespace NumberFormatRatio {
 }
 
 /**
- * How a number is printed: plain, as a label, with a unit, between text, as a duration, scaled or as a ratio.
+ * How a number is printed: plain, labelled, with a unit, between text, as a duration, scaled or as a ratio.
  *
  * **Details**
+ *
+ * How a number is printed: plain, as a label, with a unit, between text, as a duration, scaled or as a ratio.
  *
  * Seven of the nine cases carry {@link NumberFormatOptions}; `fixedValues` and
  * `duration` replace the number entirely and do not. `baseFormatOptions`
@@ -961,9 +849,9 @@ export declare namespace NumberFormatRatio {
  *
  * **Example** (Tell which formats keep the number visible)
  *
- * ```ts import.meta.vitest name="Tell which formats keep the number visible"
+ * ```ts
  * import * as A from "effect/Array"
- * import { NumberFormat } from "./ValueFormat.model.ts"
+ * import { NumberFormat } from "@beep/table-schema/ValueFormat.model"
  *
  * const replacesNumber = NumberFormat.isAnyOf(["FixedValues", "Duration"])
  * const formats = [
@@ -975,7 +863,6 @@ export declare namespace NumberFormatRatio {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const NumberFormat = NumberFormatKind.mapMembers(() =>
   Tuple.make(
@@ -997,26 +884,13 @@ export const NumberFormat = NumberFormatKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link NumberFormat}.
- *
- * @category models
- * @since 0.0.0
- */
 export type NumberFormat = typeof NumberFormat.Type
 
-/**
- * Companion namespace for {@link NumberFormat}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberFormat {
   /**
-   * Encoded form of {@link NumberFormat}.
+   * `NumberFormat` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded =
     | NumberFormatStandard.Encoded
@@ -1040,7 +914,6 @@ const DatetimeFormatKind = LiteralKit(["StringFormat", "LocalizedFormat"])
  * Date or instant printed with a custom pattern.
  *
  * @category models
- * @since 0.0.0
  */
 export class DatetimeStringFormat extends S.Opaque<DatetimeStringFormat, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1053,18 +926,11 @@ export class DatetimeStringFormat extends S.Opaque<DatetimeStringFormat, { reado
   )
 ) {}
 
-/**
- * Companion namespace for {@link DatetimeStringFormat}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DatetimeStringFormat {
   /**
-   * Encoded form of {@link DatetimeStringFormat}.
+   * `DatetimeStringFormat` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "StringFormat"
@@ -1081,7 +947,6 @@ export declare namespace DatetimeStringFormat {
  * is itself the `format` of its rule; the domain calls it `preset`.
  *
  * @category models
- * @since 0.0.0
  */
 export class DatetimeLocalizedFormat extends S.Opaque<DatetimeLocalizedFormat, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1094,18 +959,11 @@ export class DatetimeLocalizedFormat extends S.Opaque<DatetimeLocalizedFormat, {
   )
 ) {}
 
-/**
- * Companion namespace for {@link DatetimeLocalizedFormat}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DatetimeLocalizedFormat {
   /**
-   * Encoded form of {@link DatetimeLocalizedFormat}.
+   * `DatetimeLocalizedFormat` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "LocalizedFormat"
@@ -1117,7 +975,6 @@ export declare namespace DatetimeLocalizedFormat {
  * How a calendar date or an instant is printed: by a custom pattern or by a locale-aware preset.
  *
  * @category models
- * @since 0.0.0
  */
 export const DatetimeFormat = DatetimeFormatKind.mapMembers(() =>
   Tuple.make(DatetimeStringFormat, DatetimeLocalizedFormat)
@@ -1128,26 +985,13 @@ export const DatetimeFormat = DatetimeFormatKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link DatetimeFormat}.
- *
- * @category models
- * @since 0.0.0
- */
 export type DatetimeFormat = typeof DatetimeFormat.Type
 
-/**
- * Companion namespace for {@link DatetimeFormat}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DatetimeFormat {
   /**
-   * Encoded form of {@link DatetimeFormat}.
+   * `DatetimeFormat` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded = DatetimeStringFormat.Encoded | DatetimeLocalizedFormat.Encoded
 }
@@ -1158,7 +1002,6 @@ const DatetimeTimezoneKind = LiteralKit(["Static", "User"])
  * One fixed time zone for every viewer, given as text or read from a sibling property.
  *
  * @category models
- * @since 0.0.0
  */
 export class StaticTimezone extends S.Opaque<StaticTimezone, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1173,18 +1016,11 @@ export class StaticTimezone extends S.Opaque<StaticTimezone, { readonly brand: u
   )
 ) {}
 
-/**
- * Companion namespace for {@link StaticTimezone}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace StaticTimezone {
   /**
-   * Encoded form of {@link StaticTimezone}.
+   * `StaticTimezone` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Static"
@@ -1196,7 +1032,6 @@ export declare namespace StaticTimezone {
  * The time zone of whoever is looking at the value.
  *
  * @category models
- * @since 0.0.0
  */
 export class UserTimezone extends S.Opaque<UserTimezone, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("User") }).pipe(
@@ -1204,18 +1039,11 @@ export class UserTimezone extends S.Opaque<UserTimezone, { readonly brand: uniqu
   )
 ) {}
 
-/**
- * Companion namespace for {@link UserTimezone}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace UserTimezone {
   /**
-   * Encoded form of {@link UserTimezone}.
+   * `UserTimezone` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "User"
@@ -1227,9 +1055,9 @@ export declare namespace UserTimezone {
  *
  * **Example** (Tell a fixed zone from the viewer's zone)
  *
- * ```ts import.meta.vitest name="Tell a fixed zone from the viewer's zone"
+ * ```ts
  * import * as A from "effect/Array"
- * import { DatetimeTimezone, PropertyOrConstant } from "./ValueFormat.model.ts"
+ * import { DatetimeTimezone, PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
  *
  * const zones = [
  *   DatetimeTimezone.cases.User.make({}),
@@ -1240,7 +1068,6 @@ export declare namespace UserTimezone {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const DatetimeTimezone = DatetimeTimezoneKind.mapMembers(() => Tuple.make(StaticTimezone, UserTimezone)).pipe(
   S.toTaggedUnion("type"),
@@ -1249,26 +1076,13 @@ export const DatetimeTimezone = DatetimeTimezoneKind.mapMembers(() => Tuple.make
   })
 )
 
-/**
- * Runtime type of {@link DatetimeTimezone}.
- *
- * @category models
- * @since 0.0.0
- */
 export type DatetimeTimezone = typeof DatetimeTimezone.Type
 
-/**
- * Companion namespace for {@link DatetimeTimezone}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DatetimeTimezone {
   /**
-   * Encoded form of {@link DatetimeTimezone}.
+   * `DatetimeTimezone` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded = StaticTimezone.Encoded | UserTimezone.Encoded
 }
@@ -1278,15 +1092,16 @@ export declare namespace DatetimeTimezone {
 // -----------------------------------------------------------------------------
 
 /**
- * Rule that prints a numeric property with a {@link NumberFormat}.
+ * Rule that prints a numeric property with a number format.
  *
  * **Details**
+ *
+ * Rule that prints a numeric property with a {@link NumberFormat}.
  *
  * The wire keeps the number format under `numberType`, a second discriminator
  * next to `type`; the domain calls it `format`, as the date and timestamp rules do.
  *
  * @category models
- * @since 0.0.0
  */
 export class NumberValueFormat extends S.Opaque<NumberValueFormat, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1299,18 +1114,11 @@ export class NumberValueFormat extends S.Opaque<NumberValueFormat, { readonly br
   )
 ) {}
 
-/**
- * Companion namespace for {@link NumberValueFormat}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberValueFormat {
   /**
-   * Encoded form of {@link NumberValueFormat}.
+   * `NumberValueFormat` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Number"
@@ -1319,10 +1127,13 @@ export declare namespace NumberValueFormat {
 }
 
 /**
+ * Rule that prints an instant with a datetime format in a chosen time zone.
+ *
+ * **Details**
+ *
  * Rule that prints an instant with a {@link DatetimeFormat} in a chosen time zone.
  *
  * @category models
- * @since 0.0.0
  */
 export class TimestampValueFormat extends S.Opaque<TimestampValueFormat, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1336,18 +1147,11 @@ export class TimestampValueFormat extends S.Opaque<TimestampValueFormat, { reado
   )
 ) {}
 
-/**
- * Companion namespace for {@link TimestampValueFormat}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace TimestampValueFormat {
   /**
-   * Encoded form of {@link TimestampValueFormat}.
+   * `TimestampValueFormat` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Timestamp"
@@ -1357,10 +1161,13 @@ export declare namespace TimestampValueFormat {
 }
 
 /**
+ * Rule that prints a calendar date with a datetime format.
+ *
+ * **Details**
+ *
  * Rule that prints a calendar date with a {@link DatetimeFormat}; a date has no time zone to choose.
  *
  * @category models
- * @since 0.0.0
  */
 export class DateValueFormat extends S.Opaque<DateValueFormat, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1373,18 +1180,11 @@ export class DateValueFormat extends S.Opaque<DateValueFormat, { readonly brand:
   )
 ) {}
 
-/**
- * Companion namespace for {@link DateValueFormat}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DateValueFormat {
   /**
-   * Encoded form of {@link DateValueFormat}.
+   * `DateValueFormat` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Date"
@@ -1396,7 +1196,6 @@ export declare namespace DateValueFormat {
  * Rule that prints a boolean as one of two fixed texts.
  *
  * @category models
- * @since 0.0.0
  */
 export class BooleanValueFormat extends S.Opaque<BooleanValueFormat, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1410,18 +1209,11 @@ export class BooleanValueFormat extends S.Opaque<BooleanValueFormat, { readonly 
   )
 ) {}
 
-/**
- * Companion namespace for {@link BooleanValueFormat}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace BooleanValueFormat {
   /**
-   * Encoded form of {@link BooleanValueFormat}.
+   * `BooleanValueFormat` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Boolean"
@@ -1434,7 +1226,6 @@ export declare namespace BooleanValueFormat {
  * Rule that prints a string holding a platform identifier as the thing it identifies.
  *
  * @category models
- * @since 0.0.0
  */
 export class KnownTypeValueFormat extends S.Opaque<KnownTypeValueFormat, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1447,18 +1238,11 @@ export class KnownTypeValueFormat extends S.Opaque<KnownTypeValueFormat, { reado
   )
 ) {}
 
-/**
- * Companion namespace for {@link KnownTypeValueFormat}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace KnownTypeValueFormat {
   /**
-   * Encoded form of {@link KnownTypeValueFormat}.
+   * `KnownTypeValueFormat` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "KnownType"
@@ -1476,10 +1260,10 @@ export declare namespace KnownTypeValueFormat {
  *
  * **Example** (Decode a formatting rule)
  *
- * ```ts import.meta.vitest name="Decode a formatting rule"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { ValueFormat } from "./ValueFormat.model.ts"
+ * import { ValueFormat } from "@beep/table-schema/ValueFormat.model"
  *
  * const rule = await Effect.runPromise(
  *   S.decodeEffect(ValueFormat)({
@@ -1498,7 +1282,6 @@ export declare namespace KnownTypeValueFormat {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const ValueFormat = ValueFormatKind.mapMembers(() =>
   Tuple.make(NumberValueFormat, TimestampValueFormat, DateValueFormat, BooleanValueFormat, KnownTypeValueFormat)
@@ -1509,26 +1292,13 @@ export const ValueFormat = ValueFormatKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link ValueFormat}.
- *
- * @category models
- * @since 0.0.0
- */
 export type ValueFormat = typeof ValueFormat.Type
 
-/**
- * Companion namespace for {@link ValueFormat}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ValueFormat {
   /**
-   * Encoded form of {@link ValueFormat}.
+   * `ValueFormat` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded =
     | NumberValueFormat.Encoded

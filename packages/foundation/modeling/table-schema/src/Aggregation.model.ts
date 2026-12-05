@@ -1,3 +1,9 @@
+/**
+ * Aggregations: what to compute over a set of objects, how to bucket the objects first, and what comes back.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -5,12 +11,6 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
-/**
- * Aggregations: what to compute over a set of objects, how to bucket the objects first, and what comes back.
- *
- * @packageDocumentation
- * @since 0.0.0
- */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ObjectFilter } from "./Filter.model.ts"
@@ -23,15 +23,16 @@ import { $I } from "./internal/identity.ts"
 // -----------------------------------------------------------------------------
 
 /**
- * Direction in which result groups are sorted by a metric.
+ * Direction in which result groups are sorted by a metric: smallest first or largest first.
  *
  * **Details**
+ *
+ * Direction in which result groups are sorted by a metric.
  *
  * The wire has no "unordered" literal: a metric that does not order the
  * result simply omits its direction, which is `None` here.
  *
  * @category models
- * @since 0.0.0
  */
 export const OrderDirection = LiteralKit(["Asc", "Desc"]).pipe(
   $I.annotate("OrderDirection", {
@@ -39,44 +40,34 @@ export const OrderDirection = LiteralKit(["Asc", "Desc"]).pipe(
   })
 )
 
-/**
- * Runtime type of {@link OrderDirection}.
- *
- * @category models
- * @since 0.0.0
- */
 export type OrderDirection = typeof OrderDirection.Type
 
-/**
- * Companion namespace for {@link OrderDirection}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace OrderDirection {
   /**
-   * Encoded form of {@link OrderDirection}.
+   * `OrderDirection` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof OrderDirection.Encoded
+  export type Encoded = "Asc" | "Desc"
 }
 
 /**
+ * Every metric an aggregation can compute over a set of objects.
+ *
+ * **Details**
+ *
  * Every metric an aggregation can compute, by its wire tag.
  *
  * **Example** (Separate the metrics that read a property)
  *
- * ```ts import.meta.vitest name="Separate the metrics that read a property"
- * import { AggregationKind, PropertyMetricKind } from "./Aggregation.model.ts"
+ * ```ts
+ * import { AggregationKind, PropertyMetricKind } from "@beep/table-schema/Aggregation.model"
  *
  * const sizes = [AggregationKind.literals.length, PropertyMetricKind.literals.length]
  * sizes // => [8, 7]
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const AggregationKind = LiteralKit([
   "Count",
@@ -93,38 +84,29 @@ export const AggregationKind = LiteralKit([
   })
 )
 
-/**
- * Runtime type of {@link AggregationKind}.
- *
- * @category models
- * @since 0.0.0
- */
 export type AggregationKind = typeof AggregationKind.Type
 
-/**
- * Companion namespace for {@link AggregationKind}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace AggregationKind {
   /**
-   * Encoded form of {@link AggregationKind}.
+   * `AggregationKind` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof AggregationKind.Encoded
+  export type Encoded = "Count" | "Sum" | "Avg" | "Min" | "Max" | "ExactDistinct" | "Filled" | "Percentile"
 }
 
 /**
+ * Metrics computed from the values of one property, as opposed to counting objects.
+ *
+ * **Details**
+ *
  * The metrics that are computed from one property's values: every metric except the object count.
  *
  * **Example** (Tell a property metric from the count)
  *
- * ```ts import.meta.vitest name="Tell a property metric from the count"
+ * ```ts
  * import * as S from "effect/Schema"
- * import { PropertyMetricKind } from "./Aggregation.model.ts"
+ * import { PropertyMetricKind } from "@beep/table-schema/Aggregation.model"
  *
  * const isPropertyMetric = S.is(PropertyMetricKind)
  * const verdicts = [isPropertyMetric("Avg"), isPropertyMetric("Count")]
@@ -132,7 +114,6 @@ export declare namespace AggregationKind {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const PropertyMetricKind = AggregationKind.omit(["Count"]).pipe(
   $I.annotate("PropertyMetricKind", {
@@ -140,35 +121,25 @@ export const PropertyMetricKind = AggregationKind.omit(["Count"]).pipe(
   })
 )
 
-/**
- * Runtime type of {@link PropertyMetricKind}.
- *
- * @category models
- * @since 0.0.0
- */
 export type PropertyMetricKind = typeof PropertyMetricKind.Type
 
-/**
- * Companion namespace for {@link PropertyMetricKind}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PropertyMetricKind {
   /**
-   * Encoded form of {@link PropertyMetricKind}.
+   * `PropertyMetricKind` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof PropertyMetricKind.Encoded
+  export type Encoded = "Sum" | "Avg" | "Min" | "Max" | "ExactDistinct" | "Filled" | "Percentile"
 }
 
 /**
+ * Every way to divide objects into groups before aggregating them.
+ *
+ * **Details**
+ *
  * Every way to divide objects into groups before aggregating, by its wire tag.
  *
  * @category models
- * @since 0.0.0
  */
 export const GroupByKind = LiteralKit(["Exact"]).pipe(
   $I.annotate("GroupByKind", {
@@ -176,28 +147,15 @@ export const GroupByKind = LiteralKit(["Exact"]).pipe(
   })
 )
 
-/**
- * Runtime type of {@link GroupByKind}.
- *
- * @category models
- * @since 0.0.0
- */
 export type GroupByKind = typeof GroupByKind.Type
 
-/**
- * Companion namespace for {@link GroupByKind}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace GroupByKind {
   /**
-   * Encoded form of {@link GroupByKind}.
+   * `GroupByKind` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof GroupByKind.Encoded
+  export type Encoded = "Exact"
 }
 
 // -----------------------------------------------------------------------------
@@ -205,10 +163,13 @@ export declare namespace GroupByKind {
 // -----------------------------------------------------------------------------
 
 /**
+ * The name under which a metric's value comes back in each aggregation result row.
+ *
+ * **Details**
+ *
  * The name under which a metric's value comes back in each result row.
  *
- * @category identifiers
- * @since 0.0.0
+ * @category models
  */
 export const MetricName = S.NonEmptyString.pipe(
   S.brand("MetricName"),
@@ -217,35 +178,25 @@ export const MetricName = S.NonEmptyString.pipe(
   })
 )
 
-/**
- * Runtime type of {@link MetricName}.
- *
- * @category identifiers
- * @since 0.0.0
- */
 export type MetricName = typeof MetricName.Type
 
-/**
- * Companion namespace for {@link MetricName}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace MetricName {
   /**
-   * Encoded form of {@link MetricName}.
+   * `MetricName` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof MetricName.Encoded
+  export type Encoded = string
 }
 
 /**
+ * Key of one grouping in an aggregation result row, naming the property the row was grouped by.
+ *
+ * **Details**
+ *
  * Key of one grouping in a result row's `group` record: the name of the property the row was grouped by.
  *
- * @category identifiers
- * @since 0.0.0
+ * @category models
  */
 export const GroupKey = S.NonEmptyString.pipe(
   S.brand("GroupKey"),
@@ -254,28 +205,15 @@ export const GroupKey = S.NonEmptyString.pipe(
   })
 )
 
-/**
- * Runtime type of {@link GroupKey}.
- *
- * @category identifiers
- * @since 0.0.0
- */
 export type GroupKey = typeof GroupKey.Type
 
-/**
- * Companion namespace for {@link GroupKey}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace GroupKey {
   /**
-   * Encoded form of {@link GroupKey}.
+   * `GroupKey` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof GroupKey.Encoded
+  export type Encoded = string
 }
 
 const CountOfAtLeastOne = S.Int.check(S.isGreaterThanOrEqualTo(1))
@@ -309,7 +247,6 @@ const propertyMetric = <const Tag extends PropertyMetricKind>(tag: Tag) =>
  * Counts the objects in each group.
  *
  * @category models
- * @since 0.0.0
  */
 export class CountAggregation extends S.Opaque<CountAggregation, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Count"), ...metricFields }).pipe(
@@ -317,18 +254,11 @@ export class CountAggregation extends S.Opaque<CountAggregation, { readonly bran
   )
 ) {}
 
-/**
- * Companion namespace for {@link CountAggregation}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace CountAggregation {
   /**
-   * Encoded form of {@link CountAggregation}.
+   * `CountAggregation` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Count"
@@ -341,7 +271,6 @@ export declare namespace CountAggregation {
  * Adds up a numeric property over each group.
  *
  * @category models
- * @since 0.0.0
  */
 export class SumAggregation extends S.Opaque<SumAggregation, { readonly brand: unique symbol }>()(
   propertyMetric("Sum").pipe(
@@ -349,18 +278,11 @@ export class SumAggregation extends S.Opaque<SumAggregation, { readonly brand: u
   )
 ) {}
 
-/**
- * Companion namespace for {@link SumAggregation}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace SumAggregation {
   /**
-   * Encoded form of {@link SumAggregation}.
+   * `SumAggregation` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Sum"
@@ -374,7 +296,6 @@ export declare namespace SumAggregation {
  * Averages a numeric property over each group.
  *
  * @category models
- * @since 0.0.0
  */
 export class AverageAggregation extends S.Opaque<AverageAggregation, { readonly brand: unique symbol }>()(
   propertyMetric("Avg").pipe(
@@ -382,18 +303,11 @@ export class AverageAggregation extends S.Opaque<AverageAggregation, { readonly 
   )
 ) {}
 
-/**
- * Companion namespace for {@link AverageAggregation}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace AverageAggregation {
   /**
-   * Encoded form of {@link AverageAggregation}.
+   * `AverageAggregation` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Avg"
@@ -407,7 +321,6 @@ export declare namespace AverageAggregation {
  * Takes the smallest value of a property in each group.
  *
  * @category models
- * @since 0.0.0
  */
 export class MinAggregation extends S.Opaque<MinAggregation, { readonly brand: unique symbol }>()(
   propertyMetric("Min").pipe(
@@ -415,18 +328,11 @@ export class MinAggregation extends S.Opaque<MinAggregation, { readonly brand: u
   )
 ) {}
 
-/**
- * Companion namespace for {@link MinAggregation}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace MinAggregation {
   /**
-   * Encoded form of {@link MinAggregation}.
+   * `MinAggregation` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Min"
@@ -440,7 +346,6 @@ export declare namespace MinAggregation {
  * Takes the largest value of a property in each group.
  *
  * @category models
- * @since 0.0.0
  */
 export class MaxAggregation extends S.Opaque<MaxAggregation, { readonly brand: unique symbol }>()(
   propertyMetric("Max").pipe(
@@ -448,18 +353,11 @@ export class MaxAggregation extends S.Opaque<MaxAggregation, { readonly brand: u
   )
 ) {}
 
-/**
- * Companion namespace for {@link MaxAggregation}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace MaxAggregation {
   /**
-   * Encoded form of {@link MaxAggregation}.
+   * `MaxAggregation` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Max"
@@ -474,9 +372,7 @@ export declare namespace MaxAggregation {
  *
  * **Gotchas**
  *
- *
  * @category models
- * @since 0.0.0
  */
 export class ExactDistinctAggregation extends S.Opaque<ExactDistinctAggregation, { readonly brand: unique symbol }>()(
   propertyMetric("ExactDistinct").pipe(
@@ -486,18 +382,11 @@ export class ExactDistinctAggregation extends S.Opaque<ExactDistinctAggregation,
   )
 ) {}
 
-/**
- * Companion namespace for {@link ExactDistinctAggregation}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ExactDistinctAggregation {
   /**
-   * Encoded form of {@link ExactDistinctAggregation}.
+   * `ExactDistinctAggregation` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "ExactDistinct"
@@ -508,9 +397,11 @@ export declare namespace ExactDistinctAggregation {
 }
 
 /**
- * Counts the objects in each group whose property holds a value: a blank value is not counted.
+ * Counts the objects in each group whose property holds a value.
  *
  * **Details**
+ *
+ * A blank value is not counted.
  *
  * Not one of OSDK's metrics: the table's totals row says how many rows hold a value ("133 of 155"), which neither
  * the object count nor the distinct count tells.
@@ -525,16 +416,11 @@ export class FilledAggregation extends S.Opaque<FilledAggregation, { readonly br
   )
 ) {}
 
-/**
- * Companion namespace for {@link FilledAggregation}.
- *
- * @category type-level
- */
 export declare namespace FilledAggregation {
   /**
-   * Encoded form of {@link FilledAggregation}.
+   * `FilledAggregation` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly type: "Filled"
@@ -545,6 +431,10 @@ export declare namespace FilledAggregation {
 }
 
 /**
+ * Which percentile a metric takes, as a fraction from 0 to 1.
+ *
+ * **Details**
+ *
  * A fraction from 0 to 1: which percentile a metric takes (0.5 is the median).
  *
  * @category models
@@ -558,16 +448,23 @@ export const PercentileFraction = S.Finite.check(
   $I.annotate("PercentileFraction", { description: "Which percentile a metric takes, as a fraction from 0 to 1." })
 )
 
-/**
- * Runtime type of {@link PercentileFraction}.
- *
- * @category models
- */
 export type PercentileFraction = typeof PercentileFraction.Type
 
+export declare namespace PercentileFraction {
+  /**
+   * `PercentileFraction` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = number
+}
+
 /**
- * Takes a percentile of a property's values in each group, exactly over the objects held (the port's cut
- * `approximatePercentile`, renamed because nothing here approximates).
+ * Takes a percentile of a property's values in each group, exactly over the objects held.
+ *
+ * **Details**
+ *
+ * (the port's cut `approximatePercentile`, renamed because nothing here approximates).
  *
  * **Gotchas**
  *
@@ -589,16 +486,11 @@ export class PercentileAggregation extends S.Opaque<PercentileAggregation, { rea
   )
 ) {}
 
-/**
- * Companion namespace for {@link PercentileAggregation}.
- *
- * @category type-level
- */
 export declare namespace PercentileAggregation {
   /**
-   * Encoded form of {@link PercentileAggregation}.
+   * `PercentileAggregation` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly type: "Percentile"
@@ -613,7 +505,6 @@ export declare namespace PercentileAggregation {
  * One metric to compute over each group of objects.
  *
  * @category models
- * @since 0.0.0
  */
 export const Aggregation = AggregationKind.mapMembers(() =>
   Tuple.make(
@@ -631,26 +522,13 @@ export const Aggregation = AggregationKind.mapMembers(() =>
   $I.annotate("Aggregation", { description: "One metric to compute over each group of objects." })
 )
 
-/**
- * Runtime type of {@link Aggregation}.
- *
- * @category models
- * @since 0.0.0
- */
 export type Aggregation = typeof Aggregation.Type
 
-/**
- * Companion namespace for {@link Aggregation}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace Aggregation {
   /**
-   * Encoded form of {@link Aggregation}.
+   * `Aggregation` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded =
     | CountAggregation.Encoded
@@ -668,9 +546,11 @@ export declare namespace Aggregation {
 // -----------------------------------------------------------------------------
 
 /**
- * The value an exact grouping files null property values under: text, whatever the property's type.
+ * The value an exact grouping files null property values under, always text.
  *
  * **Details**
+ *
+ * The value an exact grouping files null property values under: text, whatever the property's type.
  *
  * The wire types this field `string` for every property type, so a numeric or
  * boolean default is written out by the caller (`"0"`, `"false"`). `Type` and
@@ -678,17 +558,16 @@ export declare namespace Aggregation {
  *
  * **Example** (State a numeric default as text)
  *
- * ```ts import.meta.vitest name="State a numeric default as text"
+ * ```ts
  * import * as S from "effect/Schema"
- * import { GroupDefaultValue } from "./Aggregation.model.ts"
+ * import { GroupDefaultValue } from "@beep/table-schema/Aggregation.model"
  *
  * const isDefault = S.is(GroupDefaultValue)
  * const verdicts = [isDefault("0"), isDefault("unknown"), isDefault(0), isDefault(false)]
  * verdicts // => [true, true, false, false]
  * ```
  *
- * @category codecs
- * @since 0.0.0
+ * @category models
  */
 export const GroupDefaultValue = S.String.pipe(
   $I.annotate("GroupDefaultValue", {
@@ -696,28 +575,15 @@ export const GroupDefaultValue = S.String.pipe(
   })
 )
 
-/**
- * Runtime type of {@link GroupDefaultValue}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type GroupDefaultValue = typeof GroupDefaultValue.Type
 
-/**
- * Companion namespace for {@link GroupDefaultValue}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace GroupDefaultValue {
   /**
-   * Encoded form of {@link GroupDefaultValue}.
+   * `GroupDefaultValue` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof GroupDefaultValue.Encoded
+  export type Encoded = string
 }
 
 const exactFields = {
@@ -745,9 +611,9 @@ const exactFields = {
  * with `includeNullValues`, but not both: the two answers to "where do nulls
  * go" contradict each other.
  *
- * @invariant `defaultValue` and `includeNullValues: true` are never both set.
+ * `defaultValue` and `includeNullValues: true` are never both set.
+ *
  * @category models
- * @since 0.0.0
  */
 export class ExactGrouping extends S.Opaque<ExactGrouping, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Exact"), property: propertyField, ...exactFields })
@@ -764,18 +630,11 @@ export class ExactGrouping extends S.Opaque<ExactGrouping, { readonly brand: uni
     .pipe($I.annotate("ExactGrouping", { description: "Groups objects by the exact value of a property." }))
 ) {}
 
-/**
- * Companion namespace for {@link ExactGrouping}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ExactGrouping {
   /**
-   * Encoded form of {@link ExactGrouping}.
+   * `ExactGrouping` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Exact"
@@ -790,33 +649,19 @@ export declare namespace ExactGrouping {
  * One way to divide objects into groups before aggregating them.
  *
  * @category models
- * @since 0.0.0
  */
 export const GroupBy = GroupByKind.mapMembers(() => Tuple.make(ExactGrouping)).pipe(
   S.toTaggedUnion("type"),
   $I.annotate("GroupBy", { description: "One way to divide objects into groups before aggregating them." })
 )
 
-/**
- * Runtime type of {@link GroupBy}.
- *
- * @category models
- * @since 0.0.0
- */
 export type GroupBy = typeof GroupBy.Type
 
-/**
- * Companion namespace for {@link GroupBy}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace GroupBy {
   /**
-   * Encoded form of {@link GroupBy}.
+   * `GroupBy` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded = ExactGrouping.Encoded
 }
@@ -845,11 +690,11 @@ const keepsNullGroup = GroupBy.match({
  *
  * **Example** (Adopt the ordering rules on another envelope)
  *
- * ```ts import.meta.vitest name="Adopt the ordering rules on another envelope"
+ * ```ts
  * import * as S from "effect/Schema"
- * import { Aggregation, AggregationOrderingChecks, GroupBy } from "./Aggregation.model.ts"
-import { count, exact, ordered } from "./Aggregation.behavior.ts"
- * import { PropertyApiName } from "./Identifier.model.ts"
+ * import { Aggregation, AggregationOrderingChecks, GroupBy } from "@beep/table-schema/Aggregation.model"
+ * import { count, exact, ordered } from "@beep/table-schema/Aggregation.behavior"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
  *
  * const Envelope = S.Struct({
  *   aggregations: S.Array(Aggregation),
@@ -867,8 +712,7 @@ import { count, exact, ordered } from "./Aggregation.behavior.ts"
  * verdicts // => [true, false]
  * ```
  *
- * @category validation
- * @since 0.0.0
+ * @category predicates
  */
 export const AggregationOrderingChecks = S.makeFilterGroup<{
   readonly aggregations: ReadonlyArray<Aggregation>
@@ -895,10 +739,13 @@ export const AggregationOrderingChecks = S.makeFilterGroup<{
 /**
  * Body of an aggregation over the objects of one object type.
  *
- * @invariant A metric orders the result only when there is at most one grouping.
- * @invariant A metric never orders the result when a grouping keeps a null group.
+ * **Details**
+ *
+ * A metric orders the result only when there is at most one grouping.
+ *
+ * A metric never orders the result when a grouping keeps a null group.
+ *
  * @category models
- * @since 0.0.0
  */
 export class AggregateRequest extends S.Opaque<AggregateRequest, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -920,18 +767,11 @@ export class AggregateRequest extends S.Opaque<AggregateRequest, { readonly bran
     )
 ) {}
 
-/**
- * Companion namespace for {@link AggregateRequest}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace AggregateRequest {
   /**
-   * Encoded form of {@link AggregateRequest}.
+   * `AggregateRequest` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly aggregations: ReadonlyArray<Aggregation.Encoded>
@@ -941,16 +781,17 @@ export declare namespace AggregateRequest {
 }
 
 /**
- * The value of one metric in one result row.
+ * The value of one metric in one aggregation result row.
  *
  * **Details**
+ *
+ * The value of one metric in one result row.
  *
  * The value is absent when there was nothing to compute it from, for example
  * the minimum of an empty group. Its type depends on the metric and on the
  * property, which this envelope does not know, so it is JSON.
  *
  * @category models
- * @since 0.0.0
  */
 export class MetricResult extends S.Opaque<MetricResult, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -962,22 +803,15 @@ export class MetricResult extends S.Opaque<MetricResult, { readonly brand: uniqu
   }).pipe($I.annotate("MetricResult", { description: "The value of one metric in one aggregation result row." }))
 ) {}
 
-/**
- * Companion namespace for {@link MetricResult}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace MetricResult {
   /**
-   * Encoded form of {@link MetricResult}.
+   * `MetricResult` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
-    readonly name: MetricName.Encoded
-    readonly value?: typeof S.Json.Encoded
+    readonly name: string
+    readonly value?: S.Json
   }
 }
 
@@ -985,7 +819,6 @@ export declare namespace MetricResult {
  * One row of an aggregation result: a group of objects and the metrics computed over it.
  *
  * @category models
- * @since 0.0.0
  */
 export class AggregationRow extends S.Opaque<AggregationRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1000,22 +833,15 @@ export class AggregationRow extends S.Opaque<AggregationRow, { readonly brand: u
   )
 ) {}
 
-/**
- * Companion namespace for {@link AggregationRow}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace AggregationRow {
   /**
-   * Encoded form of {@link AggregationRow}.
+   * `AggregationRow` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
-    readonly group: R.ReadonlyRecord<GroupKey.Encoded, typeof S.Json.Encoded>
-    readonly metrics: ReadonlyArray<MetricResult.Encoded>
+    readonly group: { readonly [x: string]: S.Json }
+    readonly metrics: readonly MetricResult.Encoded[]
   }
 }
 
@@ -1023,7 +849,6 @@ export declare namespace AggregationRow {
  * What an aggregation returns: one row per group.
  *
  * @category models
- * @since 0.0.0
  */
 export class AggregateResponse extends S.Opaque<AggregateResponse, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1039,18 +864,11 @@ export class AggregateResponse extends S.Opaque<AggregateResponse, { readonly br
   )
 ) {}
 
-/**
- * Companion namespace for {@link AggregateResponse}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace AggregateResponse {
   /**
-   * Encoded form of {@link AggregateResponse}.
+   * `AggregateResponse` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly excludedItems?: number
@@ -1068,7 +886,6 @@ const MetricKeyKind = LiteralKit(["Count", "Property"])
  * Identifies the object count among a row's metrics.
  *
  * @category models
- * @since 0.0.0
  */
 export class CountKey extends S.Opaque<CountKey, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Count") }).pipe(
@@ -1076,18 +893,11 @@ export class CountKey extends S.Opaque<CountKey, { readonly brand: unique symbol
   )
 ) {}
 
-/**
- * Companion namespace for {@link CountKey}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace CountKey {
   /**
-   * Encoded form of {@link CountKey}.
+   * `CountKey` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Count"
@@ -1098,7 +908,6 @@ export declare namespace CountKey {
  * Identifies one metric of one property among a row's metrics.
  *
  * @category models
- * @since 0.0.0
  */
 export class PropertyMetricKey extends S.Opaque<PropertyMetricKey, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1112,18 +921,11 @@ export class PropertyMetricKey extends S.Opaque<PropertyMetricKey, { readonly br
   )
 ) {}
 
-/**
- * Companion namespace for {@link PropertyMetricKey}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PropertyMetricKey {
   /**
-   * Encoded form of {@link PropertyMetricKey}.
+   * `PropertyMetricKey` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Property"
@@ -1137,9 +939,9 @@ export declare namespace PropertyMetricKey {
  *
  * **Example** (Describe a metric key)
  *
- * ```ts import.meta.vitest name="Describe a metric key"
- * import { MetricKey, PropertyMetricKey } from "./Aggregation.model.ts"
- * import { PropertyApiName } from "./Identifier.model.ts"
+ * ```ts
+ * import { MetricKey, PropertyMetricKey } from "@beep/table-schema/Aggregation.model"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
  *
  * const describe = MetricKey.match({
  *   Count: () => "number of objects",
@@ -1150,7 +952,6 @@ export declare namespace PropertyMetricKey {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const MetricKey = MetricKeyKind.mapMembers(() => Tuple.make(CountKey, PropertyMetricKey)).pipe(
   S.toTaggedUnion("type"),
@@ -1159,35 +960,25 @@ export const MetricKey = MetricKeyKind.mapMembers(() => Tuple.make(CountKey, Pro
   })
 )
 
-/**
- * Runtime type of {@link MetricKey}.
- *
- * @category models
- * @since 0.0.0
- */
 export type MetricKey = typeof MetricKey.Type
 
-/**
- * Companion namespace for {@link MetricKey}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace MetricKey {
   /**
-   * Encoded form of {@link MetricKey}.
+   * `MetricKey` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded = CountKey.Encoded | PropertyMetricKey.Encoded
 }
 
 /**
+ * The metrics computed from one property in one aggregation result row.
+ *
+ * **Details**
+ *
  * The metrics computed from one property in one result row, each present only when the row carried it.
  *
  * @category models
- * @since 0.0.0
  */
 export class PropertyMetricValues extends S.Opaque<PropertyMetricValues, { readonly brand: unique symbol }>()(
   S.Struct(
@@ -1204,35 +995,31 @@ export class PropertyMetricValues extends S.Opaque<PropertyMetricValues, { reado
   )
 ) {}
 
-/**
- * Companion namespace for {@link PropertyMetricValues}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PropertyMetricValues {
   /**
-   * Encoded form of {@link PropertyMetricValues}.
+   * `PropertyMetricValues` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
-    readonly Sum?: typeof S.Json.Encoded
-    readonly Avg?: typeof S.Json.Encoded
-    readonly Min?: typeof S.Json.Encoded
-    readonly Max?: typeof S.Json.Encoded
-    readonly ExactDistinct?: typeof S.Json.Encoded
-    readonly Filled?: typeof S.Json.Encoded
-    readonly Percentile?: typeof S.Json.Encoded
+    readonly Sum?: S.Json
+    readonly Avg?: S.Json
+    readonly Min?: S.Json
+    readonly Max?: S.Json
+    readonly ExactDistinct?: S.Json
+    readonly Filled?: S.Json
+    readonly Percentile?: S.Json
   }
 }
 
 /**
+ * A result row's metrics, regrouped into a lookup by property and metric.
+ *
+ * **Details**
+ *
  * A result row's metrics, regrouped from a flat list of named values into a lookup by property and metric.
  *
  * @category models
- * @since 0.0.0
  */
 export class MetricLookup extends S.Opaque<MetricLookup, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1255,22 +1042,15 @@ export class MetricLookup extends S.Opaque<MetricLookup, { readonly brand: uniqu
   )
 ) {}
 
-/**
- * Companion namespace for {@link MetricLookup}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace MetricLookup {
   /**
-   * Encoded form of {@link MetricLookup}.
+   * `MetricLookup` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
-    readonly count?: typeof S.Json.Encoded
-    readonly properties: R.ReadonlyRecord<PropertyApiName.Encoded, PropertyMetricValues.Encoded>
-    readonly aliased: R.ReadonlyRecord<MetricName.Encoded, typeof S.Json.Encoded>
+    readonly properties: { readonly [x: string]: PropertyMetricValues.Encoded }
+    readonly aliased: { readonly [x: string]: S.Json }
+    readonly count?: S.Json
   }
 }

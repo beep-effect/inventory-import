@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
@@ -171,7 +172,7 @@ describe("table query policies", () => {
 
 it.effect(
   "encodes a filter and ordering with one property key",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const filter = FilterBehavior.not(FilterBehavior.eq(name, "Washer"))
     const encoded = yield* S.encodeEffect(FilterModel.ObjectFilter)(filter)
     expect(encoded).toEqual({
@@ -224,7 +225,7 @@ const examples: ReadonlyArray<{ readonly type: PropertyModel.PropertyType; reado
 A.forEach(examples, ({ type, encoded }) => {
   it.effect(
     `round-trips a ${type.type} value`,
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const codec = PropertyBehavior.valueCodec(type)
       const decoded = yield* S.decodeUnknownEffect(codec)(encoded)
       const roundTripped = yield* S.encodeEffect(codec)(decoded)
@@ -236,12 +237,12 @@ A.forEach(examples, ({ type, encoded }) => {
 describe("the codecs the table reads", () => {
   it("decodes a date to the same day string and refuses a day that never happened", () => {
     expect(S.decodeOption(ValueModel.DateValue)("2024-06-19")).toEqual(O.some("2024-06-19"))
-    expect(O.isNone(S.decodeOption(ValueModel.DateValue)("2023-02-30"))).toBe(true)
+    assertNone(S.decodeOption(ValueModel.DateValue)("2023-02-30"))
   })
 
   it("holds an integer to a safe integer, not to 32 bits", () => {
     expect(S.decodeOption(ValueModel.IntegerValue)(2 ** 40)).toEqual(O.some(2 ** 40))
-    expect(O.isNone(S.decodeOption(ValueModel.IntegerValue)(1.5))).toBe(true)
+    assertNone(S.decodeOption(ValueModel.IntegerValue)(1.5))
   })
 
   it("holds each guard to its own tag", () => {

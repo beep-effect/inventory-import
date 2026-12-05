@@ -5,10 +5,13 @@
  * inline: the kit and the derivations' registry hold what a name means. The problems a definition can have against
  * its row are data too, so a refusal can be shown and kept beside what it refused.
  *
+ * **Details**
+ *
  * Decision a-tables-definition-is-a-schema-with-the-builder-on-top, and how-a-table-opens-is-part-of-its-definition.
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -27,7 +30,7 @@ import { FilterInput } from "./Offers.ts"
 import { PropertyOrdering } from "./Ordering.model.ts"
 import { Presence, PropertyType } from "./Property.model.ts"
 import { TableKeep } from "./TableAddress.ts"
-import { ColumnLayout } from "./TableView.ts"
+import { ColumnLayout, ColumnPin } from "./TableView.ts"
 import { ValueFormat } from "./ValueFormat.model.ts"
 import { FormatViolation } from "./ValueFormat.policy.ts"
 import { $I } from "./internal/identity.ts"
@@ -37,39 +40,37 @@ import { $I } from "./internal/identity.ts"
 // -----------------------------------------------------------------------------
 
 /**
- * The name a cell is registered under in a kit: "Code", "CommaList". PascalCase, as a registry's member reads.
+ * The name a cell is registered under in a kit.
  *
- * @category identifiers
+ * **Details**
+ *
+ * "Code", "CommaList". PascalCase, as a registry's member reads.
+ *
+ * @category models
  */
 export const CellName = S.NonEmptyString.check(
   S.isPattern(/^[A-Z][A-Za-z0-9]*$/, { message: "Expected a cell's name in PascalCase" })
 ).pipe(S.brand("CellName"), $I.annotate("CellName", { description: "The name a cell is registered under in a kit." }))
 
-/**
- * Runtime type of {@link CellName}.
- *
- * @category identifiers
- */
 export type CellName = typeof CellName.Type
 
-/**
- * Companion namespace for {@link CellName}.
- *
- * @category type-level
- */
 export declare namespace CellName {
   /**
-   * Encoded form of {@link CellName}.
+   * `CellName` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = string
 }
 
 /**
- * The name a derivation of a row is registered under: "ItemIsActive". PascalCase, as a registry's member reads.
+ * The name a derivation of a row is registered under.
  *
- * @category identifiers
+ * **Details**
+ *
+ * "ItemIsActive". PascalCase, as a registry's member reads.
+ *
+ * @category models
  */
 export const DerivationName = S.NonEmptyString.check(
   S.isPattern(/^[A-Z][A-Za-z0-9]*$/, { message: "Expected a derivation's name in PascalCase" })
@@ -78,23 +79,13 @@ export const DerivationName = S.NonEmptyString.check(
   $I.annotate("DerivationName", { description: "The name a derivation of a row is registered under." })
 )
 
-/**
- * Runtime type of {@link DerivationName}.
- *
- * @category identifiers
- */
 export type DerivationName = typeof DerivationName.Type
 
-/**
- * Companion namespace for {@link DerivationName}.
- *
- * @category type-level
- */
 export declare namespace DerivationName {
   /**
-   * Encoded form of {@link DerivationName}.
+   * `DerivationName` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = string
 }
@@ -104,8 +95,11 @@ export declare namespace DerivationName {
 // -----------------------------------------------------------------------------
 
 /**
- * How a column draws its values: by the kit's match for its type, by a registered cell, or by one format rule. Never
- * two: a cell and a format together cannot be written, in the builder or in JSON.
+ * How a column draws its values.
+ *
+ * **Details**
+ *
+ * By the kit's match for its type, by a registered cell, or by one format rule. Never two: a cell and a format together cannot be written, in the builder or in JSON.
  *
  * @category models
  */
@@ -115,35 +109,25 @@ export const ColumnDrawing = S.TaggedUnion({
   Format: { rule: ValueFormat.pipe(S.annotateKey({ description: "The rule every value is printed by." })) }
 }).pipe($I.annotate("ColumnDrawing", { description: "How a column draws its values." }))
 
-/**
- * Runtime type of {@link ColumnDrawing}.
- *
- * @category models
- */
 export type ColumnDrawing = typeof ColumnDrawing.Type
 
-/**
- * Companion namespace for {@link ColumnDrawing}: each case and its encoded form.
- *
- * @category type-level
- */
 export declare namespace ColumnDrawing {
   /**
    * Drawn by the kit's match for the column's type.
    *
-   * @category type-level
+   * @category models
    */
   export type ByType = Extract<ColumnDrawing, { readonly _tag: "ByType" }>
   /**
    * Encoded forms of {@link ByType}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace ByType {
     /**
-     * Encoded form of {@link ByType}.
+     * `ColumnDrawing.ByType` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "ByType"
@@ -152,19 +136,19 @@ export declare namespace ColumnDrawing {
   /**
    * Drawn by a registered cell.
    *
-   * @category type-level
+   * @category models
    */
   export type Cell = Extract<ColumnDrawing, { readonly _tag: "Cell" }>
   /**
    * Encoded forms of {@link Cell}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Cell {
     /**
-     * Encoded form of {@link Cell}.
+     * `ColumnDrawing.Cell` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Cell"
@@ -174,19 +158,19 @@ export declare namespace ColumnDrawing {
   /**
    * Drawn by one format rule.
    *
-   * @category type-level
+   * @category models
    */
   export type Format = Extract<ColumnDrawing, { readonly _tag: "Format" }>
   /**
    * Encoded forms of {@link Format}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Format {
     /**
-     * Encoded form of {@link Format}.
+     * `ColumnDrawing.Format` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Format"
@@ -194,9 +178,9 @@ export declare namespace ColumnDrawing {
     }
   }
   /**
-   * Encoded form of {@link ColumnDrawing}.
+   * `ColumnDrawing` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = ByType.Encoded | Cell.Encoded | Format.Encoded
 }
@@ -206,8 +190,11 @@ export declare namespace ColumnDrawing {
 // -----------------------------------------------------------------------------
 
 /**
- * What a column takes away from what its type offers: filter inputs, metrics and groupings. Nothing is taken away when
- * not said, so a column offers what its value type or data type offers; a removal can only narrow, never add.
+ * What a column takes away from what its type offers.
+ *
+ * **Details**
+ *
+ * Filter inputs, metrics and groupings. Nothing is taken away when not said, so a column offers what its value type or data type offers; a removal can only narrow, never add.
  *
  * @category models
  */
@@ -231,16 +218,11 @@ export class OfferRemovals extends S.Opaque<OfferRemovals, { readonly brand: uni
   }).pipe($I.annotate("OfferRemovals", { description: "What a column takes away from what its type offers." }))
 ) {}
 
-/**
- * Companion namespace for {@link OfferRemovals}.
- *
- * @category type-level
- */
 export declare namespace OfferRemovals {
   /**
-   * Encoded form of {@link OfferRemovals}.
+   * `OfferRemovals` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly filters?: ReadonlyArray<FilterInput.Encoded>
@@ -250,11 +232,11 @@ export declare namespace OfferRemovals {
 }
 
 /**
- * How a column is laid out and offered when the table opens: `ColumnLayout`'s width, place in the steps-aside queue
- * and pin (the same fields, so their checks and words have one home), whether its heading is a plain label (Format
- * and Group by only, no sort and no Hide), the filter's kind where it is not the column's own, and whether its menus
- * list its values with counts. Whether the heading's menu sits at the end is not said here: it follows the column's
- * alignment.
+ * How a column is laid out and offered when the table opens.
+ *
+ * **Details**
+ *
+ * `ColumnLayout`'s width, place in the steps-aside queue and pin (the same fields, so their checks and words have one home), whether its heading is a plain label (Format and Group by only, no sort and no Hide), the filter's kind where it is not the column's own, and whether its menus list its values with counts. Whether the heading's menu sits at the end is not said here: it follows the column's alignment.
  *
  * @category models
  */
@@ -279,21 +261,16 @@ export class ColumnOpening extends S.Opaque<ColumnOpening, { readonly brand: uni
   }).pipe($I.annotate("ColumnOpening", { description: "How a column is laid out and offered when the table opens." }))
 ) {}
 
-/**
- * Companion namespace for {@link ColumnOpening}.
- *
- * @category type-level
- */
 export declare namespace ColumnOpening {
   /**
-   * Encoded form of {@link ColumnOpening}.
+   * `ColumnOpening` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly width?: number
     readonly stepsAside?: number
-    readonly pin?: ColumnLayout.Encoded["pin"]
+    readonly pin?: ColumnPin.Encoded
     readonly plainHeading?: boolean
     readonly filterKind?: ConditionKind.Encoded
     readonly listed?: boolean
@@ -305,9 +282,11 @@ export declare namespace ColumnOpening {
 // -----------------------------------------------------------------------------
 
 /**
- * One column of a table's definition: the property it shows, its heading (none: the field's own display name), whether
- * its value may be changed in its cell (always said: an authority is never a default), how it draws its values (by its type when not said), the parameters its Format menu's rules may use, what it takes away
- * from its type's offers, and how it opens.
+ * One column of a table's definition.
+ *
+ * **Details**
+ *
+ * The property it shows, its heading (none: the field's own display name), whether its value may be changed in its cell (always said: an authority is never a default), how it draws its values (by its type when not said), the parameters its Format menu's rules may use, what it takes away from its type's offers, and how it opens.
  *
  * @category models
  */
@@ -347,16 +326,11 @@ export class ColumnDefinition extends S.Opaque<ColumnDefinition, { readonly bran
   }).pipe($I.annotate("ColumnDefinition", { description: "One column of a table's definition." }))
 ) {}
 
-/**
- * Companion namespace for {@link ColumnDefinition}.
- *
- * @category type-level
- */
 export declare namespace ColumnDefinition {
   /**
-   * Encoded form of {@link ColumnDefinition}.
+   * `ColumnDefinition` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly property: PropertyApiName.Encoded
@@ -370,8 +344,11 @@ export declare namespace ColumnDefinition {
 }
 
 /**
- * A property a table adds to its row, computed from the row: the name it is a property under, and the registered
- * derivation that computes it. Its data type and presence are the registration's.
+ * A property a table adds, computed from the row.
+ *
+ * **Details**
+ *
+ * A property a table adds to its row, computed from the row: the name it is a property under, and the registered derivation that computes it. Its data type and presence are the registration's.
  *
  * @category models
  */
@@ -382,16 +359,11 @@ export class DerivedProperty extends S.Opaque<DerivedProperty, { readonly brand:
   }).pipe($I.annotate("DerivedProperty", { description: "A property a table adds, computed from the row." }))
 ) {}
 
-/**
- * Companion namespace for {@link DerivedProperty}.
- *
- * @category type-level
- */
 export declare namespace DerivedProperty {
   /**
-   * Encoded form of {@link DerivedProperty}.
+   * `DerivedProperty` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly property: PropertyApiName.Encoded
@@ -409,6 +381,10 @@ const eachSortPropertyOnce = S.makeFilter(
 )
 
 /**
+ * How a table opens: its order, its quick filters.
+ *
+ * **Details**
+ *
  * The rows' opening order, toolbar controls and always-shown columns. Each is empty when omitted.
  *
  * @category models
@@ -443,16 +419,11 @@ export class TableOpening extends S.Opaque<TableOpening, { readonly brand: uniqu
   }).pipe($I.annotate("TableOpening", { description: "How a table opens: its order, its quick filters." }))
 ) {}
 
-/**
- * Companion namespace for {@link TableOpening}.
- *
- * @category type-level
- */
 export declare namespace TableOpening {
   /**
-   * Encoded form of {@link TableOpening}.
+   * `TableOpening` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly order?: ReadonlyArray<PropertyOrdering.Encoded>
@@ -536,9 +507,11 @@ const alwaysShownDoesNotStepAside = S.makeFilter(
 )
 
 /**
- * A table's definition: the row it is for, where its state is kept (in a component's own atoms when not said), the
- * properties it derives, its columns in display order (each property once, no two at one place in the steps-aside
- * queue), and how it opens (every name it says a column).
+ * A table's definition: what it shows and how it opens.
+ *
+ * **Details**
+ *
+ * A table's definition: the row it is for, where its state is kept (in a component's own atoms when not said), the properties it derives, its columns in display order (each property once, no two at one place in the steps-aside queue), and how it opens (every name it says a column).
  *
  * @category models
  */
@@ -570,16 +543,11 @@ export class TableDefinition extends S.Opaque<TableDefinition, { readonly brand:
     .pipe($I.annotate("TableDefinition", { description: "A table's definition: what it shows and how it opens." }))
 ) {}
 
-/**
- * Companion namespace for {@link TableDefinition}.
- *
- * @category type-level
- */
 export declare namespace TableDefinition {
   /**
-   * Encoded form of {@link TableDefinition}.
+   * `TableDefinition` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly objectType: ObjectTypeApiName.Encoded
@@ -599,8 +567,11 @@ const cell = CellName.pipe(S.annotateKey({ description: "The cell the column nam
 const dataType = PropertyTypeKind.pipe(S.annotateKey({ description: "The column's data type." }))
 
 /**
- * One way a table's definition disagrees with its row or its kit. Every problem names what it is about, so a person
- * can act on it, and is a schema so it can be shown and kept beside what it refused.
+ * One way a table's definition disagrees with its row.
+ *
+ * **Details**
+ *
+ * or its kit. Every problem names what it is about, so a person can act on it, and is a schema so it can be shown and kept beside what it refused.
  *
  * @category models
  */
@@ -675,35 +646,25 @@ export const DefinitionProblem = S.TaggedUnion({
   KindDoesNotEdit: { column, dataType }
 }).pipe($I.annotate("DefinitionProblem", { description: "One way a table's definition disagrees with its row." }))
 
-/**
- * Runtime type of {@link DefinitionProblem}.
- *
- * @category models
- */
 export type DefinitionProblem = typeof DefinitionProblem.Type
 
-/**
- * Companion namespace for {@link DefinitionProblem}: each case and its encoded form.
- *
- * @category type-level
- */
 export declare namespace DefinitionProblem {
   /**
    * The input is not a definition: every decoding issue.
    *
-   * @category type-level
+   * @category models
    */
   export type NotADefinition = Extract<DefinitionProblem, { readonly _tag: "NotADefinition" }>
   /**
    * Encoded forms of {@link NotADefinition}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace NotADefinition {
     /**
-     * Encoded form of {@link NotADefinition}.
+     * `DefinitionProblem.NotADefinition` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "NotADefinition"
@@ -713,19 +674,19 @@ export declare namespace DefinitionProblem {
   /**
    * The definition is for another row.
    *
-   * @category type-level
+   * @category models
    */
   export type ForAnotherRow = Extract<DefinitionProblem, { readonly _tag: "ForAnotherRow" }>
   /**
    * Encoded forms of {@link ForAnotherRow}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace ForAnotherRow {
     /**
-     * Encoded form of {@link ForAnotherRow}.
+     * `DefinitionProblem.ForAnotherRow` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "ForAnotherRow"
@@ -736,19 +697,19 @@ export declare namespace DefinitionProblem {
   /**
    * A column names a field the row does not have.
    *
-   * @category type-level
+   * @category models
    */
   export type ColumnNotInRow = Extract<DefinitionProblem, { readonly _tag: "ColumnNotInRow" }>
   /**
    * Encoded forms of {@link ColumnNotInRow}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace ColumnNotInRow {
     /**
-     * Encoded form of {@link ColumnNotInRow}.
+     * `DefinitionProblem.ColumnNotInRow` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "ColumnNotInRow"
@@ -758,19 +719,19 @@ export declare namespace DefinitionProblem {
   /**
    * The definition and the rows disagree on how a property is derived.
    *
-   * @category type-level
+   * @category models
    */
   export type DerivedDiffers = Extract<DefinitionProblem, { readonly _tag: "DerivedDiffers" }>
   /**
    * Encoded forms of {@link DerivedDiffers}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace DerivedDiffers {
     /**
-     * Encoded form of {@link DerivedDiffers}.
+     * `DefinitionProblem.DerivedDiffers` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "DerivedDiffers"
@@ -782,19 +743,19 @@ export declare namespace DefinitionProblem {
   /**
    * A column's format is refused for its property.
    *
-   * @category type-level
+   * @category models
    */
   export type FormatRefused = Extract<DefinitionProblem, { readonly _tag: "FormatRefused" }>
   /**
    * Encoded forms of {@link FormatRefused}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace FormatRefused {
     /**
-     * Encoded form of {@link FormatRefused}.
+     * `DefinitionProblem.FormatRefused` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "FormatRefused"
@@ -805,19 +766,19 @@ export declare namespace DefinitionProblem {
   /**
    * A column's format parameter is refused for its row.
    *
-   * @category type-level
+   * @category models
    */
   export type ParameterRefused = Extract<DefinitionProblem, { readonly _tag: "ParameterRefused" }>
   /**
    * Encoded forms of {@link ParameterRefused}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace ParameterRefused {
     /**
-     * Encoded form of {@link ParameterRefused}.
+     * `DefinitionProblem.ParameterRefused` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "ParameterRefused"
@@ -828,19 +789,19 @@ export declare namespace DefinitionProblem {
   /**
    * A column names a cell the kit does not hold.
    *
-   * @category type-level
+   * @category models
    */
   export type CellNotRegistered = Extract<DefinitionProblem, { readonly _tag: "CellNotRegistered" }>
   /**
    * Encoded forms of {@link CellNotRegistered}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace CellNotRegistered {
     /**
-     * Encoded form of {@link CellNotRegistered}.
+     * `DefinitionProblem.CellNotRegistered` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "CellNotRegistered"
@@ -851,19 +812,19 @@ export declare namespace DefinitionProblem {
   /**
    * A column names a cell registered for another type.
    *
-   * @category type-level
+   * @category models
    */
   export type CellForAnotherType = Extract<DefinitionProblem, { readonly _tag: "CellForAnotherType" }>
   /**
    * Encoded forms of {@link CellForAnotherType}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace CellForAnotherType {
     /**
-     * Encoded form of {@link CellForAnotherType}.
+     * `DefinitionProblem.CellForAnotherType` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "CellForAnotherType"
@@ -876,19 +837,19 @@ export declare namespace DefinitionProblem {
   /**
    * A column's cell reads a field the row does not have.
    *
-   * @category type-level
+   * @category models
    */
   export type CellReadsMissing = Extract<DefinitionProblem, { readonly _tag: "CellReadsMissing" }>
   /**
    * Encoded forms of {@link CellReadsMissing}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace CellReadsMissing {
     /**
-     * Encoded form of {@link CellReadsMissing}.
+     * `DefinitionProblem.CellReadsMissing` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "CellReadsMissing"
@@ -897,11 +858,23 @@ export declare namespace DefinitionProblem {
       readonly field: PropertyApiName.Encoded
     }
   }
-  /** A field of the row cannot satisfy a cell's declared read. */
+  /**
+   * A field of the row cannot satisfy a cell's declared read.
+   *
+   * @category models
+   */
   export type CellReadIncompatible = Extract<DefinitionProblem, { readonly _tag: "CellReadIncompatible" }>
-  /** Encoded forms of {@link CellReadIncompatible}. */
+  /**
+   * The wire form of the `CellReadIncompatible` case.
+   *
+   * @category models
+   */
   export namespace CellReadIncompatible {
-    /** Encoded form of {@link CellReadIncompatible}. */
+    /**
+     * `DefinitionProblem.CellReadIncompatible` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CellReadIncompatible"
       readonly column: PropertyApiName.Encoded
@@ -919,19 +892,19 @@ export declare namespace DefinitionProblem {
   /**
    * A column asks for a filter kind its type does not admit.
    *
-   * @category type-level
+   * @category models
    */
   export type FilterKindNotFor = Extract<DefinitionProblem, { readonly _tag: "FilterKindNotFor" }>
   /**
    * Encoded forms of {@link FilterKindNotFor}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace FilterKindNotFor {
     /**
-     * Encoded form of {@link FilterKindNotFor}.
+     * `DefinitionProblem.FilterKindNotFor` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "FilterKindNotFor"
@@ -943,19 +916,19 @@ export declare namespace DefinitionProblem {
   /**
    * A column asks for a range filter its type does not admit.
    *
-   * @category type-level
+   * @category models
    */
   export type RangeFilterNotFor = Extract<DefinitionProblem, { readonly _tag: "RangeFilterNotFor" }>
   /**
    * Encoded forms of {@link RangeFilterNotFor}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace RangeFilterNotFor {
     /**
-     * Encoded form of {@link RangeFilterNotFor}.
+     * `DefinitionProblem.RangeFilterNotFor` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "RangeFilterNotFor"
@@ -963,11 +936,23 @@ export declare namespace DefinitionProblem {
       readonly dataType: PropertyTypeKind.Encoded
     }
   }
-  /** The opening requests a quick facet the column does not offer. */
+  /**
+   * The opening requests a quick facet the column does not offer.
+   *
+   * @category models
+   */
   export type QuickFacetNotFor = Extract<DefinitionProblem, { readonly _tag: "QuickFacetNotFor" }>
-  /** Encoded forms of {@link QuickFacetNotFor}. */
+  /**
+   * The wire form of the `QuickFacetNotFor` case.
+   *
+   * @category models
+   */
   export namespace QuickFacetNotFor {
-    /** Encoded form of {@link QuickFacetNotFor}. */
+    /**
+     * `DefinitionProblem.QuickFacetNotFor` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "QuickFacetNotFor"
       readonly column: PropertyApiName.Encoded
@@ -977,19 +962,19 @@ export declare namespace DefinitionProblem {
   /**
    * A column asks for its values listed where its type cannot list them.
    *
-   * @category type-level
+   * @category models
    */
   export type ListedNotFor = Extract<DefinitionProblem, { readonly _tag: "ListedNotFor" }>
   /**
    * Encoded forms of {@link ListedNotFor}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace ListedNotFor {
     /**
-     * Encoded form of {@link ListedNotFor}.
+     * `DefinitionProblem.ListedNotFor` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "ListedNotFor"
@@ -1000,19 +985,19 @@ export declare namespace DefinitionProblem {
   /**
    * The opening's order sorts a column that does not sort.
    *
-   * @category type-level
+   * @category models
    */
   export type OrderUnsortable = Extract<DefinitionProblem, { readonly _tag: "OrderUnsortable" }>
   /**
    * Encoded forms of {@link OrderUnsortable}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace OrderUnsortable {
     /**
-     * Encoded form of {@link OrderUnsortable}.
+     * `DefinitionProblem.OrderUnsortable` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "OrderUnsortable"
@@ -1022,19 +1007,19 @@ export declare namespace DefinitionProblem {
   /**
    * A column takes away an offer it was not offered.
    *
-   * @category type-level
+   * @category models
    */
   export type RemovalNotOffered = Extract<DefinitionProblem, { readonly _tag: "RemovalNotOffered" }>
   /**
    * Encoded forms of {@link RemovalNotOffered}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace RemovalNotOffered {
     /**
-     * Encoded form of {@link RemovalNotOffered}.
+     * `DefinitionProblem.RemovalNotOffered` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "RemovalNotOffered"
@@ -1045,19 +1030,19 @@ export declare namespace DefinitionProblem {
   /**
    * A column marked to edit shows a derived property: a value worked out from others never edits.
    *
-   * @category type-level
+   * @category models
    */
   export type DerivedDoesNotEdit = Extract<DefinitionProblem, { readonly _tag: "DerivedDoesNotEdit" }>
   /**
    * Encoded forms of {@link DerivedDoesNotEdit}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace DerivedDoesNotEdit {
     /**
-     * Encoded form of {@link DerivedDoesNotEdit}.
+     * `DefinitionProblem.DerivedDoesNotEdit` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "DerivedDoesNotEdit"
@@ -1067,19 +1052,19 @@ export declare namespace DefinitionProblem {
   /**
    * A column marked to edit holds a data type the editing policy gives no editor.
    *
-   * @category type-level
+   * @category models
    */
   export type KindDoesNotEdit = Extract<DefinitionProblem, { readonly _tag: "KindDoesNotEdit" }>
   /**
    * Encoded forms of {@link KindDoesNotEdit}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace KindDoesNotEdit {
     /**
-     * Encoded form of {@link KindDoesNotEdit}.
+     * `DefinitionProblem.KindDoesNotEdit` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "KindDoesNotEdit"
@@ -1088,9 +1073,9 @@ export declare namespace DefinitionProblem {
     }
   }
   /**
-   * Encoded form of {@link DefinitionProblem}.
+   * `DefinitionProblem` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded =
     | NotADefinition.Encoded
@@ -1114,8 +1099,11 @@ export declare namespace DefinitionProblem {
 }
 
 /**
- * Something a definition does that is said, not refused: the column is made and the thing is said. A column named as
- * one of the address's own keys ("sort", "group") is the one case today.
+ * Something a definition does that is said, not refused.
+ *
+ * **Details**
+ *
+ * The column is made and the thing is said. A column named as one of the address's own keys ("sort", "group") is the one case today.
  *
  * @category models
  */
@@ -1125,35 +1113,25 @@ export const DefinitionNote = S.TaggedUnion({
   }
 }).pipe($I.annotate("DefinitionNote", { description: "Something a definition does that is said, not refused." }))
 
-/**
- * Runtime type of {@link DefinitionNote}.
- *
- * @category models
- */
 export type DefinitionNote = typeof DefinitionNote.Type
 
-/**
- * Companion namespace for {@link DefinitionNote}: each case and its encoded form.
- *
- * @category type-level
- */
 export declare namespace DefinitionNote {
   /**
    * A column is named as one of the address's own keys.
    *
-   * @category type-level
+   * @category models
    */
   export type NameIsAKey = Extract<DefinitionNote, { readonly _tag: "NameIsAKey" }>
   /**
    * Encoded forms of {@link NameIsAKey}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace NameIsAKey {
     /**
-     * Encoded form of {@link NameIsAKey}.
+     * `DefinitionNote.NameIsAKey` on the wire.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "NameIsAKey"
@@ -1161,9 +1139,9 @@ export declare namespace DefinitionNote {
     }
   }
   /**
-   * Encoded form of {@link DefinitionNote}.
+   * `DefinitionNote` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = NameIsAKey.Encoded
 }

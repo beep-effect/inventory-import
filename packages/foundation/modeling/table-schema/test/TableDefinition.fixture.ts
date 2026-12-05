@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 // The Items definition of report 10, section 2, as JSON with the range controls in their toolbar order.
 export const itemsDefinitionJson = {
   objectType: "@inventory/catalog-contract/StoredItem",

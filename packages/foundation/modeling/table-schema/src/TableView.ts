@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
@@ -17,7 +18,11 @@ import { Calculation } from "./Totals.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Where a column is held when the table scrolls sideways: at the start, at the end, or nowhere.
+ * Where a column is held when the table scrolls sideways.
+ *
+ * **Details**
+ *
+ * At the start, at the end, or nowhere.
  *
  * @category models
  */
@@ -25,30 +30,23 @@ export const ColumnPin = LiteralKit(["Start", "End", "None"]).pipe(
   $I.annotate("ColumnPin", { description: "Where a column is held when the table scrolls sideways." })
 )
 
-/**
- * Runtime type of {@link ColumnPin}.
- *
- * @category models
- */
 export type ColumnPin = typeof ColumnPin.Type
 
-/**
- * Companion namespace for {@link ColumnPin}.
- *
- * @category type-level
- */
 export declare namespace ColumnPin {
   /**
-   * Encoded form of {@link ColumnPin}.
+   * `ColumnPin` on the wire.
    *
-   * @category type-level
+   * @category models
    */
-  export type Encoded = typeof ColumnPin.Encoded
+  export type Encoded = "None" | "End" | "Start"
 }
 
 /**
- * The run of columns a column moves within in the View list: the ones held at the start, the ones held nowhere, the
- * ones held at the end, or, for a column the table's definition holds, none (it stays where it is).
+ * The run of columns a column moves within in the View list.
+ *
+ * **Details**
+ *
+ * The ones held at the start, the ones held nowhere, the ones held at the end, or, for a column the table's definition holds, none (it stays where it is).
  *
  * @category models
  */
@@ -56,28 +54,22 @@ export const ColumnRun = LiteralKit(["Start", "None", "End", "Held"]).pipe(
   $I.annotate("ColumnRun", { description: "The run of columns a column moves within in the View list." })
 )
 
-/**
- * Runtime type of {@link ColumnRun}.
- *
- * @category models
- */
 export type ColumnRun = typeof ColumnRun.Type
 
-/**
- * Companion namespace for {@link ColumnRun}.
- *
- * @category type-level
- */
 export declare namespace ColumnRun {
   /**
-   * Encoded form of {@link ColumnRun}.
+   * `ColumnRun` on the wire.
    *
-   * @category type-level
+   * @category models
    */
-  export type Encoded = typeof ColumnRun.Encoded
+  export type Encoded = "None" | "End" | "Start" | "Held"
 }
 
 /**
+ * A column's width in pixels, from 48 to 800.
+ *
+ * **Details**
+ *
  * A column's width in pixels: a whole number from 48 to 800.
  *
  * @category models
@@ -93,17 +85,23 @@ export const ColumnWidth = S.Int.check(
   )
 ).pipe($I.annotate("ColumnWidth", { description: "A column's width in pixels, from 48 to 800." }))
 
-/**
- * Runtime type of {@link ColumnWidth}.
- *
- * @category models
- */
 export type ColumnWidth = typeof ColumnWidth.Type
 
+export declare namespace ColumnWidth {
+  /**
+   * `ColumnWidth` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = number
+}
+
 /**
- * One column as the person sees it: hidden or shown, pinned or not, its width (none: the column takes the room
- * the others leave, as a held list's column with no width does today), the format chosen for it (none: Default,
- * the column's own drawing), and the calculation chosen under it in the totals row (none: nothing chosen).
+ * One column as the person sees it.
+ *
+ * **Details**
+ *
+ * Hidden or shown, pinned or not, its width (none: the column takes the room the others leave, as a held list's column with no width does today), the format chosen for it (none: Default, the column's own drawing), and the calculation chosen under it in the totals row (none: nothing chosen).
  *
  * @category models
  */
@@ -137,16 +135,11 @@ export class ColumnView extends S.Opaque<ColumnView, { readonly brand: unique sy
   }).pipe($I.annotate("ColumnView", { description: "One column as the person sees it." }))
 ) {}
 
-/**
- * Companion namespace for {@link ColumnView}.
- *
- * @category type-level
- */
 export declare namespace ColumnView {
   /**
-   * Encoded form of {@link ColumnView}.
+   * `ColumnView` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly property: string
@@ -175,10 +168,11 @@ const groupedOnce = S.makeFilter((names: ReadonlyArray<PropertyApiName>) => A.de
 })
 
 /**
- * A table's view: its columns in display order, each property at most once, whether the coverage line under the
- * headings is on and whether each heading shows its column's type icon (each off when not said, so the table first
- * reads as today's), the columns its rows are grouped by,
- * outermost first (none when not said), and the groups that are closed (all open when not said).
+ * A table's view: its columns in display order.
+ *
+ * **Details**
+ *
+ * , each property at most once, whether the coverage line under the headings is on and whether each heading shows its column's type icon (each off when not said, so the table first reads as today's), the columns its rows are grouped by, outermost first (none when not said), and the groups that are closed (all open when not said).
  *
  * @category models
  */
@@ -214,16 +208,11 @@ export class TableView extends S.Opaque<TableView, { readonly brand: unique symb
   }).pipe($I.annotate("TableView", { description: "A table's view: its columns in display order." }))
 ) {}
 
-/**
- * Companion namespace for {@link TableView}.
- *
- * @category type-level
- */
 export declare namespace TableView {
   /**
-   * Encoded form of {@link TableView}.
+   * `TableView` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly columns: A.NonEmptyReadonlyArray<ColumnView.Encoded>
@@ -235,10 +224,11 @@ export declare namespace TableView {
 }
 
 /**
- * How a screen lays one column out when the table opens: its width (none takes the room the others leave) and, for a
- * column that may step aside when the page is short of room, its place in that queue (lowest steps aside first); a
- * column with no place always shows; and where it is held when the table scrolls sideways (a held list pins its first
- * column at the start and its end columns at the end). Today's Items columns are written this way (`ItemColumnLayout.data.ts`).
+ * How a screen lays one column out when the table opens.
+ *
+ * **Details**
+ *
+ * Its width (none takes the room the others leave) and, for a column that may step aside when the page is short of room, its place in that queue (lowest steps aside first); a column with no place always shows; and where it is held when the table scrolls sideways (a held list pins its first column at the start and its end columns at the end). Today's Items columns are written this way (`ItemColumnLayout.data.ts`).
  *
  * @category models
  */
@@ -263,16 +253,11 @@ export class ColumnLayout extends S.Opaque<ColumnLayout, { readonly brand: uniqu
   }).pipe($I.annotate("ColumnLayout", { description: "How a screen lays one column out when the table opens." }))
 ) {}
 
-/**
- * Companion namespace for {@link ColumnLayout}.
- *
- * @category type-level
- */
 export declare namespace ColumnLayout {
   /**
-   * Encoded form of {@link ColumnLayout}.
+   * `ColumnLayout` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly property: string

@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -26,14 +27,14 @@ import { $I } from "./internal/identity.ts"
  *
  * **Example** (Ask whether two types sort)
  *
- * ```ts import.meta.vitest name="Ask whether two types sort"
- * import { orderable } from "./Ordering.policy.ts"
+ * ```ts
+ * import { orderable } from "@beep/table-schema/Ordering.policy"
  *
  * const verdicts = [orderable.Decimal, orderable.Array]
  * verdicts // => [true, false]
  * ```
  *
- * @category policies
+ * @category predicates
  */
 export const orderable = {
   Boolean: true,
@@ -70,16 +71,11 @@ export class UnknownSortProperty extends S.Opaque<UnknownSortProperty, { readonl
   )
 ) {}
 
-/**
- * Companion namespace for {@link UnknownSortProperty}.
- *
- * @category type-level
- */
 export declare namespace UnknownSortProperty {
   /**
-   * Encoded form of {@link UnknownSortProperty}.
+   * `UnknownSortProperty` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly type: "UnknownSortProperty"
@@ -104,16 +100,11 @@ export class NotOrderable extends S.Opaque<NotOrderable, { readonly brand: uniqu
   )
 ) {}
 
-/**
- * Companion namespace for {@link NotOrderable}.
- *
- * @category type-level
- */
 export declare namespace NotOrderable {
   /**
-   * Encoded form of {@link NotOrderable}.
+   * `NotOrderable` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly type: "NotOrderable"
@@ -136,23 +127,13 @@ export const OrderingViolation = OrderingViolationKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link OrderingViolation}.
- *
- * @category models
- */
 export type OrderingViolation = typeof OrderingViolation.Type
 
-/**
- * Companion namespace for {@link OrderingViolation}.
- *
- * @category type-level
- */
 export declare namespace OrderingViolation {
   /**
-   * Encoded form of {@link OrderingViolation}.
+   * `OrderingViolation` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = UnknownSortProperty.Encoded | NotOrderable.Encoded
 }
@@ -173,27 +154,51 @@ const checkKey =
 /**
  * Checks an ordering against the properties of an object type and returns every violation, key by key.
  *
- * **Example** (Refuse a sort on a list)
- *
- * ```ts import.meta.vitest name="Refuse a sort on a list"
- * import * as A from "effect/Array"
- * import { StringType } from "./DataType.model.ts"
- * import { PropertyApiName } from "./Identifier.model.ts"
- * import { ArrayType, PropertyDefinition } from "./Property.model.ts"
- * import { PropertyOrdering } from "./Ordering.model.ts"
-import { checkOrdering } from "./Ordering.policy.ts"
- *
- * const tags = PropertyApiName.make("tags")
- * const list = ArrayType.make({ elementType: StringType.make({}) })
- * const properties = { [tags]: PropertyDefinition.make({ dataType: list }) }
- * const found = checkOrdering([PropertyOrdering.make({ property: tags })], properties)
- * A.map(found, (violation) => violation.type) // => ["NotOrderable"]
- * ```
- *
- * @category validation
+ * @category predicates
  */
 export const checkOrdering: {
+  /**
+   * Data-last: the arguments other than the value it reads, for a pipe.
+   *
+   * **Example** (Refuse a sort on an undeclared property, in a pipe)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import { StringType } from "@beep/table-schema/DataType.model"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { PropertyOrdering } from "@beep/table-schema/Ordering.model"
+   * import { checkOrdering } from "@beep/table-schema/Ordering.policy"
+   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
+   *
+   * const name = PropertyApiName.make("name")
+   * const properties = { [name]: PropertyDefinition.make({ dataType: StringType.make({}) }) }
+   * const orderBy = [PropertyOrdering.make({ property: name }), PropertyOrdering.make({ property: PropertyApiName.make("age") })]
+   * const found = pipe(orderBy, checkOrdering(properties))
+   * A.map(found, (violation) => violation.type) // => ["UnknownSortProperty"]
+   * ```
+   */
   (properties: PropertyTable): (orderBy: ReadonlyArray<PropertyOrdering>) => ReadonlyArray<OrderingViolation>
+  /**
+   * Data-first: the value it reads, then the other arguments.
+   *
+   * **Example** (Refuse a sort on a list)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { StringType } from "@beep/table-schema/DataType.model"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { ArrayType, PropertyDefinition } from "@beep/table-schema/Property.model"
+   * import { PropertyOrdering } from "@beep/table-schema/Ordering.model"
+   * import { checkOrdering } from "@beep/table-schema/Ordering.policy"
+   *
+   * const tags = PropertyApiName.make("tags")
+   * const list = ArrayType.make({ elementType: StringType.make({}) })
+   * const properties = { [tags]: PropertyDefinition.make({ dataType: list }) }
+   * const found = checkOrdering([PropertyOrdering.make({ property: tags })], properties)
+   * A.map(found, (violation) => violation.type) // => ["NotOrderable"]
+   * ```
+   */
   (orderBy: ReadonlyArray<PropertyOrdering>, properties: PropertyTable): ReadonlyArray<OrderingViolation>
 } = dual(2, (orderBy: ReadonlyArray<PropertyOrdering>, properties: PropertyTable): ReadonlyArray<OrderingViolation> =>
   A.flatMap(orderBy, checkKey(properties))

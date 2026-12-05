@@ -1,9 +1,14 @@
+/**
+ * Table property definitions, types and selectors.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
-/** Table property definitions, types and selectors. */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import {
@@ -21,9 +26,9 @@ import {
 } from "./DataType.model.ts"
 import { PropertyTypeKind } from "./DataType.values.ts"
 import { PropertyApiName, StructFieldApiName, ValueTypeApiName } from "./Identifier.model.ts"
+import { RecursiveArraySizeHint } from "./RecursionHint.ts"
 import { ValueFormat } from "./ValueFormat.model.ts"
 import { $I } from "./internal/identity.ts"
-import { RecursiveArraySizeHint } from "./internal/recursionHint.ts"
 
 const suspendedPropertyType = S.suspend((): S.Codec<PropertyType, PropertyType.Encoded> => PropertyType)
 
@@ -32,11 +37,13 @@ const suspendedPropertyType = S.suspend((): S.Codec<PropertyType, PropertyType.E
 // -----------------------------------------------------------------------------
 
 /**
- * Whether a row always has a value: `Required` always does, `Optional` may lack the key, `Nullable` may hold none
- * (a null or an `Option`).
+ * Whether a row always has the value, may lack the key, or may hold none.
+ *
+ * **Details**
+ *
+ * Whether a row always has a value: `Required` always does, `Optional` may lack the key, `Nullable` may hold none (a null or an `Option`).
  *
  * @category models
- * @since 0.0.0
  */
 export const Presence = LiteralKit(["Required", "Optional", "Nullable"]).pipe(
   $I.annotate("Presence", {
@@ -44,28 +51,15 @@ export const Presence = LiteralKit(["Required", "Optional", "Nullable"]).pipe(
   })
 )
 
-/**
- * Runtime type of {@link Presence}.
- *
- * @category models
- * @since 0.0.0
- */
 export type Presence = typeof Presence.Type
 
-/**
- * Companion namespace for {@link Presence}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace Presence {
   /**
-   * Encoded form of {@link Presence}.
+   * `Presence` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof Presence.Encoded
+  export type Encoded = "Nullable" | "Required" | "Optional"
 }
 
 const requiredByDefault = Presence.pipe(S.withConstructorDefault(Effect.succeed(Presence.Enum.Required)))
@@ -78,7 +72,6 @@ const requiredByDefault = Presence.pipe(S.withConstructorDefault(Effect.succeed(
  * Property type of a homogeneous list.
  *
  * @category models
- * @since 0.0.0
  */
 export class ArrayType extends S.Opaque<ArrayType, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -91,18 +84,11 @@ export class ArrayType extends S.Opaque<ArrayType, { readonly brand: unique symb
   }).pipe($I.annotate("ArrayType", { description: "Property type of a homogeneous list." }))
 ) {}
 
-/**
- * Companion namespace for {@link ArrayType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ArrayType {
   /**
-   * Encoded form of {@link ArrayType}, declared explicitly because the type is recursive.
+   * `ArrayType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Array"
@@ -115,7 +101,6 @@ export declare namespace ArrayType {
  * One named field of a struct property.
  *
  * @category models
- * @since 0.0.0
  */
 export class StructFieldType extends S.Opaque<StructFieldType, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -131,18 +116,11 @@ export class StructFieldType extends S.Opaque<StructFieldType, { readonly brand:
   }).pipe($I.annotate("StructFieldType", { description: "One named field of a struct property." }))
 ) {}
 
-/**
- * Companion namespace for {@link StructFieldType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace StructFieldType {
   /**
-   * Encoded form of {@link StructFieldType}, declared explicitly because the type is recursive.
+   * `StructFieldType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly apiName: StructFieldApiName.Encoded
@@ -156,7 +134,6 @@ export declare namespace StructFieldType {
  * Property type of a record with named, individually typed fields.
  *
  * @category models
- * @since 0.0.0
  */
 export class StructType extends S.Opaque<StructType, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -180,18 +157,11 @@ export class StructType extends S.Opaque<StructType, { readonly brand: unique sy
   )
 ) {}
 
-/**
- * Companion namespace for {@link StructType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace StructType {
   /**
-   * Encoded form of {@link StructType}, declared explicitly because the type is recursive.
+   * `StructType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Struct"
@@ -204,13 +174,17 @@ export declare namespace StructType {
 // -----------------------------------------------------------------------------
 
 /**
+ * Everything a property of an object type can hold: leaf types, arrays and structs.
+ *
+ * **Details**
+ *
  * Everything a property of an object type can hold: scalar types, arrays and structs.
  *
  * **Example** (Describe a property type with one exhaustive match)
  *
- * ```ts import.meta.vitest name="Describe a property type with one exhaustive match"
- * import { StringType } from "./DataType.model.ts"
- * import { ArrayType, PropertyType } from "./Property.model.ts"
+ * ```ts
+ * import { StringType } from "@beep/table-schema/DataType.model"
+ * import { ArrayType, PropertyType } from "@beep/table-schema/Property.model"
  *
  * const isCollection = PropertyType.isAnyOf(["Array", "Struct"])
  * const tags = ArrayType.make({ elementType: StringType.make({}) })
@@ -219,7 +193,6 @@ export declare namespace StructType {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const PropertyType = PropertyTypeKind.mapMembers(() =>
   Tuple.make(
@@ -244,12 +217,6 @@ export const PropertyType = PropertyTypeKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link PropertyType}.
- *
- * @category models
- * @since 0.0.0
- */
 export type PropertyType =
   | BooleanType
   | ByteType
@@ -265,18 +232,11 @@ export type PropertyType =
   | ArrayType
   | StructType
 
-/**
- * Companion namespace for {@link PropertyType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PropertyType {
   /**
-   * Encoded form of {@link PropertyType}, declared explicitly because the union is recursive.
+   * `PropertyType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded =
     | BooleanType.Encoded
@@ -308,10 +268,10 @@ export declare namespace PropertyType {
  *
  * **Example** (Declare a property with only what matters)
  *
- * ```ts import.meta.vitest name="Declare a property with only what matters"
+ * ```ts
  * import * as O from "effect/Option"
- * import { StringType } from "./DataType.model.ts"
- * import { PropertyDefinition } from "./Property.model.ts"
+ * import { StringType } from "@beep/table-schema/DataType.model"
+ * import { PropertyDefinition } from "@beep/table-schema/Property.model"
  *
  * const fullName = PropertyDefinition.make({
  *   dataType: StringType.make({}),
@@ -321,7 +281,6 @@ export declare namespace PropertyType {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class PropertyDefinition extends S.Opaque<PropertyDefinition, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -358,18 +317,11 @@ export class PropertyDefinition extends S.Opaque<PropertyDefinition, { readonly 
   )
 ) {}
 
-/**
- * Companion namespace for {@link PropertyDefinition}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PropertyDefinition {
   /**
-   * Encoded form of {@link PropertyDefinition}.
+   * `PropertyDefinition` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly dataType: PropertyType.Encoded
@@ -378,7 +330,7 @@ export declare namespace PropertyDefinition {
     readonly valueTypeApiName?: ValueTypeApiName.Encoded
     readonly valueFormatting?: ValueFormat.Encoded
     readonly presence: Presence.Encoded
-    readonly options?: readonly [string, ...Array<string>]
+    readonly options?: readonly [string, ...ReadonlyArray<string>]
   }
 }
 
@@ -388,7 +340,6 @@ const PropertySelectorKind = LiteralKit(["Property", "StructField", "TitleProper
  * Selects a property by its API name.
  *
  * @category models
- * @since 0.0.0
  */
 export class PropertyByName extends S.Opaque<PropertyByName, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -397,18 +348,11 @@ export class PropertyByName extends S.Opaque<PropertyByName, { readonly brand: u
   }).pipe($I.annotate("PropertyByName", { description: "Selects a property by its API name." }))
 ) {}
 
-/**
- * Companion namespace for {@link PropertyByName}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PropertyByName {
   /**
-   * Encoded form of {@link PropertyByName}.
+   * `PropertyByName` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Property"
@@ -420,7 +364,6 @@ export declare namespace PropertyByName {
  * Selects one field of a struct property.
  *
  * @category models
- * @since 0.0.0
  */
 export class StructFieldOfProperty extends S.Opaque<StructFieldOfProperty, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -430,18 +373,11 @@ export class StructFieldOfProperty extends S.Opaque<StructFieldOfProperty, { rea
   }).pipe($I.annotate("StructFieldOfProperty", { description: "Selects one field of a struct property." }))
 ) {}
 
-/**
- * Companion namespace for {@link StructFieldOfProperty}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace StructFieldOfProperty {
   /**
-   * Encoded form of {@link StructFieldOfProperty}.
+   * `StructFieldOfProperty` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "StructField"
@@ -454,7 +390,6 @@ export declare namespace StructFieldOfProperty {
  * Selects whichever property is the object type's title.
  *
  * @category models
- * @since 0.0.0
  */
 export class TitleProperty extends S.Opaque<TitleProperty, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("TitleProperty") }).pipe(
@@ -462,18 +397,11 @@ export class TitleProperty extends S.Opaque<TitleProperty, { readonly brand: uni
   )
 ) {}
 
-/**
- * Companion namespace for {@link TitleProperty}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace TitleProperty {
   /**
-   * Encoded form of {@link TitleProperty}.
+   * `TitleProperty` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "TitleProperty"
@@ -484,7 +412,6 @@ export declare namespace TitleProperty {
  * Selects whichever property is the object type's primary key.
  *
  * @category models
- * @since 0.0.0
  */
 export class PrimaryKeyProperty extends S.Opaque<PrimaryKeyProperty, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("PrimaryKeyProperty") }).pipe(
@@ -494,18 +421,11 @@ export class PrimaryKeyProperty extends S.Opaque<PrimaryKeyProperty, { readonly 
   )
 ) {}
 
-/**
- * Companion namespace for {@link PrimaryKeyProperty}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PrimaryKeyProperty {
   /**
-   * Encoded form of {@link PrimaryKeyProperty}.
+   * `PrimaryKeyProperty` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "PrimaryKeyProperty"
@@ -513,13 +433,17 @@ export declare namespace PrimaryKeyProperty {
 }
 
 /**
+ * Addresses a property, a struct field, or a role (title, primary key) of an object type.
+ *
+ * **Details**
+ *
  * Addresses a property, a struct field, or a role (title, primary key) in filters, ordering, selection and aggregation.
  *
  * **Example** (Address a struct field and the title)
  *
- * ```ts import.meta.vitest name="Address a struct field and the title"
- * import { PropertyApiName, StructFieldApiName } from "./Identifier.model.ts"
- * import { PropertySelector, StructFieldOfProperty, TitleProperty } from "./Property.model.ts"
+ * ```ts
+ * import { PropertyApiName, StructFieldApiName } from "@beep/table-schema/Identifier.model"
+ * import { PropertySelector, StructFieldOfProperty, TitleProperty } from "@beep/table-schema/Property.model"
  *
  * const path = PropertySelector.match({
  *   Property: ({ apiName }) => apiName,
@@ -536,7 +460,6 @@ export declare namespace PrimaryKeyProperty {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const PropertySelector = PropertySelectorKind.mapMembers(() =>
   Tuple.make(PropertyByName, StructFieldOfProperty, TitleProperty, PrimaryKeyProperty)
@@ -547,26 +470,13 @@ export const PropertySelector = PropertySelectorKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link PropertySelector}.
- *
- * @category models
- * @since 0.0.0
- */
-export type PropertySelector = PropertyByName | StructFieldOfProperty | TitleProperty | PrimaryKeyProperty
+export type PropertySelector = typeof PropertySelector.Type
 
-/**
- * Companion namespace for {@link PropertySelector}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PropertySelector {
   /**
-   * Encoded form of {@link PropertySelector}, declared explicitly because the union is recursive.
+   * `PropertySelector` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded =
     | PropertyByName.Encoded

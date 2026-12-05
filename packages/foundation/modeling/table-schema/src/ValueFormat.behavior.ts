@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
@@ -20,15 +21,14 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { PropertyApiName } from "./Identifier.model.ts"
 import { Day } from "./Value.model.ts"
-import type {
+import type { NumberFormatDuration, NumberFormatOptions, ValueFormat } from "./ValueFormat.model.ts"
+import {
   DatetimeFormat,
   DatetimeTimezone,
-  NumberFormatDuration,
-  NumberFormatOptions,
-  PropertyOrConstant,
-  ValueFormat
+  DurationFormatStyle,
+  NumberFormat,
+  PropertyOrConstant
 } from "./ValueFormat.model.ts"
-import { NumberFormat } from "./ValueFormat.model.ts"
 import { ValueFormat as ValueFormatSchema } from "./ValueFormat.model.ts"
 import { DatetimePreset } from "./ValueFormat.values.ts"
 import { $I } from "./internal/identity.ts"
@@ -40,6 +40,10 @@ import { $I } from "./internal/identity.ts"
 const FormatInputKind = LiteralKit(["Number", "Day", "Instant", "Flag", "Text"])
 
 /**
+ * A number to print, held exactly as a decimal.
+ *
+ * **Details**
+ *
  * A number to print: every numeric type, held exactly as a decimal.
  *
  * @category models
@@ -50,6 +54,18 @@ export class NumberInput extends S.Opaque<NumberInput, { readonly brand: unique 
     value: S.BigDecimal.annotateKey({ description: "The number, exactly." })
   }).pipe($I.annotate("NumberInput", { description: "A number to print, held exactly as a decimal." }))
 ) {}
+
+export declare namespace NumberInput {
+  /**
+   * `NumberInput` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly type: "Number"
+    readonly value: BigDecimal.BigDecimal
+  }
+}
 
 /**
  * A day on the calendar to print.
@@ -63,6 +79,18 @@ export class DayInput extends S.Opaque<DayInput, { readonly brand: unique symbol
   }).pipe($I.annotate("DayInput", { description: "A day on the calendar to print." }))
 ) {}
 
+export declare namespace DayInput {
+  /**
+   * `DayInput` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly type: "Day"
+    readonly value: string
+  }
+}
+
 /**
  * An instant to print.
  *
@@ -74,6 +102,18 @@ export class InstantInput extends S.Opaque<InstantInput, { readonly brand: uniqu
     value: S.DateTimeUtc.annotateKey({ description: "The instant." })
   }).pipe($I.annotate("InstantInput", { description: "An instant to print." }))
 ) {}
+
+export declare namespace InstantInput {
+  /**
+   * `InstantInput` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly type: "Instant"
+    readonly value: DateTime.Utc
+  }
+}
 
 /**
  * A yes or no to print.
@@ -87,6 +127,18 @@ export class FlagInput extends S.Opaque<FlagInput, { readonly brand: unique symb
   }).pipe($I.annotate("FlagInput", { description: "A yes or no to print." }))
 ) {}
 
+export declare namespace FlagInput {
+  /**
+   * `FlagInput` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly type: "Flag"
+    readonly value: boolean
+  }
+}
+
 /**
  * A text to print.
  *
@@ -99,7 +151,23 @@ export class TextInput extends S.Opaque<TextInput, { readonly brand: unique symb
   }).pipe($I.annotate("TextInput", { description: "A text to print." }))
 ) {}
 
+export declare namespace TextInput {
+  /**
+   * `TextInput` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly type: "Text"
+    readonly value: string
+  }
+}
+
 /**
+ * What a formatting rule prints: a number, a day, an instant, a flag, a text.
+ *
+ * **Details**
+ *
  * What a formatting rule prints: a number, a day, an instant, a yes or no, or a text.
  *
  * @category models
@@ -113,14 +181,27 @@ export const FormatInput = FormatInputKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link FormatInput}.
- *
- * @category models
- */
 export type FormatInput = typeof FormatInput.Type
 
+export declare namespace FormatInput {
+  /**
+   * `FormatInput` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | NumberInput.Encoded
+    | DayInput.Encoded
+    | InstantInput.Encoded
+    | FlagInput.Encoded
+    | TextInput.Encoded
+}
+
 /**
+ * Why a formatting rule could not print a value.
+ *
+ * **Details**
+ *
  * Why a rule could not print a value.
  *
  * @category models
@@ -136,16 +217,31 @@ export const FormatRefusedReason = LiteralKit([
   "BadSettings"
 ]).pipe($I.annotate("FormatRefusedReason", { description: "Why a formatting rule could not print a value." }))
 
-/**
- * Runtime type of {@link FormatRefusedReason}.
- *
- * @category models
- */
 export type FormatRefusedReason = typeof FormatRefusedReason.Type
 
+export declare namespace FormatRefusedReason {
+  /**
+   * `FormatRefusedReason` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "NotItsValue"
+    | "NotACurrencyCode"
+    | "NotAUnit"
+    | "NotAnInteger"
+    | "NoLabel"
+    | "NoLookup"
+    | "NotAZone"
+    | "BadSettings"
+}
+
 /**
- * A value a rule could not print, with why and the text at fault: a currency code or a unit the locale does not know,
- * a fraction where a label needs a whole number, a number with no label, a zone that is not one.
+ * A value a formatting rule could not print, with why.
+ *
+ * **Details**
+ *
+ * A value a rule could not print, with why and the text at fault: a currency code or a unit the locale does not know, a fraction where a label needs a whole number, a number with no label, a zone that is not one.
  *
  * @category models
  */
@@ -156,16 +252,11 @@ export class FormatRefused extends S.Opaque<FormatRefused, { readonly brand: uni
   }).pipe($I.annotate("FormatRefused", { description: "A value a formatting rule could not print, with why." }))
 ) {}
 
-/**
- * Companion namespace for {@link FormatRefused}.
- *
- * @category type-level
- */
 export declare namespace FormatRefused {
   /**
-   * Encoded form of {@link FormatRefused}.
+   * `FormatRefused` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly reason: FormatRefusedReason
@@ -201,14 +292,67 @@ export interface FormatContext {
  * @category formatting
  */
 export const siblingText: {
+  /**
+   * Data-last: the arguments other than the value it reads, for a pipe.
+   *
+   * **Example** (Read a constant, in a pipe)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import type { FormatContext } from "@beep/table-schema/ValueFormat.behavior"
+   * import { siblingText } from "@beep/table-schema/ValueFormat.behavior"
+   * import { PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
+   *
+   * const context: FormatContext = {
+   *   locale: "en-US",
+   *   zone: "UTC",
+   *   now: DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"),
+   *   sibling: (name) => (name === "uom" ? O.some("BX") : O.none())
+   * }
+   * const text = pipe(PropertyOrConstant.cases.Constant.make({ value: "EA" }), siblingText(context), O.getOrNull)
+   * text // => "EA"
+   * ```
+   */
   (context: FormatContext): (source: PropertyOrConstant) => O.Option<string>
+  /**
+   * Data-first: the value it reads, then the other arguments.
+   *
+   * **Example** (Read the unit from a sibling)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import type { FormatContext } from "@beep/table-schema/ValueFormat.behavior"
+   * import { siblingText } from "@beep/table-schema/ValueFormat.behavior"
+   * import { PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
+   *
+   * const context: FormatContext = {
+   *   locale: "en-US",
+   *   zone: "UTC",
+   *   now: DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"),
+   *   sibling: (name) => (name === "uom" ? O.some("BX") : O.none())
+   * }
+   * const uom = PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make("uom") })
+   * O.getOrNull(siblingText(uom, context)) // => "BX"
+   * ```
+   */
   (source: PropertyOrConstant, context: FormatContext): O.Option<string>
 } = dual(2, (source: PropertyOrConstant, context: FormatContext): O.Option<string> =>
-  source.type === "Constant" ? O.some(source.value) : O.filter(context.sibling(source.propertyApiName), Str.isNonEmpty)
+  PropertyOrConstant.match(source, {
+    Constant: ({ value }) => O.some(value),
+    PropertyType: ({ propertyApiName }) => O.filter(context.sibling(propertyApiName), Str.isNonEmpty)
+  })
 )
 
-const refused = (reason: FormatRefusedReason, text: string): Result.Result<string, FormatRefused> =>
+const refused: {
+  (reason: FormatRefusedReason, text: string): Result.Result<string, FormatRefused>
+  (text: string): (reason: FormatRefusedReason) => Result.Result<string, FormatRefused>
+} = dual(2, (reason: FormatRefusedReason, text: string): Result.Result<string, FormatRefused> =>
   Result.fail(FormatRefused.make({ reason, text }))
+)
 
 // -----------------------------------------------------------------------------
 // Numbers
@@ -255,30 +399,53 @@ const intlOptions = (options: NumberFormatOptions): Intl.NumberFormatOptions => 
 
 // A decimal's own digits through Intl, so nothing passes through a float; a negative in parentheses where the rule
 // says. Intl rejecting the settings, the currency or the unit is a refusal of `reason`, never a throw.
-const throughIntl = (
-  value: BigDecimal.BigDecimal,
-  options: NumberFormatOptions,
-  extra: Intl.NumberFormatOptions,
-  context: FormatContext,
-  reason: FormatRefusedReason,
-  fault: string
-): Result.Result<string, FormatRefused> => {
-  const parenthesis = O.getOrElse(options.convertNegativeToParenthesis, () => false) && BigDecimal.isNegative(value)
-  const shown = parenthesis ? BigDecimal.abs(value) : value
-  const digits = BigDecimal.format(shown)
-  return Result.mapError(
-    Result.try(() => {
-      const format = new Intl.NumberFormat(context.locale, { ...intlOptions(options), ...extra })
-      const text = isNumericText(digits) ? format.format(digits) : digits
-      return parenthesis ? `(${text})` : text
-    }),
-    () => FormatRefused.make({ reason, text: fault })
-  )
-}
+const throughIntl: {
+  (
+    value: BigDecimal.BigDecimal,
+    options: NumberFormatOptions,
+    extra: Intl.NumberFormatOptions,
+    context: FormatContext,
+    reason: FormatRefusedReason,
+    fault: string
+  ): Result.Result<string, FormatRefused>
+  (
+    options: NumberFormatOptions,
+    extra: Intl.NumberFormatOptions,
+    context: FormatContext,
+    reason: FormatRefusedReason,
+    fault: string
+  ): (value: BigDecimal.BigDecimal) => Result.Result<string, FormatRefused>
+} = dual(
+  6,
+  (
+    value: BigDecimal.BigDecimal,
+    options: NumberFormatOptions,
+    extra: Intl.NumberFormatOptions,
+    context: FormatContext,
+    reason: FormatRefusedReason,
+    fault: string
+  ): Result.Result<string, FormatRefused> => {
+    const parenthesis = O.getOrElse(options.convertNegativeToParenthesis, () => false) && BigDecimal.isNegative(value)
+    const shown = parenthesis ? BigDecimal.abs(value) : value
+    const digits = BigDecimal.format(shown)
+    return Result.mapError(
+      Result.try(() => {
+        const format = new Intl.NumberFormat(context.locale, { ...intlOptions(options), ...extra })
+        const text = isNumericText(digits) ? format.format(digits) : digits
+        return parenthesis ? `(${text})` : text
+      }),
+      () => FormatRefused.make({ reason, text: fault })
+    )
+  }
+)
 
 // The decimal point moved `places` to the left, exactly: 3911 by 3 is 3.911, 0.125 by -2 is 12.5.
-const movePoint = (value: BigDecimal.BigDecimal, places: number): BigDecimal.BigDecimal =>
+const movePoint: {
+  (value: BigDecimal.BigDecimal, places: number): BigDecimal.BigDecimal
+  (places: number): (value: BigDecimal.BigDecimal) => BigDecimal.BigDecimal
+} = dual(2, (value: BigDecimal.BigDecimal, places: number): BigDecimal.BigDecimal =>
   BigDecimal.make(value.value, value.scale + places)
+)
 
 const scaleWords = { Thousands: [3, "K"], Millions: [6, "M"], Billions: [9, "B"] } as const
 
@@ -313,7 +480,7 @@ const formatDuration: {
   const whole = BigDecimal.scale(inMs, 0).value
   const sign = whole < 0n ? "-" : ""
   const total = whole < 0n ? -whole : whole
-  if (rule.formatStyle.type === "Timecode") {
+  if (DurationFormatStyle.guards.Timecode(rule.formatStyle)) {
     const hours = total / 3_600_000n
     const minutes = (total % 3_600_000n) / 60_000n
     const seconds = (total % 60_000n) / 1000n
@@ -388,23 +555,18 @@ const formatNumber: {
       Duration: (format) => value.pipe(formatDuration(format), Result.succeed),
       Scale: (format) => {
         const [places, suffix] = scaleWords[format.scaleType]
-        return Result.map(
-          throughIntl(
-            movePoint(value, places),
-            format.baseFormatOptions,
-            keptNonZero(format.baseFormatOptions),
-            context,
-            "BadSettings",
-            ""
-          ),
-          (number) => `${number}${suffix}`
+        return value.pipe(
+          movePoint(places),
+          throughIntl(format.baseFormatOptions, keptNonZero(format.baseFormatOptions), context, "BadSettings", ""),
+          Result.map((number) => `${number}${suffix}`)
         )
       },
       Ratio: (format) => {
         const [places, suffix] = ratioWords[format.ratioType]
-        return Result.map(
-          throughIntl(movePoint(value, places), format.baseFormatOptions, {}, context, "BadSettings", ""),
-          (number) => `${number}${suffix}`
+        return value.pipe(
+          movePoint(places),
+          throughIntl(format.baseFormatOptions, {}, context, "BadSettings", ""),
+          Result.map((number) => `${number}${suffix}`)
         )
       }
     })
@@ -424,6 +586,7 @@ interface Moment {
   readonly second: string
 }
 
+// literal-case: the port's date pattern letters, whose case is their meaning (MM a month, mm a minute)
 const PatternToken = LiteralKit(["yyyy", "yy", "MM", "M", "dd", "d", "HH", "H", "mm", "ss"])
 
 type PatternToken = typeof PatternToken.Type
@@ -560,7 +723,7 @@ const formatDay: {
   (context: FormatContext, day: Day, format: DatetimeFormat): Result.Result<string, FormatRefused>
   (day: Day, format: DatetimeFormat): (context: FormatContext) => Result.Result<string, FormatRefused>
 } = dual(3, (context: FormatContext, day: Day, format: DatetimeFormat): Result.Result<string, FormatRefused> => {
-  if (format.type === "StringFormat") return Result.succeed(byPattern(format.pattern, dayMoment(day)))
+  if (DatetimeFormat.guards.StringFormat(format)) return Result.succeed(byPattern(format.pattern, dayMoment(day)))
   const preset: DatetimePreset = format.preset
   return DatetimePreset.matchOrElse(
     preset,
@@ -585,15 +748,17 @@ const zoneOf: {
   (timezone: DatetimeTimezone, context: FormatContext): string
   (context: FormatContext): (timezone: DatetimeTimezone) => string
 } = dual(2, (timezone: DatetimeTimezone, context: FormatContext): string =>
-  timezone.type === "User" ? context.zone : O.getOrElse(siblingText(timezone.zoneId, context), () => context.zone)
+  DatetimeTimezone.match(timezone, {
+    User: () => context.zone,
+    Static: ({ zoneId }) => O.getOrElse(siblingText(zoneId, context), () => context.zone)
+  })
 )
 
 // Within a day of now: the largest whole unit ("5 minutes ago", "in 2 hours"); else the date and time written out.
-const relativeInstant = (
-  instant: DateTime.Utc,
-  zone: string,
-  context: FormatContext
-): Result.Result<string, FormatRefused> => {
+const relativeInstant: {
+  (instant: DateTime.Utc, zone: string, context: FormatContext): Result.Result<string, FormatRefused>
+  (zone: string, context: FormatContext): (instant: DateTime.Utc) => Result.Result<string, FormatRefused>
+} = dual(3, (instant: DateTime.Utc, zone: string, context: FormatContext): Result.Result<string, FormatRefused> => {
   const seconds = Math.round((DateTime.toEpochMillis(instant) - DateTime.toEpochMillis(context.now)) / 1000)
   const size = Math.abs(seconds)
   return size >= 86_400
@@ -605,28 +770,43 @@ const relativeInstant = (
             ? relative(context, Math.trunc(seconds / 60), "minute")
             : relative(context, seconds, "second")
       )
-}
+})
 
-const formatInstant = (
-  instant: DateTime.Utc,
-  format: DatetimeFormat,
-  timezone: DatetimeTimezone,
-  context: FormatContext
-): Result.Result<string, FormatRefused> => {
-  const zone = zoneOf(timezone, context)
-  const millis = DateTime.toEpochMillis(instant)
-  if (format.type === "StringFormat")
-    return Result.map(zonedMoment(zone, millis), (moment) => byPattern(format.pattern, moment))
-  return DatetimePreset.match(format.preset, {
-    DateFormatDate: () => intlDate(context, zone, millis, dayParts),
-    DateFormatYearAndMonth: () => intlDate(context, zone, millis, yearAndMonth),
-    DateFormatDateTime: () => intlDate(context, zone, millis, dateTimeParts),
-    DateFormatDateTimeShort: () => intlDate(context, zone, millis, { dateStyle: "medium", timeStyle: "short" }),
-    DateFormatTime: () => intlDate(context, zone, millis, { timeStyle: "medium" }),
-    DateFormatIsoInstant: () => Result.succeed(pipe(instant, DateTime.formatIso)),
-    DateFormatRelativeToNow: () => relativeInstant(instant, zone, context)
-  })
-}
+const formatInstant: {
+  (
+    instant: DateTime.Utc,
+    format: DatetimeFormat,
+    timezone: DatetimeTimezone,
+    context: FormatContext
+  ): Result.Result<string, FormatRefused>
+  (
+    format: DatetimeFormat,
+    timezone: DatetimeTimezone,
+    context: FormatContext
+  ): (instant: DateTime.Utc) => Result.Result<string, FormatRefused>
+} = dual(
+  4,
+  (
+    instant: DateTime.Utc,
+    format: DatetimeFormat,
+    timezone: DatetimeTimezone,
+    context: FormatContext
+  ): Result.Result<string, FormatRefused> => {
+    const zone = zoneOf(timezone, context)
+    const millis = DateTime.toEpochMillis(instant)
+    if (DatetimeFormat.guards.StringFormat(format))
+      return Result.map(zonedMoment(zone, millis), (moment) => byPattern(format.pattern, moment))
+    return DatetimePreset.match(format.preset, {
+      DateFormatDate: () => intlDate(context, zone, millis, dayParts),
+      DateFormatYearAndMonth: () => intlDate(context, zone, millis, yearAndMonth),
+      DateFormatDateTime: () => intlDate(context, zone, millis, dateTimeParts),
+      DateFormatDateTimeShort: () => intlDate(context, zone, millis, { dateStyle: "medium", timeStyle: "short" }),
+      DateFormatTime: () => intlDate(context, zone, millis, { timeStyle: "medium" }),
+      DateFormatIsoInstant: () => Result.succeed(pipe(instant, DateTime.formatIso)),
+      DateFormatRelativeToNow: () => relativeInstant(instant, zone, context)
+    })
+  }
+)
 
 const inputText = (input: FormatInput): string =>
   FormatInput.match(input, {
@@ -646,17 +826,81 @@ const inputText = (input: FormatInput): string =>
  * @category formatting
  */
 export const formatValue: {
+  /**
+   * Data-last: the arguments other than the value it reads, for a pipe.
+   *
+   * **Example** (Print a quantity with its unit, in a pipe)
+   *
+   * ```ts
+   * import * as BigDecimal from "effect/BigDecimal"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import * as Result from "effect/Result"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import type { FormatContext } from "@beep/table-schema/ValueFormat.behavior"
+   * import { FormatInput, formatValue } from "@beep/table-schema/ValueFormat.behavior"
+   * import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat.model"
+   *
+   * const context: FormatContext = {
+   *   locale: "en-US",
+   *   zone: "UTC",
+   *   now: DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"),
+   *   sibling: (name) => (name === "uom" ? O.some("BX") : O.none())
+   * }
+   * const inUom = ValueFormat.cases.Number.make({
+   *   format: NumberFormat.cases.CustomUnit.make({
+   *     unit: PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make("uom") })
+   *   })
+   * })
+   * const printed = pipe(
+   *   FormatInput.cases.Number.make({ value: BigDecimal.fromStringUnsafe("3911") }),
+   *   formatValue(inUom, context),
+   *   Result.getOrElse((refusal) => refusal.reason)
+   * )
+   * printed // => "3,911 BX"
+   * ```
+   */
   (rule: ValueFormat, context: FormatContext): (input: FormatInput) => Result.Result<string, FormatRefused>
+  /**
+   * Data-first: the value it reads, then the other arguments.
+   *
+   * **Example** (Refuse a yes or no under a number's rule)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import type { FormatContext } from "@beep/table-schema/ValueFormat.behavior"
+   * import { FormatInput, formatValue } from "@beep/table-schema/ValueFormat.behavior"
+   * import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat.model"
+   *
+   * const context: FormatContext = {
+   *   locale: "en-US",
+   *   zone: "UTC",
+   *   now: DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"),
+   *   sibling: (name) => (name === "uom" ? O.some("BX") : O.none())
+   * }
+   * const inUom = ValueFormat.cases.Number.make({
+   *   format: NumberFormat.cases.CustomUnit.make({
+   *     unit: PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make("uom") })
+   *   })
+   * })
+   * const printed = formatValue(FormatInput.cases.Flag.make({ value: true }), inUom, context)
+   * Result.getOrElse(printed, (refusal) => refusal.reason) // => "NotItsValue"
+   * ```
+   */
   (input: FormatInput, rule: ValueFormat, context: FormatContext): Result.Result<string, FormatRefused>
 } = dual(3, (input: FormatInput, rule: ValueFormat, context: FormatContext): Result.Result<string, FormatRefused> => {
   const other = () => refused("NotItsValue", inputText(input))
   return ValueFormatSchema.match(rule, {
-    Number: ({ format }) => (input.type === "Number" ? formatNumber(input.value, format, context) : other()),
-    Date: ({ format }) => (input.type === "Day" ? formatDay(context, input.value, format) : other()),
+    Number: ({ format }) => (FormatInput.guards.Number(input) ? formatNumber(input.value, format, context) : other()),
+    Date: ({ format }) => (FormatInput.guards.Day(input) ? formatDay(context, input.value, format) : other()),
     Timestamp: ({ format, displayTimezone }) =>
-      input.type === "Instant" ? formatInstant(input.value, format, displayTimezone, context) : other(),
+      FormatInput.guards.Instant(input) ? formatInstant(input.value, format, displayTimezone, context) : other(),
     Boolean: ({ valueIfTrue, valueIfFalse }) =>
-      input.type === "Flag" ? Result.succeed(input.value ? valueIfTrue : valueIfFalse) : other(),
+      FormatInput.guards.Flag(input) ? Result.succeed(input.value ? valueIfTrue : valueIfFalse) : other(),
     // No lookup of a platform identifier exists here.
     KnownType: () => refused("NoLookup", inputText(input))
   })

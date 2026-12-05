@@ -1,11 +1,10 @@
-import * as S from "effect/Schema"
-
 /**
  * Arbitrary-only size hint for arrays that sit on a recursive schema cycle.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
+
+import * as S from "effect/Schema"
 
 /**
  * Caps derived arbitraries of a recursive child array at two elements without constraining decoding.
@@ -17,9 +16,9 @@ import * as S from "effect/Schema"
  *
  * **Example** (Bound generation without bounding decoding)
  *
- * ```ts import.meta.vitest name="Bound generation without bounding decoding"
+ * ```ts
  * import * as S from "effect/Schema"
- * import { RecursiveArraySizeHint } from "./recursionHint.ts"
+ * import { RecursiveArraySizeHint } from "@beep/table-schema/RecursionHint"
  *
  * const Children = S.Array(S.String).check(RecursiveArraySizeHint)
  * const acceptsLongArrays = S.is(Children)(["a", "b", "c", "d"])
@@ -27,7 +26,6 @@ import * as S from "effect/Schema"
  * ```
  *
  * @category constants
- * @since 0.0.0
  */
 export const RecursiveArraySizeHint = S.makeFilter<ReadonlyArray<unknown>>(() => true, {
   title: "Recursive array size hint",

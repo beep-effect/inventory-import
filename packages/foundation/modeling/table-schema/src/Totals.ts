@@ -5,6 +5,9 @@
  *
  * @packageDocumentation
  */
+
+import type * as BigDecimal from "effect/BigDecimal"
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -13,16 +16,18 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { AggregationKind } from "./Aggregation.model.ts"
 import { PropertyTypeKind } from "./DataType.values.ts"
 import { RowCount } from "./Facet.ts"
-import { GroupedValue, GroupLevel } from "./Group.ts"
+import { GroupLevel, GroupedValue } from "./Group.ts"
 import { PropertyApiName } from "./Identifier.model.ts"
+import { RecursiveArraySizeHint } from "./RecursionHint.ts"
 import { Day } from "./Value.model.ts"
 import { $I } from "./internal/identity.ts"
-import { RecursiveArraySizeHint } from "./internal/recursionHint.ts"
 
 /**
- * A calculation of the totals row: the port's metrics as they are (`Count`, `Sum`, `Avg`, `Min`, `Max`,
- * `ExactDistinct`, `Filled`), the percentile taken only as the median (`Median`). Read from the port's own list, so a
- * metric added there is one here.
+ * A calculation of the totals row: one of the port's metrics, or the median.
+ *
+ * **Details**
+ *
+ * A calculation of the totals row: the port's metrics as they are (`Count`, `Sum`, `Avg`, `Min`, `Max`, `ExactDistinct`, `Filled`), the percentile taken only as the median (`Median`). Read from the port's own list, so a metric added there is one here.
  *
  * @category models
  */
@@ -32,30 +37,23 @@ export const Calculation = LiteralKit([...AggregationKind.omit(["Percentile"]).l
   })
 )
 
-/**
- * Runtime type of {@link Calculation}.
- *
- * @category models
- */
 export type Calculation = typeof Calculation.Type
 
-/**
- * Companion namespace for {@link Calculation}.
- *
- * @category type-level
- */
 export declare namespace Calculation {
   /**
-   * Encoded form of {@link Calculation}.
+   * `Calculation` on the wire.
    *
-   * @category type-level
+   * @category models
    */
-  export type Encoded = typeof Calculation.Encoded
+  export type Encoded = "Count" | "Sum" | "Avg" | "Min" | "Max" | "ExactDistinct" | "Filled" | "Median"
 }
 
 /**
- * The value a calculation gives, held exactly as the data type it is drawn as holds one: a safe whole number or a
- * float as a number, a long as a bigint, a decimal as its digits, a day, an instant.
+ * The value a calculation gives, held exactly.
+ *
+ * **Details**
+ *
+ * as the data type it is drawn as holds one: a safe whole number or a float as a number, a long as a bigint, a decimal as its digits, a day, an instant.
  *
  * @category models
  */
@@ -63,17 +61,23 @@ export const TotalScalar = S.Union([S.Finite, S.BigInt, S.BigDecimal, Day, S.Dat
   $I.annotate("TotalScalar", { description: "The value a calculation gives, held exactly." })
 )
 
-/**
- * Runtime type of {@link TotalScalar}.
- *
- * @category models
- */
 export type TotalScalar = typeof TotalScalar.Type
+
+export declare namespace TotalScalar {
+  /**
+   * `TotalScalar` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = string | number | bigint | BigDecimal.BigDecimal | DateTime.Utc
+}
 
 const counted = RowCount.annotateKey({ description: "How many." })
 
 /**
  * The result of one calculation over a column's rows.
+ *
+ * **Details**
  *
  * - `Counted`: a count of rows or of values; `of` the rows it was counted among, said by Filled ("133 of 155").
  * - `Value`: the value, drawn as the data type `as` says (a sum of whole numbers is a whole number, an average a
@@ -114,16 +118,67 @@ export const TotalValue = S.TaggedUnion({
   }
 }).pipe($I.annotate("TotalValue", { description: "The result of one calculation over a column's rows." }))
 
-/**
- * Runtime type of {@link TotalValue}.
- *
- * @category models
- */
 export type TotalValue = typeof TotalValue.Type
 
+export declare namespace TotalValue {
+  /**
+   * `TotalValue` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "NotSet" }
+    | {
+        readonly value: string | number | bigint | BigDecimal.BigDecimal | DateTime.Utc
+        readonly _tag: "Value"
+        readonly as:
+          | "String"
+          | "Boolean"
+          | "Byte"
+          | "Short"
+          | "Integer"
+          | "Long"
+          | "Float"
+          | "Double"
+          | "Decimal"
+          | "Date"
+          | "Timestamp"
+          | "Array"
+          | "Struct"
+        readonly unit?: string
+      }
+    | { readonly count: number; readonly _tag: "Counted"; readonly of?: number }
+    | { readonly _tag: "MixedUnits"; readonly units: readonly string[]; readonly withoutUnit: boolean }
+    | {
+        readonly _tag: "OutOfRange"
+        readonly calculation: "Count" | "Sum" | "Avg" | "Min" | "Max" | "ExactDistinct" | "Filled" | "Median"
+        readonly as:
+          | "String"
+          | "Boolean"
+          | "Byte"
+          | "Short"
+          | "Integer"
+          | "Long"
+          | "Float"
+          | "Double"
+          | "Decimal"
+          | "Date"
+          | "Timestamp"
+          | "Array"
+          | "Struct"
+      }
+    | {
+        readonly _tag: "NotNumbers"
+        readonly calculation: "Count" | "Sum" | "Avg" | "Min" | "Max" | "ExactDistinct" | "Filled" | "Median"
+      }
+}
+
 /**
- * One calculation a screen asks for: the column, the calculation, and the sibling whose text is the column's unit
- * (none where its own format reads no unit), by which a total adds only like with like.
+ * One calculation a screen asks a source to work out.
+ *
+ * **Details**
+ *
+ * One calculation a screen asks for: the column, the calculation, and the sibling whose text is the column's unit (none where its own format reads no unit), by which a total adds only like with like.
  *
  * @category models
  */
@@ -140,16 +195,11 @@ export class TotalRequest extends S.Opaque<TotalRequest, { readonly brand: uniqu
   }).pipe($I.annotate("TotalRequest", { description: "One calculation a screen asks a source to work out." }))
 ) {}
 
-/**
- * Companion namespace for {@link TotalRequest}.
- *
- * @category type-level
- */
 export declare namespace TotalRequest {
   /**
-   * Encoded form of {@link TotalRequest}.
+   * `TotalRequest` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly property: string
@@ -159,9 +209,11 @@ export declare namespace TotalRequest {
 }
 
 /**
- * What a screen asks a source to sum up over the rows a query leaves: the chosen calculations, for which columns to
- * count the rows holding a value (the coverage line, empty when it is off), and the columns to group the rows by,
- * outermost first (none: no groups).
+ * What a screen asks a source to sum up over a query's rows.
+ *
+ * **Details**
+ *
+ * What a screen asks a source to sum up over the rows a query leaves: the chosen calculations, for which columns to count the rows holding a value (the coverage line, empty when it is off), and the columns to group the rows by, outermost first (none: no groups).
  *
  * @category models
  */
@@ -179,16 +231,11 @@ export class SummaryRequest extends S.Opaque<SummaryRequest, { readonly brand: u
   }).pipe($I.annotate("SummaryRequest", { description: "What a screen asks a source to sum up over a query's rows." }))
 ) {}
 
-/**
- * Companion namespace for {@link SummaryRequest}.
- *
- * @category type-level
- */
 export declare namespace SummaryRequest {
   /**
-   * Encoded form of {@link SummaryRequest}.
+   * `SummaryRequest` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly totals: ReadonlyArray<TotalRequest.Encoded>
@@ -210,25 +257,24 @@ export class ColumnTotal extends S.Opaque<ColumnTotal, { readonly brand: unique 
   }).pipe($I.annotate("ColumnTotal", { description: "One column's worked-out calculation." }))
 ) {}
 
-/**
- * Companion namespace for {@link ColumnTotal}.
- *
- * @category type-level
- */
 export declare namespace ColumnTotal {
   /**
-   * Encoded form of {@link ColumnTotal}.
+   * `ColumnTotal` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly property: string
-    readonly calculation: Calculation.Encoded
-    readonly result: typeof TotalValue.Encoded
+    readonly calculation: "Count" | "Sum" | "Avg" | "Min" | "Max" | "ExactDistinct" | "Filled" | "Median"
+    readonly result: TotalValue.Encoded
   }
 }
 
 /**
+ * How many of a query's rows hold a value in one column.
+ *
+ * **Details**
+ *
  * How many of the rows a query leaves hold a value in one column.
  *
  * @category models
@@ -240,16 +286,11 @@ export class ColumnCoverage extends S.Opaque<ColumnCoverage, { readonly brand: u
   }).pipe($I.annotate("ColumnCoverage", { description: "How many of a query's rows hold a value in one column." }))
 ) {}
 
-/**
- * Companion namespace for {@link ColumnCoverage}.
- *
- * @category type-level
- */
 export declare namespace ColumnCoverage {
   /**
-   * Encoded form of {@link ColumnCoverage}.
+   * `ColumnCoverage` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly property: string
@@ -258,10 +299,11 @@ export declare namespace ColumnCoverage {
 }
 
 /**
- * One group of rows: the column it groups by, the value its rows hold there (its key), how many rows it holds, the
- * calculation chosen under each column worked out over its rows (its subtotals), and inside it either the next
- * level's groups or, at the last level, its rows' keys (the primary key's text) in the order they were held. A class,
- * since the tree refers to itself.
+ * One group of rows with its count and subtotals.
+ *
+ * **Details**
+ *
+ * One group of rows: the column it groups by, the value its rows hold there (its key), how many rows it holds, the calculation chosen under each column worked out over its rows (its subtotals), and inside it either the next level's groups or, at the last level, its rows' keys (the primary key's text) in the order they were held. A class, since the tree refers to itself.
  *
  * @category models
  */
@@ -281,16 +323,11 @@ export class GroupNode extends S.Class<GroupNode, { readonly brand: unique symbo
   { description: "One group of rows with its count and subtotals." }
 ) {}
 
-/**
- * Companion namespace for {@link GroupNode}.
- *
- * @category type-level
- */
 export declare namespace GroupNode {
   /**
-   * Encoded form of {@link GroupNode}, declared explicitly because the tree is recursive.
+   * `GroupNode` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly property: string
@@ -303,9 +340,11 @@ export declare namespace GroupNode {
 }
 
 /**
- * What a source summed up over the rows a query leaves: how many rows, each chosen calculation, and each column's
- * coverage asked for, and
- * the groups asked for (none when the rows are not grouped).
+ * What a source summed up over the rows a query leaves.
+ *
+ * **Details**
+ *
+ * How many rows, each chosen calculation, and each column's coverage asked for, and the groups asked for (none when the rows are not grouped).
  *
  * @category models
  */
@@ -322,16 +361,11 @@ export class TableSummary extends S.Opaque<TableSummary, { readonly brand: uniqu
   }).pipe($I.annotate("TableSummary", { description: "What a source summed up over the rows a query leaves." }))
 ) {}
 
-/**
- * Companion namespace for {@link TableSummary}.
- *
- * @category type-level
- */
 export declare namespace TableSummary {
   /**
-   * Encoded form of {@link TableSummary}.
+   * `TableSummary` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly rows: number

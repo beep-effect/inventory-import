@@ -1,3 +1,9 @@
+/**
+ * Scalar value codecs: how each scalar type tag travels on the wire and what it becomes in the domain.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import { flow, pipe } from "effect/Function"
@@ -7,12 +13,6 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-/**
- * Scalar value codecs: how each scalar type tag travels on the wire and what it becomes in the domain.
- *
- * @packageDocumentation
- * @since 0.0.0
- */
 import { CalendarDay, daysInMonth } from "@beep/schema/LocalDate"
 
 import { $I } from "./internal/identity.ts"
@@ -35,22 +35,25 @@ const acceptingNumericString = <Numeric extends S.Codec<number, number>>(numeric
   S.Union([numeric, DecimalNumberText.pipe(S.decodeTo(numeric, SchemaTransformation.numberFromString))])
 
 /**
+ * Value of a boolean property: a JSON boolean, or the legacy true/false strings on decode.
+ *
+ * **Details**
+ *
  * Value of a `boolean` property: a JSON boolean, or the legacy `"true"` / `"false"` strings on decode.
  *
  * **Example** (Accept the legacy string encoding)
  *
- * ```ts import.meta.vitest name="Accept the legacy string encoding"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { BooleanValue } from "./Value.model.ts"
+ * import { BooleanValue } from "@beep/table-schema/Value.model"
  *
  * const decode = S.decodeUnknownEffect(BooleanValue)
- * const values = await Effect.runPromise(Effect.all([decode(true), decode("false")]))
+ * const values = await Effect.runPromise(Effect.all([decode(true), decode("false")], { concurrency: 1 }))
  * values // => [true, false]
  * ```
  *
- * @category codecs
- * @since 0.0.0
+ * @category models
  */
 export const BooleanValue = S.Union([
   S.Boolean,
@@ -70,28 +73,15 @@ export const BooleanValue = S.Union([
   })
 )
 
-/**
- * Runtime type of {@link BooleanValue}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type BooleanValue = typeof BooleanValue.Type
 
-/**
- * Companion namespace for {@link BooleanValue}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace BooleanValue {
   /**
-   * Encoded form of {@link BooleanValue}.
+   * `BooleanValue` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof BooleanValue.Encoded
+  export type Encoded = boolean | "true" | "false"
 }
 
 const ByteRange = S.Int.check(
@@ -106,48 +96,38 @@ const ByteRange = S.Int.check(
 )
 
 /**
+ * Value of a byte property: a signed 8-bit integer.
+ *
+ * **Details**
+ *
  * Value of a `byte` property: a signed 8-bit integer.
  *
  * **Example** (Hold both ends of the signed 8-bit range)
  *
- * ```ts import.meta.vitest name="Hold both ends of the signed 8-bit range"
+ * ```ts
  * import * as S from "effect/Schema"
- * import { ByteValue } from "./Value.model.ts"
+ * import { ByteValue } from "@beep/table-schema/Value.model"
  *
  * const isByte = S.is(ByteValue)
  * const verdicts = [isByte(-128), isByte(127), isByte(128), isByte(255)]
  * verdicts // => [true, true, false, false]
  * ```
  *
- * @category codecs
- * @since 0.0.0
+ * @category models
  */
 export const ByteValue = acceptingNumericString(ByteRange).pipe(
   $I.annotate("ByteValue", { description: "Value of a byte property: a signed 8-bit integer." })
 )
 
-/**
- * Runtime type of {@link ByteValue}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type ByteValue = typeof ByteValue.Type
 
-/**
- * Companion namespace for {@link ByteValue}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ByteValue {
   /**
-   * Encoded form of {@link ByteValue}.
+   * `ByteValue` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof ByteValue.Encoded
+  export type Encoded = string | number
 }
 
 const ShortRange = S.Int.check(
@@ -162,100 +142,80 @@ const ShortRange = S.Int.check(
 )
 
 /**
+ * Value of a short property: a signed 16-bit integer.
+ *
+ * **Details**
+ *
  * Value of a `short` property: a signed 16-bit integer.
  *
  * **Example** (Decode a short sent as text and refuse one past the range)
  *
- * ```ts import.meta.vitest name="Decode a short sent as text and refuse one past the range"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { ShortValue } from "./Value.model.ts"
+ * import { ShortValue } from "@beep/table-schema/Value.model"
  *
  * const decode = S.decodeUnknownEffect(ShortValue)
  * const value = await Effect.runPromise(decode("32767"))
- * const refused = await Effect.runPromise(Effect.isFailure(decode("32768")))
+ * const refused = await Effect.runPromise(decode("32768").pipe(Effect.isFailure))
  * const outcome = [value, refused]
  * outcome // => [32767, true]
  * ```
  *
- * @category codecs
- * @since 0.0.0
+ * @category models
  */
 export const ShortValue = acceptingNumericString(ShortRange).pipe(
   $I.annotate("ShortValue", { description: "Value of a short property: a signed 16-bit integer." })
 )
 
-/**
- * Runtime type of {@link ShortValue}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type ShortValue = typeof ShortValue.Type
 
-/**
- * Companion namespace for {@link ShortValue}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ShortValue {
   /**
-   * Encoded form of {@link ShortValue}.
+   * `ShortValue` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof ShortValue.Encoded
+  export type Encoded = string | number
 }
 
 // The table's Integer is a safe integer held as a JavaScript number, any whole number from -(2^53 - 1) to 2^53 - 1,
-// not the port's 32-bit range, as explorations/data-table/decisions/2026-12-04-integer-is-a-safe-integer.md says.
+// not the port's 32-bit range (decision integer-is-a-safe-integer).
 const IntegerRange = S.Int
 
 /**
+ * Value of an integer property: a safe integer held as a number.
+ *
+ * **Details**
+ *
  * Value of an `integer` property: a safe integer held as a JavaScript number.
  *
  * **Example** (Hold a safe integer and refuse a fraction)
  *
- * ```ts import.meta.vitest name="Hold a safe integer and refuse a fraction"
+ * ```ts
  * import * as S from "effect/Schema"
- * import { IntegerValue } from "./Value.model.ts"
+ * import { IntegerValue } from "@beep/table-schema/Value.model"
  *
  * const isInteger = S.is(IntegerValue)
  * const verdicts = [isInteger(238940), isInteger(2 ** 40), isInteger(1.5)]
  * verdicts // => [true, true, false]
  * ```
  *
- * @category codecs
- * @since 0.0.0
+ * @category models
  */
 export const IntegerValue = acceptingNumericString(IntegerRange).pipe(
   $I.annotate("IntegerValue", { description: "Value of an integer property: a safe integer held as a number." })
 )
 
-/**
- * Runtime type of {@link IntegerValue}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type IntegerValue = typeof IntegerValue.Type
 
-/**
- * Companion namespace for {@link IntegerValue}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace IntegerValue {
   /**
-   * Encoded form of {@link IntegerValue}.
+   * `IntegerValue` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof IntegerValue.Encoded
+  export type Encoded = string | number
 }
 
 const Int64FromString = S.BigIntFromString.check(
@@ -270,22 +230,25 @@ const Int64FromString = S.BigIntFromString.check(
 )
 
 /**
+ * Value of a long property: a signed 64-bit integer that travels as a decimal string.
+ *
+ * **Details**
+ *
  * Value of a `long` property: a signed 64-bit integer that travels as a decimal string.
  *
  * **Example** (Decode a long beyond the safe integer range)
  *
- * ```ts import.meta.vitest name="Decode a long beyond the safe integer range"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { LongValue } from "./Value.model.ts"
+ * import { LongValue } from "@beep/table-schema/Value.model"
  *
- * const value = await Effect.runPromise(S.decodeUnknownEffect(LongValue)("9007199254740993"))
+ * const value = await Effect.runPromise(S.decodeEffect(LongValue)("9007199254740993"))
  * const next = value + BigInt(1)
  * next.toString() // => "9007199254740994"
  * ```
  *
- * @category codecs
- * @since 0.0.0
+ * @category models
  */
 export const LongValue = S.Union([
   Int64FromString,
@@ -296,28 +259,15 @@ export const LongValue = S.Union([
   })
 )
 
-/**
- * Runtime type of {@link LongValue}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type LongValue = typeof LongValue.Type
 
-/**
- * Companion namespace for {@link LongValue}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace LongValue {
   /**
-   * Encoded form of {@link LongValue}.
+   * `LongValue` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof LongValue.Encoded
+  export type Encoded = string | number
 }
 
 const Float32Range = S.Finite.check(
@@ -332,6 +282,10 @@ const Float32Range = S.Finite.check(
 )
 
 /**
+ * Value of a float property: a finite 32-bit floating point number.
+ *
+ * **Details**
+ *
  * Value of a `float` property: a finite number within the range of a 32-bit float.
  *
  * **Gotchas**
@@ -341,94 +295,72 @@ const Float32Range = S.Finite.check(
  *
  * **Example** (Enforce the range of a float but not its precision)
  *
- * ```ts import.meta.vitest name="Enforce the range of a float but not its precision"
+ * ```ts
  * import * as S from "effect/Schema"
- * import { FloatValue } from "./Value.model.ts"
+ * import { FloatValue } from "@beep/table-schema/Value.model"
  *
  * const isFloat = S.is(FloatValue)
  * const verdicts = [isFloat(0.1), isFloat(3.4e38), isFloat(3.5e38)]
  * verdicts // => [true, true, false]
  * ```
  *
- * @category codecs
- * @since 0.0.0
+ * @category models
  */
 export const FloatValue = acceptingNumericString(Float32Range).pipe(
   $I.annotate("FloatValue", { description: "Value of a float property: a finite 32-bit floating point number." })
 )
 
-/**
- * Runtime type of {@link FloatValue}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type FloatValue = typeof FloatValue.Type
 
-/**
- * Companion namespace for {@link FloatValue}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace FloatValue {
   /**
-   * Encoded form of {@link FloatValue}.
+   * `FloatValue` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof FloatValue.Encoded
+  export type Encoded = string | number
 }
 
 /**
+ * Value of a double property: a finite 64-bit floating point number.
+ *
+ * **Details**
+ *
  * Value of a `double` property: a finite 64-bit floating point number.
  *
  * **Example** (Read an exponent from text but refuse hexadecimal)
  *
- * ```ts import.meta.vitest name="Read an exponent from text but refuse hexadecimal"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { DoubleValue } from "./Value.model.ts"
+ * import { DoubleValue } from "@beep/table-schema/Value.model"
  *
  * const decode = S.decodeUnknownEffect(DoubleValue)
  * const value = await Effect.runPromise(decode("1e3"))
  * const refusals = await Effect.runPromise(
- *   Effect.all([Effect.isFailure(decode("0x10")), Effect.isFailure(decode("")), Effect.isFailure(decode("Infinity"))])
+ *   Effect.all([Effect.isFailure(decode("0x10")), Effect.isFailure(decode("")), Effect.isFailure(decode("Infinity"))], {
+ *     concurrency: 1
+ *   })
  * )
  * const outcome = { value, refusals }
  * outcome // => { value: 1000, refusals: [true, true, true] }
  * ```
  *
- * @category codecs
- * @since 0.0.0
+ * @category models
  */
 export const DoubleValue = acceptingNumericString(S.Finite).pipe(
   $I.annotate("DoubleValue", { description: "Value of a double property: a finite 64-bit floating point number." })
 )
 
-/**
- * Runtime type of {@link DoubleValue}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type DoubleValue = typeof DoubleValue.Type
 
-/**
- * Companion namespace for {@link DoubleValue}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DoubleValue {
   /**
-   * Encoded form of {@link DoubleValue}.
+   * `DoubleValue` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof DoubleValue.Encoded
+  export type Encoded = string | number
 }
 
 // `BigDecimal.format` normalises the scale and switches to exponent notation for large scales; the wire
@@ -437,7 +369,6 @@ export declare namespace DoubleValue {
  * A decimal written out in full, every digit at its own scale and never in exponent notation: "12.50" stays "12.50".
  *
  * @category formatting
- * @since 0.0.0
  */
 export const formatPlainDecimal = (decimal: BigDecimal.BigDecimal): string => {
   // Zero at a non-positive scale is just "0": padding it would write leading zeros.
@@ -481,11 +412,13 @@ const BoundedDecimal = S.BigDecimal.check(
 )
 
 /**
- * A decimal read only from its written digits: the text-only member of {@link DecimalValue}. A JSON number is
- * refused, so a value decoded through it never went through a float.
+ * A decimal read only from its written digits, never from a number.
  *
- * @category codecs
- * @since 0.0.0
+ * **Details**
+ *
+ * A decimal read only from its written digits: the text-only member of {@link DecimalValue}. A JSON number is refused, so a value decoded through it never went through a float.
+ *
+ * @category models
  */
 export const DecimalText = PlainDecimalText.pipe(
   S.decodeTo(
@@ -498,34 +431,23 @@ export const DecimalText = PlainDecimalText.pipe(
   $I.annotate("DecimalText", { description: "A decimal read only from its written digits, never from a number." })
 )
 
-/**
- * Runtime type of {@link DecimalText}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type DecimalText = typeof DecimalText.Type
 
-/**
- * Companion namespace for {@link DecimalText}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DecimalText {
   /**
-   * Encoded form of {@link DecimalText}: the digits as written.
+   * `DecimalText` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded = string
 }
 
 /**
- * Value of a `decimal` property: an arbitrary-precision decimal that travels as a plain decimal string.
+ * Value of a decimal property: an arbitrary-precision decimal that travels as a plain decimal string.
  *
  * **Details**
+ *
+ * Value of a `decimal` property: an arbitrary-precision decimal that travels as a plain decimal string.
  *
  * Encoding writes every digit and never switches to exponent notation, and it
  * keeps the scale it was given, so `"12.50"` survives a round trip as written.
@@ -533,19 +455,18 @@ export declare namespace DecimalText {
  *
  * **Example** (Keep trailing zeros and large magnitudes exact)
  *
- * ```ts import.meta.vitest name="Keep trailing zeros and large magnitudes exact"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { DecimalValue } from "./Value.model.ts"
+ * import { DecimalValue } from "@beep/table-schema/Value.model"
  *
  * const roundTrip = (text: string) =>
- *   S.decodeUnknownEffect(DecimalValue)(text).pipe(Effect.flatMap(S.encodeEffect(DecimalValue)))
- * const wire = await Effect.runPromise(Effect.all([roundTrip("12.50"), roundTrip("12345678901234567890.5")]))
+ *   S.decodeEffect(DecimalValue)(text).pipe(Effect.flatMap(S.encodeEffect(DecimalValue)))
+ * const wire = await Effect.runPromise(Effect.all([roundTrip("12.50"), roundTrip("12345678901234567890.5")], { concurrency: 1 }))
  * wire // => ["12.50", "12345678901234567890.5"]
  * ```
  *
- * @category codecs
- * @since 0.0.0
+ * @category models
  */
 export const DecimalValue = S.Union([
   DecimalText,
@@ -566,131 +487,101 @@ export const DecimalValue = S.Union([
   })
 )
 
-/**
- * Runtime type of {@link DecimalValue}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type DecimalValue = typeof DecimalValue.Type
 
-/**
- * Companion namespace for {@link DecimalValue}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DecimalValue {
   /**
-   * Encoded form of {@link DecimalValue}.
+   * `DecimalValue` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof DecimalValue.Encoded
+  export type Encoded = string | number
 }
 
 /**
+ * Value of a string property: any Unicode text, including empty.
+ *
+ * **Details**
+ *
  * Value of a `string` property.
  *
  * **Example** (Accept empty text and refuse a number)
  *
- * ```ts import.meta.vitest name="Accept empty text and refuse a number"
+ * ```ts
  * import * as S from "effect/Schema"
- * import { StringValue } from "./Value.model.ts"
+ * import { StringValue } from "@beep/table-schema/Value.model"
  *
  * const isText = S.is(StringValue)
  * const verdicts = [isText(""), isText("Ishmael"), isText(42)]
  * verdicts // => [true, true, false]
  * ```
  *
- * @category codecs
- * @since 0.0.0
+ * @category models
  */
 export const StringValue = S.String.pipe(
   $I.annotate("StringValue", { description: "Value of a string property: any Unicode text, including empty." })
 )
 
-/**
- * Runtime type of {@link StringValue}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type StringValue = typeof StringValue.Type
 
-/**
- * Companion namespace for {@link StringValue}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace StringValue {
   /**
-   * Encoded form of {@link StringValue}.
+   * `StringValue` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof StringValue.Encoded
+  export type Encoded = string
 }
 
-// The calendar day's brand is the experiment's own and @beep/schema's plain-string `CalendarDay` is left unchanged
-// until graduation, as explorations/data-table/decisions/2026-12-04-the-day-brand-stays-local-until-graduation.md says.
+// The calendar day's brand is this package's own for now: `CalendarDay` of `@beep/schema` is a plain string until it
+// carries the brand itself (decision the-day-brand-moves-into-beep-schema), and then this `Day` goes.
 /**
- * A day on the calendar, written year-month-day: the repository's `CalendarDay` with a brand.
+ * A day on the calendar, written year-month-day
  *
- * @category codecs
- * @since 0.0.0
+ * **Details**
+ *
+ * The repository's `CalendarDay` with a brand.
+ *
+ * @category models
  */
 export const Day = CalendarDay.pipe(
   S.brand("Day"),
   $I.annotate("Day", { description: "A day on the calendar, written year-month-day" })
 )
 
-/**
- * Runtime type of {@link Day}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type Day = typeof Day.Type
 
-/**
- * Companion namespace for {@link Day}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace Day {
   /**
-   * Encoded form of {@link Day}.
+   * `Day` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export type Encoded = string
 }
 
 /**
+ * Value of a date property: a calendar day, written year-month-day on both sides.
+ *
+ * **Details**
+ *
  * Value of a `date` property: a calendar day, the same `YYYY-MM-DD` string on both sides.
  *
  * **Example** (Decode a leap day and refuse one that never happened)
  *
- * ```ts import.meta.vitest name="Decode a leap day and refuse one that never happened"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { DateValue } from "./Value.model.ts"
+ * import { DateValue } from "@beep/table-schema/Value.model"
  *
  * const decode = S.decodeUnknownEffect(DateValue)
  * const date = await Effect.runPromise(decode("2024-02-29"))
- * const refused = await Effect.runPromise(Effect.isFailure(decode("2023-02-29")))
+ * const refused = await Effect.runPromise(decode("2023-02-29").pipe(Effect.isFailure))
  * const outcome = [date, refused]
  * outcome // => ["2024-02-29", true]
  * ```
  *
- * @category codecs
- * @since 0.0.0
+ * @category models
  */
 export const DateValue = Day.pipe(
   $I.annotate("DateValue", {
@@ -698,32 +589,19 @@ export const DateValue = Day.pipe(
   })
 )
 
-/**
- * Runtime type of {@link DateValue}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type DateValue = typeof DateValue.Type
 
-/**
- * Companion namespace for {@link DateValue}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DateValue {
   /**
-   * Encoded form of {@link DateValue}.
+   * `DateValue` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof DateValue.Encoded
+  export type Encoded = string
 }
 
 // The JavaScript date parser rolls a day its month does not have into the next month
-// ("2021-02-30" becomes 2 March). The grammar bounds widths only, so the date part is checked here.
+// (the thirtieth of February becomes the second of March). The grammar bounds widths only, so the date part is checked here.
 const hasRealCalendarDay: (text: string) => boolean = flow(
   Str.match(/^([+-]?\d{4,6})-(\d{2})-(\d{2})T/),
   O.flatMap((groups) => O.all([A.get(groups, 1), A.get(groups, 2), A.get(groups, 3)])),
@@ -735,6 +613,10 @@ const hasRealCalendarDay: (text: string) => boolean = flow(
 )
 
 /**
+ * Value of a timestamp property: an instant decoded from an ISO 8601 UTC string.
+ *
+ * **Details**
+ *
  * Value of a `timestamp` property: an instant decoded from an ISO 8601 UTC string.
  *
  * **Gotchas**
@@ -746,18 +628,17 @@ const hasRealCalendarDay: (text: string) => boolean = flow(
  *
  * **Example** (Decode an instant and compare it)
  *
- * ```ts import.meta.vitest name="Decode an instant and compare it"
+ * ```ts
  * import * as DateTime from "effect/DateTime"
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { TimestampValue } from "./Value.model.ts"
+ * import { TimestampValue } from "@beep/table-schema/Value.model"
  *
- * const instant = await Effect.runPromise(S.decodeUnknownEffect(TimestampValue)("2021-01-04T05:00:00Z"))
+ * const instant = await Effect.runPromise(S.decodeEffect(TimestampValue)("2021-01-04T05:00:00Z"))
  * DateTime.toEpochMillis(instant) // => 1609736400000
  * ```
  *
- * @category codecs
- * @since 0.0.0
+ * @category models
  */
 export const TimestampValue = S.String.check(
   S.isPattern(/^(?:\d{4}|[+-]\d{6})-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/, {
@@ -778,28 +659,15 @@ export const TimestampValue = S.String.check(
   })
 )
 
-/**
- * Runtime type of {@link TimestampValue}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type TimestampValue = typeof TimestampValue.Type
 
-/**
- * Companion namespace for {@link TimestampValue}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace TimestampValue {
   /**
-   * Encoded form of {@link TimestampValue}.
+   * `TimestampValue` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof TimestampValue.Encoded
+  export type Encoded = string
 }
 
 /**
@@ -807,9 +675,9 @@ export declare namespace TimestampValue {
  *
  * **Example** (Hold the wire scalars and refuse a rich value)
  *
- * ```ts import.meta.vitest name="Hold the wire scalars and refuse a rich value"
+ * ```ts
  * import * as S from "effect/Schema"
- * import { ScalarValue } from "./Value.model.ts"
+ * import { ScalarValue } from "@beep/table-schema/Value.model"
  *
  * const isOperand = S.is(ScalarValue)
  * const scalars = [isOperand("2021-01-04"), isOperand(3.5), isOperand(true)]
@@ -818,8 +686,7 @@ export declare namespace TimestampValue {
  * verdicts // => [[true, true, true], [false, false, false]]
  * ```
  *
- * @category codecs
- * @since 0.0.0
+ * @category models
  */
 export const ScalarValue = S.Union([S.String, S.Finite, S.Boolean]).pipe(
   $I.annotate("ScalarValue", {
@@ -827,26 +694,13 @@ export const ScalarValue = S.Union([S.String, S.Finite, S.Boolean]).pipe(
   })
 )
 
-/**
- * Runtime type of {@link ScalarValue}.
- *
- * @category codecs
- * @since 0.0.0
- */
 export type ScalarValue = typeof ScalarValue.Type
 
-/**
- * Companion namespace for {@link ScalarValue}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ScalarValue {
   /**
-   * Encoded form of {@link ScalarValue}.
+   * `ScalarValue` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof ScalarValue.Encoded
+  export type Encoded = string | number | boolean
 }

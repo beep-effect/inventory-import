@@ -1,3 +1,9 @@
+/**
+ * Object type metadata and its declared property lookups.
+ *
+ * @packageDocumentation
+ */
+
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
@@ -5,7 +11,6 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaGetter from "effect/SchemaGetter"
-/** Object type metadata and its declared property lookups. */
 
 import {
   BooleanType,
@@ -23,7 +28,7 @@ import { ObjectTypeApiName, PropertyApiName } from "./Identifier.model.ts"
 import { PropertyDefinition } from "./Property.model.ts"
 import { $I } from "./internal/identity.ts"
 
-const ObjectTypeRecord = S.Struct({
+const objectTypeFields = {
   apiName: ObjectTypeApiName.annotateKey({ description: "Name under which clients address the object type." }),
   displayName: S.String.annotateKey({ description: "Human-readable name of one object of the type." }),
   description: S.OptionFromOptionalKey(S.String).pipe(
@@ -35,9 +40,9 @@ const ObjectTypeRecord = S.Struct({
   properties: S.Record(PropertyApiName, PropertyDefinition).annotateKey({
     description: "Every property the object type declares, by API name."
   })
-})
+}
 
-type ObjectTypeRecord = typeof ObjectTypeRecord.Type
+type ObjectTypeRecord = S.Struct.Type<typeof objectTypeFields>
 
 const isPrimaryKeyKind = S.is(PrimaryKeyKind)
 
@@ -87,16 +92,21 @@ const primaryKeyType = PrimaryKeyKind.match({
 })
 
 // What a generator needs to build a valid object type: free fields, plus the two definitions the key checks ask for.
-const ObjectTypeSeed = S.Struct({
-  record: ObjectTypeRecord,
+const objectTypeSeedFields = {
+  record: S.Struct(objectTypeFields),
   primaryKeyKind: PrimaryKeyKind,
   primaryKeyDefinition: PropertyDefinition,
   titleDefinition: PropertyDefinition
-})
+}
 
 /**
- * A kind of object: its names, its declared properties, which of them identifies and which names an object,
- * and their metadata.
+ * A kind of object: its names, its declared properties, which of them identifies and names an object, and their metadata.
+ *
+ * **Details**
+ *
+ * A kind of object: its names, its declared properties, which of them identifies and which names an object, and their metadata.
+ *
+ * `primaryKey` and `titleProperty` are keys of `properties`, and the primary key's type tag is a primary key kind.
  *
  * **Gotchas**
  *
@@ -107,15 +117,13 @@ const ObjectTypeSeed = S.Struct({
  * (the empty string) is dropped on decode instead of failing it, as in every
  * record keyed by a name.
  *
- * @invariant `primaryKey` and `titleProperty` are keys of `properties`, and the primary key's type tag is a primary key kind.
  * @category models
- * @since 0.0.0
  */
 export class ObjectType extends S.Class<ObjectType, { readonly brand: unique symbol }>($I.id("ObjectType"))(
-  ObjectTypeRecord.check(ObjectTypeKeyChecks),
+  S.Struct(objectTypeFields).check(ObjectTypeKeyChecks),
   {
     toCodecArbitrary: (): SchemaAST.Link =>
-      S.link<ObjectType>()(ObjectTypeSeed, {
+      S.link<ObjectType>()(S.Struct(objectTypeSeedFields), {
         decode: SchemaGetter.transform(({ record, primaryKeyKind, primaryKeyDefinition, titleDefinition }) =>
           ObjectType.make({
             ...record,
@@ -138,36 +146,63 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
   /**
    * The definition of a property, looked up by API name.
    *
-   * **Example** (Look up a declared and an undeclared property)
-   *
-   * ```ts import.meta.vitest name="Look up a declared and an undeclared property"
-   * import * as Effect from "effect/Effect"
-   * import * as O from "effect/Option"
-   * import * as S from "effect/Schema"
-   * import { PropertyApiName } from "./Identifier.model.ts"
-   * import { ObjectType } from "./ObjectType.model.ts"
-   *
-   * const office = await Effect.runPromise(
-   *   S.decodeUnknownEffect(ObjectType)({
-   *     apiName: "Office",
-   *     displayName: "Office",
-   *     primaryKey: "officeId",
-   *     titleProperty: "officeId",
-   *     properties: { officeId: { dataType: { type: "String" } } },
-   *   })
-   * )
-   * const found = [
-   *   O.isSome(ObjectType.property(office, PropertyApiName.make("officeId"))),
-   *   O.isSome(ObjectType.property(office, PropertyApiName.make("capacity"))),
-   * ]
-   * found // => [true, false]
-   * ```
-   *
    * @category getters
-   * @since 0.0.0
    */
   static readonly property: {
+    /**
+     * Data-last: the arguments other than the value it reads, for a pipe.
+     *
+     * **Example** (Look up a property in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     * import * as O from "effect/Option"
+     * import * as S from "effect/Schema"
+     * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+     * import { ObjectType } from "@beep/table-schema/ObjectType.model"
+     *
+     * const office = await Effect.runPromise(
+     *   S.decodeUnknownEffect(ObjectType)({
+     *     apiName: "Office",
+     *     displayName: "Office",
+     *     primaryKey: "officeId",
+     *     titleProperty: "officeId",
+     *     properties: { officeId: { dataType: { type: "String" } } }
+     *   })
+     * )
+     * pipe(office, ObjectType.property(PropertyApiName.make("officeId")), O.isSome) // => true
+     * ```
+     */
     (name: PropertyApiName): (self: ObjectType) => O.Option<PropertyDefinition>
+    /**
+     * Data-first: the value it reads, then the other arguments.
+     *
+     * **Example** (Look up a declared and an undeclared property)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as S from "effect/Schema"
+     * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+     * import { ObjectType } from "@beep/table-schema/ObjectType.model"
+     *
+     * const office = await Effect.runPromise(
+     *   S.decodeUnknownEffect(ObjectType)({
+     *     apiName: "Office",
+     *     displayName: "Office",
+     *     primaryKey: "officeId",
+     *     titleProperty: "officeId",
+     *     properties: { officeId: { dataType: { type: "String" } } },
+     *   })
+     * )
+     * const found = [
+     *   O.isSome(ObjectType.property(office, PropertyApiName.make("officeId"))),
+     *   O.isSome(ObjectType.property(office, PropertyApiName.make("capacity"))),
+     * ]
+     * found // => [true, false]
+     * ```
+     */
     (self: ObjectType, name: PropertyApiName): O.Option<PropertyDefinition>
   } = dual(2, (self: ObjectType, name: PropertyApiName): O.Option<PropertyDefinition> => R.get(self.properties, name))
 
@@ -182,11 +217,11 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
    *
    * **Example** (Read the type of the primary key)
    *
-   * ```ts import.meta.vitest name="Read the type of the primary key"
+   * ```ts
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
    * import * as S from "effect/Schema"
-   * import { ObjectType } from "./ObjectType.model.ts"
+   * import { ObjectType } from "@beep/table-schema/ObjectType.model"
    *
    * const employee = await Effect.runPromise(
    *   S.decodeUnknownEffect(ObjectType)({
@@ -200,12 +235,14 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
    *     },
    *   })
    * )
-   * const keyType = O.getOrNull(O.map(ObjectType.primaryKeyDefinition(employee), (definition) => definition.dataType.type))
+   * const keyType = ObjectType.primaryKeyDefinition(employee).pipe(
+   *   O.map((definition) => definition.dataType.type),
+   *   O.getOrNull
+   * )
    * keyType // => "Integer"
    * ```
    *
    * @category getters
-   * @since 0.0.0
    */
   static readonly primaryKeyDefinition = (self: ObjectType): O.Option<PropertyDefinition> =>
     R.get(self.properties, self.primaryKey)
@@ -220,11 +257,11 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
    *
    * **Example** (Read the type of the title)
    *
-   * ```ts import.meta.vitest name="Read the type of the title"
+   * ```ts
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
    * import * as S from "effect/Schema"
-   * import { ObjectType } from "./ObjectType.model.ts"
+   * import { ObjectType } from "@beep/table-schema/ObjectType.model"
    *
    * const employee = await Effect.runPromise(
    *   S.decodeUnknownEffect(ObjectType)({
@@ -238,29 +275,24 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
    *     },
    *   })
    * )
-   * const titleType = O.getOrNull(O.map(ObjectType.titleDefinition(employee), (definition) => definition.dataType.type))
+   * const titleType = ObjectType.titleDefinition(employee).pipe(
+   *   O.map((definition) => definition.dataType.type),
+   *   O.getOrNull
+   * )
    * titleType // => "String"
    * ```
    *
    * @category getters
-   * @since 0.0.0
    */
   static readonly titleDefinition = (self: ObjectType): O.Option<PropertyDefinition> =>
     R.get(self.properties, self.titleProperty)
 }
 
-/**
- * Companion namespace for {@link ObjectType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ObjectType {
   /**
-   * Encoded form of {@link ObjectType}.
+   * `ObjectType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly apiName: ObjectTypeApiName.Encoded

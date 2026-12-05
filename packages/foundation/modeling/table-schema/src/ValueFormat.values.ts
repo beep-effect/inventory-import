@@ -10,8 +10,8 @@
  * upper-case wire enum as a mapped kit that decodes to a lower-camel literal.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "./internal/identity.ts"
@@ -21,9 +21,11 @@ import { $I } from "./internal/identity.ts"
 // -----------------------------------------------------------------------------
 
 /**
- * The kinds of value a formatting rule can print.
+ * The kinds of value a display-formatting rule can print.
  *
  * **Details**
+ *
+ * The kinds of value a formatting rule can print.
  *
  * A rule only applies to a property of the matching kind: `number` to every
  * numeric property, `timestamp` to instants, `date` to calendar dates,
@@ -32,15 +34,14 @@ import { $I } from "./internal/identity.ts"
  *
  * **Example** (List the kinds of formatting rule)
  *
- * ```ts import.meta.vitest name="List the kinds of formatting rule"
- * import { ValueFormatKind } from "./ValueFormat.values.ts"
+ * ```ts
+ * import { ValueFormatKind } from "@beep/table-schema/ValueFormat.values"
  *
  * const kinds = ValueFormatKind.literals
  * kinds // => ["Number", "Timestamp", "Date", "Boolean", "KnownType"]
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const ValueFormatKind = LiteralKit(["Number", "Timestamp", "Date", "Boolean", "KnownType"]).pipe(
   $I.annotate("ValueFormatKind", {
@@ -48,37 +49,28 @@ export const ValueFormatKind = LiteralKit(["Number", "Timestamp", "Date", "Boole
   })
 )
 
-/**
- * Runtime type of {@link ValueFormatKind}.
- *
- * @category models
- * @since 0.0.0
- */
 export type ValueFormatKind = typeof ValueFormatKind.Type
 
-/**
- * Companion namespace for {@link ValueFormatKind}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ValueFormatKind {
   /**
-   * Encoded form of {@link ValueFormatKind}.
+   * `ValueFormatKind` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof ValueFormatKind.Encoded
+  export type Encoded = "Number" | "Boolean" | "Date" | "Timestamp" | "KnownType"
 }
 
 /**
+ * The ways a number can be printed: plain, labelled, with a unit, as a duration, scaled or as a ratio.
+ *
+ * **Details**
+ *
  * The ways a number can be printed.
  *
  * **Example** (Pick the number formats that carry a unit)
  *
- * ```ts import.meta.vitest name="Pick the number formats that carry a unit"
- * import { NumberFormatKind } from "./ValueFormat.values.ts"
+ * ```ts
+ * import { NumberFormatKind } from "@beep/table-schema/ValueFormat.values"
  *
  * const UnitKind = NumberFormatKind.pick(["Currency", "StandardUnit", "CustomUnit"])
  * const kinds = UnitKind.literals
@@ -86,7 +78,6 @@ export declare namespace ValueFormatKind {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const NumberFormatKind = LiteralKit([
   "Standard",
@@ -104,28 +95,24 @@ export const NumberFormatKind = LiteralKit([
   })
 )
 
-/**
- * Runtime type of {@link NumberFormatKind}.
- *
- * @category models
- * @since 0.0.0
- */
 export type NumberFormatKind = typeof NumberFormatKind.Type
 
-/**
- * Companion namespace for {@link NumberFormatKind}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberFormatKind {
   /**
-   * Encoded form of {@link NumberFormatKind}.
+   * `NumberFormatKind` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof NumberFormatKind.Encoded
+  export type Encoded =
+    | "Affix"
+    | "Standard"
+    | "FixedValues"
+    | "Currency"
+    | "StandardUnit"
+    | "CustomUnit"
+    | "Duration"
+    | "Scale"
+    | "Ratio"
 }
 
 // -----------------------------------------------------------------------------
@@ -133,9 +120,11 @@ export declare namespace NumberFormatKind {
 // -----------------------------------------------------------------------------
 
 /**
- * How the magnitude of a number is written.
+ * How the magnitude of a number is written: in full, with an exponent or abbreviated.
  *
  * **Details**
+ *
+ * How the magnitude of a number is written.
  *
  * For 1234: `standard` prints "1,234", `scientific` and `engineering` print
  * "1.234E3" (engineering keeps the exponent a multiple of three) and `compact`
@@ -143,17 +132,16 @@ export declare namespace NumberFormatKind {
  *
  * **Example** (Decode a number notation)
  *
- * ```ts import.meta.vitest name="Decode a number notation"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { NumberNotation } from "./ValueFormat.values.ts"
+ * import { NumberNotation } from "@beep/table-schema/ValueFormat.values"
  *
  * const notation = await Effect.runPromise(S.decodeEffect(NumberNotation)("Scientific"))
  * notation // => "Scientific"
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const NumberNotation = LiteralKit(["Standard", "Scientific", "Engineering", "Compact"]).pipe(
   $I.annotate("NumberNotation", {
@@ -161,28 +149,15 @@ export const NumberNotation = LiteralKit(["Standard", "Scientific", "Engineering
   })
 )
 
-/**
- * Runtime type of {@link NumberNotation}.
- *
- * @category models
- * @since 0.0.0
- */
 export type NumberNotation = typeof NumberNotation.Type
 
-/**
- * Companion namespace for {@link NumberNotation}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberNotation {
   /**
-   * Encoded form of {@link NumberNotation}.
+   * `NumberNotation` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof NumberNotation.Encoded
+  export type Encoded = "Standard" | "Scientific" | "Engineering" | "Compact"
 }
 
 /**
@@ -195,21 +170,20 @@ export declare namespace NumberNotation {
  *
  * **Example** (Map a rounding mode to a rounding function)
  *
- * ```ts import.meta.vitest name="Map a rounding mode to a rounding function"
+ * ```ts
  * import * as A from "effect/Array"
- * import { NumberRoundingMode } from "./ValueFormat.values.ts"
+ * import { NumberRoundingMode } from "@beep/table-schema/ValueFormat.values"
  *
  * const round = NumberRoundingMode.match({
  *   Ceil: () => Math.ceil,
  *   Floor: () => Math.floor,
  *   RoundClosest: () => Math.round,
  * })
- * const rounded = A.map(NumberRoundingMode.Pairs, ([, mode]) => round(mode)(2.5))
+ * const rounded = A.map(NumberRoundingMode.literals, (mode) => round(mode)(2.5))
  * rounded // => [3, 2, 3]
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const NumberRoundingMode = LiteralKit(["Ceil", "Floor", "RoundClosest"]).pipe(
   $I.annotate("NumberRoundingMode", {
@@ -217,34 +191,23 @@ export const NumberRoundingMode = LiteralKit(["Ceil", "Floor", "RoundClosest"]).
   })
 )
 
-/**
- * Runtime type of {@link NumberRoundingMode}.
- *
- * @category models
- * @since 0.0.0
- */
 export type NumberRoundingMode = typeof NumberRoundingMode.Type
 
-/**
- * Companion namespace for {@link NumberRoundingMode}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberRoundingMode {
   /**
-   * Encoded form of {@link NumberRoundingMode}.
+   * `NumberRoundingMode` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof NumberRoundingMode.Encoded
+  export type Encoded = "Ceil" | "Floor" | "RoundClosest"
 }
 
 /**
- * How a currency amount is abbreviated.
+ * How a currency amount is abbreviated: written in full or compacted.
  *
  * **Details**
+ *
+ * How a currency amount is abbreviated.
  *
  * The platform documents `standard` as "USD 1,234.56" and `compact` as
  * "USD 1.2K". This axis is independent of {@link NumberNotation}, which also
@@ -252,17 +215,16 @@ export declare namespace NumberRoundingMode {
  *
  * **Example** (Decode a currency style)
  *
- * ```ts import.meta.vitest name="Decode a currency style"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { CurrencyStyle } from "./ValueFormat.values.ts"
+ * import { CurrencyStyle } from "@beep/table-schema/ValueFormat.values"
  *
  * const style = await Effect.runPromise(S.decodeEffect(CurrencyStyle)("Compact"))
  * style // => "Compact"
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const CurrencyStyle = LiteralKit(["Standard", "Compact"]).pipe(
   $I.annotate("CurrencyStyle", {
@@ -270,28 +232,15 @@ export const CurrencyStyle = LiteralKit(["Standard", "Compact"]).pipe(
   })
 )
 
-/**
- * Runtime type of {@link CurrencyStyle}.
- *
- * @category models
- * @since 0.0.0
- */
 export type CurrencyStyle = typeof CurrencyStyle.Type
 
-/**
- * Companion namespace for {@link CurrencyStyle}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace CurrencyStyle {
   /**
-   * Encoded form of {@link CurrencyStyle}.
+   * `CurrencyStyle` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof CurrencyStyle.Encoded
+  export type Encoded = "Standard" | "Compact"
 }
 
 /**
@@ -304,8 +253,8 @@ export declare namespace CurrencyStyle {
  *
  * **Example** (Find the divisor of a scale)
  *
- * ```ts import.meta.vitest name="Find the divisor of a scale"
- * import { NumberScale } from "./ValueFormat.values.ts"
+ * ```ts
+ * import { NumberScale } from "@beep/table-schema/ValueFormat.values"
  *
  * const divisorOf = NumberScale.match({
  *   Thousands: () => 1e3,
@@ -317,7 +266,6 @@ export declare namespace CurrencyStyle {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const NumberScale = LiteralKit(["Thousands", "Millions", "Billions"]).pipe(
   $I.annotate("NumberScale", {
@@ -325,55 +273,43 @@ export const NumberScale = LiteralKit(["Thousands", "Millions", "Billions"]).pip
   })
 )
 
-/**
- * Runtime type of {@link NumberScale}.
- *
- * @category models
- * @since 0.0.0
- */
 export type NumberScale = typeof NumberScale.Type
 
-/**
- * Companion namespace for {@link NumberScale}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberScale {
   /**
-   * Encoded form of {@link NumberScale}.
+   * `NumberScale` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof NumberScale.Encoded
+  export type Encoded = "Thousands" | "Millions" | "Billions"
 }
 
 /**
- * Proportion a fraction is printed as.
+ * Proportion a fraction is printed as: per hundred, per thousand or per ten thousand.
  *
  * **Details**
+ *
+ * Proportion a fraction is printed as.
  *
  * `percentage` multiplies by 100 ("%"), `perMille` by 1000 ("‰") and
  * `basisPoints` by 10000 ("bps"), so 0.15 prints as "15%".
  *
  * **Example** (Find the multiplier of a ratio)
  *
- * ```ts import.meta.vitest name="Find the multiplier of a ratio"
+ * ```ts
  * import * as A from "effect/Array"
- * import { NumberRatio } from "./ValueFormat.values.ts"
+ * import { NumberRatio } from "@beep/table-schema/ValueFormat.values"
  *
  * const multiplierOf = NumberRatio.match({
  *   Percentage: () => 100,
  *   PerMille: () => 1000,
  *   BasisPoints: () => 10000,
  * })
- * const multipliers = A.map(NumberRatio.Pairs, ([, ratio]) => multiplierOf(ratio))
+ * const multipliers = A.map(NumberRatio.literals, (ratio) => multiplierOf(ratio))
  * multipliers // => [100, 1000, 10000]
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const NumberRatio = LiteralKit(["Percentage", "PerMille", "BasisPoints"]).pipe(
   $I.annotate("NumberRatio", {
@@ -381,28 +317,15 @@ export const NumberRatio = LiteralKit(["Percentage", "PerMille", "BasisPoints"])
   })
 )
 
-/**
- * Runtime type of {@link NumberRatio}.
- *
- * @category models
- * @since 0.0.0
- */
 export type NumberRatio = typeof NumberRatio.Type
 
-/**
- * Companion namespace for {@link NumberRatio}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumberRatio {
   /**
-   * Encoded form of {@link NumberRatio}.
+   * `NumberRatio` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof NumberRatio.Encoded
+  export type Encoded = "Percentage" | "PerMille" | "BasisPoints"
 }
 
 // -----------------------------------------------------------------------------
@@ -410,21 +333,24 @@ export declare namespace NumberRatio {
 // -----------------------------------------------------------------------------
 
 /**
+ * Finest unit a printed duration may show, or `auto` to leave the choice to the platform.
+ *
+ * **Details**
+ *
  * Finest unit a printed duration may show.
  *
  * **Example** (Decode a duration precision)
  *
- * ```ts import.meta.vitest name="Decode a duration precision"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { DurationPrecision } from "./ValueFormat.values.ts"
+ * import { DurationPrecision } from "@beep/table-schema/ValueFormat.values"
  *
  * const precision = await Effect.runPromise(S.decodeEffect(DurationPrecision)("Minutes"))
  * precision // => "Minutes"
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const DurationPrecision = LiteralKit(["Days", "Hours", "Minutes", "Seconds", "Auto"]).pipe(
   $I.annotate("DurationPrecision", {
@@ -432,28 +358,15 @@ export const DurationPrecision = LiteralKit(["Days", "Hours", "Minutes", "Second
   })
 )
 
-/**
- * Runtime type of {@link DurationPrecision}.
- *
- * @category models
- * @since 0.0.0
- */
 export type DurationPrecision = typeof DurationPrecision.Type
 
-/**
- * Companion namespace for {@link DurationPrecision}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DurationPrecision {
   /**
-   * Encoded form of {@link DurationPrecision}.
+   * `DurationPrecision` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof DurationPrecision.Encoded
+  export type Encoded = "Seconds" | "Days" | "Hours" | "Minutes" | "Auto"
 }
 
 /**
@@ -461,8 +374,8 @@ export declare namespace DurationPrecision {
  *
  * **Example** (Convert a stored duration to milliseconds)
  *
- * ```ts import.meta.vitest name="Convert a stored duration to milliseconds"
- * import { DurationInputUnit } from "./ValueFormat.values.ts"
+ * ```ts
+ * import { DurationInputUnit } from "@beep/table-schema/ValueFormat.values"
  *
  * const millisPer = DurationInputUnit.match({ Seconds: () => 1000, Milliseconds: () => 1 })
  * const millis = 90 * millisPer("Seconds")
@@ -470,7 +383,6 @@ export declare namespace DurationPrecision {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const DurationInputUnit = LiteralKit(["Seconds", "Milliseconds"]).pipe(
   $I.annotate("DurationInputUnit", {
@@ -478,28 +390,15 @@ export const DurationInputUnit = LiteralKit(["Seconds", "Milliseconds"]).pipe(
   })
 )
 
-/**
- * Runtime type of {@link DurationInputUnit}.
- *
- * @category models
- * @since 0.0.0
- */
 export type DurationInputUnit = typeof DurationInputUnit.Type
 
-/**
- * Companion namespace for {@link DurationInputUnit}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DurationInputUnit {
   /**
-   * Encoded form of {@link DurationInputUnit}.
+   * `DurationInputUnit` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof DurationInputUnit.Encoded
+  export type Encoded = "Seconds" | "Milliseconds"
 }
 
 // -----------------------------------------------------------------------------
@@ -523,7 +422,6 @@ export declare namespace DurationInputUnit {
  * - `dateFormatIsoInstant`: the ISO 8601 instant, independent of locale and time zone
  *
  * @category models
- * @since 0.0.0
  */
 export const DatetimePreset = LiteralKit([
   "DateFormatRelativeToNow",
@@ -539,28 +437,22 @@ export const DatetimePreset = LiteralKit([
   })
 )
 
-/**
- * Runtime type of {@link DatetimePreset}.
- *
- * @category models
- * @since 0.0.0
- */
 export type DatetimePreset = typeof DatetimePreset.Type
 
-/**
- * Companion namespace for {@link DatetimePreset}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DatetimePreset {
   /**
-   * Encoded form of {@link DatetimePreset}.
+   * `DatetimePreset` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof DatetimePreset.Encoded
+  export type Encoded =
+    | "DateFormatRelativeToNow"
+    | "DateFormatDate"
+    | "DateFormatYearAndMonth"
+    | "DateFormatDateTime"
+    | "DateFormatDateTimeShort"
+    | "DateFormatTime"
+    | "DateFormatIsoInstant"
 }
 
 // -----------------------------------------------------------------------------
@@ -568,9 +460,11 @@ export declare namespace DatetimePreset {
 // -----------------------------------------------------------------------------
 
 /**
- * Kind of platform identifier a string property holds, so applications can print the thing it names.
+ * Kind of platform identifier a string property holds: a user or group, a resource or an artifact.
  *
  * **Details**
+ *
+ * Kind of platform identifier a string property holds, so applications can print the thing it names.
  *
  * `userOrGroupId` renders the identified user or group, `resourceRid` the
  * platform resource behind a resource identifier and `artifactGid` the artifact
@@ -578,7 +472,6 @@ export declare namespace DatetimePreset {
  * service.
  *
  * @category models
- * @since 0.0.0
  */
 export const KnownType = LiteralKit(["UserOrGroupId", "ResourceRid", "ArtifactGid"]).pipe(
   $I.annotate("KnownType", {
@@ -586,26 +479,13 @@ export const KnownType = LiteralKit(["UserOrGroupId", "ResourceRid", "ArtifactGi
   })
 )
 
-/**
- * Runtime type of {@link KnownType}.
- *
- * @category models
- * @since 0.0.0
- */
 export type KnownType = typeof KnownType.Type
 
-/**
- * Companion namespace for {@link KnownType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace KnownType {
   /**
-   * Encoded form of {@link KnownType}.
+   * `KnownType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof KnownType.Encoded
+  export type Encoded = "UserOrGroupId" | "ResourceRid" | "ArtifactGid"
 }

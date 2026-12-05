@@ -31,6 +31,7 @@
     "./Property.behavior": "./src/Property.behavior.ts",
     "./Property.model": "./src/Property.model.ts",
     "./QueryRefused": "./src/QueryRefused.ts",
+    "./RecursionHint": "./src/RecursionHint.ts",
     "./RelativeRange": "./src/RelativeRange.ts",
     "./TableAddress": "./src/TableAddress.ts",
     "./TableAnnotations": "./src/TableAnnotations.ts",

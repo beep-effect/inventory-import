@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -30,25 +31,15 @@ export const FilterInput = LiteralKit([
   "Exact"
 ]).pipe($I.annotate("FilterInput", { description: "A control that writes filter leaves for one column." }))
 
-/**
- * Runtime type of {@link FilterInput}.
- *
- * @category models
- */
 export type FilterInput = typeof FilterInput.Type
 
-/**
- * Companion namespace for {@link FilterInput}.
- *
- * @category type-level
- */
 export declare namespace FilterInput {
   /**
-   * Encoded form of {@link FilterInput}.
+   * `FilterInput` on the wire.
    *
-   * @category type-level
+   * @category models
    */
-  export type Encoded = typeof FilterInput.Encoded
+  export type Encoded = "Exact" | "Contains" | "Text" | "Blank" | "Facet" | "Range" | "DateRange" | "Toggle"
 }
 
 /**
@@ -56,7 +47,7 @@ export declare namespace FilterInput {
  * (`DateRange`), the text comparisons the three text leaves (`Text`; "does not contain" is a `Not` of one). An input
  * is offered on a data type only when the type allows every one.
  *
- * @category policies
+ * @category predicates
  */
 export const inputOperators = {
   Facet: ["Eq", "In"],
@@ -72,7 +63,7 @@ export const inputOperators = {
 /**
  * The filter inputs whose every leaf the data type allows: a `Contains` input on an `Integer` is a compile error.
  *
- * @category type-level
+ * @category models
  */
 export type FilterInputOf<T extends PropertyTypeKind> = {
   readonly [I in FilterInput]: (typeof inputOperators)[I][number] extends OperatorOf<T> ? I : never
@@ -83,14 +74,14 @@ export type FilterInputOf<T extends PropertyTypeKind> = {
  *
  * **Example** (List the inputs of two data types)
  *
- * ```ts import.meta.vitest name="List the inputs of two data types"
- * import { filterInputsFor } from "./Offers.ts"
+ * ```ts
+ * import { filterInputsFor } from "@beep/table-schema/Offers"
  *
  * const inputs = [filterInputsFor("Boolean"), filterInputsFor("Array"), filterInputsFor("String")]
  * inputs // => [["Facet", "Toggle", "Blank", "Exact"], ["Blank", "Contains"], ["Facet", "Range", "DateRange", "Blank", "Text", "Exact"]]
  * ```
  *
- * @category policies
+ * @category predicates
  */
 export const filterInputsFor = (tag: PropertyTypeKind): ReadonlyArray<FilterInput> => {
   const allowed: ReadonlyArray<PropertyOperator> = allowedOperators[tag]

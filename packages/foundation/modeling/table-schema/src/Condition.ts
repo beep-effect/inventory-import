@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
@@ -15,10 +16,11 @@ import { ScalarValue } from "./Value.model.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * What a condition asks of a column: today's comparisons (is, is not, contains, does not contain, the four bounds, is
- * between, has any of, has none of, is empty, is not empty), then the additions (starts with, ends with, and a list's
- * has any, all or none of). Each writes one shape of the port's tree. The words differ by the kind of value
- * (`QueryWords.data.ts`): `Lt` on a day reads "Is before".
+ * What a filter condition asks of a column: today's comparisons, then the additions.
+ *
+ * **Details**
+ *
+ * What a condition asks of a column: today's comparisons (is, is not, contains, does not contain, the four bounds, is between, has any of, has none of, is empty, is not empty), then the additions (starts with, ends with, and a list's has any, all or none of). Each writes one shape of the port's tree. The words differ by the kind of value (`QueryWords.data.ts`): `Lt` on a day reads "Is before".
  *
  * @category models
  */
@@ -47,31 +49,41 @@ export const ConditionOperator = LiteralKit([
   })
 )
 
-/**
- * Runtime type of {@link ConditionOperator}.
- *
- * @category models
- */
 export type ConditionOperator = typeof ConditionOperator.Type
 
-/**
- * Companion namespace for {@link ConditionOperator}.
- *
- * @category type-level
- */
 export declare namespace ConditionOperator {
   /**
-   * Encoded form of {@link ConditionOperator}.
+   * `ConditionOperator` on the wire.
    *
-   * @category type-level
+   * @category models
    */
-  export type Encoded = typeof ConditionOperator.Encoded
+  export type Encoded =
+    | "Lt"
+    | "Gt"
+    | "Lte"
+    | "Gte"
+    | "Contains"
+    | "StartsWith"
+    | "EndsWith"
+    | "Is"
+    | "IsNot"
+    | "DoesNotContain"
+    | "Between"
+    | "IsAnyOf"
+    | "IsNoneOf"
+    | "HasAnyOf"
+    | "HasAllOf"
+    | "HasNoneOf"
+    | "IsNotSet"
+    | "IsSet"
 }
 
 /**
- * The kind of column a condition is on, as today's filter variants name them (text, number, date, select, boolean)
- * and the two kinds today's table does not filter (a list, a group of fields). It picks a column's comparisons and
- * their words: `Lt` reads "Is less than" on a number and "Is before" on a day.
+ * The kind of column a condition is on, for its comparisons and words.
+ *
+ * **Details**
+ *
+ * The kind of column a condition is on, as today's filter variants name them (text, number, date, select, boolean) and the two kinds today's table does not filter (a list, a group of fields). It picks a column's comparisons and their words: `Lt` reads "Is less than" on a number and "Is before" on a day.
  *
  * @category models
  */
@@ -79,25 +91,15 @@ export const ConditionKind = LiteralKit(["Text", "Number", "Date", "Select", "Bo
   $I.annotate("ConditionKind", { description: "The kind of column a condition is on, for its comparisons and words." })
 )
 
-/**
- * Runtime type of {@link ConditionKind}.
- *
- * @category models
- */
 export type ConditionKind = typeof ConditionKind.Type
 
-/**
- * Companion namespace for {@link ConditionKind}.
- *
- * @category type-level
- */
 export declare namespace ConditionKind {
   /**
-   * Encoded form of {@link ConditionKind}.
+   * `ConditionKind` on the wire.
    *
-   * @category type-level
+   * @category models
    */
-  export type Encoded = typeof ConditionKind.Encoded
+  export type Encoded = "Number" | "Boolean" | "Text" | "Date" | "Select" | "List" | "Fields"
 }
 
 /**
@@ -109,28 +111,22 @@ export const Join = LiteralKit(["And", "Or"]).pipe(
   $I.annotate("Join", { description: "How the conditions of a query join: every one must match, or any one." })
 )
 
-/**
- * Runtime type of {@link Join}.
- *
- * @category models
- */
 export type Join = typeof Join.Type
 
-/**
- * Companion namespace for {@link Join}.
- *
- * @category type-level
- */
 export declare namespace Join {
   /**
-   * Encoded form of {@link Join}.
+   * `Join` on the wire.
    *
-   * @category type-level
+   * @category models
    */
-  export type Encoded = typeof Join.Encoded
+  export type Encoded = "And" | "Or"
 }
 
 /**
+ * A filter condition's operator that takes no value.
+ *
+ * **Details**
+ *
  * The operators that take no value: "is not set", "is set".
  *
  * @category models
@@ -139,14 +135,22 @@ export const NoValueOperator = ConditionOperator.pick(["IsNotSet", "IsSet"]).pip
   $I.annotate("NoValueOperator", { description: "A filter condition's operator that takes no value." })
 )
 
-/**
- * Runtime type of {@link NoValueOperator}.
- *
- * @category models
- */
 export type NoValueOperator = typeof NoValueOperator.Type
 
+export declare namespace NoValueOperator {
+  /**
+   * `NoValueOperator` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = "IsNotSet" | "IsSet"
+}
+
 /**
+ * A filter condition's operator that takes one value.
+ *
+ * **Details**
+ *
  * The operators that take one value.
  *
  * @category models
@@ -164,14 +168,32 @@ export const OneValueOperator = ConditionOperator.pick([
   "Gte"
 ]).pipe($I.annotate("OneValueOperator", { description: "A filter condition's operator that takes one value." }))
 
-/**
- * Runtime type of {@link OneValueOperator}.
- *
- * @category models
- */
 export type OneValueOperator = typeof OneValueOperator.Type
 
+export declare namespace OneValueOperator {
+  /**
+   * `OneValueOperator` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "Lt"
+    | "Gt"
+    | "Lte"
+    | "Gte"
+    | "Contains"
+    | "StartsWith"
+    | "EndsWith"
+    | "Is"
+    | "IsNot"
+    | "DoesNotContain"
+}
+
 /**
+ * A filter condition's operator that takes both ends of a range.
+ *
+ * **Details**
+ *
  * The operators that take both ends of a range.
  *
  * @category models
@@ -180,14 +202,22 @@ export const TwoValueOperator = ConditionOperator.pick(["Between"]).pipe(
   $I.annotate("TwoValueOperator", { description: "A filter condition's operator that takes both ends of a range." })
 )
 
-/**
- * Runtime type of {@link TwoValueOperator}.
- *
- * @category models
- */
 export type TwoValueOperator = typeof TwoValueOperator.Type
 
+export declare namespace TwoValueOperator {
+  /**
+   * `TwoValueOperator` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = "Between"
+}
+
 /**
+ * A filter condition's operator that takes one or more values chosen from a list.
+ *
+ * **Details**
+ *
  * The operators that take one or more values chosen from a list.
  *
  * @category models
@@ -204,19 +234,25 @@ export const SeveralValueOperator = ConditionOperator.pick([
   })
 )
 
-/**
- * Runtime type of {@link SeveralValueOperator}.
- *
- * @category models
- */
 export type SeveralValueOperator = typeof SeveralValueOperator.Type
+
+export declare namespace SeveralValueOperator {
+  /**
+   * `SeveralValueOperator` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = "IsAnyOf" | "IsNoneOf" | "HasAnyOf" | "HasAllOf" | "HasNoneOf"
+}
 
 const property = PropertyApiName.annotateKey({ description: "The property the condition tests." })
 
 /**
- * One condition of a query: a property, an operator and exactly the values that operator takes, its case named
- * by how many it takes (none, one, the two ends of a range, or one or more chosen). "is between" with one end, or
- * "is set" with a value, cannot be made.
+ * One condition of a query: a property, an operator and exactly the values it takes.
+ *
+ * **Details**
+ *
+ * One condition of a query: a property, an operator and exactly the values that operator takes, its case named by how many it takes (none, one, the two ends of a range, or one or more chosen). "is between" with one end, or "is set" with a value, cannot be made.
  *
  * @category models
  */
@@ -247,12 +283,46 @@ export const Condition = S.TaggedUnion({
   })
 )
 
-/**
- * Runtime type of {@link Condition}.
- *
- * @category models
- */
 export type Condition = typeof Condition.Type
+
+export declare namespace Condition {
+  /**
+   * `Condition` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "None"; readonly property: string; readonly operator: "IsNotSet" | "IsSet" }
+    | {
+        readonly _tag: "One"
+        readonly property: string
+        readonly operator:
+          | "Lt"
+          | "Gt"
+          | "Lte"
+          | "Gte"
+          | "Contains"
+          | "StartsWith"
+          | "EndsWith"
+          | "Is"
+          | "IsNot"
+          | "DoesNotContain"
+        readonly value: string | number | boolean
+      }
+    | {
+        readonly _tag: "Two"
+        readonly property: string
+        readonly operator: "Between"
+        readonly from: string | number | boolean
+        readonly to: string | number | boolean
+      }
+    | {
+        readonly _tag: "Several"
+        readonly property: string
+        readonly operator: "IsAnyOf" | "IsNoneOf" | "HasAnyOf" | "HasAllOf" | "HasNoneOf"
+        readonly values: readonly [string | number | boolean, ...ReadonlyArray<string | number | boolean>]
+      }
+}
 
 /**
  * The values a condition holds, in order: none, one, the two ends, or the values chosen.

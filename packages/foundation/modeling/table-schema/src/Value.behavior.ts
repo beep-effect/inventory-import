@@ -1,4 +1,9 @@
-/** The scalar value codec for each leaf type, what each tag decodes to, and a guard per tag. */
+/**
+ * The scalar value codec for each leaf type, what each tag decodes to, and a guard per tag.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
@@ -28,18 +33,17 @@ import {
  *
  * **Example** (Read a row and keep its type)
  *
- * ```ts import.meta.vitest name="Read a row and keep its type"
+ * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { sharedCodec } from "./Value.behavior.ts"
+ * import { sharedCodec } from "@beep/table-schema/Value.behavior"
  *
  * const badge = await Effect.runPromise(S.decodeEffect(sharedCodec.Long)("9007199254740993"))
  * const wire = await Effect.runPromise(S.encodeEffect(sharedCodec.Long)(badge + BigInt(1)))
  * wire // => "9007199254740994"
  * ```
  *
- * @category projections
- * @since 0.0.0
+ * @category getters
  */
 export const sharedCodec = Struct.pick(
   {
@@ -64,8 +68,7 @@ export const sharedCodec = Struct.pick(
  * What a value of each tag is after decoding: the decoded side of the tag's own codec for a scalar, a read-only
  * array for `Array`, and a record of named fields for `Struct`.
  *
- * @category type-level
- * @since 0.0.0
+ * @category models
  */
 export type DecodedValue = {
   readonly [T in PropertyTypeKind]: T extends SharedValueKind
@@ -79,8 +82,7 @@ export type DecodedValue = {
  * What a named value type may rest on: {@link DecodedValue}, except that a struct may be any object, because an
  * `S.Opaque` class has no index signature.
  *
- * @category type-level
- * @since 0.0.0
+ * @category models
  */
 export type AdmittedValue = Omit<DecodedValue, "Struct"> & { readonly Struct: object }
 
@@ -97,15 +99,14 @@ const isFields = (input: unknown): input is { readonly [field: string]: unknown 
  *
  * **Example** (Hold a value to its tag)
  *
- * ```ts import.meta.vitest name="Hold a value to its tag"
- * import { isValue } from "./Value.behavior.ts"
+ * ```ts
+ * import { isValue } from "@beep/table-schema/Value.behavior"
  *
  * const verdicts = [isValue.Integer(2 ** 40), isValue.Integer(1.5), isValue.Date("SHH-9574"), isValue.Struct([])]
  * verdicts // => [true, false, false, false]
  * ```
  *
- * @category guards
- * @since 0.0.0
+ * @category predicates
  */
 export const isValue: { readonly [T in PropertyTypeKind]: P.Refinement<unknown, DecodedValue[T]> } = {
   Boolean: S.is(sharedCodec.Boolean),

@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 import { PropertyTypeKind } from "./DataType.values.ts"
@@ -10,8 +11,11 @@ import { ValueTypeApiName } from "./Identifier.model.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Why the adapter could not give a field a data type. Each case says what it saw, and its line says what the person
- * writing the table does about it.
+ * Why the adapter could not give a field a data type.
+ *
+ * **Details**
+ *
+ * Each case says what it saw, and its line says what the person writing the table does about it.
  *
  * @category models
  */
@@ -64,106 +68,264 @@ export const UntypedReason = S.TaggedUnion({
   NotARow: {}
 }).pipe($I.annotate("UntypedReason", { description: "Why the adapter could not give a field a data type." }))
 
-/**
- * Runtime type of {@link UntypedReason}.
- *
- * @category models
- */
 export type UntypedReason = typeof UntypedReason.Type
 
 type Case<Tag extends UntypedReason["_tag"]> = Extract<UntypedReason, { readonly _tag: Tag }>
 
-/**
- * Each case of {@link UntypedReason}, and its encoded value written out.
- *
- * @category type-level
- */
 export declare namespace UntypedReason {
-  /** A declaration no value type names. */
+  /**
+   * A declaration no value type names.
+   *
+   * @category models
+   */
   export type UnknownDeclaration = Case<"UnknownDeclaration">
+  /**
+   * The wire form of the `UnknownDeclaration` case.
+   *
+   * @category models
+   */
   export namespace UnknownDeclaration {
+    /**
+     * `UntypedReason.UnknownDeclaration` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UnknownDeclaration"
       readonly identifier?: string
     }
   }
-  /** A union of several kinds. */
+  /**
+   * A union of several kinds.
+   *
+   * @category models
+   */
   export type MixedUnion = Case<"MixedUnion">
+  /**
+   * The wire form of the `MixedUnion` case.
+   *
+   * @category models
+   */
   export namespace MixedUnion {
+    /**
+     * `UntypedReason.MixedUnion` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "MixedUnion"
       readonly members: number
     }
   }
-  /** Literals that are not strings. */
+  /**
+   * Literals that are not strings.
+   *
+   * @category models
+   */
   export type NonStringLiterals = Case<"NonStringLiterals">
+  /**
+   * The wire form of the `NonStringLiterals` case.
+   *
+   * @category models
+   */
   export namespace NonStringLiterals {
+    /**
+     * `UntypedReason.NonStringLiterals` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NonStringLiterals"
     }
   }
-  /** A tuple. */
+  /**
+   * A tuple.
+   *
+   * @category models
+   */
   export type Tuple = Case<"Tuple">
+  /**
+   * The wire form of the `Tuple` case.
+   *
+   * @category models
+   */
   export namespace Tuple {
+    /**
+     * `UntypedReason.Tuple` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Tuple"
     }
   }
-  /** An index signature. */
+  /**
+   * An index signature.
+   *
+   * @category models
+   */
   export type IndexSignature = Case<"IndexSignature">
+  /**
+   * The wire form of the `IndexSignature` case.
+   *
+   * @category models
+   */
   export namespace IndexSignature {
+    /**
+     * `UntypedReason.IndexSignature` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "IndexSignature"
     }
   }
-  /** A recursive schema. */
+  /**
+   * A recursive schema.
+   *
+   * @category models
+   */
   export type Recursive = Case<"Recursive">
+  /**
+   * The wire form of the `Recursive` case.
+   *
+   * @category models
+   */
   export namespace Recursive {
+    /**
+     * `UntypedReason.Recursive` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Recursive"
     }
   }
-  /** A node no column shows. */
+  /**
+   * A node no column shows.
+   *
+   * @category models
+   */
   export type NoTableType = Case<"NoTableType">
+  /**
+   * The wire form of the `NoTableType` case.
+   *
+   * @category models
+   */
   export namespace NoTableType {
+    /**
+     * `UntypedReason.NoTableType` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoTableType"
       readonly astTag: string
     }
   }
-  /** An absence inside an absence. */
+  /**
+   * An absence inside an absence.
+   *
+   * @category models
+   */
   export type NestedAbsence = Case<"NestedAbsence">
+  /**
+   * The wire form of the `NestedAbsence` case.
+   *
+   * @category models
+   */
   export namespace NestedAbsence {
+    /**
+     * `UntypedReason.NestedAbsence` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NestedAbsence"
     }
   }
-  /** A list whose elements may be absent. */
+  /**
+   * A list whose elements may be absent.
+   *
+   * @category models
+   */
   export type AbsentElement = Case<"AbsentElement">
+  /**
+   * The wire form of the `AbsentElement` case.
+   *
+   * @category models
+   */
   export namespace AbsentElement {
+    /**
+     * `UntypedReason.AbsentElement` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "AbsentElement"
     }
   }
-  /** A field keyed by a symbol. */
+  /**
+   * A field keyed by a symbol.
+   *
+   * @category models
+   */
   export type SymbolKey = Case<"SymbolKey">
+  /**
+   * The wire form of the `SymbolKey` case.
+   *
+   * @category models
+   */
   export namespace SymbolKey {
+    /**
+     * `UntypedReason.SymbolKey` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "SymbolKey"
       readonly description?: string
     }
   }
-  /** A field whose name is not a name. */
+  /**
+   * A field whose name is not a name.
+   *
+   * @category models
+   */
   export type NotAName = Case<"NotAName">
+  /**
+   * The wire form of the `NotAName` case.
+   *
+   * @category models
+   */
   export namespace NotAName {
+    /**
+     * `UntypedReason.NotAName` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAName"
       readonly name: string
     }
   }
-  /** An identifier naming a value type the structure cannot be. */
+  /**
+   * An identifier naming a value type the structure cannot be.
+   *
+   * @category models
+   */
   export type ValueTypeDisagrees = Case<"ValueTypeDisagrees">
+  /**
+   * The wire form of the `ValueTypeDisagrees` case.
+   *
+   * @category models
+   */
   export namespace ValueTypeDisagrees {
+    /**
+     * `UntypedReason.ValueTypeDisagrees` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ValueTypeDisagrees"
       readonly identity: ValueTypeApiName.Encoded
@@ -171,28 +333,75 @@ export declare namespace UntypedReason {
       readonly found: PropertyTypeKind.Encoded
     }
   }
-  /** A primary key that cannot identify a row. */
+  /**
+   * A primary key that cannot identify a row.
+   *
+   * @category models
+   */
   export type NotAPrimaryKey = Case<"NotAPrimaryKey">
+  /**
+   * The wire form of the `NotAPrimaryKey` case.
+   *
+   * @category models
+   */
   export namespace NotAPrimaryKey {
+    /**
+     * `UntypedReason.NotAPrimaryKey` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAPrimaryKey"
       readonly found: PropertyTypeKind.Encoded
     }
   }
-  /** A primary key or title that names no field. */
+  /**
+   * A primary key or title that names no field.
+   *
+   * @category models
+   */
   export type NotAField = Case<"NotAField">
+  /**
+   * The wire form of the `NotAField` case.
+   *
+   * @category models
+   */
   export namespace NotAField {
+    /**
+     * `UntypedReason.NotAField` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAField"
     }
   }
-  /** Not a struct of named fields. */
+  /**
+   * Not a struct of named fields.
+   *
+   * @category models
+   */
   export type NotARow = Case<"NotARow">
+  /**
+   * The wire form of the `NotARow` case.
+   *
+   * @category models
+   */
   export namespace NotARow {
+    /**
+     * `UntypedReason.NotARow` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotARow"
     }
   }
+  /**
+   * `UntypedReason` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | UnknownDeclaration.Encoded
     | MixedUnion.Encoded
@@ -212,8 +421,11 @@ export declare namespace UntypedReason {
 }
 
 /**
- * A field the adapter refused: its path from the row (`["vendors", "[]", "unitCost"]`, an array element is `[]`) and
- * why.
+ * A field the adapter could not give a data type.
+ *
+ * **Details**
+ *
+ * A field the adapter refused: its path from the row (`["vendors", "[]", "unitCost"]`, an array element is `[]`) and why.
  *
  * @category models
  */
@@ -227,16 +439,11 @@ export class UntypedField extends S.Opaque<UntypedField, { readonly brand: uniqu
   }).pipe($I.annotate("UntypedField", { description: "A field the adapter could not give a data type." }))
 ) {}
 
-/**
- * Companion namespace for {@link UntypedField}.
- *
- * @category type-level
- */
 export declare namespace UntypedField {
   /**
-   * Encoded form of {@link UntypedField}.
+   * `UntypedField` on the wire.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly path: ReadonlyArray<string>

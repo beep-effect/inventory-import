@@ -11,8 +11,8 @@
  * data.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
+
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -25,9 +25,13 @@ import * as S from "effect/Schema"
  * A struct schema with no fields accepts any non-null value, so a field-less
  * struct type projects to "a record with no keys" instead.
  *
+ * `fields`: The fields as name and codec pairs, in declaration order.
+ *
+ * It returns a codec of the struct value.
+ *
  * **Example** (Refuse a key on a field-less struct)
  *
- * ```ts import.meta.vitest name="Refuse a key on a field-less struct"
+ * ```ts
  * import * as S from "effect/Schema"
  * import { structCodec } from "./projectedCodec.ts"
  *
@@ -37,10 +41,7 @@ import * as S from "effect/Schema"
  * verdicts // => [true, false, true, false]
  * ```
  *
- * @param fields - The fields as name and codec pairs, in declaration order.
- * @returns A codec of the struct value.
- * @category codecs
- * @since 0.0.0
+ * @category converting
  */
 export const structCodec = (
   fields: ReadonlyArray<readonly [name: string, codec: S.Codec<unknown, unknown>]>

@@ -24,16 +24,16 @@ import {
   ValueFormat
 } from "@beep/table-schema/ValueFormat.model"
 import {
-  allowedDatetimePresets,
-  allowedFormats,
-  allowedNumberFormats,
-  checkFormat,
   FormatNotAllowed,
   FormatViolation,
   NumberFormatNotAllowed,
   PresetNotAllowed,
   SiblingMissing,
-  SiblingNotText
+  SiblingNotText,
+  allowedDatetimePresets,
+  allowedFormats,
+  allowedNumberFormats,
+  checkFormat
 } from "@beep/table-schema/ValueFormat.policy"
 import { DatetimePreset } from "@beep/table-schema/ValueFormat.values"
 

@@ -2,8 +2,8 @@
  * Constructors for every filter operator, the logical combinators and the fold over a filter tree.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
+
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as P from "effect/Predicate"
@@ -36,19 +36,21 @@ type PropertyNameOrSelector = string | PropertySelector
 /**
  * Turns a property reference into a selector: a bare API name selects the property of that name.
  *
+ * **Gotchas**
+ *
+ * When a bare name is the empty string.
+ *
  * **Example** (Select a property by its bare name)
  *
- * ```ts import.meta.vitest name="Select a property by its bare name"
- * import { TitleProperty } from "./Property.model.ts"
- * import { toSelector } from "./Filter.behavior.ts"
+ * ```ts
+ * import { TitleProperty } from "@beep/table-schema/Property.model"
+ * import { toSelector } from "@beep/table-schema/Filter.behavior"
  *
  * const kinds = [toSelector("fullName").type, toSelector(TitleProperty.make({})).type]
  * kinds // => ["Property", "TitleProperty"]
  * ```
  *
- * @throws When a bare name is the empty string.
  * @category constructors
- * @since 0.0.0
  */
 export const toSelector = (property: PropertyNameOrSelector): PropertySelector =>
   P.isString(property) ? PropertyByName.make({ apiName: PropertyApiName.make(property) }) : property
@@ -70,8 +72,8 @@ const withOperand = <Operand, Filter>(
  *
  * **Example** (Keep ages below 65)
  *
- * ```ts import.meta.vitest name="Keep ages below 65"
- * import { lt } from "./Filter.behavior.ts"
+ * ```ts
+ * import { lt } from "@beep/table-schema/Filter.behavior"
  *
  * const young = lt("age", 65)
  * const parts = [young.type, young.value]
@@ -79,7 +81,6 @@ const withOperand = <Operand, Filter>(
  * ```
  *
  * @category constructors
- * @since 0.0.0
  */
 export const lt = withOperand((property, value: ScalarValue) => LessThan.make({ property, value }))
 
@@ -88,9 +89,9 @@ export const lt = withOperand((property, value: ScalarValue) => LessThan.make({ 
  *
  * **Example** (Keep ages above 21 in a pipeline)
  *
- * ```ts import.meta.vitest name="Keep ages above 21 in a pipeline"
+ * ```ts
  * import { pipe } from "effect/Function"
- * import { gt } from "./Filter.behavior.ts"
+ * import { gt } from "@beep/table-schema/Filter.behavior"
  *
  * const adult = pipe("age", gt(21))
  * const parts = [adult.type, adult.property.type, adult.value]
@@ -98,7 +99,6 @@ export const lt = withOperand((property, value: ScalarValue) => LessThan.make({ 
  * ```
  *
  * @category constructors
- * @since 0.0.0
  */
 export const gt = withOperand((property, value: ScalarValue) => GreaterThan.make({ property, value }))
 
@@ -107,8 +107,8 @@ export const gt = withOperand((property, value: ScalarValue) => GreaterThan.make
  *
  * **Example** (Keep prices up to a ceiling)
  *
- * ```ts import.meta.vitest name="Keep prices up to a ceiling"
- * import { lte } from "./Filter.behavior.ts"
+ * ```ts
+ * import { lte } from "@beep/table-schema/Filter.behavior"
  *
  * const affordable = lte("price", 9.99)
  * const parts = [affordable.type, affordable.value]
@@ -116,7 +116,6 @@ export const gt = withOperand((property, value: ScalarValue) => GreaterThan.make
  * ```
  *
  * @category constructors
- * @since 0.0.0
  */
 export const lte = withOperand((property, value: ScalarValue) => LessThanOrEqual.make({ property, value }))
 
@@ -124,7 +123,6 @@ export const lte = withOperand((property, value: ScalarValue) => LessThanOrEqual
  * Filter for objects whose property is greater than or equal to a value.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const gte = withOperand((property, value: ScalarValue) => GreaterThanOrEqual.make({ property, value }))
 
@@ -132,7 +130,6 @@ export const gte = withOperand((property, value: ScalarValue) => GreaterThanOrEq
  * Filter for objects whose property equals a value.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const eq = withOperand((property, value: ScalarValue) => Equals.make({ property, value }))
 
@@ -144,7 +141,6 @@ export const eq = withOperand((property, value: ScalarValue) => Equals.make({ pr
  * The wire has no "not equals" member, so this is the negation of an equality.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const ne = withOperand((property, value: ScalarValue) => Not.make({ filter: Equals.make({ property, value }) }))
 
@@ -157,8 +153,8 @@ export const ne = withOperand((property, value: ScalarValue) => Not.make({ filte
  *
  * **Example** (Match any of several offices)
  *
- * ```ts import.meta.vitest name="Match any of several offices"
- * import { oneOf } from "./Filter.behavior.ts"
+ * ```ts
+ * import { oneOf } from "@beep/table-schema/Filter.behavior"
  *
  * const coastal = oneOf("office", ["Seattle", "Boston"])
  * const parts = [coastal.type, coastal.value]
@@ -166,7 +162,6 @@ export const ne = withOperand((property, value: ScalarValue) => Not.make({ filte
  * ```
  *
  * @category constructors
- * @since 0.0.0
  */
 export const oneOf = withOperand((property, value: ReadonlyArray<ScalarValue>) => OneOf.make({ property, value }))
 
@@ -175,8 +170,8 @@ export const oneOf = withOperand((property, value: ReadonlyArray<ScalarValue>) =
  *
  * **Example** (Find objects without a manager)
  *
- * ```ts import.meta.vitest name="Find objects without a manager"
- * import { isNull } from "./Filter.behavior.ts"
+ * ```ts
+ * import { isNull } from "@beep/table-schema/Filter.behavior"
  *
  * const unmanaged = isNull("manager")
  * const parts = [unmanaged.type, unmanaged.value]
@@ -184,7 +179,6 @@ export const oneOf = withOperand((property, value: ReadonlyArray<ScalarValue>) =
  * ```
  *
  * @category constructors
- * @since 0.0.0
  */
 export const isNull = (property: PropertyNameOrSelector): IsNull =>
   IsNull.make({ property: toSelector(property), value: true })
@@ -194,8 +188,8 @@ export const isNull = (property: PropertyNameOrSelector): IsNull =>
  *
  * **Example** (Find objects with a manager)
  *
- * ```ts import.meta.vitest name="Find objects with a manager"
- * import { isNotNull } from "./Filter.behavior.ts"
+ * ```ts
+ * import { isNotNull } from "@beep/table-schema/Filter.behavior"
  *
  * const managed = isNotNull("manager")
  * const parts = [managed.type, managed.value]
@@ -203,7 +197,6 @@ export const isNull = (property: PropertyNameOrSelector): IsNull =>
  * ```
  *
  * @category constructors
- * @since 0.0.0
  */
 export const isNotNull = (property: PropertyNameOrSelector): IsNull =>
   IsNull.make({ property: toSelector(property), value: false })
@@ -213,8 +206,8 @@ export const isNotNull = (property: PropertyNameOrSelector): IsNull =>
  *
  * **Example** (Find objects tagged urgent)
  *
- * ```ts import.meta.vitest name="Find objects tagged urgent"
- * import { contains } from "./Filter.behavior.ts"
+ * ```ts
+ * import { contains } from "@beep/table-schema/Filter.behavior"
  *
  * const urgent = contains("tags", "urgent")
  * const parts = [urgent.type, urgent.value]
@@ -222,7 +215,6 @@ export const isNotNull = (property: PropertyNameOrSelector): IsNull =>
  * ```
  *
  * @category constructors
- * @since 0.0.0
  */
 export const contains = withOperand((property, value: ScalarValue) => Contains.make({ property, value }))
 
@@ -231,8 +223,8 @@ export const contains = withOperand((property, value: ScalarValue) => Contains.m
  *
  * **Example** (Find names that mention tape)
  *
- * ```ts import.meta.vitest name="Find names that mention tape"
- * import { containsText } from "./Filter.behavior.ts"
+ * ```ts
+ * import { containsText } from "@beep/table-schema/Filter.behavior"
  *
  * const tape = containsText("name", "tape")
  * const parts = [tape.type, tape.value]
@@ -266,8 +258,8 @@ const isNot = ObjectFilter.isAnyOf(["Not"])
  *
  * **Example** (Require every filter of a list)
  *
- * ```ts import.meta.vitest name="Require every filter of a list"
- * import { eq, every, gt } from "./Filter.behavior.ts"
+ * ```ts
+ * import { eq, every, gt } from "@beep/table-schema/Filter.behavior"
  *
  * const filter = every([gt("age", 21), eq("office", "Seattle")])
  * const parts = [filter.type, filter.filters.length]
@@ -275,7 +267,6 @@ const isNot = ObjectFilter.isAnyOf(["Not"])
  * ```
  *
  * @category constructors
- * @since 0.0.0
  */
 export const every = (filters: ReadonlyArray<ObjectFilter>): And => And.make({ filters })
 
@@ -284,8 +275,8 @@ export const every = (filters: ReadonlyArray<ObjectFilter>): And => And.make({ f
  *
  * **Example** (Accept any filter of a list)
  *
- * ```ts import.meta.vitest name="Accept any filter of a list"
- * import { eq, some } from "./Filter.behavior.ts"
+ * ```ts
+ * import { eq, some } from "@beep/table-schema/Filter.behavior"
  *
  * const filter = some([eq("office", "Seattle"), eq("office", "Boston")])
  * const parts = [filter.type, filter.filters.length]
@@ -293,7 +284,6 @@ export const every = (filters: ReadonlyArray<ObjectFilter>): And => And.make({ f
  * ```
  *
  * @category constructors
- * @since 0.0.0
  */
 export const some = (filters: ReadonlyArray<ObjectFilter>): Or => Or.make({ filters })
 
@@ -305,22 +295,37 @@ export const some = (filters: ReadonlyArray<ObjectFilter>): Or => Or.make({ filt
  * When the first filter is already a conjunction the second is appended to it,
  * so a chain of `and` produces one flat `and` on the wire instead of a nest.
  *
- * **Example** (Chain conjunctions into one flat filter)
- *
- * ```ts import.meta.vitest name="Chain conjunctions into one flat filter"
- * import { pipe } from "effect/Function"
- * import { and, eq, gt, isNotNull } from "./Filter.behavior.ts"
- *
- * const filter = pipe(gt("age", 21), and(eq("office", "Seattle")), and(isNotNull("manager")))
- * const parts = [filter.type, filter.filters.length]
- * parts // => ["And", 3]
- * ```
- *
  * @category combinators
- * @since 0.0.0
  */
 export const and: {
+  /**
+   * Data-last: the arguments other than the value it reads, for a pipe.
+   *
+   * **Example** (Chain conjunctions into one flat filter)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { and, eq, gt, isNotNull } from "@beep/table-schema/Filter.behavior"
+   *
+   * const filter = pipe(gt("age", 21), and(eq("office", "Seattle")), and(isNotNull("manager")))
+   * const parts = [filter.type, filter.filters.length]
+   * parts // => ["And", 3]
+   * ```
+   */
   (that: ObjectFilter): (self: ObjectFilter) => And
+  /**
+   * Data-first: the value it reads, then the other arguments.
+   *
+   * **Example** (Join two tests)
+   *
+   * ```ts
+   * import { and, eq, gt } from "@beep/table-schema/Filter.behavior"
+   *
+   * const filter = and(gt("age", 21), eq("office", "Seattle"))
+   * const parts = [filter.type, filter.filters.length]
+   * parts // => ["And", 2]
+   * ```
+   */
   (self: ObjectFilter, that: ObjectFilter): And
 } = dual(2, (self: ObjectFilter, that: ObjectFilter): And =>
   And.make({ filters: isAnd(self) ? A.append(self.filters, that) : A.make(self, that) })
@@ -334,22 +339,37 @@ export const and: {
  * When the first filter is already a disjunction the second is appended to it,
  * so a chain of `or` produces one flat `or` on the wire instead of a nest.
  *
- * **Example** (Chain disjunctions into one flat filter)
- *
- * ```ts import.meta.vitest name="Chain disjunctions into one flat filter"
- * import { pipe } from "effect/Function"
- * import { eq, or } from "./Filter.behavior.ts"
- *
- * const filter = pipe(eq("office", "Seattle"), or(eq("office", "Boston")), or(eq("office", "Austin")))
- * const parts = [filter.type, filter.filters.length]
- * parts // => ["Or", 3]
- * ```
- *
  * @category combinators
- * @since 0.0.0
  */
 export const or: {
+  /**
+   * Data-last: the arguments other than the value it reads, for a pipe.
+   *
+   * **Example** (Chain disjunctions into one flat filter)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { eq, or } from "@beep/table-schema/Filter.behavior"
+   *
+   * const filter = pipe(eq("office", "Seattle"), or(eq("office", "Boston")), or(eq("office", "Austin")))
+   * const parts = [filter.type, filter.filters.length]
+   * parts // => ["Or", 3]
+   * ```
+   */
   (that: ObjectFilter): (self: ObjectFilter) => Or
+  /**
+   * Data-first: the value it reads, then the other arguments.
+   *
+   * **Example** (Offer two offices)
+   *
+   * ```ts
+   * import { eq, or } from "@beep/table-schema/Filter.behavior"
+   *
+   * const filter = or(eq("office", "Seattle"), eq("office", "Boston"))
+   * const parts = [filter.type, filter.filters.length]
+   * parts // => ["Or", 2]
+   * ```
+   */
   (self: ObjectFilter, that: ObjectFilter): Or
 } = dual(2, (self: ObjectFilter, that: ObjectFilter): Or =>
   Or.make({ filters: isOr(self) ? A.append(self.filters, that) : A.make(self, that) })
@@ -360,8 +380,8 @@ export const or: {
  *
  * **Example** (Negate a filter)
  *
- * ```ts import.meta.vitest name="Negate a filter"
- * import { isNull, not } from "./Filter.behavior.ts"
+ * ```ts
+ * import { isNull, not } from "@beep/table-schema/Filter.behavior"
  *
  * const filter = not(isNull("manager"))
  * const parts = [filter.type, filter.filter.type]
@@ -369,7 +389,6 @@ export const or: {
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const not = (filter: ObjectFilter): Not => Not.make({ filter })
 
@@ -380,8 +399,7 @@ export const not = (filter: ObjectFilter): Not => Not.make({ filter })
 /**
  * One function per shape of a filter tree, each producing a result from the results of its children.
  *
- * @category type-level
- * @since 0.0.0
+ * @category models
  */
 export interface FilterAlgebra<Result> {
   readonly property: (filter: PropertyFilter) => Result
@@ -399,28 +417,49 @@ export interface FilterAlgebra<Result> {
  * property operator through the one `property` case and cannot forget a
  * combinator.
  *
- * **Example** (Count the property tests of a filter)
- *
- * ```ts import.meta.vitest name="Count the property tests of a filter"
- * import * as A from "effect/Array"
- * import { identity } from "effect/Function"
- * import { eq, every, foldFilter, gt, ne } from "./Filter.behavior.ts"
- *
- * const sum = (counts: ReadonlyArray<number>): number => A.reduce(counts, 0, (total, count) => total + count)
- * const tests = foldFilter(every([gt("age", 21), ne("office", "Boston"), eq("active", true)]), {
- *   property: () => 1,
- *   and: sum,
- *   or: sum,
- *   not: identity,
- * })
- * tests // => 3
- * ```
- *
- * @category folding
- * @since 0.0.0
+ * @category combinators
  */
 export const foldFilter: {
+  /**
+   * Data-last: the arguments other than the value it reads, for a pipe.
+   *
+   * **Example** (Measure how deep the negations go, in a pipe)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import * as Num from "effect/Number"
+   * import { eq, foldFilter, not } from "@beep/table-schema/Filter.behavior"
+   *
+   * const deepest = (depths: ReadonlyArray<number>): number => A.reduce(depths, 0, (most, next) => Num.max(most, next))
+   * const depth = pipe(
+   *   not(not(eq("office", "Boston"))),
+   *   foldFilter({ property: () => 0, and: deepest, or: deepest, not: (inner: number) => inner + 1 })
+   * )
+   * depth // => 2
+   * ```
+   */
   <Result>(algebra: FilterAlgebra<Result>): (filter: ObjectFilter) => Result
+  /**
+   * Data-first: the value it reads, then the other arguments.
+   *
+   * **Example** (Count the property tests of a filter)
+   *
+   * ```ts
+   * import { identity } from "effect/Function"
+   * import * as Num from "effect/Number"
+   * import { eq, every, foldFilter, gt, ne } from "@beep/table-schema/Filter.behavior"
+   *
+   * const sum = (counts: ReadonlyArray<number>): number => Num.sumAll(counts)
+   * const tests = foldFilter(every([gt("age", 21), ne("office", "Boston"), eq("active", true)]), {
+   *   property: () => 1,
+   *   and: sum,
+   *   or: sum,
+   *   not: identity,
+   * })
+   * tests // => 3
+   * ```
+   */
   <Result>(filter: ObjectFilter, algebra: FilterAlgebra<Result>): Result
 } = dual(2, <Result>(filter: ObjectFilter, algebra: FilterAlgebra<Result>): Result => {
   const fold = (node: ObjectFilter): Result =>
@@ -439,13 +478,13 @@ export const foldFilter: {
  *
  * **Example** (List the properties a filter depends on)
  *
- * ```ts import.meta.vitest name="List the properties a filter depends on"
+ * ```ts
  * import * as A from "effect/Array"
- * import { PropertySelector } from "./Property.model.ts"
- * import { eq, every, gt, ne, selectorsOf } from "./Filter.behavior.ts"
+ * import { PropertySelector } from "@beep/table-schema/Property.model"
+ * import { eq, every, gt, ne, selectorsOf } from "@beep/table-schema/Filter.behavior"
  *
  * const name: (selector: PropertySelector) => string = PropertySelector.matchOrElse(
- *   { property: ({ apiName }) => apiName },
+ *   { Property: ({ apiName }) => apiName },
  *   () => "?"
  * )
  * const names = A.map(selectorsOf(every([gt("age", 21), ne("office", "Boston"), eq("age", 30)])), name)
@@ -453,7 +492,6 @@ export const foldFilter: {
  * ```
  *
  * @category getters
- * @since 0.0.0
  */
 export const selectorsOf: (filter: ObjectFilter) => ReadonlyArray<PropertySelector> = foldFilter<
   ReadonlyArray<PropertySelector>

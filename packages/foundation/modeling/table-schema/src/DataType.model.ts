@@ -1,3 +1,9 @@
+/**
+ * Scalar type descriptors for table properties.
+ *
+ * @packageDocumentation
+ */
+
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
@@ -7,26 +13,27 @@ import { thunkTrue } from "@beep/utils/thunk"
 
 import { $I } from "./internal/identity.ts"
 
-/** Scalar type descriptors for table properties. */
-
 // -----------------------------------------------------------------------------
 // Scalars
 // -----------------------------------------------------------------------------
 
 /**
+ * Type tag of a true-or-false value.
+ *
+ * **Details**
+ *
  * Tag of a true-or-false value.
  *
  * **Example** (Construct a tag record)
  *
- * ```ts import.meta.vitest name="Construct a tag record"
- * import { BooleanType } from "./DataType.model.ts"
+ * ```ts
+ * import { BooleanType } from "@beep/table-schema/DataType.model"
  *
  * const tag = BooleanType.make({})
  * tag.type // => "Boolean"
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class BooleanType extends S.Opaque<BooleanType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Boolean") }).pipe(
@@ -34,18 +41,11 @@ export class BooleanType extends S.Opaque<BooleanType, { readonly brand: unique 
   )
 ) {}
 
-/**
- * Companion namespace for {@link BooleanType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace BooleanType {
   /**
-   * Encoded form of {@link BooleanType}.
+   * `BooleanType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Boolean"
@@ -53,10 +53,13 @@ export declare namespace BooleanType {
 }
 
 /**
+ * Type tag of a signed 8-bit integer.
+ *
+ * **Details**
+ *
  * Tag of a signed 8-bit integer.
  *
  * @category models
- * @since 0.0.0
  */
 export class ByteType extends S.Opaque<ByteType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Byte") }).pipe(
@@ -64,18 +67,11 @@ export class ByteType extends S.Opaque<ByteType, { readonly brand: unique symbol
   )
 ) {}
 
-/**
- * Companion namespace for {@link ByteType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ByteType {
   /**
-   * Encoded form of {@link ByteType}.
+   * `ByteType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Byte"
@@ -83,10 +79,13 @@ export declare namespace ByteType {
 }
 
 /**
+ * Type tag of a signed 16-bit integer.
+ *
+ * **Details**
+ *
  * Tag of a signed 16-bit integer.
  *
  * @category models
- * @since 0.0.0
  */
 export class ShortType extends S.Opaque<ShortType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Short") }).pipe(
@@ -94,18 +93,11 @@ export class ShortType extends S.Opaque<ShortType, { readonly brand: unique symb
   )
 ) {}
 
-/**
- * Companion namespace for {@link ShortType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ShortType {
   /**
-   * Encoded form of {@link ShortType}.
+   * `ShortType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Short"
@@ -113,10 +105,13 @@ export declare namespace ShortType {
 }
 
 /**
+ * Type tag of a signed 32-bit integer.
+ *
+ * **Details**
+ *
  * Tag of a signed 32-bit integer.
  *
  * @category models
- * @since 0.0.0
  */
 export class IntegerType extends S.Opaque<IntegerType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Integer") }).pipe(
@@ -124,18 +119,11 @@ export class IntegerType extends S.Opaque<IntegerType, { readonly brand: unique 
   )
 ) {}
 
-/**
- * Companion namespace for {@link IntegerType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace IntegerType {
   /**
-   * Encoded form of {@link IntegerType}.
+   * `IntegerType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Integer"
@@ -143,10 +131,13 @@ export declare namespace IntegerType {
 }
 
 /**
+ * Type tag of a signed 64-bit integer, which travels as a string.
+ *
+ * **Details**
+ *
  * Tag of a signed 64-bit integer, which travels as a string because JSON numbers cannot hold it.
  *
  * @category models
- * @since 0.0.0
  */
 export class LongType extends S.Opaque<LongType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Long") }).pipe(
@@ -156,18 +147,11 @@ export class LongType extends S.Opaque<LongType, { readonly brand: unique symbol
   )
 ) {}
 
-/**
- * Companion namespace for {@link LongType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace LongType {
   /**
-   * Encoded form of {@link LongType}.
+   * `LongType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Long"
@@ -175,10 +159,13 @@ export declare namespace LongType {
 }
 
 /**
+ * Type tag of a 32-bit floating point number.
+ *
+ * **Details**
+ *
  * Tag of a 32-bit floating point number.
  *
  * @category models
- * @since 0.0.0
  */
 export class FloatType extends S.Opaque<FloatType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Float") }).pipe(
@@ -186,18 +173,11 @@ export class FloatType extends S.Opaque<FloatType, { readonly brand: unique symb
   )
 ) {}
 
-/**
- * Companion namespace for {@link FloatType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace FloatType {
   /**
-   * Encoded form of {@link FloatType}.
+   * `FloatType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Float"
@@ -205,10 +185,13 @@ export declare namespace FloatType {
 }
 
 /**
+ * Type tag of a 64-bit floating point number.
+ *
+ * **Details**
+ *
  * Tag of a 64-bit floating point number.
  *
  * @category models
- * @since 0.0.0
  */
 export class DoubleType extends S.Opaque<DoubleType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Double") }).pipe(
@@ -216,18 +199,11 @@ export class DoubleType extends S.Opaque<DoubleType, { readonly brand: unique sy
   )
 ) {}
 
-/**
- * Companion namespace for {@link DoubleType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DoubleType {
   /**
-   * Encoded form of {@link DoubleType}.
+   * `DoubleType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Double"
@@ -235,11 +211,15 @@ export declare namespace DoubleType {
 }
 
 /**
+ * Type tag of an arbitrary-precision decimal, optionally bounded by precision and scale.
+ *
+ * **Details**
+ *
  * Tag of an arbitrary-precision decimal, optionally bounded by precision and scale.
  *
- * @invariant When both are present, `scale` does not exceed `precision`.
+ * When both are present, `scale` does not exceed `precision`.
+ *
  * @category models
- * @since 0.0.0
  */
 export class DecimalType extends S.Opaque<DecimalType, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -273,18 +253,11 @@ export class DecimalType extends S.Opaque<DecimalType, { readonly brand: unique 
   )
 ) {}
 
-/**
- * Companion namespace for {@link DecimalType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DecimalType {
   /**
-   * Encoded form of {@link DecimalType}.
+   * `DecimalType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Decimal"
@@ -294,27 +267,23 @@ export declare namespace DecimalType {
 }
 
 /**
+ * Type tag of Unicode text.
+ *
+ * **Details**
+ *
  * Tag of Unicode text.
  *
  * @category models
- * @since 0.0.0
  */
 export class StringType extends S.Opaque<StringType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("String") }).pipe($I.annotate("StringType", { description: "Type tag of Unicode text." }))
 ) {}
 
-/**
- * Companion namespace for {@link StringType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace StringType {
   /**
-   * Encoded form of {@link StringType}.
+   * `StringType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "String"
@@ -322,10 +291,13 @@ export declare namespace StringType {
 }
 
 /**
+ * Type tag of a calendar date with no time of day and no zone.
+ *
+ * **Details**
+ *
  * Tag of a calendar date with no time of day and no zone.
  *
  * @category models
- * @since 0.0.0
  */
 export class DateType extends S.Opaque<DateType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Date") }).pipe(
@@ -333,18 +305,11 @@ export class DateType extends S.Opaque<DateType, { readonly brand: unique symbol
   )
 ) {}
 
-/**
- * Companion namespace for {@link DateType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DateType {
   /**
-   * Encoded form of {@link DateType}.
+   * `DateType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Date"
@@ -352,10 +317,13 @@ export declare namespace DateType {
 }
 
 /**
+ * Type tag of an instant on the UTC timeline.
+ *
+ * **Details**
+ *
  * Tag of an instant on the UTC timeline.
  *
  * @category models
- * @since 0.0.0
  */
 export class TimestampType extends S.Opaque<TimestampType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Timestamp") }).pipe(
@@ -363,18 +331,11 @@ export class TimestampType extends S.Opaque<TimestampType, { readonly brand: uni
   )
 ) {}
 
-/**
- * Companion namespace for {@link TimestampType}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace TimestampType {
   /**
-   * Encoded form of {@link TimestampType}.
+   * `TimestampType` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
   export interface Encoded {
     readonly type: "Timestamp"

@@ -1,10 +1,3 @@
-import * as A from "effect/Array"
-import * as Eq from "effect/Equal"
-import { dual, flow, pipe } from "effect/Function"
-import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
-import type * as SchemaAST from "effect/SchemaAST"
 /**
  * Projection from a value type's constraints to schema checks.
  *
@@ -18,8 +11,15 @@ import type * as SchemaAST from "effect/SchemaAST"
  * runtime projection.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
+
+import * as A from "effect/Array"
+import * as Eq from "effect/Equal"
+import { dual, flow, pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
+import type * as SchemaAST from "effect/SchemaAST"
 
 import { ValueTypeKind } from "./DataType.values.ts"
 import type { ScalarValue } from "./Value.model.ts"
@@ -165,11 +165,37 @@ const enumFilter = ({ options }: EnumConstraint): SchemaAST.Filter<unknown> => {
  * expression; one the engine rejects yields `None`. An `enum` check ignores the
  * `null` option, which speaks about absent values and not about present ones.
  *
- * @category projections
- * @since 0.0.0
+ * @category getters
  */
 export const constraintCheck: {
+  /**
+   * Data-last: the arguments other than the value it reads, for a pipe.
+   *
+   * **Example** (State a length check on text, in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { constraintCheck } from "@beep/table-schema/ValueType.behavior"
+   * import { LengthConstraint } from "@beep/table-schema/ValueType.model"
+   *
+   * pipe(LengthConstraint.atLeast(1), constraintCheck("String"), O.isSome) // => true
+   * ```
+   */
   (baseKind: ValueTypeKind): (constraint: ValueTypeConstraint) => O.Option<SchemaAST.Filter<unknown>>
+  /**
+   * Data-first: the value it reads, then the other arguments.
+   *
+   * **Example** (Leave a length on a day unenforced)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { constraintCheck } from "@beep/table-schema/ValueType.behavior"
+   * import { LengthConstraint } from "@beep/table-schema/ValueType.model"
+   *
+   * O.isNone(constraintCheck(LengthConstraint.atLeast(1), "Date")) // => true
+   * ```
+   */
   (constraint: ValueTypeConstraint, baseKind: ValueTypeKind): O.Option<SchemaAST.Filter<unknown>>
 } = dual(2, (constraint: ValueTypeConstraint, baseKind: ValueTypeKind): O.Option<SchemaAST.Filter<unknown>> =>
   ValueTypeConstraint.match(constraint, {

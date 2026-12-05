@@ -1,22 +1,30 @@
-/** The type tags and subsets used by the table. */
+/**
+ * The type tags and subsets used by the table.
+ *
+ * @packageDocumentation
+ */
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Every type tag used by any ontology type descriptor, across all five type universes.
+ *
+ * **Details**
+ *
  * Every `type` tag used by the table.
  *
  * **Example** (Derive a universe from the master vocabulary)
  *
- * ```ts import.meta.vitest name="Derive a universe from the master vocabulary"
- * import { DataTypeKind, PropertyTypeKind } from "./DataType.values.ts"
+ * ```ts
+ * import { DataTypeKind, PropertyTypeKind } from "@beep/table-schema/DataType.values"
  *
  * const sizes = [DataTypeKind.literals.length, PropertyTypeKind.literals.length]
  * sizes // => [13, 13]
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const DataTypeKind = LiteralKit([
   "Boolean",
@@ -38,28 +46,28 @@ export const DataTypeKind = LiteralKit([
   })
 )
 
-/**
- * Runtime type of {@link DataTypeKind}.
- *
- * @category models
- * @since 0.0.0
- */
 export type DataTypeKind = typeof DataTypeKind.Type
 
-/**
- * Companion namespace for {@link DataTypeKind}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace DataTypeKind {
   /**
-   * Encoded form of {@link DataTypeKind}.
+   * `DataTypeKind` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof DataTypeKind.Encoded
+  export type Encoded =
+    | "String"
+    | "Boolean"
+    | "Byte"
+    | "Short"
+    | "Integer"
+    | "Long"
+    | "Float"
+    | "Double"
+    | "Decimal"
+    | "Date"
+    | "Timestamp"
+    | "Array"
+    | "Struct"
 }
 
 // -----------------------------------------------------------------------------
@@ -67,10 +75,13 @@ export declare namespace DataTypeKind {
 // -----------------------------------------------------------------------------
 
 /**
+ * Type tags a property of an object type may have.
+ *
+ * **Details**
+ *
  * Tags a property of an object type may have.
  *
  * @category models
- * @since 0.0.0
  */
 export const PropertyTypeKind = DataTypeKind.pick([
   "Boolean",
@@ -92,35 +103,38 @@ export const PropertyTypeKind = DataTypeKind.pick([
   })
 )
 
-/**
- * Runtime type of {@link PropertyTypeKind}.
- *
- * @category models
- * @since 0.0.0
- */
 export type PropertyTypeKind = typeof PropertyTypeKind.Type
 
-/**
- * Companion namespace for {@link PropertyTypeKind}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PropertyTypeKind {
   /**
-   * Encoded form of {@link PropertyTypeKind}.
+   * `PropertyTypeKind` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof PropertyTypeKind.Encoded
+  export type Encoded =
+    | "String"
+    | "Boolean"
+    | "Byte"
+    | "Short"
+    | "Integer"
+    | "Long"
+    | "Float"
+    | "Double"
+    | "Decimal"
+    | "Date"
+    | "Timestamp"
+    | "Array"
+    | "Struct"
 }
 
 /**
+ * Type tags a value type may be built from.
+ *
+ * **Details**
+ *
  * Tags a value type (a reusable constrained base type) may be built from.
  *
  * @category models
- * @since 0.0.0
  */
 export const ValueTypeKind = DataTypeKind.pick([
   "Boolean",
@@ -142,54 +156,57 @@ export const ValueTypeKind = DataTypeKind.pick([
   })
 )
 
-/**
- * Runtime type of {@link ValueTypeKind}.
- *
- * @category models
- * @since 0.0.0
- */
 export type ValueTypeKind = typeof ValueTypeKind.Type
 
-/**
- * Companion namespace for {@link ValueTypeKind}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace ValueTypeKind {
   /**
-   * Encoded form of {@link ValueTypeKind}.
+   * `ValueTypeKind` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof ValueTypeKind.Encoded
+  export type Encoded =
+    | "String"
+    | "Boolean"
+    | "Byte"
+    | "Short"
+    | "Integer"
+    | "Long"
+    | "Float"
+    | "Double"
+    | "Decimal"
+    | "Date"
+    | "Timestamp"
+    | "Array"
+    | "Struct"
 }
 
 /**
+ * Type tags whose values are numbers for arithmetic, range comparison and numeric aggregation.
+ *
+ * **Details**
+ *
  * Tags whose values are numbers for the purpose of arithmetic, range comparison and numeric aggregation.
  *
  * **Example** (Tell which numbers travel as text)
  *
- * ```ts import.meta.vitest name="Tell which numbers travel as text"
+ * ```ts
  * import * as A from "effect/Array"
- * import { NumericKind } from "./DataType.values.ts"
+ * import { NumericKind } from "@beep/table-schema/DataType.values"
  *
  * const travelsAsText = NumericKind.match({
- *   byte: () => false,
- *   short: () => false,
- *   integer: () => false,
- *   long: () => true,
- *   float: () => false,
- *   double: () => false,
- *   decimal: () => true,
+ *   Byte: () => false,
+ *   Short: () => false,
+ *   Integer: () => false,
+ *   Long: () => true,
+ *   Float: () => false,
+ *   Double: () => false,
+ *   Decimal: () => true,
  * })
- * const beyondJsonNumbers = A.filter(NumericKind.literals, travelsAsText)
+ * const beyondJsonNumbers = A.filter(NumericKind.literals, (kind) => travelsAsText(kind))
  * beyondJsonNumbers // => ["Long", "Decimal"]
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const NumericKind = DataTypeKind.pick(["Byte", "Short", "Integer", "Long", "Float", "Double", "Decimal"]).pipe(
   $I.annotate("NumericKind", {
@@ -197,38 +214,29 @@ export const NumericKind = DataTypeKind.pick(["Byte", "Short", "Integer", "Long"
   })
 )
 
-/**
- * Runtime type of {@link NumericKind}.
- *
- * @category models
- * @since 0.0.0
- */
 export type NumericKind = typeof NumericKind.Type
 
-/**
- * Companion namespace for {@link NumericKind}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace NumericKind {
   /**
-   * Encoded form of {@link NumericKind}.
+   * `NumericKind` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof NumericKind.Encoded
+  export type Encoded = "Byte" | "Short" | "Integer" | "Long" | "Float" | "Double" | "Decimal"
 }
 
 /**
+ * Type tags whose values are points in time: a calendar date or an instant.
+ *
+ * **Details**
+ *
  * Tags whose values are points in time: a calendar date or an instant.
  *
  * **Example** (Refuse the generated client's name for a date)
  *
- * ```ts import.meta.vitest name="Refuse the generated client's name for a date"
+ * ```ts
  * import * as S from "effect/Schema"
- * import { TemporalKind } from "./DataType.values.ts"
+ * import { TemporalKind } from "@beep/table-schema/DataType.values"
  *
  * const isTemporal = S.is(TemporalKind)
  * const verdicts = [isTemporal("Date"), isTemporal("Timestamp"), isTemporal("datetime")]
@@ -236,7 +244,6 @@ export declare namespace NumericKind {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const TemporalKind = DataTypeKind.pick(["Date", "Timestamp"]).pipe(
   $I.annotate("TemporalKind", {
@@ -244,34 +251,23 @@ export const TemporalKind = DataTypeKind.pick(["Date", "Timestamp"]).pipe(
   })
 )
 
-/**
- * Runtime type of {@link TemporalKind}.
- *
- * @category models
- * @since 0.0.0
- */
 export type TemporalKind = typeof TemporalKind.Type
 
-/**
- * Companion namespace for {@link TemporalKind}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace TemporalKind {
   /**
-   * Encoded form of {@link TemporalKind}.
+   * `TemporalKind` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof TemporalKind.Encoded
+  export type Encoded = "Date" | "Timestamp"
 }
 
 /**
- * Tags a primary key property may have.
+ * Type tags a primary key property may have.
  *
  * **Details**
+ *
+ * Tags a primary key property may have.
  *
  * This is the union of the two sources that constrain primary keys: the typed
  * wire primary key values (date, string, timestamp, boolean, integer, double,
@@ -280,16 +276,15 @@ export declare namespace TemporalKind {
  *
  * **Example** (Find the numbers that can never be a key)
  *
- * ```ts import.meta.vitest name="Find the numbers that can never be a key"
+ * ```ts
  * import * as A from "effect/Array"
- * import { NumericKind, PrimaryKeyKind } from "./DataType.values.ts"
+ * import { NumericKind, PrimaryKeyKind } from "@beep/table-schema/DataType.values"
  *
  * const neverKeys = A.difference(NumericKind.literals, PrimaryKeyKind.literals)
  * neverKeys // => ["Float", "Decimal"]
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const PrimaryKeyKind = DataTypeKind.pick([
   "String",
@@ -307,34 +302,23 @@ export const PrimaryKeyKind = DataTypeKind.pick([
   })
 )
 
-/**
- * Runtime type of {@link PrimaryKeyKind}.
- *
- * @category models
- * @since 0.0.0
- */
 export type PrimaryKeyKind = typeof PrimaryKeyKind.Type
 
-/**
- * Companion namespace for {@link PrimaryKeyKind}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace PrimaryKeyKind {
   /**
-   * Encoded form of {@link PrimaryKeyKind}.
+   * `PrimaryKeyKind` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof PrimaryKeyKind.Encoded
+  export type Encoded = "String" | "Boolean" | "Byte" | "Short" | "Integer" | "Long" | "Double" | "Date" | "Timestamp"
 }
 
 /**
- * Tags whose values every universe that has the tag reads with the same codec.
+ * Type tags whose values every universe that has the tag reads with the same codec.
  *
  * **Details**
+ *
+ * Tags whose values every universe that has the tag reads with the same codec.
  *
  * A `long` is a 64-bit integer written as text whether it is a property, an
  * argument, a query result or an agent value. The same holds for every scalar
@@ -347,16 +331,15 @@ export declare namespace PrimaryKeyKind {
  *
  * **Example** (Find the property tags a universe has to read for itself)
  *
- * ```ts import.meta.vitest name="Find the property tags a universe has to read for itself"
+ * ```ts
  * import * as A from "effect/Array"
- * import { PropertyTypeKind, SharedValueKind } from "./DataType.values.ts"
+ * import { PropertyTypeKind, SharedValueKind } from "@beep/table-schema/DataType.values"
  *
  * const ownRows = A.difference(PropertyTypeKind.literals, SharedValueKind.literals)
  * ownRows // => ["Array", "Struct"]
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const SharedValueKind = DataTypeKind.pick([
   "Boolean",
@@ -376,28 +359,26 @@ export const SharedValueKind = DataTypeKind.pick([
   })
 )
 
-/**
- * Runtime type of {@link SharedValueKind}.
- *
- * @category models
- * @since 0.0.0
- */
 export type SharedValueKind = typeof SharedValueKind.Type
 
-/**
- * Companion namespace for {@link SharedValueKind}.
- *
- * @category type-level
- * @since 0.0.0
- */
 export declare namespace SharedValueKind {
   /**
-   * Encoded form of {@link SharedValueKind}.
+   * `SharedValueKind` on the wire.
    *
-   * @category type-level
-   * @since 0.0.0
+   * @category models
    */
-  export type Encoded = typeof SharedValueKind.Encoded
+  export type Encoded =
+    | "String"
+    | "Boolean"
+    | "Byte"
+    | "Short"
+    | "Integer"
+    | "Long"
+    | "Float"
+    | "Double"
+    | "Decimal"
+    | "Date"
+    | "Timestamp"
 }
 
 // -----------------------------------------------------------------------------

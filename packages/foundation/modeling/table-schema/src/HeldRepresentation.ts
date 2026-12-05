@@ -3,20 +3,31 @@
  *
  * @packageDocumentation
  */
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "./internal/identity.ts"
 
-/** The outer representation of a decoded field, independently of its table data type. */
+/**
+ * How a decoded row holds the presence or absence of one field.
+ *
+ * **Details**
+ *
+ * The outer representation of a decoded field, independently of its table data type.
+ *
+ * @category models
+ */
 export const HeldRepresentation = LiteralKit(["Plain", "Option", "Nullable", "Undefinable", "Nullish", "Unknown"]).pipe(
   $I.annotate("HeldRepresentation", { description: "How a decoded row holds the presence or absence of one field." })
 )
 
-/** The runtime type of {@link HeldRepresentation}. */
 export type HeldRepresentation = typeof HeldRepresentation.Type
 
-/** Encoded forms of {@link HeldRepresentation}. */
 export declare namespace HeldRepresentation {
-  /** Encoded form of {@link HeldRepresentation}. */
+  /**
+   * `HeldRepresentation` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Plain" | "Option" | "Nullable" | "Undefinable" | "Nullish" | "Unknown"
 }
