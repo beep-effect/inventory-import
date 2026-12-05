@@ -57,6 +57,83 @@ const noSearchBox = `This table has no search box; ask for a filter on a column 
 // failed it and was refused as a column named “undefined” instead of with the length sentence.
 const isSearch = ViewChange.isAnyOf(["Search"])
 
+const checkedSearch: {
+  (searchable: boolean): (value: string) => Result.Result<ViewChange, string>
+  (value: string, searchable: boolean): Result.Result<ViewChange, string>
+} = dual(2, (value: string, searchable: boolean): Result.Result<ViewChange, string> => {
+  if (!searchable) return Result.fail(noSearchBox)
+  const text = Str.trim(value)
+  if (!isSearchText(text)) {
+    return Result.fail(searchTooLong)
+  }
+  return Result.succeed(SearchChange.make({ text }))
+})
+
+const checkedFilter: {
+  (column: CatalogColumn): (change: FilterChange) => Result.Result<ViewChange, string>
+  (change: FilterChange, column: CatalogColumn): Result.Result<ViewChange, string>
+} = dual(2, (change: FilterChange, column: CatalogColumn): Result.Result<ViewChange, string> => {
+  const allowed =
+    A.contains(column.operators, change.operator) && A.contains(operatorsFor[column.type], change.operator)
+  if (!allowed) {
+    return Result.fail(`${column.label} cannot be compared that way (${quoted(change.operator)}), ${nothing}`)
+  }
+  const needsNone = ViewOperator.is.isEmpty(change.operator) || ViewOperator.is.isNotEmpty(change.operator)
+  if (needsNone) {
+    return Result.succeed({ ...change, values: [] })
+  }
+  const head = A.head(change.values)
+  if (O.isNone(head)) return Result.fail(`The filter on ${column.label} had nothing to compare with, ${nothing}`)
+  if (ColumnType.is.Select(column.type)) {
+    const spelled = Result.all(
+      Iterable.map(change.values, (value) =>
+        Result.fromOption(
+          A.findFirst(column.values, (known) => Str.toLowerCase(known) === Str.toLowerCase(Str.trim(value))),
+          () => `${quoted(value)} is not one of the values of ${column.label}, ${nothing}`
+        )
+      )
+    )
+    return Result.map(spelled, (values) => ({ ...change, values: A.dedupe(values) }))
+  }
+  return checkedScalar({ column, change, value: head.value })
+})
+
+const checkedScalar = ({
+  column,
+  change,
+  value
+}: {
+  readonly column: CatalogColumn
+  readonly change: FilterChange
+  readonly value: string
+}): Result.Result<ViewChange, string> => {
+  const first = Str.trim(value)
+  if (ColumnType.is.Boolean(column.type) && first !== "true" && first !== "false") {
+    return Result.fail(`${column.label} is yes or no, and the answer said ${quoted(first)}, ${nothing}`)
+  }
+  if (ColumnType.is.Number(column.type) && !isNumber(first)) {
+    return Result.fail(`${column.label} is a number, and the answer said ${quoted(first)}, ${nothing}`)
+  }
+  return Result.succeed({ ...change, values: [first] })
+}
+
+const checkedColumn: {
+  (column: CatalogColumn): (change: ViewChange) => Result.Result<ViewChange, string>
+  (change: ViewChange, column: CatalogColumn): Result.Result<ViewChange, string>
+} = dual(2, (change: ViewChange, column: CatalogColumn): Result.Result<ViewChange, string> => {
+  if (ViewChange.guards.Sort(change)) {
+    if (!column.sortable) return Result.fail(`The table cannot be ordered by ${column.label}, ${nothing}`)
+    return Result.succeed(change)
+  }
+  if (!ViewChange.guards.Filter(change)) {
+    if (ViewChange.guards.Hide(change) && !column.hideable) {
+      return Result.fail(`${column.label} is always shown, ${nothing}`)
+    }
+    return Result.succeed(change)
+  }
+  return checkedFilter(change, column)
+})
+
 /**
  * Checks a command against the catalog the request carried and returns the changes to apply, with each list value
  * spelled as the table spells it. One unknown column, operator or value refuses the whole command with a sentence:
@@ -87,59 +164,12 @@ export const checkCommand = (input: {
     if (ViewChange.guards.Clear(change)) {
       return Result.succeed(change)
     }
-    if (isSearch(change)) {
-      if (!input.searchable) return Result.fail(noSearchBox)
-      const text = Str.trim(change.text)
-      if (!isSearchText(text)) {
-        return Result.fail(searchTooLong)
-      }
-      return Result.succeed(SearchChange.make({ text }))
-    }
+    if (isSearch(change)) return checkedSearch(change.text, input.searchable)
     const found = findColumn(input.columns, change.column)
     if (O.isNone(found)) {
       return Result.fail(`The answer named a column this table does not have (${quoted(change.column)}), ${nothing}`)
     }
-    const column = found.value
-    if (ViewChange.guards.Sort(change)) {
-      if (!column.sortable) return Result.fail(`The table cannot be ordered by ${column.label}, ${nothing}`)
-      return Result.succeed(change)
-    }
-    if (!ViewChange.guards.Filter(change)) {
-      if (ViewChange.guards.Hide(change) && !column.hideable) {
-        return Result.fail(`${column.label} is always shown, ${nothing}`)
-      }
-      return Result.succeed(change)
-    }
-    const allowed =
-      A.contains(column.operators, change.operator) && A.contains(operatorsFor[column.type], change.operator)
-    if (!allowed) {
-      return Result.fail(`${column.label} cannot be compared that way (${quoted(change.operator)}), ${nothing}`)
-    }
-    const needsNone = ViewOperator.is.isEmpty(change.operator) || ViewOperator.is.isNotEmpty(change.operator)
-    if (needsNone) {
-      return Result.succeed({ ...change, values: [] })
-    }
-    const head = A.head(change.values)
-    if (O.isNone(head)) return Result.fail(`The filter on ${column.label} had nothing to compare with, ${nothing}`)
-    if (ColumnType.is.Select(column.type)) {
-      const spelled = Result.all(
-        Iterable.map(change.values, (value) =>
-          Result.fromOption(
-            A.findFirst(column.values, (known) => Str.toLowerCase(known) === Str.toLowerCase(Str.trim(value))),
-            () => `${quoted(value)} is not one of the values of ${column.label}, ${nothing}`
-          )
-        )
-      )
-      return Result.map(spelled, (values) => ({ ...change, values: A.dedupe(values) }))
-    }
-    const first = Str.trim(head.value)
-    if (ColumnType.is.Boolean(column.type) && first !== "true" && first !== "false") {
-      return Result.fail(`${column.label} is yes or no, and the answer said ${quoted(first)}, ${nothing}`)
-    }
-    if (ColumnType.is.Number(column.type) && !isNumber(first)) {
-      return Result.fail(`${column.label} is a number, and the answer said ${quoted(first)}, ${nothing}`)
-    }
-    return Result.succeed({ ...change, values: [first] })
+    return checkedColumn(change, found.value)
   }
   return Result.all(Iterable.map(input.changes, check))
 }

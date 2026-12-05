@@ -492,6 +492,26 @@ describe("an optimistic edit that answers after the person switched organization
   )
 
   it.effect(
+    "reports a refusal from the previous organization without refreshing or reopening an editor in the current one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world({ readAgainAfterRefusal: true, handlesRefusal: true })
+      yield* settle
+      t.press(Edit.make({ name: O.some("Hex bolt") }))
+      yield* settle
+      t.switchTo("org_lakeside")
+      yield* settle
+      const reads = t.reads()
+      yield* t.refuse(0, O.none())
+      yield* settle
+      expect(t.reads()).toBe(reads)
+      expect(t.refused).toHaveLength(0)
+      expect(toast).toHaveBeenCalledExactlyOnceWith("That did not work", {
+        description: "The item was not saved. This item was changed by someone else."
+      })
+    })
+  )
+
+  it.effect(
     "still reads again what the person signed in now saved, when an older save for another answers last",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({})
