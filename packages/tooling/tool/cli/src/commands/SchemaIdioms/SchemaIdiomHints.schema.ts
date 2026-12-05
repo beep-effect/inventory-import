@@ -9,12 +9,24 @@ import { $I } from "../../internal/identity.ts"
 import { SchemaWireType } from "./SchemaIdioms.schema.ts"
 
 /**
+ * A TypeScript source file the schema idiom hint reads
+ *
+ * **Details**
+ *
  * A path the hint reads: a TypeScript source file (`.ts`, `.tsx`, `.mts` or `.cts`), and not a declaration,
  * generated or test file. Repository-relative or absolute.
  *
- * @example S.is(HintablePath)("src/A.schema.ts") // true
- * @example S.is(HintablePath)("test/A.test.ts") // false
- * @category schemas
+ * **Example** (A TypeScript source file the schema idiom hint reads)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { HintablePath } from "./SchemaIdiomHints.schema.ts"
+ *
+ * S.is(HintablePath)("src/A.schema.ts") // => true
+ * S.is(HintablePath)("test/A.test.ts") // => false
+ * ```
+ *
+ * @category models
  */
 export const HintablePath = S.String.check(
   S.isPattern(/\.(?:ts|tsx|mts|cts)$/, { expected: "a TypeScript source file" }),
@@ -27,15 +39,26 @@ export const HintablePath = S.String.check(
   )
 ).pipe($I.annotate("HintablePath", { description: "A TypeScript source file the schema idiom hint reads" }))
 
-/** The decoded value of `HintablePath`. */
 export type HintablePath = typeof HintablePath.Type
 
-/** The encoded value of `HintablePath`, written out. */
 export declare namespace HintablePath {
+  /**
+   * The encoded value of `HintablePath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** The richer values a name can suggest. */
+/**
+ * Kind of richer value a schema field's name reads as: a calendar day, an instant, a duration, a byte size, a URL, a network address, a port or a version.
+ *
+ * **Details**
+ *
+ * The richer values a name can suggest.
+ *
+ * @category models
+ */
 export const SchemaIdiomKind = LiteralKit([
   "CalendarDay",
   "Instant",
@@ -52,13 +75,14 @@ export const SchemaIdiomKind = LiteralKit([
   })
 )
 
-/**
- * @category models
- */
 export type SchemaIdiomKind = typeof SchemaIdiomKind.Type
 
-/** `SchemaIdiomKind` as it is written. */
 export declare namespace SchemaIdiomKind {
+  /**
+   * `SchemaIdiomKind` as it is written.
+   *
+   * @category models
+   */
   export type Encoded =
     | "CalendarDay"
     | "Instant"
@@ -74,7 +98,14 @@ export declare namespace SchemaIdiomKind {
  * The word a kind had in the idiom hook's state keys before the members were PascalCase, so a hint already shown in a
  * session is not shown again.
  *
- * @example schemaIdiomKindKey("ByteSize") // "byte-size"
+ * **Example** (Deriving the documentation key for a byte-size schema)
+ *
+ * ```ts
+ * import { schemaIdiomKindKey } from "./SchemaIdiomHints.schema.ts"
+ *
+ * schemaIdiomKindKey("ByteSize") // => "byte-size"
+ * ```
+ *
  * @category models
  */
 export const schemaIdiomKindKey: (kind: SchemaIdiomKind) => string = SchemaIdiomKind.match({
@@ -88,7 +119,15 @@ export const schemaIdiomKindKey: (kind: SchemaIdiomKind) => string = SchemaIdiom
   Version: () => "version"
 })
 
-/** An Effect schema that decodes to a primitive. */
+/**
+ * A shipped effect/Schema value that decodes to a primitive string, number or Date, with the wire type it reads.
+ *
+ * **Details**
+ *
+ * An Effect schema that decodes to a primitive.
+ *
+ * @category models
+ */
 export class SchemaPrimitiveHead extends S.Opaque<SchemaPrimitiveHead, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The exported schema or helper name" })),
@@ -102,8 +141,12 @@ export class SchemaPrimitiveHead extends S.Opaque<SchemaPrimitiveHead, { readonl
   )
 ) {}
 
-/** `SchemaPrimitiveHead` as it is written. */
 export declare namespace SchemaPrimitiveHead {
+  /**
+   * `SchemaPrimitiveHead` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly decodes: SchemaWireType.Encoded
@@ -111,7 +154,15 @@ export declare namespace SchemaPrimitiveHead {
   }
 }
 
-/** A field-name pattern and the Effect schemas to suggest for it. */
+/**
+ * One row of the name-tell table: the field-name pattern, the primitive decoded types it fires over, and the effect/Schema exports to suggest.
+ *
+ * **Details**
+ *
+ * A field-name pattern and the Effect schemas to suggest for it.
+ *
+ * @category models
+ */
 export class SchemaIdiomTell extends S.Opaque<SchemaIdiomTell, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: SchemaIdiomKind.pipe(S.annotateKey({ description: "The kind this value represents" })),
@@ -131,8 +182,12 @@ export class SchemaIdiomTell extends S.Opaque<SchemaIdiomTell, { readonly brand:
   )
 ) {}
 
-/** `SchemaIdiomTell` as it is written. */
 export declare namespace SchemaIdiomTell {
+  /**
+   * `SchemaIdiomTell` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: SchemaIdiomKind.Encoded
     readonly readsAs: string
@@ -142,7 +197,15 @@ export declare namespace SchemaIdiomTell {
   }
 }
 
-/** One advisory about a schema field. */
+/**
+ * Advisory hint: a schema field on a 1-based line whose name reads as a richer value while its schema (followed through one same-file identifier when named) decodes to a primitive read from the given wire type.
+ *
+ * **Details**
+ *
+ * One advisory about a schema field.
+ *
+ * @category models
+ */
 export class SchemaIdiomHint extends S.Opaque<SchemaIdiomHint, { readonly brand: unique symbol }>()(
   S.Struct({
     line: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
@@ -166,8 +229,12 @@ export class SchemaIdiomHint extends S.Opaque<SchemaIdiomHint, { readonly brand:
   )
 ) {}
 
-/** `SchemaIdiomHint` as it is written. */
 export declare namespace SchemaIdiomHint {
+  /**
+   * `SchemaIdiomHint` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly field: string
@@ -179,7 +246,15 @@ export declare namespace SchemaIdiomHint {
   }
 }
 
-/** The source and optional written fragments to scan. */
+/**
+ * A TypeScript file's path and full text, and optionally the fragments just written into it. With fragments, a field is hinted only when it lies wholly inside a fragment that occurs exactly once in the text; without them the whole file is hinted.
+ *
+ * **Details**
+ *
+ * The source and optional written fragments to scan.
+ *
+ * @category models
+ */
 export class SchemaIdiomHintInput extends S.Opaque<SchemaIdiomHintInput, { readonly brand: unique symbol }>()(
   S.Struct({
     file: S.String.pipe(S.annotateKey({ description: "The file path or name" })),
@@ -198,8 +273,12 @@ export class SchemaIdiomHintInput extends S.Opaque<SchemaIdiomHintInput, { reado
   )
 ) {}
 
-/** `SchemaIdiomHintInput` as it is written. */
 export declare namespace SchemaIdiomHintInput {
+  /**
+   * `SchemaIdiomHintInput` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly text: string

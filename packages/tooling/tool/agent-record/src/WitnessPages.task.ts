@@ -35,7 +35,7 @@ type PageSession = Pick<
 /**
  * Rebuild one session from its preferred page, retaining unread rows and the capture day when no page is usable.
  *
- * @category getters
+ * @category converting
  */
 export const rebuildSessionPages = <Thread>({
   parts,

@@ -3,6 +3,8 @@
  * them, by a page from before the review was the catalog's model: counted before the page is left, and let go and
  * named with their import. Nothing keeps rows anew.
  *
+ * **Details**
+ *
  * The one thing not to break: rows are kept, cleared and sent only under the member who decided them, whoever is signed
  * in when the server answers (a switch of organization, or someone else signing in on this page, can fall between the
  * two; Benjamin, 2026-11-20, G3); and under the tab that decided them ("Each tab keeps its own", G4): a tab keeps and
@@ -256,7 +258,11 @@ const lettingGo = (
   })
 }
 
-/** Erases one import's draft and the rows kept for it that no open tab holds: the person removed the import here. */
+/**
+ * Erases one import's draft and the rows kept for it that no open tab holds: the person removed the import here.
+ *
+ * @category programs
+ */
 export const forgetDraft = (input: DraftIn): void =>
   lettingGo({ ...input, owners: membersHere({ ...input, also: O.none() }), gone: () => undefined })
 
@@ -287,6 +293,8 @@ const letRemovedGo = (
  * An import was not found: removed, where the server looked in the organization the rows belong to (the draft's
  * member's, or whoever is signed in). Its rows are then let go and named (`letRemovedGo`), and this says true. Anywhere
  * else (the session's organization was switched in another tab) nothing kept is touched, and it says false.
+ *
+ * @category predicates
  */
 export const removedHere = (input: DraftIn & { readonly error: ImportNotFound }): boolean => {
   const { error, id, registry } = input
@@ -317,6 +325,8 @@ const onceTabKnown: {
  * The entries of waiting rows this tab kept, whoever they belong to, read from the keys in the browser's storage: each
  * key is its member's scope, then `import:<id>:waiting:<tab>` (escaped by `progressKey`). Whether any of its rows are
  * still to be sent, and whether it is this member's own.
+ *
+ * @category getters
  */
 export const entriesOfThisTab = (input: {
   readonly registry: AtomRegistry.AtomRegistry
@@ -346,7 +356,11 @@ export const entriesOfThisTab = (input: {
   )
 }
 
-/** Count the active tab's review acts, including commands the browser could not persist. */
+/**
+ * Count the active tab's review acts, including commands the browser could not persist.
+ *
+ * @category programs
+ */
 export const rememberReviewWaiting = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly key: string
@@ -361,6 +375,8 @@ export const rememberReviewWaiting = (input: {
  * kept rows let go and named here, and asks nothing before the page is left. Only where the server looked in the
  * organization the rows belong to (`of`): a session switched to another organization in another tab, between the
  * session's answer and this read, finds nothing there and says nothing of them. Any other answer, or none, leaves them.
+ *
+ * @category programs
  */
 export const forgetIfRemoved = ({ id, of, registry }: DraftIn & { readonly of: MemberRef }): void => {
   catalogRuntime().runFork(

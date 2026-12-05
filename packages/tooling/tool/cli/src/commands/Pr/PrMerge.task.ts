@@ -5,6 +5,8 @@
  * current `main` before it lands; where it has none, a run that tested an older `main` is checked merged with the
  * current one here first, and the head is merged directly. It reports the result GitHub confirms.
  *
+ * **Details**
+ *
  * The one thing not to break: nothing is submitted unless the gate said `Merge` or `Queue`, or a check of the head
  * merged with the `main` there is now passed and `main` has not moved since.
  *

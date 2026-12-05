@@ -14,5 +14,9 @@ const previous: {
   <T>(get: Atom.AtomContext, initial: () => T): T
 } = dual(2, <T>(get: Atom.AtomContext, initial: () => T): T => O.getOrElse(get.self<T>(), initial))
 
-/** AtomContext has no previous value on its first read; subsequent reads retain that exact value. */
+/**
+ * AtomContext has no previous value on its first read; subsequent reads retain that exact value.
+ *
+ * @category models
+ */
 export const AtomContext = { previous }

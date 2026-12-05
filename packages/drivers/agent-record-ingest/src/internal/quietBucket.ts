@@ -30,7 +30,11 @@ import { Arrival, QuietInput } from "./quietSchema.ts"
 import type { QuietWatchShape } from "./quietWatch.ts"
 import { QuietWatch } from "./quietWatch.ts"
 
-/** Bindings used by the daily cron. */
+/**
+ * Bindings used by the daily cron.
+ *
+ * @category models
+ */
 export interface QuietBindings {
   readonly EVIDENCE: R2Bucket
   readonly QUIET_EMAIL: SendEmail
@@ -191,7 +195,11 @@ const notify = Effect.fnUntraced(function* ({
   if (O.isNone(O.fromNullOr(marked))) return yield* failed()
 })
 
-/** The grant, receipt and notice stores share the ingest bucket. */
+/**
+ * The grant, receipt and notice stores share the ingest bucket.
+ *
+ * @category layers
+ */
 export const quietBucketLayer = (env: QuietBindings) =>
   Layer.effect(
     QuietWatch,

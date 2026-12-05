@@ -67,7 +67,7 @@ export declare namespace WitnessReadToken {
 /**
  * Reader administration and the scoped queries for reading the current partitions.
  *
- * @category programs
+ * @category constants
  */
 export const witnessReadGroup = HttpApiGroup.make("witness").add(
   HttpApiEndpoint.post("issue", "/witness/readers", {

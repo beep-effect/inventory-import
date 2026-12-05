@@ -36,7 +36,11 @@ const grantJson = S.fromJsonString(WriterGrant)
 // Keeping grants in `R2Bucket` gives `identify` strongly consistent reads after `revoke`.
 const grantKey = (digest: string) => `tokens/${digest}.json`
 
-/** Verify the supplied credential without comparing variable-length secret strings. */
+/**
+ * Verify the supplied credential without comparing variable-length secret strings.
+ *
+ * @category programs
+ */
 export const authorizeCredential = Effect.fn("agentRecord.authorizeCredential")(function* (input: {
   readonly expected: Redacted.Redacted<string>
   readonly supplied: Redacted.Redacted<string>
@@ -50,7 +54,11 @@ export const authorizeCredential = Effect.fn("agentRecord.authorizeCredential")(
   if (difference !== 0 || pipe(input.expected, Redacted.value, Str.isEmpty)) return yield* refused()
 })
 
-/** Bindings passed to the fetch entry point. */
+/**
+ * Bindings passed to the fetch entry point.
+ *
+ * @category models
+ */
 export interface IngestBindings {
   readonly EVIDENCE: R2Bucket
   readonly AGENT_RECORD_ERASE?: string
@@ -61,7 +69,11 @@ export interface IngestBindings {
   readonly AGENT_RECORD_ADMIN: string
 }
 
-/** The grant store and evidence writes share the Worker's bucket. */
+/**
+ * The grant store and evidence writes share the Worker's bucket.
+ *
+ * @category layers
+ */
 export const bucketLayer = (env: IngestBindings) =>
   Layer.effect(
     WriterTokens,

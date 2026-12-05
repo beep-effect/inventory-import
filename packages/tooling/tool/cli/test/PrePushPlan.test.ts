@@ -157,7 +157,8 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               ...packageOptions
             ),
             env: { VITEST_MAX_WORKERS: "1" }
-          }
+          },
+          { name: "CI static reference", args: ["run", "--cwd", "apps/docs", "test:reference"] }
         ]),
     {
       name: "CI catalog web",
@@ -355,7 +356,7 @@ describe("the push's plan", () => {
 })
 
 describe("a step's environment", () => {
-  it("is the clone's home, the push's budget file and run, and the step's ceilings, whatever tries to set HOME", () => {
+  it("is the clone's home, the lease's TMPDIR, the push's budget file and run, and the step's ceilings, whatever tries to set HOME", () => {
     const step: PrePushStep = { ...rootLaws, env: { HOME: "/elsewhere", SLOW_SHARD: "1/2" } }
     const push = PushHost.make({
       run: HostRun.make({ runs: 2, file: O.some("/people/u/.cache/beep/host-runs/48213-k2j9x") }),
@@ -365,11 +366,13 @@ describe("a step's environment", () => {
       prePushStepEnv({
         step,
         home: "/clone/.scratch/preflight-home",
+        tmp: "/cache/beep/t/k3",
         push: O.some(push),
         recordedBy: { BEEP_CHECK_RECORD: "0" }
       })
     ).toEqual({
       HOME: "/clone/.scratch/preflight-home",
+      TMPDIR: "/cache/beep/t/k3",
       SLOW_SHARD: "1/2",
       BEEP_TURBO_CEILING: "10",
       BEEP_VITEST_CEILING: "1",
@@ -388,6 +391,7 @@ describe("a step's environment", () => {
           const path = yield* Config.String("PATH")
           const answer = yield* runPrePushStep({
             cwd: repo.root,
+            tmp: repo.root,
             step: {
               name: "Shows its environment",
               args: ["-e", showsEnvironment],
@@ -461,6 +465,7 @@ describe("a step's first line", () => {
           const mark = yield* consoleMark
           yield* runPrePushStep({
             cwd: repo.root,
+            tmp: repo.root,
             step: { name: "Says nothing", args: ["-e", "0"] },
             capture: true
           }).pipe(Effect.provideService(CurrentPush, pushAt(runFile)), withEnvironment({ PATH: path }))
@@ -804,6 +809,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI root laws", "3x1", "2x1"],
         ["CI packages (CLI and catalog domain)", "2x1", "2x1"],
         ["CI packages (other workspaces)", "2x1", "2x1"],
+        ["CI static reference", "no turbo", "no turbo"],
         ["CI catalog web", "2x1", "2x1"],
         ["CI slow tests (1/2)", "2x2", "2x2"],
         ["CI slow tests (2/2)", "2x2", "2x2"],

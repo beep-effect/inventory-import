@@ -3,6 +3,8 @@ type: Decision
 title: "A malformed earliest membership signs in with no organization"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/access/host/src/AuthOptions.config.ts#StoredMembershipUnreadable
 ---
 
 Benjamin delegated this decision to the orchestrator (night of 2026-12-01); the orchestrator chose the recommended

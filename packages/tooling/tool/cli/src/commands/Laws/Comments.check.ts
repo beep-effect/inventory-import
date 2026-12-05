@@ -2,6 +2,8 @@
  * The four laws on comments, each over every code file git would commit but what the shapes laws leave out and the
  * kit's hashed files, tests included, each with a ledger of today's places that only falls (`ListedSpec`):
  *
+ * **Details**
+ *
  * - `provenance:check`: no comment, line, block or doc block, carries a date, a person's name, a goal's path or name, a
  *   plan step or a pull request number. Who and when live in the decision and in git; the why stays in the comment.
  *   One place a line.
@@ -74,13 +76,17 @@ import { parsedAs } from "./internal/tryCode.ts"
 /** The standard the four laws hold, from the root: every sentence points to it. */
 const standard = 'docs/building.md, "Comments and documentation"'
 
-/** What none of the comment laws reads, from the root, each folder with its closing slash. */
+/**
+ * What none of the comment laws reads, from the root, each folder with its closing slash.
+ *
+ * @category constants
+ */
 export const commentsLeftOut: ReadonlyArray<string> = shapesLeftOut
 
 /**
  * The provenance law, given the names of the goals there are.
  *
- * @category rules
+ * @category constructors
  */
 export const provenanceSpec = (goals: ReadonlyArray<string>): ListedSpec => ({
   check: "provenance:check",
@@ -98,7 +104,7 @@ export const provenanceSpec = (goals: ReadonlyArray<string>): ListedSpec => ({
 /**
  * The paths law.
  *
- * @category rules
+ * @category constants
  */
 export const commentPathsSpec: ListedSpec = {
   check: "comment-paths:check",
@@ -114,7 +120,7 @@ export const commentPathsSpec: ListedSpec = {
 /**
  * The hazard law.
  *
- * @category rules
+ * @category constants
  */
 export const hazardsSpec: ListedSpec = {
   check: "hazards:check",
@@ -129,7 +135,11 @@ export const hazardsSpec: ListedSpec = {
   exceptions: []
 }
 
-/** A decision file a pointer may name: its path from the root, its slug, and its `governs:` list as written. */
+/**
+ * A decision file a pointer may name: its path from the root, its slug, and its `governs:` list as written.
+ *
+ * @category models
+ */
 export interface DecisionAt {
   readonly file: string
   readonly slug: string
@@ -157,7 +167,7 @@ const lists = (input: {
 /**
  * The pointer law, given every decision file there is.
  *
- * @category rules
+ * @category constructors
  */
 export const decisionPointersSpec = (decisions: ReadonlyArray<DecisionAt>): ListedSpec => ({
   check: "decision-pointers:check",
@@ -193,7 +203,7 @@ export const decisionPointersSpec = (decisions: ReadonlyArray<DecisionAt>): List
 /**
  * The names of the goals there are: each folder of `goals/` that holds a file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const goalNames = Effect.fn("Comments.goalNames")(function* (): Effect.fn.Return<
   ReadonlyArray<string>,
@@ -220,7 +230,7 @@ export const goalNames = Effect.fn("Comments.goalNames")(function* (): Effect.fn
  * Every decision file git would commit, `<date>-<slug>.md` in a `decisions/` folder, with its slug and its
  * `governs:` list.
  *
- * @category rules
+ * @category programs
  */
 export const decisionFiles = Effect.fn("Comments.decisionFiles")(function* (): Effect.fn.Return<
   ReadonlyArray<DecisionAt>,
@@ -274,7 +284,7 @@ const entryProblem = Effect.fn("Comments.entryProblem")(function* (input: {
  * What every decision's `governs:` list says against the tree: an entry for a file that is not there, or a
  * declaration its file does not make.
  *
- * @category rules
+ * @category programs
  */
 export const governsProblems = Effect.fn("Comments.governsProblems")(function* (
   decisions: ReadonlyArray<DecisionAt>
@@ -290,7 +300,7 @@ export const governsProblems = Effect.fn("Comments.governsProblems")(function* (
 /**
  * `laws provenance`: what `provenanceSpec` asks, over every code file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const provenance = Effect.fn("Comments.provenance")(function* (): Effect.fn.Return<
   ReadonlyArray<ListedFinding>,
@@ -304,14 +314,14 @@ export const provenance = Effect.fn("Comments.provenance")(function* (): Effect.
 /**
  * `laws comment-paths`: what `commentPathsSpec` asks, over every code file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const commentPaths = listedLawOf({ spec: commentPathsSpec, only: [] })
 
 /**
  * `laws hazards`: what `hazardsSpec` asks, over every code file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const hazards = listedLawOf({ spec: hazardsSpec, only: [] })
 
@@ -319,7 +329,7 @@ export const hazards = listedLawOf({ spec: hazardsSpec, only: [] })
  * `laws decision-pointers`: what `decisionPointersSpec` asks, over every code file git would commit, and every
  * decision's `governs:` list against the tree.
  *
- * @category rules
+ * @category programs
  */
 export const decisionPointers = Effect.fn("Comments.decisionPointers")(function* (): Effect.fn.Return<
   ReadonlyArray<ListedFinding>,
@@ -346,16 +356,32 @@ export const decisionPointers = Effect.fn("Comments.decisionPointers")(function*
   )
 })
 
-/** The lines `laws provenance` prints. */
+/**
+ * The lines `laws provenance` prints.
+ *
+ * @category formatting
+ */
 export const provenanceSentence = listedSentence(provenanceSpec([]))
 
-/** The lines `laws comment-paths` prints. */
+/**
+ * The lines `laws comment-paths` prints.
+ *
+ * @category formatting
+ */
 export const commentPathsSentence = listedSentence(commentPathsSpec)
 
-/** The lines `laws hazards` prints. */
+/**
+ * The lines `laws hazards` prints.
+ *
+ * @category formatting
+ */
 export const hazardsSentence = listedSentence(hazardsSpec)
 
-/** The lines `laws decision-pointers` prints. */
+/**
+ * The lines `laws decision-pointers` prints.
+ *
+ * @category formatting
+ */
 export const decisionPointersSentence = listedSentence(decisionPointersSpec([]))
 
 /**
@@ -366,7 +392,7 @@ export const decisionPointersSentence = listedSentence(decisionPointersSpec([]))
  * It wrote the ledger, found main holding it, or could not list the
  * files.
  *
- * @category schemas
+ * @category models
  */
 export const LedgerWritten = S.TaggedUnion({
   Wrote: {
@@ -384,19 +410,14 @@ export const LedgerWritten = S.TaggedUnion({
   }
 }).pipe($I.annotate("LedgerWritten", { description: "What the comment-ledgers command did with a law's ledger." }))
 
-/**
- * The decoded value of `LedgerWritten`.
- *
- * @category models
- */
 export type LedgerWritten = typeof LedgerWritten.Type
 
-/**
- * The encoded value of `LedgerWritten`, written out.
- *
- * @category models
- */
 export declare namespace LedgerWritten {
+  /**
+   * The encoded form accepted by the `LedgerWritten` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "Wrote"
@@ -412,7 +433,7 @@ export declare namespace LedgerWritten {
 /**
  * The line each answer of `laws comment-ledgers` prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const ledgerWrittenSentence: (found: LedgerWritten) => Line = LedgerWritten.match({
   Wrote: ({ check, ledger, files, places }) =>
@@ -429,7 +450,7 @@ export const ledgerWrittenSentence: (found: LedgerWritten) => Line = LedgerWritt
  * written and only falls: a law with no place today keeps its root part as `{}`, so main holds it at nothing and a
  * later change cannot write a place into it.
  *
- * @category rules
+ * @category programs
  */
 export const firstLedger = Effect.fn("Comments.firstLedger")(function* (
   spec: ListedSpec
@@ -474,7 +495,7 @@ export const firstLedger = Effect.fn("Comments.firstLedger")(function* (
  * `laws comment-ledgers`: each comment law's ledger written from what its law finds, while main holds none of it; a
  * ledger main holds is left as it is, since it only falls.
  *
- * @category rules
+ * @category programs
  */
 export const commentLedgers = Effect.fn("Comments.commentLedgers")(function* (): Effect.fn.Return<
   ReadonlyArray<LedgerWritten>,

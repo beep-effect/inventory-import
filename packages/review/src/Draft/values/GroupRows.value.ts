@@ -10,7 +10,11 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { RowKey } from "./RowKey.value.ts"
 
-/** A group act's rows as one text: the rows that got each patch, in the order of `GroupPatches`. */
+/**
+ * A group act's rows as one text: the rows that got each patch, in the order of `GroupPatches`.
+ *
+ * @category models
+ */
 export const GroupRows = RowKey.pipe(
   S.Array,
   S.Array,
@@ -20,9 +24,12 @@ export const GroupRows = RowKey.pipe(
   })
 )
 
-/** The decoded value of `GroupRows`. */
 export type GroupRows = typeof GroupRows.Type
-/** `GroupRows` as it is encoded. */
 export declare namespace GroupRows {
+  /**
+   * `GroupRows` as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

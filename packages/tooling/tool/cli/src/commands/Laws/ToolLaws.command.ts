@@ -22,7 +22,7 @@ const fix = Flag.Boolean("fix").pipe(
 /**
  * `laws configs`: the root's own configuration files type-check.
  *
- * @category commands
+ * @category programs
  */
 export const configsCommand = Command.make("configs", {}, () => runTool(tools.configsCheck)).pipe(
   Command.withDescription("The root's own configuration files type-check (tsrs -p tsconfig.config.json)"),
@@ -32,7 +32,7 @@ export const configsCommand = Command.make("configs", {}, () => runTool(tools.co
 /**
  * Reject a runtime import path that leads back to its starting module.
  *
- * @category commands
+ * @category programs
  */
 export const cyclesCommand = Command.make("cycles", {}, () => runTool(tools.cyclesCheck)).pipe(
   Command.withDescription("Check for circular imports with Oxlint"),
@@ -42,7 +42,7 @@ export const cyclesCommand = Command.make("cycles", {}, () => runTool(tools.cycl
 /**
  * `laws format`: every file as oxfmt writes it; nothing is written.
  *
- * @category commands
+ * @category programs
  */
 export const formatCommand = Command.make("format", {}, () => runTool(tools.formatCheck)).pipe(
   Command.withDescription("Every file is as oxfmt writes it (oxfmt --check); nothing is written"),
@@ -52,7 +52,7 @@ export const formatCommand = Command.make("format", {}, () => runTool(tools.form
 /**
  * `laws sort-imports`: the names in an import's braces in order; `--fix` sorts them and formats.
  *
- * @category commands
+ * @category programs
  */
 export const sortImportsCommand = Command.make("sort-imports", { fix }, ({ fix }) =>
   fix ? runTools([tools.sortImportsFix, tools.format]) : runTool(tools.sortImportsCheck)
@@ -67,7 +67,7 @@ export const sortImportsCommand = Command.make("sort-imports", { fix }, ({ fix }
 /**
  * `laws type-imports`: every type-only import its own `import type`; `--fix` rewrites them and formats.
  *
- * @category commands
+ * @category programs
  */
 export const typeImportsCommand = Command.make("type-imports", { fix }, ({ fix }) =>
   fix ? runTools([tools.typeImportsFix, tools.format]) : runTool(tools.typeImportsCheck)

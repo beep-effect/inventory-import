@@ -60,7 +60,7 @@ export const encodedRules = (source: {
 /**
  * Include every union case when deriving a column's allowed values.
  *
- * @category getters
+ * @category converting
  */
 export const rowRules = (source: {
   readonly table: SQLiteTable

@@ -33,7 +33,11 @@ import { $I } from "./internal/identity.ts"
 import { drizzleReads } from "./internal/reads.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
 
-/** Read a signed-in account's preferences, or save the language for the member who chose it. */
+/**
+ * Read a signed-in account's preferences, or save the language for the member who chose it.
+ *
+ * @category services
+ */
 export interface ReaderPreferencesShape {
   readonly read: (user: SignedInUser) => Effect.Effect<O.Option<ReaderSettings>, StorageUnavailable>
   readonly save: (choice: {
@@ -42,6 +46,11 @@ export interface ReaderPreferencesShape {
   }) => Effect.Effect<void, StorageUnavailable | NotSignedIn>
 }
 
+/**
+ * Read and save account-level language and time-zone preferences.
+ *
+ * @category services
+ */
 export class ReaderPreferences extends Context.Service<ReaderPreferences, ReaderPreferencesShape>()(
   $I.id("ReaderPreferences")
 ) {}
@@ -64,7 +73,11 @@ const defaultLanguageOf = (active: O.Option<string>) =>
     .orderBy(member.createdAt, member.id)
     .limit(1)
 
-/** Looks up the same active or earliest membership as the member directory; read and written through Drizzle. */
+/**
+ * Looks up the same active or earliest membership as the member directory; read and written through Drizzle.
+ *
+ * @category layers
+ */
 export const ReaderPreferencesD1 = Layer.effect(
   ReaderPreferences,
   Effect.gen(function* () {

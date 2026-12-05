@@ -4,6 +4,8 @@
  * file of a `decisions/` folder is named `<date>-<slug>.md` and says its type, title, date and state. No two files of
  * the repository's `decisions/` folders share a file name.
  *
+ * **Details**
+ *
  * A log is compared with a hash and not with `main`, so the answer is the tree's alone: the same on a branch, on
  * `main` and in a checkout with no history. A decision file is compared with `main` (`Freeze.check.ts`).
  *
@@ -40,7 +42,11 @@ import { baseName, field, isDecisionFile, isLog, isNamed, slugOfFile } from "./D
 import { DecisionState, DecisionsFinding, Frozen } from "./Decisions.schema.ts"
 import { supersession } from "./Supersession.rules.ts"
 
-/** Where the frozen logs are named, from the repository's root. */
+/**
+ * Where the frozen logs are named, from the repository's root.
+ *
+ * @category constants
+ */
 export const frozenPath = "packages/tooling/tool/cli/src/commands/Decisions/frozen.json"
 
 /** The folders a log or a decision may be in, from the root. */
@@ -55,7 +61,7 @@ const listed =
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const decisionsSentence: (finding: DecisionsFinding) => Line = DecisionsFinding.match({
   FrozenChanged: ({ file }) =>
@@ -167,11 +173,19 @@ const lacks: {
   ])
 })
 
-/** The repair shared by the check and both lists. */
+/**
+ * The repair shared by the check and both lists.
+ *
+ * @category formatting
+ */
 export const irregularSentence = (file: string): string =>
   `${file}: a decision must be a regular file in a real folder. Put the file itself there and replace any symbolic link in its path.`
 
-/** Regular candidates and paths that cannot hold decisions, optionally scoped to selected folders. */
+/**
+ * Regular candidates and paths that cannot hold decisions, optionally scoped to selected folders.
+ *
+ * @category programs
+ */
 export const inventory = Effect.fn("Decisions.inventory")(function* (options?: {
   readonly wanted?: ReadonlyArray<string> | undefined
   readonly members?: ReadonlyArray<string> | undefined
@@ -208,7 +222,11 @@ export const inventory = Effect.fn("Decisions.inventory")(function* (options?: {
   return { files: A.sort(files, Order.String), irregular: A.sort(irregular, Order.String) }
 })
 
-/** The frozen log inventory shared by the freeze check and packet membership. */
+/**
+ * The frozen log inventory shared by the freeze check and packet membership.
+ *
+ * @category programs
+ */
 export const frozenLogs = Effect.fn("Decisions.frozenLogs")(function* (): Effect.fn.Return<Frozen, RepoError, Repo> {
   const repo = yield* Repo
   const path = repo.join(repo.root, frozenPath)
@@ -218,7 +236,7 @@ export const frozenLogs = Effect.fn("Decisions.frozenLogs")(function* (): Effect
 /**
  * The frozen logs against their hashes, new logs, and each decision file's name and frontmatter.
  *
- * @category rules
+ * @category programs
  */
 export const decisions = Effect.fn("Decisions.check")(function* (corpus?: {
   readonly members: ReadonlyArray<string>

@@ -28,4 +28,11 @@ function Switch({
   )
 }
 
-export { Switch }
+export {
+  /**
+   * Toggle a setting and see the thumb move with its checked state.
+   *
+   * @category constructors
+   */
+  Switch
+}

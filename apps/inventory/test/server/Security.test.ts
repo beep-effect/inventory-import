@@ -469,6 +469,7 @@ it.effect(
     const asserts = new TestSchema.Asserts(SafeRedirectPath)
     yield* asserts.decoding().succeedEffect("/imports/42?tab=review#row-3", "/imports/42?tab=review#row-3")
     yield* asserts.decoding().succeedEffect("/a/../items", "/items")
+    yield* asserts.decoding().failEffect("/a/..//", "Not a path on this site")
     yield* asserts.decoding().failEffect("//elsewhere.example/", "Expected a path that starts with one slash")
     yield* asserts.decoding().failEffect("imports", "Expected a path that starts with one slash")
   })

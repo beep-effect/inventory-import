@@ -17,7 +17,15 @@ const identity = {
   harness: Harness.pipe(S.annotateKey({ description: "The enrolled harness" }))
 }
 
-/** The authenticated arrival of a receipt of any coverage. */
+/**
+ * A receipt's arrival
+ *
+ * **Details**
+ *
+ * The authenticated arrival of a receipt of any coverage.
+ *
+ * @category models
+ */
 export class Arrival extends S.Opaque<Arrival, { readonly brand: unique symbol }>()(
   S.Struct({
     ...identity,
@@ -26,6 +34,11 @@ export class Arrival extends S.Opaque<Arrival, { readonly brand: unique symbol }
 ) {}
 
 export declare namespace Arrival {
+  /**
+   * A receipt's source and the time the Worker accepted it, encoded as text.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly person: string
     readonly machine: string
@@ -34,7 +47,15 @@ export declare namespace Arrival {
   }
 }
 
-/** The active enrollments and arrivals at one daily check. */
+/**
+ * The inputs to a silence check
+ *
+ * **Details**
+ *
+ * The active enrollments and arrivals at one daily check.
+ *
+ * @category models
+ */
 export class QuietInput extends S.Opaque<QuietInput, { readonly brand: unique symbol }>()(
   S.Struct({
     grants: S.Array(WriterGrant).pipe(S.annotateKey({ description: "Active writer grants" })),
@@ -44,6 +65,11 @@ export class QuietInput extends S.Opaque<QuietInput, { readonly brand: unique sy
 ) {}
 
 export declare namespace QuietInput {
+  /**
+   * The writer grants, receipt times and UTC instant supplied for one silence check.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly grants: ReadonlyArray<WriterGrant.Encoded>
     readonly receipts: ReadonlyArray<Arrival.Encoded>
@@ -51,7 +77,15 @@ export declare namespace QuietInput {
   }
 }
 
-/** The most recent receipt, or the enrollment time if none has arrived. */
+/**
+ * An enrolled harness quiet for two days
+ *
+ * **Details**
+ *
+ * The most recent receipt, or the enrollment time if none has arrived.
+ *
+ * @category models
+ */
 export class QuietNotice extends S.Opaque<QuietNotice, { readonly brand: unique symbol }>()(
   S.Struct({
     ...identity,
@@ -61,6 +95,11 @@ export class QuietNotice extends S.Opaque<QuietNotice, { readonly brand: unique 
 ) {}
 
 export declare namespace QuietNotice {
+  /**
+   * The harness that went quiet, when it last checked in, and whether it ever sent a receipt.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly person: string
     readonly machine: string

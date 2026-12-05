@@ -14,4 +14,17 @@ function DirectionProvider({
 
 const useDirection = Direction.useDirection
 
-export { DirectionProvider, useDirection }
+export {
+  /**
+   * Set the reading direction inherited by controls in a subtree.
+   *
+   * @category constructors
+   */
+  DirectionProvider,
+  /**
+   * Read the direction used by the surrounding controls.
+   *
+   * @category getters
+   */
+  useDirection
+}

@@ -15,7 +15,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 /**
  * One decision-history entry with the member and change numbers used to find it.
  *
- * @category tables
+ * @category models
  */
 export const importDecisionHistory = sqliteTable(
   "importDecisionHistory",

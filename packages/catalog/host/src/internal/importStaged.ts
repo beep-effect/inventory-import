@@ -22,7 +22,11 @@ import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
 import { storageRefused } from "./storage.ts"
 
-/** The staged table and the stored decisions. */
+/**
+ * The staged table and the stored decisions.
+ *
+ * @category constructors
+ */
 export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" | "findSaves" | "findDecisions">) => {
   const { Scope, findChunks, findSaves, findDecisions } = deps
 

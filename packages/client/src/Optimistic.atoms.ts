@@ -9,6 +9,8 @@
  * A write whose outcome only the server knows (lines it checks one by one, a take-back, a model's answer) is not
  * written here: it shows its progress instead.
  *
+ * **Details**
+ *
  * Not `Atom.optimistic`: measured with two writes in flight (goals/atoms/PLAN.md), it keeps a refused change on screen
  * until the last write has answered, and Benjamin chose "Take it back at once" (explorations/ideal-architecture/
  * DECISIONS.md, "atoms, a refused edit beside another in flight"). Here the screen shows the read's own value with each
@@ -37,11 +39,15 @@ import { sameMemberKey } from "@inventory/kernel/Member"
 
 import { apiRuntime, invalidate } from "./Api.runtime.ts"
 import { memberKey } from "./Member.atoms.ts"
-import type { OptimisticChange, Pending, Shown } from "./Optimistic.rules.ts"
+import type { OptimisticChange, Pending, Pressed, Shown } from "./Optimistic.rules.ts"
 import { SavedPress } from "./SavedPress.schema.ts"
 import { toastCause } from "./Toast.browser.ts"
 
-/** Wraps a read so optimistic writes can show their changes on it. */
+/**
+ * Wraps a read so optimistic writes can show their changes on it.
+ *
+ * @category constructors
+ */
 export const shown = <S, E>(read: Atom.Atom<AsyncResult.AsyncResult<S, E>>): Shown<S, E> => {
   const pending = Atom.make<ReadonlyArray<Pending<S>>>([]).pipe(Atom.keepAlive)
   const atom = Atom.readable(
@@ -71,6 +77,8 @@ export const shown = <S, E>(read: Atom.Atom<AsyncResult.AsyncResult<S, E>>): Sho
  * write of this kind has answered; `onRefused` handles a refusal the screen says in its own place (it returns true,
  * and no toast is shown). `onAnswer`, `onRefused` and `retry` are given the registry, so what they change on screen
  * (an editor opened again, the values someone else saved) is an atom too.
+ *
+ * @category models
  */
 export interface OptimisticWrite<Input, A, E, R> {
   readonly send: (input: Input) => Effect.Effect<A, E, R>
@@ -150,6 +158,8 @@ const readAgain: {
 /**
  * One optimistic write as an atom: set it to the input. Its value is the latest press's result; each press belongs to the
  * registry so it can finish and reconcile after its row leaves. Closing the registry interrupts those presses.
+ *
+ * @category constructors
  */
 export const optimisticWrite = <Input, A, E, R>(
   spec: OptimisticWrite<Input, A, E, R>
@@ -159,71 +169,92 @@ export const optimisticWrite = <Input, A, E, R>(
   const inFlight = Atom.make(0).pipe(Atom.keepAlive)
   const saved = Atom.make<ReadonlyArray<SavedPress>>([]).pipe(Atom.keepAlive)
   const refusals = Atom.make(0).pipe(Atom.keepAlive)
-  const run = Effect.fnUntraced(function* ({
+  type Request = { readonly registry: AtomRegistry.AtomRegistry; readonly input: Input }
+
+  const takeOff = (batch: {
+    readonly registry: AtomRegistry.AtomRegistry
+    readonly presses: ReadonlyArray<number>
+  }) => {
+    for (const change of spec.changes) change.takeOff(batch.registry, batch.presses)
+  }
+
+  const refuse = ({ registry, input, cause }: Request & { readonly cause: Cause.Cause<E> }) => {
+    registry.update(refusals, (n) => n + 1)
+    const error = Cause.findErrorOption(cause)
+    if (O.isSome(error) && spec.onRefused?.(error.value, input, registry) === true) return
+    const retry = spec.retry?.(input, registry, cause)
+    toastCause(cause, {
+      lead: O.some(spec.failed(input)),
+      ...R.getSomes({ action: O.fromUndefinedOr(retry) })
+    })
+  }
+
+  const recordAnswer = (
+    answer: Request & {
+      readonly pressed: Pressed
+      readonly exit: Exit.Exit<A, E>
+      readonly left: boolean
+    }
+  ) => {
+    const { registry, input, pressed, exit, left } = answer
+    if (left || Exit.isFailure(exit)) {
+      // Roll back only this press. Other pending changes still apply in their original order.
+      takeOff({ registry, presses: [pressed.press] })
+    }
+    if (Exit.isFailure(exit)) {
+      if (left) toastCause(exit.cause, { lead: O.some(spec.failed(input)) })
+      else refuse({ registry, input, cause: exit.cause })
+      return
+    }
+    if (left) return
+    registry.update(saved, A.append(SavedPress.make(pressed)))
+    spec.onAnswer?.(exit.value, input, registry)
+  }
+
+  const refreshChanges = Effect.fnUntraced(function* (registry: AtomRegistry.AtomRegistry): Effect.fn.Return<void> {
+    yield* Effect.forEach(spec.changes, (change) => readAgain(registry, change.source), {
+      concurrency: "unbounded",
+      discard: true
+    }).pipe(Effect.interruptible)
+    if (!registry.getNodes().has(writes)) return yield* Effect.interrupt
+  })
+
+  const reconcile = Effect.fnUntraced(function* ({
     registry,
-    input
+    signedIn,
+    left
   }: {
     readonly registry: AtomRegistry.AtomRegistry
-    readonly input: Input
-  }): Effect.fn.Return<A, E, R> {
+    readonly signedIn: Pressed["member"]
+    readonly left: boolean
+  }): Effect.fn.Return<void> {
+    // Clear the completed batch before refreshing. Presses that arrive during the read belong to the next batch.
+    const done = registry.get(saved)
+    const savedHere = A.some(done, (one) => sameMemberKey(one.member, signedIn))
+    const refused = registry.get(refusals)
+    registry.set(saved, [])
+    registry.set(refusals, 0)
+    const refreshRefusal = spec.readAgainAfterRefusal === true && refused > 0 && !left
+    if (savedHere || refreshRefusal) yield* refreshChanges(registry)
+    takeOff({ registry, presses: A.map(done, (one) => one.press) })
+    if (savedHere || !left) O.map(spec.settled, invalidate)
+  })
+
+  const run = Effect.fnUntraced(function* ({ registry, input }: Request): Effect.fn.Return<A, E, R> {
     registry.update(pressCount, (n) => n + 1)
-    const press = registry.get(pressCount)
-    // Who the press is for: the request carries no name, the session does.
-    const pressedAs = registry.get(memberKey)
+    const pressed = { press: registry.get(pressCount), member: registry.get(memberKey) }
     registry.update(inFlight, (n) => n + 1)
-    for (const change of spec.changes) change.put(registry, { press, member: pressedAs }, input)
+    for (const change of spec.changes) change.put(registry, pressed, input)
+
     const exit = yield* spec.send(input).pipe(Effect.interruptible, Effect.exit)
     if (!registry.getNodes().has(writes)) return yield* Effect.interrupt
     registry.update(inFlight, (n) => n - 1)
-    // The press runs to its end whatever happens to the screen that made it. When somebody else is signed in by
-    // then (the person signed in as another account, or switched organization), the reads on screen are theirs:
-    // reading them again here would ask with the new session and keep its answer under the old member.
+    // A response from a previous session removes its pending edit without refreshing the new member's reads.
     const signedIn = registry.get(memberKey)
-    const left = !sameMemberKey(signedIn, pressedAs)
-    if (left || Exit.isFailure(exit)) {
-      // Taken back at once: the other changes still on their way keep showing.
-      for (const change of spec.changes) change.takeOff(registry, [press])
-    }
-    if (left) {
-      if (Exit.isFailure(exit)) {
-        // Still said: the change was theirs, and it was not saved.
-        toastCause(exit.cause, { lead: O.some(spec.failed(input)) })
-      }
-    } else if (Exit.isSuccess(exit)) {
-      registry.update(saved, A.append(SavedPress.make({ press, member: pressedAs })))
-      spec.onAnswer?.(exit.value, input, registry)
-    } else {
-      registry.update(refusals, (n) => n + 1)
-      const error = Cause.findErrorOption(exit.cause)
-      if (!(O.isSome(error) && spec.onRefused?.(error.value, input, registry) === true)) {
-        const retry = spec.retry?.(input, registry, exit.cause)
-        toastCause(exit.cause, {
-          lead: O.some(spec.failed(input)),
-          ...R.getSomes({ action: O.fromUndefinedOr(retry) })
-        })
-      }
-    }
+    const left = !sameMemberKey(signedIn, pressed.member)
+    recordAnswer({ registry, input, pressed, exit, left })
     if (!registry.getNodes().has(writes)) return yield* Effect.interrupt
-    if (registry.get(inFlight) === 0) {
-      // The last write has answered: read what they changed again once, then drop the saved changes, which the
-      // fresh read now holds. Only what was saved for whoever is signed in now is read again: a change saved for
-      // somebody who has left is dropped unread.
-      const done = registry.get(saved)
-      const mine = A.filter(done, (one) => sameMemberKey(one.member, signedIn))
-      const refused = registry.get(refusals)
-      registry.set(saved, [])
-      registry.set(refusals, 0)
-      if (A.isReadonlyArrayNonEmpty(mine) || (spec.readAgainAfterRefusal === true && refused > 0 && !left)) {
-        yield* Effect.forEach(spec.changes, (change) => readAgain(registry, change.source), {
-          concurrency: "unbounded",
-          discard: true
-        }).pipe(Effect.interruptible)
-        if (!registry.getNodes().has(writes)) return yield* Effect.interrupt
-      }
-      const savedPresses = A.map(done, (one) => one.press)
-      for (const change of spec.changes) change.takeOff(registry, savedPresses)
-      if (A.isReadonlyArrayNonEmpty(mine) || !left) O.map(spec.settled, invalidate)
-    }
+    if (registry.get(inFlight) === 0) yield* reconcile({ registry, signedIn, left })
     return yield* exit
   }, Effect.uninterruptible)
   return apiRuntime.fn<Input>()(

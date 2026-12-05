@@ -3,6 +3,8 @@ type: Decision
 title: "A calendar day goes to @beep/schema upstream first, then is vendored back"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/catalog/contract/src/Item/values/IsoDate.value.ts
 ---
 
 `packages/catalog/contract/src/Item/values/IsoDate.value.ts` holds `IsoDate` (a year-month-day string that is on the

@@ -2,6 +2,8 @@
  * `infra setup`: the steps the repository's owner used to do by hand before anything is deployed
  * (`goals/infra/PLAN.md`, "What Benjamin does by hand"), as one command he runs on his workstation.
  *
+ * **Details**
+ *
  * It comes in three sizes, smallest first: a test stage (one Cloudflare account, an address on workers.dev), the
  * repository's stack (what GitHub must hold so the workflow can deploy previews, staging and production), and
  * production itself. The steps of a size are data (`stepsFor`), so `--dry-run` prints exactly the commands a run
@@ -24,8 +26,8 @@
  * - A run again changes nothing it was not asked to: production's sign-up list and the emails that may open a
  *   preview are 1Password items the stacks ask for themselves (Benjamin, 2026-11-26), never a default, and a run
  *   without their references stops before step 1.
- * - Decision I4 holds until the owner says otherwise: production and the previews are two Cloudflare accounts, and
- *   a run that would give both roles to one account stops.
+ * - Preview, staging and production use separate Cloudflare accounts. The repository stack checks their account
+ *   IDs before writing any GitHub environment.
  *
  * @packageDocumentation
  */
@@ -74,6 +76,9 @@ import {
   referenceGiven,
   referencesRefused,
   signUpName,
+  stagingAccountIdName,
+  stagingPasswordName,
+  stagingTokenName,
   stop,
   withReference
 } from "./InfraSetup.rules.ts"
@@ -102,6 +107,7 @@ import { profile, stateStore } from "./InfraSetupProfile.task.ts"
 import {
   accountSaid,
   asPreviews,
+  asStaging,
   deployCall,
   dryRun,
   filesStop,
@@ -117,27 +123,199 @@ import {
 import { Workstation, promptChoice } from "./Workstation.service.ts"
 
 // What the test and the other commands import from this path, which keeps serving them.
-export { CloudflareId, OnePasswordId, type SetupOptions, type SetupSize, Step } from "./InfraSetup.schema.ts"
-export {
-  accountIn,
-  envFilesFor,
-  localEnvFile,
-  onePasswordFailure,
-  onePasswordSaid,
-  onePasswordUnreachable,
-  opEnvFile,
-  outranking,
-  previewPasswordItem,
-  previewTokenNeeds,
-  profilesOf,
-  referenceGiven,
-  referenceState,
-  shellQuoted,
-  stateStoreFailed,
-  strayLines,
-  withReference
-} from "./InfraSetup.rules.ts"
-export { dryRun, filesStop, runMap, stepsFor, stepTitle, subdomainCall } from "./InfraSetupSteps.rules.ts"
+/**
+ * A Cloudflare account's or token's id: 32 lower-case hex digits
+ *
+ * @category models
+ */
+export { CloudflareId } from "./InfraSetup.schema.ts"
+
+/**
+ * A 1Password vault's or item's id: 26 lower-case letters and digits
+ *
+ * @category models
+ */
+export { OnePasswordId } from "./InfraSetup.schema.ts"
+
+/**
+ * The owner’s command-line options for infrastructure setup
+ *
+ * @category models
+ */
+export { type SetupOptions } from "./InfraSetup.schema.ts"
+
+/**
+ * How much infra setup does: a test stage in one account, the repository's stack that lets the workflow deploy, or production itself
+ *
+ * @category models
+ */
+export { type SetupSize } from "./InfraSetup.schema.ts"
+
+/**
+ * One step of infra setup: what it looks for and what it may start
+ *
+ * @category models
+ */
+export { Step } from "./InfraSetup.schema.ts"
+/**
+ * Extract the Cloudflare account ID from a deployment profile’s output.
+ *
+ * @category getters
+ */
+export { accountIn } from "./InfraSetup.rules.ts"
+
+/**
+ * List the environment files Bun loads for the requested mode in precedence order.
+ *
+ * @category getters
+ */
+export { envFilesFor } from "./InfraSetup.rules.ts"
+
+/**
+ * The ignored environment file containing workstation-specific secret references.
+ *
+ * @category constants
+ */
+export { localEnvFile } from "./InfraSetup.rules.ts"
+
+/**
+ * Classify a credential-client failure from its diagnostic output.
+ *
+ * @category converting
+ */
+export { onePasswordFailure } from "./InfraSetup.rules.ts"
+
+/**
+ * Whether the diagnostic came from the credential client itself.
+ *
+ * @category predicates
+ */
+export { onePasswordSaid } from "./InfraSetup.rules.ts"
+
+/**
+ * Whether the credential client failed to reach the desktop application.
+ *
+ * @category predicates
+ */
+export { onePasswordUnreachable } from "./InfraSetup.rules.ts"
+
+/**
+ * The repository’s shared environment file for 1Password references.
+ *
+ * @category constants
+ */
+export { opEnvFile } from "./InfraSetup.rules.ts"
+
+/**
+ * Find environment settings that take precedence over the credentials setup is about to check.
+ *
+ * @category getters
+ */
+export { outranking } from "./InfraSetup.rules.ts"
+
+/**
+ * The name used for the preview password item in the vault.
+ *
+ * @category constants
+ */
+export { previewPasswordItem } from "./InfraSetup.rules.ts"
+
+/**
+ * The account permissions needed by the preview deployment token.
+ *
+ * @category constants
+ */
+export { previewTokenNeeds } from "./InfraSetup.rules.ts"
+
+/**
+ * Read each deployment profile and its connected providers from the profile listing.
+ *
+ * @category converting
+ */
+export { profilesOf } from "./InfraSetup.rules.ts"
+
+/**
+ * Find the effective reference for a variable across shared and local settings.
+ *
+ * @category getters
+ */
+export { referenceGiven } from "./InfraSetup.rules.ts"
+
+/**
+ * Distinguish a usable reference from a missing or unfinished template entry.
+ *
+ * @category getters
+ */
+export { referenceState } from "./InfraSetup.rules.ts"
+
+/**
+ * Quote an argument so a POSIX shell reads it as one value.
+ *
+ * @category formatting
+ */
+export { shellQuoted } from "./InfraSetup.rules.ts"
+
+/**
+ * Explain a failed state bootstrap and how to check the account’s worker subdomain.
+ *
+ * @category formatting
+ */
+export { stateStoreFailed } from "./InfraSetup.rules.ts"
+
+/**
+ * List the line numbers of entries that do not belong in a secret-reference file.
+ *
+ * @category getters
+ */
+export { strayLines } from "./InfraSetup.rules.ts"
+
+/**
+ * Replace a variable’s reference in the environment template or append it when absent.
+ *
+ * @category combinators
+ */
+export { withReference } from "./InfraSetup.rules.ts"
+/**
+ * Describe the planned setup steps without starting them.
+ *
+ * @category formatting
+ */
+export { dryRun } from "./InfraSetupSteps.rules.ts"
+
+/**
+ * Find the configuration problem that would stop setup before the first step.
+ *
+ * @category getters
+ */
+export { filesStop } from "./InfraSetupSteps.rules.ts"
+
+/**
+ * Render a numbered setup plan for the selected deployment targets.
+ *
+ * @category formatting
+ */
+export { runMap } from "./InfraSetupSteps.rules.ts"
+
+/**
+ * Select the ordered setup steps needed for the requested deployment targets.
+ *
+ * @category getters
+ */
+export { stepsFor } from "./InfraSetupSteps.rules.ts"
+
+/**
+ * Name a setup step and the account it operates on.
+ *
+ * @category formatting
+ */
+export { stepTitle } from "./InfraSetupSteps.rules.ts"
+
+/**
+ * Build the request for the preview account’s worker subdomain.
+ *
+ * @category constructors
+ */
+export { subdomainCall } from "./InfraSetupSteps.rules.ts"
 
 /** Whether cf is logged in, and the accounts it then sees. */
 const CfLogin = S.TaggedUnion({ LoggedIn: { accounts: S.Array(Account) }, LoggedOut: {} })
@@ -505,10 +683,10 @@ const cloudflare: {
     if (both && unnamed && O.isSome(holder) && A.isReadonlyArrayNonEmpty(rest)) {
       const previews = yield* pick({ role: "Preview", wanted: O.none(), accounts: rest, holder })
       yield* workstation.say(
-        `Cloudflare: production is "${holder.value.name}"; previews, test stages and staging are "${previews.name}".`
+        `Cloudflare: production is "${holder.value.name}"; previews and test stages are "${previews.name}".`
       )
       const yes = yield* workstation.confirm(
-        `Use "${holder.value.name}" for production and "${previews.name}" for previews, test stages and staging?`
+        `Use "${holder.value.name}" for production and "${previews.name}" for previews and test stages?`
       )
       if (!yes) {
         return yield* stop(
@@ -539,7 +717,7 @@ const cloudflare: {
     }
     if (both && O.isSome(preview) && O.isSome(production)) {
       const yes = yield* workstation.confirm(
-        `Use "${production.value.name}" for production and "${preview.value.name}" for previews, test stages and staging?`
+        `Use "${production.value.name}" for production and "${preview.value.name}" for previews and test stages?`
       )
       if (!yes) return yield* stop("Stopped: the accounts were not confirmed.")
     }
@@ -582,9 +760,13 @@ class Permitted extends S.Opaque<Permitted, { readonly brand: unique symbol }>()
 ) {}
 
 /**
+ * Cloudflare's answer to the workers.dev subdomain question: the subdomain, or its errors by code
+ *
+ * **Details**
+ *
  * Cloudflare's answer to the workers.dev subdomain question.
  *
- * @category schemas
+ * @category models
  */
 export class Answered extends S.Opaque<Answered, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -598,8 +780,12 @@ export class Answered extends S.Opaque<Answered, { readonly brand: unique symbol
   )
 ) {}
 
-/** `Answered` as it is written. */
 export declare namespace Answered {
+  /**
+   * `Answered` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly success: boolean
     readonly errors: ReadonlyArray<{ readonly code: number; readonly message: string }>
@@ -665,7 +851,11 @@ const saySubdomain = Subdomain.match({
   }
 })
 
-/** What a run says of the previews' workers.dev subdomain, from Cloudflare's answer. */
+/**
+ * What a run says of the previews' workers.dev subdomain, from Cloudflare's answer.
+ *
+ * @category formatting
+ */
 export const subdomainSaid = (answer: Answered.Encoded): Result.Result<string, string> =>
   S.decodeResult(SubdomainAnswer)(answer).pipe(
     Result.mapError((cause) => cause.message),
@@ -733,6 +923,20 @@ const tokenChecked = Effect.gen(function* () {
   return O.some(said.success.hostname)
 })
 
+const stagingTokenChecked = Effect.gen(function* () {
+  const workstation = yield* Workstation
+  const verified = yield* heard(Verified, {
+    call: asStaging("cf accounts tokens verify"),
+    what: "staging's `cf accounts tokens verify`"
+  })
+  if (Result.isFailure(verified) || !TokenStatus.is.active(verified.success.status)) {
+    return yield* stop(
+      `Cloudflare could not verify an active account token for staging. Check ${stagingTokenName} and ${stagingAccountIdName} in ${localEnvFile}. Nothing was changed.`
+    )
+  }
+  yield* workstation.say("Cloudflare: the staging token is active in its configured account.")
+})
+
 const opFailed: {
   (said: string): (what: string) => Effect.Effect<never, SetupStopped, never>
   (what: string, said: string): Effect.Effect<never, SetupStopped, never>
@@ -766,7 +970,7 @@ const previewPassword: {
     const given = referenceGiven({ committed: text, own: mine, name: previewPasswordName })
     if (TakenLine.guards.Reference(given)) {
       yield* workstation.say(
-        `1Password: ${given.file} already names a reference for ${previewPasswordName}, and previews and staging take their password from it. Left as it is.`
+        `1Password: ${given.file} already names a reference for ${previewPasswordName}, and previews take their password from it. Left as it is.`
       )
       return found
     }
@@ -953,7 +1157,7 @@ const deploy: {
     const what = Target.match(target, {
       TestStage: () => `your test stage ${stage}`,
       Repository: () =>
-        "the repository's stack (GitHub's environments, their secrets and rules; two Cloudflare tokens)",
+        "the repository's stack (GitHub's environments, their secrets and rules; three Cloudflare credentials)",
       Production: () => "production"
     })
     const plan = deployCall(options, target, "plan")
@@ -963,7 +1167,7 @@ const deploy: {
     const into = Target.match(target, {
       TestStage: () => ` into ${accountSaid(found, "Preview")}`,
       Repository: () =>
-        ` (to ${gitHubRepository} on GitHub, and one token in ${accountSaid(found, "Production")}; previews and staging then deploy into ${accountSaid(found, "Preview")} with your token)`,
+        ` (to ${gitHubRepository} on GitHub, and one token in ${accountSaid(found, "Production")}; previews deploy into ${accountSaid(found, "Preview")}, and staging uses its own account and credential)`,
       Production: () => ` into ${accountSaid(found, "Production")}`
     })
     const yes = yield* workstation.confirm(`Deploy ${what}${into} as that plan says?`)
@@ -977,7 +1181,7 @@ const deploy: {
         TestStage: () =>
           `Deployed ${stage}. Its address is in Alchemy's output above. Its password was left out of this run on purpose. To read it, run \`bunx alchemy deploy --stage ${stage} --profile ${options.previewProfile}\` yourself: it should change nothing, and its output shows testAccountPassword. Sign in as dana@example-works.test with it. To remove the stage: \`bunx alchemy destroy --stage ${stage} --profile ${options.previewProfile}\`, yours to run too.`,
         Repository: () =>
-          "Deployed the repository's stack. The next push to main that passes CI deploys staging; a pull request gets a preview. Both deploy with the previews' token. To rotate it, mint a replacement in the previews' account, send it directly to the existing 1Password item through the op shim via stdin, then run this again.",
+          "Deployed the repository's stack. A pull request can now deploy a preview. The staging workflow waits for the staging environment's STAGING_DEPLOY_ENABLED flag. Enable it after verifying the staging cutover as described in docs/operations.md.",
         Production: () =>
           `Deployed production. Open its address: an email on the sign-up list (your 1Password item for ${signUpName}) can open an account there; with \`closed\` in it, nobody can, you included.`
       })
@@ -1010,9 +1214,43 @@ const perform: {
     })
 )
 
+/** Read the effective credential references once for previewing and executing the same setup. */
+const setupFiles = Effect.fn("InfraSetup.setupFiles")(function* (
+  sizes: SetupOptions["sizes"]
+): Effect.fn.Return<{ readonly stopsBefore: O.Option<string>; readonly previewByToken: boolean }, RepoError, Repo> {
+  const repo = yield* Repo
+  const local = repo.join(repo.root, localEnvFile)
+  const own = (yield* repo.exists(local)) ? yield* repo.text(local) : ""
+  const committed = yield* repo.text(repo.join(repo.root, opEnvFile))
+  // Read as the repository's stack reads them: the last line of a name across op.env and then op.env.local.
+  const token = referenceGiven({ committed, own, name: previewTokenName })
+  const accountId = referenceGiven({ committed, own, name: previewAccountIdName })
+  const previewByToken = isOwnReference(token) && isOwnReference(accountId)
+  const access = referenceGiven({ committed, own, name: previewAccessName })
+  const signUp = referenceGiven({ committed, own, name: signUpName })
+  const stagingToken = referenceGiven({ committed, own, name: stagingTokenName })
+  const stagingAccountId = referenceGiven({ committed, own, name: stagingAccountIdName })
+  const stagingPassword = referenceGiven({ committed, own, name: stagingPasswordName })
+  const stopsBefore = filesStop({
+    committed,
+    token,
+    accountId,
+    stagingToken,
+    stagingAccountId,
+    stagingPassword,
+    access,
+    signUp,
+    previewByToken,
+    sizes
+  })
+  return { stopsBefore, previewByToken }
+})
+
 /**
  * Runs the setup: a dry run prints its steps and starts nothing; a real run refuses anything but a person at a
  * terminal, then does each step in order and stops at the first one that cannot go on.
+ *
+ * @category programs
  */
 export const setup = Effect.fn("InfraSetup.setup")(function* (
   given: SetupOptions
@@ -1035,17 +1273,7 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
       `"test_${options.user}" is not a stage name (lower-case letters, digits, - and _). Pass \`--user <name>\`.`
     )
   }
-  const repo = yield* Repo
-  const local = repo.join(repo.root, localEnvFile)
-  const own = (yield* repo.exists(local)) ? yield* repo.text(local) : ""
-  const committed = yield* repo.text(repo.join(repo.root, opEnvFile))
-  // Read as the repository's stack reads them: the last line of a name across op.env and then op.env.local.
-  const token = referenceGiven({ committed, own, name: previewTokenName })
-  const accountId = referenceGiven({ committed, own, name: previewAccountIdName })
-  const previewByToken = isOwnReference(token) && isOwnReference(accountId)
-  const access = referenceGiven({ committed, own, name: previewAccessName })
-  const signUp = referenceGiven({ committed, own, name: signUpName })
-  const stopsBefore = filesStop({ committed, token, accountId, access, signUp, previewByToken, sizes: options.sizes })
+  const { stopsBefore, previewByToken } = yield* setupFiles(options.sizes)
   if (options.dryRun) {
     const said = unsized ? ["No size was given, so these are the steps of all three sizes at once."] : []
     return yield* Effect.forEach([...said, ...dryRun({ options, previewByToken, stopsBefore })], workstation.say, {
@@ -1061,6 +1289,7 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
   const preview = previewByToken
     ? PreviewAccount.cases.ByToken.make({ subdomain: yield* tokenChecked })
     : PreviewAccount.cases.Unchosen.make({})
+  if (has(options.sizes, "staging")) yield* stagingTokenChecked
   const steps = stepsFor(options.sizes)
   yield* Effect.reduce(
     steps,

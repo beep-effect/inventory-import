@@ -12,5 +12,9 @@ import type { RowData } from "@tanstack/react-table"
 import type { ListInput } from "./ListTable.runtime.ts"
 import { makeList } from "./ListTable.runtime.ts"
 
-/** One list's atoms, made when it is first drawn from the columns and rows it is given. */
+/**
+ * One list's atoms, made when it is first drawn from the columns and rows it is given.
+ *
+ * @category constants
+ */
 export const ListScope = ScopedAtom.make((input: ListInput<RowData>) => Atom.make(makeList(input)))

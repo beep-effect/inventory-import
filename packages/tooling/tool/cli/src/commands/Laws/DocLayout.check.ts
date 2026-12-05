@@ -6,7 +6,8 @@
 
 import * as A from "effect/Array"
 
-import type { DocModel } from "../Docs/DocModel.schema.ts"
+import type { DocModel } from "@beep/doc-model/DocModel.schema"
+
 import type { DocPlace } from "./DocLaw.schema.ts"
 
 const layoutCodes = [
@@ -27,7 +28,11 @@ const layoutCodes = [
   "example-language"
 ]
 
-/** The model's layout diagnostics, with the source location of each block. */
+/**
+ * The model's layout diagnostics, with the source location of each block.
+ *
+ * @category getters
+ */
 export const docLayout = (model: DocModel.Encoded): ReadonlyArray<DocPlace.Encoded> =>
   A.flatMap(model.modules, ({ file, diagnostics }) =>
     A.map(

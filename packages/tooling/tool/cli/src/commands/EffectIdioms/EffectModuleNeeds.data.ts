@@ -21,7 +21,7 @@ import { EffectModuleTables } from "./EffectIdioms.schema.ts"
 /**
  * The human label of each need, as the module index titles its slice.
  *
- * @category configuration
+ * @category constants
  */
 export const EFFECT_NEED_TITLES: Readonly<Record<EffectNeed, string>> = {
   time: "time & scheduling",
@@ -52,7 +52,7 @@ export const EFFECT_NEED_TITLES: Readonly<Record<EffectNeed, string>> = {
  * Import specifier to the needs the module answers, for every installed
  * module the index lists.
  *
- * @category configuration
+ * @category constants
  */
 export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArray<EffectNeed>>> = {
   "@effect/ai-openrouter": ["ai"],
@@ -503,7 +503,7 @@ export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArra
  * Import specifier to the one-line reason an installed module is left out of
  * the index.
  *
- * @category configuration
+ * @category constants
  */
 export const EFFECT_MODULE_EXCLUSIONS: Readonly<Record<string, string>> = {
   "@effect/tsgo": "The Effect language service binary and its lint presets: editor and CI tooling, no runtime module.",
@@ -751,7 +751,7 @@ export const EFFECT_MODULE_EXCLUSIONS: Readonly<Record<string, string>> = {
  * (Benjamin, 2026-11-29). A cell holds one package name, so that split is
  * said here and not in the index.
  *
- * @category configuration
+ * @category constants
  */
 export const BEEP_MODULE_OVERLAY: Readonly<Record<string, string>> = {
   "@effect/ai-openrouter": "@beep/openrouter",
@@ -765,7 +765,7 @@ export const BEEP_MODULE_OVERLAY: Readonly<Record<string, string>> = {
  * The three curated tables together, as `beep effect-idioms index` joins them
  * with the installed modules.
  *
- * @category configuration
+ * @category constants
  */
 export const EFFECT_MODULE_TABLES: EffectModuleTables = EffectModuleTables.make({
   needs: EFFECT_MODULE_NEEDS,

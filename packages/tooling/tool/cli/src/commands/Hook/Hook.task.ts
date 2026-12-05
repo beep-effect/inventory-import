@@ -25,7 +25,7 @@ import { Repo } from "../../Repo.service.ts"
 /**
  * The payload on standard input, as text; nothing when it cannot be read.
  *
- * @category use-cases
+ * @category programs
  */
 export const hookPayload: Effect.Effect<string, never, Stdio.Stdio> = Stdio.Stdio.use((stdio) =>
   stdio.stdin.pipe(
@@ -55,7 +55,7 @@ export const hereRepo: Layer.Layer<
  * Hands the words back to the agent: they go to standard error, and the process ends with exit 2, which Claude Code
  * reads as a refusal. Trailing line breaks are dropped and one is written, as a shell's `$(…)` and `printf` did.
  *
- * @category use-cases
+ * @category programs
  */
 export const refuse = (words: string): Effect.Effect<never, HookRefused> =>
   Console.error(Str.replace(/\n+$/, "")(words)).pipe(Effect.andThen(Effect.fail(HookRefused.make({}))))
@@ -64,7 +64,7 @@ export const refuse = (words: string): Effect.Effect<never, HookRefused> =>
  * Runs an Effect with what a layer makes, built for that run and let go when it ends: a hook builds the repository
  * of the checkout it judges, which is known only once the payload is read.
  *
- * @category use-cases
+ * @category combinators
  */
 export const within =
   <ROut, E2, R2>(layer: Layer.Layer<ROut, E2, R2>) =>

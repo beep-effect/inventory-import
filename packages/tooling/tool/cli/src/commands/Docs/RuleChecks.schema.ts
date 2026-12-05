@@ -17,9 +17,13 @@ const lineKey = S.Int.pipe(S.annotateKey({ description: "The line, counted from 
 const ruleKey = S.String.pipe(S.annotateKey({ description: "The rule's id, as its heading writes it: SF-1" }))
 
 /**
+ * One line of a standard, with its number
+ *
+ * **Details**
+ *
  * One line of a standard: its number and its text.
  *
- * @category schemas
+ * @category models
  */
 export class StandardLine extends S.Opaque<StandardLine, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -28,8 +32,12 @@ export class StandardLine extends S.Opaque<StandardLine, { readonly brand: uniqu
   }).pipe($I.annotate("StandardLine", { description: "One line of a standard, with its number" }))
 ) {}
 
-/** The encoded value of `StandardLine`, written out. */
 export declare namespace StandardLine {
+  /**
+   * The encoded value of `StandardLine`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly text: string
@@ -37,10 +45,14 @@ export declare namespace StandardLine {
 }
 
 /**
+ * One numbered rule of a standard, with its closing lines
+ *
+ * **Details**
+ *
  * One numbered rule of a standard, as `docs check` reads it: its id and heading line, every line of it that starts
  * `Check:` or `Judged:` outside a code block, and its last line that is not blank.
  *
- * @category schemas
+ * @category models
  */
 export class NumberedRule extends S.Opaque<NumberedRule, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -57,8 +69,12 @@ export class NumberedRule extends S.Opaque<NumberedRule, { readonly brand: uniqu
   }).pipe($I.annotate("NumberedRule", { description: "One numbered rule of a standard, with its closing lines" }))
 ) {}
 
-/** The encoded value of `NumberedRule`, written out. */
 export declare namespace NumberedRule {
+  /**
+   * The encoded value of `NumberedRule`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly line: number
@@ -68,9 +84,13 @@ export declare namespace NumberedRule {
 }
 
 /**
+ * A Check: naming its commands, or a Judged: naming who
+ *
+ * **Details**
+ *
  * A rule's closing line, read: the commands that hold the rule, or who judges it.
  *
- * @category schemas
+ * @category models
  */
 export const RuleClosing = S.TaggedUnion({
   Check: {
@@ -83,33 +103,70 @@ export const RuleClosing = S.TaggedUnion({
   }
 }).pipe($I.annotate("RuleClosing", { description: "A Check: naming its commands, or a Judged: naming who" }))
 
-/** The decoded value of `RuleClosing`. */
 export type RuleClosing = typeof RuleClosing.Type
 
-/** Each case of `RuleClosing`, and the encoded values written out. */
 export declare namespace RuleClosing {
+  /**
+   * Narrows `RuleClosing` to records whose `_tag` is `"Check"`. Read the decoded payload from `commands`.
+   *
+   * @category models
+   */
   export type Check = Extract<RuleClosing, { readonly _tag: "Check" }>
+  /**
+   * The wire representation of the `Check` case of `RuleClosing` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Check {
+    /**
+     * The `Check` case of `RuleClosing` in its serialized form, with `commands`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Check"
       readonly commands: readonly [string, ...ReadonlyArray<string>]
     }
   }
+  /**
+   * Narrows `RuleClosing` to records whose `_tag` is `"Judged"`. Read the decoded payload from `by`.
+   *
+   * @category models
+   */
   export type Judged = Extract<RuleClosing, { readonly _tag: "Judged" }>
+  /**
+   * The wire representation of the `Judged` case of `RuleClosing` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Judged {
+    /**
+     * The `Judged` case of `RuleClosing` in its serialized form, with `by`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Judged"
       readonly by: string
     }
   }
+  /**
+   * The encoded form accepted by the `RuleClosing` schema.
+   *
+   * @category models
+   */
   export type Encoded = Check.Encoded | Judged.Encoded
 }
 
 /**
+ * The commands a Check: line may name
+ *
+ * **Details**
+ *
  * The commands a `Check:` may name: the scripts of the root's `package.json`, each run as `bun run <script>`, and the
  * path of every command of `beep`'s help after its root, `laws dual` for `bun run beep laws dual`.
  *
- * @category schemas
+ * @category models
  */
 export class KnownCommands extends S.Opaque<KnownCommands, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -120,8 +177,12 @@ export class KnownCommands extends S.Opaque<KnownCommands, { readonly brand: uni
   }).pipe($I.annotate("KnownCommands", { description: "The commands a Check: line may name" }))
 ) {}
 
-/** The encoded value of `KnownCommands`, written out. */
 export declare namespace KnownCommands {
+  /**
+   * The encoded value of `KnownCommands`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly scripts: HashSet.HashSet<string>
     readonly beep: HashSet.HashSet<string>
@@ -129,10 +190,14 @@ export declare namespace KnownCommands {
 }
 
 /**
+ * A numbered rule of a standard without its one closing line, or every rule with it
+ *
+ * **Details**
+ *
  * What `docs check` finds of the numbered rules: a rule with no closing line, with more than one, with one that is not
  * its last line, with one of neither form, with a `Check:` that names no command there is, or every rule held.
  *
- * @category schemas
+ * @category models
  */
 export const RuleChecksFinding = S.TaggedUnion({
   Missing: { file: fileKey, line: lineKey, rule: ruleKey },
@@ -166,13 +231,26 @@ export const RuleChecksFinding = S.TaggedUnion({
   })
 )
 
-/** The decoded value of `RuleChecksFinding`. */
 export type RuleChecksFinding = typeof RuleChecksFinding.Type
 
-/** Each case of `RuleChecksFinding`, and the encoded values written out. */
 export declare namespace RuleChecksFinding {
+  /**
+   * Narrows `RuleChecksFinding` to records whose `_tag` is `"Missing"`.
+   *
+   * @category models
+   */
   export type Missing = Extract<RuleChecksFinding, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `RuleChecksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `RuleChecksFinding` in its serialized form, with `file`, `line`, `rule`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly file: string
@@ -180,8 +258,23 @@ export declare namespace RuleChecksFinding {
       readonly rule: string
     }
   }
+  /**
+   * Narrows `RuleChecksFinding` to records whose `_tag` is `"Several"`.
+   *
+   * @category models
+   */
   export type Several = Extract<RuleChecksFinding, { readonly _tag: "Several" }>
+  /**
+   * The wire representation of the `Several` case of `RuleChecksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Several {
+    /**
+     * The `Several` case of `RuleChecksFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Several"
       readonly file: string
@@ -190,8 +283,23 @@ export declare namespace RuleChecksFinding {
       readonly lines: ReadonlyArray<number>
     }
   }
+  /**
+   * Narrows `RuleChecksFinding` to records whose `_tag` is `"NotLast"`.
+   *
+   * @category models
+   */
   export type NotLast = Extract<RuleChecksFinding, { readonly _tag: "NotLast" }>
+  /**
+   * The wire representation of the `NotLast` case of `RuleChecksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotLast {
+    /**
+     * The `NotLast` case of `RuleChecksFinding` in its serialized form, with `file`, `line`, `rule`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotLast"
       readonly file: string
@@ -199,8 +307,23 @@ export declare namespace RuleChecksFinding {
       readonly rule: string
     }
   }
+  /**
+   * Narrows `RuleChecksFinding` to records whose `_tag` is `"Malformed"`.
+   *
+   * @category models
+   */
   export type Malformed = Extract<RuleChecksFinding, { readonly _tag: "Malformed" }>
+  /**
+   * The wire representation of the `Malformed` case of `RuleChecksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Malformed {
+    /**
+     * The `Malformed` case of `RuleChecksFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Malformed"
       readonly file: string
@@ -209,8 +332,23 @@ export declare namespace RuleChecksFinding {
       readonly text: string
     }
   }
+  /**
+   * Narrows `RuleChecksFinding` to records whose `_tag` is `"UnknownCommand"`.
+   *
+   * @category models
+   */
   export type UnknownCommand = Extract<RuleChecksFinding, { readonly _tag: "UnknownCommand" }>
+  /**
+   * The wire representation of the `UnknownCommand` case of `RuleChecksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnknownCommand {
+    /**
+     * The `UnknownCommand` case of `RuleChecksFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UnknownCommand"
       readonly file: string
@@ -219,8 +357,23 @@ export declare namespace RuleChecksFinding {
       readonly command: string
     }
   }
+  /**
+   * Narrows `RuleChecksFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<RuleChecksFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `RuleChecksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `RuleChecksFinding` in its serialized form, with `standards`, `checked`, `judged`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly standards: number
@@ -228,6 +381,11 @@ export declare namespace RuleChecksFinding {
       readonly judged: number
     }
   }
+  /**
+   * The encoded form accepted by the `RuleChecksFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Missing.Encoded
     | Several.Encoded

@@ -16,7 +16,7 @@ import { authChecks } from "./internal/authChecks.ts"
 /**
  * `invitation`: an email asked to join an organization.
  *
- * @category tables
+ * @category models
  */
 export const invitation = sqliteTable(
   "invitation",

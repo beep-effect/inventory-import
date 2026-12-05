@@ -21,6 +21,8 @@ import { StagedNote } from "./StagedNote.value.ts"
  * for each number format it could not show, which a workbook built to do so can have thousands of: staging keeps the
  * warnings first and says in one more how many it did not keep (`stageTable`), so a file is never refused for its
  * notes. A file staged before this bound keeps every note it has: `StagedHead` reads it without the bound.
+ *
+ * @category constants
  */
 export const maxNotes = 1000
 
@@ -75,6 +77,8 @@ const eachNoteNamesARowOnce = S.makeFilter(
  *
  * The upload checks the note limit, column positions, Excel letters and note row numbers as it writes the head.
  * Reading a stored `StagedHead` still accepts files written before these checks.
+ *
+ * @category models
  */
 export class UploadHead extends S.Opaque<UploadHead, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -94,8 +98,12 @@ export class UploadHead extends S.Opaque<UploadHead, { readonly brand: unique sy
       })
     )
 ) {}
-/** `UploadHead` on the wire. */
 export declare namespace UploadHead {
+  /**
+   * `UploadHead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly fileName: string
     readonly kind: "Csv" | "Xlsx"
