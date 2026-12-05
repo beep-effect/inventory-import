@@ -2,7 +2,7 @@
 type: Decision
 title: "Hold authentication adoption for the hosted inbox result"
 date: 2026-12-04
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -12,6 +12,8 @@ options:
 recommended: "Hold for inbox"
 answer: "Hold for inbox"
 decides: goals/auth-provider-foundations#8
+superseded_by:
+  - "explorations/better-auth/decisions/2026-12-04-adopt-tested-auth-foundation"
 ---
 
 # Hold authentication adoption for the hosted inbox result
