@@ -60,8 +60,27 @@ Cancellation and a simulated vault failure released the service, profile lease, 
 The disposable route reached the sign-in page. An independent fixture X window and its clipboard and
 primary selections survived. The fixture also started an unlocked GNOME test keyring. Chrome stalled
 during D-Bus startup in that isolated setup, so the passing end-to-end run disabled the browser's buses
-in the fixture units only. The repository units keep the native keyring environment. KDE keyring access,
-the live profile and GitHub two-factor authentication have no witness from this run.
+in the fixture units only. The repository units keep the native keyring environment.
+
+### Native keyring acceptance
+
+A second fixture discarded its inherited environment. It prepared its own cgroup, HOME, unused profile
+path, runtime, unit load path, target, and empty D-Bus activation directory before starting either bus or
+the user manager. The session and system buses each listened on a socket under the fixture runtime. The private
+session bus had a distinct GNOME Secret Service owner and an unlocked default collection. Chrome ran with
+both private buses and its shipped automatic password-store selection.
+
+The sign-in service opened the localhost page and completed sign-in through the browser. After that
+browser closed normally, a new capture service PID opened the signed-in page directly. A metadata-only
+D-Bus monitor matched the sign-in browser PID to `OpenSession`, `SearchItems`, and `CreateItem`, and the
+capture browser PID to `OpenSession`, `SearchItems`, and `GetSecrets`. These calls establish that both
+browser processes used the private native keyring. The monitor recorded method headers only.
+
+The new browser's copy button and the masked dialog delivered one synthetic value to fake `op`. The
+receipt matched all four fields, and the full planted value stayed out of stdout and stderr. Busy capture,
+cancellation, simulated vault failure, and disposable-profile isolation also passed. The fixture cleaned up
+its browser instances, displays, buses, runtime and manager. The live KDE profile and GitHub two-factor
+authentication remain separate witnesses.
 
 ## Targeted history removal fixture
 
