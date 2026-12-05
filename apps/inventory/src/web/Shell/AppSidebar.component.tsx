@@ -128,16 +128,115 @@ function OrganizationPicker() {
   )
 }
 
-/** The signed-in person, their language and theme, and the accounts this build offers. */
-function UserMenu() {
+/** Preferences applied from the open account menu. */
+function AccountPreferences() {
   const language = useAtomValue(readerLanguage)
   const choose = useAtomSet(chooseLanguage)
   const savingLanguage = useAtomValue(chooseLanguage).waiting
   const sessionPending = useAtomValue(signedInAsked)
-  const { actor: member, email, features } = useAtomValue(sessionView)
   const theme = useAtomValue(themeChoice)
   const setTheme = useAtomSet(themeChoice)
+  return (
+    <>
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>Theme</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={theme}
+          onValueChange={(next) => {
+            const chosen = A.findFirst(themes, (entry) => entry.value === next)
+            if (O.isSome(chosen)) setTheme(chosen.value.value)
+          }}
+        >
+          {A.map(themes, (entry) => (
+            // Choosing a theme keeps the menu open, so the person sees the change and can pick again.
+            <DropdownMenuRadioItem key={entry.value} value={entry.value} onSelect={(event) => event.preventDefault()}>
+              <entry.icon />
+              {entry.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>Language</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={language}
+          onValueChange={(value) => {
+            const choice = S.decodeUnknownOption(LocaleTag)(value)
+            if (O.isSome(choice)) choose(choice.value)
+          }}
+        >
+          {A.map(import.meta.env.DEV ? LocaleTag.literals : Shipped.literals, (tag) => (
+            <DropdownMenuRadioItem
+              key={tag}
+              value={tag}
+              lang={tag}
+              disabled={savingLanguage || sessionPending}
+              onSelect={(event) => event.preventDefault()}
+            >
+              {languageNames[tag]}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuGroup>
+    </>
+  )
+}
+
+/** Additional accounts offered only by a development site. */
+function TestAccountChoices({ from }: { readonly from: string }) {
+  const { email, features } = useAtomValue(sessionView)
   const signInTo = useAtomSet(signInSaid)
+  // The test accounts other than the signed-in one, with the password they share: only while the server offers them.
+  const offered = O.flatMap(features, (known) =>
+    O.flatMap(known.testAccounts, (accounts) => {
+      const others = A.filter(accounts.accounts, (account) => !O.contains(email, account.email))
+      return A.isReadonlyArrayEmpty(others) ? O.none() : O.some({ password: accounts.password, others })
+    })
+  )
+  return O.match(offered, {
+    onNone: () => null,
+    onSome: ({ password, others }) => (
+      <>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Sign in as a test account</DropdownMenuLabel>
+          {A.map(others, (account) => (
+            <DropdownMenuItem
+              key={Redacted.value(account.email)}
+              onSelect={() => {
+                signInTo({
+                  email: account.email,
+                  password,
+                  name: account.name,
+                  from
+                })
+              }}
+            >
+              <UserRoundIcon />
+              <span className="grid min-w-0 flex-1 leading-tight">
+                <span className="truncate">{account.name}</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {A.join(
+                    A.map(
+                      account.memberships,
+                      (membership) => `${roleWords[membership.role]}, ${membership.organizationName}`
+                    ),
+                    "; "
+                  )}
+                </span>
+              </span>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+      </>
+    )
+  })
+}
+
+/** The signed-in person, their language and theme, and the accounts this build offers. */
+function UserMenu() {
+  const { actor: member, email, features } = useAtomValue(sessionView)
   const leave = useAtomSet(signOutSaid)
   const openAuthenticator = useAtomSet(authenticatorOpen)
   const offersAuthenticator = O.exists(features, (site) => O.contains(site.authenticator, true))
@@ -147,13 +246,6 @@ function UserMenu() {
   const { isMobile } = useSidebar()
   if (O.isNone(member)) return null
   const actor = member.value
-  // The test accounts other than the signed-in one, with the password they share: only while the server offers them.
-  const offered = O.flatMap(features, (known) =>
-    O.flatMap(known.testAccounts, (accounts) => {
-      const others = A.filter(accounts.accounts, (account) => !O.contains(email, account.email))
-      return A.isReadonlyArrayEmpty(others) ? O.none() : O.some({ password: accounts.password, others })
-    })
-  )
   const who = (
     <>
       <Avatar>
@@ -194,89 +286,8 @@ function UserMenu() {
               <span className="flex items-center gap-2 font-normal">{who}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Theme</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={theme}
-                onValueChange={(next) => {
-                  const chosen = A.findFirst(themes, (entry) => entry.value === next)
-                  if (O.isSome(chosen)) setTheme(chosen.value.value)
-                }}
-              >
-                {A.map(themes, (entry) => (
-                  // Choosing a theme keeps the menu open, so the person sees the change and can pick again.
-                  <DropdownMenuRadioItem
-                    key={entry.value}
-                    value={entry.value}
-                    onSelect={(event) => event.preventDefault()}
-                  >
-                    <entry.icon />
-                    {entry.label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Language</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={language}
-                onValueChange={(value) => {
-                  const choice = S.decodeUnknownOption(LocaleTag)(value)
-                  if (O.isSome(choice)) choose(choice.value)
-                }}
-              >
-                {A.map(import.meta.env.DEV ? LocaleTag.literals : Shipped.literals, (tag) => (
-                  <DropdownMenuRadioItem
-                    key={tag}
-                    value={tag}
-                    lang={tag}
-                    disabled={savingLanguage || sessionPending}
-                    onSelect={(event) => event.preventDefault()}
-                  >
-                    {languageNames[tag]}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-            {O.match(offered, {
-              onNone: () => null,
-              onSome: ({ password, others }) => (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel>Sign in as a test account</DropdownMenuLabel>
-                    {A.map(others, (account) => (
-                      <DropdownMenuItem
-                        key={Redacted.value(account.email)}
-                        onSelect={() => {
-                          signInTo({
-                            email: account.email,
-                            password,
-                            name: account.name,
-                            from: actor.name
-                          })
-                        }}
-                      >
-                        <UserRoundIcon />
-                        <span className="grid min-w-0 flex-1 leading-tight">
-                          <span className="truncate">{account.name}</span>
-                          <span className="truncate text-xs text-muted-foreground">
-                            {A.join(
-                              A.map(
-                                account.memberships,
-                                (membership) => `${roleWords[membership.role]}, ${membership.organizationName}`
-                              ),
-                              "; "
-                            )}
-                          </span>
-                        </span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuGroup>
-                </>
-              )
-            })}
+            <AccountPreferences />
+            <TestAccountChoices from={actor.name} />
             <DropdownMenuSeparator />
             {offersAuthenticator ? (
               <DropdownMenuItem onSelect={() => openAuthenticator(true)}>Authenticator app</DropdownMenuItem>
