@@ -121,6 +121,7 @@ The numbers are proposed with the packet and are Benjamin's to change.
 
 Opened from his request of 2026-12-04, above. Answered the same day, each in the exploration's `decisions/`:
 
+- [CI's job layout and its wait for a runner are ci-plan's](../../explorations/ci-sharding/decisions/2026-12-05-this-packet-owns-ci.md) (2026-12-05): the acceptance lines above on CI are met through [ci-plan](../ci-plan/SPEC.md)
 - [A check waits only when memory is short](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-may-a-check-wait-for-memory.md)
 - [The pre-push hook reads the shared cache and writes nothing](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-what-the-pre-push-hook-may-replay.md)
 - [Two cache exceptions are reopened: `promises:check`, and the process the ledger laws run in](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-which-uncached-laws-are-reopened.md)
