@@ -104,7 +104,35 @@ const scalars = (locale: string): { readonly [T in SharedValueKind]: Scalar } =>
  * @category getters
  */
 export const sortable: {
+  /**
+   * Data-last: the person's language first, for a pipe from the property type.
+   *
+   * **Example** (A list has no order of its own)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { ArrayType } from "@beep/table-schema/Property"
+   * import { sortable } from "@inventory/data-table/Order.rules"
+   *
+   * pipe(ArrayType.make({ elementType: StringType.make({}) }), sortable("en"), O.isNone) // => true
+   * ```
+   */
   (locale: string): (type: PropertyType) => O.Option<Scalar>
+  /**
+   * Data-first: the property type and the person's language.
+   *
+   * **Example** (Whole numbers are equal by value)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { sortable } from "@inventory/data-table/Order.rules"
+   *
+   * O.map(sortable(IntegerType.make({}), "en"), (scalar) => scalar.equals(2, 2)) // => O.some(true)
+   * ```
+   */
   (type: PropertyType, locale: string): O.Option<Scalar>
 } = dual(2, (type: PropertyType, locale: string): O.Option<Scalar> =>
   PropertyType.guards.Array(type) || PropertyType.guards.Struct(type) || !orderable[type.type]
@@ -118,7 +146,35 @@ export const sortable: {
  * @category getters
  */
 export const valueOrder: {
+  /**
+   * Data-last: the person's language first, for a pipe from the property type.
+   *
+   * **Example** (Whole numbers in ascending order)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { valueOrder } from "@inventory/data-table/Order.rules"
+   *
+   * pipe(IntegerType.make({}), valueOrder("en"), O.map((order) => order(1, 2))) // => O.some(-1)
+   * ```
+   */
   (locale: string): (type: PropertyType) => O.Option<Order.Order<unknown>>
+  /**
+   * Data-first: the property type and the person's language.
+   *
+   * **Example** (No sort on a list)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { ArrayType } from "@beep/table-schema/Property"
+   * import { valueOrder } from "@inventory/data-table/Order.rules"
+   *
+   * O.isNone(valueOrder(ArrayType.make({ elementType: StringType.make({}) }), "en")) // => true
+   * ```
+   */
   (type: PropertyType, locale: string): O.Option<Order.Order<unknown>>
 } = dual(2, (type: PropertyType, locale: string): O.Option<Order.Order<unknown>> =>
   O.map(sortable(type, locale), (found) => found.order)
@@ -223,7 +279,36 @@ export const codeWordsOf = <Row>(table: {
  * @category combinators
  */
 export const shownOrder: {
+  /**
+   * Data-last: the column's name, type and reading first, for a pipe from the type's own order.
+   *
+   * **Example** (A number keeps its own order)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { shownOrder, valueOrder } from "@inventory/data-table/Order.rules"
+   *
+   * const quantity = IntegerType.make({})
+   * O.map(valueOrder(quantity, "en"), (own) => pipe(own, shownOrder("qty", quantity, { locale: "en" }))(2, 1)) // => O.some(1)
+   * ```
+   */
   (name: string, type: PropertyType, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
+  /**
+   * Data-first: the type's own order and the column's name, type and reading.
+   *
+   * **Example** (Text with no words sorts as text)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { shownOrder, valueOrder } from "@inventory/data-table/Order.rules"
+   *
+   * const name = StringType.make({})
+   * O.map(valueOrder(name, "en"), (own) => shownOrder(own, "name", name, { locale: "en" })("bolt", "nut")) // => O.some(-1)
+   * ```
+   */
   (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown>
 } = dual(
   4,
@@ -265,7 +350,36 @@ export const shownOrder: {
  * @category combinators
  */
 export const groupOrder: {
+  /**
+   * Data-last: the column's name, type and reading first, for a pipe from the type's own order.
+   *
+   * **Example** (The Yes group comes first)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { BooleanType } from "@beep/table-schema/DataType"
+   * import { groupOrder, valueOrder } from "@inventory/data-table/Order.rules"
+   *
+   * const tracked = BooleanType.make({})
+   * O.map(valueOrder(tracked, "en"), (own) => pipe(own, groupOrder("lotTracked", tracked, { locale: "en" }))(true, false)) // => O.some(-1)
+   * ```
+   */
   (name: string, type: PropertyType, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
+  /**
+   * Data-first: the type's own order and the column's name, type and reading.
+   *
+   * **Example** (Number groups come in the column's order)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { groupOrder, valueOrder } from "@inventory/data-table/Order.rules"
+   *
+   * const quantity = IntegerType.make({})
+   * O.map(valueOrder(quantity, "en"), (own) => groupOrder(own, "qty", quantity, { locale: "en" })(1, 2)) // => O.some(-1)
+   * ```
+   */
   (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown>
 } = dual(
   4,
@@ -322,6 +436,31 @@ export const orderFor: {
  * @category combinators
  */
 export const sortRows: {
+  /**
+   * Data-last: the order first, for a pipe from the rows.
+   *
+   * **Example** (Numbers in ascending order)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as Order from "effect/Order"
+   * import { sortRows } from "@inventory/data-table/Order.rules"
+   *
+   * pipe([3, 1, 2], sortRows(Order.Number)) // => [1, 2, 3]
+   * ```
+   */
   <Row>(order: Order.Order<Row>): (rows: ReadonlyArray<Row>) => ReadonlyArray<Row>
+  /**
+   * Data-first: the rows and the order.
+   *
+   * **Example** (Text in ascending order)
+   *
+   * ```ts
+   * import * as Order from "effect/Order"
+   * import { sortRows } from "@inventory/data-table/Order.rules"
+   *
+   * sortRows(["nut", "bolt"], Order.String) // => ["bolt", "nut"]
+   * ```
+   */
   <Row>(rows: ReadonlyArray<Row>, order: Order.Order<Row>): ReadonlyArray<Row>
 } = dual(2, <Row>(rows: ReadonlyArray<Row>, order: Order.Order<Row>): ReadonlyArray<Row> => A.sort(rows, order))

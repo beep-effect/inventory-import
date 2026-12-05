@@ -41,7 +41,30 @@ export type NamedColumn = Pick<ResolvedColumn<never>, "property" | "label" | "wo
  * @category formatting
  */
 export const countSentence: {
+  /**
+   * Data-last: the noun first, for a pipe from the count.
+   *
+   * **Example** (A filter holds rows back)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { countSentence } from "@inventory/data-table/QueryWords.rules"
+   *
+   * pipe({ matching: 12, held: 155 }, countSentence({ one: "item", many: "items" })) // => "12 of 155 items"
+   * ```
+   */
   (noun: CountNoun): (count: CountOf) => string
+  /**
+   * Data-first: the count and the noun.
+   *
+   * **Example** (Nothing held back)
+   *
+   * ```ts
+   * import { countSentence } from "@inventory/data-table/QueryWords.rules"
+   *
+   * countSentence({ matching: 155, held: 155 }, { one: "item", many: "items" }) // => "155 items"
+   * ```
+   */
   (count: CountOf, noun: CountNoun): string
 } = dual(2, (count: CountOf, noun: CountNoun): string =>
   count.matching !== count.held
@@ -117,7 +140,38 @@ type LabelOf = (selector: PropertySelector | string) => SelectorLabel
  * @category formatting
  */
 export const refusalSentence: {
+  /**
+   * Data-last: how a selector is labelled first, for a pipe from the refusal.
+   *
+   * **Example** (A sort on a list)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { NotOrderable } from "@beep/table-schema/OrderingPolicy"
+   * import { refusalSentence } from "@inventory/data-table/QueryWords.rules"
+   *
+   * const refusal = NotOrderable.make({ property: PropertyApiName.make("tags"), propertyType: "Array" })
+   * pipe(refusal, refusalSentence(() => ({ label: "Tags", kind: O.none() }))) // => "Tags cannot be sorted."
+   * ```
+   */
   (labelOf: LabelOf): (refusal: Refusal) => string
+  /**
+   * Data-first: the refusal and how a selector is labelled.
+   *
+   * **Example** (A sort on a property the table lacks)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { UnknownSortProperty } from "@beep/table-schema/OrderingPolicy"
+   * import { refusalSentence } from "@inventory/data-table/QueryWords.rules"
+   *
+   * const refusal = UnknownSortProperty.make({ property: PropertyApiName.make("colour") })
+   * refusalSentence(refusal, () => ({ label: "Colour", kind: O.none() })) // => "Colour is not a column of this table."
+   * ```
+   */
   (refusal: Refusal, labelOf: LabelOf): string
 } = dual(2, (refusal: Refusal, labelOf: LabelOf): string =>
   Refusal.match(refusal, {
@@ -150,7 +204,32 @@ export const refusalSentence: {
  * @category getters
  */
 export const operatorWord: {
+  /**
+   * Data-last: the comparison first, for a pipe from the kind of column.
+   *
+   * **Example** (A text column's Contains)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { operatorWord } from "@inventory/data-table/QueryWords.rules"
+   *
+   * pipe("Text" as const, operatorWord("Contains")) // => O.some("Contains")
+   * ```
+   */
   (operator: ConditionOperator): (kind: ConditionKind) => O.Option<string>
+  /**
+   * Data-first: the kind of column and the comparison.
+   *
+   * **Example** (A yes or no column offers no Contains)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { operatorWord } from "@inventory/data-table/QueryWords.rules"
+   *
+   * operatorWord("Boolean", "Contains") // => O.none()
+   * ```
+   */
   (kind: ConditionKind, operator: ConditionOperator): O.Option<string>
 } = dual(2, (kind: ConditionKind, operator: ConditionOperator): O.Option<string> => {
   const words: { readonly [Op in ConditionOperator]?: string } = queryWords.operators[kind]

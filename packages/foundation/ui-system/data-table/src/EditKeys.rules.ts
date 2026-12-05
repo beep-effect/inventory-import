@@ -47,7 +47,35 @@ const plain = (event: KeyPress): boolean => !event.ctrlKey && !event.metaKey && 
  * @category getters
  */
 export const editKeyOf: {
+  /**
+   * Data-last: whether focus is inside an editor first, for a pipe from the press.
+   *
+   * **Example** (A plain F2 on the grid)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { editKeyOf } from "@inventory/data-table/EditKeys.rules"
+   * import { EditKey } from "@inventory/data-table/values/EditorKey.value"
+   *
+   * const f2 = { key: "F2", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false }
+   * pipe(f2, editKeyOf(false)) // => O.some(EditKey.cases.F2.make({}))
+   * ```
+   */
   (inEditor: boolean): (event: KeyPress) => O.Option<EditKey>
+  /**
+   * Data-first: the press and whether focus is inside an editor.
+   *
+   * **Example** (Ctrl+Z inside an editor is the box's own)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { editKeyOf } from "@inventory/data-table/EditKeys.rules"
+   *
+   * const undo = { key: "z", ctrlKey: true, metaKey: false, altKey: false, shiftKey: false }
+   * editKeyOf(undo, true) // => O.none()
+   * ```
+   */
   (event: KeyPress, inEditor: boolean): O.Option<EditKey>
 } = dual(2, (event: KeyPress, inEditor: boolean): O.Option<EditKey> => {
   if (inEditor) return O.none()
@@ -73,7 +101,47 @@ export const editKeyOf: {
  * @category getters
  */
 export const editIntent: {
+  /**
+   * Data-last: where focus is, the key and who is looking first, for a pipe from the outline.
+   *
+   * **Example** (An editor's Ctrl+Z takes back the last edit)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { editIntent } from "@inventory/data-table/EditKeys.rules"
+   * import { EditAccess, EditIntent, EditKey } from "@inventory/data-table/values/EditorKey.value"
+   * import { GridAt, GridOutline } from "@inventory/data-table/values/GridState.value"
+   *
+   * const outline = GridOutline.make({ lines: [{ _tag: "Heading" }], columns: ["sku"], page: 10 })
+   * const onHeading = GridAt.make({
+   *   focus: { cell: { line: "heading", column: "sku" }, line: 0, column: 0 },
+   *   control: false,
+   *   handle: false
+   * })
+   * const editor = EditAccess.cases.Editor.make({ edits: ["sku"] })
+   * pipe(outline, editIntent(onHeading, EditKey.cases.Undo.make({}), editor)) // => EditIntent.cases.Undo.make({})
+   * ```
+   */
   (at: GridAt, key: EditKey, access: EditAccess): (outline: GridOutline) => EditIntent
+  /**
+   * Data-first: the outline, where focus is, the key and who is looking.
+   *
+   * **Example** (A viewer's Ctrl+Z passes to the grid)
+   *
+   * ```ts
+   * import { editIntent } from "@inventory/data-table/EditKeys.rules"
+   * import { EditAccess, EditIntent, EditKey } from "@inventory/data-table/values/EditorKey.value"
+   * import { GridAt, GridIntent, GridOutline } from "@inventory/data-table/values/GridState.value"
+   *
+   * const outline = GridOutline.make({ lines: [{ _tag: "Heading" }], columns: ["sku"], page: 10 })
+   * const onHeading = GridAt.make({
+   *   focus: { cell: { line: "heading", column: "sku" }, line: 0, column: 0 },
+   *   control: false,
+   *   handle: false
+   * })
+   * editIntent(outline, onHeading, EditKey.cases.Undo.make({}), EditAccess.cases.Viewer.make({})) // => EditIntent.cases.Grid.make({ intent: GridIntent.cases.Pass.make({}) })
+   * ```
+   */
   (outline: GridOutline, at: GridAt, key: EditKey, access: EditAccess): EditIntent
 } = dual(4, (outline: GridOutline, at: GridAt, key: EditKey, access: EditAccess): EditIntent => {
   const grid = (intent: GridIntent) => EditIntent.cases.Grid.make({ intent })
@@ -106,7 +174,36 @@ export const editIntent: {
  * @category getters
  */
 export const editorKeyOf: {
+  /**
+   * Data-last: the press first, for a pipe from the editor's kind.
+   *
+   * **Example** (Enter in a text box confirms and stays)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { editorKeyOf } from "@inventory/data-table/EditKeys.rules"
+   * import { EditorKey } from "@inventory/data-table/values/EditorKey.value"
+   *
+   * const enter = { key: "Enter", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false }
+   * pipe("Text" as const, editorKeyOf(enter)) // => O.some(EditorKey.cases.Confirm.make({ leave: "Stay" }))
+   * ```
+   */
   (event: KeyPress): (kind: EditorKind) => O.Option<EditorKey>
+  /**
+   * Data-first: the editor's kind and the press.
+   *
+   * **Example** (Tab from an open list keeps the value)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { editorKeyOf } from "@inventory/data-table/EditKeys.rules"
+   * import { EditorKey } from "@inventory/data-table/values/EditorKey.value"
+   *
+   * const tab = { key: "Tab", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false }
+   * editorKeyOf("Choice", tab) // => O.some(EditorKey.cases.Keep.make({ leave: "Next" }))
+   * ```
+   */
   (kind: EditorKind, event: KeyPress): O.Option<EditorKey>
 } = dual(2, (kind: EditorKind, event: KeyPress): O.Option<EditorKey> => {
   if (event.ctrlKey || event.metaKey || event.altKey) return O.none()
@@ -134,7 +231,47 @@ export const editorKeyOf: {
  * @category getters
  */
 export const doubleClickIntent: {
+  /**
+   * Data-last: where focus is and who is looking first, for a pipe from the outline.
+   *
+   * **Example** (A viewer's double-click changes nothing)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { doubleClickIntent } from "@inventory/data-table/EditKeys.rules"
+   * import { EditAccess, EditIntent } from "@inventory/data-table/values/EditorKey.value"
+   * import { GridAt, GridIntent, GridOutline } from "@inventory/data-table/values/GridState.value"
+   *
+   * const outline = GridOutline.make({ lines: [{ _tag: "Heading" }], columns: ["sku"], page: 10 })
+   * const onHeading = GridAt.make({
+   *   focus: { cell: { line: "heading", column: "sku" }, line: 0, column: 0 },
+   *   control: false,
+   *   handle: false
+   * })
+   * pipe(outline, doubleClickIntent(onHeading, EditAccess.cases.Viewer.make({}))) // => EditIntent.cases.Grid.make({ intent: GridIntent.cases.Pass.make({}) })
+   * ```
+   */
   (at: GridAt, access: EditAccess): (outline: GridOutline) => EditIntent
+  /**
+   * Data-first: the outline, where focus is and who is looking.
+   *
+   * **Example** (A double-click on a heading opens no editor)
+   *
+   * ```ts
+   * import { doubleClickIntent } from "@inventory/data-table/EditKeys.rules"
+   * import { EditAccess, EditIntent } from "@inventory/data-table/values/EditorKey.value"
+   * import { GridAt, GridIntent, GridOutline } from "@inventory/data-table/values/GridState.value"
+   *
+   * const outline = GridOutline.make({ lines: [{ _tag: "Heading" }], columns: ["sku"], page: 10 })
+   * const onHeading = GridAt.make({
+   *   focus: { cell: { line: "heading", column: "sku" }, line: 0, column: 0 },
+   *   control: false,
+   *   handle: false
+   * })
+   * const editor = EditAccess.cases.Editor.make({ edits: ["sku"] })
+   * doubleClickIntent(outline, onHeading, editor) // => EditIntent.cases.Grid.make({ intent: GridIntent.cases.Pass.make({}) })
+   * ```
+   */
   (outline: GridOutline, at: GridAt, access: EditAccess): EditIntent
 } = dual(3, (outline: GridOutline, at: GridAt, access: EditAccess): EditIntent =>
   editIntent(outline, at, EditKey.cases.F2.make({}), access)
@@ -152,7 +289,32 @@ export const doubleClickIntent: {
  * @category getters
  */
 export const tabTarget: {
+  /**
+   * Data-last: the column, the way out and the columns that edit first, for a pipe from the row's columns.
+   *
+   * **Example** (Tab skips a column that does not edit)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { tabTarget } from "@inventory/data-table/EditKeys.rules"
+   *
+   * pipe(["sku", "name", "qty"], tabTarget("sku", "Next", ["sku", "qty"])) // => O.some("qty")
+   * ```
+   */
   (column: string, leave: Leave, edits: ReadonlyArray<string>): (columns: ReadonlyArray<string>) => O.Option<string>
+  /**
+   * Data-first: the row's columns, the column, the way out and the columns that edit.
+   *
+   * **Example** (Tab from the last column that edits stays)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { tabTarget } from "@inventory/data-table/EditKeys.rules"
+   *
+   * tabTarget(["sku", "name", "qty"], "qty", "Next", ["sku", "qty"]) // => O.none()
+   * ```
+   */
   (columns: ReadonlyArray<string>, column: string, leave: Leave, edits: ReadonlyArray<string>): O.Option<string>
 } = dual(
   4,
