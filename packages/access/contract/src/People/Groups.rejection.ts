@@ -15,7 +15,7 @@ import { $I } from "../internal/identity.ts"
 const reason = Sentence.pipe(S.annotateKey({ description: "What happened and what to do, in words for the person." }))
 
 /**
- * The team, member or defined role is not in this organization.
+ * The team, member or defined role is not in this organization
  *
  * @category errors
  */
@@ -33,7 +33,7 @@ export class GroupNotFound extends S.TaggedError<GroupNotFound, { readonly brand
 }
 
 /**
- * The person is a member but has no sign-in account, so they cannot be added to a team.
+ * The person has no sign-in account, so they cannot be added to a team
  *
  * @category errors
  */
@@ -54,7 +54,7 @@ export class TeamMemberRefused extends S.TaggedError<TeamMemberRefused, { readon
 }
 
 /**
- * The defined role would grant a plugin permission its base does not have, or the member's stored role is not that base.
+ * The defined role would grant more than its base, or the member's stored role is not that base
  *
  * @category errors
  */

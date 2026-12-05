@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -34,13 +35,19 @@ export const theirValue: {
         EditValue.cases.String.make({
           value: O.match(options, {
             onNone: () => `${value} ${harnessWords.theirs}`,
+            // The option after the stored one, round to the first; a value not among the options stays.
             onSome: (listed) =>
-              O.getOrElse(
-                O.flatMap(A.findFirstIndex(listed, (option) => option === value), (index) =>
-                  A.get(listed, (index + 1) % listed.length)
-                ),
-                () => value
-              )
+              A.match(listed, {
+                onEmpty: () => value,
+                onNonEmpty: (some) =>
+                  O.match(
+                    A.findFirstIndex(some, (option) => option === value),
+                    {
+                      onNone: () => value,
+                      onSome: (index) => A.headNonEmpty(A.rotate(some, -(index + 1)))
+                    }
+                  )
+              })
           })
         })
       )

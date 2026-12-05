@@ -142,6 +142,7 @@ export declare namespace CatalogState {
       readonly actionLabel?: string
       readonly detail: string
       readonly agent: string | null
+      readonly operator: string | null
       readonly reference: string | null
       readonly createdAt: string
     }>

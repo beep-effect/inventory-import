@@ -1,8 +1,9 @@
 /**
  * The scratchpad: a folder beside the workspaces, not one of them (`scratchpad/`), whose experiments import every
  * package of the repository from the root's install. An idea is tried in a folder of its own
- * (`scratchpad/experiments/<name>/`). The root check type-checks its TypeScript with the shared Effect profile
- * and checks imports, keys and home paths.
+ * (`scratchpad/experiments/<name>/`); the root's install, build and deploy stay independent. The root check
+ * type-checks its TypeScript with the shared Effect profile and applies the formatter, the experiment layout and the
+ * source laws.
  *
  * **Details**
  *
@@ -14,7 +15,7 @@
  *   configuration as the CLI writes it; then the type-checker with the Effect diagnostics.
  * - `scratch graduate` and `scratch drop` end an experiment: its folder is deleted, the libraries only it named are
  *   removed, and one line of what was learned is appended to `scratchpad/LOG.md`. Moving code into a package is the
- *   person's, before graduating; there the repository's laws apply to it.
+ *   person's, before graduating.
  *
  * @packageDocumentation
  */
@@ -56,8 +57,10 @@ import {
   uncheckedLines
 } from "./ScratchDirectives.rules.ts"
 import { scratchpadFiles } from "./ScratchFiles.data.ts"
-import { Template, filesOf, needsProver, servesPage, templates } from "./ScratchTemplates.data.ts"
+import type { TemplateFile } from "./ScratchTemplates.data.ts"
+import { Template, filesOf, needsProver, servesPage, templateFile, templates } from "./ScratchTemplates.data.ts"
 import type { Install, Listing, RunTests } from "./ScratchTools.task.ts"
+import { lastLines } from "./ScratchTools.task.ts"
 
 // What the tests and the other commands import from this path, which keeps serving them.
 /**
@@ -1259,14 +1262,60 @@ interface Reading {
   readonly manifest: ScratchPackage
 }
 
-/** The scratchpad as the rules read it: its folders, its experiments and its package.json. */
-const reading = Effect.fn("Scratch.reading")(function* (): Effect.fn.Return<Reading, RepoError, Repo> {
+/** Read the independent scratchpad manifest from the repository root. */
+const readScratchManifest = Effect.fn("Scratch.readScratchManifest")(function* (): Effect.fn.Return<
+  Pick<Reading, "dir" | "manifestFile" | "manifestText" | "manifest">,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const dir = repo.join(repo.root, scratchpad)
   const manifestFile = repo.join(dir, "package.json")
   if (!(yield* repo.exists(manifestFile))) {
     return yield* refuse(manifestFile, `${scratchpad}/package.json is not there: this repository has no scratchpad`)
   }
+  const manifestText = yield* repo.text(manifestFile)
+  const manifest = yield* decodeJsonc(ScratchPackage)(`${scratchpad}/package.json`, manifestText)
+  return { dir, manifestFile, manifestText, manifest }
+})
+
+const missingLockfile = `lists libraries and ${scratchpad}/bun.lock is not there: run \`bun install --cwd ${scratchpad}\` and commit ${scratchpad}/bun.lock`
+
+/**
+ * Restore the scratchpad's locked libraries before a compiler, test runner or dev server loads an experiment.
+ *
+ * **Details**
+ *
+ * An empty scratchpad manifest can omit its lockfile. When a lockfile exists, the frozen install also checks that it
+ * still agrees with the manifest after the last dependency is removed.
+ *
+ * @category programs
+ */
+export const scratchDependencies = Effect.fn("Scratch.scratchDependencies")(function* (
+  install: Install
+): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  const { dir, manifest } = yield* readScratchManifest()
+  const lockfile = `${scratchpad}/bun.lock`
+  if (!(yield* repo.exists(repo.join(dir, "bun.lock")))) {
+    const declared = { ...manifest.dependencies, ...manifest.devDependencies }
+    if (R.isEmptyReadonlyRecord(declared)) return
+    return yield* refuse(`${scratchpad}/package.json`, missingLockfile)
+  }
+  const installed = yield* install
+  if (installed.code !== 0) {
+    return yield* refuse(
+      lockfile,
+      `the frozen scratchpad install failed. If the manifest changed, run \`bun install --cwd ${scratchpad}\` and commit the updated lockfile. Bun reported:\n${lastLines(installed.output)}`
+    )
+  }
+})
+
+/** The scratchpad as the rules read it: its folders, its experiments and its package.json. */
+const reading = Effect.fn("Scratch.reading")(function* (): Effect.fn.Return<Reading, RepoError, Repo> {
+  const repo = yield* Repo
+  const source = yield* readScratchManifest()
+  const { dir } = source
   const experimentsDir = repo.join(dir, "experiments")
   const entries = yield* repo.entries(experimentsDir)
   const folders = A.sort(
@@ -1288,9 +1337,7 @@ const reading = Effect.fn("Scratch.reading")(function* (): Effect.fn.Return<Read
     }),
     { concurrency: 1 }
   )
-  const manifestText = yield* repo.text(manifestFile)
-  const manifest = yield* decodeJsonc(ScratchPackage)(`${scratchpad}/package.json`, manifestText)
-  return { dir, experimentsDir, experiments, manifestFile, manifestText, manifest }
+  return { ...source, experimentsDir, experiments }
 })
 
 const today = Effect.map(DateTime.now, DateTime.startOf("day"))
@@ -1371,7 +1418,23 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
     template: options.template,
     libraries: []
   })
-  const files = A.prepend(filesOf(options.template)(slug), {
+  const sources = filesOf(options.template)(slug)
+  const formatter = repo.join(repo.root, "node_modules", ".bin", "oxfmt")
+  const formatted = (yield* repo.exists(formatter))
+    ? yield* Effect.forEach(
+        sources,
+        Effect.fnUntraced(function* (source: TemplateFile): Effect.fn.Return<TemplateFile, RepoError> {
+          const file = repo.join(folder, source.name)
+          const answer = yield* repo.run(formatter, [`--stdin-filepath=${file}`], { stdin: source.text })
+          if (answer.code !== 0 || Str.isEmpty(answer.stdout)) {
+            return yield* refuse(file, `could not format the generated file with oxfmt: ${toolDisplay(answer).output}`)
+          }
+          return templateFile({ name: source.name, text: answer.stdout })
+        }),
+        { concurrency: 1 }
+      )
+    : sources
+  const files = A.prepend(formatted, {
     name: "NOTE.md",
     text: noteText({ name: slug, note, question: options.question })
   })
@@ -1631,6 +1694,19 @@ export const scratchCheck: {
         ),
       { concurrency: 1 }
     )
+    const testFile = /\.(?:test\.tsx?|types\.ts)$/
+    const outsideExperiments = A.map(
+      A.filter(
+        code,
+        (path) =>
+          Str.startsWith(`${scratchpad}/`)(path) &&
+          !A.some(state.experiments, (experiment) =>
+            Str.startsWith(`${scratchpad}/experiments/${experiment.slug}/`)(path)
+          ) &&
+          testFile.test(path)
+      ),
+      (path) => problem(path, "put this test under its experiment's test/ folder")
+    )
     const perExperiment = A.flatMap(state.experiments, (experiment) => {
       const where = `${scratchpad}/experiments/${experiment.slug}`
       const nested = A.filter(experiment.paths, (path) => {
@@ -1642,13 +1718,19 @@ export const scratchCheck: {
           ) || O.contains(A.last(segments), "node_modules")
         )
       })
+      const misplaced = A.filter(experiment.paths, (path) => testFile.test(path) && !Str.startsWith("test/")(path))
       return A.appendAll(
-        A.map(nested, (path) =>
-          problem(
-            `${where}/${path}`,
-            "an experiment has no install of its own: a library goes in the scratchpad's package.json and is named in the experiment's NOTE.md (`libraries:`). Remove this"
+        [
+          ...A.map(misplaced, (path) =>
+            problem(`${where}/${path}`, "put this test under the experiment's test/ folder")
+          ),
+          ...A.map(nested, (path) =>
+            problem(
+              `${where}/${path}`,
+              "an experiment has no install of its own: a library goes in the scratchpad's package.json and is named in the experiment's NOTE.md (`libraries:`). Remove this"
+            )
           )
-        ),
+        ],
         O.isSome(experiment.note)
           ? []
           : [
@@ -1697,12 +1779,7 @@ export const scratchCheck: {
     const hasLockfile = yield* repo.exists(lockfile)
     const unlocked =
       A.isReadonlyArrayNonEmpty(declared) && !hasLockfile
-        ? [
-            problem(
-              `${scratchpad}/package.json`,
-              `lists libraries and ${scratchpad}/bun.lock is not there: run \`bun install --cwd ${scratchpad}\` and commit ${scratchpad}/bun.lock`
-            )
-          ]
+        ? [problem(`${scratchpad}/package.json`, missingLockfile)]
         : []
     // Its configuration is the CLI's (scratch new writes it): a file that differs would be read by nothing that checks it.
     const configs = yield* Effect.forEach(
@@ -1758,6 +1835,7 @@ export const scratchCheck: {
     )
     const problems = A.flatten([
       perExperiment,
+      outsideExperiments,
       listing,
       A.flatten(turnedOff),
       sharedProblems,

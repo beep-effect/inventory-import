@@ -288,7 +288,21 @@ export const checkEffectProjects = Effect.fn("EffectProjects.check")(function* (
     }),
     { concurrency: 1 }
   )
-  const checked = yield* Effect.forEach(projects, ([file]) => checkProject(file), { concurrency: 2 })
+  // Every project runs to its end, so one failing project never hides another's findings.
+  const results = yield* Effect.forEach(projects, ([file]) => Effect.result(checkProject(file)), { concurrency: 2 })
+  const [checked, failed] = A.separate(results)
+  if (A.isReadonlyArrayNonEmpty(failed)) {
+    const [first] = failed
+    return yield* failed.length === 1
+      ? first
+      : RepoError.make({
+          path: first.path,
+          message: `${failed.length} of ${projects.length} Effect diagnostics projects failed.\n\n${A.join(
+            A.map(failed, (error) => `${error.path}: ${error.message}`),
+            "\n\n"
+          )}`
+        })
+  }
   const covered = HashSet.fromIterable(A.flatten(checked))
   const missing = A.filter(sources, (file) => !HashSet.has(covered, file))
   if (A.isReadonlyArrayNonEmpty(missing)) {

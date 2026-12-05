@@ -15,7 +15,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 import { $I } from "./identity.ts"
 
 /**
- * The action recorded for a team or a defined role.
+ * The action recorded for a team or a defined role
  *
  * @category models
  */
@@ -32,6 +32,10 @@ export const GroupAction = LiteralKit([
 export type GroupAction = typeof GroupAction.Type
 
 /**
+ * An audit line for a team or a defined role
+ *
+ * **Details**
+ *
  * What the audit line says, and the fact the Activity screen reads.
  *
  * @category models
@@ -47,7 +51,7 @@ export class GroupRecord extends S.Opaque<GroupRecord, { readonly brand: unique 
 ) {}
 
 /**
- * A team or defined-role change the audit records.
+ * A team or defined-role change the audit records
  *
  * @category models
  */

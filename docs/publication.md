@@ -6,9 +6,15 @@ description: How to check the proposed merge before publishing, read the result,
 
 # Publishing and diagnosing CI
 
-Run `bun install --frozen-lockfile` in each checkout. Bun's prepare step applies the compiler patches, registers the documentation hooks, and installs the pinned Lefthook pre-push adapter. Use the Bun and Node versions in `.bun-version` and `.tool-versions`. Install ripgrep, Chromium or Chrome, and the Java version in the ontology's ROBOT lock for the checks that need them.
+Run `bun install --frozen-lockfile` in each checkout. Bun's prepare step applies the compiler patches, registers the documentation hooks, and installs the pinned Lefthook pre-push and pre-commit adapters. Use the Bun and Node versions in `.bun-version` and `.tool-versions`. Install ripgrep, Chromium or Chrome, and the Java version in the ontology's ROBOT lock for the checks that need them.
 
 Run `bun run check:changed` before a commit. Checks need no slot.
+
+The pre-commit hook runs `bun run beep lint fix --staged`: the imports law's repair, oxlint's fixes and oxfmt over the
+staged files whose working copy is the staged one, and the fixes join the commit. A partially staged file is named and
+left as it is, and a merge being committed is left alone. It never refuses a commit; what it cannot fix is printed, and
+hosted CI stays the check ([decision](../explorations/ideal-architecture/decisions/2026-12-05-pre-commit-runs-lint-fix.md)).
+A checkout installed before it registers the hook with `bun install`.
 
 ### Push a feature branch
 
