@@ -293,6 +293,36 @@ export const emptyWhenLeftOut: {
 })
 
 /**
+ * The four codec statics a schema of the wire carries: decode and encode, each as an `Effect` and as an `Option`.
+ *
+ * **When to use**
+ *
+ * Handed to `withStatics`, last in a schema's pipe, so callers decode and encode through the schema itself.
+ *
+ * **Example** (A count's text with its codecs)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+ * import { codecStatics } from "@beep/schema/Wire"
+ *
+ * const Count = S.FiniteFromString.pipe(withStatics(codecStatics))
+ *
+ * Count.decodeOption("3")
+ * // => O.some(3)
+ * ```
+ *
+ * @category constructors
+ */
+export const codecStatics = <Schema extends S.Codec<unknown, unknown>>(schema: Schema) => ({
+  decodeEffect: S.decodeEffect(schema),
+  decodeOption: S.decodeOption(schema),
+  encodeEffect: S.encodeEffect(schema),
+  encodeOption: S.encodeOption(schema)
+})
+
+/**
  * A value awaiting domain validation
  *
  * **Details**
