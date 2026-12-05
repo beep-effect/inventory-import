@@ -12,6 +12,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -103,46 +104,57 @@ describe("private telemetry", () => {
         }).pipe(Effect.provideService(HttpClient.HttpClient, answering)),
         tools: Effect.fnUntraced(function* (root): Effect.fn.Return<Partial<AppShape>, never, FileSystem.FileSystem> {
           const fs = yield* FileSystem.FileSystem
+          const receipt = root + "/.wrangler/private-telemetry/http-port"
+          const withdrawn = fs
+            .exists(receipt)
+            .pipe(Effect.tap((exists) => Effect.sync(() => expect(exists).toBe(false))))
+          const lock = (tool: ToolRun) =>
+            tool.args[0] === "--exclusive"
+              ? withdrawn.pipe(Effect.as(""))
+              : fs.writeFileString(root + "/.local/state/inventory-portless/proxy.port", "2443").pipe(Effect.as(""))
+          const curl = Effect.fnUntraced(function* (
+            tool: ToolRun
+          ): Effect.fn.Return<string, PlatformError.PlatformError> {
+            if (!Str.endsWith("/api/health")(tool.args.at(-1) ?? "")) return "1"
+            expect(tool.args).toContain("\n%{http_code} %header{x-portless}")
+            yield* withdrawn
+            const count = MutableRef.updateAndGet(routeProbes, (value) => value + 1)
+            if (count === 1) return "\n502 1"
+            return routePort.pipe(MutableRef.get, O.isSome)
+              ? "\n200 1"
+              : "No app registered for <strong>grafana</strong>\n404 1"
+          })
+          const docker = Effect.fnUntraced(function* (
+            tool: ToolRun
+          ): Effect.fn.Return<string, PlatformError.PlatformError> {
+            const last = tool.args.at(-1)
+            if (last === "-d" || last === "--volumes") {
+              expect(MutableRef.get(routeProbes)).toBe(2)
+              yield* withdrawn
+              return ""
+            }
+            const ports: Readonly<Record<string, string>> = { "3000": "40001", "4318": "40002", "4317": "40003" }
+            const native = R.get(ports, last ?? "").pipe(
+              O.getOrElse(() => expect.unreachable("unknown container port"))
+            )
+            return "127.0.0.1:" + native
+          })
+          const alias = (tool: ToolRun) =>
+            Effect.sync(() => {
+              expect(tool.args[0]).toBe("alias")
+              MutableRef.set(routePort, tool.args[1] === "--remove" ? O.none() : O.some(40001))
+              MutableRef.set(routeProbes, 0)
+              return ""
+            })
           const capture: AppShape["capture"] = Effect.fnUntraced(function* (
             tool
           ): Effect.fn.Return<ToolAnswer, PlatformError.PlatformError> {
             MutableRef.update(ran, A.append(tool))
-            const receipt = root + "/.wrangler/private-telemetry/http-port"
-            if (tool.command === "flock" && tool.args[0] === "--exclusive") {
-              const exists = yield* fs.exists(receipt)
-              expect(exists).toBe(false)
-            } else if (tool.command === "flock") {
-              yield* fs.writeFileString(root + "/.local/state/inventory-portless/proxy.port", "2443")
-            }
-            const last = tool.args.at(-1)
-            if (tool.args[0] === "alias") {
-              MutableRef.set(routePort, tool.args[1] === "--remove" ? O.none() : O.some(40001))
-              MutableRef.set(routeProbes, 0)
-            }
-            if (tool.command === "curl" && Str.endsWith("/api/health")(last ?? "")) {
-              expect(tool.args).toContain("\n%{http_code} %header{x-portless}")
-              const count = MutableRef.updateAndGet(routeProbes, (value) => value + 1)
-              const exists = yield* fs.exists(receipt)
-              expect(exists).toBe(false)
-              const hasAlias = routePort.pipe(MutableRef.get, O.isSome)
-              const stdout =
-                count === 1 ? "\n502 1" : hasAlias ? "\n200 1" : "No app registered for <strong>grafana</strong>\n404 1"
-              return { stdout, stderr: "", code: 0 }
-            }
-            if (tool.command === "docker" && (last === "-d" || last === "--volumes")) {
-              expect(MutableRef.get(routeProbes)).toBe(2)
-              const exists = yield* fs.exists(receipt)
-              expect(exists).toBe(false)
-            }
-            const stdout =
-              tool.command === "curl"
-                ? "1"
-                : last === "3000"
-                  ? "127.0.0.1:40001"
-                  : last === "4318"
-                    ? "127.0.0.1:40002"
-                    : "127.0.0.1:40003"
-            return { stdout, stderr: "", code: 0 }
+            const commands: Readonly<
+              Record<string, (input: ToolRun) => Effect.Effect<string, PlatformError.PlatformError>>
+            > = { flock: lock, curl, docker, portless: alias }
+            const run = R.get(commands, tool.command).pipe(O.getOrElse(() => expect.unreachable("unknown tool")))
+            return { stdout: yield* run(tool), stderr: "", code: 0 }
           }, Effect.orDie)
           return { capture, installed: () => Effect.succeed("portless") }
         })
