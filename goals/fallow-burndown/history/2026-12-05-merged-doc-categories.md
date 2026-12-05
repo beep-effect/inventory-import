@@ -50,3 +50,11 @@ from removal of duplicates and adds a CRLF fixture for a value continuing onto t
 The paired measurement runs the original four suites plus DocMaintenance and the same CRLF fixture
 on each source revision. This supplies a common coverage scope for the category rewrite.
 [Maintenance fixtures](https://github.com/beep-effect/inventory-import/blob/742e49ecc/packages/tooling/tool/cli/test/DocMaintenance.test.ts)
+
+All 53 tests passed on both revisions. With those five suites, the category reducer at line 736 on
+`742e49ecc` measured 10 cyclomatic, 8 cognitive and 10.0 CRAP with 100% coverage. On `bd9afa40c`
+the reducer at line 759 measured 3 cyclomatic, 2 cognitive and 3.0 CRAP. The extracted
+`replaceCategory` measured 2 cyclomatic, 1 cognitive and 2.0 CRAP. Both had 100% coverage.
+No measured function in this file reached 30 CRAP on either side of this five-suite comparison.
+[Base report](https://github.com/beep-effect/inventory-import/actions/runs/47526334582/artifacts/15936272541)
+and [changed report](https://github.com/beep-effect/inventory-import/actions/runs/47526334582/artifacts/15936980828).
