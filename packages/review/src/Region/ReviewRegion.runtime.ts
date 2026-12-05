@@ -19,6 +19,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -702,7 +703,7 @@ export const makeRegion: {
     change: (update) =>
       registry.update(ui, (before) => {
         const patch = update(before)
-        const now = { ...before }
+        const now = Struct.assign(before, {})
         const fields: Readonly<Record<string, unknown>> = now
         const same = A.every(R.toEntries<string, unknown>(patch), ([key, value]) => Object.is(fields[key], value))
         return same ? before : { ...now, ...patch }

@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
 import { reasonOf, whyShown } from "@inventory/review/Draft/DraftWords.rules"
@@ -43,7 +44,7 @@ const reasonFor = (input: { readonly standing: RowStanding; readonly kind: Probl
 describe("review refuses empty rivals and choices, and a blank reason falls back (answer 8)", () => {
   it("a problem with an empty rivals list is refused, so the row never turns Ready without a word", () => {
     const isProblem = S.is(Problem)
-    assertFalse(isProblem({ ...Problem.make({ kind: "copy" }), rivals: O.some([]) }))
+    assertFalse(isProblem(Struct.assign(Problem.make({ kind: "copy" }), { rivals: O.some([]) })))
     assertTrue(isProblem(Problem.make({ kind: "copy", rivals: O.some(["r2"]) })))
     assertNone(S.decodeOption(Problem)({ kind: "copy", rivals: [] }))
   })
@@ -68,11 +69,15 @@ describe("review refuses empty rivals and choices, and a blank reason falls back
     const kind = ProblemKind.make({ id: "cost", label: "Cost is missing", tone: "Decision", fixable: true })
     const problem = Problem.make({ kind: "cost", answer: { kind: "Type", column: "unitCost" } })
     const standing = ReviewRow.standingOf(O.some(problem))
-    expect(reasonFor({ standing, kind: ProblemKind.make({ ...kind, help: O.some("") }) })).toBe("Cost is missing")
-    expect(reasonFor({ standing, kind: ProblemKind.make({ ...kind, help: O.some(" ") }) })).toBe("Cost is missing")
-    expect(reasonFor({ standing, kind: ProblemKind.make({ ...kind, help: O.some("Each needs a cost.") }) })).toBe(
-      "Each needs a cost."
+    expect(reasonFor({ standing, kind: ProblemKind.make(Struct.assign(kind, { help: O.some("") })) })).toBe(
+      "Cost is missing"
     )
+    expect(reasonFor({ standing, kind: ProblemKind.make(Struct.assign(kind, { help: O.some(" ") })) })).toBe(
+      "Cost is missing"
+    )
+    expect(
+      reasonFor({ standing, kind: ProblemKind.make(Struct.assign(kind, { help: O.some("Each needs a cost.") })) })
+    ).toBe("Each needs a cost.")
   })
 
   it("a Why shows at most 25 words, cut with an ellipsis; one within the budget shows whole", () => {

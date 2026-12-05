@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import * as Csv from "@beep/csv/Csv"
 import { CsvReadOptions } from "@beep/csv/CsvOptions"
@@ -376,7 +377,9 @@ describe("a proposal never overwrites the person's decision", () => {
     const sentence = "This row is a copy of row 4, which was kept. It is left out."
     const told = A.map(rows, (row) =>
       row.id === ready.id
-        ? ReviewRow.make({ ...row, standing: { kind: "LeftOut", reason: sentence, problem: O.none() } })
+        ? ReviewRow.make(
+            Struct.assign(row, { standing: { kind: "LeftOut", reason: sentence, problem: O.none() } } as const)
+          )
         : row
     )
     const foundView = A.findFirst(
@@ -413,7 +416,9 @@ describe("a proposal never overwrites the person's decision", () => {
     })
     const told = A.map(rows, (row) =>
       row.id === ready.id
-        ? ReviewRow.make({ ...row, standing: { kind: "LeftOut", reason: sentence, problem: O.some(offer) } })
+        ? ReviewRow.make(
+            Struct.assign(row, { standing: { kind: "LeftOut", reason: sentence, problem: O.some(offer) } } as const)
+          )
         : row
     )
     const seen = (state: ReviewState) => {
@@ -448,19 +453,21 @@ describe("a proposal never overwrites the person's decision", () => {
     assertDefined(other)
     const told = A.map(rows, (row) =>
       row.id === keptRow.id
-        ? ReviewRow.make({
-            ...row,
-            standing: ReviewRow.standingOf(
-              O.some(
-                Problem.make({ kind: "copy", answer: { kind: "Type", column: "sku" }, rivals: O.some([other.id]) })
+        ? ReviewRow.make(
+            Struct.assign(row, {
+              standing: ReviewRow.standingOf(
+                O.some(
+                  Problem.make({ kind: "copy", answer: { kind: "Type", column: "sku" }, rivals: O.some([other.id]) })
+                )
               )
-            )
-          })
-        : row.id === other.id
-          ? ReviewRow.make({
-              ...row,
-              standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "copy", reason: O.some("Name is empty.") })))
             })
+          )
+        : row.id === other.id
+          ? ReviewRow.make(
+              Struct.assign(row, {
+                standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "copy", reason: O.some("Name is empty.") })))
+              })
+            )
           : row
     )
     const pressed = act({
@@ -514,11 +521,11 @@ describe("a proposal never overwrites the person's decision", () => {
       O.some(Problem.make({ kind: "copy", answer: { kind: "Type", column: "sku" }, rivals: O.some(rivals) }))
     const told = A.map(rows, (row) =>
       row.id === keptRow.id
-        ? ReviewRow.make({ ...row, standing: ReviewRow.standingOf(clash([undecided.id, decided.id])) })
+        ? ReviewRow.make(Struct.assign(row, { standing: ReviewRow.standingOf(clash([undecided.id, decided.id])) }))
         : row.id === undecided.id
-          ? ReviewRow.make({ ...row, standing: ReviewRow.standingOf(clash([keptRow.id, decided.id])) })
+          ? ReviewRow.make(Struct.assign(row, { standing: ReviewRow.standingOf(clash([keptRow.id, decided.id])) }))
           : row.id === decided.id
-            ? ReviewRow.make({ ...row, standing: ReviewRow.standingOf(clash([keptRow.id, undecided.id])) })
+            ? ReviewRow.make(Struct.assign(row, { standing: ReviewRow.standingOf(clash([keptRow.id, undecided.id])) }))
             : row
     )
     const state = {
@@ -1006,7 +1013,7 @@ describe("what the table and the phone show", () => {
 
 it("names the explicit reason, fix evidence, kind help and kind label in that order", () => {
   const kind = ProblemKind.make({ id: "spelling", label: "Spelling", tone: "Decision", fixable: true })
-  const helpful = ProblemKind.make({ ...kind, help: O.some("Use the file's standard spelling.") })
+  const helpful = ProblemKind.make(Struct.assign(kind, { help: O.some("Use the file's standard spelling.") }))
   const fix = Fix.make({
     column: "name",
     to: "Washer",
@@ -1023,7 +1030,7 @@ it("names the explicit reason, fix evidence, kind help and kind label in that or
     const problem = Problem.make({
       kind: currentKind.id,
       reason: O.some(reason),
-      answer: { kind: "Fix", column: O.none(), fix: Fix.make({ ...fix, why: Why.make({ basis }) }) }
+      answer: { kind: "Fix", column: O.none(), fix: Fix.make(Struct.assign(fix, { why: Why.make({ basis }) })) }
     })
     const row = ReviewRow.make({
       id: "washer",
@@ -1108,7 +1115,7 @@ describe("blocked rows", () => {
         line: 2,
         cells: {},
         standing: ReviewRow.standingOf(
-          O.some(Problem.make({ ...blocks, answer: { kind: "Fix", column: O.some("name"), fix } }))
+          O.some(Problem.make(Struct.assign(blocks, { answer: { kind: "Fix", column: O.some("name"), fix } } as const)))
         )
       }),
       ReviewRow.make({
@@ -1116,7 +1123,7 @@ describe("blocked rows", () => {
         line: 3,
         cells: {},
         standing: ReviewRow.standingOf(
-          O.some(Problem.make({ ...asks, answer: { kind: "Fix", column: O.some("name"), fix } }))
+          O.some(Problem.make(Struct.assign(asks, { answer: { kind: "Fix", column: O.some("name"), fix } } as const)))
         )
       })
     ]
@@ -1958,17 +1965,18 @@ describe("a model's weak guess", () => {
       ReviewRow.withProblem(
         row,
         O.map(ReviewRow.problemOf(row), (problem) =>
-          Problem.make({
-            ...problem,
-            answer: O.match(Problem.fixOf(problem), {
-              onNone: () => problem.answer,
-              onSome: (fix) => ({
-                kind: "Fix" as const,
-                column: Problem.columnOf(problem),
-                fix: Fix.make({ ...fix, confidence: O.some("Medium") })
+          Problem.make(
+            Struct.assign(problem, {
+              answer: O.match(Problem.fixOf(problem), {
+                onNone: () => problem.answer,
+                onSome: (fix) => ({
+                  kind: "Fix" as const,
+                  column: Problem.columnOf(problem),
+                  fix: Fix.make(Struct.assign(fix, { confidence: O.some("Medium" as const) }))
+                })
               })
             })
-          })
+          )
         )
       )
     )

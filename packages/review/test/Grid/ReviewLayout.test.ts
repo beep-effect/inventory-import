@@ -14,6 +14,7 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -103,15 +104,15 @@ describe("column sizing", () => {
     const input = { columns: [name, sku, buy, make], fixed: 240, room: 620 }
     const plan = planColumns(input)
     expect(sameColumnPlan(plan, planColumns(input))).toBe(true)
-    const changes = [
-      { shown: A.map(plan.shown, (column) => ({ ...column, width: column.width + 1 })) },
-      { shown: A.reverse(plan.shown) },
-      { flex: O.none() },
-      { folded: [] },
-      { minWidth: plan.minWidth + 1 },
-      { scrolls: !plan.scrolls }
+    const changed = [
+      Struct.assign(plan, { shown: A.map(plan.shown, (column) => ({ ...column, width: column.width + 1 })) }),
+      Struct.assign(plan, { shown: A.reverse(plan.shown) }),
+      Struct.assign(plan, { flex: O.none() }),
+      Struct.assign(plan, { folded: [] }),
+      Struct.assign(plan, { minWidth: plan.minWidth + 1 }),
+      Struct.assign(plan, { scrolls: !plan.scrolls })
     ]
-    for (const change of changes) expect(sameColumnPlan(plan, { ...plan, ...change })).toBe(false)
+    for (const other of changed) expect(sameColumnPlan(plan, other)).toBe(false)
   })
 
   it("never cuts a fit column: what must stay and does not fit scrolls sideways instead", () => {
@@ -342,7 +343,7 @@ describe("the work list", () => {
     assertDefined(b)
     expect(nextKind({ list, from: O.some(a.kind.id) })).toEqual(O.some(b.kind.id))
     expect(nextKind({ list, from: O.map(A.last(list), (item) => item.kind.id) })).toEqual(O.some(a.kind.id))
-    const done = A.map(list, (item) => ({ ...item, left: 0, done: true }))
+    const done = A.map(list, (item) => Struct.assign(item, { left: 0, done: true }))
     expect(nextKind({ list: done, from: O.some(a.kind.id) })).toEqual(O.none())
   })
 
@@ -391,7 +392,12 @@ describe("a row already in the system", () => {
     )
     expect(held).toEqual(O.some({ id: stored.id, line: 900, reason: "Already there", decidedBy: "Stored" }))
     expect(
-      heldCsv({ views: viewsOf(emptyState), columns, problemKinds, words: { ...defaultReviewWords, stored: "Stored" } })
+      heldCsv({
+        views: viewsOf(emptyState),
+        columns,
+        problemKinds,
+        words: Struct.assign(defaultReviewWords, { stored: "Stored" })
+      })
     ).toContain("900,Stored,Hex bolt M6")
   })
 

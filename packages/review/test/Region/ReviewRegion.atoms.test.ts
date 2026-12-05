@@ -16,6 +16,7 @@ import * as References from "effect/References"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -887,7 +888,7 @@ describe("the review region's atoms", () => {
   it("keeps the view of every row a decision did not touch, where a kind cannot be settled here", () => {
     // One kind nothing on this screen can settle: the test of that is made once for the region and its table. Made
     // twice, each decision built every undecided row again and handed every row a new view.
-    const kinds = A.map(problemKinds, (kind) => (kind.id === "below" ? { ...kind, fixable: false } : kind))
+    const kinds = A.map(problemKinds, (kind) => (kind.id === "below" ? Struct.assign(kind, { fixable: false }) : kind))
     const at = onPage({ ...startWorld, kinds })
     const group = firstGroup(at)
     const before = at.registry.get(at.region.views)
