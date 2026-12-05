@@ -24,6 +24,8 @@ import type { TraceId } from "@inventory/kernel/Ids"
  * package holds no runtime to log on: `failure` writes the line of a failure that is not a bug, and `defect` reports
  * a bug under a trace it opens and answers that trace's id, the reference the person reads (decision "a defect in the
  * browser opens a trace for its report"). Until it is given, nothing is logged and no defect has a reference.
+ *
+ * @category models
  */
 export type FailureReporting = {
   readonly failure: (error: unknown) => void
@@ -32,12 +34,20 @@ export type FailureReporting = {
 
 let reporting: FailureReporting = { failure: constVoid, defect: () => O.none() }
 
-/** Gives `sayError` the app's way to log a failure and report a defect, as `installTroubleSentences` gives words. */
+/**
+ * Gives `sayError` the app's way to log a failure and report a defect, as `installTroubleSentences` gives words.
+ *
+ * @category programs
+ */
 export const installFailureReporting = (next: FailureReporting): void => {
   reporting = next
 }
 
-/** The way to log a failure and report a defect the app gave last, and one that does neither until it gives one. */
+/**
+ * The way to log a failure and report a defect the app gave last, and one that does neither until it gives one.
+ *
+ * @category getters
+ */
 export const installedReporting = (): FailureReporting => reporting
 
 type TroubleSentences = Readonly<Record<string, string>>
@@ -46,6 +56,8 @@ let troubles: (reader: WordsShape) => TroubleSentences = () => ({})
 /**
  * The sentences a model failure is said in, by kind (the app passes the contract's `modelSentences` at start). An
  * unknown kind reads as the `down` sentence.
+ *
+ * @category programs
  */
 export const installTroubleSentences = (
   sentences: TroubleSentences | ((reader: WordsShape) => TroubleSentences)
@@ -53,10 +65,18 @@ export const installTroubleSentences = (
   troubles = typeof sentences === "function" ? sentences : () => sentences
 }
 
-/** The sentences of a model's trouble the app gave last, by kind, and none until it gives them. */
+/**
+ * The sentences of a model's trouble the app gave last, by kind, and none until it gives them.
+ *
+ * @category getters
+ */
 export const installedTroubles = (reader: WordsShape): TroubleSentences => troubles(reader)
 
-/** A model's refusal in words: a short title and the sentence under it, worked out from the refusal itself. */
+/**
+ * A model's refusal in words: a short title and the sentence under it, worked out from the refusal itself.
+ *
+ * @category models
+ */
 export type RefusalWords = { readonly title: string; readonly sentence: string }
 
 /** A refusal: a tagged failure a model declares. */
@@ -65,6 +85,8 @@ type Refusal = { readonly _tag: string }
 /**
  * The words for every refusal of `Refused`, one entry per tag and none missing: an entry left out, or one named for no
  * refusal, fails the type-check. Each entry words its own refusal, from its fields.
+ *
+ * @category models
  */
 export type RefusalSentences<Refused extends Refusal> = {
   readonly [Tag in Refused["_tag"]]: (rejection: Extract<Refused, { readonly _tag: Tag }>) => RefusalWords
@@ -79,10 +101,46 @@ let refusals: ReadonlyArray<(error: unknown) => O.Option<RefusalWords>> = []
  * tag, so a refusal left without words fails the type-check here, whoever calls it. `sayError` reads them before its
  * fallbacks, so a refusal given words never reads "Something went wrong".
  *
- * @example installRejectionSentences(SomeApi.rejections, { NotOpen: () => ({ title: "...", sentence: "..." }) })
+ * @category programs
  */
 export const installRejectionSentences: {
+  /**
+   * Data-last: choose the wording before its schema.
+   *
+   * **Example** (Explaining why a closed draft cannot be saved)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as S from "effect/Schema"
+   * import { installRejectionSentences, installedRefusals } from "@inventory/client/SayError.runtime"
+   *
+   * const refused = S.TaggedStruct("NotOpen", {})
+   * const words = { NotOpen: () => ({ title: "Editing is closed", sentence: "Open another draft." }) }
+   * installRejectionSentences<typeof refused.Type>(words)(refused)
+   * const latest = installedRefusals().at(-1)
+   * latest && O.getOrThrow(latest(refused.make({}))).sentence
+   * // => "Open another draft."
+   * ```
+   */
   <Refused extends Refusal>(words: RefusalSentences<Refused>): (rejections: S.Schema<Refused>) => void
+  /**
+   * Data-first: register the schema with its wording.
+   *
+   * **Example** (Giving a refused edit its own message)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as S from "effect/Schema"
+   * import { installRejectionSentences, installedRefusals } from "@inventory/client/SayError.runtime"
+   *
+   * const refused = S.TaggedStruct("CannotEdit", {})
+   * const words = { CannotEdit: () => ({ title: "Editing is closed", sentence: "Open another draft." }) }
+   * installRejectionSentences(refused, words)
+   * const latest = installedRefusals().at(-1)
+   * latest && O.getOrThrow(latest(refused.make({}))).sentence
+   * // => "Open another draft."
+   * ```
+   */
   <Refused extends Refusal>(rejections: S.Schema<Refused>, words: RefusalSentences<Refused>): void
 } = dual(
   2,
@@ -95,5 +153,9 @@ export const installRejectionSentences: {
   }
 )
 
-/** The words of every model's refusals the app gave, in the order given, and none until it gives them. */
+/**
+ * The words of every model's refusals the app gave, in the order given, and none until it gives them.
+ *
+ * @category getters
+ */
 export const installedRefusals = (): ReadonlyArray<(error: unknown) => O.Option<RefusalWords>> => refusals

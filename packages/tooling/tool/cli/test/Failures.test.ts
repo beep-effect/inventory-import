@@ -51,6 +51,14 @@ import { inTree, onMain, printed } from "./support/tree.ts"
 
 const header = "/**\n * What the module is for.\n *\n * @packageDocumentation\n */\n"
 
+it("reports the same source lines when the file is supplied before the syntax tree", () => {
+  const source = "Cause.squash(first)\nCause.squash(second)"
+  const file = "packages/x/src/read.ts"
+  const byFile = foundIn(readListed({ file, source }, (program, read) => squashes(read)(program)))
+  expect(byFile).toEqual([1, 2])
+  expect(byFile).toEqual(foundIn(readListed({ file, source }, squashes)))
+})
+
 const squashed: {
   (source: string): (file: string) => ReadonlyArray<number>
   (file: string, source: string): ReadonlyArray<number>

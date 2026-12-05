@@ -3,6 +3,8 @@
  * candidates for the bans' ledgers' base and the one taken, the shared cache's lines, the pin's, the heads a deploy
  * waits on, the reference point's move, the security comment's Markdown and the nightly issue's words. Every sentence a step prints is here.
  *
+ * **Details**
+ *
  * The one thing not to break: each is what the shell or the script it replaces decided and printed, word for word, so
  * a log reads as it did. The Markdown is jq's byte for byte: a `|` in the evidence becomes `\\|` (two backslashes, as
  * jq's `gsub("\\|"; "\\\\|")` wrote it) and a line break a space, and the text ends with jq's `-r` line break.
@@ -39,8 +41,17 @@ const plain = (line: { readonly name: string; readonly value: string }): RunnerL
 /**
  * The candidates for the ledgers' base, in the order they are tried: passing pushes and, on main, the push's
  * `before`. A value left empty is no candidate.
- * @example baseCandidates({ branch: O.some("main"), passed: ["a1"], before: O.some("b2") }) // ["a1", "b2"]
- * @category rules
+ *
+ * **Example** (Trying the successful push before its predecessor)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { baseCandidates } from "./Ci.rules.ts"
+ *
+ * baseCandidates({ branch: O.some("main"), passed: ["a1"], before: O.some("b2") }) // => ["a1", "b2"]
+ * ```
+ *
+ * @category getters
  */
 export const baseCandidates = (input: {
   readonly branch: O.Option<string>
@@ -56,7 +67,7 @@ export const baseCandidates = (input: {
  * The base the ledgers are compared with: the first candidate that holds the ledgers and that HEAD holds; else the
  * first that holds them whose meeting with HEAD holds them too; else none, and the law takes its own.
  *
- * @category rules
+ * @category getters
  */
 export const ledgerBase = (candidates: ReadonlyArray<BaseCandidate>): LedgerBase =>
   pipe(
@@ -77,7 +88,7 @@ export const ledgerBase = (candidates: ReadonlyArray<BaseCandidate>): LedgerBase
 /**
  * What the base step hands the runner: `ledger_base=<commit>` when it named one.
  *
- * @category rules
+ * @category getters
  */
 export const ledgerBaseOutput: (base: LedgerBase) => ReadonlyArray<RunnerLine> = LedgerBase.match({
   Candidate: ({ commit }) => A.of(plain({ name: "ledger_base", value: commit })),
@@ -88,7 +99,7 @@ export const ledgerBaseOutput: (base: LedgerBase) => ReadonlyArray<RunnerLine> =
 /**
  * What the base step says, on standard output.
  *
- * @category rendering
+ * @category formatting
  */
 export const ledgerBaseSentence: (base: LedgerBase) => string = LedgerBase.match({
   Candidate: ({ commit }) => `The bans' ledgers are compared with ${commit}`,
@@ -101,7 +112,7 @@ export const ledgerBaseSentence: (base: LedgerBase) => string = LedgerBase.match
 /**
  * The base step's warning when gh cannot list the branch's passing runs: the runner shows it, and the step goes on.
  *
- * @category rendering
+ * @category constants
  */
 export const ghWarning =
   "::warning::gh could not list this branch's passing runs, so the bans' ledgers fall back to the push's before or the law's own base"
@@ -109,7 +120,7 @@ export const ghWarning =
 /**
  * The shared cache for this run, when every setting is given; none keeps turbo's local cache.
  *
- * @category rules
+ * @category getters
  */
 export const sharedCache = (settings: {
   readonly api: O.Option<string>
@@ -124,7 +135,7 @@ export const sharedCache = (settings: {
 /**
  * The four variables turbo reads, for GITHUB_ENV; the token is a secret, never printed.
  *
- * @category rules
+ * @category getters
  */
 export const sharedCacheEnv = (settings: CacheSettings): ReadonlyArray<RunnerLine> => [
   plain({ name: "TURBO_API", value: settings.api }),
@@ -136,7 +147,7 @@ export const sharedCacheEnv = (settings: CacheSettings): ReadonlyArray<RunnerLin
 /**
  * What the shared cache's step says.
  *
- * @category rendering
+ * @category formatting
  */
 export const sharedCacheSentence = (shared: O.Option<CacheSettings>): string =>
   O.match(shared, {
@@ -176,8 +187,21 @@ const plainOf = (pin: {
 /**
  * The pin's release, hash and Java version, each plain, or the first key, in that order, that is not.
  *
- * @example plainPin(RobotPin.make({ release: O.some("v1.9.11"), sha256: O.some("ab"), javaMajor: O.some(17) })) // Result.succeed({ release: "v1.9.11", sha256: "ab", javaMajor: "17" })
- * @category rules
+ * **Example** (Encoding the numeric Java version for CI)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { RobotPin } from "./Ci.schema.ts"
+ * import { plainPin } from "./Ci.rules.ts"
+ *
+ * const pin = RobotPin.make({ release: O.some("v1.9.11"), sha256: O.some("ab"), javaMajor: O.some(17) })
+ * const plain = Result.getOrThrow(plainPin(pin))
+ * const fields = [plain.release, plain.sha256, plain.javaMajor]
+ * fields // => ["v1.9.11", "ab", "17"]
+ * ```
+ *
+ * @category getters
  */
 export const plainPin = (pin: RobotPin): Result.Result<PlainPin, string> =>
   Result.map(
@@ -192,7 +216,7 @@ export const plainPin = (pin: RobotPin): Result.Result<PlainPin, string> =>
 /**
  * What the pin step says when a value of the pin is not plain, on standard error.
  *
- * @category rendering
+ * @category formatting
  */
 export const pinRefused = (key: string): string => `robot.lock.json has no plain ${key}`
 
@@ -202,7 +226,7 @@ const cacheOf = (temp: string) => `${temp}/cache`
 /**
  * The cache folder for GITHUB_ENV: the reasoner keeps its jar under it.
  *
- * @category rules
+ * @category getters
  */
 export const pinEnv = (temp: string): ReadonlyArray<RunnerLine> =>
   A.of(plain({ name: "XDG_CACHE_HOME", value: cacheOf(temp) }))
@@ -210,10 +234,44 @@ export const pinEnv = (temp: string): ReadonlyArray<RunnerLine> =>
 /**
  * The step's outputs: Java's major version, the jar's hash, and the folder the jar is kept in.
  *
- * @category rules
+ * @category getters
  */
 export const pinOutput: {
+  /**
+   * Data-last. Separating cached releases by version.
+   *
+   * **Example** (Separating cached releases by version)
+   *
+   * ```ts
+   * import { pinOutput } from "./Ci.rules.ts"
+   * import { RobotPin } from "./Ci.schema.ts"
+   * import { plainPin } from "./Ci.rules.ts"
+   * import * as Result from "effect/Result"
+   * import * as O from "effect/Option"
+   *
+   * const pin = Result.getOrThrow(plainPin(RobotPin.make({ release: O.some("v1"), sha256: O.some("ab"), javaMajor: O.some(17) })))
+   *
+   * pinOutput("/work")(pin)[2]?.value // => "/work/cache/inventory-import/robot/v1"
+   * ```
+   */
   (temp: string): (pin: PlainPin) => ReadonlyArray<RunnerLine>
+  /**
+   * Data-first. Setting the Java major version requested by the pin.
+   *
+   * **Example** (Setting the Java major version requested by the pin)
+   *
+   * ```ts
+   * import { pinOutput } from "./Ci.rules.ts"
+   * import { RobotPin } from "./Ci.schema.ts"
+   * import { plainPin } from "./Ci.rules.ts"
+   * import * as Result from "effect/Result"
+   * import * as O from "effect/Option"
+   *
+   * const pin = Result.getOrThrow(plainPin(RobotPin.make({ release: O.some("v1"), sha256: O.some("ab"), javaMajor: O.some(17) })))
+   *
+   * pinOutput(pin, "/work")[0]?.value // => "17"
+   * ```
+   */
   (pin: PlainPin, temp: string): ReadonlyArray<RunnerLine>
 } = dual(2, (pin: PlainPin, temp: string): ReadonlyArray<RunnerLine> => [
   plain({ name: "java", value: pin.javaMajor }),
@@ -225,11 +283,34 @@ export const pinOutput: {
  * The commit `git ls-remote` gives for exactly this ref: it lists every ref whose name ends as the one asked for, so
  * only the line whose name is the ref is read.
  *
- * @example refAt("1111\trefs/heads/a/refs/heads/main\n2222\trefs/heads/main\n", "refs/heads/main") // O.some("2222")
- * @category rules
+ * @category getters
  */
 export const refAt: {
+  /**
+   * Data-last. Ignoring a different branch with the same revision.
+   *
+   * **Example** (Ignoring a different branch with the same revision)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { refAt } from "./Ci.rules.ts"
+   *
+   * refAt("refs/heads/main")("2222\trefs/heads/topic\n") // => O.none()
+   * ```
+   */
   (ref: string): (said: string) => O.Option<string>
+  /**
+   * Data-first. Matching a complete Git ref name.
+   *
+   * **Example** (Matching a complete Git ref name)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { refAt } from "./Ci.rules.ts"
+   *
+   * refAt("1111\trefs/heads/a/refs/heads/main\n2222\trefs/heads/main\n", "refs/heads/main") // => O.some("2222")
+   * ```
+   */
   (said: string, ref: string): O.Option<string>
 } = dual(2, (said: string, ref: string): O.Option<string> =>
   A.findFirst(Str.split("\n")(said), (line) => {
@@ -246,7 +327,7 @@ export const refAt: {
  * staging never goes back. The last passing commit being the checked one or an older one deploys; a newer one does
  * not, since its own run deploys it; none listed, or histories that went apart, cannot be judged.
  *
- * @category rules
+ * @category getters
  */
 export const stagingTurn = (facts: StagingFacts): StagingTurn =>
   O.match(facts.passed, {
@@ -263,7 +344,7 @@ export const stagingTurn = (facts: StagingFacts): StagingTurn =>
  * What staging's step hands the runner: `deploy=true` for the newest commit that passed, `deploy=false` for an older
  * one, and nothing when the job stops.
  *
- * @category rules
+ * @category getters
  */
 export const stagingTurnOutput: (turn: StagingTurn) => ReadonlyArray<RunnerLine> = StagingTurn.match({
   Unknown: () => A.empty(),
@@ -275,7 +356,7 @@ export const stagingTurnOutput: (turn: StagingTurn) => ReadonlyArray<RunnerLine>
 /**
  * What staging's step says, and where: nothing for the newest commit that passed.
  *
- * @category rendering
+ * @category formatting
  */
 export const stagingTurnSaid: (turn: StagingTurn) => O.Option<StagingSaid> = StagingTurn.match({
   Unknown: () =>
@@ -303,14 +384,14 @@ export const stagingTurnSaid: (turn: StagingTurn) => O.Option<StagingSaid> = Sta
  * The reference point: the branch only a passing push run of main moves (docs/reference.md), which the ruleset in
  * `packages/infra/src/GitHub.stack.ts` lets no one else push to.
  *
- * @category rules
+ * @category constants
  */
 export const referenceBranch = "reference"
 
 /**
  * The reference point's full ref, as `git ls-remote` lists it and `git push` names it.
  *
- * @category rules
+ * @category constants
  */
 export const referenceRef = `refs/heads/${referenceBranch}`
 
@@ -318,7 +399,7 @@ export const referenceRef = `refs/heads/${referenceBranch}`
  * What a passing push run of main does to the reference point, from what git said. Only forward, and only to a
  * commit main's history holds: an older run that passes after a newer one keeps the point where it is.
  *
- * @category rules
+ * @category getters
  */
 export const referenceMove = (facts: ReferenceFacts): ReferenceMove =>
   O.match(facts.main, {
@@ -340,7 +421,7 @@ export const referenceMove = (facts: ReferenceFacts): ReferenceMove =>
 /**
  * The commit the step pushes the reference point to, for a move that makes or moves it; none otherwise.
  *
- * @category rules
+ * @category getters
  */
 export const referencePush: (move: ReferenceMove) => O.Option<string> = ReferenceMove.match({
   Unknown: () => O.none(),
@@ -354,7 +435,7 @@ export const referencePush: (move: ReferenceMove) => O.Option<string> = Referenc
 /**
  * What the step says of a move, and where: a refusal goes to standard error and stops the job.
  *
- * @category rendering
+ * @category formatting
  */
 export const referenceSaid: (move: ReferenceMove) => { readonly to: Stream; readonly text: string } =
   ReferenceMove.match({
@@ -391,7 +472,7 @@ export const referenceSaid: (move: ReferenceMove) => { readonly to: Stream; read
  * Whether production may deploy a release after its approval, from what `git ls-remote` said of its branch and of
  * its tag's commit.
  *
- * @category rules
+ * @category getters
  */
 export const releaseHead = (input: {
   readonly branch: string
@@ -420,7 +501,7 @@ export const releaseHead = (input: {
 /**
  * What production's step says on standard error when it refuses; nothing when the release may deploy.
  *
- * @category rendering
+ * @category formatting
  */
 export const releaseHeadRefusal: (head: ReleaseHead) => O.Option<string> = ReleaseHead.match({
   Unknown: ({ branch, tag }) => O.some(`git could not say where ${branch} and ${tag} are, so nothing is deployed.`),
@@ -434,7 +515,7 @@ export const releaseHeadRefusal: (head: ReleaseHead) => O.Option<string> = Relea
 /**
  * The first line of the security comment, by which the step finds its own comment again.
  *
- * @category rules
+ * @category constants
  */
 export const securityMarker = "<!-- fallow-security -->"
 
@@ -444,7 +525,7 @@ const cell = (evidence: string) => pipe(evidence, Str.replaceAll("|", "\\\\|"), 
 /**
  * The security comment's Markdown, as jq wrote it from fallow's report, with its last line break.
  *
- * @category rendering
+ * @category formatting
  */
 export const securityMarkdown = (report: SecurityReport): string => {
   const findings = report.security_findings
@@ -466,7 +547,7 @@ export const securityMarkdown = (report: SecurityReport): string => {
 /**
  * The comment the step wrote before, if any: the first whose body starts with the marker.
  *
- * @category rules
+ * @category getters
  */
 export const stickyComment = (comments: ReadonlyArray<IssueComment>): O.Option<IssueComment> =>
   A.findFirst(comments, (comment) => Str.startsWith(securityMarker)(comment.body))
@@ -474,22 +555,29 @@ export const stickyComment = (comments: ReadonlyArray<IssueComment>): O.Option<I
 /**
  * The label on the nightly proofs' issue.
  *
- * @category rules
+ * @category constants
  */
 export const nightlyLabel = "proofs-nightly"
 
 /**
  * The title of the nightly proofs' issue, when one is opened.
  *
- * @category rules
+ * @category constants
  */
 export const nightlyTitle = "The nightly proofs failed"
 
 /**
  * A run's address on GitHub, as Actions' context builds it.
  *
- * @example runAddress({ server: "https://github.com", repository: "o/r", runId: "7" }) // "https://github.com/o/r/actions/runs/7"
- * @category rules
+ * **Example** (A run's address on GitHub, as Actions' context builds it)
+ *
+ * ```ts
+ * import { runAddress } from "./Ci.rules.ts"
+ *
+ * runAddress({ server: "https://github.com", repository: "o/r", runId: "7" }) // => "https://github.com/o/r/actions/runs/7"
+ * ```
+ *
+ * @category converting
  */
 export const runAddress = (run: {
   readonly server: string
@@ -500,17 +588,40 @@ export const runAddress = (run: {
 /**
  * The comment or issue body: the job's sentence, then the run's address.
  *
- * @category rendering
+ * @category formatting
  */
 export const nightlyBody: {
+  /**
+   * Data-last. Reusing the same run address for a second report.
+   *
+   * **Example** (Reusing the same run address for a second report)
+   *
+   * ```ts
+   * import { nightlyBody } from "./Ci.rules.ts"
+   *
+   * const atRun = nightlyBody("run/17")
+   * atRun("Search failed") // => "Search failed: run/17"
+   * ```
+   */
   (address: string): (sentence: string) => string
+  /**
+   * Data-first. Naming the proof that failed and linking its run.
+   *
+   * **Example** (Naming the proof that failed and linking its run)
+   *
+   * ```ts
+   * import { nightlyBody } from "./Ci.rules.ts"
+   *
+   * nightlyBody("Proof failed", "run/42") // => "Proof failed: run/42"
+   * ```
+   */
   (sentence: string, address: string): string
 } = dual(2, (sentence: string, address: string): string => `${sentence}: ${address}`)
 
 /**
  * The open issue to comment on: the first of the list that is not a pull request, which the list holds too.
  *
- * @category rules
+ * @category getters
  */
 export const issueToComment = (open: ReadonlyArray<OpenIssue>): O.Option<OpenIssue> =>
   A.findFirst(open, (issue) => !issue.pullRequest)

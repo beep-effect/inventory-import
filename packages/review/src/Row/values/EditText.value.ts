@@ -70,7 +70,11 @@ const EditTextFromRaw = S.String.pipe(
     description: "An edit form keeps the raw text and derives its trimmed submission"
   })
 )
-/** The form's checked input and its raw-text codec. */
+/**
+ * The form's checked input and its raw-text codec.
+ *
+ * @category constants
+ */
 export const EditText = {
   shape: EditTextShape,
   decoded: CheckedEditText,
@@ -79,14 +83,28 @@ export const EditText = {
 
 const decodeEdit = S.decodeResult(EditText.codec)
 
-/** The box's text as the form holds it: what was typed, and the value it can submit. */
+/**
+ * The box's text as the form holds it: what was typed, and the value it can submit.
+ *
+ * @category getters
+ */
 export const readEdit = (text: string) => Result.getOrThrowWith(decodeEdit(text), identity)
 
 /**
  * Whether the box holds more than a spreadsheet cell can, once its outside spaces are removed: the form then says so
  * and keeps the text, and Save stays off.
  *
- * @example tooLong(readEdit("x".repeat(32768))) // true
+ * **Example** (Detecting an edit beyond the spreadsheet limit)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import { readEdit } from "@inventory/review/Row/values/EditText.value"
+ * import { tooLong } from "@inventory/review/Row/values/EditText.value"
+ *
+ * tooLong(readEdit(Str.repeat(32768)("x"))) // => true
+ * ```
+ *
+ * @category predicates
  */
 export const tooLong = (edit: EditTextShape): boolean =>
   O.exists(trimmedOf(edit.text), (text) => text.length > cellTextMax)

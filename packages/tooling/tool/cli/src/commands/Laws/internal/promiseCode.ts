@@ -15,34 +15,51 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
-import { Unread, unreadable } from "./budget.ts"
+import { Unread } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
+import { identifierName, isNode, readProgram, syntaxNodeTypes } from "./tryCode.ts"
 
-/** What one use of a Promise is. */
+/**
+ * What use of a Promise appeared
+ *
+ * **Details**
+ *
+ * What one use of a Promise is.
+ *
+ * @category models
+ */
 export const PromiseUse = LiteralKit(["Async", "Await", "New", "Static", "Type", "Chain", "Run", "Value"]).pipe(
   $I.annotate("PromiseUse", { description: "What use of a Promise appeared" })
 )
-/** The decoded value of `PromiseUse`. */
 export type PromiseUse = typeof PromiseUse.Type
-/** The encoded value of `PromiseUse`, written out. */
 export declare namespace PromiseUse {
+  /**
+   * The encoded value of `PromiseUse`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Async" | "Await" | "New" | "Static" | "Type" | "Chain" | "Run" | "Value"
 }
 
-/** The scanner's use field carried into rule findings. */
+/**
+ * The scanner's use field carried into rule findings.
+ *
+ * @category getters
+ */
 export const useField = {
   use: PromiseUse.pipe(
     $I.annotate("Use", { description: "What the use of a Promise is" }),
@@ -57,6 +74,11 @@ class PromiseAt extends S.Opaque<PromiseAt, { readonly brand: unique symbol }>()
     ...useField
   }).pipe($I.annotate("PromiseAt", { description: "One occurrence of a Promise use" }))
 ) {}
+/**
+ * One occurrence of a Promise use
+ *
+ * @category models
+ */
 export type { PromiseAt }
 
 /** What reading one file gives: the uses, or where and why the law stopped. */
@@ -68,9 +90,18 @@ const PromiseRead = S.TaggedUnion({
   }
 }).pipe($I.annotate("PromiseRead", { description: "The outcome of scanning a source file for Promise uses" }))
 type PromiseRead = typeof PromiseRead.Type
+/**
+ * The outcome of scanning a source file for Promise uses
+ *
+ * @category models
+ */
 export type { PromiseRead }
 
-/** Identifies whether the scanner read the file or stopped early. */
+/**
+ * Identifies whether the scanner read the file or stopped early.
+ *
+ * @category predicates
+ */
 export const promiseReadIs = PromiseRead.guards
 
 const promiseNames = ["Promise", "PromiseLike"]
@@ -87,23 +118,16 @@ const globalObjects = ["globalThis", "self", "window"]
 /** Where a name stands as a name, not as a value it reads: a key, a binding, an import's or a label's. */
 const naming = ["key", "id", "local", "imported", "exported", "label", "typeName"]
 
-const nameOf = (node: unknown): O.Option<string> =>
-  isNode(node) &&
-  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") &&
-  P.isString(node["name"])
-    ? O.some(node["name"])
-    : O.none()
-
 /** The name an import or export specifier gives: an identifier, or a string (`export { "runPromise" as go }`). */
 const specifierName = (node: unknown): O.Option<string> =>
   isNode(node) && node.type === syntaxNodeTypes.Literal && P.isString(node["value"])
     ? O.some(node["value"])
-    : nameOf(node)
+    : identifierName(node)
 
 /** A member's name: an identifier after a dot, or a string in brackets (`x["then"]`). */
 const propertyOf = (member: Node): O.Option<string> => {
   const property = member["property"]
-  if (member["computed"] !== true) return nameOf(property)
+  if (member["computed"] !== true) return identifierName(property)
   return isNode(property) && property.type === syntaxNodeTypes.Literal && P.isString(property["value"])
     ? O.some(property["value"])
     : O.none()
@@ -111,10 +135,10 @@ const propertyOf = (member: Node): O.Option<string> => {
 
 /** Whether a node is `Promise` itself: its name, or a member of the global object that is it. */
 const isPromise = (node: unknown): boolean =>
-  O.exists(nameOf(node), (name) => name === "Promise") ||
+  O.exists(identifierName(node), (name) => name === "Promise") ||
   (isNode(node) &&
     node.type === "MemberExpression" &&
-    O.exists(nameOf(node["object"]), (name) => A.contains(globalObjects, name)) &&
+    O.exists(identifierName(node["object"]), (name) => A.contains(globalObjects, name)) &&
     O.exists(propertyOf(node), (name) => name === "Promise"))
 
 /** The member a call is made on: `x.name(…)` or `x["name"](…)`, its object and its name; none for any other call. */
@@ -134,7 +158,7 @@ const importedNames = (program: Node): ReadonlyArray<string> =>
     (declaration: Node) =>
       A.filterMap(
         nodesIn(declaration["specifiers"]),
-        Filter.fromPredicateOption((specifier) => nameOf(specifier["local"]))
+        Filter.fromPredicateOption((specifier) => identifierName(specifier["local"]))
       )
   )
 
@@ -186,7 +210,7 @@ const useOf: {
     return O.some(PromiseUse.Enum.Run)
   }
   if (
-    O.exists(nameOf(node), (name) => isPromiseRunner(name)) &&
+    O.exists(identifierName(node), (name) => isPromiseRunner(name)) &&
     O.match(placed.within, {
       onNone: () => true,
       onSome: ({ key, parent }) =>
@@ -206,7 +230,7 @@ const useOf: {
     ),
     // `const { runPromise: go } = Effect`, from a runtime too: taken out of an object under another name.
     Match.when("ObjectPattern", () =>
-      A.some(nodesIn(node["properties"]), (property) => O.exists(nameOf(property["key"]), isPromiseRunner))
+      A.some(nodesIn(node["properties"]), (property) => O.exists(identifierName(property["key"]), isPromiseRunner))
         ? O.some(PromiseUse.Enum.Run)
         : O.none()
     ),
@@ -214,9 +238,9 @@ const useOf: {
     Match.when("VariableDeclarator", () =>
       isNode(node["id"]) &&
       node["id"].type === "ObjectPattern" &&
-      O.exists(nameOf(node["init"]), (name) => A.contains(globalObjects, name)) &&
+      O.exists(identifierName(node["init"]), (name) => A.contains(globalObjects, name)) &&
       A.some(nodesIn(node["id"]["properties"]), (property) =>
-        O.exists(nameOf(property["key"]), (name) => name === "Promise")
+        O.exists(identifierName(property["key"]), (name) => name === "Promise")
       )
         ? O.some(PromiseUse.Enum.Value)
         : O.none()
@@ -227,7 +251,7 @@ const useOf: {
     Match.when("AwaitExpression", () => O.some(PromiseUse.Enum.Await)),
     Match.when("ForOfStatement", () => (node["await"] === true ? O.some(PromiseUse.Enum.Await) : O.none())),
     Match.when("TSTypeReference", () =>
-      O.exists(nameOf(node["typeName"]), (name) => A.contains(promiseNames, name))
+      O.exists(identifierName(node["typeName"]), (name) => A.contains(promiseNames, name))
         ? O.some(PromiseUse.Enum.Type)
         : O.none()
     ),
@@ -237,7 +261,9 @@ const useOf: {
         if (isPromise(object) || isPromiseRunner(name)) return O.none()
         if (!A.contains(chained, name)) return O.none()
         // A module's member (`Effect.catch`, `Story.then`) is no promise's.
-        return O.exists(nameOf(object), (on) => A.contains(imported, on)) ? O.none() : O.some(PromiseUse.Enum.Chain)
+        return O.exists(identifierName(object), (on) => A.contains(imported, on))
+          ? O.none()
+          : O.some(PromiseUse.Enum.Chain)
       })
     ),
     Match.orElse(() => O.none())
@@ -249,30 +275,35 @@ const byLine: Order.Order<PromiseAt> = Order.mapInput(Order.Number, (found: Prom
 /**
  * Every use of a Promise in `source`, or where and why it was not read.
  *
+ * **Details**
+ *
  * For `export const f = async () => 1`, the read case holds one async occurrence on line 1.
+ *
+ * @category converting
  */
 export const readPromises = (input: { readonly file: string; readonly source: string }): PromiseRead => {
   const { file, source } = input
   const lineAt = linesOf(source)
   const unreadAt = (stopped: Stopped): PromiseRead =>
     PromiseRead.cases.Unread.make({ line: lineAt(stopped.at), unread: stopped.unread })
-  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-  const refused = O.fromUndefinedOr(unreadable(source))
-  if (O.isSome(refused)) return unreadAt(refused.value)
-  const whole = parsedAs({ file, source })
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  const program = whole.program.value
+  const whole = readProgram({ file, source })
+  if (Result.isFailure(whole)) return unreadAt(whole.failure)
+  const program = whole.success.program
   const imported = importedNames(program)
-  const found: Array<PromiseAt> = []
-  // Each node once, from a list of its own rather than the stack, as the `try` law walks.
-  const left: Array<Placed> = [{ node: program, within: O.none() }]
-  while (A.isArrayNonEmpty(left)) {
-    const placed = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    const use = useOf(placed, imported)
-    if (O.isSome(use)) found.push(PromiseAt.make({ line: lineAt(placed.node.start), use: use.value }))
-    for (const next of A.reverse(placedUnder(placed.node))) left.push(next)
+  const walk = function* (): IterableIterator<Placed> {
+    const pending: Array<Placed> = [{ node: program, within: O.none() }]
+    while (A.isArrayNonEmpty(pending)) {
+      const placed = A.lastNonEmpty(pending)
+      pending.pop()
+      yield placed
+      for (const next of A.reverse(placedUnder(placed.node))) pending.push(next)
+    }
   }
+  const found = Iterable.filterMap(
+    walk(),
+    Filter.fromPredicateOption((placed: Placed) =>
+      O.map(useOf(placed, imported), (use) => PromiseAt.make({ line: lineAt(placed.node.start), use }))
+    )
+  )
   return PromiseRead.cases.Read.make({ found: A.sort(found, byLine) })
 }

@@ -42,7 +42,11 @@ export const accessFormsWith = (formatIssue: ReturnType<typeof formIssueFormatte
     issues: formIssuesOfRequest
   })
 
-/** The `make` of every form of the access screens. */
+/**
+ * Build the access screen forms with validation messages in the reader’s language.
+ *
+ * @category constructors
+ */
 export const accessFormsFor = (words: WordsShape) => accessFormsWith(formIssueFormatter(words))
 
 const formPressFailedTag = "FormPressFailed"
@@ -55,14 +59,20 @@ class FormPressFailed extends S.TaggedError<FormPressFailed, { readonly brand: u
   { description: "TanStack could not finish handling a form press." }
 ) {}
 
-/** A form press can reject independently of the submit atom's typed refusal. */
+/** A form press can reject independently of the submit atom's typed refusal.
+ *
+ * @category programs
+ */
 export const submitForm = Effect.fnUntraced(function* (
   press: Parameters<typeof Effect.promise>[0]
 ): Effect.fn.Return<void, FormPressFailed> {
   yield* Effect.tryPromise({ try: press, catch: (cause) => FormPressFailed.make({ cause }) })
 })
 
-/** Reports a rejected form press while the submit atom retains responsibility for its own refusals. */
+/** Reports a rejected form press while the submit atom retains responsibility for its own refusals.
+ *
+ * @category programs
+ */
 export const reportFormPress = (message: string) => (press: Parameters<typeof submitForm>[0]) =>
   submitForm(press).pipe(
     Effect.catchTag(formPressFailedTag, () =>

@@ -6,12 +6,13 @@
 
 import * as O from "effect/Option"
 
+import { BrowserHandoffSignIn } from "../Session/BrowserHandoff.component.tsx"
 import { PasskeySignIn } from "../Session/Passkey.component.tsx"
 import { EmailCodeSignIn } from "./EmailCodeSignIn.screen.tsx"
 import type { SignInProps } from "./SignIn.screen.tsx"
 
 /**
- * Offer passkey and email-code sign-in when enabled for this site.
+ * Offer a browser handoff and the sign-in methods enabled for this site.
  *
  * @category constructors
  */
@@ -20,6 +21,7 @@ export function OtherSignInMethods({ features }: SignInProps) {
   return (
     <>
       <PasskeySignIn features={features} />
+      <BrowserHandoffSignIn />
       {emailCode ? <EmailCodeSignIn /> : null}
     </>
   )

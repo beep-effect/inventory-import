@@ -15,10 +15,11 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import type { DocApi, DocModule } from "@beep/doc-model/DocModel.schema"
+import { DocLinkResolution, DocModel } from "@beep/doc-model/DocModel.schema"
+
 import type { RepoError } from "../src/Cli.errors.ts"
 import { DocExtractor, DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
-import type { DocApi, DocModule } from "../src/commands/Docs/DocModel.schema.ts"
-import { DocLinkResolution, DocModel } from "../src/commands/Docs/DocModel.schema.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
 const fakeSchema = `
@@ -512,14 +513,10 @@ describe("docs model, the repository's additions", () => {
         description: "An item of the catalogue",
         examples: ['{ name: "a" }'],
         default: '{ name: "b" }',
-        about: api("Item").annotations?.about ?? null
+        about: expect.objectContaining({ via: "Class" })
       })
-      // The pointer: the helper and its argument as written.
-      expect([api("Item").annotations?.about?.via, api("Item").annotations?.about?.term]).toEqual(["Class", "inv:Item"])
-      expect([api("Box").annotations?.identifier, api("Box").annotations?.description]).toEqual([
-        "Box",
-        "A box of items"
-      ])
+      expect(api("Item").annotations).toHaveProperty("about.term", "inv:Item")
+      expect(api("Box").annotations).toMatchObject({ identifier: "Box", description: "A box of items" })
       expect(api("Added").annotations).toEqual({
         identifier: "Added",
         title: null,
@@ -528,7 +525,7 @@ describe("docs model, the repository's additions", () => {
         default: null,
         about: null
       })
-      expect(api("Refused").annotations?.description).toBe("The item was refused")
+      expect(api("Refused").annotations).toMatchObject({ description: "The item was refused" })
     })
   )
 
@@ -545,17 +542,16 @@ describe("docs model, the repository's additions", () => {
         default: null,
         about: null
       })
-      expect([api("Shelf").annotations?.identifier, api("Shelf").annotations?.title]).toEqual(["Shelf", "A shelf"])
-      expect(api("Shelf").annotations?.default).toBeNull()
+      expect(api("Shelf").annotations).toMatchObject({ identifier: "Shelf", title: "A shelf", default: null })
       expect(api("Row").annotations).toEqual({
         identifier: "Row",
         title: null,
         description: "A stored row",
         examples: [],
         default: null,
-        about: api("Row").annotations?.about ?? null
+        about: expect.objectContaining({ via: "Class" })
       })
-      expect([api("Row").annotations?.about?.via, api("Row").annotations?.about?.term]).toEqual(["Class", "inv:Row"])
+      expect(api("Row").annotations).toHaveProperty("about.term", "inv:Row")
     })
   )
 

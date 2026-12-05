@@ -20,6 +20,8 @@ import { noticeSentence } from "./Notices.rules.ts"
 /**
  * What became of the person's unsaved decisions while this tab was away, above whatever page is shown: taken up by
  * another tab of theirs, or let go because the import was removed, row by row. Each stays until they dismiss it.
+ *
+ * @category constructors
  */
 export function KeptNotices() {
   const said = useAtomValue(notices)

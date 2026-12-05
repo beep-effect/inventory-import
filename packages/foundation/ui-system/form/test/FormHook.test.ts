@@ -1,8 +1,8 @@
 /**
  * The bound fields as they are drawn, on the supplier fixture: what a box hands its input (`type`, `autoComplete`,
- * `required`, first needed by the Add person form, goals/forms step 3), a choice's words, a refusal put on a choice
+ * `required`), a choice's words, a refusal put on a choice
  * said under it, the form's alert with the reference of a failure on our side under its sentence, and where focus goes
- * on a refused Save and on a form opened on a refusal (the item editor's "Edit again", step 6). Drawn to markup on
+ * on a refused Save and when reopening a form on its previous refusal. Drawn to markup on
  * Node: the box reads its field from TanStack's context, as `form.AppField` hands it. Node has no document, so where a
  * form is drawn is a stand-in that reads TanStack's marks in the order the boxes would be drawn, and React's flush is
  * recorded rather than run.

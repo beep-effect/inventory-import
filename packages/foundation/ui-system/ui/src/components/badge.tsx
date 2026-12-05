@@ -36,4 +36,17 @@ function Badge({
   )
 }
 
-export { Badge, badgeVariants }
+export {
+  /**
+   * Read a compact label, or apply its appearance to a child link with `asChild`.
+   *
+   * @category constructors
+   */
+  Badge,
+  /**
+   * Choose the CSS classes for a badge’s visual variant.
+   *
+   * @category converting
+   */
+  badgeVariants
+}

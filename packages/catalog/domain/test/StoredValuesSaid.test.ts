@@ -33,12 +33,13 @@ import { stagedTableOf } from "./support.ts"
 const headings = ["SKU", "Name", "Category", "Unit", "Cost", "Vendors"]
 
 const reviewOf = (input: {
+  readonly headings: ReadonlyArray<string>
   readonly lines: ReadonlyArray<Readonly<Record<string, string>>>
   readonly storedItems: ReadonlyArray<StoredItem>
 }) =>
   review({
     formatters: englishReviewFormatters,
-    table: stagedTableOf({ fileName: "stored.csv", headings, lines: input.lines }),
+    table: stagedTableOf({ fileName: "stored.csv", headings: input.headings, lines: input.lines }),
     itemsOf: itemsOfRow,
     choices: [],
     createdIds: [],
@@ -50,7 +51,7 @@ const reviewOf = (input: {
 /** An item as Items holds it: the item a file line reads as, stored before this import. */
 const storedAs = (line: Readonly<Record<string, string>>): StoredItem =>
   StoredItem.make({
-    ...O.getOrThrow(A.getUnsafe(reviewOf({ lines: [line], storedItems: [] }).rows, 0).item),
+    ...O.getOrThrow(A.getUnsafe(reviewOf({ headings, lines: [line], storedItems: [] }).rows, 0).item),
     id: ItemId.make("00000000-0000-4000-8000-000000000001"),
     revision: 1,
     createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
@@ -62,7 +63,11 @@ const questionOf = (current: ReturnType<typeof reviewOf>) =>
 
 it("names one field that differs as Items holds it and as the file has it", () => {
   const file = { SKU: "SHH-9574", Name: "Oak Foam Insert XL", Category: "packaging", Unit: "EA", Cost: "12.33" }
-  const current = reviewOf({ lines: [file], storedItems: [storedAs({ ...file, Name: "Oak Foam Insert, edited" })] })
+  const current = reviewOf({
+    headings,
+    lines: [file],
+    storedItems: [storedAs({ ...file, Name: "Oak Foam Insert, edited" })]
+  })
   expect(questionOf(current)).toMatchObject(
     RowReason.cases.StoredDiffers.make({
       sku: "SHH-9574",
@@ -80,6 +85,7 @@ it("names one field that differs as Items holds it and as the file has it", () =
 it("names every field that differs, however many, each with both values", () => {
   const file = { SKU: "BBB-0001", Name: "Oak Crate", Category: "packaging", Unit: "EA", Cost: "2" }
   const current = reviewOf({
+    headings,
     lines: [file],
     storedItems: [storedAs({ SKU: "BBB-0001", Name: "Pine Crate", Category: "components", Unit: "BX", Cost: "3" })]
   })
@@ -96,6 +102,31 @@ it("names every field that differs, however many, each with both values", () => 
   )
 })
 
+it("keeps each quantity's unit and each tracking flag when comparing a file to the stored item", () => {
+  const line = { SKU: "BBB-0001", Name: "Oak Crate", Category: "packaging", Unit: "BX", Cost: "2" }
+  const current = reviewOf({
+    headings: [...headings, "Quantity on hand", "Lot tracked"],
+    lines: [{ ...line, Unit: "EA", "Quantity on hand": "12", "Lot tracked": "true" }],
+    storedItems: [storedAs(line)]
+  })
+  const reason = questionOf(current)
+  assertTrue(RowReason.guards.StoredDiffers(reason), "expected a stored item comparison")
+  expect(reason.differences).toEqual(
+    expect.arrayContaining([
+      {
+        field: "quantityOnHand",
+        stored: ComparedValue.cases.Quantity.make({ count: 0, unit: "BX" }),
+        file: ComparedValue.cases.Quantity.make({ count: 12, unit: "EA" })
+      },
+      {
+        field: "lotTracked",
+        stored: ComparedValue.cases.No.make({}),
+        file: ComparedValue.cases.Yes.make({})
+      }
+    ])
+  )
+})
+
 it("says an empty value as empty, and a long one by its start and its length", () => {
   expect(differenceLine({ field: "name", stored: "", file: "Oak Crate" })).toBe(
     "Name is empty in Items, “Oak Crate” in this file"
@@ -109,7 +140,7 @@ it("compares both vendor costs exactly even if they would become the same float"
   const line = { SKU: "BBB-0001", Name: "Oak Crate", Category: "packaging", Unit: "EA", Cost: "2" }
   const file = { ...line, Vendors: '[{"vendor_name":"Acme","unit_cost":999999999999.0003}]' }
   const storedAsText = { ...line, Vendors: '[{"vendor_name":"Acme","unit_cost":"999999999999.0002"}]' }
-  const current = reviewOf({ lines: [file], storedItems: [storedAs(storedAsText)] })
+  const current = reviewOf({ headings, lines: [file], storedItems: [storedAs(storedAsText)] })
   expect(questionOf(current)).toEqual(
     RowReason.cases.StoredDiffers.make({
       sku: file.SKU,

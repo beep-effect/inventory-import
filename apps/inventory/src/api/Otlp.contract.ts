@@ -12,13 +12,29 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../internal/identity.ts"
 
-/** Where the browser posts its telemetry: `${otlpPrefix}/v1/<signal>`, one route a signal. */
+/**
+ * Where the browser posts its telemetry: `${otlpPrefix}/v1/<signal>`, one route a signal.
+ *
+ * @category constants
+ */
 export const otlpPrefix = "/api/otlp"
 
-/** Where the page asks whether its telemetry is forwarded (`OtlpStatus`). */
+/**
+ * Where the page asks whether its telemetry is forwarded (`OtlpStatus`).
+ *
+ * @category constants
+ */
 export const otlpStatusPath = `${otlpPrefix}/status`
 
-/** The OTLP signals the page posts, each at `${otlpPrefix}/v1/<signal>`. */
+/**
+ * The OTLP signals the page posts
+ *
+ * **Details**
+ *
+ * The OTLP signals the page posts, each at `${otlpPrefix}/v1/<signal>`.
+ *
+ * @category models
+ */
 // literal-case: OTLP signal path segments.
 export const OtlpSignal = LiteralKit(["traces", "logs", "metrics"]).pipe(
   $I.annotate("OtlpSignal", {
@@ -26,27 +42,46 @@ export const OtlpSignal = LiteralKit(["traces", "logs", "metrics"]).pipe(
   })
 )
 
-/** The decoded value of `OtlpSignal`. */
 export type OtlpSignal = typeof OtlpSignal.Type
 
-/** The encoded value of `OtlpSignal`, written out. */
 export declare namespace OtlpSignal {
+  /**
+   * The OTLP signal name used as the final segment of the collector URL.
+   *
+   * @category models
+   */
   // literal-case: OTLP signal path segments.
   export type Encoded = "traces" | "logs" | "metrics"
 }
 
-/** Where the page posts one signal's batches. */
+/**
+ * Where the page posts one signal's batches.
+ *
+ * @category converting
+ */
 export const otlpSignalPath = (signal: OtlpSignal) => `${otlpPrefix}/v1/${signal}` as const
 
-/** Whether the server forwards the browser's telemetry to a collector. */
+/**
+ * Whether the server forwards the browser's telemetry
+ *
+ * **Details**
+ *
+ * Whether the server forwards the browser's telemetry to a collector.
+ *
+ * @category models
+ */
 export class OtlpStatus extends S.Opaque<OtlpStatus, { readonly brand: unique symbol }>()(
   S.Struct({
     on: S.Boolean.pipe(S.annotateKey({ description: "True when a collector is configured and batches are forwarded" }))
   }).pipe($I.annotate("OtlpStatus", { description: "Whether the server forwards the browser's telemetry" }))
 ) {}
 
-/** The encoded form of `OtlpStatus`. */
 export declare namespace OtlpStatus {
+  /**
+   * The encoded form of `OtlpStatus`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly on: boolean
   }

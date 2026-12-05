@@ -18,7 +18,10 @@ import type { BrowserClient } from "../BetterAuthClient.service.ts"
 /** What the client is made with: nothing in the browser; a test names an address and a fetch of its own. */
 type ClientOptions = Pick<NonNullable<Parameters<typeof createAuthClient>[0]>, "baseURL" | "fetchOptions">
 
-/** Better Auth's client with the organization plugin, at /api/auth on the page's own origin unless told otherwise. */
+/** Better Auth's client with the organization plugin, at /api/auth on the page's own origin unless told otherwise.
+ *
+ * @category constructors
+ */
 export const makeBrowserClient = (options: ClientOptions) =>
   createAuthClient({
     ...options,
@@ -31,7 +34,11 @@ export const makeBrowserClient = (options: ClientOptions) =>
     ]
   })
 
-/** The one client of a page. The session is an HttpOnly cookie the browser sends, so it holds no secret. */
+/**
+ * The one client of a page. The session is an HttpOnly cookie the browser sends, so it holds no secret.
+ *
+ * @category constants
+ */
 const native = makeBrowserClient({
   fetchOptions: {
     onRequest: (context) => {
@@ -40,10 +47,18 @@ const native = makeBrowserClient({
   }
 })
 
-/** Session, account and organization operations used by the lazy browser driver. */
+/**
+ * Session, account and organization operations used by the lazy browser driver.
+ *
+ * @category constants
+ */
 export const browserClient: BrowserClient = native
 
-/** Let the browser interact with its authenticator only after the member presses the corresponding control. */
+/**
+ * Passkey operations started by the member from this browser.
+ *
+ * @category constants
+ */
 export const passkeys = {
   add: (name: string) => native.passkey.addPasskey({ name }),
   signIn: () => native.signIn.passkey(),

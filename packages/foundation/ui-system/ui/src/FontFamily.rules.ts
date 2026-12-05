@@ -8,7 +8,11 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-/** A computed CSS font stack, with the browser fallback for an empty property. */
+/**
+ * A computed CSS font stack, with the browser fallback for an empty property.
+ *
+ * @category converting
+ */
 export const fontFamilyWithDefault = (fallback: string) =>
   S.String.pipe(
     S.decodeTo(

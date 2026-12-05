@@ -44,7 +44,7 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 | CAPTCHA | access-host, access-web, infra | Sign-in, sign-up and code requests carry a Turnstile challenge | Hosted: missing, reused and valid challenges through the Worker | Open |
 | i18n | access-host, access-web | Better Auth's refusals read in the person's language | Test: a shipped locale and the fallback, with the code unchanged | Open |
 | Last Login Method | access-host, access-web | The sign-in page marks the method used last | Hosted browser: the mark follows a sign-in and survives a failed one | Open |
-| Multi Session | access-host, access-web | A person holds two accounts in one browser and switches | Hosted browser: switch across two organizations, a stale tab is refused, one session revoked | Open |
+| Multi Session | access-host, access-web | A person holds two accounts in one browser, switches accounts, and can sign out of all accounts on that browser | Hosted browser: switch across two organizations, refuse a stale tab, revoke a single session, then sign both accounts out while a separate browser keeps its session | Open |
 
 ### Enterprise access
 
@@ -72,7 +72,7 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 | CIMD | access-host, infra | A client is admitted from its metadata document | Hosted: a valid document; a private address and a redirect are refused | Open, waits on the transport design |
 | API Key | access-host, access-web | An organization or a member issues a key bound to named actions | Hosted: a read, a rotated key refused, another organization refused | Open |
 | Agent Auth | access-host, access-web | An approved agent acts within named capabilities | Hosted: grant, execute, expire, revoke | Open |
-| One-Time Token | access-host | A session is handed to one named destination once | Test: two racing redemptions yield one; hosted: an expired token is refused | Open |
+| One-Time Token | access-host, access-web | A signed-in member starts a handoff to another browser on the same Inventory site | Hosted browsers: redeem once as the same account; refuse reuse, expiry and a revoked session. Two racing redemptions yield one session handoff | [Destination decision](../../decisions/2026-12-05-a-member-can-hand-off-a-session-to-another-inventory-browser.md) and [independent session decision](../../decisions/2026-12-05-a-handoff-starts-an-independent-browser-session.md) |
 
 ### Developer and commercial integrations
 
@@ -125,6 +125,8 @@ Nothing is open on 2026-12-05. A question that a slice raises is asked by dialog
 - [Resend delivered the hosted inbox](../../explorations/better-auth/decisions/2026-12-04-resend-for-hosted-inbox.md).
 - [PostgreSQL serves the integration stage, then staging](../../explorations/better-auth/decisions/2026-12-05-postgresql-serves-integration-then-staging.md).
 - [Google and Microsoft open a verified account only](../../decisions/2026-12-05-google-and-microsoft-open-a-verified-account-only.md).
+- [Only the member and named operators see authenticator recovery activity](../../decisions/2026-12-05-recovery-activity-is-private-to-the-account.md).
+- [Operator recovery signs the recovered member out everywhere](../../decisions/2026-12-05-operator-recovery-ends-the-members-sessions.md).
 - [Passwordless members confirm authenticator enrollment with a fresh email sign-in code](../../decisions/2026-12-05-passwordless-members-confirm-enrollment-by-email.md).
 - [Signing out clears authenticator trust on this browser](../../decisions/2026-12-05-signing-out-clears-authenticator-trust-on-this-browser.md).
 - [Only the member and named operators see authenticator recovery activity](../../decisions/2026-12-05-recovery-activity-is-private-to-the-account.md).

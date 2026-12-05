@@ -4,6 +4,8 @@
  * results to the runner's files, and prints them on standard output where those are not set, so each runs on a
  * workstation too.
  *
+ * **Details**
+ *
  * - `ci ledger-base` (ci.yml, `rest`): the base the bans' ledgers are compared with on a push.
  * - `ci tested-main` (ci.yml, `rest`): on a pull request, the `main` the run merged the head with, for the merge gate.
  * - `ci shared-cache` (ci.yml, five jobs): turbo's shared cache for the job, or a sentence when there is none.
@@ -60,7 +62,11 @@ const ciMaskDeployEmailsCommand = Command.make("mask-deploy-emails", {}, () => m
   example({ does: "Registers deploy allowlist emails with the Actions runner before showing a plan" })
 )
 
-/** `ci ledger-base`. */
+/**
+ * `ci ledger-base`.
+ *
+ * @category programs
+ */
 export const ciLedgerBaseCommand = Command.make("ledger-base", {}, () => ledgerBaseStep()).pipe(
   Command.withShortDescription(
     "On a push: an earlier passing push that holds every ledger, or where it and HEAD meet, as the step's `ledger_base`"
@@ -71,7 +77,11 @@ export const ciLedgerBaseCommand = Command.make("ledger-base", {}, () => ledgerB
   example({ does: "Writes the step's ledger_base from an earlier push that holds every ledger" })
 )
 
-/** `ci shared-cache`. */
+/**
+ * `ci shared-cache`.
+ *
+ * @category programs
+ */
 export const ciSharedCacheCommand = Command.make("shared-cache", {}, () => sharedCacheStep()).pipe(
   Command.withShortDescription(
     "Turbo's shared cache for the job from API, TEAM, TOKEN and MODE: TURBO_API, TURBO_TEAM, TURBO_TOKEN and TURBO_CACHE for its later steps, or none when one is not given"
@@ -82,7 +92,11 @@ export const ciSharedCacheCommand = Command.make("shared-cache", {}, () => share
   example({ does: "Sets turbo's shared cache for the job's later steps, or none when a setting is missing" })
 )
 
-/** `ci robot-pin`. */
+/**
+ * `ci robot-pin`.
+ *
+ * @category programs
+ */
 export const ciRobotPinCommand = Command.make("robot-pin", {}, () => robotPinStep()).pipe(
   Command.withShortDescription(
     "The reasoner's pin (packages/ontology/robot.lock.json): XDG_CACHE_HOME for the job, and java, sha256 and folder as the step's outputs"
@@ -93,7 +107,11 @@ export const ciRobotPinCommand = Command.make("robot-pin", {}, () => robotPinSte
   example({ does: "Reads the reasoner's pin and sets its cache folder, java, sha256 and folder for the job" })
 )
 
-/** `ci tested-main`. */
+/**
+ * `ci tested-main`.
+ *
+ * @category programs
+ */
 export const ciTestedMainCommand = Command.make("tested-main", {}, () => testedMainStep()).pipe(
   Command.withShortDescription(
     "On a pull request: the main the run merged the head with (the checkout's first parent), as the step's `main`, which the next step's name shows the merge gate"
@@ -104,7 +122,11 @@ export const ciTestedMainCommand = Command.make("tested-main", {}, () => testedM
   example({ does: "Writes the step's main: the main this pull request's run merged its head with" })
 )
 
-/** `ci staging-turn <commit>`. */
+/**
+ * `ci staging-turn <commit>`.
+ *
+ * @category programs
+ */
 export const ciStagingTurnCommand = Command.make("staging-turn", { commit }, (args) =>
   stagingTurnStep(args.commit)
 ).pipe(
@@ -120,7 +142,11 @@ export const ciStagingTurnCommand = Command.make("staging-turn", { commit }, (ar
   })
 )
 
-/** `ci release-head <branch> <tag> <commit>`. */
+/**
+ * `ci release-head <branch> <tag> <commit>`.
+ *
+ * @category programs
+ */
 export const ciReleaseHeadCommand = Command.make(
   "release-head",
   {
@@ -142,7 +168,11 @@ export const ciReleaseHeadCommand = Command.make(
   })
 )
 
-/** `ci reference <commit>`. */
+/**
+ * `ci reference <commit>`.
+ *
+ * @category programs
+ */
 export const ciReferenceCommand = Command.make("reference", { commit }, (args) => referenceStep(args.commit)).pipe(
   Command.withShortDescription(
     "After a passing push run of main: the reference point (branch `reference`) moves forward to the commit, never back and never forced; exit 1 when main's history does not hold the commit or git refuses"
@@ -167,7 +197,11 @@ const ciFallowTestsCommand = Command.make(
   example({ words: "fallow-results.json", does: "Checks introduced test functions against the PR complexity limits" })
 )
 
-/** `ci security <base> [<pr>]`. */
+/**
+ * `ci security <base> [<pr>]`.
+ *
+ * @category programs
+ */
 export const ciSecurityCommand = Command.make(
   "security",
   {
@@ -191,7 +225,11 @@ export const ciSecurityCommand = Command.make(
   })
 )
 
-/** `ci nightly-failed <sentence>`. */
+/**
+ * `ci nightly-failed <sentence>`.
+ *
+ * @category programs
+ */
 export const ciNightlyFailedCommand = Command.make(
   "nightly-failed",
   {
@@ -231,7 +269,7 @@ const ciPrePushCommand = Command.make(
   Command.provide(leasesLive),
   Command.withShortDescription("Check Git's feature-branch updates from pre-push stdin against freshly fetched main"),
   Command.withDescription(
-    "Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main, in clones in one lease folder on disk (`~/.cache/beep/pre-push/<repository>/<lease>`, never on a tmpfs). Its install and steps keep the host's TMPDIR. It first removes the leases whose process is gone, and its own lease is removed when it ends."
+    "Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main, in clones in one lease folder on disk (`~/.cache/beep/pre-push/<repository>/<lease>`, never on a tmpfs); its steps' TMPDIR is a short folder of the lease's own, `~/.cache/beep/t/<nonce>`, so a socket bound under it fits a Unix socket's path. It first removes the leases whose process is gone, and its own lease is removed when it ends."
   ),
   example({ words: "origin <push-url>", does: "Reads Git's pre-push records and checks the named branch updates" })
 )
@@ -248,7 +286,7 @@ const ciPreflightCommand = Command.make(
   Command.provide(leasesLive),
   Command.withShortDescription("Check a commit merged with freshly fetched main using the publication checks"),
   Command.withDescription(
-    "Run the same offline checks as the pre-push hook in a clone in its lease folder on disk. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, and how many minutes it took."
+    "Run the same offline checks as the pre-push hook in a clone in its lease folder on disk. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, how many tasks each step and the whole check replayed from the workstation's shared turbo cache, which it reads and never writes, and how many minutes it took."
   ),
   example({ words: "HEAD", does: "Checks the checked-out commit against freshly fetched origin/main" })
 )
@@ -278,7 +316,7 @@ const ciLeftoversCommand = Command.make(
     "List what the publication check left: leases live and dead, and its old folders and refs; --remove removes what is proved safe"
   ),
   Command.withDescription(
-    "Lists the publication check's leases in `~/.cache/beep/pre-push/<repository>/` and under `refs/beep/pre-push/` (LIVE, DEAD, or DOUBT when the owner cannot be proved gone), names that are no lease (STRAY, never removed), and the hook's old unmarked leftovers: `beep-pre-push-*`, `beep-base-*` and `beep-baseline-*` folders in TMPDIR, /tmp and each `--legacy-in` folder, with size and age, and `refs/beep/pre-push/beep-base-*` refs. Exits 0 whenever git can read the repository, a lease folder on a tmpfs included. With `--remove` it runs the sweep a push runs at its start, then removes the old folders and refs that prove they are this repository's hook's, that no process has open, while no other pre-push hook (`pr ready` included) runs, and in which nothing was touched for two hours. Nothing is deleted without the flag, and nothing is removed where /proc or its processes cannot be read or from inside a PID namespace of its own."
+    "Lists the publication check's leases in `~/.cache/beep/pre-push/<repository>/` and under `refs/beep/pre-push/` (LIVE, DEAD, or DOUBT when the owner cannot be proved gone), names that are no lease (STRAY, never removed), the steps' TMPDIR folders in `~/.cache/beep/t/` that no lease of this repository holds (TEMP, with the lease their `.beep-lease` names, size and age; a running push of another repository shows there as LIVE), and the hook's old unmarked leftovers: `beep-pre-push-*`, `beep-base-*` and `beep-baseline-*` folders in TMPDIR, /tmp and each `--legacy-in` folder, with size and age, and `refs/beep/pre-push/beep-base-*` refs. Exits 0 whenever git can read the repository, a lease folder on a tmpfs included. With `--remove` it runs the sweep a push runs at its start, which also removes a TEMP folder whose `.beep-lease` names a lease of its own name whose owner is proved gone, then removes the old folders and refs that prove they are this repository's hook's, that no process has open, while no other pre-push hook (`pr ready` included) runs, and in which nothing was touched for two hours. Nothing is deleted without the flag, and nothing is removed where /proc or its processes cannot be read or from inside a PID namespace of its own."
   ),
   example({
     words: "--remove --legacy-in ~/.cache/agent-tmp",
@@ -286,7 +324,11 @@ const ciLeftoversCommand = Command.make(
   })
 )
 
-/** The group's steps, which a test runs with a runner and a GitHub of its own. */
+/**
+ * The group's steps, which a test runs with a runner and a GitHub of its own.
+ *
+ * @category constants
+ */
 export const ciSteps = A.make(
   ciLedgerBaseCommand,
   ciMaskDeployEmailsCommand,
@@ -305,7 +347,11 @@ export const ciSteps = A.make(
   ciLeftoversCommand
 )
 
-/** The `ci` group, with the runner's files and GitHub through `gh`. */
+/**
+ * The `ci` group, with the runner's files and GitHub through `gh`.
+ *
+ * @category programs
+ */
 export const ciCommand = Command.make("ci").pipe(
   Command.withShortDescription("The workflows' steps that were inline shell or script, as commands"),
   Command.withDescription(

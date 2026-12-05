@@ -1,7 +1,6 @@
 /**
- * What `laws internals` says: the rules of docs/standards/internals.md it reads (PS-1 to PS-14), what a file of a
- * workspace is to its package, one break of a rule, and the lines the law prints. The law is the reader of
- * goals/public-surface: it refuses breaks in files the repository owns.
+ * The internals law classifies each workspace file, checks it against the package’s public API rules, and reports
+ * the rule and location for each violation in repository-owned code.
  *
  * @packageDocumentation
  */
@@ -15,9 +14,13 @@ import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * A rule the law reads, named as docs/standards/internals.md names its check, in the order the standard lists them.
+ * A rule of the public API standard that the law reads
  *
- * @category schemas
+ * **Details**
+ *
+ * A rule the law reads, named by the check name in the internals standard, in the order the standard lists them.
+ *
+ * @category models
  */
 // literal-case: typed after `laws internals --rule`, each the name of its check in the standard it reads
 export const InternalsRule = LiteralKit([
@@ -36,17 +39,16 @@ export const InternalsRule = LiteralKit([
   "self-import",
   "internal-name",
   "unexported-public"
-]).pipe($I.annotate("InternalsRule", { description: "A rule of the public-surface standard that the law reads" }))
+]).pipe($I.annotate("InternalsRule", { description: "A rule of the public API standard that the law reads" }))
 
-/**
- * The decoded value of `InternalsRule`.
- *
- * @category models
- */
 export type InternalsRule = typeof InternalsRule.Type
 
-/** The encoded value of `InternalsRule`, written out. */
 export declare namespace InternalsRule {
+  /**
+   * The encoded form accepted by the `InternalsRule` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "no-exports"
     | "exported-internal"
@@ -66,24 +68,27 @@ export declare namespace InternalsRule {
 }
 
 /**
+ * What a file is to its package's surface
+ *
+ * **Details**
+ *
  * What a file under a workspace's `src/` or `test/` is to its package. A file is one of these, the first that fits:
  * a test, generated, vendored, internal, public.
  *
- * @category schemas
+ * @category models
  */
 export const FileClass = LiteralKit(["Public", "Internal", "Test", "Vendored", "Generated"]).pipe(
   $I.annotate("FileClass", { description: "What a file is to its package's surface" })
 )
 
-/**
- * The decoded value of `FileClass`.
- *
- * @category models
- */
 export type FileClass = typeof FileClass.Type
 
-/** The encoded value of `FileClass`, written out. */
 export declare namespace FileClass {
+  /**
+   * The encoded value of `FileClass`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Public" | "Internal" | "Test" | "Vendored" | "Generated"
 }
 
@@ -97,9 +102,13 @@ const fileClassWords: (is: FileClass) => string = FileClass.match({
 })
 
 /**
+ * One place that breaks one rule of the public API standard
+ *
+ * **Details**
+ *
  * One place that breaks one rule.
  *
- * @category schemas
+ * @category models
  */
 export class Break extends S.Opaque<Break, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -111,11 +120,15 @@ export class Break extends S.Opaque<Break, { readonly brand: unique symbol }>()(
     vendored: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the file is vendored, so its break goes into the upstream note" })
     )
-  }).pipe($I.annotate("Break", { description: "One place that breaks one rule of the public-surface standard" }))
+  }).pipe($I.annotate("Break", { description: "One place that breaks one rule of the public API standard" }))
 ) {}
 
-/** The encoded value of `Break`, written out. */
 export declare namespace Break {
+  /**
+   * The encoded value of `Break`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rule: InternalsRule.Encoded
     readonly dir: string
@@ -136,10 +149,14 @@ const classCounts = {
 }
 
 /**
+ * What the law read, how many places break each rule, and each place
+ *
+ * **Details**
+ *
  * What `laws internals` finds: what it read, how many places break each rule, each place, and on request one line
  * for each workspace and one for each file.
  *
- * @category schemas
+ * @category models
  */
 export const InternalsFinding = S.TaggedUnion({
   Read: {
@@ -169,11 +186,6 @@ export const InternalsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `InternalsFinding`.
- *
- * @category models
- */
 export type InternalsFinding = typeof InternalsFinding.Type
 
 interface ClassCountsEncoded {
@@ -185,17 +197,46 @@ interface ClassCountsEncoded {
   readonly generated: number
 }
 
-/** The encoded value of `InternalsFinding`, written out, and each of its cases. */
 export declare namespace InternalsFinding {
+  /**
+   * Narrows `InternalsFinding` to records whose `_tag` is `"Read"`. Read the decoded payload from `workspaces`.
+   *
+   * @category models
+   */
   export type Read = Extract<InternalsFinding, { readonly _tag: "Read" }>
+  /**
+   * The wire representation of the `Read` case of `InternalsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Read {
+    /**
+     * The `Read` case of `InternalsFinding` in its serialized form, with `workspaces`.
+     *
+     * @category models
+     */
     export interface Encoded extends ClassCountsEncoded {
       readonly _tag: "Read"
       readonly workspaces: number
     }
   }
+  /**
+   * Narrows `InternalsFinding` to records whose `_tag` is `"Tally"`.
+   *
+   * @category models
+   */
   export type Tally = Extract<InternalsFinding, { readonly _tag: "Tally" }>
+  /**
+   * The wire representation of the `Tally` case of `InternalsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Tally {
+    /**
+     * The `Tally` case of `InternalsFinding` in its serialized form, with `rule`, `count`, `vendored`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Tally"
       readonly rule: InternalsRule.Encoded
@@ -203,15 +244,45 @@ export declare namespace InternalsFinding {
       readonly vendored: number
     }
   }
+  /**
+   * Narrows `InternalsFinding` to records whose `_tag` is `"Broken"`. Read the decoded payload from `at`.
+   *
+   * @category models
+   */
   export type Broken = Extract<InternalsFinding, { readonly _tag: "Broken" }>
+  /**
+   * The wire representation of the `Broken` case of `InternalsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Broken {
+    /**
+     * The `Broken` case of `InternalsFinding` in its serialized form, with `at`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Broken"
       readonly at: Break.Encoded
     }
   }
+  /**
+   * Narrows `InternalsFinding` to records whose `_tag` is `"Workspace"`.
+   *
+   * @category models
+   */
   export type Workspace = Extract<InternalsFinding, { readonly _tag: "Workspace" }>
+  /**
+   * The wire representation of the `Workspace` case of `InternalsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Workspace {
+    /**
+     * The `Workspace` case of `InternalsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded extends ClassCountsEncoded {
       readonly _tag: "Workspace"
       readonly dir: string
@@ -220,14 +291,34 @@ export declare namespace InternalsFinding {
       readonly denied: number
     }
   }
+  /**
+   * Narrows `InternalsFinding` to records whose `_tag` is `"File"`.
+   *
+   * @category models
+   */
   export type File = Extract<InternalsFinding, { readonly _tag: "File" }>
+  /**
+   * The wire representation of the `File` case of `InternalsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace File {
+    /**
+     * The `File` case of `InternalsFinding` in its serialized form, with `file`, `is`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "File"
       readonly file: string
       readonly is: FileClass.Encoded
     }
   }
+  /**
+   * The encoded form accepted by the `InternalsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Read.Encoded | Tally.Encoded | Broken.Encoded | Workspace.Encoded | File.Encoded
 }
 
@@ -237,7 +328,7 @@ const classWords = (counts: ClassCountsEncoded): string =>
 /**
  * The line each finding prints. Owned breaks go to standard error and fail the check. Vendored breaks go to standard output.
  *
- * @category rendering
+ * @category formatting
  */
 export const internalsSentence: (finding: InternalsFinding) => Line = InternalsFinding.match({
   Read: (read) => out(`internals:check  read ${read.workspaces} workspaces, ${classWords(read)}`),

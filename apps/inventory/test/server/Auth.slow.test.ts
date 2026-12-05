@@ -724,18 +724,21 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     "limits sign-in attempts from one address to 10 a minute",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const guesser = browser("10.0.0.11")
-      const statuses: Array<number> = []
-      for (let attempt = 0; attempt < 11; attempt++) {
-        const answer = yield* guesser.send("/api/auth/sign-in/email", {
-          method: "POST",
-          body: O.some({
-            email: "dana@example-works.test",
-            password: `guess number ${attempt}`
-          }),
-          extra: {}
-        })
-        statuses.push(answer.status)
-      }
+      const statuses = yield* Effect.forEach(
+        A.range(0, 10),
+        (attempt) =>
+          guesser
+            .send("/api/auth/sign-in/email", {
+              method: "POST",
+              body: O.some({
+                email: "dana@example-works.test",
+                password: `guess number ${attempt}`
+              }),
+              extra: {}
+            })
+            .pipe(Effect.map((answer) => answer.status)),
+        { concurrency: 1 }
+      )
       expect(A.every(A.take(statuses, 10), (status) => status === 401)).toBe(true)
       expect(statuses[10]).toBe(429)
       // Another address is not affected.

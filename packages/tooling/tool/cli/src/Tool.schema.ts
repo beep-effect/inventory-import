@@ -13,10 +13,14 @@ import * as S from "effect/Schema"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A tool a command runs, from a folder, its output the terminal's
+ *
+ * **Details**
+ *
  * One run of a tool: a program installed at the root (`node_modules/.bin/<tool>`), else one on the path (`bun`), with
  * its words, from a folder named from the root, given the variables beside the inherited ones.
  *
- * @category schemas
+ * @category models
  */
 export class ToolRun extends S.Class<ToolRun, { readonly brand: unique symbol }>($I.id("ToolRun"))(
   {
@@ -29,8 +33,12 @@ export class ToolRun extends S.Class<ToolRun, { readonly brand: unique symbol }>
   },
   { description: "A tool a command runs, from a folder, its output the terminal's" }
 ) {}
-/** The encoded value of `ToolRun`, written out. */
 export declare namespace ToolRun {
+  /**
+   * The encoded value of `ToolRun`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tool: string
     readonly args: ReadonlyArray<string>
@@ -40,6 +48,10 @@ export declare namespace ToolRun {
 }
 
 /**
+ * A tool failed and said why: exit with its code
+ *
+ * **Details**
+ *
  * A tool ended with an exit code other than 0. It printed why itself, so nothing more is said; the code becomes the
  * command's own.
  *
@@ -55,8 +67,12 @@ export class ToolFailed extends S.TaggedError<ToolFailed, { readonly brand: uniq
 ) {
   override readonly [Runtime.errorExitCode] = this.code
 }
-/** The encoded value of `ToolFailed`, written out. */
 export declare namespace ToolFailed {
+  /**
+   * The encoded value of `ToolFailed`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ToolFailed"
     readonly tool: string

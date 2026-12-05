@@ -148,6 +148,26 @@ interface ListProps {
     ])
   })
 
+  it("gives atoms precedence in compound types and distinguishes a callable union from a callable intersection", () => {
+    const source = `import * as Atom from "effect/reactivity/Atom"
+type Callback = () => void
+type ItemProps = {
+  onUnion: Callback | string
+  onIntersection: Callback & { readonly label: string }
+  onOptional: Callback | null | undefined
+  onEmpty: null | undefined
+  onAtomUnion: string | Atom.Writable<number>
+  onAtomIntersection: Callback & Atom.Writable<number>
+}
+`
+    expect(at(source)).toEqual([
+      "4 onUnion NotFunction",
+      "7 onEmpty NotFunction",
+      "8 onAtomUnion Atom",
+      "9 onAtomIntersection Atom"
+    ])
+  })
+
   it("refuses every other type that is not a function", () => {
     const source = `type ItemProps = {
   onA: boolean
@@ -248,6 +268,16 @@ type ItemProps = {
 }
 `
     expect(at(source)).toEqual([])
+  })
+
+  it("follows local props through wrappers and reads an indexed member from the second intersection part", () => {
+    const source = `type Identity = { id: string }
+interface Actions { save: () => void; pending: boolean }
+type Combined = Identity & Actions
+type EventFields = { onSave: Combined["save"]; onPending: Combined["pending"] }
+type ScreenProps = Readonly<(EventFields & Identity)>
+`
+    expect(at(source)).toEqual(["4 onPending NotFunction"])
   })
 
   it("passes a type the file does not declare, which it cannot follow: an imported handler, a type parameter, typeof", () => {

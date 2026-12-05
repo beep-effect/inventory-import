@@ -19,6 +19,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A need a program has that an installed Effect module answers, such as scheduling, resilience or storage; each need is one slice of the module index.
+ *
  * @category models
  */
 // literal-case: typed on the command line (`beep effect-idioms lookup <need>`) and the names of the generated slice files
@@ -52,11 +54,13 @@ export const EffectNeed = LiteralKit([
   })
 )
 
-/**
- * @category models
- */
 export type EffectNeed = typeof EffectNeed.Type
 export declare namespace EffectNeed {
+  /**
+   * The encoded form accepted by the `EffectNeed` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "time"
     | "resilience"
@@ -83,6 +87,8 @@ export declare namespace EffectNeed {
 }
 
 /**
+ * One public module of an installed Effect package: its import specifier, owning package and version, and the first sentence of its module documentation when it ships one.
+ *
  * @category models
  */
 export class EffectInstalledModule extends S.Opaque<EffectInstalledModule, { readonly brand: unique symbol }>()(
@@ -99,8 +105,12 @@ export class EffectInstalledModule extends S.Opaque<EffectInstalledModule, { rea
   )
 ) {}
 
-/** EffectInstalledModule in its encoded form. */
 export declare namespace EffectInstalledModule {
+  /**
+   * EffectInstalledModule in its encoded form.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly specifier: string
     readonly packageName: string
@@ -110,6 +120,8 @@ export declare namespace EffectInstalledModule {
 }
 
 /**
+ * One row of the Effect module index: an installed module, the needs it answers, and the `@beep/*` workspace package that is the repo's chosen home for that need, when one is.
+ *
  * @category models
  */
 export class EffectModuleEntry extends S.Opaque<EffectModuleEntry, { readonly brand: unique symbol }>()(
@@ -132,8 +144,12 @@ export class EffectModuleEntry extends S.Opaque<EffectModuleEntry, { readonly br
   )
 ) {}
 
-/** EffectModuleEntry in its encoded form. */
 export declare namespace EffectModuleEntry {
+  /**
+   * EffectModuleEntry in its encoded form.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly specifier: string
     readonly packageName: string
@@ -145,6 +161,8 @@ export declare namespace EffectModuleEntry {
 }
 
 /**
+ * An installed module the index leaves out on purpose, with the one-line reason.
+ *
  * @category models
  */
 export class EffectModuleExclusion extends S.Opaque<EffectModuleExclusion, { readonly brand: unique symbol }>()(
@@ -158,8 +176,12 @@ export class EffectModuleExclusion extends S.Opaque<EffectModuleExclusion, { rea
   )
 ) {}
 
-/** EffectModuleExclusion in its encoded form. */
 export declare namespace EffectModuleExclusion {
+  /**
+   * EffectModuleExclusion in its encoded form.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly specifier: string
     readonly reason: string
@@ -167,6 +189,8 @@ export declare namespace EffectModuleExclusion {
 }
 
 /**
+ * Every installed Effect module the index lists, sorted by specifier, the modules it excludes, and the effect version they came from.
+ *
  * @category models
  */
 export class EffectModuleIndex extends S.Opaque<EffectModuleIndex, { readonly brand: unique symbol }>()(
@@ -182,8 +206,12 @@ export class EffectModuleIndex extends S.Opaque<EffectModuleIndex, { readonly br
   )
 ) {}
 
-/** EffectModuleIndex in its encoded form. */
 export declare namespace EffectModuleIndex {
+  /**
+   * EffectModuleIndex in its encoded form.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly effectVersion: SemVer.SemVer
     readonly modules: ReadonlyArray<EffectModuleEntry.Encoded>
@@ -192,6 +220,8 @@ export declare namespace EffectModuleIndex {
 }
 
 /**
+ * Every public leaf module of the installed effect package and one entry per installed `@effect/*` catalog package, sorted by specifier, before any need is assigned.
+ *
  * @category models
  */
 export class EffectInstalledModules extends S.Opaque<EffectInstalledModules, { readonly brand: unique symbol }>()(
@@ -206,8 +236,12 @@ export class EffectInstalledModules extends S.Opaque<EffectInstalledModules, { r
   )
 ) {}
 
-/** EffectInstalledModules in its encoded form. */
 export declare namespace EffectInstalledModules {
+  /**
+   * EffectInstalledModules in its encoded form.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly effectVersion: SemVer.SemVer
     readonly modules: ReadonlyArray<EffectInstalledModule.Encoded>
@@ -215,6 +249,8 @@ export declare namespace EffectInstalledModules {
 }
 
 /**
+ * The curated tables the module index joins with what is installed: the needs of each listed module, the excluded modules with their reasons, and the `@beep/*` overlay of a listed module.
+ *
  * @category models
  */
 export class EffectModuleTables extends S.Opaque<EffectModuleTables, { readonly brand: unique symbol }>()(
@@ -241,8 +277,12 @@ export class EffectModuleTables extends S.Opaque<EffectModuleTables, { readonly 
   )
 ) {}
 
-/** EffectModuleTables in its encoded form. */
 export declare namespace EffectModuleTables {
+  /**
+   * EffectModuleTables in its encoded form.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly needs: Readonly<Record<string, A.NonEmptyReadonlyArray<EffectNeed.Encoded>>>
     readonly exclusions: Readonly<Record<string, string>>
@@ -262,6 +302,11 @@ const ExportTarget = S.Union([S.String, S.Null, S.Record(S.String, S.String)]).p
   })
 )
 
+/**
+ * The installed effect version and public export map.
+ *
+ * @category models
+ */
 export class EffectRootManifest extends S.Opaque<EffectRootManifest, { readonly brand: unique symbol }>()(
   S.Struct({
     version: S.SemVerFromString.annotateKey({ description: "The package version in package.json" }),
@@ -276,13 +321,26 @@ export class EffectRootManifest extends S.Opaque<EffectRootManifest, { readonly 
   )
 ) {}
 export declare namespace EffectRootManifest {
+  /**
+   * The encoded form accepted by the `EffectRootManifest` schema, with `version`, `exports`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version: string
     readonly exports: Readonly<Record<string, string | null | Readonly<Record<string, string>>>>
   }
 }
 
-/** The installed scoped package manifest fields used for its index entry. */
+/**
+ * The installed scoped package version, its optional description, and the os and cpu a platform binary names.
+ *
+ * **Details**
+ *
+ * The installed scoped package manifest fields used for its index entry.
+ *
+ * @category models
+ */
 export class EffectPackageManifest extends S.Opaque<EffectPackageManifest, { readonly brand: unique symbol }>()(
   S.Struct({
     version: S.SemVerFromString.annotateKey({ description: "The package version in package.json" }),
@@ -306,6 +364,11 @@ export class EffectPackageManifest extends S.Opaque<EffectPackageManifest, { rea
   )
 ) {}
 export declare namespace EffectPackageManifest {
+  /**
+   * The encoded form accepted by the `EffectPackageManifest` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version: string
     readonly description?: string
@@ -315,9 +378,13 @@ export declare namespace EffectPackageManifest {
 }
 
 /**
+ * An exports-map pattern key, taken apart at its star
+ *
+ * **Details**
+ *
  * An exports-map key with one `*`, taken apart: what comes before the star and what after.
  *
- * @category schemas
+ * @category models
  */
 export class ExportPatternParts extends S.Opaque<ExportPatternParts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -326,8 +393,12 @@ export class ExportPatternParts extends S.Opaque<ExportPatternParts, { readonly 
   }).pipe($I.annotate("ExportPatternParts", { description: "An exports-map pattern key, taken apart at its star" }))
 ) {}
 
-/** The encoded value of `ExportPatternParts`, written out. */
 export declare namespace ExportPatternParts {
+  /**
+   * The encoded value of `ExportPatternParts`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly base: string
     readonly trailer: string
@@ -341,11 +412,27 @@ const patternPartsOf = (key: string): ExportPatternParts.Encoded => {
 }
 
 /**
+ * An exports-map pattern key, read for its base and trailer
+ *
+ * **Details**
+ *
  * An exports-map key with exactly one `*` (`./*`, `./internal/*.js`), decoded into its base and trailer; encoded, the
  * key as written. A key with no star, or two, is an exact key, not one of these.
  *
- * @example S.decodeOption(ExportPattern)("./*.js") // Some({ base: "./", trailer: ".js" })
- * @category schemas
+ * **Example** (Splitting a wildcard export into its fixed parts)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import { ExportPattern } from "./EffectIdioms.schema.ts"
+ *
+ * const pattern = await Effect.runPromise(S.decodeEffect(ExportPattern)("./*.js"))
+ * const fields = [pattern.base, pattern.trailer]
+ * fields
+ * // => ["./", ".js"]
+ * ```
+ *
+ * @category models
  */
 export const ExportPattern = S.String.check(
   S.isPattern(/^[^*]*\*[^*]*$/, { expected: "an exports key with exactly one star" })
@@ -357,17 +444,24 @@ export const ExportPattern = S.String.check(
   $I.annotate("ExportPattern", { description: "An exports-map pattern key, read for its base and trailer" })
 )
 
-/** The decoded value of `ExportPattern`. */
 export type ExportPattern = typeof ExportPattern.Type
 
-/** The encoded value of `ExportPattern`, written out. */
 export declare namespace ExportPattern {
+  /**
+   * The encoded value of `ExportPattern`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 const tableSpecifier = S.String.pipe(S.annotateKey({ description: "The import specifier the problem names" }))
 
 /**
+ * One way the curated tables disagree with what is installed
+ *
+ * **Details**
+ *
  * One way the curated tables disagree with the installed modules: a module neither table places, a module both do, a
  * needs or exclusion key that is not installed, or an overlay key the index does not list.
  *
@@ -380,46 +474,117 @@ export const TableProblem = S.TaggedUnion({
   StaleOverlay: { specifier: tableSpecifier }
 }).pipe($I.annotate("TableProblem", { description: "One way the curated tables disagree with what is installed" }))
 
-/** The decoded value of `TableProblem`. */
 export type TableProblem = typeof TableProblem.Type
 
-/** The encoded value of `TableProblem`, written out, and each of its cases. */
 export declare namespace TableProblem {
+  /**
+   * Narrows `TableProblem` to records whose `_tag` is `"Unplaced"`. Read the decoded payload from `specifier`.
+   *
+   * @category models
+   */
   export type Unplaced = Extract<TableProblem, { readonly _tag: "Unplaced" }>
+  /**
+   * The wire representation of the `Unplaced` case of `TableProblem` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unplaced {
+    /**
+     * The `Unplaced` case of `TableProblem` in its serialized form, with `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unplaced"
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `TableProblem` to records whose `_tag` is `"Doubled"`. Read the decoded payload from `specifier`.
+   *
+   * @category models
+   */
   export type Doubled = Extract<TableProblem, { readonly _tag: "Doubled" }>
+  /**
+   * The wire representation of the `Doubled` case of `TableProblem` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Doubled {
+    /**
+     * The `Doubled` case of `TableProblem` in its serialized form, with `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Doubled"
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `TableProblem` to records whose `_tag` is `"Stale"`. Read the decoded payload from `specifier`.
+   *
+   * @category models
+   */
   export type Stale = Extract<TableProblem, { readonly _tag: "Stale" }>
+  /**
+   * The wire representation of the `Stale` case of `TableProblem` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stale {
+    /**
+     * The `Stale` case of `TableProblem` in its serialized form, with `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stale"
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `TableProblem` to records whose `_tag` is `"StaleOverlay"`. Read the decoded payload from `specifier`.
+   *
+   * @category models
+   */
   export type StaleOverlay = Extract<TableProblem, { readonly _tag: "StaleOverlay" }>
+  /**
+   * The wire representation of the `StaleOverlay` case of `TableProblem` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace StaleOverlay {
+    /**
+     * The `StaleOverlay` case of `TableProblem` in its serialized form, with `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "StaleOverlay"
       readonly specifier: string
     }
   }
+  /**
+   * The encoded form accepted by the `TableProblem` schema.
+   *
+   * @category models
+   */
   export type Encoded = Unplaced.Encoded | Doubled.Encoded | Stale.Encoded | StaleOverlay.Encoded
 }
 
 /**
  * The line a table problem is said in.
  *
- * @example tableProblemSentence(TableProblem.cases.Stale.make({ specifier: "effect/Gone" })) // "stale: effect/Gone is not installed"
+ * **Example** (The line a table problem is said in)
+ *
+ * ```ts
+ * import { TableProblem } from "./EffectIdioms.schema.ts"
+ * import { tableProblemSentence } from "./EffectIdioms.schema.ts"
+ *
+ * tableProblemSentence(TableProblem.cases.Stale.make({ specifier: "effect/Gone" })) // => "stale: effect/Gone is not installed"
+ * ```
+ *
  * @category formatting
  */
 export const tableProblemSentence = TableProblem.match({

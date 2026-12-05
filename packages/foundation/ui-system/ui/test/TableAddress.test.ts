@@ -61,7 +61,7 @@ afterEach(() => {
 })
 
 it("cancels a queued name filter when cleared back to the current address", () => {
-  // The vendored one-timer schedules the address write with setTimeout in components/data-table/data-table-state.ts:215.
+  // The vendored table timer uses setTimeout to delay address writes. Advancing fake time flushes that pending write.
   vi.useFakeTimers()
   const { store, query, dispose } = table(startAddress, config)
   const typed = filterFixture({ id: "name", value: "brass", variant: "text", operator: "iLike", filterId: "name-0" })
@@ -149,7 +149,7 @@ it.each([
   ["timer", "?name=brass&name=steel", 0],
   ["pagination", "?name=brass&name=steel&page=4", 3]
 ])("writes repeated typed filters in order after a %s flush", (trigger, expectedQuery, expectedPage) => {
-  // The vendored one-timer schedules the address write with setTimeout in components/data-table/data-table-state.ts:215.
+  // The vendored table timer uses setTimeout to delay address writes. Advancing fake time flushes that pending write.
   vi.useFakeTimers()
   const { store, query, dispose } = table(startAddress, config)
   const filters = [
@@ -176,7 +176,7 @@ it.each([
   ["timer", "?page=3"],
   ["pagination", "?page=4"]
 ])("drops a filter typed before Back, and the %s flush keeps the filters Back restored", (trigger, expectedQuery) => {
-  // The vendored one-timer schedules the address write with setTimeout in components/data-table/data-table-state.ts:215.
+  // The vendored table timer uses setTimeout to delay address writes. Advancing fake time flushes that pending write.
   vi.useFakeTimers()
   const { store, query, dispose } = table(startAddress, config)
   Effect.runSync(
@@ -211,7 +211,7 @@ it.each([
 })
 
 it("drops a filter typed on one page when the person moves to another before the typing pause", () => {
-  // DECISIONS.md, "Known wrong or missing", line 5: Items' name filter, then a click on Activity within the pause.
+  // Navigate to Activity while the Items name filter still has an address write pending.
   vi.useFakeTimers()
   const { store, address, dispose } = table(startAddress, config)
   Effect.runSync(

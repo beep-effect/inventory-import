@@ -3,6 +3,8 @@
  * the variants of each enrolled `Model.Class`, which a collection's `of` names and rule P10 reads (report 14 sections
  * 3.7 and 6.5).
  *
+ * **Details**
+ *
  * Do not break: these tables and `enrolment.json` name the same exports (rule P1). A slice that enrols a record adds
  * it to both; a schema listed here and not there, or there and not here, fails gate 5.
  *
@@ -33,6 +35,8 @@ const membership = "packages/access/contract/src/Session/values/Membership.value
 
 /**
  * Each enrolled export by its `file#export`, the key `enrolment.json` gives it: the schema gate 5 reads the marks of.
+ *
+ * @category constants
  */
 export const enrolled: Readonly<Record<string, S.Top>> = {
   [member]: Member,
@@ -49,6 +53,8 @@ export const enrolled: Readonly<Record<string, S.Top>> = {
 /**
  * The six variants of each enrolled `Model.Class`, by the class's `file#export`. A collection's `of` names one as
  * `file#Export.variant`; rule P10 reads every one against the class's own fields.
+ *
+ * @category constants
  */
 export const variants: Readonly<Record<string, Readonly<Record<string, S.Top>>>> = {
   [activity]: {

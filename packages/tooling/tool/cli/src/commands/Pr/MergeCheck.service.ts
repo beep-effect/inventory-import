@@ -4,6 +4,8 @@
  * (`.claude/worktrees/pr-merge-<n>`), where `check changed` runs every task the difference from the `main` its run
  * tested reaches, both sides, two tasks at a time as CI does.
  *
+ * **Details**
+ *
  * The one thing not to break: the scratch worktree is removed however the check ends, and nothing of it is pushed.
  *
  * @packageDocumentation

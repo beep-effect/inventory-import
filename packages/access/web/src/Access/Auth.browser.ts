@@ -28,7 +28,11 @@ const asChunk = <A>(
 const protectedRequest = <A>(step: Effect.Effect<A, BetterAuthRefused | BetterAuthClientNotLoaded>) =>
   asChunk(step).pipe(Effect.provideServiceEffect(ChallengeResponse, takeChallenge))
 
-/** The page's Better Auth client, for the access screens. */
+/**
+ * The page's Better Auth client, for the access screens.
+ *
+ * @category constants
+ */
 export const auth: BetterAuthClient<ChunkNotLoaded> = {
   preload: betterAuthClient.preload,
   signIn: flow(betterAuthClient.signIn, protectedRequest),

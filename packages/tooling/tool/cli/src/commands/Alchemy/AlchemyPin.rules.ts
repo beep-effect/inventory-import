@@ -4,6 +4,8 @@
  * package is kept as, the `overrides` block and the version each workspace asks for, the lockfile's hash of each
  * file, the README's part that names the pin, and every problem the check finds, in the script's order and sentences.
  *
+ * **Details**
+ *
  * Python's own printing is kept where the script's text came from it: `json.dumps` escapes every character outside
  * printable ASCII (`pythonJson`), `repr` quotes a text in single quotes and prints a missing value as `None`
  * (`pythonRepr`), and `.1f` rounds an exact half to even (`size`).
@@ -26,18 +28,32 @@ import { PatchKey } from "../Patches/Patches.schema.ts"
 import type { Pin, PinnedPackage } from "./Alchemy.schema.ts"
 import { PinnedSpec, RegistryAddress } from "./Alchemy.schema.ts"
 
-/** The registry the library builds every commit of its `main` to. */
+/**
+ * The registry the library builds every commit of its `main` to.
+ *
+ * @category constants
+ */
 export const registry = "https://pkg.alchemy.run"
 
-/** Its host, which no install may ask for. */
+/**
+ * Its host, which no install may ask for.
+ *
+ * @category constants
+ */
 export const registryHost = "pkg.alchemy.run"
 
-/** The library, whose `main` a move reads. */
+/**
+ * The library, whose `main` a move reads.
+ *
+ * @category constants
+ */
 export const library = "https://github.com/alchemy-run/alchemy"
 
 /**
  * The packages a move starts from; every package they need comes with them. Why each is one is in the script's
  * comment, kept in `vendor/alchemy/README.md`.
+ *
+ * @category getters
  */
 export const roots: ReadonlyArray<string> = [
   "alchemy",
@@ -49,7 +65,11 @@ export const roots: ReadonlyArray<string> = [
   "@alchemy.run/neon"
 ]
 
-/** The keys of a manifest that name what a package depends on. */
+/**
+ * The keys of a manifest that name what a package depends on.
+ *
+ * @category constants
+ */
 export const dependencyKeys: ReadonlyArray<string> = [
   "dependencies",
   "devDependencies",
@@ -57,7 +77,11 @@ export const dependencyKeys: ReadonlyArray<string> = [
   "optionalDependencies"
 ]
 
-/** The folder the files are kept in, from the root. */
+/**
+ * The folder the files are kept in, from the root.
+ *
+ * @category constants
+ */
 export const vendorFolder = "vendor/alchemy"
 
 /** JSON text, read into whatever it holds. */
@@ -66,7 +90,7 @@ const json = S.fromJsonString(S.Unknown)
 /**
  * `text` with each match of a global `pattern` replaced by what `by` makes of it.
  *
- * @example replacedEach({ text: "a1b2", pattern: /\d/g, by: (found) => `<${found[0]}>` }) // "a<1>b<2>"
+ * Wrapping each digit of `a1b2` in angle brackets produces `a<1>b<2>`.
  */
 const replacedEach = ({
   text,
@@ -88,17 +112,57 @@ const replacedEach = ({
 /**
  * The SHA-256 an address of the registry names, when the text is one.
  *
- * @example addressSha256("https://pkg.alchemy.run/alchemy/-/<64 hex>.tgz") // O.some("<64 hex>")
+ * **Example** (The SHA-256 an address of the registry names, when the text is one)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { addressSha256 } from "./AlchemyPin.rules.ts"
+ *
+ * const hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+ * addressSha256(`https://pkg.alchemy.run/alchemy/-/${hash}.tgz`) // => O.some(hash)
+ * ```
+ *
+ * @category getters
  */
 export const addressSha256 = (spec: unknown): O.Option<string> =>
   O.map(S.decodeUnknownOption(RegistryAddress)(spec), (file) => file.sha256)
 
-/** Whether a version asked for is a pinned one, `<version>-<seven hex>`. */
+/**
+ * Whether a version asked for is a pinned one, `<version>-<seven hex>`.
+ *
+ * @category predicates
+ */
 export const isPinnedSpec = S.is(PinnedSpec)
 
-/** A manifest's map under one key, as its entries in order; nothing when it has none or it is not a map. */
+/**
+ * A manifest's map under one key, as its entries in order; nothing when it has none or it is not a map.
+ *
+ * @category getters
+ */
 export const entriesOf: {
+  /**
+   * Data-last. Ignoring a non-object dependency field.
+   *
+   * **Example** (Ignoring a non-object dependency field)
+   *
+   * ```ts
+   * import { entriesOf } from "./AlchemyPin.rules.ts"
+   *
+   * entriesOf("dependencies")({ dependencies: false }) // => []
+   * ```
+   */
   (key: string): (manifest: unknown) => ReadonlyArray<readonly [string, unknown]>
+  /**
+   * Data-first. Reading the pinned dependency entries.
+   *
+   * **Example** (Reading the pinned dependency entries)
+   *
+   * ```ts
+   * import { entriesOf } from "./AlchemyPin.rules.ts"
+   *
+   * entriesOf({ dependencies: { alchemy: "1.0" } }, "dependencies") // => [["alchemy", "1.0"]]
+   * ```
+   */
   (manifest: unknown, key: string): ReadonlyArray<readonly [string, unknown]>
 } = dual(2, (manifest: unknown, key: string): ReadonlyArray<readonly [string, unknown]> => {
   const field = P.isObject(manifest) ? manifest[key] : undefined
@@ -109,7 +173,15 @@ export const entriesOf: {
  * The siblings an install fetches: its dependencies, and its peers that are not optional, each named by the
  * registry's address.
  *
- * @example needs({ dependencies: { a: "^1" } }) // []
+ * **Example** (Ignoring dependencies outside the Alchemy package family)
+ *
+ * ```ts
+ * import { needs } from "./AlchemyPin.rules.ts"
+ *
+ * needs({ dependencies: { a: "^1" } }) // => []
+ * ```
+ *
+ * @category getters
  */
 export const needs = (manifest: unknown): ReadonlyArray<readonly [string, string]> => {
   const optional = A.filterMap(entriesOf(manifest, "peerDependenciesMeta"), ([name, meta]) =>
@@ -125,9 +197,42 @@ export const needs = (manifest: unknown): ReadonlyArray<readonly [string, string
 /**
  * The file a package is kept as: its name without the leading `@`, `/` as `-`, then the commit.
  *
- * @example pinnedFile("@alchemy.run/domain", "449ba5c") // "alchemy.run-domain-449ba5c.tgz"
+ * **Example** (Naming the archive for a pinned Alchemy commit)
+ *
+ * ```ts
+ * import { pinnedFile } from "./AlchemyPin.rules.ts"
+ *
+ * pinnedFile("@alchemy.run/domain", "449ba5c") // => "alchemy.run-domain-449ba5c.tgz"
+ * ```
+ *
+ * @category getters
  */
-export const pinnedFile: { (commit: string): (name: string) => string; (name: string, commit: string): string } = dual(
+export const pinnedFile: {
+  /**
+   * Data-last. Reusing the revision for another package.
+   *
+   * **Example** (Reusing the revision for another package)
+   *
+   * ```ts
+   * import { pinnedFile } from "./AlchemyPin.rules.ts"
+   *
+   * pinnedFile("abc123")("alchemy") // => "alchemy-abc123.tgz"
+   * ```
+   */
+  (commit: string): (name: string) => string
+  /**
+   * Data-first. Naming a scoped package archive.
+   *
+   * **Example** (Naming a scoped package archive)
+   *
+   * ```ts
+   * import { pinnedFile } from "./AlchemyPin.rules.ts"
+   *
+   * pinnedFile("@alchemy/core", "abc123") // => "alchemy-core-abc123.tgz"
+   * ```
+   */
+  (name: string, commit: string): string
+} = dual(
   2,
   (name: string, commit: string): string => `${Str.replace(/\//g, "-")(Str.replace(/^@+/, "")(name))}-${commit}.tgz`
 )
@@ -136,7 +241,15 @@ export const pinnedFile: { (commit: string): (name: string) => string; (name: st
  * A value as Python's `json.dumps` writes it (with `indent`, as `json.dumps(value, indent=2)`): what
  * `JSON.stringify` writes, with every code unit from U+007F up written as `\uXXXX` in lower case.
  *
- * @example pythonJson({ value: "é" }) // "\"\\u00e9\""
+ * **Example** (Escaping non-ASCII text for Python JSON)
+ *
+ * ```ts
+ * import { pythonJson } from "./AlchemyPin.rules.ts"
+ *
+ * pythonJson({ value: "é" }) // => "\"\\u00e9\""
+ * ```
+ *
+ * @category formatting
  */
 export const pythonJson = ({ value, indent }: { readonly value: unknown; readonly indent?: number }): string =>
   A.join(
@@ -174,7 +287,15 @@ const pythonText = (text: string): string => {
  * A value as Python's `repr` writes the value `json.loads` made of it: a text quoted, nothing as `None`, a truth as
  * `True` or `False`, a number as itself; a list or map as JSON, which is near Python's and not equal to it.
  *
- * @example pythonRepr(undefined) // "None"
+ * **Example** (Rendering an absent value in Python)
+ *
+ * ```ts
+ * import { pythonRepr } from "./AlchemyPin.rules.ts"
+ *
+ * pythonRepr(undefined) // => "None"
+ * ```
+ *
+ * @category formatting
  */
 export const pythonRepr = (value: unknown): string => {
   if (P.isString(value)) return pythonText(value)
@@ -187,11 +308,19 @@ export const pythonRepr = (value: unknown): string => {
 /** A value as Python's `str` writes the value `json.loads` made of it, for the texts the problems name. */
 const pythonStr = (value: unknown): string => (P.isString(value) ? value : pythonRepr(value))
 
-/** The notice a kept manifest gets under `"//"`. */
+/**
+ * The notice a kept manifest gets under `"//"`.
+ *
+ * @category formatting
+ */
 export const noticeOf = (commit: string): string =>
   `Changed from the build of commit ${commit} that ${registry} served: the addresses of sibling packages are replaced by '<version>-${commit}', so an install needs no registry for them. Nothing else differs.`
 
-/** What the one edit of a manifest comes to: the text written, and how many sibling addresses it replaced. */
+/**
+ * What the one edit of a manifest comes to: the text written, and how many sibling addresses it replaced.
+ *
+ * @category models
+ */
 export interface ManifestEdit {
   readonly raw: string
   readonly rewritten: number
@@ -203,8 +332,19 @@ export interface ManifestEdit {
  * last key. `versionOf` gives a sibling's version (the library's own for an optional peer that was not fetched). A
  * sibling still named by the registry's address afterwards is the sentence that stops the move.
  *
- * @example manifestEdit({ name: "a", raw: '{"version":"1"}\n', commit: "449ba5c", versionOf: () => "1" })
- * // Result.succeed({ raw: '{"version":"1"}\n', rewritten: 0 })
+ * **Example** (Keeping the original manifest bytes when no dependency needs rewriting)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { manifestEdit } from "./AlchemyPin.rules.ts"
+ *
+ * const raw = '{"version":"1"}\n'
+ * const change = Result.getOrThrow(manifestEdit({ name: "demo", raw, commit: "abc1234", versionOf: () => "1" }))
+ * change.raw // => raw
+ * change.rewritten // => 0
+ * ```
+ *
+ * @category combinators
  */
 export const manifestEdit = ({
   name,
@@ -245,11 +385,19 @@ export const manifestEdit = ({
     : Result.fail(`${name}: its package.json is not JSON once the notice is added`)
 }
 
-/** What the root's `overrides` must say: every pinned package to its file here. */
+/**
+ * What the root's `overrides` must say: every pinned package to its file here.
+ *
+ * @category getters
+ */
 export const expectedOverrides = (pin: Pin): ReadonlyArray<readonly [string, string]> =>
   A.map(pin.packages, (source) => [source.package, `file:${vendorFolder}/${source.file}`] as const)
 
-/** What every workspace must ask for: each pinned package at `<version>-<commit>`. */
+/**
+ * What every workspace must ask for: each pinned package at `<version>-<commit>`.
+ *
+ * @category getters
+ */
 export const expectedSpec = (pin: Pin): ReadonlyArray<readonly [string, string]> =>
   A.map(pin.packages, (source) => [source.package, `${source.version}-${pin.commit}`] as const)
 
@@ -270,7 +418,28 @@ const valueOf = <V>({
  * The root's manifest with its `overrides` block written for the pin: the overrides that name no file here kept, the
  * pin's added, all sorted by name, the block replaced where it stands in the text.
  *
- * @example overridesWritten({ raw, pin }) // Result.succeed(<the manifest's new text>)
+ * **Example** (Replacing an obsolete local tarball in the root overrides)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import * as DateTime from "effect/DateTime"
+import * as Result from "effect/Result"
+import { Pin, PinnedPackage } from "./Alchemy.schema.ts"
+ * import { overridesWritten } from "./AlchemyPin.rules.ts"
+ *
+ * const source = PinnedPackage.make({
+ *   package: "demo", version: "2.0.0", license: "MIT", file: "demo.tgz", bytes: 1250,
+ *   sha256: Str.repeat(64)("a"), registryAddress: `https://pkg.alchemy.run/demo/-/${Str.repeat(64)("a")}.tgz`,
+ *   registryBytes: 1250, addressesRewritten: 0
+ * })
+ * const pin = Pin.make({ commit: "abc1234", pinnedOn: DateTime.makeUnsafe("2020-01-01"), packages: [source] })
+ * const raw = '{\n  "overrides": {\n    "demo": "file:vendor/alchemy/old.tgz"\n  }\n}'
+ * const changed = Result.getOrThrow(overridesWritten({ raw, pin }))
+ * Str.includes('"demo": "file:vendor/alchemy/demo.tgz"')(changed) // => true
+ * Str.includes("old.tgz")(changed) // => false
+ * ```
+ *
+ * @category combinators
  */
 export const overridesWritten = ({
   raw,
@@ -304,7 +473,25 @@ export const overridesWritten = ({
  * A workspace's manifest asking for the pin: each pinned package it asks for at another pinned version is replaced,
  * as `"name": "spec"`, wherever that text stands.
  *
- * @example workspaceWritten({ raw: '{"dependencies":{"a": "1-aaaaaaa"}}', pin }) // asks for a at the pin's version
+ * **Example** (Updating the version of a pinned workspace dependency)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import * as DateTime from "effect/DateTime"
+import { Pin, PinnedPackage } from "./Alchemy.schema.ts"
+ * import { workspaceWritten } from "./AlchemyPin.rules.ts"
+ *
+ * const source = PinnedPackage.make({
+ *   package: "demo", version: "2.0.0", license: "MIT", file: "demo.tgz", bytes: 1250,
+ *   sha256: Str.repeat(64)("a"), registryAddress: `https://pkg.alchemy.run/demo/-/${Str.repeat(64)("a")}.tgz`,
+ *   registryBytes: 1250, addressesRewritten: 0
+ * })
+ * const pin = Pin.make({ commit: "abc1234", pinnedOn: DateTime.makeUnsafe("2020-01-01"), packages: [source] })
+ * const raw = '{"dependencies": {"demo": "1.0.0-1234567"}}'
+ * workspaceWritten({ raw, pin }) // => '{"dependencies": {"demo": "2.0.0-abc1234"}}'
+ * ```
+ *
+ * @category combinators
  */
 export const workspaceWritten = ({ raw, pin }: { readonly raw: string; readonly pin: Pin }): string => {
   const manifest = S.decodeOption(json)(raw)
@@ -328,7 +515,24 @@ const literally = (text: string): string => Str.replace(/[.*+?^${}()|[\]\\/-]/g,
  * The lockfile's entry of a pinned package: `["<name>@vendor/alchemy/<file>", {…}, "sha512-…"]`, its hash the
  * second group.
  *
- * @example lockEntry(source).test(lock) // true when bun.lock names the file
+ * **Example** (Matching the pinned archive and rejecting a different file)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import { PinnedPackage } from "./Alchemy.schema.ts"
+ * import { lockEntry } from "./AlchemyPin.rules.ts"
+ *
+ * const source = PinnedPackage.make({
+ *   package: "demo", version: "2.0.0", license: "MIT", file: "demo.tgz", bytes: 1250,
+ *   sha256: Str.repeat(64)("a"), registryAddress: `https://pkg.alchemy.run/demo/-/${Str.repeat(64)("a")}.tgz`,
+ *   registryBytes: 1250, addressesRewritten: 0
+ * })
+ * const lock = '["demo@vendor/alchemy/demo.tgz", {}, "sha512-old"]'
+ * lockEntry(source).test(lock) // => true
+ * lockEntry(source).test(Str.replace("demo.tgz", "other.tgz")(lock)) // => false
+ * ```
+ *
+ * @category constructors
  */
 export const lockEntry = (source: PinnedPackage): RegExp =>
   new RegExp(
@@ -339,7 +543,25 @@ export const lockEntry = (source: PinnedPackage): RegExp =>
 /**
  * The lockfile with a pinned package's hash written into each of its entries, and how many there were.
  *
- * @example lockWritten({ lock, source, integrity: "sha512-…" }).count // 1
+ * **Example** (Rewriting the integrity field of a matching lock entry)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import { PinnedPackage } from "./Alchemy.schema.ts"
+ * import { lockWritten } from "./AlchemyPin.rules.ts"
+ *
+ * const source = PinnedPackage.make({
+ *   package: "demo", version: "2.0.0", license: "MIT", file: "demo.tgz", bytes: 1250,
+ *   sha256: Str.repeat(64)("a"), registryAddress: `https://pkg.alchemy.run/demo/-/${Str.repeat(64)("a")}.tgz`,
+ *   registryBytes: 1250, addressesRewritten: 0
+ * })
+ * const lock = '["demo@vendor/alchemy/demo.tgz", {}, "sha512-old"]'
+ * const changed = lockWritten({ lock, source, integrity: "sha512-new" })
+ * changed.count // => 1
+ * changed.lock // => '["demo@vendor/alchemy/demo.tgz", {}, "sha512-new"]'
+ * ```
+ *
+ * @category combinators
  */
 export const lockWritten = ({
   lock,
@@ -361,7 +583,15 @@ export const lockWritten = ({
 /**
  * A number to one decimal as Python's `.1f` writes it: from the number's exact value, an exact half to the even digit.
  *
- * @example oneDecimal(0.25) // "0.2"
+ * **Example** (Rounding a tie to one decimal place)
+ *
+ * ```ts
+ * import { oneDecimal } from "./AlchemyPin.rules.ts"
+ *
+ * oneDecimal(0.25) // => "0.2"
+ * ```
+ *
+ * @category formatting
  */
 export const oneDecimal = (value: number): string => {
   const exact = value.toFixed(70)
@@ -378,7 +608,15 @@ export const oneDecimal = (value: number): string => {
 /**
  * A size as the README writes it: megabytes from a million bytes, kilobytes below.
  *
- * @example size(40_412_345) // "40.4 MB"
+ * **Example** (A size as the README writes it: megabytes from a million bytes, kilobytes below)
+ *
+ * ```ts
+ * import { size } from "./AlchemyPin.rules.ts"
+ *
+ * size(40_412_345) // => "40.4 MB"
+ * ```
+ *
+ * @category formatting
  */
 export const size = (count: number): string =>
   count >= 1e6 ? `${oneDecimal(count / 1e6)} MB` : `${oneDecimal(count / 1e3)} kB`
@@ -386,7 +624,26 @@ export const size = (count: number): string =>
 /**
  * The README's part that names the pin: the commit, the day, the count and size, and a row for each package.
  *
- * @example section(pin) // "The commit is `449ba5c` of the library's `main`, …"
+ * **Example** (Rendering the date and the pinned package in the README)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import * as DateTime from "effect/DateTime"
+import { Pin, PinnedPackage } from "./Alchemy.schema.ts"
+ * import { section } from "./AlchemyPin.rules.ts"
+ *
+ * const source = PinnedPackage.make({
+ *   package: "demo", version: "2.0.0", license: "MIT", file: "demo.tgz", bytes: 1250,
+ *   sha256: Str.repeat(64)("a"), registryAddress: `https://pkg.alchemy.run/demo/-/${Str.repeat(64)("a")}.tgz`,
+ *   registryBytes: 1250, addressesRewritten: 0
+ * })
+ * const pin = Pin.make({ commit: "abc1234", pinnedOn: DateTime.makeUnsafe("2020-01-01"), packages: [source] })
+ * const text = section(pin)
+ * Str.includes("pinned on 2020-01-01")(text) // => true
+ * Str.includes("| `demo` | 2.0.0 | MIT |")(text) // => true
+ * ```
+ *
+ * @category formatting
  */
 export const section = (pin: Pin): string =>
   `${A.join(
@@ -406,13 +663,35 @@ export const section = (pin: Pin): string =>
 
 const readmePart = /(<!-- pin:start[^\n]*-->\n)([\s\S]*?)(<!-- pin:end -->)/
 
-/** The sentence for a README with no part between its marks. */
+/**
+ * The sentence for a README with no part between its marks.
+ *
+ * @category constants
+ */
 export const readmeMissing = "vendor/alchemy/README.md: the part between pin:start and pin:end is missing"
 
 /**
  * The README with its part that names the pin written for the pin, or nothing when the marks are not there.
  *
- * @example readmeWritten({ text, pin }) // O.some(<the README's new text>)
+ * **Example** (Refusing a README that lacks the pin markers)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import * as DateTime from "effect/DateTime"
+import { Pin, PinnedPackage } from "./Alchemy.schema.ts"
+import * as O from "effect/Option"
+ * import { readmeWritten } from "./AlchemyPin.rules.ts"
+ *
+ * const source = PinnedPackage.make({
+ *   package: "demo", version: "2.0.0", license: "MIT", file: "demo.tgz", bytes: 1250,
+ *   sha256: Str.repeat(64)("a"), registryAddress: `https://pkg.alchemy.run/demo/-/${Str.repeat(64)("a")}.tgz`,
+ *   registryBytes: 1250, addressesRewritten: 0
+ * })
+ * const pin = Pin.make({ commit: "abc1234", pinnedOn: DateTime.makeUnsafe("2020-01-01"), packages: [source] })
+ * readmeWritten({ text: "# Packages", pin }) // => O.none()
+ * ```
+ *
+ * @category combinators
  */
 export const readmeWritten = ({ text, pin }: { readonly text: string; readonly pin: Pin }): O.Option<string> => {
   const every = new RegExp(readmePart.source, "g")
@@ -421,14 +700,22 @@ export const readmeWritten = ({ text, pin }: { readonly text: string; readonly p
     : O.none()
 }
 
-/** One file kept, as the check reads it: its name and, when it is there, its SHA-256 and the lockfile's hash of it. */
+/**
+ * One file kept, as the check reads it: its name and, when it is there, its SHA-256 and the lockfile's hash of it.
+ *
+ * @category models
+ */
 export interface KeptFile {
   readonly file: string
   readonly sha256: string
   readonly integrity: string
 }
 
-/** Everything the check reads, read beforehand: the pin, the files here, the manifests, the lockfile and the README. */
+/**
+ * Everything the check reads, read beforehand: the pin, the files here, the manifests, the lockfile and the README.
+ *
+ * @category models
+ */
 export interface PinState {
   readonly pin: Pin
   /** The `.tgz` files in `vendor/alchemy`. */
@@ -447,7 +734,31 @@ export interface PinState {
  * Everything that would make an install fetch another build, refuse the lockfile, or leave a page untrue, in the
  * script's order and words.
  *
- * @example problems(state) // [] when the pin is consistent
+ * **Example** (Accepting a consistent archive, lock entry, and generated README)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import * as DateTime from "effect/DateTime"
+import { Pin, PinnedPackage } from "./Alchemy.schema.ts"
+ * import { problems, section } from "./AlchemyPin.rules.ts"
+ *
+ * const source = PinnedPackage.make({
+ *   package: "demo", version: "2.0.0", license: "MIT", file: "demo.tgz", bytes: 1250,
+ *   sha256: Str.repeat(64)("a"), registryAddress: `https://pkg.alchemy.run/demo/-/${Str.repeat(64)("a")}.tgz`,
+ *   registryBytes: 1250, addressesRewritten: 0
+ * })
+ * const pin = Pin.make({ commit: "abc1234", pinnedOn: DateTime.makeUnsafe("2020-01-01"), packages: [source] })
+ * const lock = '["demo@vendor/alchemy/demo.tgz", {}, "sha512-old"]'
+ * const state = {
+ *   pin, onDisk: [source.file],
+ *   kept: [{ file: source.file, sha256: source.sha256, integrity: "sha512-old" }],
+ *   root: { overrides: { demo: "file:vendor/alchemy/demo.tgz" } }, workspaces: [], lock,
+ *   readme: `<!-- pin:start -->\n${section(pin)}<!-- pin:end -->\n`
+ * }
+ * problems(state) // => []
+ * ```
+ *
+ * @category getters
  */
 export const problems = (state: PinState): ReadonlyArray<string> => {
   const { pin } = state
@@ -549,7 +860,26 @@ export const problems = (state: PinState): ReadonlyArray<string> => {
 /**
  * How many of the pinned packages the lockfile names.
  *
- * @example inLock({ pin, lock }) // 19
+ * **Example** (Counting a matching archive once even when the lockfile repeats it)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import * as DateTime from "effect/DateTime"
+import { Pin, PinnedPackage } from "./Alchemy.schema.ts"
+ * import { inLock } from "./AlchemyPin.rules.ts"
+ *
+ * const source = PinnedPackage.make({
+ *   package: "demo", version: "2.0.0", license: "MIT", file: "demo.tgz", bytes: 1250,
+ *   sha256: Str.repeat(64)("a"), registryAddress: `https://pkg.alchemy.run/demo/-/${Str.repeat(64)("a")}.tgz`,
+ *   registryBytes: 1250, addressesRewritten: 0
+ * })
+ * const pin = Pin.make({ commit: "abc1234", pinnedOn: DateTime.makeUnsafe("2020-01-01"), packages: [source] })
+ * const lock = '["demo@vendor/alchemy/demo.tgz", {}, "sha512-old"]'
+ * inLock({ pin, lock: lock + "\n" + lock }) // => 1
+ * inLock({ pin, lock: "" }) // => 0
+ * ```
+ *
+ * @category getters
  */
 export const inLock = ({ pin, lock }: { readonly pin: Pin; readonly lock: string }): number =>
   A.length(A.filter(pin.packages, (source) => lockEntry(source).test(lock)))
@@ -557,7 +887,26 @@ export const inLock = ({ pin, lock }: { readonly pin: Pin; readonly lock: string
 /**
  * What the check says when it finds nothing wrong.
  *
- * @example checkedSentence({ pin, named: 19 }) // "  19 files of commit 449ba5c match sources.json; …"
+ * **Example** (Reporting both the pin commit and the number of matched archives)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import * as DateTime from "effect/DateTime"
+import { Pin, PinnedPackage } from "./Alchemy.schema.ts"
+ * import { checkedSentence } from "./AlchemyPin.rules.ts"
+ *
+ * const source = PinnedPackage.make({
+ *   package: "demo", version: "2.0.0", license: "MIT", file: "demo.tgz", bytes: 1250,
+ *   sha256: Str.repeat(64)("a"), registryAddress: `https://pkg.alchemy.run/demo/-/${Str.repeat(64)("a")}.tgz`,
+ *   registryBytes: 1250, addressesRewritten: 0
+ * })
+ * const pin = Pin.make({ commit: "abc1234", pinnedOn: DateTime.makeUnsafe("2020-01-01"), packages: [source] })
+ * const message = checkedSentence({ pin, named: 1 })
+ * Str.includes("1 files of commit abc1234 match sources.json")(message) // => true
+ * Str.includes("bun.lock names 1 of them")(message) // => true
+ * ```
+ *
+ * @category formatting
  */
 export const checkedSentence = ({ pin, named }: { readonly pin: Pin; readonly named: number }): string =>
   `  ${pin.packages.length} files of commit ${pin.commit} match sources.json; the overrides, the workspaces and the README agree; bun.lock names ${named} of them by its file's hash and nothing by ${registryHost}.`
@@ -565,6 +914,14 @@ export const checkedSentence = ({ pin, named }: { readonly pin: Pin; readonly na
 /**
  * What the check says when it finds something wrong, after each problem.
  *
- * @example inconsistent(2) // "The pin is not consistent: 2 thing(s) wrong."
+ * **Example** (What the check says when it finds something wrong, after each problem)
+ *
+ * ```ts
+ * import { inconsistent } from "./AlchemyPin.rules.ts"
+ *
+ * inconsistent(2) // => "The pin is not consistent: 2 thing(s) wrong."
+ * ```
+ *
+ * @category formatting
  */
 export const inconsistent = (count: number): string => `The pin is not consistent: ${count} thing(s) wrong.`

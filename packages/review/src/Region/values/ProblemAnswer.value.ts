@@ -15,8 +15,14 @@ import { Choice } from "./Choice.value.ts"
 import { Fix } from "./Fix.value.ts"
 
 /**
+ * What settles a problem: a fix to accept, a pick between choices, a value to type, or none
+ *
+ * **Details**
+ *
  * What would settle a problem: a fix to accept, a pick between equal choices, a value to type, or nothing on this
  * screen (the person leaves the row out).
+ *
+ * @category models
  */
 export const AnswerKind = LiteralKit(["Fix", "Pick", "Type", "None"]).pipe(
   $I.annotate("AnswerKind", {
@@ -24,18 +30,27 @@ export const AnswerKind = LiteralKit(["Fix", "Pick", "Type", "None"]).pipe(
   })
 )
 
-/** The decoded value of `AnswerKind`. */
 export type AnswerKind = typeof AnswerKind.Type
-/** The encoded value of `AnswerKind`, written out. */
 export declare namespace AnswerKind {
+  /**
+   * The encoded value of `AnswerKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Fix" | "Pick" | "Type" | "None"
 }
 
 /**
+ * What would settle a problem, as the caller offers it
+ *
+ * **Details**
+ *
  * What would settle a problem, as the caller offers it. `Fix`: a change to accept (`column` is the cell the problem is
  * in, when it is in one). `Pick`: equal buttons for the values in `choices`, none proposed in the cell; picking one is
  * the person's own value for `column`. `Type`: a value to type into `column`. `None`: nothing on this screen; the
  * person leaves the row out. Branch with `ProblemAnswer.match`.
+ *
+ * @category models
  */
 export const ProblemAnswer = AnswerKind.toTaggedUnion("kind")({
   Fix: {
@@ -60,40 +75,99 @@ export const ProblemAnswer = AnswerKind.toTaggedUnion("kind")({
   None: {}
 }).pipe($I.annotate("ProblemAnswer", { description: "What would settle a problem, as the caller offers it" }))
 
-/** The decoded value of `ProblemAnswer`. */
 export type ProblemAnswer = typeof ProblemAnswer.Type
-/** Each case of `ProblemAnswer`, and `ProblemAnswer` as it is encoded. */
 export declare namespace ProblemAnswer {
-  /** A change to accept. */
+  /**
+   * A change to accept.
+   *
+   * @category models
+   */
   export type Proposal = Extract<ProblemAnswer, { readonly kind: "Fix" }>
-  /** A pick between equal choices. */
+  /**
+   * A pick between equal choices.
+   *
+   * @category models
+   */
   export type Pick = Extract<ProblemAnswer, { readonly kind: "Pick" }>
-  /** A value to type. */
+  /**
+   * A value to type.
+   *
+   * @category models
+   */
   export type Type = Extract<ProblemAnswer, { readonly kind: "Type" }>
-  /** Nothing on this screen. */
+  /**
+   * Nothing on this screen.
+   *
+   * @category models
+   */
   export type None = Extract<ProblemAnswer, { readonly kind: "None" }>
+  /**
+   * The encoded form accepted by the `ProblemAnswer` schema.
+   *
+   * @category models
+   */
   export type Encoded = Proposal.Encoded | Pick.Encoded | Type.Encoded | None.Encoded
+  /**
+   * The serialized Proposal case of ProblemAnswer, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Proposal {
+    /**
+     * The `Proposal` case of `ProblemAnswer` in its serialized form, with `fix`, `column`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Fix"
       readonly fix: Fix.Encoded
       readonly column: O.Option<ColumnKey.Encoded>
     }
   }
+  /**
+   * The serialized Pick case of ProblemAnswer, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Pick {
+    /**
+     * The `Pick` case of `ProblemAnswer` in its serialized form, with `column`, `choices`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Pick"
       readonly column: ColumnKey.Encoded
       readonly choices: ReadonlyArray<Choice.Encoded>
     }
   }
+  /**
+   * The serialized Type case of ProblemAnswer, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Type {
+    /**
+     * The `Type` case of `ProblemAnswer` in its serialized form, with `column`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Type"
       readonly column: ColumnKey.Encoded
     }
   }
+  /**
+   * The serialized None case of ProblemAnswer, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace None {
+    /**
+     * The `None` case of `ProblemAnswer` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "None"
     }

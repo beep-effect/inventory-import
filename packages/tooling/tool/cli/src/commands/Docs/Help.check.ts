@@ -32,7 +32,7 @@ const json = S.fromJsonString(HelpTree)
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const helpSentence: (finding: HelpFinding) => Line = HelpFinding.match({
   Lacks: ({ gap }) => err(`docs:check FAIL  ${gapSentence(gap)}`),
@@ -43,9 +43,14 @@ export const helpSentence: (finding: HelpFinding) => Line = HelpFinding.match({
 /**
  * The findings of some trees: each gap, or, with none, that they are whole.
  *
- * @param trees - The CLIs' help.
- * @returns The findings.
- * @category rules
+ * **Details**
+ *
+ * `trees` — The CLIs' help.
+ *
+ * Returns the findings.
+ *
+ *
+ * @category getters
  */
 export const helpFindings = (trees: ReadonlyArray<HelpTree>): ReadonlyArray<HelpFinding> => {
   const gaps = A.flatMap(trees, gapsOf)
@@ -85,9 +90,14 @@ const forwardedTree = Effect.fn("Help.forwardedTree")(function* (
 /**
  * The three CLIs, each with its entry and its help: `beep`'s from its root, then each forwarded CLI's.
  *
- * @param root - `beep`'s root command.
- * @returns The CLIs.
- * @category rules
+ * **Details**
+ *
+ * `root` — `beep`'s root command.
+ *
+ * Returns the CLIs.
+ *
+ *
+ * @category programs
  */
 export const helpTargets = Effect.fn("Help.targets")(function* (
   root: Command.Command.Any

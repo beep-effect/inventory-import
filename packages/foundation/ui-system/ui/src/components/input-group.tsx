@@ -146,4 +146,41 @@ function InputGroupTextarea({ className, ...props }: React.ComponentProps<"texta
   )
 }
 
-export { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupInput, InputGroupTextarea }
+export {
+  /**
+   * Enter a value alongside related actions, prefixes or suffixes.
+   *
+   * @category constructors
+   */
+  InputGroup,
+  /**
+   * Place a prefix, suffix or action beside the grouped input.
+   *
+   * @category constructors
+   */
+  InputGroupAddon,
+  /**
+   * Activate a compact action attached to the input.
+   *
+   * @category constructors
+   */
+  InputGroupButton,
+  /**
+   * Read a text prefix or suffix alongside the editable value.
+   *
+   * @category constructors
+   */
+  InputGroupText,
+  /**
+   * Enter a single line of text within an input group.
+   *
+   * @category constructors
+   */
+  InputGroupInput,
+  /**
+   * Enter multiple lines of text within an input group.
+   *
+   * @category constructors
+   */
+  InputGroupTextarea
+}

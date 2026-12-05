@@ -66,6 +66,8 @@ const savedItems = keptOfMember(() => HashMap.empty<string, StoredItem>())
 /**
  * One item's editor: closed with nothing in it until it is opened, and again once it is closed. Its base is never
  * older than the last save's answer, whether that answer came before the editor opened or while it was open.
+ *
+ * @category constructors
  */
 export const itemEditorOf = perKey(
   (id: StoredItem["id"]): Atom.Writable<ItemEditorState.State, ItemEditorState.Message> =>
@@ -95,6 +97,8 @@ export const itemEditorOf = perKey(
 /**
  * Opens one item's editor on the item as it stands: its boxes as the form's codec writes them, nothing marked and no
  * notice. Pressed from the row's Edit.
+ *
+ * @category constructors
  */
 export const openEditorOf = perKey((id: StoredItem["id"]) =>
   Atom.fn<StoredItem>()(
@@ -113,7 +117,11 @@ export const openEditorOf = perKey((id: StoredItem["id"]) =>
  */
 const savesOut = Atom.make(HashMap.empty<string, number>()).pipe(Atom.keepAlive)
 
-/** True while a save of this item is on its way, wherever it was pressed from. */
+/**
+ * True while a save of this item is on its way, wherever it was pressed from.
+ *
+ * @category constructors
+ */
 export const saveOutOf = perKey((id: string) => Atom.map(savesOut, HashMap.has(id)))
 
 /** Where the Items table is, and how its address names a search. */
@@ -179,6 +187,8 @@ const sendEdit = (id: StoredItem["id"]) =>
  * offering "Edit again" with what the person typed and the refusal on its boxes. Afterwards the item's import
  * (whether it can still be taken back), the filters' values and the audit trail are asked again. Someone else's save
  * in between supplies the revision and values for every box the person left alone.
+ *
+ * @category constructors
  */
 export const editItemOf = perKey((id: StoredItem["id"]) =>
   optimisticWrite({
@@ -243,12 +253,20 @@ export const editItemOf = perKey((id: StoredItem["id"]) =>
   })
 )
 
-/** Saves from the editor's current base, including any revision the server answered while it was open. */
+/**
+ * Saves from the editor's current base, including any revision the server answered while it was open.
+ *
+ * @category constructors
+ */
 export const saveEditorOf = perKey((id: StoredItem["id"]) =>
   Atom.fnSync<ItemSaving>()((save, ctx) => ctx.set(itemEditorOf(id), ItemEditorState.Message.cases.Saved.make(save)))
 )
 
-/** Keeps the whole typed draft when an open editor's row leaves and comes back. */
+/**
+ * Keeps the whole typed draft when an open editor's row leaves and comes back.
+ *
+ * @category constructors
+ */
 export const keepDraftOf = perKey((id: StoredItem["id"]) =>
   Atom.fnSync<ItemBoxes.Encoded>()((initial, ctx) =>
     ctx.set(itemEditorOf(id), ItemEditorState.Message.cases.DraftKept.make({ initial }))

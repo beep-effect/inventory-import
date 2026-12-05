@@ -4,9 +4,10 @@
  * @packageDocumentation
  */
 
-/** The stack's two ports, from GRAFANA_PORT and OTLP_HTTP_PORT. */
+/** The stack's three Docker-discovered loopback ports. */
 export interface TelemetryPorts {
   readonly grafana: number
+  readonly grpc: number
   readonly otlp: number
 }
 
@@ -23,7 +24,7 @@ export const noDocker = "The telemetry stack needs Docker, and `docker` was not 
  * @category constants
  */
 export const noAnswer =
-  "The telemetry stack did not answer within two minutes: `docker logs inventory-telemetry` says why."
+  "The telemetry stack did not answer within two minutes. Check the logs for this checkout’s Compose project."
 
 /**
  * The line after `telemetry down`.
@@ -37,19 +38,29 @@ export const stopped = "Telemetry stack stopped and removed."
  *
  * @category rules
  */
-export const composeArgs = (file: string): ReadonlyArray<string> => ["compose", "-f", file]
+export const composeArgs = ({
+  file,
+  project
+}: {
+  readonly file: string
+  readonly project: string
+}): ReadonlyArray<string> => ["compose", "-p", project, "-f", file]
 
-/**
- * Where to look and how to point the app at the stack, once it answers.
- *
- * @category rules
- */
-export const runningText = (ports: TelemetryPorts): string => `
+/** The URLs and native endpoints for this checkout alone. */
+export const runningText = ({
+  grafana,
+  ports,
+  project
+}: {
+  readonly grafana: string
+  readonly ports: TelemetryPorts
+  readonly project: string
+}): string => `
 Telemetry stack running.
-  Grafana:   http://localhost:${ports.grafana}  (Explore: Tempo for traces, Loki for logs, Prometheus for metrics)
-  Collector: http://localhost:${ports.otlp} (OTLP over HTTP)
+  Grafana: ${grafana}
+  OTLP/HTTP: http://127.0.0.1:${ports.otlp}
+  OTLP/gRPC: 127.0.0.1:${ports.grpc}
+  Logs: docker compose -p ${project} -f apps/inventory/telemetry/compose.yaml logs lgtm
 
-To send the app's traces, metrics and logs there, add this line to .dev.vars and restart \`bun run dev\`:
-  OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:${ports.otlp}
-The browser's telemetry goes through the app's own /api/otlp, so nothing else changes.
-Stop the stack with \`bun run beep app telemetry down\`.`
+The local Inventory dev stack picks up this collector automatically.
+Stop this checkout's stack with bun run beep app telemetry down.`

@@ -14,7 +14,11 @@ import type { SheetSummary } from "@inventory/catalog-domain/Reading/values/Shee
 import { Field, FieldDescription, FieldLabel } from "@inventory/ui/components/field"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 
-/** The sheets in the open workbook and what happens when another is chosen. */
+/**
+ * The sheets in the open workbook and what happens when another is chosen.
+ *
+ * @category models
+ */
 export type SheetChooserProps = {
   readonly sheets: ReadonlyArray<SheetSummary>
   readonly chosen: SheetChoice
@@ -26,6 +30,8 @@ export type SheetChooserProps = {
  * The person sees which sheet of the workbook was read and why, and can read another one. Renders nothing unless
  * two or more sheets hold data. A native select, not tabs: a workbook can have a dozen sheets with long names, the
  * phone's own picker handles that, and choosing a sheet re-reads the file rather than switching a panel.
+ *
+ * @category constructors
  */
 export function SheetChooser({ sheets, chosen, onChoose, disabled = false }: SheetChooserProps) {
   const id = React.useId()

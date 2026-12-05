@@ -46,7 +46,7 @@ skill_dir=.agents/skills/agent-sign-in
 profile_config="$HOME/.local/share/inventory-import-agent-chrome/config"
 install -d -m 0700 "$profile_config"
 install -d "$HOME/.config/systemd/user"
-install -m 0644 "$skill_dir"/inventory-import-agent-{display,chrome}.service "$HOME/.config/systemd/user/"
+install -m 0644 "$skill_dir"/inventory-import-agent-{display,chrome,capture@}.service "$HOME/.config/systemd/user/"
 install -m 0600 "$skill_dir/chrome-flags.conf" "$profile_config/chrome-flags.conf"
 XDG_RUNTIME_DIR="/run/user/$(id -u)" systemctl --user daemon-reload
 ```
@@ -54,6 +54,16 @@ XDG_RUNTIME_DIR="/run/user/$(id -u)" systemctl --user daemon-reload
 The packaged Chrome wrapper also reads this profile's `chrome-flags.conf`. It keeps the old direct-launch command
 headless in older checkouts. The service uses the vendor executable on its own X server so a page can use that
 display's clipboard.
+
+### Reuse the profile for one masked capture
+
+Use `bun run beep secrets paste --reuse-agent-profile --source https://example.com/ --vault Agent --title "Service token"`
+when the source needs the existing signed-in profile. Install and reload the user services above first. The
+capture instance takes the same exclusive profile lease as the sign-in service and inherits the user manager's
+native keyring environment. If the profile is already in use, the capture exits and leaves its owner running.
+Use the display and authority printed by the command and initiate the copy on the source page. The masked
+dialog uses that display without a desktop session bus. The command confirms that the capture browser and
+display have closed before writing to the vault. Without the flag, it opens a disposable profile.
 
 ## Sign in or confirm access
 
@@ -103,4 +113,5 @@ action, never a script to run.
 Keep the browser hidden while waiting for Benjamin. If he explicitly asks to take over visibly, stop the service
 first. For that handoff only, use the vendor executable `/opt/google/chrome/google-chrome` with the dedicated
 profile and its isolated HOME and XDG directories on his Wayland session. Close it after the handoff and resume
-with the service.
+with the service. Hold the same lease by prefixing the launch with
+`/usr/bin/flock --nonblock --no-fork "$HOME/.local/share/inventory-import-agent-chrome"`.

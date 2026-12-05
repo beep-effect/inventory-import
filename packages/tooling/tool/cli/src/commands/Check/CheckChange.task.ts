@@ -17,7 +17,11 @@ import { Repo } from "../../Repo.service.ts"
 import { readEntries } from "../../Text.schema.ts"
 import { ProfilePackage } from "./CheckProfile.schema.ts"
 
-/** The paths changed since a commit, the working tree's and untracked ones included, from the repository's root. */
+/**
+ * The paths changed since a commit, the working tree's and untracked ones included, from the repository's root.
+ *
+ * @category programs
+ */
 export const changedSince = Effect.fn("Check.changedSince")(function* (
   from: string
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
@@ -32,7 +36,11 @@ export const changedSince = Effect.fn("Check.changedSince")(function* (
   return yield* readEntries(`${diff.stdout}${untracked.stdout}`)
 })
 
-/** Every named workspace: its folder from the root, its script names and every dependency it lists. */
+/**
+ * Every named workspace: its folder from the root, its script names and every dependency it lists.
+ *
+ * @category programs
+ */
 export const workspacePackages = Effect.fn("Check.workspacePackages")(function* (): Effect.fn.Return<
   ReadonlyArray<ProfilePackage>,
   RepoError,

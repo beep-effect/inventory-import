@@ -3,6 +3,8 @@ type: Decision
 title: "perKey is the one way to key an atom"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/foundation/browser/browser/src/PerKey.runtime.ts#perKey
 ---
 
 Left open by [how an atom is named](2026-11-29-how-an-atom-is-named.md) until the code was read. Read in the dry run

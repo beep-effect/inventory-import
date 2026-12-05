@@ -2,6 +2,10 @@
  * Decisions a match took back from what was stored, of one kind on one re-matched field, with the rows. The one
  * thing not to break: `count` is every row, `rows` names at most `takenBackRowsNamed` of them.
  *
+ * **Details**
+ *
+ * decision: 2026-11-21-show-match-take-backs-until-dismissed
+ *
  * @packageDocumentation
  */
 
@@ -18,7 +22,11 @@ import { Field } from "../../values/Field.value.ts"
 import { RowId } from "../../values/RowId.id.ts"
 import { TakenBackKind } from "./TakenBackKind.value.ts"
 
-/** How many rows of one match's take-backs are named by row; the rest are counted. */
+/**
+ * How many rows of one match's take-backs are named by row; the rest are counted.
+ *
+ * @category constants
+ */
 export const takenBackRowsNamed = 200
 
 type TakeBackParts = {
@@ -47,13 +55,18 @@ const namesItsRowsOnce = S.makeFilter(
 )
 
 /**
- * Decisions a match took back from what was stored, of one kind on one re-matched field (Benjamin, 2026-11-20, group
- * 3: "the screen names it as taken back"). Every screen of the import names them from its picture, the matcher's
+ * Decisions of one kind a match of one field took back from what was stored, with the rows
+ *
+ * **Details**
+ *
+ * Decisions a match took back from what was stored, of one kind on one re-matched field. Every screen of the import names them from its picture, the matcher's
  * included, until the person dismisses them: a decision already saved is the usual case, and the match rewrites it
  * where nobody's save or confirm would say so. `rows` names up to `takenBackRowsNamed` of them; `count` is all.
  * `saved` says, for each row named, which stored decision the part was taken from (the revision it was saved at): a
  * row that waited over a decision is written across this match only when the decision the match took from is one the
  * sender named, never a colleague's made since that happens to read the same.
+ *
+ * @category models
  */
 export class MatchTakeBack extends S.Opaque<MatchTakeBack, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -97,13 +110,20 @@ export class MatchTakeBack extends S.Opaque<MatchTakeBack, { readonly brand: uni
 ) {
   /**
    * An entry as a match writes it: each row named once, no more than `count`, and `saved` only for rows named. Checked
-   * where an entry is made, not where one is read, so a draft stored before still opens (Benjamin, 2026-12-01: "Check
-   * new, read old leniently").
+   * where an entry is made, not where one is read, so a draft stored before still opens.
+   *
+   * **Details**
+   *
+   * decision: 2026-12-01-stored-import-records-new-writes-checked-old-read-leniently
    */
   static readonly toWrite = MatchTakeBack.check(namesItsRowsOnce)
 }
-/** `MatchTakeBack` on the wire. */
 export declare namespace MatchTakeBack {
+  /**
+   * `MatchTakeBack` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly revision: number
     readonly by: string

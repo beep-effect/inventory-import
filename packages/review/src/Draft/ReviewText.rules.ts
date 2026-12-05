@@ -29,7 +29,11 @@ const word = S.decodeResult(Word)
 const capital = S.decodeResult(Capital)
 const facet = S.decodeResult(Facet)
 
-/** These schemas transform every typed string; the failure case retains its input without inventing text. */
+/**
+ * These schemas transform every typed string; the failure case retains its input without inventing text.
+ *
+ * @category constants
+ */
 export const ReviewText = {
   comparison: (value: string): string =>
     Result.match(comparison(value), { onFailure: () => value, onSuccess: identity }),

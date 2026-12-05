@@ -31,7 +31,11 @@ const headers = {
   "x-content-type-options": "nosniff"
 }
 
-/** Start the scoped viewer, post the trace and return the URL after it acknowledges receipt. */
+/**
+ * Start the scoped viewer, post the trace and return the URL after it acknowledges receipt.
+ *
+ * @category programs
+ */
 export const openViewer = Effect.fn("agents.openViewer")(function* (
   trace: OtlpTracer.TraceData
 ): Effect.fn.Return<string, ViewStopped, Scope.Scope | SecureRandom.SecureRandom> {

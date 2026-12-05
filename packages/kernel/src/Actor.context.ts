@@ -34,10 +34,10 @@ export class CurrentActor extends Context.Service<CurrentActor, CurrentActorShap
  * Fails with `Forbidden` unless the current actor has at least `minimum`, and, when an agent is acting for them,
  * unless the agent's `maxRole` allows it too. Call it first in any handler that writes. The reason speaks to the
  * person ("You are a viewer …") and never names them, so it is safe in a log too. An agent refused here acts for a
- * person whose own role allows the action, so its reason ends with what the person can do: "Do this yourself to
- * continue." (decisions/2026-12-01-every-failure-in-the-app-s-words-and-a-missing-chunk-offers-reload.md).
+ * person whose own role allows the action, so its reason tells the person they can do it themselves.
+ * decision: 2026-12-01-every-failure-in-the-app-s-words-and-a-missing-chunk-offers-reload
  *
- * @category guards
+ * @category programs
  */
 export const requireRole = Effect.fn("Actor.requireRole")(function* (
   minimum: Role

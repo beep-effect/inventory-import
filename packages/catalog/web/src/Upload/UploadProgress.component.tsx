@@ -14,6 +14,11 @@ import { fileNameOf, progressOf } from "./Upload.rules.ts"
 import * as UploadState from "./Upload.state.ts"
 import { line } from "./UploadProgress.rules.ts"
 
+/**
+ * The progress and actions displayed while a file is uploading.
+ *
+ * @category models
+ */
 export type UploadProgressProps = {
   readonly state: UploadState.State
   readonly onCancel: () => void
@@ -21,7 +26,11 @@ export type UploadProgressProps = {
   readonly notKept: boolean
 }
 
-/** The file on its way in: its name, how far it is, and Cancel while cancelling still stops something. */
+/**
+ * The file on its way in: its name, how far it is, and Cancel while cancelling still stops something.
+ *
+ * @category constructors
+ */
 export function UploadProgress(props: UploadProgressProps) {
   const { state } = props
   const { done, total } = progressOf({ state })
