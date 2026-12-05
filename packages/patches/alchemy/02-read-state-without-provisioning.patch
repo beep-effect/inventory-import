@@ -1,0 +1,202 @@
+Package: alchemy
+Applies-to: vendor/alchemy/alchemy-480c28e.tgz
+Upstream: not yet reported
+Why: A state inspection outside CI may initialize, converge or upgrade the configured state store.
+ CI disables saved-profile authentication, which the export needs on a workstation.
+Remove-when: The pinned state read can select a saved profile and refuses to initialize, converge or upgrade its store.
+Test: test/alchemy/02-read-state-without-provisioning/ReadStateWithoutProvisioning.test.ts
+
+diff --git a/lib/Cli/commands/state.js b/lib/Cli/commands/state.js
+--- a/lib/Cli/commands/state.js
++++ b/lib/Cli/commands/state.js
+@@ -13,6 +13,7 @@
+ import * as Alchemist from "../../Alchemist/index.js";
+ import * as Interaction from "../../Interaction.js";
+ import * as State from "../../State/index.js";
++import { MaintenanceAllowed } from "../../State/Provisioning.js";
+ import { stateExplorerScreen, } from "../components/view/StateExplorer.js";
+ import { formatLocalTimestamp } from "../Format.js";
+ import { confirmOrDecline } from "./confirm.js";
+@@ -27,6 +28,7 @@
+ const pathArgument = Argument.String("path").pipe(Argument.withDescription("State path (stack/stage/namespace/resource)"), Argument.optional);
+ const requiredPathArgument = Argument.String("path").pipe(Argument.withDescription("State path (stack/stage/namespace/resource)"));
+ const recursive = Flag.Boolean("recursive").pipe(Flag.withAlias("r"), Flag.withDescription("Operate recursively on directories"), Flag.withDefault(false));
++const readOnly = Flag.Boolean("read-only").pipe(Flag.withDescription("Refuse state store provisioning and maintenance"), Flag.withDefault(false));
+ const reveal = Flag.Boolean("reveal").pipe(Flag.withDescription("Print decrypted secret values instead of masking them"), Flag.withDefault(false));
+ /**
+  * Replace every sealed-secret value (`{ [REDACTED_MARKER]: "<plaintext>" }`,
+@@ -96,16 +98,19 @@
+ /** Run a state tree operation against a resolved store, mapping a bad path
+  * to a single-line user error instead of a cause dump. */
+ const usingStore = (store) => (operation) => provideStore(store)(operation).pipe(Effect.catchTag("InvalidStatePath", (error) => Effect.fail(new UserInputError({ message: `${error.path}: ${error.reason}` }))));
+-const listCommand = Command.make("list", { path: pathArgument, recursive, main: config, envFile, profile, backend }, instrumentCommand("state.list")(Effect.fn(function* ({ path, recursive, ...args }) {
+-    const store = yield* source(args).pipe(Effect.flatMap(Alchemist.State.store));
++const inspection = (readOnly, resolve) => readOnly
++    ? resolve.pipe(Effect.provideService(State.StateAccess, "read-only"), Effect.provideService(MaintenanceAllowed, false))
++    : resolve;
++const listCommand = Command.make("list", { path: pathArgument, recursive, readOnly, main: config, envFile, profile, backend }, instrumentCommand("state.list")(Effect.fn(function* ({ path, recursive, readOnly, ...args }) {
++    const store = yield* inspection(readOnly, source(args).pipe(Effect.flatMap(Alchemist.State.store)));
+     const items = yield* usingStore(store)(State.listState({
+         path: yield* path.pipe(Option.getOrUndefined, normalizedPath),
+         recursive,
+     }));
+     yield* Console.log([...items].sort().join("\n"));
+ }))).pipe(Command.withAlias("ls"), Command.withDescription("List a state-store directory"));
+-const readCommand = Command.make("read", { path: pathArgument, recursive, reveal, main: config, envFile, profile, backend }, instrumentCommand("state.read")(Effect.fn(function* ({ path, recursive, reveal, ...args }) {
+-    const store = yield* source(args).pipe(Effect.flatMap(Alchemist.State.store));
++const readCommand = Command.make("read", { path: pathArgument, recursive, reveal, readOnly, main: config, envFile, profile, backend }, instrumentCommand("state.read")(Effect.fn(function* ({ path, recursive, reveal, readOnly, ...args }) {
++    const store = yield* inspection(readOnly, source(args).pipe(Effect.flatMap(Alchemist.State.store)));
+     const requested = yield* path.pipe(Option.getOrUndefined, normalizedPath);
+     const entries = yield* usingStore(store)(State.readState({ path: requested, recursive }));
+     const show = (value) => (reveal ? value : maskRedacted(value));
+diff --git a/lib/State/Provisioning.js b/lib/State/Provisioning.js
+--- a/lib/State/Provisioning.js
++++ b/lib/State/Provisioning.js
+@@ -1,5 +1,6 @@
+ import * as Config from "effect/Config";
+ import * as Effect from "effect/Effect";
++import * as Context from "effect/Context";
+ import * as Option from "effect/Option";
+ import { AlchemyContext } from "../AlchemyContext.js";
+ import * as Interaction from "../Interaction.js";
+@@ -10,6 +11,11 @@
+  * confirmation. In CI, only `--yes` does either.
+  */
+ const CI = Config.Boolean("CI").pipe(Config.withDefault(false));
++
++/** Whether a read may maintain the state store itself. */
++export const MaintenanceAllowed = Context.Reference("alchemy/StateMaintenanceAllowed", {
++  defaultValue: () => true,
++});
+ /** A logical store name; stores derive physical names from it. */
+ export const storeName = (name) => /^[a-z0-9](?:[a-z0-9-]{0,18}[a-z0-9])?$/.test(name)
+     ? Effect.succeed(name)
+@@ -55,6 +61,8 @@
+  * on, since the store still works without the change.
+  */
+ export const convergeSettings = (store, converge) => Effect.gen(function* () {
++    if (!(yield* MaintenanceAllowed))
++        return;
+     const context = yield* Effect.serviceOption(AlchemyContext);
+     const yes = Option.isSome(context) && context.value.updateStateStore;
+     if (!yes && (yield* CI)) {
+@@ -66,6 +74,8 @@
+ /** Upgrade an outdated store with `--yes` or on confirmation; in CI, only with `--yes`. */
+ export const upgradeOutdated = (store, upgrade) => Effect.gen(function* () {
+     const problem = `is out of date (expected v${store.expected}, observed v${store.observed ?? "unknown"})`;
++    if (!(yield* MaintenanceAllowed))
++        return yield* required(store, "upgrade", problem);
+     const context = yield* Effect.serviceOption(AlchemyContext);
+     if (Option.isSome(context) && context.value.updateStateStore)
+         return yield* upgrade;
+diff --git a/src/Cli/commands/state.ts b/src/Cli/commands/state.ts
+--- a/src/Cli/commands/state.ts
++++ b/src/Cli/commands/state.ts
+@@ -14,6 +14,7 @@
+ import type * as Contributions from "../../Contributions.ts";
+ import * as Interaction from "../../Interaction.ts";
+ import * as State from "../../State/index.ts";
++import { MaintenanceAllowed } from "../../State/Provisioning.ts";
+ import {
+   stateExplorerScreen,
+   type StateExplorerSource,
+@@ -56,6 +57,10 @@
+ const recursive = Flag.Boolean("recursive").pipe(
+   Flag.withAlias("r"),
+   Flag.withDescription("Operate recursively on directories"),
++  Flag.withDefault(false),
++);
++const readOnly = Flag.Boolean("read-only").pipe(
++  Flag.withDescription("Refuse state store provisioning and maintenance"),
+   Flag.withDefault(false),
+ );
+ const reveal = Flag.Boolean("reveal").pipe(
+@@ -161,12 +166,20 @@
+       ),
+     );
+ 
++const inspection = <A, E, R>(readOnly: boolean, resolve: Effect.Effect<A, E, R>) =>
++  readOnly
++    ? resolve.pipe(
++        Effect.provideService(State.StateAccess, "read-only"),
++        Effect.provideService(MaintenanceAllowed, false),
++      )
++    : resolve;
++
+ const listCommand = Command.make(
+   "list",
+-  { path: pathArgument, recursive, main: config, envFile, profile, backend },
++  { path: pathArgument, recursive, readOnly, main: config, envFile, profile, backend },
+   instrumentCommand("state.list")(
+-    Effect.fn(function* ({ path, recursive, ...args }) {
+-      const store = yield* source(args).pipe(Effect.flatMap(Alchemist.State.store));
++    Effect.fn(function* ({ path, recursive, readOnly, ...args }) {
++      const store = yield* inspection(readOnly, source(args).pipe(Effect.flatMap(Alchemist.State.store)));
+       const items = yield* usingStore(store)(
+         State.listState({
+           path: yield* path.pipe(Option.getOrUndefined, normalizedPath),
+@@ -180,10 +193,10 @@
+ 
+ const readCommand = Command.make(
+   "read",
+-  { path: pathArgument, recursive, reveal, main: config, envFile, profile, backend },
++  { path: pathArgument, recursive, reveal, readOnly, main: config, envFile, profile, backend },
+   instrumentCommand("state.read")(
+-    Effect.fn(function* ({ path, recursive, reveal, ...args }) {
+-      const store = yield* source(args).pipe(Effect.flatMap(Alchemist.State.store));
++    Effect.fn(function* ({ path, recursive, reveal, readOnly, ...args }) {
++      const store = yield* inspection(readOnly, source(args).pipe(Effect.flatMap(Alchemist.State.store)));
+       const requested = yield* path.pipe(Option.getOrUndefined, normalizedPath);
+       const entries = yield* usingStore(store)(State.readState({ path: requested, recursive }));
+       const show = (value: unknown) => (reveal ? value : maskRedacted(value));
+diff --git a/src/State/Provisioning.ts b/src/State/Provisioning.ts
+--- a/src/State/Provisioning.ts
++++ b/src/State/Provisioning.ts
+@@ -1,5 +1,6 @@
+ import * as Config from "effect/Config";
+ import * as Effect from "effect/Effect";
++import * as Context from "effect/Context";
+ import * as Option from "effect/Option";
+ import { AlchemyContext } from "../AlchemyContext.ts";
+ import * as Interaction from "../Interaction.ts";
+@@ -12,6 +13,11 @@
+  */
+ 
+ const CI = Config.Boolean("CI").pipe(Config.withDefault(false));
++
++/** Whether a read may maintain the state store itself. */
++export const MaintenanceAllowed = Context.Reference<boolean>("alchemy/StateMaintenanceAllowed", {
++  defaultValue: () => true,
++});
+ 
+ /** A logical store name; stores derive physical names from it. */
+ export const storeName = (name: string) =>
+@@ -86,6 +92,7 @@
+   converge: Effect.Effect<A, E, R>,
+ ) =>
+   Effect.gen(function* () {
++    if (!(yield* MaintenanceAllowed)) return;
+     const context = yield* Effect.serviceOption(AlchemyContext);
+     const yes = Option.isSome(context) && context.value.updateStateStore;
+     if (!yes && (yield* CI)) {
+@@ -102,6 +109,7 @@
+ ) =>
+   Effect.gen(function* () {
+     const problem = `is out of date (expected v${store.expected}, observed v${store.observed ?? "unknown"})`;
++    if (!(yield* MaintenanceAllowed)) return yield* required(store, "upgrade", problem);
+     const context = yield* Effect.serviceOption(AlchemyContext);
+     if (Option.isSome(context) && context.value.updateStateStore) return yield* upgrade;
+     if (yield* CI) return yield* required(store, "upgrade", problem);
+diff --git a/lib/State/Provisioning.d.ts b/lib/State/Provisioning.d.ts
+--- a/lib/State/Provisioning.d.ts
++++ b/lib/State/Provisioning.d.ts
+@@ -1,6 +1,9 @@
+ import * as Config from "effect/Config";
++import * as Context from "effect/Context";
+ import * as Effect from "effect/Effect";
+ import { StateStoreError } from "./State.ts";
++/** Whether a read may maintain the state store itself. */
++export declare const MaintenanceAllowed: Context.Reference<boolean>;
+ /** A logical store name; stores derive physical names from it. */
+ export declare const storeName: (name: string) => Effect.Effect<string, never, never> | Effect.Effect<never, StateStoreError, never>;
+ export interface StoreRef {

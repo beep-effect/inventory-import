@@ -168,7 +168,8 @@ const unreadSessions = Layer.sync(BetterAuth, () => {
   const handle: BetterAuthShape["handle"] = () => Effect.fail(fails)
   const session: BetterAuthShape["session"] = () => Effect.fail(fails)
   const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
-  return BetterAuth.of({ handle, session, publicOrigin })
+  const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
+  return BetterAuth.of({ handle, endpoint, session, publicOrigin })
 })
 
 /** One endpoint behind `Identity`, as every `/api/v1` endpoint is. */

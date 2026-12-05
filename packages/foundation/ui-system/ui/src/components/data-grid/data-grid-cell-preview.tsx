@@ -1,7 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * The value is read with `useCellValue`, which follows the table's cell with an atom (data-grid-cell.tsx); React's types
- * are imported by name. Nothing drawn here changed.
+ * Renders the grid’s read-only cell preview. It follows the table cell’s current value through an atom.
  *
  * @packageDocumentation
  */

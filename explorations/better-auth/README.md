@@ -4,7 +4,7 @@ title: Better Auth for inventory
 description: How the Access slice can support personal, enterprise and machine authentication and which cloud resources those paths require.
 status: graduated
 stage: graduated
-next: The signed brief graduated to auth-provider-foundations. Implementation starts in that goal.
+next: auth-provider-foundations is done. The remaining capabilities of the capture are carried by better-auth-plugins.
 ---
 
 # Better Auth for inventory
@@ -38,6 +38,7 @@ The [original request](CAPTURE.md) sets the scope. The [signed brief](BRIEF.md) 
 - 2026-12-03. Benjamin [signed the brief](decisions/2026-12-03-better-auth-brief-matches.md). Graduated to [auth-provider-foundations](../../goals/auth-provider-foundations/SPEC.md), with all implementation steps pending.
 
 - 2026-12-04. Step 4 returned a [cross-organization session decision](research/06-scoped-deactivation.md) to the exploration.
+- 2026-12-05. The foundations goal merged and Benjamin asked for [better-auth-plugins](../../goals/better-auth-plugins/SPEC.md), which carries every remaining capability of the capture.
 
 ## Goals
 

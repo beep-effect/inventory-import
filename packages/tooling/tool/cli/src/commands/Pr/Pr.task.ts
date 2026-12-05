@@ -19,6 +19,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { loopLabel } from "@beep/agent-record-model/LoopProposal"
+
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { readRemoteRefs } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -251,6 +253,11 @@ class OpenRequest extends S.Opaque<OpenRequest, { readonly brand: unique symbol 
     bodyFile: S.Option(S.String).pipe(S.annotateKey({ description: "Body file relative to the starting directory" })),
     base: S.String.pipe(S.annotateKey({ description: "Branch to merge into" })),
     draft: S.Boolean.pipe(S.annotateKey({ description: "Whether to open the pull request as a draft" })),
+    agentLoop: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether this is a new proposal from the agent loop" }),
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultKey(Effect.succeed(false))
+    ),
     sweep: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the pull request is a sweep, which opens only while no other is open" })
     ),
@@ -315,10 +322,33 @@ const bodyText = Effect.fn("Pr.bodyText")(function* (file: string): Effect.fn.Re
   )
 })
 
+const isLoopTarget = (input: { readonly base: string; readonly branch: string }) =>
+  input.base === "main" && /^agent-loop\/proposal-[a-f0-9]{40}$/.test(input.branch)
+
+const verifyOpenTarget = Effect.fn("Pr.verifyOpenTarget")(function* (input: {
+  readonly request: OpenRequest
+  readonly branch: string
+}): Effect.fn.Return<void, RepoError, Repo | GitHub> {
+  const { request, branch } = input
+  if (request.agentLoop && !isLoopTarget({ base: request.base, branch }))
+    return yield* RepoError.make({
+      path: branch,
+      message: "Open a loop proposal into main from its prepared branch through agents loop-proposal."
+    })
+  yield* pushed(branch)
+  if (!request.revert) yield* notReverting(`origin/${request.base}`)
+  if (request.sweep) yield* oneSweep(branch)
+})
+
+const openingLabels = (request: OpenRequest): ReadonlyArray<string> => [
+  ...(request.sweep ? [SWEEP_LABEL] : []),
+  ...(request.agentLoop ? [loopLabel] : [])
+]
+
 /**
  * `pr open`: refuses unless the branch's head is on origin, a branch that puts a file back to its copy before a change
  * its base has (unless `revert`), and a sweep while another sweep is open; opens the pull
- * request with the body (labelled `sweep` when it is one) and stamps it `opened`, or, when one is open for the branch,
+ * request with the body and labels and stamps it `opened`, or, when one is open for the branch,
  * leaves its title, body text and labels alone and stamps it again.
  *
  * @category programs
@@ -328,9 +358,7 @@ export const openPr = Effect.fn("Pr.open")(function* (
 ): Effect.fn.Return<PrOutcome, RepoError, Repo | GitHub | SessionSources> {
   const github = yield* GitHub
   const branch = yield* currentBranch
-  yield* pushed(branch)
-  if (!request.revert) yield* notReverting(`origin/${request.base}`)
-  if (request.sweep) yield* oneSweep(branch)
+  yield* verifyOpenTarget({ request, branch })
   const open = yield* github.openFor(branch)
   if (O.isSome(open)) {
     const result = yield* stampLive({ pr: open.value, role: "Pushed", replacement: O.none() })
@@ -358,7 +386,7 @@ export const openPr = Effect.fn("Pr.open")(function* (
       base: request.base,
       head: branch,
       draft: request.draft,
-      labels: request.sweep ? [SWEEP_LABEL] : []
+      labels: openingLabels(request)
     })
   )
   const created = yield* github.view(number)

@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Renders a day picker with month navigation and date-range styling. A focused day moves browser focus to its
+ * button when the calendar mounts it.
  *
  * @packageDocumentation
  */

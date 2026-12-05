@@ -7,23 +7,32 @@
 import { expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { dual, identity, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
 
+import { sharedStorage } from "@beep/browser/Storage"
+
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { ColumnAt, ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { GroupedAfter } from "@inventory/catalog-domain/Review/Review.rejection"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
@@ -31,13 +40,21 @@ import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowS
 import { ActionNotice, ActionNoticeText } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { catalogModel } from "@inventory/catalog-web/Catalog.runtime"
+import { lineGroups } from "@inventory/catalog-web/Draft/LeftOver.rules"
 import { retryQueuedReviewAct } from "@inventory/catalog-web/Draft/RetryQueuedReviewAct.rules"
-import { acknowledgeAct, resumeActs, sendNextAct } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
+import {
+  acknowledgeAct,
+  applyReviewReceipt,
+  resumeActs,
+  sendNextAct,
+  waitingReviewPress
+} from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
 import {
   ReviewQueueNotKept,
   claimReviewAct,
   restoreReviewQueue,
-  reviewQueueKey
+  reviewQueueKey,
+  saveReviewQueue
 } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
 import { queueHistoryPress, readReviewHistory } from "@inventory/catalog-web/Draft/ReviewHistoryAct.rules"
 import { queuePressOnReview } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
@@ -46,21 +63,33 @@ import {
   attemptQueuedReviewAct,
   sendQueuedReviewAct
 } from "@inventory/catalog-web/Draft/SendQueuedReviewAct.rules"
+import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
 import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
-import { ActWaiting } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+import { ActHeld, ActNotSaved, ActSent, ActWaiting } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import {
+  followLiveReviewOf,
+  liveReviewLinesOf,
   liveReviewNotSavedOf,
   liveReviewPressOf,
-  liveReviewWaitingOf
+  liveReviewReadyOf,
+  liveReviewWaitingOf,
+  retryLiveReviewOf,
+  settleLiveReviewOf
 } from "@inventory/catalog-web/Review/LiveReview.atoms"
+import { modelMatchNoticesOf } from "@inventory/catalog-web/Review/MatchNotices.atoms"
 import { forgetReads } from "@inventory/client/Api.runtime"
+import { readerWording } from "@inventory/client/Reader.atoms"
+import { thisTab } from "@inventory/client/Tab.atoms"
 import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { Act } from "@inventory/review/Draft/values/Act.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
+import { progressStorage } from "@inventory/review/SavedProgress/ProgressWrites.browser"
 
+import { stage, textFile } from "../support/files.ts"
 import { modelWorld } from "../support/modelWorld.ts"
+import { makeWebLocks } from "../support/webLocks.adapter.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
 const firstId = RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61")
@@ -110,6 +139,19 @@ const review = catalogModel.queried((client, _get, atLeast) => client.ImportRevi
   reactivityKeys: []
 })
 
+const tabStorage = (key: string) => {
+  let kept = O.none<string>()
+  return {
+    keys: () => O.some([key]),
+    read: () => kept,
+    write: dual(2, (_key: string, text: string): O.Option<void> => {
+      kept = O.some(text)
+      return O.some(undefined)
+    }),
+    remove: () => O.some(undefined)
+  }
+}
+
 it.effect(
   "a command records before its act is delivered, and a second tab can resend its original id",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
@@ -118,16 +160,7 @@ it.effect(
     const two = yield* world.memberAs(ana)
     const act = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
     const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab: "tab-1" })
-    let kept = O.none<string>()
-    const storage = {
-      keys: () => O.some([key]),
-      read: () => kept,
-      write: dual(2, (_key: string, text: string): O.Option<void> => {
-        kept = O.some(text)
-        return O.some(undefined)
-      }),
-      remove: () => O.some(undefined)
-    }
+    const storage = tabStorage(key)
     const queue = [ActWaiting.make({ act })]
     const claimed = yield* claimReviewAct({ key, storage, queue }).pipe(Effect.orDie)
     const first = yield* Effect.fromOption(claimed).pipe(Effect.orDie)
@@ -146,6 +179,90 @@ it.effect(
     expect(delivered.entries).toHaveLength(1)
     const read = yield* two.ImportReview({ importId }, { atLeast: sent.commits }).pipe(Effect.orDie)
     expect(read.decisions).toMatchObject([{ row: "row-2", by: ana.id }])
+  })
+)
+
+it.effect(
+  "restoring a send with a lost acknowledgement keeps the colleague's newer decision on the row",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const world = yield* staged
+    const firstTab = yield* world.memberAs(ana)
+    const colleague = yield* world.memberAs(dana)
+    const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab: "tab-1" })
+    const storage = tabStorage(key)
+    const original = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
+    const sending = yield* claimReviewAct({ key, storage, queue: [ActWaiting.make({ act: original })] }).pipe(
+      Effect.flatMap(Effect.fromOption),
+      Effect.orDie
+    )
+    // The host records the command, but the tab never clears its saved send.
+    const receipt = yield* sendQueuedReviewAct({ client: firstTab, act: sending.act }).pipe(Effect.orDie)
+    yield* world.drain
+
+    const read = yield* colleague.ImportReview({ importId }).pipe(Effect.orDie)
+    const edits = { name: "Hex bolt" }
+    const next = yield* queuePressOnReview({
+      importId,
+      commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"),
+      read,
+      press: Act.cases.Row.make({
+        type: "Row",
+        step: "rename-row-2",
+        row: press.row,
+        label: "Rename row 2",
+        decision: ReviewDecision.make({ edits })
+      })
+    }).pipe(Effect.orDie)
+    yield* sendQueuedReviewAct({ client: colleague, act: next }).pipe(Effect.orDie)
+    yield* world.drain
+
+    const reopened = yield* world.memberAs(ana)
+    const saved = yield* restoreReviewQueue({ key, storage }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
+    const replay = yield* pipe(saved, resumeActs, sendNextAct, Effect.fromOption, Effect.orDie)
+    expect(replay.act.commandId).toBe(firstId)
+    const replayReceipt = yield* sendQueuedReviewAct({ client: reopened, act: replay.act }).pipe(Effect.orDie)
+    expect(replayReceipt).toEqual(receipt)
+    yield* world.drain
+    const stream = yield* reopened.ImportActs.list(importId).pipe(Effect.orDie)
+    expect(stream.entries).toHaveLength(2)
+    const after = yield* reopened.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(after.decisions).toMatchObject([{ row: press.row, by: dana.id, decision: decisionFromFlags({ edits }) }])
+  })
+)
+
+it.effect(
+  "a save first delivered after a reload is held when the new page already changed the same row",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const world = yield* staged
+    const oldPage = yield* world.memberAs(ana)
+    const original = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
+    const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab: "tab-1" })
+    const inFlight = yield* claimReviewAct({
+      key,
+      storage: tabStorage(key),
+      queue: [ActWaiting.make({ act: original })]
+    }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
+
+    // Deliver the new page's request before the one already sent by the old page.
+    const newPage = yield* world.memberAs(ana)
+    const edits = { name: "New page edit" }
+    yield* newPage
+      .DecideRow({
+        ...press,
+        step: "rename-after-reload",
+        label: "Rename row 2",
+        flags: '{"edits":{"name":"New page edit"}}'
+      })
+      .pipe(Effect.orDie)
+    const late = yield* Effect.flip(attemptQueuedReviewAct({ client: oldPage, act: inFlight.act })).pipe(Effect.orDie)
+    assertTrue(S.is(QueuedActRefused)(late))
+    expect(late.outcome).toBe("Held")
+    assertTrue(S.is(DecideRow.DecidedSince)(late.rejection))
+    yield* world.drain
+    const stream = yield* newPage.ImportActs.list(importId).pipe(Effect.orDie)
+    expect(stream.entries).toHaveLength(1)
+    const after = yield* newPage.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(after.decisions).toMatchObject([{ row: press.row, by: ana.id, decision: decisionFromFlags({ edits }) }])
   })
 )
 
@@ -520,42 +637,47 @@ it.effect(
   })
 )
 
+type TabStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
+
+const installTabStorage = Effect.fnUntraced(function* (): Effect.fn.Return<
+  { readonly writes: ReadonlyArray<string>; readonly storage: TabStorage },
+  never,
+  Scope.Scope
+> {
+  const writes: Array<string> = []
+  const saved = MutableHashMap.empty<string, string>()
+  // The browser's Storage sets the order of its members.
+  const storage = {
+    get length() {
+      return MutableHashMap.size(saved)
+    },
+    key: (index: number) =>
+      pipe(saved, MutableHashMap.keys, A.fromIterable, A.get(index), O.match({ onNone: () => null, onSome: identity })),
+    getItem: (key: string) => pipe(saved, MutableHashMap.get(key), O.match({ onNone: () => null, onSome: identity })),
+    setItem: (key: string, value: string) => {
+      writes.push(value)
+      MutableHashMap.set(saved, key, value)
+    },
+    removeItem: (key: string) => {
+      MutableHashMap.remove(saved, key)
+    }
+  } satisfies TabStorage
+  // A browser without Web Locks, on every Node: Node 26 has `navigator.locks` and Node 22 has none, and with locks
+  // the tab's id (`thisTab`) is settled on the page's runtime after `world.drain` has returned.
+  yield* Effect.acquireRelease(
+    Effect.sync(() => {
+      vi.stubGlobal("window", Object.assign(new EventTarget(), { localStorage: storage, sessionStorage: storage }))
+      vi.stubGlobal("navigator", {})
+    }),
+    () => Effect.sync(() => vi.unstubAllGlobals())
+  )
+  return { writes, storage }
+})
+
 it.effect(
   "the live press atom saves a command before recording it and clears the queue after the model read includes it",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const writes: Array<string> = []
-    const saved = MutableHashMap.empty<string, string>()
-    // The browser's Storage sets the order of its members.
-    const storage = {
-      get length() {
-        return MutableHashMap.size(saved)
-      },
-      key: (index: number) =>
-        pipe(
-          saved,
-          MutableHashMap.keys,
-          A.fromIterable,
-          A.get(index),
-          O.match({ onNone: () => null, onSome: identity })
-        ),
-      getItem: (key: string) => pipe(saved, MutableHashMap.get(key), O.match({ onNone: () => null, onSome: identity })),
-      setItem: (key: string, value: string) => {
-        writes.push(value)
-        MutableHashMap.set(saved, key, value)
-      },
-      removeItem: (key: string) => {
-        MutableHashMap.remove(saved, key)
-      }
-    } satisfies Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
-    // A browser without Web Locks, on every Node: Node 26 has `navigator.locks` and Node 22 has none, and with locks
-    // the tab's id (`thisTab`) is settled on the page's runtime after `world.drain` has returned.
-    yield* Effect.acquireRelease(
-      Effect.sync(() => {
-        vi.stubGlobal("window", { localStorage: storage, sessionStorage: storage })
-        vi.stubGlobal("navigator", {})
-      }),
-      () => Effect.sync(() => vi.unstubAllGlobals())
-    )
+    const { writes } = yield* installTabStorage()
     const world = yield* staged
     const client = yield* world.memberAs(ana)
     const registry = yield* world.registryAs(ana)
@@ -593,5 +715,402 @@ it.effect(
     expect(A.some(writes, (saved) => Str.includes('"state":"Waiting"')(saved))).toBe(true)
     expect(A.some(writes, (saved) => Str.includes('"state":"Sent"')(saved))).toBe(true)
     expect(warnings).toEqual([0])
+  })
+)
+
+it.each([{ opening: 1 }, { madeOn: 1 }, { saw: 1 }, { sawUndone: 1 }, { sawGroup: 1 }, { redoes: O.some(1) }])(
+  "keeps the row guard captured by a different view or a history redo (%o)",
+  (changed) => {
+    const first = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
+    const next = QueuedReviewAct.make({
+      commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"),
+      command: DecideRow.Command.make({ ...press, ...changed })
+    })
+    expect(waitingReviewPress([ActSent.make({ act: first })], next)).toEqual(ActWaiting.make({ act: next }))
+  }
+)
+
+it("a receipt advances only the waiting press linked to it, even after restoring the queue", () => {
+  const original = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
+  const later = QueuedReviewAct.make({
+    commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"),
+    command: DecideRow.Command.make({ ...press, step: "put-back", flags: "{}" })
+  })
+  const independent = QueuedReviewAct.make({
+    ...later,
+    commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
+  })
+  const sending = [ActSent.make({ act: original })]
+  const restored = resumeActs([...sending, waitingReviewPress(sending, later), ActWaiting.make({ act: independent })])
+  const claimed = O.getOrThrow(sendNextAct(restored))
+  const remaining = applyReviewReceipt(claimed.queue, claimed.act, 4)
+  expect(remaining).toMatchObject([
+    { act: { commandId: later.commandId, command: { saw: 4, sawGroup: 0, madeOn: 0, sawUndone: 0 } } },
+    { act: independent }
+  ])
+})
+
+it.effect(
+  "a fresh untick and retick survive a colleague's rematch while the first accept is awaiting its reply",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    yield* installTabStorage()
+    const file = yield* stage(textFile("First,Second\nA-1,B-2"))
+    const world = yield* modelWorld({ importId, table: file, owner: ana, members: [ana, dana] })
+    const sender = yield* world.memberAs(ana)
+    const colleague = yield* world.memberAs(dana)
+    const columns = (index: number) =>
+      S.encodeEffect(ColumnsText)({ ...fieldColumnsOf([]), sku: ColumnAt.make({ index }) }).pipe(Effect.orDie)
+    const firstMapping = yield* columns(0)
+    yield* sender.MatchColumn({ importId, columns: firstMapping, saw: 0, opening: 0 }).pipe(Effect.orDie)
+    yield* world.drain
+
+    const recorded = yield* Deferred.make<void>()
+    const releaseReply = yield* Deferred.make<void>()
+    const registry = yield* world.registryOver({
+      who: ana,
+      client: {
+        ...sender,
+        DecideRow: (...sent: Parameters<typeof sender.DecideRow>) =>
+          sender.DecideRow(...sent).pipe(
+            Effect.tap(() => world.drain),
+            Effect.tap(() =>
+              sent[0].step === "first-accept"
+                ? Deferred.succeed(recorded, undefined).pipe(Effect.andThen(Deferred.await(releaseReply)))
+                : Effect.void
+            )
+          )
+      }
+    })
+    const read = importReviewOf(importId)
+    yield* Effect.acquireRelease(
+      Effect.sync(() => registry.mount(read)),
+      (off) => Effect.sync(off)
+    )
+    yield* AtomRegistry.getResult(registry, read, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    const toggle = ({ step, checked }: { readonly step: string; readonly checked: boolean }) =>
+      registry.set(
+        liveReviewPressOf(importId),
+        Act.cases.Row.make({
+          type: "Row",
+          step,
+          row: press.row,
+          label: checked ? "Accept SKU" : "Untick SKU",
+          decision: ReviewDecision.make({ accepted: checked ? ["sku"] : [] })
+        })
+      )
+    const waitForPending = (count: number) =>
+      AtomRegistry.toStream(registry, liveReviewWaitingOf(importId)).pipe(
+        Stream.filter((waiting) => waiting === count),
+        Stream.take(1),
+        Stream.runDrain
+      )
+
+    toggle({ step: "first-accept", checked: true })
+    yield* Deferred.await(recorded)
+    const remapped = yield* columns(1)
+    yield* colleague.MatchColumn({ importId, columns: remapped, saw: 1, opening: 0 }).pipe(Effect.orDie)
+    yield* world.drain
+    // The new matching reaches Review before the earlier request gets its reply.
+    const fresh = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
+    registry.set(read, fresh)
+    expect(registry.get(modelMatchNoticesOf(importId))).toMatchObject([
+      {
+        key: "matching:2:sku:accept",
+        text: "Dana matched SKU again: 1 accepted proposal was taken back, on row 2. Each row shows what it reads now, to decide again."
+      }
+    ])
+    toggle({ step: "untick-on-new-match", checked: false })
+    yield* waitForPending(2)
+    toggle({ step: "retick-on-new-match", checked: true })
+    yield* waitForPending(3)
+    yield* Deferred.succeed(releaseReply, undefined)
+    // A refused act also ends the wait so failures show the held lines and the persisted row.
+    const settled = Atom.readable((get) => get(liveReviewWaitingOf(importId)) === get(liveReviewNotSavedOf(importId)))
+    yield* AtomRegistry.toStream(registry, settled).pipe(Stream.filter(Boolean), Stream.take(1), Stream.runDrain)
+    const final = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
+    expect({ decisions: final.decisions, held: registry.get(liveReviewLinesOf(importId)) }).toMatchObject({
+      decisions: [{ row: press.row, by: ana.id, decision: { accepted: ["sku"] } }]
+    })
+    expect(registry.get(liveReviewLinesOf(importId))).toEqual({})
+  })
+)
+
+it.effect(
+  "Save again keeps a row included when a colleague put it back after the leave-out reply was lost",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const { storage } = yield* installTabStorage()
+    const world = yield* staged
+    const sender = yield* world.memberAs(ana)
+    const colleague = yield* world.memberAs(dana)
+    const retried = yield* Deferred.make<Effect.Success<ReturnType<typeof sender.DecideRow>>>()
+    const registry = yield* world.registryOver({
+      who: ana,
+      client: {
+        ...sender,
+        DecideRow: (...sent: Parameters<typeof sender.DecideRow>) =>
+          sender.DecideRow(...sent).pipe(Effect.tap((receipt) => Deferred.succeed(retried, receipt)))
+      }
+    })
+    const read = importReviewOf(importId)
+    yield* Effect.acquireRelease(
+      Effect.sync(() => registry.mount(read)),
+      (release) => Effect.sync(release)
+    )
+    const initial = yield* AtomRegistry.getResult(registry, read, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    const tab = yield* Effect.fromOption(registry.get(thisTab)).pipe(Effect.orDie)
+    const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab })
+    const original = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
+    const sent = yield* claimReviewAct({
+      key,
+      queue: [ActWaiting.make({ act: original })],
+      storage: progressStorage(sharedStorage)
+    }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
+    // The host accepts the command. Its reply never clears the browser's saved send.
+    const receipt = yield* sendQueuedReviewAct({ client: sender, act: sent.act }).pipe(Effect.orDie)
+    yield* world.drain
+
+    const leftOut = yield* colleague.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(leftOut.decisions).toMatchObject([{ row: press.row, by: ana.id, decision: { place: { kind: "LeftOut" } } }])
+    const putBack = yield* queuePressOnReview({
+      importId,
+      commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"),
+      read: leftOut,
+      press: Act.cases.Row.make({
+        type: "Row",
+        step: "put-back-row-2",
+        row: press.row,
+        label: "Put back row 2",
+        decision: ReviewDecision.make({ place: { kind: "Open" } })
+      })
+    }).pipe(Effect.orDie)
+    yield* sendQueuedReviewAct({ client: colleague, act: putBack }).pipe(Effect.orDie)
+    yield* world.drain
+    const included = yield* colleague.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(included.progress).toEqual(initial.progress)
+    expect(A.some(included.decisions, (entry) => entry.decision.place.kind === "LeftOut")).toBe(false)
+
+    registry.set(retryLiveReviewOf(importId), undefined)
+    const replayReceipt = yield* Deferred.await(retried)
+    expect(replayReceipt).toEqual(receipt)
+    yield* world.drain
+    yield* AtomRegistry.toStream(registry, liveReviewWaitingOf(importId)).pipe(
+      Stream.filter((waiting) => waiting === 0),
+      Stream.take(1),
+      Stream.runDrain
+    )
+    expect(storage.getItem(key)).toBeNull()
+    const after = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(after.decisions).toEqual(included.decisions)
+    expect(after.progress).toEqual(initial.progress)
+    const recorded = yield* sender.ImportActs.list(importId).pipe(Effect.orDie)
+    expect(recorded.entries).toHaveLength(2)
+  })
+)
+
+it.effect(
+  "a refused choice in this tab leaves the closed tab's alternative available on the Review screen",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const { storage } = yield* installTabStorage()
+    vi.stubGlobal("navigator", { locks: makeWebLocks().locks })
+    const world = yield* staged
+    const sender = yield* world.memberAs(ana)
+    const colleague = yield* world.memberAs(dana)
+    const denied = NotPermitted.make({ required: "editor" })
+    const secondRefusal = yield* Deferred.make<void>()
+    const registry = yield* world.registryOver({
+      who: ana,
+      client: {
+        ...sender,
+        DecideRow: () => Deferred.succeed(secondRefusal, undefined).pipe(Effect.andThen(Effect.fail(denied)))
+      }
+    })
+    const read = importReviewOf(importId)
+    yield* Effect.acquireRelease(
+      Effect.sync(() => registry.mount(read)),
+      (release) => Effect.sync(release)
+    )
+    yield* colleague.DecideRow(press, { commandId: firstId }).pipe(Effect.orDie)
+    yield* world.drain
+    yield* AtomRegistry.getResult(registry, read, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    const tab = yield* AtomRegistry.toStream(registry, thisTab).pipe(
+      Stream.filter(O.isSome),
+      Stream.map((id) => id.value),
+      Stream.runHead,
+      Effect.flatMap(Effect.fromOption),
+      Effect.orDie
+    )
+    const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab })
+    const closedKey = reviewQueueKey({
+      organizationId,
+      memberId: ana.id,
+      importId,
+      tab: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c69"
+    })
+    const localAct = QueuedReviewAct.make({
+      commandId: undoId,
+      command: DecideRow.Command.make({ ...press, step: "local-choice", flags: '{"edits":{"name":"Local name"}}' })
+    })
+    const closedAct = QueuedReviewAct.make({
+      commandId: redoId,
+      command: DecideRow.Command.make({ ...press, step: "closed-choice", flags: '{"edits":{"name":"Closed name"}}' })
+    })
+    const stale = yield* Effect.flip(attemptQueuedReviewAct({ client: sender, act: closedAct })).pipe(Effect.orDie)
+    assertTrue(S.is(QueuedActRefused)(stale))
+    expect(stale.outcome).toBe("Held")
+    const browser = progressStorage(sharedStorage)
+    const refused = ActNotSaved.make({
+      act: localAct,
+      refusal: O.some(QueuedActRefused.make({ outcome: "NotSaved", rejection: denied }))
+    })
+    const localSaved = yield* saveReviewQueue({ key, storage: browser, queue: O.some([refused]) }).pipe(Effect.orDie)
+    expect(localSaved).toBe(true)
+    const closedSaved = yield* saveReviewQueue({
+      key: closedKey,
+      storage: browser,
+      queue: O.some([ActHeld.make({ act: closedAct, refusal: O.some(stale) })])
+    }).pipe(Effect.orDie)
+    expect(closedSaved).toBe(true)
+
+    registry.set(retryLiveReviewOf(importId), undefined)
+    const lines = liveReviewLinesOf(importId)
+    yield* AtomRegistry.toStream(registry, lines).pipe(
+      Stream.filter((rows) => O.exists(R.get(rows, press.row), (line) => line.sides.length === 2)),
+      Stream.take(1),
+      Stream.runDrain
+    )
+    const actions = () =>
+      A.flatMap(
+        lineGroups({ lines: registry.get(lines), canDecide: true, words: registry.get(readerWording) }),
+        (group) => A.flatMap(group.lines, (line) => line.actions)
+      )
+    const before = actions()
+    expect(storage.getItem(closedKey)).toBeNull()
+    const keepLocal = yield* Effect.fromOption(
+      A.findFirst(before, (button) => button.label === "Keep this tab's")
+    ).pipe(Effect.orDie)
+    registry.set(settleLiveReviewOf(importId), [LinePick.make({ rowId: press.row, keep: keepLocal.keep })])
+    yield* Deferred.await(secondRefusal)
+    yield* AtomRegistry.toStream(registry, lines).pipe(
+      Stream.filter((rows) =>
+        O.exists(R.get(rows, press.row), (line) => A.some(line.sides, (side) => O.isSome(side.refused)))
+      ),
+      Stream.take(1),
+      Stream.runDrain
+    )
+    const kept = yield* restoreReviewQueue({ key, storage: browser }).pipe(
+      Effect.flatMap(Effect.fromOption),
+      Effect.orDie
+    )
+    expect({
+      choicesBefore: A.map(before, (button) => button.label),
+      choicesAfter: A.map(actions(), (button) => button.label),
+      savedCommands: A.map(kept, (entry) => entry.act.commandId)
+    }).toMatchObject({
+      choicesBefore: expect.arrayContaining(["Keep this tab's", "Use the closed tab's"]),
+      choicesAfter: expect.arrayContaining(["Keep this tab's", "Use the closed tab's"]),
+      savedCommands: [localAct.commandId, closedAct.commandId]
+    })
+  })
+)
+
+it.effect.each(["rematch", "put-back"] as const)(
+  "settles a waiting row after a colleague's %s without blaming another decision or blocking Import",
+  Effect.fnUntraced(function* (change): Effect.fn.Return<void, never, Scope.Scope> {
+    const { storage } = yield* installTabStorage()
+    const file = yield* stage(textFile("First,Second\nA-1,B-2"))
+    const world = yield* modelWorld({ importId, table: file, owner: ana, members: [ana, dana] })
+    const sender = yield* world.memberAs(ana)
+    const colleague = yield* world.memberAs(dana)
+    const columns = (index: number) =>
+      S.encodeEffect(ColumnsText)({
+        ...fieldColumnsOf([]),
+        sku: ColumnAt.make({ index })
+      }).pipe(Effect.orDie)
+    const first = yield* columns(0)
+    yield* sender.MatchColumn({ importId, columns: first, saw: 0, opening: 0 }).pipe(Effect.orDie)
+    if (change === "put-back") {
+      yield* sender.DecideRow({ ...press, madeOn: 1 }, { commandId: firstId }).pipe(Effect.orDie)
+    }
+    yield* world.drain
+    const before = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
+    const local = Act.cases.Row.make({
+      type: "Row",
+      step: "waiting-decision",
+      row: press.row,
+      label: "Answer row 2",
+      decision:
+        change === "rematch"
+          ? ReviewDecision.make({ accepted: ["sku"], edits: { name: "Ana's edit" } })
+          : ReviewDecision.make({ place: { kind: "Open" } })
+    })
+    const act = yield* queuePressOnReview({ importId, read: before, commandId: undoId, press: local }).pipe(
+      Effect.orDie
+    )
+    const sent = yield* Deferred.make<void>()
+    const registry = yield* world.registryOver({
+      who: ana,
+      client: {
+        ...sender,
+        DecideRow: (...args: Parameters<typeof sender.DecideRow>) =>
+          sender.DecideRow(...args).pipe(
+            Effect.tap(() => world.drain),
+            Effect.ensuring(Deferred.succeed(sent, undefined))
+          )
+      }
+    })
+    const tab = yield* Effect.fromOption(registry.get(thisTab)).pipe(Effect.orDie)
+    const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab })
+    yield* claimReviewAct({ key, queue: [ActWaiting.make({ act })], storage: progressStorage(sharedStorage) }).pipe(
+      Effect.flatMap(Effect.fromOption),
+      Effect.orDie
+    )
+
+    if (change === "rematch") {
+      const second = yield* columns(1)
+      yield* colleague.MatchColumn({ importId, columns: second, saw: 1, opening: 0 }).pipe(Effect.orDie)
+    } else {
+      const putBack = yield* queuePressOnReview({
+        importId,
+        read: before,
+        commandId: redoId,
+        press: Act.cases.Row.make({ ...local, step: "colleague-put-back", label: "Put back row 2" })
+      }).pipe(Effect.orDie)
+      yield* sendQueuedReviewAct({ client: colleague, act: putBack }).pipe(Effect.orDie)
+    }
+    yield* world.drain
+
+    // Open the actual Review subscription. It restores this send and reads the new model state.
+    yield* Effect.acquireRelease(
+      Effect.sync(() => registry.mount(followLiveReviewOf(importId))),
+      (off) => Effect.sync(off)
+    )
+    const cleared = yield* Deferred.await(sent).pipe(
+      Effect.andThen(
+        AtomRegistry.toStream(registry, liveReviewWaitingOf(importId)).pipe(
+          Stream.filter((n) => n === 0),
+          Stream.take(1),
+          Stream.runDrain
+        )
+      ),
+      Effect.timeoutOption("15 seconds"),
+      TestClock.withLive
+    )
+    const sendFinished = yield* Deferred.isDone(sent)
+    expect({
+      sendFinished,
+      queueCleared: O.isSome(cleared),
+      ready: registry.get(liveReviewReadyOf(importId)),
+      lines: registry.get(liveReviewLinesOf(importId)),
+      notSaved: registry.get(liveReviewNotSavedOf(importId)),
+      stored: storage.getItem(key)
+    }).toEqual({ sendFinished: true, queueCleared: true, ready: true, lines: {}, notSaved: 0, stored: null })
+    const final = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
+    if (change === "rematch") {
+      expect(final.decisions).toMatchObject([
+        { row: press.row, by: ana.id, decision: { accepted: [], edits: { name: "Ana's edit" } } }
+      ])
+    } else {
+      expect(A.some(final.decisions, (entry) => entry.decision.place.kind === "LeftOut")).toBe(false)
+    }
   })
 )

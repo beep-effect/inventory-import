@@ -20,7 +20,7 @@
     "./ClaudeWitness": "./src/ClaudeWitness.task.ts"
   },
   "scripts": {
-    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "check": "tsrs -p tsconfig.test.json",
     "doc-findings": "beep-cli laws doc-findings",
     "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
     "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
@@ -34,6 +34,7 @@
     "@beep/cli-help": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/observability": "workspace:*",
+    "@beep/redaction": "workspace:*",
     "@beep/schema": "workspace:*",
     "@duckdb/node-api": "catalog:",
     "@effect/platform-bun": "catalog:",
@@ -45,7 +46,7 @@
     "@iarna/toml": "2.2.5",
     "@types/node": "catalog:",
     "esbuild": "0.28.2",
-    "miniflare": "5.20261129.0-beta",
+    "miniflare": "5.20261201.0-beta",
     "vitest": "catalog:"
   },
   "beep": {

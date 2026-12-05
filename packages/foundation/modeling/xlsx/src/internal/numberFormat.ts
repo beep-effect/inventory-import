@@ -1,13 +1,15 @@
 /**
  * What a number format code means, as far as this package reads one: whether it shows a date or time, and the text
- * Excel would display for the formats decision X3 covers (dates and times, zero-padding, one plain number pattern,
+ * Excel would display for the supported formats (dates and times, zero-padding, one plain number pattern,
  * and General). A code it does not render is refused, never guessed. The General rule and the date tokens follow
  * what the reader this package replaced (SheetJS SSF) displayed, so a swap changes no displayed text.
  *
  * **Details**
  *
  * Notice: the format behaviour here follows SheetJS (https://sheetjs.com, Apache License 2.0), which is also this
- * package's test oracle (test/oracle.property.test.ts). The code is this package's own.
+ * package's test oracle. The implementation is this package's own.
+ *
+ * decision: 2026-11-19-xlsx-displayed-text
  *
  * @packageDocumentation
  */

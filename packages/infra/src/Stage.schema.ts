@@ -492,19 +492,24 @@ const fromVariable: {
 )
 
 /**
- * The variable production's sign-up list is read from: emails separated by commas, `closed` or `open`. In a
- * workflow it is the `production` environment's secret, which the repository's stack writes from a 1Password item
- * (Benjamin, 2026-11-26: "Yes, both together"); on a workstation the line of this name in `env/op.env.local` is
- * production's list, and only production's plan asks 1Password for it, so staging never takes it.
+ * Names the production sign-up setting. It accepts comma-separated email addresses, `closed` or `open`. Only the
+ * production plan reads this list from 1Password, so a staging deployment cannot inherit it.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-26-repository-stack-writes-access-lists
  *
  * @category constants
  */
 export const signUpVariable = "SIGN_UP"
 
 /**
- * The variable a preview's deploy reads the emails that may open it from: the `preview` environment's secret, which
- * the repository's stack writes from a 1Password item (Benjamin, 2026-11-26: "Repository stack"). A secret, never a
- * variable, because the repository and its logs are public.
+ * Names the preview environment secret that lists the emails allowed to open a preview. The repository stack reads
+ * the list from 1Password to keep addresses out of public logs.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-26-repository-stack-writes-access-lists
  *
  * @category constants
  */

@@ -792,6 +792,10 @@ const codeText = (node: ts.Node): string => {
   return A.join(parts, "")
 }
 
+const needsCategoryReview = (api: DocApi.Encoded): boolean =>
+  api.scope !== "Member" &&
+  (api.category?.from === "Written" || (api.category === null && (api.form === "Function" || api.form === "Dual")))
+
 /**
  * The records of one source file and what is wrong in its blocks and links, read from its syntax tree and its
  * project's type-checker.
@@ -818,10 +822,7 @@ export const readSource = (input: {
     if (input.captureFingerprints !== true || MutableHashMap.has(fingerprintSources, site.api.id)) return
     MutableHashMap.set(fingerprintSources, site.api.id, {
       id: site.api.id,
-      reviewCategory:
-        site.api.scope !== "Member" &&
-        (site.api.category?.from === "Written" ||
-          (site.api.category === null && (site.api.form === "Function" || site.api.form === "Dual"))),
+      reviewCategory: needsCategoryReview(site.api),
       categoryMissing: site.api.category === null,
       alias: site.alias === true ? O.some(site.api.apiName) : O.none(),
       file: context.file,

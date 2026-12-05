@@ -13,9 +13,11 @@
     "examples:write": "beep-cli docs examples --write --package .",
     "lint": "oxlint --quiet test",
     "mutants": "beep-cli mutants patches",
+    "patches:installed": "beep-cli patches installed",
     "test": "vitest run"
   },
   "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88-480c28e",
     "@alchemy.run/domain": "2.0.0-beta.88-480c28e",
     "alchemy": "2.0.0-beta.88-480c28e",
     "cloudflare": "5.2.0",
@@ -23,6 +25,7 @@
   },
   "devDependencies": {
     "@beep/schema": "workspace:*",
+    "@distilled.cloud/cloudflare": "1.0.0-rc.23-480c28e",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/compression": "1.8.1",

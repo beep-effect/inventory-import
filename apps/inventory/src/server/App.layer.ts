@@ -25,6 +25,7 @@ import type { D1 } from "@beep/d1/D1"
 import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
 import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
+import { authReferenceUrl } from "@inventory/access-host/AuthReference"
 import type { AccessLive } from "@inventory/access-host/Host"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import { SignInRoute } from "@inventory/access-host/SignIn"
@@ -50,6 +51,20 @@ import { withSecurityHeaders } from "./Security.rules.ts"
 import { HttpTracing, OtlpProxyRoute, RequestMetrics, RequestReference } from "./Telemetry.layer.ts"
 
 /**
+ * The name the reference page's document selector gives the app's own API.
+ *
+ * @category constants
+ */
+export const inventoryReferenceTitle = "Inventory API"
+
+/**
+ * The name the reference page's document selector gives Better Auth's routes.
+ *
+ * @category constants
+ */
+export const authReferenceTitle = "Authentication"
+
+/**
  * How the reference page is set up. Every option is one Scalar reads; none loads anything from another origin.
  *
  * - `withDefaultFonts: false`: no font request, so the page stays one request.
@@ -64,6 +79,14 @@ import { HttpTracing, OtlpProxyRoute, RequestMetrics, RequestReference } from ".
  *   logs a console warning that it is "trying to add a Cookie header": it does that for any scheme sent in a cookie,
  *   with this option or without it, and a browser never lets a page set that header. The request still carries the
  *   real session cookie, which the browser adds itself, so "Try it" works; the warning is Scalar's, and harmless.
+ *   Better Auth's document names its scheme the same (`sessionCookieScheme` in @inventory/access-host/AuthReference).
+ * - `sources`: two documents on one page, picked from the page's document selector. "Inventory API" is the document
+ *   Effect embeds (the helper always adds `content`, and a source without its own takes it); "Authentication" is
+ *   Better Auth's, fetched from this origin (`authReferenceUrl`, served in development only), with `content: null`
+ *   so the embedded one does not win over its `url`. The documents are never merged: both define a schema named
+ *   `Member`, and each keeps its own servers, so a request sent from either goes to its own base (/api/v1 or
+ *   /api/auth). Scalar 1.81, the version Effect bundles, reads `sources` as its multi-document configuration;
+ *   Effect's `ScalarConfig` does not list it, and the object is passed to Scalar as it is.
  */
 const scalarOptions = {
   withDefaultFonts: false,
@@ -71,7 +94,11 @@ const scalarOptions = {
   showOperationId: true,
   defaultOpenAllTags: true,
   favicon: "/favicon.svg",
-  authentication: { preferredSecurityScheme: sessionCookieScheme }
+  authentication: { preferredSecurityScheme: sessionCookieScheme },
+  sources: [
+    { title: inventoryReferenceTitle, slug: "inventory-api", default: true },
+    { title: authReferenceTitle, slug: "authentication", url: authReferenceUrl, content: null }
+  ]
 }
 
 /**
@@ -135,7 +162,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   readonly production: boolean
   /** Where the app's models run (`Models.ts`): over the service binding, or in this Worker's memory. */
   readonly models: Layer.Layer<Models, ME, MR>
-  /** The one session lookup: what the forwarding route checks a live read's address by, and the memory host reads. */
+  /** The session lookup shared by the app and the in-memory model host. */
   readonly sessions: Layer.Layer<SessionLookup, SE, SR>
 }) => {
   // The access context (its ports on D1 and the session answer) and the model.
@@ -175,8 +202,9 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
   readonly models: Layer.Layer<Models, ME, MR>
   /** The one session lookup (`SessionLookupLive` in the Worker). */
   readonly sessions: Layer.Layer<SessionLookup, SE, SR>
-}) =>
-  makeRoutes({
+}) => {
+  const observability = Observability.layer({ production: options.production })
+  return makeRoutes({
     development: !options.production,
     docs: options.docs,
     identity: options.identity,
@@ -190,15 +218,18 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
         models: options.models,
         sessions: options.sessions,
         ai: ModelLive({ production: options.production })
-      })
+      }).pipe(Layer.provide(observability))
     ),
-    Layer.provide(options.auth),
-    Layer.provide(options.database),
+    // Auth captures the configured logger for SDK callbacks and logs during its own build.
+    Layer.provide(options.auth.pipe(Layer.provide(observability))),
+    Layer.provide(options.database.pipe(Layer.provide(observability))),
     Layer.provide(HttpServer.layerServices),
-    // Merged, not just provided: the logger, log level and error reporter must be in the context requests run in.
-    Layer.provideMerge(Observability.layer({ production: options.production })),
+    // Endpoint handlers capture their build context. Install logging on the serving runtime so the
+    // request can supply its own OTLP logger when the handler runs.
+    Layer.merge(observability),
     Layer.provideMerge(HttpTracing)
   )
+}
 
 /**
  * The app as the Worker's entry runs it: `serve` answers one request, `dispose` closes the app's layer. Both are
@@ -261,7 +292,11 @@ const servedIn: {
  */
 export const toServe = <E>(app: Layer.Layer<never, E, HttpRouter.HttpRouter>): Served => {
   const memoMap = Layer.makeMemoMapUnsafe()
-  const { dispose, handler } = HttpRouter.toWebHandler(app, { memoMap })
+  const { dispose, handler } = HttpRouter.toWebHandler(app, {
+    memoMap,
+    disableLogger: true,
+    middleware: Observability.requestLogging
+  })
   const edge = ManagedRuntime.make(Digest.layerWebCrypto, { memoMap })
   return servedIn(
     edge,
@@ -283,7 +318,11 @@ export const toTracedServe = <E, TE>(options: {
   readonly afterAnswer: (work: Effect.Effect<void>) => Effect.Effect<void>
 }): Served & { readonly ready: Effect.Effect<void, TE> } => {
   const memoMap = Layer.makeMemoMapUnsafe()
-  const { dispose, handler, ready } = HttpRouter.toWebHandler(options.app, { memoMap })
+  const { dispose, handler, ready } = HttpRouter.toWebHandler(options.app, {
+    memoMap,
+    disableLogger: true,
+    middleware: Observability.requestLogging
+  })
   const edge = ManagedRuntime.make(Layer.merge(options.telemetry, Digest.layerWebCrypto), { memoMap })
   const answer = Effect.fnUntraced(function* (request: Request): Effect.fn.Return<Response, never, RequestTelemetry> {
     const telemetry = yield* RequestTelemetry

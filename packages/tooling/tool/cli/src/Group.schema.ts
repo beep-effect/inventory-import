@@ -38,6 +38,7 @@ export const Group = LiteralKit([
   "laws",
   "leftovers",
   "lint",
+  "map",
   "mutants",
   "ontology",
   "patches",
@@ -48,6 +49,7 @@ export const Group = LiteralKit([
   "release",
   "schema-idioms",
   "scratch",
+  "secrets",
   "scripts",
   "vendor",
   "version-sync"
@@ -82,6 +84,7 @@ export declare namespace Group {
     | "laws"
     | "leftovers"
     | "lint"
+    | "map"
     | "mutants"
     | "ontology"
     | "patches"
@@ -92,6 +95,7 @@ export declare namespace Group {
     | "release"
     | "schema-idioms"
     | "scratch"
+    | "secrets"
     | "scripts"
     | "vendor"
     | "version-sync"

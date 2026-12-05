@@ -11,8 +11,11 @@ import * as A from "effect/Array"
 import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -50,6 +53,15 @@ const escapeStartsAt: {
     text[at + 6] === "_"
 )
 
+const entities: Readonly<Record<string, string>> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }
+const highSurrogate = (unit: number): boolean => unit >= 0xd800 && unit <= 0xdbff
+const lowSurrogate = (unit: number): boolean => unit >= 0xdc00 && unit <= 0xdfff
+
+const needsExcelEscape = (unit: number): boolean =>
+  (unit < 0x20 && unit !== 0x09 && unit !== 0x0a) || unit === 0xfffe || unit === 0xffff
+
+const needsXmlReference = (unit: number): boolean => unit === 0x09 || unit === 0x0a || unit === 0x0d
+
 /**
  * Text for an element. `&`, `<` and `>` become entities. With `cell`, a character XML cannot hold becomes Excel's
  * `_xHHHH_`, as does a carriage return, and an underscore that would read as such an escape is escaped itself;
@@ -59,28 +71,25 @@ const escaped: {
   (cell: boolean): (text: string) => string
   (text: string, cell: boolean): string
 } = dual(2, (text: string, cell: boolean): string => {
-  let out = ""
-  for (let i = 0; i < text.length; i += 1) {
-    const letter = text[i] ?? ""
-    const unit = O.getOrElse(Str.charCodeAt(text, i), () => 0)
-    if (letter === "&") out += "&amp;"
-    else if (letter === "<") out += "&lt;"
-    else if (letter === ">") out += "&gt;"
-    else if (letter === '"') out += "&quot;"
-    else if (cell) {
-      const next = O.getOrElse(Str.charCodeAt(text, i + 1), () => 0)
-      const previous = i === 0 ? 0 : O.getOrElse(Str.charCodeAt(text, i - 1), () => 0)
-      const high = unit >= 0xd800 && unit <= 0xdbff
-      const low = unit >= 0xdc00 && unit <= 0xdfff
-      const lone = (high && !(next >= 0xdc00 && next <= 0xdfff)) || (low && !(previous >= 0xd800 && previous <= 0xdbff))
-      if ((unit < 0x20 && unit !== 0x09 && unit !== 0x0a) || unit === 0xfffe || unit === 0xffff || lone) {
-        out += `_x${hex(unit)}_`
-      } else if (letter === "_" && escapeStartsAt(text, i)) out += "_x005F_"
-      else out += letter
-    } else if (unit === 0x09 || unit === 0x0a || unit === 0x0d) out += `&#${unit};`
-    else out += letter
+  if (Str.isEmpty(text)) return ""
+  const charUnit = (i: number): number => O.getOrElse(Str.charCodeAt(text, i), () => 0)
+  const loneSurrogate = ({ i, unit }: { readonly i: number; readonly unit: number }): boolean =>
+    (highSurrogate(unit) && !lowSurrogate(charUnit(i + 1))) || (lowSurrogate(unit) && !highSurrogate(charUnit(i - 1)))
+  const escapedCell = (i: number): string => {
+    const unit = charUnit(i)
+    if (needsExcelEscape(unit) || loneSurrogate({ i, unit })) return `_x${hex(unit)}_`
+    const letter = Str.slice(i, i + 1)(text)
+    return letter === "_" && escapeStartsAt(text, i) ? "_x005F_" : letter
   }
-  return out
+  const escapedXml = (i: number): string => {
+    const unit = charUnit(i)
+    return needsXmlReference(unit) ? `&#${unit};` : Str.slice(i, i + 1)(text)
+  }
+  const escapedUnit = cell ? escapedCell : escapedXml
+  const units = Iterable.makeBy((i) => O.getOrElse(R.get(entities, text[i] ?? ""), () => escapedUnit(i)), {
+    length: text.length
+  })
+  return Iterable.reduce(units, "", (out, unit) => out + unit)
 })
 
 const numberText = S.encodeResult(S.FiniteFromString)
@@ -153,18 +162,14 @@ const sheetXml: {
 export const partsOf = (
   workbook: Pick<XlsxWorkbook, "dateSystem" | "sheets">
 ): Result.Result<ReadonlyArray<readonly [string, string]>, S.SchemaError> => {
-  const styles = MutableHashMap.empty<number, number>()
-  const formats: Array<{ readonly id: number; readonly code: string }> = []
-  MutableHashMap.set(styles, 0, 0)
-  for (const sheet of workbook.sheets) {
-    for (const row of sheet.rows) {
-      for (const cell of row.cells) {
-        if (MutableHashMap.has(styles, cell.format.id)) continue
-        formats.push(cell.format)
-        MutableHashMap.set(styles, cell.format.id, formats.length)
-      }
-    }
-  }
+  const cells = Iterable.flatMap(workbook.sheets, (sheet) => Iterable.flatMap(sheet.rows, (row) => row.cells))
+  const seen = MutableHashSet.make(0)
+  const formats = A.filterMap(cells, (cell) => {
+    if (MutableHashSet.has(seen, cell.format.id)) return Result.failVoid
+    MutableHashSet.add(seen, cell.format.id)
+    return Result.succeed(cell.format)
+  })
+  const styles = MutableHashMap.fromIterable(Iterable.map(formats, (format, index) => [format.id, index + 1] as const))
   const styleOf = (id: number): number => O.getOrElse(MutableHashMap.get(styles, id), () => 0)
   const custom = A.filter(formats, (format) => format.id >= FIRST_CUSTOM_FORMAT)
   const numFmts = A.isReadonlyArrayEmpty(custom)

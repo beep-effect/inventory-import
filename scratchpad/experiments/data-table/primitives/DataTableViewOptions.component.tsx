@@ -1,14 +1,14 @@
 /**
  * Today's View list (`data-table-view-options.tsx`), carried over the table's own view: every column that can be
  * hidden, in the table's order, ticked while shown, searched by its name; after them, apart, the coverage line's
- * switch. Given a reorder, each column also has a grip, made of the sort list's parts, that moves it in the list and
- * so in the table: not drawn until its item is hovered, so the list reads as today's when it opens. The grips are no
+ * switch and the headings' type icons' switch. Given a reorder, each column also has a grip, made of the sort list's
+ * parts, that moves it in the list and so in the table: not drawn until its item is hovered, so the list reads as today's when it opens. The grips are no
  * Tab stop: the list keeps today's one stop, its search box, and the arrows through the options; Ctrl+Up and Ctrl+Down
  * move the highlighted column a place. A column moves only within its run (pinned, not pinned), and each move, or
  * a refusal, is said by the column's label in a live region. Once a column was moved, pinned or sized, the list ends
  * with "Reset columns", apart, drawn as the faceted list's own footer action (Clear filters) is; at rest it is not
  * there, and the list is today's. Chosen, it empties the search, leaves the first column highlighted and says the reset
- * in the live region.
+ * in the live region. A search ranks the list as today's does; emptied, the list is in the table's order again.
  *
  * @packageDocumentation
  */
@@ -40,6 +40,7 @@ import { stepInList } from "../table/TableView.rules.ts"
 import { columnWords } from "./ColumnWords.data.ts"
 import { movingSentence, reorderSentence } from "./ColumnWords.rules.ts"
 import { viewListSaid, viewListSearch } from "./ViewList.atoms.ts"
+import { rankedBySearch } from "./ViewList.rules.ts"
 
 /**
  * One column the View list offers.
@@ -70,6 +71,12 @@ export interface DataTableViewOptionsProps {
     readonly on: boolean
     readonly onSwitch: () => void
   }
+  /** The headings' type icons: its words, whether they are on, and its switch, under Coverage; none offers none. */
+  readonly typeIcons?: {
+    readonly label: string
+    readonly on: boolean
+    readonly onSwitch: () => void
+  }
   /** "Reset columns": the table's defined order, widths and pins; none offers no entry (nothing was moved, pinned or sized). */
   readonly onReset?: () => void
   /** Today's word overrides. */
@@ -94,6 +101,7 @@ const english = {
 
 // The switch's value and the reset's in the list: no column's name is written this way.
 const coverageValue = "\u0000coverage"
+const typeIconsValue = "\u0000typeIcons"
 const resetValue = "\u0000reset"
 
 // The keys a grip keeps from the list around it: the list would otherwise move its highlight or tick its item. While
@@ -295,6 +303,7 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
   const setSearch = useAtomSet(viewListSearch)
   const words = props.labels ?? english
   const coverage = props.coverage
+  const typeIcons = props.typeIcons
   const shown = A.map(
     A.filter(props.columns, (column) => column.shown),
     (column) => column.id
@@ -302,7 +311,10 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
   return (
   <Faceted
     multiple
-    value={coverage?.on === true ? A.append(shown, coverageValue) : shown}
+    value={A.appendAll(
+      shown,
+      A.appendAll(coverage?.on === true ? [coverageValue] : [], typeIcons?.on === true ? [typeIconsValue] : [])
+    )}
     // Each opening starts with an empty search box, as the list did when it held its own.
     onOpenChange={() => setSearch("")}
   >
@@ -321,7 +333,9 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
           if (props.onReorder !== undefined) stepKey(event, props.columns, props.onReorder, say)
         }}
       />
-      <FacetedList>
+      {/* A search ranks the list by moving its options; emptying the box does not move them back, so the list is drawn
+          afresh then, in the table's order, and the option next to a column is the one Ctrl+Up or Ctrl+Down steps past. */}
+      <FacetedList key={rankedBySearch(search) ? "ranked" : "in-order"}>
         <FacetedEmpty>{words.empty}</FacetedEmpty>
         {props.onReorder === undefined ? (
           <FacetedGroup>
@@ -335,14 +349,22 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
         ) : (
           <ReorderedColumns columns={props.columns} onToggle={props.onToggle} onReorder={props.onReorder} />
         )}
-        {coverage === undefined ? null : (
+        {coverage === undefined && typeIcons === undefined ? null : (
           <>
             <FacetedSeparator />
             <FacetedGroup>
-              <FacetedItem value={coverageValue} keywords={[coverage.label]} onSelect={coverage.onSwitch}>
-                {coverage.label}
-                <FacetedItemIndicator />
-              </FacetedItem>
+              {coverage === undefined ? null : (
+                <FacetedItem value={coverageValue} keywords={[coverage.label]} onSelect={coverage.onSwitch}>
+                  {coverage.label}
+                  <FacetedItemIndicator />
+                </FacetedItem>
+              )}
+              {typeIcons === undefined ? null : (
+                <FacetedItem value={typeIconsValue} keywords={[typeIcons.label]} onSelect={typeIcons.onSwitch}>
+                  {typeIcons.label}
+                  <FacetedItemIndicator />
+                </FacetedItem>
+              )}
             </FacetedGroup>
           </>
         )}

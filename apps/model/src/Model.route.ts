@@ -25,6 +25,7 @@ import type { ApiServer } from "@alchemy.run/domain/Api"
 import type { HostedModel } from "./HostedModel.schema.ts"
 import type { ApiSegment } from "./HostedModel.schema.ts"
 import { ModelAddress } from "./HostedModel.schema.ts"
+import { serveMemberRequest } from "./Session.layer.ts"
 
 /**
  * The two Apis one hosted model serves: what a member's page may send, and what only the site's Worker sends.
@@ -57,5 +58,6 @@ export const routeByModel = Effect.fnUntraced(function* (
   const served = O.flatMap(HttpServerRequest.toURL(request), (url) => S.decodeOption(ModelAddress)(url.pathname))
   if (O.isNone(served)) return HttpServerResponse.empty({ status: 404 })
   const { model, api } = served.value
-  return yield* hosted[model][api].fetch
+  const fetch = hosted[model][api].fetch
+  return yield* api === "member" ? serveMemberRequest({ model, fetch }) : fetch
 })

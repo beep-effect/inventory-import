@@ -41,10 +41,12 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -74,17 +76,11 @@ import { syncSpan } from "../../Sync.rules.ts"
 import type { Mode } from "../../Sync.schema.ts"
 import { Drift, Plan, Problem, SyncFinding, mergePlans, settle } from "../../Sync.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
-import {
-  docPackageScripts,
-  isDocLedgerTask,
-  lawPackage,
-  lawPackageDir,
-  lawsOf,
-  rootTaskOf
-} from "../../Turbo.schema.ts"
+import { docPackageScripts, isDocLedgerTask, lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { examplesWriteScript } from "../Docs/Examples.task.ts"
 import { encodedWriteTask } from "../Laws/Encoded.check.ts"
+import { installedTask } from "../Patches/PatchesCheck.check.ts"
 import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
 
 /**
@@ -165,6 +161,43 @@ export declare namespace TsconfigFile {
     readonly files?: ReadonlyArray<string>
   }
 }
+
+/** A tsconfig read whole: the keys that say which files its program holds, and every other key, which says how. */
+const TsconfigObject = S.Record(S.String, S.Unknown)
+type TsconfigObject = typeof TsconfigObject.Type
+
+/** The keys of a tsconfig that say which files its program holds; every other key says how they are checked. */
+const programKeys: ReadonlyArray<string> = ["include", "files", "exclude", "references"]
+
+const optionsOf = (config: TsconfigObject): TsconfigObject =>
+  R.filter(config, (_, key) => !A.contains(programKeys, key))
+
+const includedBy = (config: TsconfigObject): ReadonlyArray<string> => {
+  const include = config["include"]
+  return A.isArray(include) ? A.filter(include, P.isString) : A.empty<string>()
+}
+
+const listsNoFiles = (config: TsconfigObject): boolean =>
+  !R.has(config, "files") && !R.has(config, "exclude") && !R.has(config, "references")
+
+/**
+ * Whether a package's test project already type-checks its main project: the same options, every folder the main one
+ * includes is included by the test one, and neither names files, exclusions or references. The main project is then
+ * not type-checked on its own: one program holds the source and its tests, and `laws boundaries` holds what the
+ * source alone proved (the src-only type check).
+ */
+const coveredBy: {
+  (test: TsconfigObject): (main: TsconfigObject) => boolean
+  (main: TsconfigObject, test: TsconfigObject): boolean
+} = dual(
+  2,
+  (main: TsconfigObject, test: TsconfigObject): boolean =>
+    listsNoFiles(main) &&
+    listsNoFiles(test) &&
+    Eq.equals(optionsOf(main), optionsOf(test)) &&
+    A.isReadonlyArrayNonEmpty(includedBy(main)) &&
+    A.every(includedBy(main), (folder) => A.contains(includedBy(test), folder))
+)
 
 /**
  * The task names turbo.json defines
@@ -380,6 +413,8 @@ const listed = (values: ReadonlyArray<string>) => (A.isReadonlyArrayEmpty(values
 const inside = (block: FoundBlock) => (found: Found) => found.start > block.start && found.end < block.end
 const projectName = /^tsconfig\.[\w-]+\.json$/
 const base = "tsconfig.base.json"
+/** The project that holds a package's tests beside its source. */
+const testProject = "tsconfig.test.json"
 
 /**
  * Compares every derived list and path with what the workspaces say, and writes nothing.
@@ -755,6 +790,16 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     const config = yield* decodeJsonc(TsconfigFile)(at.value.file, at.value.text)
     return O.some({ at: at.value, config })
   })
+  // Whether a package's test project holds its main project with the same options (`coveredBy`).
+  const mainCoveredIn = Effect.fn("ConfigSync.mainCoveredIn")(function* (
+    dir: string
+  ): Effect.fn.Return<boolean, RepoError> {
+    const main = yield* read(repo.join(dir, "tsconfig.json"))
+    const test = yield* read(repo.join(dir, testProject))
+    const mainConfig = yield* decodeJsonc(TsconfigObject)(main.file, main.text)
+    const testConfig = yield* decodeJsonc(TsconfigObject)(test.file, test.text)
+    return coveredBy(mainConfig, testConfig)
+  })
   const projectsOf = Effect.fn("ConfigSync.projectsOf")(function* (
     dir: string
   ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
@@ -872,9 +917,12 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       const solution = yield* solutionOf(workspace.dir)
       const hasMain = yield* has("tsconfig.json")
       const others = yield* projectsOf(workspace.dir)
+      // The main project needs no program of its own when the test project holds it with the same options.
+      const mainCovered =
+        hasMain && O.isNone(solution) && A.contains(others, testProject) ? yield* mainCoveredIn(workspace.dir) : false
       const typeChecks = O.isSome(solution)
         ? ["tsrs -b"]
-        : A.map(A.appendAll(hasMain ? ["tsconfig.json"] : [], others), (name) => `tsrs -p ${name}`)
+        : A.map(A.appendAll(hasMain && !mainCovered ? ["tsconfig.json"] : [], others), (name) => `tsrs -p ${name}`)
       const hasCeiling = yield* has("strict-ceiling.json")
       const steps = A.appendAll(typeChecks, hasCeiling ? ["beep-cli quality strict strict-ceiling.json"] : [])
       const hasLintConfig = yield* has(".oxlintrc.json")
@@ -989,10 +1037,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       A.map(dependencies, (task) => {
         const links = task === "doc-findings"
         const script = links ? "docs:model" : "doc-findings"
-        const expected = [
-          links ? "docs:model" : `${lawPackage}#patches:installed`,
-          ...A.map(names, (name) => `${name}#${script}`)
-        ]
+        const expected = [links ? "docs:model" : installedTask, ...A.map(names, (name) => `${name}#${script}`)]
         const location = O.flatMap(objectOf(task)(at.text), (outer) =>
           O.map(arrayOf("dependsOn")(Str.slice(outer.start, outer.end)(at.text)), (inner) =>
             placed({ start: outer.start + inner.start, end: outer.start + inner.end })(at.text)

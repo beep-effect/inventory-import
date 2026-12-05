@@ -1,0 +1,957 @@
+Package: alchemy
+Applies-to: vendor/alchemy/alchemy-480c28e.tgz
+Upstream: not yet reported
+Why: Per-event OTLP metric exporters use the process default registry and the current event's start time.
+  Independent model Worker runtimes can then export unrelated cumulative totals under the same labels,
+  and later exports for one runtime claim a new start even though they include its earlier events.
+Remove-when: Per-event bound exporters report a stable runtime instance id and cumulative start timestamp at all
+  configured OTLP destinations, and bound and custom exporters can read the handler's runtime-local registry.
+Test: test/alchemy/01-cumulative-event-metrics/CumulativeEventMetrics.test.ts
+
+diff --git a/lib/TelemetryRuntime.js b/lib/TelemetryRuntime.js
+index 6a5996c..580bcfc 100644
+--- a/lib/TelemetryRuntime.js
++++ b/lib/TelemetryRuntime.js
+@@ -1,3 +1,4 @@
++import * as Clock from "effect/Clock";
+ import * as ConfigProvider from "effect/ConfigProvider";
+ import * as Context from "effect/Context";
+ import * as Data from "effect/Data";
+@@ -8,6 +9,7 @@ import * as HttpClientError from "effect/http/HttpClientError";
+ import * as HttpClientRequest from "effect/http/HttpClientRequest";
+ import * as Layer from "effect/Layer";
+ import * as Logger from "effect/Logger";
++import * as Metric from "effect/Metric";
+ import * as OtlpExporter from "effect/observability/OtlpExporter";
+ import * as OtlpLogger from "effect/observability/OtlpLogger";
+ import * as OtlpMetrics from "effect/observability/OtlpMetrics";
+@@ -236,6 +238,43 @@ export const configuredDestinations = Effect.gen(function* () {
+             : []),
+     ];
+ });
++const RuntimeMetricRoot = Context.Reference("alchemy/RuntimeMetricRoot", {
++    defaultValue: () => undefined,
++});
++// Each bridge passes the shared runtime's built context to every event.
++const metricsByRuntime = new WeakMap();
++const metricsFor = (context, started) => {
++    const existing = metricsByRuntime.get(context);
++    if (existing !== undefined)
++        return existing;
++    const state = {
++        registry: Metric.MetricRegistry.defaultValue(),
++        instanceId: crypto.randomUUID(),
++        startTimeUnixNano: String(started),
++    };
++    metricsByRuntime.set(context, state);
++    return state;
++};
++const runtimeMetricsProtobuf = (startTimeUnixNano) => Layer.effect(OtlpSerialization.OtlpSerialization, OtlpSerialization.OtlpSerialization.useSync((serialization) => ({
++    ...serialization,
++    metrics: (batch) => {
++        // A fresh exporter timestamps each snapshot using its event's start.
++        // Cumulative points instead start where the underlying registry started.
++        for (const resource of batch.resourceMetrics) {
++            for (const scope of resource.scopeMetrics) {
++                for (const { sum, histogram, exponentialHistogram, summary } of scope.metrics) {
++                    for (const aggregate of [sum, histogram, exponentialHistogram, summary]) {
++                        if (aggregate === undefined)
++                            continue;
++                        for (const point of aggregate.dataPoints)
++                            point.startTimeUnixNano = startTimeUnixNano;
++                    }
++                }
++            }
++        }
++        return serialization.metrics(batch);
++    },
++}))).pipe(Layer.provide(OtlpSerialization.layerProtobuf));
+ const makeExporterLayer = (options) => Layer.unwrap(Effect.gen(function* () {
+     const destinations = yield* configuredDestinations;
+     const targets = (signal) => destinations.flatMap((destination) => {
+@@ -272,17 +311,29 @@ const makeExporterLayer = (options) => Layer.unwrap(Effect.gen(function* () {
+         }));
+     }
+     if (metrics.length > 0) {
++        const runtime = yield* RuntimeMetricRoot;
++        const state = runtime === undefined ? undefined : metricsFor(runtime, yield* Clock.currentTimeNanos);
+         routes.set(SENTINEL.metrics, metrics);
+-        layers.push(OtlpMetrics.layer({
++        const exporter = OtlpMetrics.layer({
+             url: SENTINEL.metrics,
+-            resource,
++            resource: state === undefined ? resource : {
++                ...resource,
++                attributes: { ...resource.attributes, "service.instance.id": state.instanceId },
++            },
++            temporality: "cumulative",
+             exportInterval: options?.exportInterval,
+             shutdownTimeout: options?.shutdownTimeout,
+         }).pipe(
+         // Metrics go out as protobuf: OTLP/HTTP receivers must accept
+         // it, while JSON is optional and some reject it on /v1/metrics
+         // (Axiom answers 415 Unsupported Media Type).
+-        Layer.provide(OtlpSerialization.layerProtobuf)));
++        Layer.provide(state === undefined
++            ? OtlpSerialization.layerProtobuf
++            : runtimeMetricsProtobuf(state.startTimeUnixNano)));
++        // The bridge merges this output into the event handler's context.
++        layers.push(state === undefined
++            ? exporter
++            : exporter.pipe(Layer.provideMerge(Layer.succeed(Metric.MetricRegistry, state.registry))));
+     }
+     return Layer.mergeAll(...layers).pipe(Layer.provide(OtlpSerialization.layerJson), Layer.provide(fanoutClient(routes)));
+ }).pipe(Effect.catchCause((cause) => Effect.logWarning("Invalid telemetry configuration; telemetry disabled", cause).pipe(Effect.as(Layer.empty)))));
+@@ -341,6 +392,14 @@ export const Telemetry = Context.Reference("alchemy/Telemetry", {
+     defaultValue: () => fromBoundConfig,
+ });
+ const reference = Telemetry;
++// Custom exporters read the bound registry during construction. Build both
++// in one memo map so a custom layer requiring the bound exporters reuses them.
++const mergeEventTelemetry = (bound, override) => Layer.fromBuild((memoMap, scope) => Effect.gen(function* () {
++    const built = yield* Layer.buildWithMemoMap(bound, memoMap, scope);
++    const metrics = Context.pick(Metric.MetricRegistry)(built);
++    const custom = yield* Layer.buildWithMemoMap(override, memoMap, scope).pipe(Effect.provideContext(metrics));
++    return Context.merge(built, custom);
++}));
+ /**
+  * Build the configured {@link Telemetry} Layer into an event's request
+  * scope, returning the Context of telemetry services to provide to the
+@@ -368,7 +427,16 @@ const reference = Telemetry;
+  */
+ export const buildEventTelemetry = (context, scope, override, base) => Effect.suspend(() => {
+     const bound = base ?? Context.get(context, reference);
+-    return Layer.buildWithScope(override === undefined ? bound : Layer.mergeAll(bound, override), scope);
++    const event = override === undefined
++        ? bound
++        : base === undefined
++            ? mergeEventTelemetry(bound, override)
++            : Layer.mergeAll(bound, override);
++    const build = Layer.buildWithScope(event, scope);
++    // Only the per-event bound metrics layer allocates runtime metric state.
++    return base === undefined
++        ? build.pipe(Effect.provideService(RuntimeMetricRoot, context))
++        : build;
+ }).pipe(Effect.catchCause((cause) => Effect.logWarning("Failed to build telemetry layer", cause).pipe(Effect.as(Context.empty()))));
+ /**
+  * Provide telemetry to a long-running server process (Cloudflare Container,
+diff --git a/src/TelemetryRuntime.ts b/src/TelemetryRuntime.ts
+index 058d47d..93f36ea 100644
+--- a/src/TelemetryRuntime.ts
++++ b/src/TelemetryRuntime.ts
+@@ -1,3 +1,4 @@
++import * as Clock from "effect/Clock";
+ import * as ConfigProvider from "effect/ConfigProvider";
+ import * as Context from "effect/Context";
+ import * as Data from "effect/Data";
+@@ -8,6 +9,7 @@ import * as HttpClientError from "effect/http/HttpClientError";
+ import * as HttpClientRequest from "effect/http/HttpClientRequest";
+ import * as Layer from "effect/Layer";
+ import * as Logger from "effect/Logger";
++import * as Metric from "effect/Metric";
+ import * as OtlpExporter from "effect/observability/OtlpExporter";
+ import * as OtlpLogger from "effect/observability/OtlpLogger";
+ import * as OtlpMetrics from "effect/observability/OtlpMetrics";
+@@ -333,6 +335,55 @@ export const configuredDestinations: Effect.Effect<ResolvedDestination[]> = Effe
+   },
+ );
+ 
++interface RuntimeMetrics {
++  readonly registry: Metric.MetricRegistry;
++  readonly instanceId: string;
++  readonly startTimeUnixNano: string;
++}
++
++const RuntimeMetricRoot = Context.Reference<Context.Context<never> | undefined>(
++  "alchemy/RuntimeMetricRoot",
++  { defaultValue: () => undefined },
++);
++
++// Each bridge passes the shared runtime's built context to every event.
++const metricsByRuntime = new WeakMap<Context.Context<never>, RuntimeMetrics>();
++
++const metricsFor = (context: Context.Context<never>, started: bigint): RuntimeMetrics => {
++  const existing = metricsByRuntime.get(context);
++  if (existing !== undefined) return existing;
++  const state = {
++    registry: Metric.MetricRegistry.defaultValue(),
++    instanceId: crypto.randomUUID(),
++    startTimeUnixNano: String(started),
++  };
++  metricsByRuntime.set(context, state);
++  return state;
++};
++
++const runtimeMetricsProtobuf = (startTimeUnixNano: string) =>
++  Layer.effect(
++    OtlpSerialization.OtlpSerialization,
++    OtlpSerialization.OtlpSerialization.useSync((serialization) => ({
++      ...serialization,
++      metrics: (batch: OtlpMetrics.MetricsData) => {
++        // A fresh exporter timestamps each snapshot using its event's start.
++        // Cumulative points instead start where the underlying registry started.
++        for (const resource of batch.resourceMetrics) {
++          for (const scope of resource.scopeMetrics) {
++            for (const { sum, histogram, exponentialHistogram, summary } of scope.metrics) {
++              for (const aggregate of [sum, histogram, exponentialHistogram, summary]) {
++                if (aggregate === undefined) continue;
++                for (const point of aggregate.dataPoints) point.startTimeUnixNano = startTimeUnixNano;
++              }
++            }
++          }
++        }
++        return serialization.metrics(batch);
++      },
++    })),
++  ).pipe(Layer.provide(OtlpSerialization.layerProtobuf));
++
+ const makeExporterLayer = (options?: {
+   exportInterval?: Duration.Input;
+   shutdownTimeout?: Duration.Input;
+@@ -383,20 +434,30 @@ const makeExporterLayer = (options?: {
+         );
+       }
+       if (metrics.length > 0) {
++        const runtime = yield* RuntimeMetricRoot;
++        const state = runtime === undefined ? undefined : metricsFor(runtime, yield* Clock.currentTimeNanos);
+         routes.set(SENTINEL.metrics, metrics);
+-        layers.push(
+-          OtlpMetrics.layer({
+-            url: SENTINEL.metrics,
+-            resource,
+-            exportInterval: options?.exportInterval,
+-            shutdownTimeout: options?.shutdownTimeout,
+-          }).pipe(
+-            // Metrics go out as protobuf: OTLP/HTTP receivers must accept
+-            // it, while JSON is optional and some reject it on /v1/metrics
+-            // (Axiom answers 415 Unsupported Media Type).
+-            Layer.provide(OtlpSerialization.layerProtobuf),
+-          ),
++        const exporter = OtlpMetrics.layer({
++          url: SENTINEL.metrics,
++          resource: state === undefined ? resource : {
++            ...resource,
++            attributes: { ...resource.attributes, "service.instance.id": state.instanceId },
++          },
++          temporality: "cumulative",
++          exportInterval: options?.exportInterval,
++          shutdownTimeout: options?.shutdownTimeout,
++        }).pipe(
++          // Metrics go out as protobuf: OTLP/HTTP receivers must accept
++          // it, while JSON is optional and some reject it on /v1/metrics
++          // (Axiom answers 415 Unsupported Media Type).
++          Layer.provide(state === undefined
++            ? OtlpSerialization.layerProtobuf
++            : runtimeMetricsProtobuf(state.startTimeUnixNano)),
+         );
++        // The bridge merges this output into the event handler's context.
++        layers.push(state === undefined
++          ? exporter
++          : exporter.pipe(Layer.provideMerge(Layer.succeed(Metric.MetricRegistry, state.registry))));
+       }
+       return Layer.mergeAll(...(layers as [Layer.Layer<never>])).pipe(
+         Layer.provide(OtlpSerialization.layerJson),
+@@ -471,6 +532,20 @@ export const Telemetry = Context.Reference<TelemetryLayer>("alchemy/Telemetry",
+ 
+ const reference = Telemetry;
+ 
++// Custom exporters read the bound registry during construction. Build both
++// in one memo map so a custom layer requiring the bound exporters reuses them.
++const mergeEventTelemetry = (bound: TelemetryLayer, override: TelemetryLayer): TelemetryLayer =>
++  Layer.fromBuild((memoMap, scope) =>
++    Effect.gen(function* () {
++      const built = yield* Layer.buildWithMemoMap(bound, memoMap, scope);
++      const metrics = Context.pick(Metric.MetricRegistry)(built);
++      const custom = yield* Layer.buildWithMemoMap(override, memoMap, scope).pipe(
++        Effect.provideContext(metrics),
++      );
++      return Context.merge(built, custom);
++    }),
++  );
++
+ /**
+  * Build the configured {@link Telemetry} Layer into an event's request
+  * scope, returning the Context of telemetry services to provide to the
+@@ -504,10 +579,16 @@ export const buildEventTelemetry = (
+ ): Effect.Effect<Context.Context<never>> =>
+   Effect.suspend(() => {
+     const bound = base ?? Context.get(context, reference);
+-    return Layer.buildWithScope(
+-      override === undefined ? bound : Layer.mergeAll(bound, override),
+-      scope,
+-    );
++    const event = override === undefined
++      ? bound
++      : base === undefined
++        ? mergeEventTelemetry(bound, override)
++        : Layer.mergeAll(bound, override);
++    const build = Layer.buildWithScope(event, scope);
++    // Only the per-event bound metrics layer allocates runtime metric state.
++    return base === undefined
++      ? build.pipe(Effect.provideService(RuntimeMetricRoot, context))
++      : build;
+   }).pipe(
+     Effect.catchCause((cause) =>
+       Effect.logWarning("Failed to build telemetry layer", cause).pipe(Effect.as(Context.empty())),
+Package: alchemy
+Applies-to: vendor/alchemy/alchemy-480c28e.tgz
+Upstream: not yet reported
+Why: A state inspection outside CI may initialize, converge or upgrade the configured state store.
+ CI disables saved-profile authentication, which the export needs on a workstation.
+Remove-when: The pinned state read can select a saved profile and refuses to initialize, converge or upgrade its store.
+Test: test/alchemy/02-read-state-without-provisioning/ReadStateWithoutProvisioning.test.ts
+
+diff --git a/lib/Cli/commands/state.js b/lib/Cli/commands/state.js
+--- a/lib/Cli/commands/state.js
++++ b/lib/Cli/commands/state.js
+@@ -13,6 +13,7 @@
+ import * as Alchemist from "../../Alchemist/index.js";
+ import * as Interaction from "../../Interaction.js";
+ import * as State from "../../State/index.js";
++import { MaintenanceAllowed } from "../../State/Provisioning.js";
+ import { stateExplorerScreen, } from "../components/view/StateExplorer.js";
+ import { formatLocalTimestamp } from "../Format.js";
+ import { confirmOrDecline } from "./confirm.js";
+@@ -27,6 +28,7 @@
+ const pathArgument = Argument.String("path").pipe(Argument.withDescription("State path (stack/stage/namespace/resource)"), Argument.optional);
+ const requiredPathArgument = Argument.String("path").pipe(Argument.withDescription("State path (stack/stage/namespace/resource)"));
+ const recursive = Flag.Boolean("recursive").pipe(Flag.withAlias("r"), Flag.withDescription("Operate recursively on directories"), Flag.withDefault(false));
++const readOnly = Flag.Boolean("read-only").pipe(Flag.withDescription("Refuse state store provisioning and maintenance"), Flag.withDefault(false));
+ const reveal = Flag.Boolean("reveal").pipe(Flag.withDescription("Print decrypted secret values instead of masking them"), Flag.withDefault(false));
+ /**
+  * Replace every sealed-secret value (`{ [REDACTED_MARKER]: "<plaintext>" }`,
+@@ -96,16 +98,19 @@
+ /** Run a state tree operation against a resolved store, mapping a bad path
+  * to a single-line user error instead of a cause dump. */
+ const usingStore = (store) => (operation) => provideStore(store)(operation).pipe(Effect.catchTag("InvalidStatePath", (error) => Effect.fail(new UserInputError({ message: `${error.path}: ${error.reason}` }))));
+-const listCommand = Command.make("list", { path: pathArgument, recursive, main: config, envFile, profile, backend }, instrumentCommand("state.list")(Effect.fn(function* ({ path, recursive, ...args }) {
+-    const store = yield* source(args).pipe(Effect.flatMap(Alchemist.State.store));
++const inspection = (readOnly, resolve) => readOnly
++    ? resolve.pipe(Effect.provideService(State.StateAccess, "read-only"), Effect.provideService(MaintenanceAllowed, false))
++    : resolve;
++const listCommand = Command.make("list", { path: pathArgument, recursive, readOnly, main: config, envFile, profile, backend }, instrumentCommand("state.list")(Effect.fn(function* ({ path, recursive, readOnly, ...args }) {
++    const store = yield* inspection(readOnly, source(args).pipe(Effect.flatMap(Alchemist.State.store)));
+     const items = yield* usingStore(store)(State.listState({
+         path: yield* path.pipe(Option.getOrUndefined, normalizedPath),
+         recursive,
+     }));
+     yield* Console.log([...items].sort().join("\n"));
+ }))).pipe(Command.withAlias("ls"), Command.withDescription("List a state-store directory"));
+-const readCommand = Command.make("read", { path: pathArgument, recursive, reveal, main: config, envFile, profile, backend }, instrumentCommand("state.read")(Effect.fn(function* ({ path, recursive, reveal, ...args }) {
+-    const store = yield* source(args).pipe(Effect.flatMap(Alchemist.State.store));
++const readCommand = Command.make("read", { path: pathArgument, recursive, reveal, readOnly, main: config, envFile, profile, backend }, instrumentCommand("state.read")(Effect.fn(function* ({ path, recursive, reveal, readOnly, ...args }) {
++    const store = yield* inspection(readOnly, source(args).pipe(Effect.flatMap(Alchemist.State.store)));
+     const requested = yield* path.pipe(Option.getOrUndefined, normalizedPath);
+     const entries = yield* usingStore(store)(State.readState({ path: requested, recursive }));
+     const show = (value) => (reveal ? value : maskRedacted(value));
+diff --git a/lib/State/Provisioning.js b/lib/State/Provisioning.js
+--- a/lib/State/Provisioning.js
++++ b/lib/State/Provisioning.js
+@@ -1,5 +1,6 @@
+ import * as Config from "effect/Config";
+ import * as Effect from "effect/Effect";
++import * as Context from "effect/Context";
+ import * as Option from "effect/Option";
+ import { AlchemyContext } from "../AlchemyContext.js";
+ import * as Interaction from "../Interaction.js";
+@@ -10,6 +11,11 @@
+  * confirmation. In CI, only `--yes` does either.
+  */
+ const CI = Config.Boolean("CI").pipe(Config.withDefault(false));
++
++/** Whether a read may maintain the state store itself. */
++export const MaintenanceAllowed = Context.Reference("alchemy/StateMaintenanceAllowed", {
++  defaultValue: () => true,
++});
+ /** A logical store name; stores derive physical names from it. */
+ export const storeName = (name) => /^[a-z0-9](?:[a-z0-9-]{0,18}[a-z0-9])?$/.test(name)
+     ? Effect.succeed(name)
+@@ -55,6 +61,8 @@
+  * on, since the store still works without the change.
+  */
+ export const convergeSettings = (store, converge) => Effect.gen(function* () {
++    if (!(yield* MaintenanceAllowed))
++        return;
+     const context = yield* Effect.serviceOption(AlchemyContext);
+     const yes = Option.isSome(context) && context.value.updateStateStore;
+     if (!yes && (yield* CI)) {
+@@ -66,6 +74,8 @@
+ /** Upgrade an outdated store with `--yes` or on confirmation; in CI, only with `--yes`. */
+ export const upgradeOutdated = (store, upgrade) => Effect.gen(function* () {
+     const problem = `is out of date (expected v${store.expected}, observed v${store.observed ?? "unknown"})`;
++    if (!(yield* MaintenanceAllowed))
++        return yield* required(store, "upgrade", problem);
+     const context = yield* Effect.serviceOption(AlchemyContext);
+     if (Option.isSome(context) && context.value.updateStateStore)
+         return yield* upgrade;
+diff --git a/src/Cli/commands/state.ts b/src/Cli/commands/state.ts
+--- a/src/Cli/commands/state.ts
++++ b/src/Cli/commands/state.ts
+@@ -14,6 +14,7 @@
+ import type * as Contributions from "../../Contributions.ts";
+ import * as Interaction from "../../Interaction.ts";
+ import * as State from "../../State/index.ts";
++import { MaintenanceAllowed } from "../../State/Provisioning.ts";
+ import {
+   stateExplorerScreen,
+   type StateExplorerSource,
+@@ -56,6 +57,10 @@
+ const recursive = Flag.Boolean("recursive").pipe(
+   Flag.withAlias("r"),
+   Flag.withDescription("Operate recursively on directories"),
++  Flag.withDefault(false),
++);
++const readOnly = Flag.Boolean("read-only").pipe(
++  Flag.withDescription("Refuse state store provisioning and maintenance"),
+   Flag.withDefault(false),
+ );
+ const reveal = Flag.Boolean("reveal").pipe(
+@@ -161,12 +166,20 @@
+       ),
+     );
+ 
++const inspection = <A, E, R>(readOnly: boolean, resolve: Effect.Effect<A, E, R>) =>
++  readOnly
++    ? resolve.pipe(
++        Effect.provideService(State.StateAccess, "read-only"),
++        Effect.provideService(MaintenanceAllowed, false),
++      )
++    : resolve;
++
+ const listCommand = Command.make(
+   "list",
+-  { path: pathArgument, recursive, main: config, envFile, profile, backend },
++  { path: pathArgument, recursive, readOnly, main: config, envFile, profile, backend },
+   instrumentCommand("state.list")(
+-    Effect.fn(function* ({ path, recursive, ...args }) {
+-      const store = yield* source(args).pipe(Effect.flatMap(Alchemist.State.store));
++    Effect.fn(function* ({ path, recursive, readOnly, ...args }) {
++      const store = yield* inspection(readOnly, source(args).pipe(Effect.flatMap(Alchemist.State.store)));
+       const items = yield* usingStore(store)(
+         State.listState({
+           path: yield* path.pipe(Option.getOrUndefined, normalizedPath),
+@@ -180,10 +193,10 @@
+ 
+ const readCommand = Command.make(
+   "read",
+-  { path: pathArgument, recursive, reveal, main: config, envFile, profile, backend },
++  { path: pathArgument, recursive, reveal, readOnly, main: config, envFile, profile, backend },
+   instrumentCommand("state.read")(
+-    Effect.fn(function* ({ path, recursive, reveal, ...args }) {
+-      const store = yield* source(args).pipe(Effect.flatMap(Alchemist.State.store));
++    Effect.fn(function* ({ path, recursive, reveal, readOnly, ...args }) {
++      const store = yield* inspection(readOnly, source(args).pipe(Effect.flatMap(Alchemist.State.store)));
+       const requested = yield* path.pipe(Option.getOrUndefined, normalizedPath);
+       const entries = yield* usingStore(store)(State.readState({ path: requested, recursive }));
+       const show = (value: unknown) => (reveal ? value : maskRedacted(value));
+diff --git a/src/State/Provisioning.ts b/src/State/Provisioning.ts
+--- a/src/State/Provisioning.ts
++++ b/src/State/Provisioning.ts
+@@ -1,5 +1,6 @@
+ import * as Config from "effect/Config";
+ import * as Effect from "effect/Effect";
++import * as Context from "effect/Context";
+ import * as Option from "effect/Option";
+ import { AlchemyContext } from "../AlchemyContext.ts";
+ import * as Interaction from "../Interaction.ts";
+@@ -12,6 +13,11 @@
+  */
+ 
+ const CI = Config.Boolean("CI").pipe(Config.withDefault(false));
++
++/** Whether a read may maintain the state store itself. */
++export const MaintenanceAllowed = Context.Reference<boolean>("alchemy/StateMaintenanceAllowed", {
++  defaultValue: () => true,
++});
+ 
+ /** A logical store name; stores derive physical names from it. */
+ export const storeName = (name: string) =>
+@@ -86,6 +92,7 @@
+   converge: Effect.Effect<A, E, R>,
+ ) =>
+   Effect.gen(function* () {
++    if (!(yield* MaintenanceAllowed)) return;
+     const context = yield* Effect.serviceOption(AlchemyContext);
+     const yes = Option.isSome(context) && context.value.updateStateStore;
+     if (!yes && (yield* CI)) {
+@@ -102,6 +109,7 @@
+ ) =>
+   Effect.gen(function* () {
+     const problem = `is out of date (expected v${store.expected}, observed v${store.observed ?? "unknown"})`;
++    if (!(yield* MaintenanceAllowed)) return yield* required(store, "upgrade", problem);
+     const context = yield* Effect.serviceOption(AlchemyContext);
+     if (Option.isSome(context) && context.value.updateStateStore) return yield* upgrade;
+     if (yield* CI) return yield* required(store, "upgrade", problem);
+diff --git a/lib/State/Provisioning.d.ts b/lib/State/Provisioning.d.ts
+--- a/lib/State/Provisioning.d.ts
++++ b/lib/State/Provisioning.d.ts
+@@ -1,6 +1,9 @@
+ import * as Config from "effect/Config";
++import * as Context from "effect/Context";
+ import * as Effect from "effect/Effect";
+ import { StateStoreError } from "./State.ts";
++/** Whether a read may maintain the state store itself. */
++export declare const MaintenanceAllowed: Context.Reference<boolean>;
+ /** A logical store name; stores derive physical names from it. */
+ export declare const storeName: (name: string) => Effect.Effect<string, never, never> | Effect.Effect<never, StateStoreError, never>;
+ export interface StoreRef {
+Package: alchemy
+Applies-to: vendor/alchemy/alchemy-480c28e.tgz
+Upstream: not yet reported
+Why: A separate inspection can approve a different plan, and a retained plan row alone cannot prove its
+ physical resource still exists. Require protected nodes and live provider checks on the exact plan that
+ is applied. Carry the verified identities through apply so providers can protect them from peer updates.
+Remove-when: The pinned CLI verifies the applied plan and physical identities for guarded noop and update
+ nodes, preserves non-sensitive refusal reasons, and passes verified identities to every lifecycle operation.
+Test: test/alchemy/03-retain-protected-resources-in-apply-plan/RetainProtectedResources.test.ts
+
+diff --git a/lib/Apply.js b/lib/Apply.js
+index 1c7b7ed..7c48e06 100644
+--- a/lib/Apply.js
++++ b/lib/Apply.js
+@@ -16,5 +16,5 @@ import { generateInstanceId } from "./InstanceId.js";
+ import * as Output from "./Output.js";
+ import {} from "./Plan.js";
+-import { findProviderByType, missingProviderError, tryFindProviderByType, } from "./Provider.js";
++import { RetainedPhysicalResources, findProviderByType, missingProviderError, tryFindProviderByType, } from "./Provider.js";
+ import { stampedMode } from "./ProviderMode.js";
+ import { resourceSession } from "./Report.js";
+@@ -240,5 +240,11 @@ export const apply = (plan) => Effect.gen(function* () {
+     yield* state.setOutput({ stack: stackName, stage, value: resolved });
+     return resolved;
+-}).pipe(ensureArtifactStore, Effect.withSpan("apply", {
++}).pipe(Effect.provideService(RetainedPhysicalResources, Object.values(plan.resources).flatMap((node) => (node.action === "noop" || node.action === "update") && node.retainPhysical && node.state.attr !== undefined
++    ? [{
++            type: node.resource.Type,
++            logicalId: node.resource.LogicalId,
++            attributes: node.state.attr,
++        }]
++    : [])), ensureArtifactStore, Effect.withSpan("apply", {
+     attributes: {
+         "alchemy.resources.count": Object.keys(plan.resources).length,
+@@ -756,4 +762,5 @@ const executeNode = (fqn, node, tracker, outputs, ready, readyStable, terminalSt
+             output: node.state.attr,
+             protected: node.resource.RemovalPolicy === "protect",
++            ...(node.retainPhysical ? { retainPhysical: true } : {}),
+         })
+             .pipe(instrumentLifecycle("update", fqn, node.resource.Type, logicalId, instanceId));
+@@ -1304,4 +1311,5 @@ const converge = Effect.fn(function* (plan, tracker, outputs, terminalStatuses,
+                 output: tracker[fqn].output,
+                 protected: node.resource.RemovalPolicy === "protect",
++                ...(node.retainPhysical ? { retainPhysical: true } : {}),
+             })
+                 .pipe(instrumentLifecycle("update", fqn, node.resource.Type, logicalId, instanceId));
+diff --git a/lib/Cli/commands/deploy.d.ts b/lib/Cli/commands/deploy.d.ts
+index 1590269..655e69d 100644
+--- a/lib/Cli/commands/deploy.d.ts
++++ b/lib/Cli/commands/deploy.d.ts
+@@ -18,4 +18,5 @@ export declare const deployCommand: Command.Command<"deploy", {
+     readonly detailed: boolean;
+     readonly detectDrift: boolean;
++    readonly retainProtectedResource: readonly string[];
+ }, {}, import("../../Auth/AuthProvider.ts").AuthError | import("effect/Config").ConfigError | import("../../Auth/Demand.ts").CredentialsRequired | import("../../Apply.ts").DestroyError | import("../../Output.ts").InvalidReferenceError | import("../../Output.ts").MissingSourceError | import("../../Auth/AuthProvider.ts").NeedsReauth | Interaction.NonInteractiveTerminal | import("effect/PlatformError").PlatformError | Alchemist.StackEntrypointError | import("../../State/State.ts").StateStoreError | import("./errors.ts").UserInputError, import("../../AlchemyContext.ts").AlchemyContext | import("effect/process/ChildProcessSpawner").ChildProcessSpawner | Cli | import("../../Auth/Credentials.ts").CredentialsStore | import("effect/crypto/Digest").Digest | import("effect/FileSystem").FileSystem | import("effect/http/HttpClient").HttpClient | Interaction.Interaction | import("effect/Path").Path | import("../../Auth/Profile.ts").ProfileStore | import("effect/Scope").Scope | import("effect/crypto/SecureRandom").SecureRandom>;
+ export declare const destroyCommand: Command.Command<"destroy", {
+diff --git a/lib/Cli/commands/deploy.js b/lib/Cli/commands/deploy.js
+index f2b2cd8..83a1f63 100644
+--- a/lib/Cli/commands/deploy.js
++++ b/lib/Cli/commands/deploy.js
+@@ -5,9 +5,10 @@ import * as Option from "effect/Option";
+ import * as Alchemist from "../../Alchemist/index.js";
+ import * as Interaction from "../../Interaction.js";
++import { PhysicalRetentionError } from "../../Provider.js";
+ import { Cli } from "../../Report.js";
+ import { renderApply } from "../../Report.js";
+ import { planDecisionScreen } from "../components/view/PlanDecision.js";
+ import { stackOutputsView } from "../components/view/StackOutputs.js";
+-import { exitDeclined } from "./errors.js";
++import { exitDeclined, UserInputError } from "./errors.js";
+ import { configPath, dryRun as dryRunFlag, envFile, force, include, exclude, validateSelectionOptions, optionalConfig, profile, resolveStackArgs, stage, yes, } from "./flags.js";
+ import { instrumentCommand } from "./instrument.js";
+@@ -28,4 +29,53 @@ const adopt = Flag.Boolean("adopt").pipe(Flag.withDescription("Adopt pre-existin
+ const detailed = Flag.Boolean("detailed").pipe(Flag.withDescription("Show declared resource properties as YAML"), Flag.withDefault(false));
+ const detectDrift = Flag.Boolean("detect-drift").pipe(Flag.withDescription("Detect infrastructure drift and offer to repair it before deploying"), Flag.withDefault(false));
++const retainProtectedResource = Flag.String("retain-protected-resource").pipe(Flag.withDescription("Require an existing protected resource in the applied plan, as an exact FQN=type (repeatable)"), Flag.atLeast(0));
++const retainProtectedResources = (snapshot, required) => Effect.gen(function* () {
++    const { resources } = snapshot.native;
++    const retained = yield* Effect.forEach(new Set(required), (spec) => {
++        const at = spec.indexOf("=");
++        if (at <= 0 || at === spec.length - 1) {
++            return Effect.fail(new UserInputError({ message: "Use FQN=type for --retain-protected-resource." }));
++        }
++        const fqn = spec.slice(0, at);
++        const type = spec.slice(at + 1);
++        const node = Object.hasOwn(resources, fqn) ? resources[fqn] : undefined;
++        if (node !== undefined &&
++            (node.action === "noop" || node.action === "update") &&
++            node.mode !== "local" &&
++            !node.renamedFrom?.length &&
++            node.resource.FQN === fqn &&
++            node.resource.Type === type &&
++            node.resource.RemovalPolicy === "protect" &&
++            node.state.fqn === fqn &&
++            node.state.providerMode !== "local" &&
++            node.state.resourceType === type &&
++            (node.state.status === "created" ||
++                node.state.status === "updated" ||
++                (node.state.status === "updating" && !node.state.adopting))) {
++            return Effect.succeed(node);
++        }
++        return Effect.fail(new UserInputError({
++            message: `The deploy plan must keep the existing protected resource '${fqn}' of type '${type}'. Nothing was applied.`,
++        }));
++    });
++    for (const node of retained) {
++        const verify = node.provider.verifyPhysicalRetention;
++        const fqn = node.resource.FQN;
++        if (verify === undefined) {
++            return yield* new UserInputError({
++                message: `The provider cannot verify physical retention of '${fqn}'. Nothing was applied.`,
++            });
++        }
++        yield* verify(node.state.attr).pipe(Effect.provide(snapshot.context), Effect.mapError((error) => {
++            const detail = error instanceof PhysicalRetentionError
++                ? error.message
++                : /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(error._tag) ? error._tag : "ProviderError";
++            return new UserInputError({
++                message: `Cannot verify the existing physical resource '${fqn}'. ${detail} Nothing was applied.`,
++            });
++        }));
++        node.retainPhysical = true;
++    }
++});
+ const detectAndMaybeRepairDrift = Effect.fn(function* (scanDrift, options) {
+     const cli = yield* Cli;
+@@ -89,4 +139,9 @@ const detectAndMaybeRepairDrift = Effect.fn(function* (scanDrift, options) {
+ const runStack = Effect.fn(function* (options) {
+     yield* validateSelectionOptions(options);
++    if (options.detectDrift && options.retainProtectedResource?.length) {
++        return yield* new UserInputError({
++            message: "Use --detect-drift separately; it can repair resources before the guarded deploy plan.",
++        });
++    }
+     const cli = yield* Cli;
+     const display = { detailed: options.detailed, stage: options.stage };
+@@ -125,4 +180,6 @@ const runStack = Effect.fn(function* (options) {
+             exclude: options.exclude,
+         })).pipe(withPlanningProgress);
++    const verifyRetention = retainProtectedResources(snapshot, options.retainProtectedResource ?? []).pipe(Effect.tapError(() => cli.displayPlan(snapshot.native, display)));
++    yield* verifyRetention;
+     if (options.dryRun) {
+         return yield* cli.displayPlan(snapshot.native, display);
+@@ -132,4 +189,5 @@ const runStack = Effect.fn(function* (options) {
+         if (!approved)
+             return yield* exitDeclined;
++        yield* verifyRetention;
+     }
+     const result = yield* Alchemist.apply(snapshot).pipe(renderApply(snapshot.native, display));
+@@ -153,4 +211,5 @@ export const deployCommand = Command.make("deploy", {
+     detailed,
+     detectDrift,
++    retainProtectedResource,
+ }, (args) => resolveStackArgs("live")(args).pipe(Effect.flatMap(instrumentCommand("deploy", stackSpanAttrs)(runStack))));
+ export const destroyCommand = Command.make("destroy", {
+diff --git a/lib/Plan.d.ts b/lib/Plan.d.ts
+index 281da2c..ba6c80a 100644
+--- a/lib/Plan.d.ts
++++ b/lib/Plan.d.ts
+@@ -44,4 +44,6 @@ export interface BaseNode<R extends ResourceLike<string> = ResourceLike<string>>
+  */
+ export interface ApplyNodeBase<R extends ResourceLike<string> = ResourceLike<string>> extends BaseNode<R> {
++    /** Require the provider to retain this resource's physical identity through update. */
++    retainPhysical?: boolean;
+     /** Cloud attribute drift attached to synthetic drift-repair plans. */
+     drift?: {
+diff --git a/lib/Provider.d.ts b/lib/Provider.d.ts
+index e432792..273fa11 100644
+--- a/lib/Provider.d.ts
++++ b/lib/Provider.d.ts
+@@ -40,4 +40,27 @@ export type ProviderError = {
+     readonly message?: string;
+ };
++/** Physical identities verified for this apply, including protected resources whose plan action is noop. */
++export interface RetainedPhysicalResource {
++    readonly type: string;
++    readonly logicalId: string;
++    readonly attributes: object;
++}
++export declare const RetainedPhysicalResources: Context.Reference<readonly RetainedPhysicalResource[]>;
++declare const physicalRetentionMessages: {
++    readonly identityUnavailable: "The stored physical identity could not be verified in the selected account.";
++    readonly resourceMissing: "The retained resource is missing.";
++    readonly identityChanged: "The retained resource's physical identity has changed.";
++    readonly versionMissing: "The retained resource has no versions.";
++    readonly namespacesUnverified: "The retained storage namespace identities could not be verified.";
++};
++declare const PhysicalRetentionError_base: new <A extends Record<string, any> = {}>(args: import("effect/Types").VoidIfEmpty<{ readonly [P in keyof A as P extends "_tag" ? never : P]: A[P]; }>) => import("effect/Cause").YieldableError & {
++    readonly _tag: "PhysicalRetentionError";
++} & Readonly<A>;
++/** A locally classified identity refusal with a fixed, non-sensitive diagnostic. */
++export declare class PhysicalRetentionError extends PhysicalRetentionError_base<{
++    readonly reason: keyof typeof physicalRetentionMessages;
++}> {
++    get message(): string;
++}
+ export interface LogLine {
+     timestamp: Date;
+@@ -298,4 +321,6 @@ export interface ProviderService<Res extends ResourceLike = ResourceLike, ReadRe
+         bindings: BindingData<Res>;
+     }): Effect.Effect<Res["Attributes"], ProviderError, PrecreateReq>;
++    /** Confirm the live physical identity against the attributes of a retained state row. */
++    verifyPhysicalRetention?(output: Res["Attributes"]): Effect.Effect<void, ProviderError, ReadReq>;
+     /**
+      * Reconciles the desired state of a Resource with the live cloud state.
+@@ -339,4 +364,6 @@ export interface ProviderService<Res extends ResourceLike = ResourceLike, ReadRe
+          */
+         protected?: boolean;
++        /** Refuse a fallback that creates or adopts storage during a guarded deploy. */
++        retainPhysical?: boolean;
+     }): Effect.Effect<Res["Attributes"], ProviderError, ReconcileReq>;
+     /** Idempotent; fail with {@link DeleteInProgress} when the cloud cannot finish the delete yet. */
+diff --git a/lib/Provider.js b/lib/Provider.js
+index 3ac63f7..447bfd0 100644
+--- a/lib/Provider.js
++++ b/lib/Provider.js
+@@ -7,4 +7,18 @@ import * as Predicate from "effect/Predicate";
+ import { defaultProviderMode } from "./ProviderMode.js";
+ export const Provider = (type) => Context.Service()(type);
++export const RetainedPhysicalResources = Context.Reference("alchemy/Provider/RetainedPhysicalResources", { defaultValue: () => [] });
++const physicalRetentionMessages = {
++    identityUnavailable: "The stored physical identity could not be verified in the selected account.",
++    resourceMissing: "The retained resource is missing.",
++    identityChanged: "The retained resource's physical identity has changed.",
++    versionMissing: "The retained resource has no versions.",
++    namespacesUnverified: "The retained storage namespace identities could not be verified.",
++};
++/** A locally classified identity refusal with a fixed, non-sensitive diagnostic. */
++export class PhysicalRetentionError extends Data.TaggedError("PhysicalRetentionError") {
++    get message() {
++        return physicalRetentionMessages[this.reason];
++    }
++}
+ const withDefaultList = (service) => service.list ? service : { ...service, list: () => Effect.succeed([]) };
+ export const effect = (cls, eff) => Layer.effect(
+diff --git a/src/Apply.ts b/src/Apply.ts
+index 1864853..27190e8 100644
+--- a/src/Apply.ts
++++ b/src/Apply.ts
+@@ -41,4 +41,5 @@ import {
+   type DeleteInProgress,
+   type ProviderService,
++  RetainedPhysicalResources,
+   findProviderByType,
+   missingProviderError,
+@@ -430,4 +431,16 @@ export const apply = <P extends Plan>(
+     return resolved;
+   }).pipe(
++    Effect.provideService(
++      RetainedPhysicalResources,
++      Object.values(plan.resources).flatMap((node) =>
++        (node.action === "noop" || node.action === "update") && node.retainPhysical && node.state.attr !== undefined
++          ? [{
++              type: node.resource.Type,
++              logicalId: node.resource.LogicalId,
++              attributes: node.state.attr,
++            }]
++          : [],
++      ),
++    ),
+     ensureArtifactStore,
+     Effect.withSpan("apply", {
+@@ -1128,4 +1141,5 @@ const executeNode = (
+           output: node.state.attr,
+           protected: node.resource.RemovalPolicy === "protect",
++          ...(node.retainPhysical ? { retainPhysical: true } : {}),
+         })
+         .pipe(instrumentLifecycle("update", fqn, node.resource.Type, logicalId, instanceId));
+@@ -1825,4 +1839,5 @@ const converge = Effect.fn(function* (
+           output: tracker[fqn].output,
+           protected: node.resource.RemovalPolicy === "protect",
++          ...(node.retainPhysical ? { retainPhysical: true } : {}),
+         })
+         .pipe(instrumentLifecycle("update", fqn, node.resource.Type, logicalId, instanceId));
+diff --git a/src/Cli/commands/deploy.ts b/src/Cli/commands/deploy.ts
+index ab4dc4e..08a5b4c 100644
+--- a/src/Cli/commands/deploy.ts
++++ b/src/Cli/commands/deploy.ts
+@@ -5,9 +5,10 @@ import * as Option from "effect/Option";
+ import * as Alchemist from "../../Alchemist/index.ts";
+ import * as Interaction from "../../Interaction.ts";
++import { PhysicalRetentionError } from "../../Provider.ts";
+ import { Cli } from "../../Report.ts";
+ import { renderApply } from "../../Report.ts";
+ import { planDecisionScreen } from "../components/view/PlanDecision.tsx";
+ import { stackOutputsView } from "../components/view/StackOutputs.tsx";
+-import { exitDeclined } from "./errors.ts";
++import { exitDeclined, UserInputError } from "./errors.ts";
+ import {
+   configPath,
+@@ -41,4 +42,5 @@ interface StackCommandOptions {
+   readonly detailed?: boolean;
+   readonly detectDrift?: boolean;
++  readonly retainProtectedResource?: ReadonlyArray<string>;
+ }
+
+@@ -73,4 +75,67 @@ const detectDrift = Flag.Boolean("detect-drift").pipe(
+ );
+
++const retainProtectedResource = Flag.String("retain-protected-resource").pipe(
++  Flag.withDescription("Require an existing protected resource in the applied plan, as an exact FQN=type (repeatable)"),
++  Flag.atLeast(0),
++);
++
++const retainProtectedResources = (
++  snapshot: Alchemist.StackPlan<unknown>,
++  required: ReadonlyArray<string>,
++) =>
++  Effect.gen(function* () {
++    const { resources } = snapshot.native;
++    const retained = yield* Effect.forEach(new Set(required), (spec) => {
++      const at = spec.indexOf("=");
++      if (at <= 0 || at === spec.length - 1) {
++        return Effect.fail(new UserInputError({ message: "Use FQN=type for --retain-protected-resource." }));
++      }
++      const fqn = spec.slice(0, at);
++      const type = spec.slice(at + 1);
++      const node = Object.hasOwn(resources, fqn) ? resources[fqn] : undefined;
++      if (
++        node !== undefined &&
++        (node.action === "noop" || node.action === "update") &&
++        node.mode !== "local" &&
++        !node.renamedFrom?.length &&
++        node.resource.FQN === fqn &&
++        node.resource.Type === type &&
++        node.resource.RemovalPolicy === "protect" &&
++        node.state.fqn === fqn &&
++        node.state.providerMode !== "local" &&
++        node.state.resourceType === type &&
++        (node.state.status === "created" ||
++          node.state.status === "updated" ||
++          (node.state.status === "updating" && !node.state.adopting))
++      ) {
++        return Effect.succeed(node);
++      }
++      return Effect.fail(new UserInputError({
++        message: `The deploy plan must keep the existing protected resource '${fqn}' of type '${type}'. Nothing was applied.`,
++      }));
++    });
++    for (const node of retained) {
++      const verify = node.provider.verifyPhysicalRetention;
++      const fqn = node.resource.FQN;
++      if (verify === undefined) {
++        return yield* new UserInputError({
++          message: `The provider cannot verify physical retention of '${fqn}'. Nothing was applied.`,
++        });
++      }
++      yield* verify(node.state.attr).pipe(
++        Effect.provide(snapshot.context),
++        Effect.mapError((error) => {
++          const detail = error instanceof PhysicalRetentionError
++            ? error.message
++            : /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(error._tag) ? error._tag : "ProviderError";
++          return new UserInputError({
++            message: `Cannot verify the existing physical resource '${fqn}'. ${detail} Nothing was applied.`,
++          });
++        }),
++      );
++      node.retainPhysical = true;
++    }
++  });
++
+ const detectAndMaybeRepairDrift = Effect.fn(function* <E, R>(
+   scanDrift: Effect.Effect<Alchemist.Drift.DriftScan, E, R>,
+@@ -152,4 +217,9 @@ const detectAndMaybeRepairDrift = Effect.fn(function* <E, R>(
+ const runStack = Effect.fn(function* (options: StackCommandOptions) {
+   yield* validateSelectionOptions(options);
++  if (options.detectDrift && options.retainProtectedResource?.length) {
++    return yield* new UserInputError({
++      message: "Use --detect-drift separately; it can repair resources before the guarded deploy plan.",
++    });
++  }
+   const cli = yield* Cli;
+   const display = { detailed: options.detailed, stage: options.stage };
+@@ -199,4 +269,9 @@ const runStack = Effect.fn(function* (options: StackCommandOptions) {
+   ).pipe(withPlanningProgress);
+
++  const verifyRetention = retainProtectedResources(snapshot, options.retainProtectedResource ?? []).pipe(
++    Effect.tapError(() => cli.displayPlan(snapshot.native, display)),
++  );
++  yield* verifyRetention;
++
+   if (options.dryRun) {
+     return yield* cli.displayPlan(snapshot.native, display);
+@@ -215,4 +290,5 @@ const runStack = Effect.fn(function* (options: StackCommandOptions) {
+     );
+     if (!approved) return yield* exitDeclined;
++    yield* verifyRetention;
+   }
+
+@@ -240,4 +316,5 @@ export const deployCommand = Command.make(
+     detailed,
+     detectDrift,
++    retainProtectedResource,
+   },
+   (args) =>
+diff --git a/src/Plan.ts b/src/Plan.ts
+index 18f860d..890080b 100644
+--- a/src/Plan.ts
++++ b/src/Plan.ts
+@@ -136,4 +136,6 @@ export interface ApplyNodeBase<
+   R extends ResourceLike<string> = ResourceLike<string>,
+ > extends BaseNode<R> {
++  /** Require the provider to retain this resource's physical identity through update. */
++  retainPhysical?: boolean;
+   /** Cloud attribute drift attached to synthetic drift-repair plans. */
+   drift?: {
+diff --git a/src/Provider.ts b/src/Provider.ts
+index 9f894b1..3e9999a 100644
+--- a/src/Provider.ts
++++ b/src/Provider.ts
+@@ -98,4 +98,34 @@ type Props<Res extends ResourceLike> = keyof Res["Props"] extends never
+ export type ProviderError = { readonly _tag: string; readonly message?: string };
+
++/** Physical identities verified for this apply, including protected resources whose plan action is noop. */
++export interface RetainedPhysicalResource {
++  readonly type: string;
++  readonly logicalId: string;
++  readonly attributes: object;
++}
++
++export const RetainedPhysicalResources = Context.Reference<readonly RetainedPhysicalResource[]>(
++  "alchemy/Provider/RetainedPhysicalResources",
++  { defaultValue: () => [] },
++);
++
++const physicalRetentionMessages = {
++  identityUnavailable: "The stored physical identity could not be verified in the selected account.",
++  resourceMissing: "The retained resource is missing.",
++  identityChanged: "The retained resource's physical identity has changed.",
++  versionMissing: "The retained resource has no versions.",
++  namespacesUnverified: "The retained storage namespace identities could not be verified.",
++} as const;
++
++/** A locally classified identity refusal with a fixed, non-sensitive diagnostic. */
++export class PhysicalRetentionError extends Data.TaggedError("PhysicalRetentionError")<{
++  readonly reason: keyof typeof physicalRetentionMessages;
++}> {
++  override get message(): string {
++    return physicalRetentionMessages[this.reason];
++  }
++}
++
++
+ export interface LogLine {
+   timestamp: Date;
+@@ -382,4 +412,6 @@ export interface ProviderService<
+     bindings: BindingData<Res>;
+   }): Effect.Effect<Res["Attributes"], ProviderError, PrecreateReq>;
++  /** Confirm the live physical identity against the attributes of a retained state row. */
++  verifyPhysicalRetention?(output: Res["Attributes"]): Effect.Effect<void, ProviderError, ReadReq>;
+   /**
+    * Reconciles the desired state of a Resource with the live cloud state.
+@@ -423,4 +455,6 @@ export interface ProviderService<
+      */
+     protected?: boolean;
++    /** Refuse a fallback that creates or adopts storage during a guarded deploy. */
++    retainPhysical?: boolean;
+   }): Effect.Effect<Res["Attributes"], ProviderError, ReconcileReq>;
+   /** Idempotent; fail with {@link DeleteInProgress} when the cloud cannot finish the delete yet. */

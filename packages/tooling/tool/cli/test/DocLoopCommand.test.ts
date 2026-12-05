@@ -242,6 +242,11 @@ fixtures("docs loop through public command", (spec) => {
               )
             })
           )
+          const gitPhases = [
+            { phase: "Commit", argument: "commit" },
+            { phase: "Push", argument: "push" },
+            { phase: "Switch", argument: "switch" }
+          ] as const
           const fakeRun: Repo["Service"]["run"] = dual(
             (input) => P.isString(input[0]),
             (command: string, args: ReadonlyArray<string>, options?: RepoOptions) => {
@@ -249,16 +254,11 @@ fixtures("docs loop through public command", (spec) => {
                 return Ref.get(phase).pipe(
                   Effect.map((current) => (current === "Check" || current === "ApplyOnly" ? refusedTool : ok()))
                 )
-              if (
-                command === "git" &&
-                (A.contains(args, "commit") || A.contains(args, "push") || A.contains(args, "switch"))
-              )
+              const matchingPhases = A.filter(gitPhases, ({ argument }) => A.contains(args, argument))
+              if (command === "git" && A.isReadonlyArrayNonEmpty(matchingPhases))
                 return Ref.get(phase).pipe(
                   Effect.flatMap((current) =>
-                    current === "ApplyOnly" ||
-                    (current === "Commit" && A.contains(args, "commit")) ||
-                    (current === "Push" && A.contains(args, "push")) ||
-                    (current === "Switch" && A.contains(args, "switch"))
+                    current === "ApplyOnly" || A.some(matchingPhases, ({ phase }) => phase === current)
                       ? Effect.succeed(refusedTool)
                       : repo.run(command, args, options)
                   )

@@ -37,7 +37,7 @@ The states:
 | 12 | Number range on a slider | Same | Seen B. |
 | 13 | Slider bounds and steps | Same | Seen B (0 to 4426). |
 | 14 | Number as a box with its unit | Missing | No table of the experiment asks for one; the primitive is carried (`DataTableRangeFilter`). |
-| 15 | Date filter on the calendar | Same, plus | Seen B. Its label is yyyy-mm-dd (ruling 8, provisional). |
+| 15 | Date filter on the calendar | Same, plus | On the checked Items definition, selecting January 1 and June 30, 2024 showed 8 items. Both months appeared in full on the filter button. |
 | 16 | Text box as a quick filter | Missing | No table of the experiment names a text quick filter. |
 | 17 | Date presets | Same, plus | None today. Plus, by [the median and relative dates come back](../decisions/2026-12-04-median-and-relative-dates-come-back.md): Last 7 days, Last 30 days, This month and This year in the calendar filter, kept relative in the address (seen in the second build: Last 30 days read "2 of 155 items" with the clock at 2025-12-06). |
 | 18 | Filter menu trigger | Same | Seen B; a stand-in while it loads, seen C. |
@@ -318,3 +318,30 @@ tests; none of the three is recorded as seen on screen.
 | H1 | A column whose format reads a unit (changes M4) | Same, plus | A column whose own format reads a unit lists only the formats that keep it: Default, Number, Thousands, Millions, Billions. Qty on hand and Reorder point no longer list Percent, Per mille and Basis points (which read "245,500%" for 2,455 BX, the unit dropped); a plain number column still lists every rule its type admits. Decided: `explorations/data-table/decisions/2026-12-04-a-column-that-reads-a-unit-lists-only-formats-that-keep-it.md`. Held by `table/FormatChoice.matrix.test.ts` and `table/TableAddress.test.ts`. |
 | H2 | Active and Lot tracked widths (changes 49, N1) | Changed | Today's 76 and 100 px plus the heading arrow's 22 px (16 px and a 6 px gap): 98 and 122 px, so "Active" and "Lot tracked" read whole beside the arrow; every other column keeps today's width. Decided: `decisions/2026-12-04-a-column-widens-for-its-headings-arrow.md`. Held by `DataTable.test.ts`. |
 | H3 | Active's and Lot tracked's words (changes N1) | Same, plus | Default stays today's Yes and No. Format adds one declared pair each: Active "Active or Inactive", Lot tracked "Lot tracked or Not tracked", said alike by the cells, cards, group headings, facet list and filter menu, and kept in the address. Both headings' menus now list Format and Group by. Decided: `decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md`. Held by `DataTable.test.ts` and `table/TableAddress.test.ts`. |
+
+## Rows the answers of slice 6 change
+
+Three answers of 2026-12-04 built on `data-table/slice-6-answers`. With nothing switched on, moved or filtered the
+"Derived" tab reads as before: the headings at their set widths, row 1, the totals, one `tabindex="0"`; View gains only
+"Type icons" after Coverage. Seen at 1440x900 light and at 390x844 light.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| T1 | Type icons in the headings | Same, plus | Off at rest. View's "Type icons", composed as Coverage, puts the column's type icon before each heading's label (one rule, `typeIcon`, over the thirteen data types), kept as `icons=on`; a malformed value is refused with a note. Cards do not change. Decided: `decisions/2026-12-04-type-icons-are-off-until-switched-on-from-view.md`. While on, every column is drawn 22 px wider (the icon's 16 px and its 6 px gap, `iconRoom`), so each label reads whole beside its icon at its set width, as the decision's rationale has it; the view and the address keep each column's own width, and at rest nothing is added. Seen on Derived and Every type: at 1100x900 with Active and First received shown (the table wider than its frame) every label whole, where before UoM, Unit cost and First received were cut; at 1440 at rest the set widths as before. |
+| 15 | Date filter on the calendar (changes 15) | Same, plus | Its label reads in words in the reader's language with the month in full, as today's: "January 1, 2024 - June 30, 2024" in English, "1 de enero de 2024" in Spanish. The cells keep year-month-day. Decided: `decisions/2026-12-04-a-picked-day-reads-in-words-on-its-filter.md` and `decisions/2026-12-04-a-picked-days-month-is-written-in-full.md`. |
+| 28 | A day or a day range (changes 28) | Same | A day is read in the reader's zone, now decided: `decisions/2026-12-04-a-picked-day-is-read-in-the-readers-zone.md`. Its label as in 15. Not looked at again for the zone. |
+| C17 | Not set and the order of groups (changes C17) | Same, plus | Grouped by a yes or no, the Yes group comes first; sorted ascending, No first, and rows inside a group follow the sort. Decided: `decisions/2026-12-04-a-yes-group-comes-first-and-a-sort-puts-no-first.md`. Seen: "Active: Yes · 141 items" above "Active: No · 14 items", with or without `sort=isActive.asc`; grouped by Category and sorted by Active, No rows first in every group. |
+
+## Checks after switching the screens to table definitions
+
+At 1440 × 900, Derived opened with Name, SKU, Category, UoM, Unit cost, Qty on hand, Active and Vendors.
+Brass Washer M6 was first at $26.99 and 2,455 BX. The footer read 155 items, and the grid had one tab stop.
+The category groups counted 29, 26, 28, 35 and 37. Grouping by Active showed Yes (141) before No (14).
+Searching for Washer returned 7 items. Typing 20 and 30 in the Unit cost range returned 18.
+
+Showing Added displayed “Dec 31, 2025 · Sample import.” Type icons added 22 px to each of the eight columns.
+After moving SKU, pinning Unit cost and resizing it from 104 to 120 px by keyboard, Reset columns restored
+the opening layout and cleared the layout changes from the address. The long sample showed 15,035 items with
+35 row elements mounted at the top and 46 in the middle. At 390 × 844, Brass Washer M6 headed the first card
+and the document was 390 px wide. Every type opened with 40 rows and its String column pinned. Filtering
+for Yes showed 11 rows and kept the address empty.

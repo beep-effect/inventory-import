@@ -74,7 +74,6 @@
   "apps/inventory/test/server/MigrationsRehoused.slow.test.ts": 1,
   "apps/inventory/test/server/Model.test.ts": 2,
   "apps/inventory/test/server/ModelRoute.test.ts": 1,
-  "apps/inventory/test/server/OtlpHeaders.test.ts": 1,
   "apps/inventory/test/server/ProductionIdentity.test.ts": 1,
   "apps/inventory/test/server/Pwned.test.ts": 1,
   "apps/inventory/test/server/ReachableSources.test.ts": 2,

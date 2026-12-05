@@ -42,7 +42,7 @@ export class ImportNotFound extends S.TaggedError<ImportNotFound, { readonly bra
   get reason(): string {
     return englishFailure(this.detail)
   }
-  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Info line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
@@ -80,7 +80,7 @@ export class AlreadyImported extends S.TaggedError<AlreadyImported, { readonly b
   get reason(): string {
     return englishFailure(this.detail)
   }
-  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Warn line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
@@ -134,7 +134,7 @@ export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: uniq
   get reason(): string {
     return englishFailure(this.detail)
   }
-  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Warn line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
@@ -194,7 +194,7 @@ export class RevisionAhead extends S.TaggedError<RevisionAhead, { readonly brand
   get reason(): string {
     return englishFailure(this.detail)
   }
-  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Info line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
@@ -247,7 +247,7 @@ export class DraftBusy extends S.TaggedError<DraftBusy, { readonly brand: unique
   get reason(): string {
     return englishFailure(this.detail)
   }
-  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Warn line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
@@ -312,7 +312,7 @@ export class AcceptsTakenBack extends S.TaggedError<AcceptsTakenBack, { readonly
           : cases.SeveralFieldsSeveralRows
     return englishFailure(form.make({ named, rows }))
   }
-  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Warn line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
@@ -353,7 +353,7 @@ export class ImportKept extends S.TaggedError<ImportKept, { readonly brand: uniq
   get reason(): string {
     return englishFailure(this.detail)
   }
-  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Warn line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
@@ -395,7 +395,7 @@ export class UploadNotFound extends S.TaggedError<UploadNotFound, { readonly bra
   get reason(): string {
     return englishFailure(this.detail)
   }
-  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Info line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }

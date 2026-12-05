@@ -1,5 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
+ * Sidebar controls share their provider’s open state and respond to the phone-width breakpoint.
  *
  * @packageDocumentation
  */
@@ -51,7 +51,7 @@ type SidebarContextProps = {
 const SidebarContext = React.createContext<SidebarContextProps | null>(null)
 
 function useSidebar() {
-  // The parts read what the provider was drawn with (its `open` prop and handler), as faceted.tsx and sortable.tsx do;
+  // The parts read what the provider was drawn with (its `open` prop and handler);
   // an atom would need them written during the draw or after it, in an effect.
   // oxlint-disable-next-line no-restricted-properties
   const context = React.useContext(SidebarContext)
@@ -86,7 +86,7 @@ interface SidebarInstance {
 
 /**
  * One sidebar's instance, made for each provider (its `useId`). It outlives a second with nobody reading it, so the one
- * read in the draw is the one mounted after it (a batch 2 lesson: let go at once, the store made a second).
+ * read in the draw is the one mounted after it.
  */
 const sidebarInstance = Atom.family((instance: string) =>
   Atom.readable((get): SidebarInstance => {

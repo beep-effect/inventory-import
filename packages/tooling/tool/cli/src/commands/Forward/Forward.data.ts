@@ -26,6 +26,11 @@ export const forwardTargets: { readonly [Cli in Forwarded]: ForwardTarget } = {
     description:
       "The app's own CLI (apps/inventory/cli): its database, dev server, build, telemetry and journeys; every word after `app` is handed to it"
   }),
+  map: ForwardTarget.make({
+    folder: "packages/tooling/tool/app-map",
+    entry: "src/bin.main.ts",
+    description: "Scrub captured app traffic using a target file"
+  }),
   ontology: ForwardTarget.make({
     folder: "packages/ontology",
     entry: "src/bin.main.ts",

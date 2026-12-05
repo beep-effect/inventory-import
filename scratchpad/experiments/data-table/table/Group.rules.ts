@@ -26,7 +26,7 @@ import type { Held } from "./Facet.rules.ts"
 import { GroupedValue } from "./Group.ts"
 import type { GroupLevel, GroupPath } from "./Group.ts"
 import type { PropertyReader } from "./Metadata.ts"
-import { byWords, isBlankFor, sortable } from "./Order.rules.ts"
+import { groupOrder, isBlankFor, sortable } from "./Order.rules.ts"
 import type { Refusal } from "./QueryRefused.ts"
 import type { ColumnTotal } from "./Totals.ts"
 import { GroupNode } from "./Totals.ts"
@@ -116,7 +116,8 @@ const unknownProperty = (property: PropertyApiName): A.NonEmptyReadonlyArray<Ref
  * **Details**
  *
  * A value that is not the column's own (R30) is blank, so it falls in Not set and the counts still add up. The groups
- * come in the order the column sorts by (a code by the words shown, `byWords`), Not set last.
+ * come in the order of the column's groups (`groupOrder`: a code by the words shown, a yes or no with Yes first), Not set
+ * last.
  *
  * @category constructors
  */
@@ -154,7 +155,7 @@ export const levelReader: {
         },
         unitOf: (row: Row) => O.flatMap(unitReader, (sibling) => textOf(sibling.value(row))),
         equals: scalar.value.equals,
-        order: byWords(scalar.value.order, level.property, type, held.options),
+        order: groupOrder(scalar.value.order, level.property, type, held.options),
         // One text for equal decimals (1.5 and 1.50 are one group, named once).
         encode: (value: unknown) =>
           O.map(encode(BigDecimal.isBigDecimal(value) ? BigDecimal.normalize(value) : value), (operand) =>
@@ -233,9 +234,9 @@ const collect = <A>(results: ReadonlyArray<Grouped<A>>): Grouped<ReadonlyArray<A
 
 /**
  * The groups of rows by each level in turn, outermost first: at each level a group for each value its rows hold (and
- * each unit beside it, PG1), Not set for the blank ones, in the column's order with Not set last; inside a group the
- * next level's groups, or at the last level its rows' keys in the order given. Each group carries its count and its
- * subtotals, worked out by `subtotalsOf` over its rows. No level gives no groups.
+ * each unit beside it, PG1), Not set for the blank ones, in the order of the column's groups (`groupOrder`) with Not
+ * set last; inside a group the next level's groups, or at the last level its rows' keys in the order given. Each group
+ * carries its count and its subtotals, worked out by `subtotalsOf` over its rows. No level gives no groups.
  *
  * @category rules
  */

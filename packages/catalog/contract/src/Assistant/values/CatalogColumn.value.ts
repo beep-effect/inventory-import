@@ -26,8 +26,12 @@ export const operatorsFor: Readonly<Record<ColumnType, ReadonlyArray<ViewOperato
 }
 
 /**
- * A column offers only the comparisons its type allows: a boolean column offering `gt` would offer the assistant a
- * filter it always refuses (decision 2026-12-01, schemas that admit states the code never builds are tightened).
+ * Checks every offered comparison against the column type. A boolean column offering a greater-than filter would
+ * let the assistant construct a request the server must refuse.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-schemas-admitting-impossible-states-tightened-stored-data-read-leniently
  *
  * @category predicates
  */

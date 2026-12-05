@@ -1,10 +1,9 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * A cell's value is followed by an atom that subscribes to the table's cell and lets go with its finalizer (upstream
- * read it with `useSyncExternalStore`). The focus a cell takes when it becomes the focused one is a ref callback that
- * changes only when that does (upstream's layout effect on `isFocused` and `isEditing`): an atom's value for the cell
- * on screen, the caller's ref and whether it takes the focus (`cellRefs`).
- * The rule this file protects: typing on a focused cell opens its editor and keeps the key that opened it.
+ * A grid cell subscribes to its table value and transfers focus to its editor when typing begins.
+ *
+ * **Details**
+ *
+ * The subscription finalizer releases the table listener. The focus callback follows the cell’s editing state so the first printable key reaches the active editor.
  *
  * @packageDocumentation
  */
@@ -246,8 +245,7 @@ export function DataGridCell<TData extends RowData>({
       // Local change: the editor is opened and focused before this handler ends (in the cell with its value selected,
       // or, for long text, in its popover with the caret after the text), and the browser then types the key into it
       // (upstream prevented the key and typed it with the deprecated `document.execCommand`). So a sign or a decimal
-      // point that begins a number stays, and a second key cannot overtake the first (`bun run grid:keys` in
-      // apps/inventory types on each editor and reads what is stored, its Escape and undo too).
+      // point that begins a number stays, and a second key cannot overtake the first.
       if (isPrintable && typesInPlace) {
         ReactDOM.flushSync(() => cell.startEditing({ pendingChar: event.key }))
         // Local change: the browser types the key only where the editor has the focus by now. Where it has not (a

@@ -122,6 +122,8 @@ describe("a workbook written and read back", () => {
         "  two spaces each side  ",
         "line one\r\nline two\rline three\nline four\ttab",
         "_x0041_ is not an A, and _x005F_ is itself",
+        "😀_x0041_x0042_ and adjacent _x0000__xFFFF_",
+        "literal _X0041_, _x12G4_ and incomplete _x123",
         "control \u0001\u001f and \ufffe\uffff",
         "lone \ud800 and \udc00 surrogates, paired \ud83d\ude00",
         "<tag attr=\"1\"> & 'quotes' ]]>",

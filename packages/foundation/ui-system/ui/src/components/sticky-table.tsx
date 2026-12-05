@@ -1,5 +1,6 @@
 /**
- * Held to the atoms rule (goals/atoms, "The kit on atoms", batch 3): React hooks refused where used, the context kept.
+ * Builds a scrollable table with sticky headers and row labels. The frame supplies the page or card inset to
+ * its rows, bands and cells.
  *
  * @packageDocumentation
  */

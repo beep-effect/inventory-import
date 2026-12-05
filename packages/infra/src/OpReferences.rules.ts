@@ -21,7 +21,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { PlanSource, StagePlan, TestPassword } from "./Stage.schema.ts"
-import { previewPasswordVariable, testPasswordOf } from "./StagePlan.rules.ts"
+import { previewPasswordVariable, stagingPasswordVariable, testPasswordOf } from "./StagePlan.rules.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -179,7 +179,7 @@ const variablesOf = PlanSource.match({
 })
 
 /**
- * The variables a stage's deploy reads as secrets: the model key where the plan names one, the previews' password
+ * The variables a stage's deploy reads as secrets: the model key where the plan names one, its test-account password
  * where the stage's test accounts are given theirs, the emails that may open a preview where its plan has a gate,
  * and production's sign-up list. Staging reads a `SIGN_UP` too, but the line of that name is production's list, so
  * staging never asks 1Password for it: deployed from a workstation it is closed unless the shell gives one.
@@ -202,7 +202,7 @@ export const secretNamesOf = (plan: StagePlan): ReadonlyArray<string> => [
   ...TestPassword.match(testPasswordOf(plan), {
     None: (): ReadonlyArray<string> => [],
     Minted: () => [],
-    Given: () => [previewPasswordVariable]
+    Given: () => [StagePlan.guards.Staging(plan) ? stagingPasswordVariable : previewPasswordVariable]
   }),
   ...variablesOf(plan.access),
   ...StagePlan.matchOrElse(plan, { Production: ({ signUp }): ReadonlyArray<string> => [signUp.variable] }, () => [])

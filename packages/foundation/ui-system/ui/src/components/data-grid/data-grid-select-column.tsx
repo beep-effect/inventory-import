@@ -1,7 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * The checkboxes' handlers were `useCallback`s that go to Radix's checkbox, where nothing compares them by identity, so
- * they are plain functions. The one hook left is `useId`, which ties each checkbox to its hitbox's label.
+ * Provides the grid’s selection checkboxes. Each checkbox has its own ID so its enclosing label targets the
+ * correct control.
  *
  * @packageDocumentation
  */

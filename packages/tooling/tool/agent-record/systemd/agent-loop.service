@@ -1,0 +1,13 @@
+[Unit]
+Description=Prepare one evidence-backed agent-loop proposal
+After=network-online.target
+ConditionPathExists=%h/.config/agent-record/enrollment.json
+ConditionPathExists=%h/.local/share/agent-record/tables
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/agent-record/loop.env
+UnsetEnvironment=AGENT_RECORD_REBUILD AGENT_RECORD_ADMIN AGENT_RECORD_ERASE
+ExecStart=/usr/bin/env bun --cwd ${AGENT_RECORD_CHECKOUT} run beep agents loop-weekly beep-effect/inventory-import
+UMask=0077
+TimeoutStartSec=45min

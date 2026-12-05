@@ -1,6 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1), and its native Map and Set
- * to Effect's collections (collections:check, 2026-11-29); no longer as its registry has it.
+ * Edits the table’s sort order. The order of the selected columns determines which sort takes precedence.
  *
  * @packageDocumentation
  */

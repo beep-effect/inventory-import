@@ -67,8 +67,7 @@ reach: kit
 
 ## Failures
 
-- **Failures are reported through `effect/ErrorReporter`** with `Cause.pretty`, so a defect is seen once with its
-  cause. Check: a request that dies shows one report with its cause in the log (a test in
+- **Failures are reported through `effect/ErrorReporter`**. The Worker console retains the formatted cause. The site's, browser's and model event exporters retain the error type and correlation fields. Effect writes an empty exception message and a stack header containing only the type. Original messages, nested causes and stack frames stay out of those OTLP records. Check: a request that dies shows one report with its cause in the log (a test in
   `apps/inventory/test/server/Observability.test.ts`), and a sentence on screen.
 - **Errors accumulate where they can** (`Effect.partition`, `Effect.validate`): a loop over rows or fields collects
   every failure before it answers ([errors](errors.md)). Check: a test with two bad inputs gets both back.
@@ -121,9 +120,10 @@ reach: kit
 - **A span on every service call and on every sign-in call** (`Effect.fn("Service.method")`). Browser telemetry goes
   through our own origin, never straight to a third party. Check: one request shows its service spans in the log.
 - **The telemetry stack is an optional module** (`bun run beep app telemetry up`: Grafana's LGTM image, which needs Docker), never
-  part of `bun run dev`. With `OTEL_EXPORTER_OTLP_ENDPOINT` set it receives the browser's and the server's traces,
-  metrics and logs, the Worker's built per request and sent after the answer; unset, nothing is built or sent. Check:
-  `bun run dev` starts with Docker stopped, and a request is no slower with the endpoint unset.
+  part of `bun run dev`. Set `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` to send the browser's, site's and
+  model's traces, metrics and logs to the same collector. The model uses the service name `inventory-model`.
+  Both Workers receive the optional `OTEL_EXPORTER_OTLP_HEADERS` as a secret. With the endpoint unset, local export is off.
+  Check: `bun run dev` starts with Docker stopped, and a request is no slower with the endpoint unset.
 - **Site Worker exports in a deployed stage.** Staging and production use the same optional collector as the model
   Worker and Cloudflare. The stack binds the URL and optional authorization as `OTEL_EXPORTER_OTLP_ENDPOINT` and
   `OTEL_EXPORTER_OTLP_HEADERS`, keeping the header secret. One stage variable, `TELEMETRY_TRACE_SAMPLING_RATE`
@@ -137,6 +137,12 @@ reach: kit
   Worker (a client built once for the isolate goes silent after the first request; both measured, and the code says
   so beside the layer). Off by default, and never in a production build. Check: a production build holds no
   DevTools address.
+
+### Live-read addresses in telemetry
+
+New live-read clients use a canonical member path with the member ID and read payload in the query. The site checks the member against the session and sends the model Worker a canonical path and a checked assertion. Keep query-string redaction enabled on both Workers. Application logs and spans use bounded route names for refused and unmatched model requests.
+
+Cloudflare can collect the public request path before the application's redaction runs. It can therefore record a member suffix sent by an older client or arbitrary text a caller puts in a path. The existing public suffix route remains available for older clients. Benjamin chose this compatibility and monitoring tradeoff in the [live-read telemetry decision](../../explorations/ideal-architecture/decisions/2026-12-05-keep-cloudflare-telemetry-and-redact-the-live-read-member-query.md).
 
 ## Metrics
 
@@ -180,4 +186,3 @@ reach: kit
 - **One browser runtime under hot reload.** `Api.runtime.ts` disposes the runtime it replaces
   (`import.meta.hot.dispose`), so an edit in development leaves one DevTools socket and one model WebSocket. Check:
   by hand, in DevTools' network panel after an edit; no test.
-

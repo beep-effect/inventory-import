@@ -16,14 +16,24 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
-import type * as Tracer from "effect/Tracer"
+import * as Tracer from "effect/Tracer"
+import * as HttpMethod from "effect/http/HttpMethod"
 
 import type { LogAttributes, SpanAttributes, SpanValue } from "./Keys.vocab.ts"
 import { LogKey, Outcome, SpanKind } from "./Keys.vocab.ts"
 import { $I } from "./internal/identity.ts"
+
+/**
+ * The HTTP method as telemetry records it. Extension methods share the label `OTHER`.
+ *
+ * @category converting
+ */
+export const httpMethod = (method: unknown): HttpMethod.HttpMethod | "OTHER" =>
+  HttpMethod.isHttpMethod(method) ? method : "OTHER"
 
 /**
  * Writes `attributes` on the current span before `self` runs, so they are there however it ends. The record is
@@ -297,6 +307,43 @@ const ErrorName = NamedFailure.pipe(
  */
 export const errorType = (error: unknown): string =>
   O.match(S.decodeUnknownOption(ErrorName)(error), { onNone: () => "unknown", onSome: identity })
+
+/**
+ * Keeps the trace identity, status and error type at an export boundary. The exporter receives a fresh cause
+ * carrying the name alone. Effect's OTLP tracer uses that name for the exception type and renders an empty
+ * message and a type-only stack header. Log events keep their names and annotations with the rendered cause removed.
+ *
+ * @category combinators
+ */
+export const withoutExceptionDetails = (tracer: Tracer.Tracer): Tracer.Tracer =>
+  Tracer.make({
+    span(options) {
+      const span = tracer.span(options)
+      const event = span.event
+      span.event = function (name, time, attributes) {
+        event.call(
+          this,
+          name,
+          time,
+          P.isUndefined(attributes) ? attributes : R.filter(attributes, (_value, key) => key !== "effect.cause")
+        )
+      }
+      const end = span.end
+      span.end = function (endTime, exit) {
+        if (Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause)) return end.call(this, endTime, exit)
+        const defect = exit.cause.pipe(Cause.findDefect, Result.getSuccess)
+        const type = O.orElse(defect, () => Cause.findErrorOption(exit.cause)).pipe(
+          O.match({ onNone: () => "unknown", onSome: errorType })
+        )
+        this.attribute("error.type", type)
+        // Effect renders its own stack header from these fields. There are no frames, annotations or nested causes.
+        const exception = { name: type, message: "" }
+        end.call(this, endTime, O.isSome(defect) ? Exit.die(exception) : Exit.fail(exception))
+      }
+      return span
+    },
+    context: tracer.context
+  })
 
 /**
  * What a cause says on a span: `Interrupted` when nothing but an interrupt ended the work, `Defect` when anything

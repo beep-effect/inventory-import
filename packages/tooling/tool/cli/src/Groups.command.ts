@@ -65,7 +65,7 @@ const recorderLayer = (loaded: Effect.Success<typeof recording>) =>
 
 /** Hands every word after the group to the CLI it names, with the repository given. */
 // literal-case: the Forwarded group words, typed on the command line
-const forwarded = (cli: "agents" | "app" | "ontology") => (call: Call) =>
+const forwarded = (cli: "agents" | "app" | "map" | "ontology") => (call: Call) =>
   withRepo(
     Effect.flatMap(
       Effect.promise(() => import("./commands/Forward/Forward.task.ts")),
@@ -96,6 +96,7 @@ const whole = (call: Call) =>
       deflate: Effect.promise(() => import("./commands/Alchemy/Deflate.service.ts")),
       proxy: Effect.promise(() => import("./commands/Alchemy/RefusingProxy.service.ts")),
       fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient")),
+      secrets: Effect.promise(() => import("./commands/Secrets/SecretCapture.service.ts")),
       leftoverHost: Effect.promise(() => import("./commands/Leftovers/LeftoverHost.service.ts")),
       recording
     },
@@ -114,6 +115,7 @@ const whole = (call: Call) =>
           loaded.registry.AlchemyRegistry.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
           loaded.deflate.Deflate.layer,
           loaded.proxy.RefusingProxy.layer,
+          loaded.secrets.secretCaptureLive,
           loaded.leftoverHost.LeftoverHost.layer.pipe(Layer.provide(loaded.recording.table.ProcessTable.layer)),
           recorderLayer(loaded.recording)
         ).pipe(Layer.provideMerge(loaded.host.HostBudget.layer), Layer.provideMerge(loaded.repo.Repo.layer()))
@@ -146,6 +148,7 @@ const groups = {
   // The coding-agent record's own CLI.
   agents: forwarded("agents"),
   app: forwarded("app"),
+  map: forwarded("map"),
   // The check also reads the host, for how wide a turbo run may go (`HostBudget.service.ts`), and records each run
   // (`CheckRecorder.service.ts`).
   check: (call: Call) =>
@@ -404,6 +407,17 @@ const groups = {
         Effect.promise(() => import("./commands/Scratch/Scratch.command.ts")),
         ({ scratchCommand }) => alone(scratchCommand)(call)
       )
+    ),
+  secrets: (call: Call) =>
+    Effect.flatMap(
+      Effect.all(
+        {
+          command: Effect.promise(() => import("./commands/Secrets/Secrets.command.ts")),
+          services: Effect.promise(() => import("./commands/Secrets/SecretCapture.service.ts"))
+        },
+        { concurrency: 1 }
+      ),
+      ({ command, services }) => given(services.secretCaptureLive)(alone(command.secretsCommand)(call))
     ),
   scripts: (call: Call) =>
     withRepo(

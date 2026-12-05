@@ -77,8 +77,9 @@ nothing to decide.
 
 AI features are optional. To turn them on, copy `apps/inventory/.dev.vars.example` to `apps/inventory/.dev.vars` and add an OpenRouter key. Without a key the app says so and uses its non-AI path.
 
-The API reference (Scalar) is at http://localhost:1337/api/v1/docs while `bun run dev` runs; the OpenAPI document is
-at `/api/v1/openapi.json` in development and production. Logs: `LOG_LEVEL` and `LOG_FORMAT` in `.dev.vars` (valid
+The API reference (Scalar) is at http://localhost:1337/api/v1/docs while `bun run dev` runs, with two documents to pick
+from: "Inventory API" and "Authentication" (Better Auth's routes, from `/api/auth/open-api/generate-schema`, in
+development only). The Inventory API's OpenAPI document is at `/api/v1/openapi.json` in development and production. Logs: `LOG_LEVEL` and `LOG_FORMAT` in `.dev.vars` (valid
 values in `.dev.vars.example`). After pulling a change to `apps/inventory/migrations/20261118191225_0001_init/migration.sql`, stop `bun run dev`,
 delete `.alchemy/state` and `.alchemy/local` at the root, and start it again.
 
@@ -142,7 +143,7 @@ to its PEM files. Pass Vite options after `--`: `bun run dev:https -- --port 517
 
 `bun run beep app telemetry up` starts Grafana's LGTM stack in Docker (Grafana on http://localhost:3000, an OpenTelemetry collector
 on 4318) and prints the line to add to `apps/inventory/.dev.vars`: `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`. Restart
-`bun run dev` and use the app: Grafana's Explore shows the Worker's and the browser's traces (Tempo), logs (Loki) and
+`bun run dev` and use the app: Grafana's Explore shows traces from the browser, site and model Workers (Tempo), logs (Loki) and
 metrics (Prometheus). `bun run dev` never starts it, and without that line nothing is built or sent.
 `bun run beep app telemetry down` stops it and throws the data away.
 

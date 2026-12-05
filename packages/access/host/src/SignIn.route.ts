@@ -22,6 +22,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import type { D1Database } from "@cloudflare/workers-types"
+import type { BetterAuthOptions } from "better-auth"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
@@ -36,8 +37,10 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { authSettings } from "./Auth.config.ts"
+import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
-import { authOptions, withSignInCodes } from "./AuthOptions.config.ts"
+import { authOptions } from "./AuthOptions.config.ts"
+import { authPlugins } from "./AuthPlugins.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 
 /**
@@ -60,6 +63,11 @@ export const signIn = (options: {
    * integration stage's provider is approved; tests and a local run pass the synthetic mailbox.
    */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
+  /**
+   * Serve Better Auth's OpenAPI document at /api/auth/open-api/generate-schema (AuthReference.config.ts), for the
+   * API reference page: a development build only, where that page is. Off, the route answers 404.
+   */
+  readonly configureReference: (options: BetterAuthOptions) => BetterAuthOptions
 }) =>
   Layer.unwrap(
     Effect.gen(function* () {
@@ -93,10 +101,13 @@ export const signIn = (options: {
             rateLimit: options.rateLimit,
             logContext: context
           })
-          return O.match(options.signInCodes, {
-            onNone: () => built,
-            onSome: (delivery) => withSignInCodes(built, delivery)
+          // The plugins declared to run on both stores; one that needs PostgreSQL is left out here.
+          const composed = composeAuth({
+            rules: built,
+            store: AuthStore.Enum.D1,
+            declared: authPlugins({ challenge: O.none(), signInCodes: options.signInCodes, directory: O.none() })
           })
+          return options.configureReference(composed)
         }
       )
     })

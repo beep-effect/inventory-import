@@ -1,9 +1,9 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1), and its native Map to Effect's
- * collections (collections:check, 2026-11-29); no longer as its registry has it.
- * Whether the list is open and the value chosen, when the caller does not hold them, are atoms of each `Faceted` on
- * screen. Upstream kept a store that a layout effect filled from the props after each draw; here the parts read what
- * `Faceted` was drawn with from a React context, the one hook left in this file (goals/atoms PLAN, "The kit on atoms").
+ * A faceted selector tracks its open state and selection independently for each mounted control.
+ *
+ * **Details**
+ *
+ * Callers can control either value. Child parts read the current render’s props through context so they see a controlled change on the same render.
  *
  * @packageDocumentation
  */

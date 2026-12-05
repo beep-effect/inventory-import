@@ -118,7 +118,12 @@ export const manifestOf = (input: {
     sideEffects: [],
     exports: { "./package.json": "./package.json" },
     scripts: {
-      check: "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+      // A package that runs on Node holds its source and its tests in one program with the same options (config-sync's
+      // `coveredBy`); a browser or screens package's source has other types than its tests, so it keeps two.
+      check:
+        runsOf(input.target) === "Node"
+          ? "tsrs -p tsconfig.test.json"
+          : "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
       ...docPackageScripts,
       [encodedWriteTask[0]]: encodedWriteTask[1],
       "examples:write": examplesWriteScript,
@@ -282,7 +287,7 @@ const turboJson = (up: string): PackageFile => ({
     "    // imports of every aggregate and decision, and fails on a file no input here reads. Turbo runs it once the",
     "    // package has a `prove` script, with its first proof.",
     '    "prove": {',
-    '      "dependsOn": ["@beep/repo-cli#patches:installed"],',
+    '      "dependsOn": ["@inventory/patches#patches:installed"],',
     '      "inputs": [',
     '        "package.json",',
     '        "turbo.json",',
@@ -304,7 +309,7 @@ const turboJson = (up: string): PackageFile => ({
     "    // the package has a `verify` script.",
     '    "verify": {',
     '      "env": ["CI", "UPDATE_VERIFY_LOCK"],',
-    '      "dependsOn": ["@beep/repo-cli#patches:installed"],',
+    '      "dependsOn": ["@inventory/patches#patches:installed"],',
     '      "inputs": [',
     '        "package.json",',
     '        "turbo.json",',

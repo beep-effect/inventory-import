@@ -47,6 +47,7 @@ describe("a table's view as a schema", () => {
           { property: "sku", hidden: false, pin: "None" }
         ],
         coverage: false,
+        typeIcons: false,
         groupBy: [],
         closed: []
       })
@@ -61,14 +62,30 @@ describe("a table's view as a schema", () => {
       Result.succeed({
         columns: [{ property: "unitCost", hidden: false, pin: "None", total: "Sum" }],
         coverage: true,
+        typeIcons: false,
         groupBy: [],
         closed: []
       })
     )
     expect(Result.flatMap(decode({ columns: [{ property: "sku" }] }), encode)).toEqual(
-      Result.succeed({ columns: [{ property: "sku", hidden: false, pin: "None" }], coverage: false, groupBy: [], closed: [] })
+      Result.succeed({ columns: [{ property: "sku", hidden: false, pin: "None" }], coverage: false, typeIcons: false, groupBy: [], closed: [] })
     )
     expect(Result.isFailure(decode({ columns: [{ property: "sku", total: "Percentile" }] }))).toBe(true)
+  })
+
+  it("keeps the type icons' switch, off when not said", () => {
+    const decode = S.decodeUnknownResult(TableView)
+    const encode = S.encodeUnknownResult(TableView)
+    expect(Result.flatMap(decode({ columns: [{ property: "sku" }], typeIcons: true }), encode)).toEqual(
+      Result.succeed({
+        columns: [{ property: "sku", hidden: false, pin: "None" }],
+        coverage: false,
+        typeIcons: true,
+        groupBy: [],
+        closed: []
+      })
+    )
+    expect(Result.isFailure(decode({ columns: [{ property: "sku" }], typeIcons: "on" }))).toBe(true)
   })
 
   it("keeps the columns the rows are grouped by and the closed groups, none when not said", () => {

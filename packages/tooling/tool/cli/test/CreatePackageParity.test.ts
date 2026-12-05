@@ -83,7 +83,7 @@ const cases: ReadonlyArray<Case> = [
     sibling: "packages/catalog/host",
     siblingFiles: {},
     shellFiles: {},
-    siblingKeys: {}
+    siblingKeys: { "scripts.test:slow": "comes with the first slow test" }
   },
   {
     label: "context web",

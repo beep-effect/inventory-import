@@ -5,16 +5,30 @@
  * @packageDocumentation
  */
 
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Cookies from "effect/http/Cookies"
 
 import { Email } from "@beep/schema/Email"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "./internal/identity.ts"
+
+/**
+ * The managed widget response for a single sign-in request.
+ *
+ * @category services
+ */
+export const ChallengeResponse = Context.Reference<O.Option<Redacted.Redacted<string>>>($I.id("ChallengeResponse"), {
+  defaultValue: O.none
+})
 
 /**
  * Text a person typed into a form, sent as it is: Better Auth checks and bounds it on the server, and its refusal
@@ -254,3 +268,54 @@ export declare namespace ClientAnswer {
     } | null
   }
 }
+
+/**
+ * A way of signing in, by the name Better Auth's Last Login Method plugin gives it
+ *
+ * **Details**
+ *
+ * Email-and-password sign-in and sign-up use `email`. An emailed code uses `email-otp`.
+ * The names are the plugin's own (`defaultResolveMethod` at v1.7.29). A method added later (a passkey, Google) joins
+ * this list under the plugin's name for it; a name not listed decodes to none, so a cookie written by a method the
+ * page does not offer marks nothing.
+ *
+ * @category models
+ */
+// literal-case: Better Auth's names for its sign-in methods
+export const LoginMethod = LiteralKit(["email", "email-otp"]).pipe(
+  $I.annotate("LoginMethod", {
+    description: "A way of signing in, by the name Better Auth's Last Login Method plugin gives it"
+  })
+)
+
+export type LoginMethod = typeof LoginMethod.Type
+
+export declare namespace LoginMethod {
+  /**
+   * The method name stored in the browser cookie.
+   *
+   * @category models
+   */
+  export type Encoded = "email" | "email-otp"
+}
+
+/**
+ * The cookie that carries the last sign-in method: under the app's cookie prefix (`inventory`, the session cookie's),
+ * readable by the page, never `HttpOnly`. It holds a method's name only, never who signed in.
+ *
+ * **Details**
+ *
+ * The server plugin and the signed-out page share this name. Better Auth's own default
+ * (`better-auth.last_used_login_method`) ignores the cookie prefix.
+ *
+ * @category constants
+ */
+export const lastLoginMethodCookie = "inventory.last_login_method"
+
+/**
+ * Reads the method hint from a browser cookie header before the sign-in client loads.
+ *
+ * @category converting
+ */
+export const readLastLoginMethod = (header: string): O.Option<LoginMethod> =>
+  O.flatMap(R.get(Cookies.parseHeader(header), lastLoginMethodCookie), S.decodeUnknownOption(LoginMethod))
