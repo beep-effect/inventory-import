@@ -68,7 +68,11 @@ function CardsSkeleton(props: { readonly lines: number }) {
   )
 }
 
-/** What `TableSkeleton` takes: the table's caption, its columns as the page writes them, and how many rows. */
+/**
+ * What `TableSkeleton` takes: the table's caption, its columns as the page writes them, and how many rows.
+ *
+ * @category models
+ */
 export type TableSkeletonProps = {
   readonly caption: string
   readonly columns: ReadonlyArray<SkeletonColumn.Encoded>
@@ -78,6 +82,8 @@ export type TableSkeletonProps = {
 /**
  * A data table while its rows are on their way: the data table's own frame and header row (with the column names when
  * the page knows them), then rows of grey bars, enough to fill the screen. On a phone, the cards it draws there.
+ *
+ * @category constructors
  */
 export function TableSkeleton(props: TableSkeletonProps) {
   const narrow = useAtomValue(isNarrow)
@@ -91,7 +97,11 @@ export function TableSkeleton(props: TableSkeletonProps) {
   )
 }
 
-/** What `TableSkeletonGrid` takes: the grid's caption, its columns read, and how many rows. */
+/**
+ * What `TableSkeletonGrid` takes: the grid's caption, its columns read, and how many rows.
+ *
+ * @category models
+ */
 export type TableSkeletonGridProps = {
   readonly caption: string
   readonly loadingLabel?: string
@@ -102,6 +112,8 @@ export type TableSkeletonGridProps = {
 /**
  * The review's grid while its rows are on their way: the review region's own frame (the sticky table it draws, with
  * its pinned first column), so the review does not move when it arrives.
+ *
+ * @category constructors
  */
 export function TableSkeletonGrid({
   caption,

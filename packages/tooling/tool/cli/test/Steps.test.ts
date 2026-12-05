@@ -568,9 +568,7 @@ describe("lines", () => {
     expect(A.map([0, 1, 2, 3, 4, 5, 6], lineAt)).toEqual([1, 1, 2, 2, 2, 3, 4])
     expect(linesOf("")(0)).toBe(1)
     const text = pieces(300, (index) => (index % 7 === 0 ? "\n" : index % 5 === 0 ? "\n\n" : "ab"))
-    const starts = A.reduce(Str.split("\n")(text), [0], (offsets, line) =>
-      A.append(offsets, (offsets[offsets.length - 1] ?? 0) + line.length + 1)
-    )
+    const starts = A.scan(Str.split("\n")(text), 0, (offset, line) => offset + line.length + 1)
     const counted = linesOf(text)
     for (let offset = 0; offset <= text.length; offset += 1) {
       expect(counted(offset)).toBe(A.filter(starts, (start) => start <= offset).length)

@@ -70,10 +70,18 @@ import { detached } from "./trusted.ts"
 import type { StyleFormat } from "./workbookPart.ts"
 import { generalStyle, styleOf } from "./workbookPart.ts"
 
-/** A cell as a row holds it. */
+/**
+ * A cell as a row holds it.
+ *
+ * @category models
+ */
 export type ReadCell = XlsxRow["cells"][number]
 
-/** A row as the reader hands it on: the fields of `XlsxRow`, already in rising column order. */
+/**
+ * A row as the reader hands it on: the fields of `XlsxRow`, already in rising column order.
+ *
+ * @category models
+ */
 export interface ReadRow {
   readonly number: number
   readonly hidden: boolean
@@ -100,7 +108,11 @@ class SheetLayout extends S.Opaque<SheetLayout, { readonly brand: unique symbol 
   }).pipe($I.annotate("SheetLayout", { description: "Counts and layout of a parsed worksheet" }))
 ) {}
 
-/** Layout for a sheet whose rows were not read. */
+/**
+ * Layout for a sheet whose rows were not read.
+ *
+ * @category constants
+ */
 export const emptyLayout: SheetLayout = SheetLayout.make({})
 
 const none: ReadonlyArray<ReadRow> = []
@@ -181,6 +193,8 @@ const columnOf = (reference: string): number => {
 /**
  * Reads one worksheet part. Feed it the part's events with `push`; each call returns the rows that ended in it.
  * `failed` holds the finding that stopped the read, after which events are ignored.
+ *
+ * @category models
  */
 export class SheetReader {
   private readonly warningBuffer = MutableList.make<XlsxWarning>()
@@ -536,7 +550,7 @@ export class SheetReader {
 
   private styleFormat(address: () => XlsxAddress): StyleFormat {
     // No `s` is style 0; a written `s` is the style it names, and one the workbook lacks (-1, a fraction, past the
-    // last style) is read as General with a warning. The warning names a whole index it can hold, else 0.
+    // last style) is read as General with a warning unless the written index is 0 and the workbook has no styles. The warning names a whole index it can hold, else 0.
     if (O.isNone(this.cellStyle.current)) return this.styles[0] ?? generalStyle
     const index = this.cellStyle.current.value
     const whole = Number.isSafeInteger(index) && index >= 0
@@ -751,5 +765,8 @@ export class SheetReader {
   }
 }
 
-/** A read row as the `XlsxRow` it is. */
+/** A read row as the `XlsxRow` it is.
+ *
+ * @category converting
+ */
 export const toRow = (row: ReadRow): XlsxRow => XlsxRow.make(row)

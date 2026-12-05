@@ -128,7 +128,11 @@ const changedReplaced = (input: {
   )
 const replacedItem = and(eq(item.organizationId, importReplaced.organizationId), eq(item.id, importReplaced.itemId))
 
-/** The members that take a confirm back and read what confirms and take-backs did, their statements resolved once. */
+/**
+ * The members that take a confirm back and read what confirms and take-backs did, their statements resolved once.
+ *
+ * @category constructors
+ */
 export const takeBackOf = Effect.fnUntraced(function* (
   deps: ImportStoreKit & Pick<ImportReads, "findBatches">
 ): Effect.fn.Return<

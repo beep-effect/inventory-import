@@ -198,6 +198,7 @@ describe("a read that could not be made", () => {
       })
       assertDefined(observed)
       const { input, init } = observed
+      expect(init.body).toBe("request body")
       const forwardedRequest = new Request(input, init)
       expect(forwardedRequest.url).toBe("http://localhost/api/v1/items")
       expect(forwardedRequest.method).toBe("POST")

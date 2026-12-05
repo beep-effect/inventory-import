@@ -532,7 +532,11 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
   )
 }
 
-/** What the phone's review takes from the region that draws it. */
+/**
+ * What the phone's review takes from the region that draws it.
+ *
+ * @category models
+ */
 export type ReviewQueueProps = {
   readonly deciding: boolean
   /** The cards are the rows that cannot be imported as written, one by one, instead of the decisions. */
@@ -552,6 +556,8 @@ export type ReviewQueueProps = {
  * The phone's review: an approval flow, one decision at a time. A group of identical fixes is one decision; then
  * each row that needs the person, with its reason, the change and what each button will do. The other views are a
  * plain two-line list. Nothing scrolls sideways. It reads the region it is in (`RegionScope`, `TableScope`).
+ *
+ * @category constructors
  */
 export function ReviewQueue(props: ReviewQueueProps) {
   const region = useAtomValue(RegionScope.use())

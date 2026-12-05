@@ -21,33 +21,54 @@ import { $I } from "../../../internal/identity.ts"
 /**
  * Steps each law may take for each character of a file, up to `maxSteps`: at least thirty times what each file of this
  * repository it reads needs (the least, 31 times, the tags law on `effectImportsCode.ts`).
+ *
+ * @category constants
  */
 export const refsStepsPerCharacter = 32
+/**
+ * Number of tag-analysis steps budgeted per input character.
+ *
+ * @category constants
+ */
 export const tagsStepsPerCharacter = 46
 
-/** Steps a law may take on any file, however short. */
+/**
+ * Steps a law may take on any file, however short.
+ *
+ * @category constants
+ */
 export const baseSteps = 400_000
 
 /**
  * Steps a law may take on any file, however long: what a file of any shape costs stops growing here, so a law ends on
  * it in about two seconds and well under a gigabyte. The heaviest file of this repository needs 109,846 (the tags
  * law on `Draft.state.test.ts`).
+ *
+ * @category constants
  */
 export const maxSteps = 4_000_000
 
-/** How many judgements a law may make inside one another by following names: our deepest file needs 4. */
+/**
+ * How many judgements a law may make inside one another by following names: our deepest file needs 4.
+ *
+ * @category constants
+ */
 export const maxDepth = 200
 
 /**
  * How many reads a law may make inside one another, of any kind (a value inside a value, a judgement inside a
  * judgement): about half of what node's stack holds on the read that takes the most of it (a pattern nested in
  * objects, 737 deep); our deepest file needs 25. A walk of the whole tree keeps its own list and is not counted.
+ *
+ * @category constants
  */
 export const maxNesting = 400
 
 /**
  * How deep brackets may nest (a template's `${` counted as one), outside strings, comments and regular expressions:
  * the parser dies on parentheses nested about 5,700 deep and on templates about 5,000 deep; our deepest file has 18.
+ *
+ * @category constants
  */
 export const maxBrackets = 1000
 
@@ -57,16 +78,26 @@ export const maxBrackets = 1000
  * brackets from the outermost: a comma, a semicolon, or a line end between two words that neither joins ends one, and
  * an element once closed chains nothing after it. The parser dies first on types nested in each other's arguments,
  * about 5,700 deep (`A<A<…>>`, refused from 2,000); our longest chain is 195.
+ *
+ * @category constants
  */
 export const maxChain = 4000
 
-/** The largest file a law reads, in characters: ten times our largest source file (98,433). */
+/**
+ * The largest file a law reads, in characters: ten times our largest source file (98,433).
+ *
+ * @category constants
+ */
 export const maxFileSize = 1_000_000
 
 /**
+ * Why a law did not read a file
+ *
+ * **Details**
+ *
  * Why a law did not read a file.
  *
- * @category schemas
+ * @category models
  */
 export const Unread = S.TaggedUnion({
   Names: {},
@@ -79,11 +110,14 @@ export const Unread = S.TaggedUnion({
   })
 )
 
-/** Why a law did not read a file. */
 export type Unread = typeof Unread.Type
 
-/** The encoded value of `Unread`, written out. */
 export declare namespace Unread {
+  /**
+   * The encoded value of `Unread`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Names" }
     | { readonly _tag: "Nested" }
@@ -94,7 +128,16 @@ export declare namespace Unread {
 /**
  * What a law says of a file it did not read, for each reason.
  *
- * @example unreadSentence(Unread.cases.Large.make({})) // "the file is longer than the 1000000 characters a law reads: split it"
+ * **Example** (What a law says of a file it did not read, for each reason)
+ *
+ * ```ts
+ * import { Unread } from "./budget.ts"
+ * import { unreadSentence } from "./budget.ts"
+ *
+ * unreadSentence(Unread.cases.Large.make({})) // => "the file is longer than the 1000000 characters a law reads: split it"
+ * ```
+ *
+ * @category formatting
  */
 export const unreadSentence: (unread: Unread) => string = Unread.match({
   Names: () =>
@@ -105,7 +148,11 @@ export const unreadSentence: (unread: Unread) => string = Unread.match({
   Unparsed: ({ message }) => `the file could not be parsed (${message}): the law reads it once it parses`
 })
 
-/** What a scan subject to a step budget spent, whether it read the whole file or stopped. */
+/**
+ * What a scan subject to a step budget spent, whether it read the whole file or stopped.
+ *
+ * @category constants
+ */
 export const scanSpent = {
   steps: S.Int.pipe(
     $I.annotate("Steps", { description: "The total reading steps across all passes" }),
@@ -121,7 +168,11 @@ export const scanSpent = {
   )
 }
 
-/** Where a scan subject to a step budget stopped reading, and why. */
+/**
+ * Where a scan subject to a step budget stopped reading, and why.
+ *
+ * @category constants
+ */
 export const scanStopped = {
   line: S.Int.pipe(
     $I.annotate("ScanLine", { description: "The line where reading stopped, from one" }),
@@ -133,16 +184,16 @@ export const scanStopped = {
   )
 }
 
-/** Where a law stopped reading a file, and why. */
+/**
+ * Where a law stopped reading a file, and why.
+ *
+ * @category models
+ */
 export interface Stopped {
   readonly at: number
   readonly unread: Unread
 }
 
-/**
- * What reading one file gives a law: the places it found, by line, or the line where it stopped and why (then nothing
- * else of the file is said).
- */
 export type LawRead<A> = Data.TaggedEnum<{
   readonly Read: { readonly found: ReadonlyArray<A> }
   readonly Stopped: { readonly line: number; readonly unread: Unread }
@@ -153,18 +204,40 @@ interface LawReadDefinition extends Data.TaggedEnum.WithGenerics<1> {
   readonly taggedEnum: LawRead<this["A"]>
 }
 
-/** The cases of `LawRead`, and its `$is` and `$match`. */
+/**
+ * The cases of `LawRead`, and its `$is` and `$match`.
+ *
+ * **Details**
+ *
+ * What reading one file gives a law: the places it found, by line, or the line where it stopped and why (then nothing
+ * else of the file is said).
+ *
+ * @category constructors
+ */
 export const LawRead = Data.taggedEnum<LawReadDefinition>()
 
 /**
  * The places a read found: none when the law stopped, which says so on its own.
  *
- * @example foundIn(LawRead.Read({ found: [3] })) // [3]
+ * **Example** (The places a read found: none when the law stopped, which says so on its own)
+ *
+ * ```ts
+ * import { LawRead } from "./budget.ts"
+ * import { foundIn } from "./budget.ts"
+ *
+ * foundIn(LawRead.Read({ found: [3] })) // => [3]
+ * ```
+ *
+ * @category getters
  */
 export const foundIn = <A>(read: LawRead<A>): ReadonlyArray<A> =>
   LawRead.$match(read, { Read: ({ found }) => found, Stopped: () => A.empty<A>() })
 
-/** What a law has spent on one file, where it was reading, and the steps and depths it may still take. */
+/**
+ * What a law has spent on one file, where it was reading, and the steps and depths it may still take.
+ *
+ * @category models
+ */
 export interface Budget {
   /** The steps taken so far: never more than `limit`. */
   readonly steps: () => number
@@ -202,7 +275,16 @@ export interface Budget {
 /**
  * The budget of one file of `length` characters, for a law that may take `perCharacter` steps on each.
  *
- * @example budgetOf({ length: 100, perCharacter: refsStepsPerCharacter }).limit // 403200
+ * **Example** (Calculating the step limit from the input length)
+ *
+ * ```ts
+ * import { budgetOf } from "./budget.ts"
+ * import { refsStepsPerCharacter } from "./budget.ts"
+ *
+ * budgetOf({ length: 100, perCharacter: refsStepsPerCharacter }).limit // => 403200
+ * ```
+ *
+ * @category constructors
  */
 export const budgetOf = (input: { readonly length: number; readonly perCharacter: number }): Budget => {
   const { length, perCharacter } = input
@@ -266,7 +348,17 @@ export const budgetOf = (input: { readonly length: number; readonly perCharacter
  * Where and why a law stops when the parser read a file with errors: at the first, in its words. A law that read the
  * tree of such a file would judge what the parser guessed, and pass what it dropped.
  *
- * @example parseFailure([{ message: "Unexpected token", labels: [{ start: 11 }] }]).pipe(O.map((failure) => failure.at)) // Some(11)
+ * **Example** (Locating the first parser error)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { parseFailure } from "./budget.ts"
+ *
+ * const error = { message: "Unexpected token", labels: [{ start: 11 }] }
+ * O.map(parseFailure([error]), (failure) => failure.at) // => O.some(11)
+ * ```
+ *
+ * @category constructors
  */
 export const parseFailure = (
   errors: ReadonlyArray<{ readonly message: string; readonly labels: ReadonlyArray<{ readonly start: number }> }>
@@ -334,7 +426,15 @@ const beforeRegex = [
  * regular expressions are skipped, so a bracket in them neither opens nor closes; a closing bracket with none open is
  * passed over. A quote straight after a letter is a letter (JSX text: `Don't`).
  *
- * @example unreadable("f([x])") // undefined
+ * **Example** (Recognizing a readable nested call)
+ *
+ * ```ts
+ * import { unreadable } from "./budget.ts"
+ *
+ * unreadable("f([x])") // => undefined
+ * ```
+ *
+ * @category getters
  */
 export const unreadable = (source: string): Stopped | undefined => {
   const length = source.length

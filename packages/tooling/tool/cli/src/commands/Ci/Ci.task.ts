@@ -3,6 +3,8 @@
  * the repository's root as the step was. Each reads what the step's `env:` gives it through `effect/Config`, asks git,
  * gh or fallow through the repository's tools, decides with `Ci.rules.ts` and hands its results to the runner.
  *
+ * **Details**
+ *
  * The one thing not to break: each prints what its step printed, on the same stream, and ends as it did. A step that
  * stopped the job (exit 1) fails with `CheckFailed` after its sentence is printed, so nothing is printed twice.
  *

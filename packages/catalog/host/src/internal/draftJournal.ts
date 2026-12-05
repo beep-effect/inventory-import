@@ -24,6 +24,11 @@ export const JournalKind = LiteralKit(["Fact", "Act"]).pipe(
 )
 export type JournalKind = typeof JournalKind.Type
 export declare namespace JournalKind {
+  /**
+   * The discriminator that tells the journal reader how to decode its JSON payload.
+   *
+   * @category models
+   */
   export type Encoded = "Fact" | "Act"
 }
 /**
@@ -43,19 +48,54 @@ export const JournalEntry = JournalKind.mapMembers(() =>
 
 export type JournalEntry = typeof JournalEntry.Type
 export declare namespace JournalEntry {
+  /**
+   * A decoded draft fact from the journal.
+   *
+   * @category models
+   */
   export type Fact = Extract<JournalEntry, { readonly kind: "Fact" }>
+  /**
+   * The persisted representation of a journal fact.
+   *
+   * @category models
+   */
   export namespace Fact {
+    /**
+     * The fact discriminator and its JSON payload as stored in the journal.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Fact"
       readonly payload: string
     }
   }
+  /**
+   * A decoded review act from the journal.
+   *
+   * @category models
+   */
   export type Act = Extract<JournalEntry, { readonly kind: "Act" }>
+  /**
+   * The persisted representation of a journal act.
+   *
+   * @category models
+   */
   export namespace Act {
+    /**
+     * The act discriminator and its JSON payload as stored in the journal.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Act"
       readonly payload: string
     }
   }
+  /**
+   * A tagged fact or act with its payload stored as JSON text.
+   *
+   * @category models
+   */
   export type Encoded = Fact.Encoded | Act.Encoded
 }

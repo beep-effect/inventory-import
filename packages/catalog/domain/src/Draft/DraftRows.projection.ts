@@ -27,8 +27,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -163,8 +163,9 @@ const byAct = Order.mapInput(Order.Number, (fact: DraftFact.Own) => fact.act)
 
 /** One fact of each key: a row's latest act, a group's one record, a matching's one set of columns. */
 const latestOwn = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, DraftFact.Own>> =>
-  A.reduce(ownOf(facts), R.empty<string, DraftFact.Own>(), (latest, fact) =>
-    O.exists(R.get(latest, fact.row), (was) => was.act >= fact.act) ? latest : R.set(latest, fact.row, fact)
+  R.map(
+    A.groupBy(ownOf(facts), (fact) => fact.row),
+    (own) => A.reduce(own, A.headNonEmpty(own), (latest, fact) => (latest.act >= fact.act ? latest : fact))
   )
 
 /** The facts that have arrived through an import change, inclusive. */
@@ -236,19 +237,24 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
 
 /** Read the last undone decision on every row at the same place as the other inputs. */
 const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, number>> => {
-  const previous = MutableHashMap.empty<string, DraftFact.Own>()
-  const undone = MutableHashMap.empty<string, number>()
-  for (const fact of A.sort(ownOf(facts), byAct)) {
-    const before = MutableHashMap.get(previous, fact.row)
-    if (O.exists(before, (one) => one.act === fact.act)) continue
-    // A decision holds its own change. An undo holds the earlier decision, or none.
-    const isUndo = O.match(fact.holds, { onNone: () => true, onSome: (held) => held < fact.act })
-    if (isUndo && O.isSome(before) && O.isSome(before.value.holds)) {
-      MutableHashMap.set(undone, fact.row, before.value.holds.value)
+  const [, changes] = A.mapAccum(
+    A.sort(ownOf(facts), byAct),
+    HashMap.empty<string, DraftFact.Own>(),
+    (previous, fact) => {
+      const before = HashMap.get(previous, fact.row)
+      if (O.exists(before, (one) => one.act === fact.act)) return [previous, O.none()]
+      // A decision holds its own change. An undo holds the earlier decision, or none.
+      const isUndo = O.match(fact.holds, { onNone: () => true, onSome: (held) => held < fact.act })
+      const change = isUndo
+        ? O.map(
+            O.flatMap(before, (one) => one.holds),
+            (held) => [fact.row, held] as const
+          )
+        : O.none()
+      return [HashMap.set(previous, fact.row, fact), change]
     }
-    MutableHashMap.set(previous, fact.row, fact)
-  }
-  return R.fromEntries(undone)
+  )
+  return R.fromEntries(A.getSomes(changes))
 }
 
 /**

@@ -32,7 +32,7 @@ import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 import { inProcess, usageInMemory } from "./inProcess.ts"
 import { ana, hal } from "./session.ts"
 
-/** Thursday 2026-11-26, 10:00 UTC, as milliseconds: day 20,783 since 1970-01-01. */
+/** An instant partway through a UTC day, expressed in milliseconds. */
 const thursdayMorning = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-26T10:00:00.000Z"))
 
 type TakeCallEffect = ReturnType<Effect.Success<typeof UsageServerApi.Client>["TakeCall"]>
@@ -97,8 +97,7 @@ describe("the usage model's Apis in process, as one member", () => {
   })
 
   it("cannot be built as a client without saying who calls: the session's client half is required", () => {
-    // `requiredForClient` (Benjamin, 2026-11-28, "Yes, required"): each Api's client needs the half, and a client
-    // given it here needs it no more.
+    // A client requires the session layer until the caller provides it.
     type Half = RpcMiddleware.ForClient<Session>
     expectTypeOf<Extract<Layer.Services<typeof UsageServerApi.layerClientInProcess>, Half>>().toEqualTypeOf<Half>()
     expectTypeOf<Extract<Layer.Services<typeof UsageMemberApi.layerClient>, Half>>().toEqualTypeOf<Half>()

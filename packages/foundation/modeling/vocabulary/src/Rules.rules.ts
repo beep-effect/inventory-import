@@ -3,6 +3,8 @@
  * gist parent, and the decision log's headings. Each broken rule is one `Finding`, data that names the rule and the
  * term's key; nothing here fails or throws.
  *
+ * **Details**
+ *
  * Do not break: the rules read only their arguments. No file is read, no vocabulary of any one project is imported,
  * and no term's name is written here. C12 asks only whether a named decision number is in the set it is given; it
  * never reads what the decision says.
@@ -21,8 +23,9 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -58,10 +61,25 @@ const equivalentDatatype = S.toEquivalence(XsdDatatype)
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
+ * One class allowed no gist parent, and why
+ *
+ * **Details**
+ *
  * One class allowed no gist parent (decision 97): the class's key, the reason its `none` parent must state word for
  * word, and the decision that allowed it.
  *
- * @example ParentException.make({ class: "Genre", reason: "...", ratification: Ratification.make({ decision: 2 }) })
+ * **Example** (Recording why a class has no gist parent)
+ *
+ * ```ts
+ * import { Ratification } from "@beep/vocabulary/Model"
+ * import { ParentException } from "@beep/vocabulary/Rules"
+ *
+ * const genre = ParentException.make({ class: "Genre", reason: "The class names a local genre.", ratification: Ratification.make({ decision: 2 }) })
+ * genre.ratification.decision
+ * // => 2
+ * ```
+ *
+ * @category models
  */
 export class ParentException extends S.Opaque<ParentException, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -71,8 +89,12 @@ export class ParentException extends S.Opaque<ParentException, { readonly brand:
   }).pipe($I.annotate("ParentException", { description: "One class allowed no gist parent, and why" }))
 ) {}
 
-/** `ParentException` on the wire. */
 export declare namespace ParentException {
+  /**
+   * `ParentException` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly class: ClassKey.Encoded
     readonly reason: Definition.Encoded
@@ -80,21 +102,38 @@ export declare namespace ParentException {
   }
 }
 
-/** The committed list of classes allowed no gist parent, in the order it is written. */
+/**
+ * The classes allowed no gist parent
+ *
+ * **Details**
+ *
+ * The committed list of classes allowed no gist parent, in the order it is written.
+ *
+ * @category models
+ */
 export const ExceptionList = S.Array(
   ParentException.annotateKey({ description: "One class allowed no gist parent" }).pipe(S.Opaque<ParentException>())
 ).pipe($I.annotate("ExceptionList", { description: "The classes allowed no gist parent" }))
-/** Runtime type of {@link ExceptionList}. */
 export type ExceptionList = typeof ExceptionList.Type
 
-/** `ExceptionList` on the wire. */
 export declare namespace ExceptionList {
+  /**
+   * `ExceptionList` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<ParentException.Encoded>
 }
 
 /**
+ * A coherence rule of gate 4
+ *
+ * **Details**
+ *
  * The rules gate 4 runs, by their names in report 14 section 6.4, and C14 to C16 after them. C2 is not here (the
  * file's header says why).
+ *
+ * @category models
  */
 export const RuleId = LiteralKit([
   "C1",
@@ -113,11 +152,14 @@ export const RuleId = LiteralKit([
   "C15",
   "C16"
 ]).pipe($I.annotate("RuleId", { description: "A coherence rule of gate 4" }))
-/** Runtime type of {@link RuleId}. */
 export type RuleId = typeof RuleId.Type
 
-/** `RuleId` on the wire. */
 export declare namespace RuleId {
+  /**
+   * `RuleId` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | "C1"
     | "C3"
@@ -136,7 +178,15 @@ export declare namespace RuleId {
     | "C16"
 }
 
-/** Which table of the vocabulary the finding's key is a key of. */
+/**
+ * The table of the vocabulary a finding's key belongs to
+ *
+ * **Details**
+ *
+ * Which table of the vocabulary the finding's key is a key of.
+ *
+ * @category models
+ */
 export const TermKind = LiteralKit([
   "Class",
   "ObjectProperty",
@@ -147,11 +197,14 @@ export const TermKind = LiteralKit([
   "Exception",
   "Vocabulary"
 ]).pipe($I.annotate("RulesTermKind", { description: "The table of the vocabulary a finding's key belongs to" }))
-/** Runtime type of {@link TermKind}. */
 export type TermKind = typeof TermKind.Type
 
-/** `TermKind` on the wire. */
 export declare namespace TermKind {
+  /**
+   * `TermKind` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Class"
     | "ObjectProperty"
@@ -164,8 +217,14 @@ export declare namespace TermKind {
 }
 
 /**
+ * One broken coherence rule, naming the term
+ *
+ * **Details**
+ *
  * One broken rule. `key` is the term's key in its table; a concept's is `<scheme>-<notation>`, an exception entry's
  * is its class key, and the vocabulary's own (C13) is its namespace.
+ *
+ * @category models
  */
 export class Finding extends S.Opaque<Finding, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -180,8 +239,12 @@ export class Finding extends S.Opaque<Finding, { readonly brand: unique symbol }
   }).pipe($I.annotate("Finding", { description: "One broken coherence rule, naming the term" }))
 ) {}
 
-/** `Finding` on the wire. */
 export declare namespace Finding {
+  /**
+   * `Finding` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rule: RuleId.Encoded
     readonly kind: TermKind.Encoded
@@ -190,7 +253,11 @@ export declare namespace Finding {
   }
 }
 
-/** What gate 4 reads: the decoded vocabulary, its exception list, and the decision numbers that have a heading. */
+/**
+ * What gate 4 reads: the decoded vocabulary, its exception list, and the decision numbers that have a heading.
+ *
+ * @category models
+ */
 export type CoherenceInput = {
   readonly vocabulary: Vocabulary
   readonly exceptions: ExceptionList
@@ -208,7 +275,20 @@ const isDecisionNumber = S.is(Ratification.fields.decision)
  * The decision numbers a decision log answers: every line that begins `### <n>. `. A combined heading
  * (`### 39 and 43.`) gives neither number, and an open decision, a table row, has no heading.
  *
- * @example decisionHeadings("### 97. A class with no gist parent (2026-11-22)\n### 39 and 43. ...") // HashSet(97)
+ * **Example** (Counting only individually numbered decisions)
+ *
+ * ```ts
+ * import * as HashSet from "effect/HashSet"
+ * import { decisionHeadings } from "@beep/vocabulary/Rules"
+ *
+ * const decisions = decisionHeadings("### 97. A class with no gist parent\n### 39 and 43. Combined")
+ * HashSet.has(decisions, 97)
+ * // => true
+ * HashSet.size(decisions)
+ * // => 1
+ * ```
+ *
+ * @category converting
  */
 export const decisionHeadings = (text: string): HashSet.HashSet<number> =>
   HashSet.fromIterable(
@@ -252,15 +332,15 @@ const reached: {
   (next: (key: string) => ReadonlyArray<string>): (from: string) => HashSet.HashSet<string>
   (from: string, next: (key: string) => ReadonlyArray<string>): HashSet.HashSet<string>
 } = dual(2, (from: string, next: (key: string) => ReadonlyArray<string>): HashSet.HashSet<string> => {
-  // A loop, not a recursion: a chain of 16,000 parents ran out of stack one frame a level.
-  const seen = MutableHashSet.empty<string>()
-  let frontier: ReadonlyArray<string> = [from]
-  while (A.isReadonlyArrayNonEmpty(frontier)) {
-    const fresh = A.dedupe(A.filter(A.flatMap(frontier, next), (key) => !MutableHashSet.has(seen, key)))
-    A.forEach(fresh, (key) => MutableHashSet.add(seen, key))
-    frontier = fresh
-  }
-  return HashSet.fromIterable(seen)
+  const empty = HashSet.empty<string>()
+  const frontier: ReadonlyArray<string> = [from]
+  const levels = Iterable.unfold({ seen: empty, frontier }, ({ seen, frontier }) => {
+    const fresh = A.dedupe(A.filter(A.flatMap(frontier, next), (key) => !HashSet.has(seen, key)))
+    if (A.isReadonlyArrayEmpty(fresh)) return O.none()
+    const reached = A.reduce(fresh, seen, (keys, key) => HashSet.add(keys, key))
+    return O.some([reached, { seen: reached, frontier: fresh }])
+  })
+  return Iterable.reduce(levels, empty, (_, reached) => reached)
 })
 
 /** A class's parents in the vocabulary: its local identity-bearing parent, then its category parents (decision 12). */
@@ -283,10 +363,7 @@ const gistAncestors: {
     Filter.fromPredicateOption((cls) => O.flatMap(R.get(vocabulary.classes, cls), gistParentName))
   )
   const gistParent = (name: string): ReadonlyArray<string> =>
-    R.get(vocabulary.gist.classes, name).pipe(
-      O.flatMap((gist) => gist.parent),
-      A.fromOption
-    )
+    A.fromOption(O.flatMap(R.get(vocabulary.gist.classes, name), (gist) => gist.parent))
   return HashSet.fromIterable(A.flatMap(named, (name) => [name, ...A.fromIterable(reached(name, gistParent))]))
 })
 
@@ -299,16 +376,13 @@ const tables = (vocabulary: Vocabulary): ReadonlyArray<readonly [TermKind, Reado
 
 /** C1: a key names one term across classes, properties and schemes. Reported at each table after the first. */
 const c1 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
-  const earlierKeys = MutableHashSet.empty<string>()
-  return A.flatMap(tables(vocabulary), ([kind, keys]) => {
-    const collisions = A.flatMap(keys, (key) =>
-      MutableHashSet.has(earlierKeys, key)
-        ? [finding("C1", kind, key, `The key ${key} is used by more than one term.`)]
-        : []
+  const [, collisions] = A.mapAccum(tables(vocabulary), HashSet.empty<string>(), (earlier, [kind, keys]) => [
+    A.reduce(keys, earlier, (seen, key) => HashSet.add(seen, key)),
+    A.flatMap(keys, (key) =>
+      HashSet.has(earlier, key) ? [finding("C1", kind, key, `The key ${key} is used by more than one term.`)] : []
     )
-    A.forEach(keys, (key) => MutableHashSet.add(earlierKeys, key))
-    return collisions
-  })
+  ])
+  return A.flatten(collisions)
 }
 
 /** True when following local and category parents from `start` comes back to it. */
@@ -355,42 +429,44 @@ const c4: {
   (exceptions: ExceptionList): (vocabulary: Vocabulary) => ReadonlyArray<Finding>
   (vocabulary: Vocabulary, exceptions: ExceptionList): ReadonlyArray<Finding>
 } = dual(2, (vocabulary: Vocabulary, exceptions: ExceptionList): ReadonlyArray<Finding> => {
-  const firstExceptions = MutableHashMap.empty<string, ParentException>()
-  const fromEntries = A.flatMap(exceptions, (entry) => {
-    const repeated = MutableHashMap.has(firstExceptions, entry.class)
-    if (!repeated) MutableHashMap.set(firstExceptions, entry.class, entry)
-    const parentless = R.get(vocabulary.classes, entry.class).pipe(O.flatMap(noParentReason), O.isSome)
-    return [
-      ...(repeated ? [finding("C4", "Exception", entry.class, "The exception list names this class twice.")] : []),
-      ...(parentless
-        ? []
-        : [
-            finding(
-              "C4",
-              "Exception",
-              entry.class,
-              "The exception list names a class that has a parent or does not exist."
-            )
-          ])
-    ]
-  })
+  const [firstExceptions, byEntry] = A.mapAccum(
+    exceptions,
+    HashMap.empty<string, ParentException>(),
+    (first, entry) => {
+      const repeated = HashMap.has(first, entry.class)
+      const parentless = O.isSome(O.flatMap(R.get(vocabulary.classes, entry.class), noParentReason))
+      return [
+        repeated ? first : HashMap.set(first, entry.class, entry),
+        [
+          ...(repeated ? [finding("C4", "Exception", entry.class, "The exception list names this class twice.")] : []),
+          ...(parentless
+            ? []
+            : [
+                finding(
+                  "C4",
+                  "Exception",
+                  entry.class,
+                  "The exception list names a class that has a parent or does not exist."
+                )
+              ])
+        ]
+      ]
+    }
+  )
   const fromClasses = A.flatMap(R.toEntries(vocabulary.classes), ([key, term]) =>
     O.match(noParentReason(term), {
       onNone: () => [],
       onSome: (reason) =>
-        firstExceptions.pipe(
-          MutableHashMap.get(key),
-          O.match({
-            onNone: () => [finding("C4", "Class", key, "It has no parent and no entry on the exception list.")],
-            onSome: (entry) =>
-              equivalentDefinition(entry.reason, reason)
-                ? []
-                : [finding("C4", "Class", key, "Its reason differs from its entry on the exception list.")]
-          })
-        )
+        O.match(HashMap.get(firstExceptions, key), {
+          onNone: () => [finding("C4", "Class", key, "It has no parent and no entry on the exception list.")],
+          onSome: (entry) =>
+            equivalentDefinition(entry.reason, reason)
+              ? []
+              : [finding("C4", "Class", key, "Its reason differs from its entry on the exception list.")]
+        })
     })
   )
-  return A.appendAll(fromClasses, fromEntries)
+  return A.appendAll(fromClasses, A.flatten(byEntry))
 })
 
 /**
@@ -399,37 +475,32 @@ const c4: {
  * chain of 20,000 gist parents ran out of stack one frame a level.
  */
 const gistCycleMembers = (vocabulary: Vocabulary): HashSet.HashSet<string> => {
-  const classified = MutableHashSet.empty<string>()
-  const onCycle = MutableHashSet.empty<string>()
   const parentOf = (name: string): O.Option<string> =>
     O.flatMap(R.get(vocabulary.gist.classes, name), (gist) => gist.parent)
-  A.forEach(R.keys(vocabulary.gist.classes), (start) => {
-    const path: Array<string> = []
-    const onPath = MutableHashMap.empty<string, number>()
-    let current: O.Option<string> = O.some(start)
-    while (
-      O.isSome(current) &&
-      R.has(vocabulary.gist.classes, current.value) &&
-      !MutableHashSet.has(classified, current.value) &&
-      !MutableHashMap.has(onPath, current.value)
-    ) {
-      MutableHashMap.set(onPath, current.value, path.length)
-      path.push(current.value)
-      current = parentOf(current.value)
+  const cycleMembers = (function* (): Generator<string> {
+    // These keys have already had their entire parent chain classified.
+    const classified = MutableHashSet.empty<string>()
+    for (const start of R.keys(vocabulary.gist.classes)) {
+      const onPath = MutableHashSet.empty<string>()
+      const path = A.unfold(O.fromUndefinedOr(start), (current) => {
+        if (
+          O.isNone(current) ||
+          !R.has(vocabulary.gist.classes, current.value) ||
+          MutableHashSet.has(classified, current.value) ||
+          MutableHashSet.has(onPath, current.value)
+        )
+          return O.none()
+        MutableHashSet.add(onPath, current.value)
+        return O.some([current.value, parentOf(current.value)])
+      })
+      const end = O.flatMap(A.last(path), parentOf)
+      if (O.isSome(end) && MutableHashSet.has(onPath, end.value)) {
+        yield* A.dropWhile(path, (name) => name !== end.value)
+      }
+      A.forEach(path, (name) => MutableHashSet.add(classified, name))
     }
-    // The walk came back to a class of its own path: that class and every class after it on the path form the cycle.
-    if (O.isSome(current)) {
-      onPath.pipe(
-        MutableHashMap.get(current.value),
-        O.match({
-          onNone: () => undefined,
-          onSome: (from) => A.forEach(A.drop(path, from), (name) => MutableHashSet.add(onCycle, name))
-        })
-      )
-    }
-    A.forEach(path, (name) => MutableHashSet.add(classified, name))
-  })
-  return HashSet.fromIterable(onCycle)
+  })()
+  return HashSet.fromIterable(cycleMembers)
 }
 
 /**
@@ -458,23 +529,25 @@ const c5 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
  * would fail the reasoner for a reason other than its own.
  */
 const c6 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
-  const seenPairs = MutableHashSet.empty<string>()
-  return A.flatMap(vocabulary.gist.disjointPairs, (pair) => {
+  const [, findings] = A.mapAccum(vocabulary.gist.disjointPairs, HashSet.empty<string>(), (seen, pair) => {
     const key = A.join(A.sort(pair, Str.Order), ":")
-    const repeated = MutableHashSet.has(seenPairs, key)
-    MutableHashSet.add(seenPairs, key)
+    const repeated = HashSet.has(seen, key)
     return [
-      ...A.flatMap(pair, (name) =>
-        R.has(vocabulary.gist.classes, name)
-          ? []
-          : [finding("C6", "Gist", name, `A disjoint pair names ${name}, which is not on the gist list.`)]
-      ),
-      ...(pair[0] === pair[1] ? [finding("C6", "Gist", pair[0], `A disjoint pair names ${pair[0]} twice.`)] : []),
-      ...(repeated
-        ? [finding("C6", "Gist", pair[0], `The disjoint pair of ${pair[0]} and ${pair[1]} is stated twice.`)]
-        : [])
+      HashSet.add(seen, key),
+      [
+        ...A.flatMap(pair, (name) =>
+          R.has(vocabulary.gist.classes, name)
+            ? []
+            : [finding("C6", "Gist", name, `A disjoint pair names ${name}, which is not on the gist list.`)]
+        ),
+        ...(pair[0] === pair[1] ? [finding("C6", "Gist", pair[0], `A disjoint pair names ${pair[0]} twice.`)] : []),
+        ...(repeated
+          ? [finding("C6", "Gist", pair[0], `The disjoint pair of ${pair[0]} and ${pair[1]} is stated twice.`)]
+          : [])
+      ]
     ]
   })
+  return A.flatten(findings)
 }
 
 // The word a finding reads for each identity criterion, and the absence of one.
@@ -815,18 +888,20 @@ const isCategory: {
  */
 const c14 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
   A.flatMap(R.toEntries(vocabulary.classes), ([key, term]) => {
-    const seenParents = MutableHashSet.empty<string>()
-    return [
-      ...A.flatMap(term.categoryParents, (category) => {
-        const repeated = MutableHashSet.has(seenParents, category)
-        MutableHashSet.add(seenParents, category)
-        return [
+    const [, categoryFindings] = A.mapAccum(term.categoryParents, HashSet.empty<string>(), (seen, category) => {
+      const repeated = HashSet.has(seen, category)
+      return [
+        HashSet.add(seen, category),
+        [
           ...(O.exists(R.get(vocabulary.classes, category), (term) => term.tag !== "Category")
             ? [finding("C14", "Class", key, `Its category parent ${category} is not tagged category.`)]
             : []),
           ...(repeated ? [finding("C14", "Class", key, `It names the category parent ${category} twice.`)] : [])
         ]
-      }),
+      ]
+    })
+    return [
+      ...A.flatten(categoryFindings),
       ...O.match(localParentKey(term), {
         onNone: () => [],
         onSome: (parent) =>
@@ -842,12 +917,12 @@ type Retirable = { readonly deprecation: O.Option<Deprecation> }
 const successorOf =
   <T extends Retirable>(table: Readonly<Record<string, T>>) =>
   (key: string): ReadonlyArray<string> =>
-    R.get(table, key).pipe(
-      O.flatMap((term) => term.deprecation),
-      O.flatMap((retired) =>
-        Deprecation.matchOrElse(retired, { Replaced: ({ replacedBy }) => O.some(replacedBy) }, () => O.none<string>())
-      ),
-      A.fromOption
+    A.fromOption(
+      O.flatMap(
+        O.flatMap(R.get(table, key), (term) => term.deprecation),
+        (retired) =>
+          Deprecation.matchOrElse(retired, { Replaced: ({ replacedBy }) => O.some(replacedBy) }, () => O.none<string>())
+      )
     )
 
 /** The retirement findings of one table: a successor of the same table, no cycle of successors, a version not ahead. */
@@ -994,16 +1069,18 @@ const designationOf: {
   (key: string): (vocabulary: Vocabulary) => PropertyDesignation
   (vocabulary: Vocabulary, key: string): PropertyDesignation
 } = dual(2, (vocabulary: Vocabulary, key: string): PropertyDesignation =>
-  R.get(vocabulary.objectProperties, key).pipe(
-    O.map((term) => term.designation),
-    O.orElse(() => O.map(R.get(vocabulary.datatypeProperties, key), (term) => term.designation)),
-    O.match({
+  O.match(
+    O.orElse(
+      O.map(R.get(vocabulary.objectProperties, key), (term) => term.designation),
+      () => O.map(R.get(vocabulary.datatypeProperties, key), (term) => term.designation)
+    ),
+    {
       onNone: () => PropertyDesignation.Unknown(),
       onSome: O.match({
         onNone: () => PropertyDesignation.Plain(),
         onSome: (designation) => PropertyDesignation.Designated({ designation })
       })
-    })
+    }
   )
 )
 
@@ -1046,7 +1123,7 @@ const c16 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
  * An empty result means the vocabulary is coherent. The caller decodes the vocabulary and the exception list first,
  * and reads the decision numbers with {@link decisionHeadings}.
  *
- * @example coherenceFindings({ vocabulary, exceptions, decisions: decisionHeadings(text) }) // []
+ * @category getters
  */
 export const coherenceFindings = (input: CoherenceInput): ReadonlyArray<Finding> => {
   const { decisions, exceptions, vocabulary } = input

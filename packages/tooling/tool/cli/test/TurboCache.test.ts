@@ -21,6 +21,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
@@ -507,40 +508,60 @@ layer(here)("turbo's results, shared between machines", (it) => {
       const repo = yield* Repo
       const cli = "packages/tooling/tool/cli"
       // The files the writer reaches by relative imports, itself first, and the workspace packages they name.
-      let seen: ReadonlyArray<string> = A.of(`${cli}/${writer}`)
-      let frontier = seen
-      let packages: ReadonlyArray<string> = []
-      while (A.isReadonlyArrayNonEmpty(frontier)) {
-        const specifiers = yield* Effect.forEach(
-          frontier,
-          Effect.fnUntraced(function* (file): Effect.fn.Return<
-            ReadonlyArray<{ readonly file: string; readonly specifier: string }>,
-            RepoError
-          > {
-            const source = yield* repo.text(repo.join(repo.root, file))
-            return A.map(readImports({ file, source }), (specifier) => ({ file, specifier }))
-          }),
-          { concurrency: 1 }
-        )
-        const all = A.flatten(specifiers)
-        packages = A.dedupe(
-          A.appendAll(
-            packages,
-            A.flatMap(all, ({ specifier }) =>
-              Str.startsWith("@beep/")(specifier) ? [A.join(A.take(Str.split(specifier, "/"), 2), "/")] : []
+      const initial: ReadonlyArray<string> = A.of(`${cli}/${writer}`)
+      const initialPackages: ReadonlyArray<string> = A.empty()
+      const waves = Stream.unfold(
+        { seen: initial, frontier: initial, packages: initialPackages },
+        Effect.fnUntraced(function* ({ seen, frontier, packages }): Effect.fn.Return<
+          | readonly [
+              { readonly seen: ReadonlyArray<string>; readonly packages: ReadonlyArray<string> },
+              {
+                readonly seen: ReadonlyArray<string>
+                readonly frontier: ReadonlyArray<string>
+                readonly packages: ReadonlyArray<string>
+              }
+            ]
+          | undefined,
+          RepoError
+        > {
+          if (A.isReadonlyArrayEmpty(frontier)) return undefined
+          const specifiers = yield* Effect.forEach(
+            frontier,
+            Effect.fnUntraced(function* (file): Effect.fn.Return<
+              ReadonlyArray<{ readonly file: string; readonly specifier: string }>,
+              RepoError
+            > {
+              const source = yield* repo.text(repo.join(repo.root, file))
+              return A.map(readImports({ file, source }), (specifier) => ({ file, specifier }))
+            }),
+            { concurrency: 1 }
+          )
+          const all = A.flatten(specifiers)
+          const named = A.dedupe(
+            A.appendAll(
+              packages,
+              A.flatMap(all, ({ specifier }) =>
+                Str.startsWith("@beep/")(specifier) ? [A.join(A.take(Str.split(specifier, "/"), 2), "/")] : []
+              )
             )
           )
-        )
-        const fresh = A.dedupe(
-          A.flatMap(all, ({ file, specifier }) =>
-            Str.startsWith(".")(specifier)
-              ? [repo.relative(repo.resolve(repo.root, repo.dirname(file), specifier), repo.root)]
-              : []
+          const fresh = A.dedupe(
+            A.flatMap(all, ({ file, specifier }) =>
+              Str.startsWith(".")(specifier)
+                ? [repo.relative(repo.resolve(repo.root, repo.dirname(file), specifier), repo.root)]
+                : []
+            )
           )
-        )
-        frontier = A.filter(fresh, (file) => !A.contains(seen, file))
-        seen = A.appendAll(seen, frontier)
-      }
+          const next = A.filter(fresh, (file) => !A.contains(seen, file))
+          const reached = A.appendAll(seen, next)
+          return [
+            { seen: reached, packages: named },
+            { seen: reached, frontier: next, packages: named }
+          ] as const
+        })
+      )
+      const last = yield* Stream.runLast(waves)
+      const { seen, packages } = O.getOrElse(last, () => ({ seen: initial, packages: [] }))
       const files = yield* turboFiles
       const task = A.flatMap(files, ({ file, decoded }) =>
         file === "turbo.json" ? O.toArray(R.get(decoded.tasks, name)) : []

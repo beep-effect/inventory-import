@@ -162,9 +162,18 @@ function ItemEditorDialog({ base, initial, problems, notice }: ItemEditorState.S
   )
 }
 
-/** Changes an item from a pencil in its row or an Edit button on its phone card. */
+/**
+ * Changes an item from a pencil in its row or an Edit button on its phone card.
+ *
+ * @category models
+ */
 export type ItemEditorProps = { readonly item: StoredItem; readonly trigger: "Icon" | "Button" }
 
+/**
+ * Open an item’s edit form from its table row.
+ *
+ * @category constructors
+ */
 export function ItemEditor(props: ItemEditorProps) {
   const itemId = props.item.id
   const editor = useAtomValue(itemEditorOf(itemId))

@@ -8,6 +8,8 @@
  * request (Benjamin, 2026-11-30: "dev starts Alchemy's stack"). Both answer the same calls the same way: the harness
  * test beside the stack test holds that (tests-13).
  *
+ * **Details**
+ *
  * The one thing not to break: a call carries the person, never a name. The site hands on the session cookie and the
  * page's member header of the request it is answering (`carried`), and the model reads the session itself ("Forward the
  * cookie", the same day); nothing here says who acts.
@@ -128,7 +130,11 @@ import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 import { modelLiveMemberParam } from "../api/Model.contract.ts"
 import { $I } from "../internal/identity.ts"
 
-/** The client of the usage model's server Api (`TakeCall`), which only the site's own code holds. */
+/**
+ * The client of the usage model's server Api (`TakeCall`), which only the site's own code holds.
+ *
+ * @category models
+ */
 export type UsageServerClient = ClientOf<typeof UsageServerApi>
 
 /** The address the binding is reached at: a Worker's binding takes any host, and the path chooses the Api. */
@@ -138,6 +144,8 @@ const bound = "http://model"
  * The headers of the request being answered that a call to a model carries: the session cookie, which names the
  * member, and the page's member header, which can only refuse (`SessionLookup`). Nothing else of the browser's request
  * reaches the model's Worker on the site's own calls.
+ *
+ * @category constants
  */
 export const carried = A.make("cookie", pageMemberHeader)
 
@@ -156,6 +164,8 @@ const carriedOf = (headers: Headers.Headers): Headers.Headers =>
  * The service binding as the site's Worker holds it: a request in, a response out, as the platform's `fetch`.
  * Cloudflare's `Fetcher` is one; it is named by shape here, so code that is not the Worker's (the tests) compiles
  * without the Workers' types.
+ *
+ * @category models
  */
 export interface ModelBinding {
   readonly fetch: typeof globalThis.fetch
@@ -164,6 +174,8 @@ export interface ModelBinding {
 /**
  * A request for a hosted model's member Api: which model its address named, the request as it came, and the addressed
  * member of a live read.
+ *
+ * @category models
  */
 export interface MemberCall {
   readonly model: HostedModel
@@ -183,7 +195,11 @@ const memberForwardPath = ({ model, request }: Pick<MemberCall, "model" | "reque
   })
 }
 
-/** The model's Worker did not answer over the binding: a fault of the platform, said as a 502. */
+/**
+ * The model's Worker did not answer over the binding: a fault of the platform, said as a 502.
+ *
+ * @category errors
+ */
 export class ModelsUnreachable extends S.TaggedError<ModelsUnreachable, { readonly brand: unique symbol }>(
   $I.id("ModelsUnreachable")
 )(
@@ -193,15 +209,23 @@ export class ModelsUnreachable extends S.TaggedError<ModelsUnreachable, { readon
   { description: "The model's Worker did not answer over the binding: a fault of the platform, said as a 502." }
 ) {}
 
-/** The encoded form of `ModelsUnreachable`. */
 export declare namespace ModelsUnreachable {
+  /**
+   * The encoded form of `ModelsUnreachable`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ModelsUnreachable"
     readonly cause: S.Json
   }
 }
 
-/** The members provided by `Models`. */
+/**
+ * The members provided by `Models`.
+ *
+ * @category services
+ */
 export interface ModelsShape {
   /** The usage model's server Api, for one call: built in the caller's scope and gone with it. */
   readonly usageServer: Effect.Effect<UsageServerClient, never, Scope.Scope>
@@ -221,6 +245,8 @@ export interface ModelsShape {
  * The app's models as the site's Worker reaches them: the server Api's client, built for one call (in a Worker, a
  * client's connection may not outlive the request it was made in), and a member's request handed to the member Api,
  * the only one a page reaches. The two places they run are its two Layers: `overBinding` and `inMemoryHost`'s.
+ *
+ * @category services
  */
 export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models")) {
   /**
@@ -384,6 +410,8 @@ const carriedNow: Effect.Effect<Headers.Headers> = HttpServerRequest.HttpServerR
  * leads to), set to the id the send carries. The site never provides the library's flow, so the command's own id is
  * the flow's (`correlationFor`, Telemetry.ts of `@alchemy.run/domain`), and one search by it finds the person's request
  * and every write it led to. Written on the request's own span and the send's (`Span.onRequest`).
+ *
+ * @category programs
  */
 export const namesFlow = (commandId: string): Effect.Effect<void> =>
   Span.onRequest({ "domain.correlation_id": commandId })
@@ -400,11 +428,15 @@ const settleTick = Duration.millis(5)
  * The catalog's projections and queries write and read its two stores on this Worker's own D1 database, the one the
  * model's Worker is bound to when it runs.
  *
+ * **Details**
+ *
  * A commit forks the platform's deliveries from the request that made it (`enqueueWork` in
  * `@alchemy.run/domain/src/InMemory.ts`), and workerd drops a request's timers once it has answered, so a fork not yet
  * run never runs: the platform then holds itself busy for good (`draining`), every later read `atLeast` a commit
  * times out, and a group's accept never settles. The entry hands `settled` to `waitUntil` after every answer, so the
  * request that started a delivery lives until it is done.
+ *
+ * @category programs
  */
 export const inMemoryHost = () => {
   const made = InMemoryPlatform.make()
@@ -426,12 +458,14 @@ export const inMemoryHost = () => {
  * `uncounted` with the sentence a person reads (`uncountedSentence`), logged at Warn, and the askers answer by their
  * rules (`decisions/2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer.md`). Sent with the default
  * consistency, so a take never waits on a view.
+ *
+ * @category layers
  */
 export const ModelAllowanceOverUsage = Layer.effect(
   ModelAllowanceGateway,
   Effect.gen(function* () {
     const models = yield* Models
-    // Its span says what the call is for, and `refused` when the day's allowance is used up. `Span.outcome` goes
+    // Its span says what the call is for, and marks the outcome `refused` when the day's allowance is used up or the call could not be counted. `Span.outcome` goes
     // before `Effect.scoped`, so it reads the answer.
     const take: ModelAllowanceGatewayShape["take"] = Effect.fn("ModelAllowance.take")(
       function* (purpose: ModelCallPurpose): Effect.fn.Return<AllowanceAnswer, never, CurrentActor | Scope.Scope> {
@@ -505,7 +539,11 @@ const workerFailed =
           Effect.andThen(Effect.fail(StorageUnavailable.make({ during })))
         )
 
-/** Sends the staging command as the current session and waits for its D1 projection before the finish answers. */
+/**
+ * Sends the staging command as the current session and waits for its D1 projection before the finish answers.
+ *
+ * @category layers
+ */
 export const StageUploadOverCatalog = Layer.effect(
   StageUpload,
   Effect.gen(function* () {
@@ -644,6 +682,8 @@ const RecordSuggestionRefusal = S.Union([ImportNotFound, NotOpen, NotPermitted])
  * `Suggestions` agent acting for them (the server Api's session puts the agent's run on them, `ActingAgent`), and its
  * refusals and faults are logged, never said: the suggestions are already stored. The one thing not to break: every
  * send carries the press's own command id, so a press sent again is answered with the first receipt.
+ *
+ * @category layers
  */
 export const ImportCommandsOverCatalog = Layer.effect(
   ImportCommands,
@@ -691,7 +731,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         Effect.catch(() => Effect.logWarning("The import's rows did not catch up with its command"))
       )
     })
-    // The import's last change as the model holds it, for a reopen; an import it has no record of is not found.
+    // The import's last change as the model holds it, for confirm and reopen; an import it has no record of is not found.
     const lastChange = Effect.fnUntraced(function* ({
       importId,
       headers
@@ -712,7 +752,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       return held.value.changes
     })
 
-    // The import as the model holds it now, for a bridge that compares it with D1; none where it has no record.
+    // The import as the model holds it now, for a bridge that compares it with D1; none if the model has no record or the read fails.
     const heldNow = Effect.fnUntraced(function* ({
       importId,
       headers
@@ -728,7 +768,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         )
       )
     })
-    // BRIDGE (host-18): where the model and D1 disagree, D1's write goes ahead (Benjamin, 2026-11-30), and the log
+    // BRIDGE (host-18): where the model and D1 disagree, D1's write can go ahead (Benjamin, 2026-11-30), subject to the `NotOpen` checks for confirms, and the log
     // names what each holds: D1's as the endpoint counted it, the model's as it holds the import now.
     const disagreed = Effect.fnUntraced(function* ({
       importId,

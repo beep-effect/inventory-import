@@ -8,7 +8,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -45,9 +45,13 @@ interface Sizes {
   readonly brotli: number
 }
 
-/** A chunk's sizes and the sizes of each owner of its modules, in the order they were first met. */
-interface Chunk extends Sizes {
-  readonly owners: MutableHashMap.MutableHashMap<string, Sizes>
+/** The sizes and their first encounter, which breaks ties in the report. */
+interface RankedSizes extends Sizes {
+  readonly first: number
+}
+
+interface Chunk extends RankedSizes {
+  readonly owners: HashMap.HashMap<string, RankedSizes>
 }
 
 /**
@@ -103,7 +107,10 @@ export const ownerOf = (id: string): string => {
 }
 
 const largestFirst = <K>() =>
-  Order.flip(Order.mapInput(Order.Number, ([, sizes]: readonly [K, Sizes]) => sizes.rendered))
+  Order.combine(
+    Order.flip(Order.mapInput(Order.Number, ([, sizes]: readonly [K, RankedSizes]) => sizes.rendered)),
+    Order.mapInput(Order.Number, ([, sizes]: readonly [K, RankedSizes]) => sizes.first)
+  )
 
 const nothing: Sizes = { rendered: 0, brotli: 0 }
 
@@ -133,41 +140,36 @@ export const reportLines = Effect.fn("build.reportLines")(function* (input: {
       })
     )
   )
-  const chunks = MutableHashMap.empty<string, Chunk>()
-  A.forEach(R.values(data.nodeMetas), (meta) =>
-    A.forEach(R.toEntries(meta.moduleParts), ([name, partUid]) => {
+  const chunks = A.reduce(R.values(data.nodeMetas), HashMap.empty<string, Chunk>(), (chunks, meta) =>
+    A.reduce(R.toEntries(meta.moduleParts), chunks, (chunks, [name, partUid]) => {
       const found = O.filter(R.get(data.nodeParts, partUid), (part) => part.rendered > 0)
-      if (O.isNone(found)) return
-      const part: Sizes = found.value
-      const chunk = chunks.pipe(
-        MutableHashMap.get(name),
-        O.match({
-          onNone: (): Chunk => ({ ...nothing, owners: MutableHashMap.empty() }),
-          onSome: (known) => known
-        })
-      )
+      if (O.isNone(found)) return chunks
+      const part = found.value
+      const chunk = O.getOrElse(HashMap.get(chunks, name), (): Chunk => ({
+        ...nothing,
+        first: HashMap.size(chunks),
+        owners: HashMap.empty()
+      }))
       const owner = ownerOf(meta.id)
-      const sum = chunk.owners.pipe(
-        MutableHashMap.get(owner),
-        O.match({ onNone: () => nothing, onSome: (known) => known })
-      )
-      MutableHashMap.set(chunk.owners, owner, added(sum, part))
-      MutableHashMap.set(chunks, name, { ...added(chunk, part), owners: chunk.owners })
+      const owners = HashMap.modifyAt(chunk.owners, owner, (known) => {
+        const sum = O.getOrElse(known, () => ({ ...nothing, first: HashMap.size(chunk.owners) }))
+        return O.some({ ...added(sum, part), first: sum.first })
+      })
+      return HashMap.set(chunks, name, { ...added(chunk, part), first: chunk.first, owners })
     })
   )
-  const rows = chunks.pipe(
-    A.fromIterable,
-    A.filter(([name, chunk]) => Str.includes(input.filter)(name) && chunk.rendered > 2048),
-    A.sort(largestFirst<string>())
+  const rows = A.sort(
+    A.filter(A.fromIterable(chunks), ([name, chunk]) => Str.includes(input.filter)(name) && chunk.rendered > 2048),
+    largestFirst<string>()
   )
   return [
     ...A.map(rows, ([name, chunk]) => {
-      const owners = chunk.owners.pipe(
-        A.fromIterable,
-        A.sort(largestFirst<string>()),
-        A.take(8),
-        A.map(([owner, sum]) => `${owner} ${kb(sum.rendered)}`),
-        A.join(", ")
+      const owners = A.join(
+        A.map(
+          A.take(A.sort(A.fromIterable(chunk.owners), largestFirst<string>()), 8),
+          ([owner, sum]) => `${owner} ${kb(sum.rendered)}`
+        ),
+        ", "
       )
       return `${name}  ${kb(chunk.rendered)} (brotli ${kb(chunk.brotli)}): ${owners}`
     }),

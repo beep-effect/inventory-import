@@ -3,6 +3,8 @@
  * script where an effect/cli module can stand in its place (`docs/standards/commands-only.md`). The law refuses four
  * kinds of place, each counted in the file it is in:
  *
+ * **Details**
+ *
  * 1. A script file, among the files git would commit: a name ending `.mjs`, `.cjs`, `.js`, `.sh`, `.bash`, `.zsh`,
  *    `.py`, `.d.mts` or `.d.cts`, and every file with a folder (or a name) `scripts` on its path. Each is 1 place.
  * 2. A line of a `package.json`'s scripts that starts a command with `node`, `bash`, `sh`, `zsh`, `python` or
@@ -63,7 +65,11 @@ const standard = "docs/standards/commands-only.md"
 const closedListDecision =
   "explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md"
 
-/** One path that keeps its scripts on purpose: a file, or a folder with its closing slash, and why. */
+/**
+ * One path that keeps its scripts on purpose: a file, or a folder with its closing slash, and why.
+ *
+ * @category models
+ */
 export interface ScriptsException {
   readonly path: string
   readonly why: string
@@ -72,6 +78,8 @@ export interface ScriptsException {
 /**
  * The paths that keep their scripts on purpose, each Benjamin's decision (2026-11-29). Nothing else is excepted: a
  * file that is third-party or that a tool wants is refused until he decides.
+ *
+ * @category constants
  */
 export const scriptsExceptions: ReadonlyArray<ScriptsException> = [
   { path: ".agents/skills/", why: "vendored skills, kept as published" },
@@ -102,10 +110,14 @@ const ManifestFile = S.String.check(S.isPattern(/(?:^|\/)package\.json$/, { expe
 const isManifest = (file: string): boolean => S.is(ManifestFile)(file)
 
 /**
+ * Every runnable thing is a command, or a refusal and each place that runs a script instead
+ *
+ * **Details**
+ *
  * What `laws scripts` and its hook find: nothing; a refusal and each place, with its kind and what it runs; that git
  * could not list the files; a file or an exception it could not read; and the hook's refusal.
  *
- * @category schemas
+ * @category models
  */
 export const ScriptsFinding = S.TaggedUnion({
   Clean: {},
@@ -136,19 +148,14 @@ export const ScriptsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `ScriptsFinding`.
- *
- * @category models
- */
 export type ScriptsFinding = typeof ScriptsFinding.Type
 
-/**
- * The encoded value of `ScriptsFinding`, written out.
- *
- * @category models
- */
 export declare namespace ScriptsFinding {
+  /**
+   * The encoded form accepted by the `ScriptsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean" }
     | { readonly _tag: "Refused"; readonly broken: boolean }
@@ -188,7 +195,7 @@ const notRead = (exceptions: ReadonlyArray<ScriptsException>) =>
 /**
  * The line each finding prints, for a law with `exceptions`.
  *
- * @category rendering
+ * @category formatting
  */
 export const scriptsSentence = (exceptions: ReadonlyArray<ScriptsException>): ((finding: ScriptsFinding) => Line) =>
   ScriptsFinding.match({
@@ -270,7 +277,7 @@ const answered = (problems: ReadonlyArray<ScriptsFinding>): ReadonlyArray<Script
  * Reads every file git would commit, from the repository's root, but what `exceptions` names: the command passes
  * `scriptsExceptions`, a test the ones its tree holds.
  *
- * @category rules
+ * @category programs
  */
 export const scripts = Effect.fn("Scripts.scripts")(function* (
   exceptions: ReadonlyArray<ScriptsException>
@@ -301,9 +308,13 @@ export const scripts = Effect.fn("Scripts.scripts")(function* (
 })
 
 /**
+ * A PreToolUse payload for a Write call: its file
+ *
+ * **Details**
+ *
  * What Claude Code's `PreToolUse` hook on `Write` reads of its payload: the file about to be written.
  *
- * @category schemas
+ * @category models
  */
 export class ScriptsHookInput extends S.Opaque<ScriptsHookInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -314,12 +325,12 @@ export class ScriptsHookInput extends S.Opaque<ScriptsHookInput, { readonly bran
   }).pipe($I.annotate("ScriptsHookInput", { description: "A PreToolUse payload for a Write call: its file" }))
 ) {}
 
-/**
- * `ScriptsHookInput` as it is written.
- *
- * @category models
- */
 export declare namespace ScriptsHookInput {
+  /**
+   * The encoded form accepted by the `ScriptsHookInput` schema, with `tool_name`, `tool_input`, `file_path`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tool_name: "Write"
     readonly tool_input: { readonly file_path: string }
@@ -338,7 +349,11 @@ const nearestFolder: (dir: string) => Effect.Effect<string, RepoError, Repo> = E
   }
 )
 
-/** The checkout a folder is in, by git's answer; none outside one. */
+/**
+ * The checkout a folder is in, by git's answer; none outside one.
+ *
+ * @category programs
+ */
 export const checkoutOf = Effect.fn("Scripts.checkoutOf")(function* (
   dir: string
 ): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
@@ -353,7 +368,7 @@ export const checkoutOf = Effect.fn("Scripts.checkoutOf")(function* (
  * nothing for a payload it cannot read, a file outside a checkout or that git ignores, or an exception; and nothing
  * when anything fails: the hook never stops a write it cannot judge.
  *
- * @category rules
+ * @category programs
  */
 export const scriptsHook = Effect.fn("Scripts.scriptsHook")(
   function* (input: {
@@ -383,7 +398,7 @@ export const scriptsHook = Effect.fn("Scripts.scriptsHook")(
  * The hook's program: read the payload from standard input, and when the file is refused print why on standard error
  * and fail with `HookRefused`, whose exit code 2 tells Claude Code not to write it. Otherwise it prints nothing.
  *
- * @category use-cases
+ * @category programs
  */
 export const scriptsHookMain = Effect.fn("Scripts.scriptsHookMain")(function* (
   exceptions: ReadonlyArray<ScriptsException>

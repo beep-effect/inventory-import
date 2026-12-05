@@ -101,7 +101,7 @@ const machine = Effect.gen(function* () {
   } = dual(3, (command: string, args: ReadonlyArray<string>, cwd: string): Effect.Effect<ProcessResult> =>
     Effect.scoped(
       Effect.gen(function* () {
-        // Only the spawn is recovered: its platform error, or the one defect a place that cannot hold a command dies
+        // Two kinds of spawn failures are recovered: its platform error, or the one defect a place that cannot hold a command dies
         // with. A defect of reading the output, or of releasing the process, reaches the CLI's ending whole.
         const spawned: Result.Result<
           ChildProcessSpawner.ChildProcessHandle,

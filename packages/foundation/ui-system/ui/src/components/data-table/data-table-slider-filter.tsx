@@ -1,5 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Filters a numeric column by selecting bounds on a slider.
  *
  * @packageDocumentation
  */
@@ -58,6 +58,11 @@ interface DataTableSliderFilterProps<TData extends RowData> {
   title?: string
 }
 
+/**
+ * Adjust the numeric filter bounds using a slider.
+ *
+ * @category constructors
+ */
 export function DataTableSliderFilter<TData extends RowData>({ column, ...props }: DataTableSliderFilterProps<TData>) {
   return (
     <Subscribe source={column.table.atoms.columnFilters} selector={() => column.getFilterValue()}>
@@ -324,4 +329,9 @@ function parseRangeBound(value: unknown) {
   )
 }
 // Local change: the toolbar loads this module directly with React.lazy.
+/**
+ * Adjust the numeric filter bounds using a slider.
+ *
+ * @category constructors
+ */
 export default DataTableSliderFilter

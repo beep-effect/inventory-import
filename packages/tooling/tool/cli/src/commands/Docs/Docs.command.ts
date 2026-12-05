@@ -7,6 +7,8 @@
  * decodes with the schema of its type, one of sixteen; `docs graph` reads those folders as one corpus and reports on
  * it, failing nothing; `docs retype` rewrites the `type:` line of the documents of some types to another.
  *
+ * **Details**
+ *
  * The group is made from the root command it hangs under, read when a command runs, since the page is written from
  * the whole tree and the tree holds this group.
  *
@@ -86,8 +88,11 @@ const writeGlossary = Flag.Boolean("write").pipe(
 /**
  * The laws of `bun run beep laws`, each with what it checks and its reach: the rows of the root's `laws` group.
  *
- * @param root - `beep`'s root command.
- * @returns The rows, none when the root has no `laws` group.
+ * **Details**
+ *
+ * `root` — `beep`'s root command.
+ *
+ * Returns the rows, none when the root has no `laws` group.
  */
 const lawRowsOf = (root: Command.Command.Any): ReadonlyArray<LawRow> =>
   O.match(
@@ -105,8 +110,11 @@ const lawRowsOf = (root: Command.Command.Any): ReadonlyArray<LawRow> =>
  * Runs `self` with the corpus, read once for it. The corpus is built in the run's scope, as `Groups.command.ts` builds
  * the group's services; whatever in `self` asks for it shares the one read.
  *
- * @param self - What needs the corpus.
- * @returns `self`, given the corpus.
+ * **Details**
+ *
+ * `self` — What needs the corpus.
+ *
+ * Returns `self`, given the corpus.
  */
 const withCorpus = <A, E, R>(self: Effect.Effect<A, E, R | Corpus>) =>
   CorpusLive.pipe(
@@ -137,8 +145,11 @@ const migrateGlossaryCommand = Command.make("migrate-glossary", { write: writeGl
 /**
  * The page against the three CLIs' help, then whether that help is whole; each CLI is read once.
  *
- * @param root - `beep`'s root command.
- * @returns The page's findings and the help's, printed.
+ * **Details**
+ *
+ * `root` — `beep`'s root command.
+ *
+ * Returns the page's findings and the help's, printed.
  */
 const pageAndHelp = (root: Command.Command.Any) =>
   root.pipe(
@@ -163,8 +174,11 @@ const pageAndHelp = (root: Command.Command.Any) =>
  * every document's frontmatter decodes with the schema of its type, one of sixteen, and the goals' and explorations'
  * READMEs name the words those schemas declare (`typesCheck`). The corpus is read once for the last three parts.
  *
- * @param root - The root command, read when the check runs.
- * @returns The command.
+ * **Details**
+ *
+ * `root` — The root command, read when the check runs.
+ *
+ * Returns the command.
  */
 const docsCheckCommand = (root: () => Command.Command.Any) =>
   Command.make("check", {}, () =>
@@ -256,8 +270,11 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
  * `docs commands [--write]`: `docs/commands.md` against what the commands' own words make of it, written with
  * `--write`.
  *
- * @param root - The root command, read when the command runs.
- * @returns The command.
+ * **Details**
+ *
+ * `root` — The root command, read when the command runs.
+ *
+ * Returns the command.
  */
 const docsCommandsCommand = (root: () => Command.Command.Any) =>
   Command.make("commands", { write }, (flags) =>
@@ -281,8 +298,11 @@ const docsCommandsCommand = (root: () => Command.Command.Any) =>
  * `docs map [--write]`: the map page against what the module kinds and the standards make of it, written with
  * `--write`.
  *
- * @param root - The root command, read when the command runs, for the names of the laws.
- * @returns The command.
+ * **Details**
+ *
+ * `root` — The root command, read when the command runs, for the names of the laws.
+ *
+ * Returns the command.
  */
 const docsMapCommand = (root: () => Command.Command.Any) =>
   Command.make("map", { write: writeMap }, (flags) =>
@@ -542,8 +562,13 @@ const docsExamplesCommand = Command.make(
 /**
  * The `docs` group, under the root command it is given.
  *
- * @param root - The root command, read when a command of the group runs.
- * @returns The group.
+ * **Details**
+ *
+ * `root` — The root command, read when a command of the group runs.
+ *
+ * Returns the group.
+ *
+ * @category programs
  */
 export const docsCommand = (root: () => Command.Command.Any) =>
   Command.make("docs").pipe(

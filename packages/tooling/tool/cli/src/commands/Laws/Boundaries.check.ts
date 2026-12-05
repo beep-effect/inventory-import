@@ -4,6 +4,8 @@
  * every workspace's `package.json` (`beep.family`, and for a context package `beep.context` and `beep.layer`) and
  * every import specifier under its `src` and `test`, and fails on:
  *
+ * **Details**
+ *
  * - a workspace package imported but not declared: from `src`, in dependencies or peerDependencies; from `test`,
  *   in devDependencies too;
  * - a declared or imported workspace package the importer's row does not allow;
@@ -89,6 +91,7 @@ import { objectOf, stringsIn } from "../../Sync.rules.ts"
 import { $I } from "../../internal/identity.ts"
 import { isWrittenExample } from "../Docs/Examples.rules.ts"
 import { Importer, Layer, endingOf, kinds, renamed } from "./Kinds.schema.ts"
+import type { WrittenImport } from "./internal/importsCode.ts"
 import { readImports, readWrittenImports } from "./internal/importsCode.ts"
 import { PatternReading, readPatternKey } from "./internal/patternKeysCode.ts"
 import type { Node } from "./internal/tryCode.ts"
@@ -112,10 +115,14 @@ const BesideCodeFile = S.String.check(
 )
 
 /**
+ * Every workspace within its row, or each import against it
+ *
+ * **Details**
+ *
  * What `laws boundaries` finds: every workspace within its row, or a refusal and each import or declaration against
  * it.
  *
- * @category schemas
+ * @category models
  */
 export const BoundariesFinding = S.TaggedUnion({
   Held: { workspaces: S.Int.pipe(S.annotateKey({ description: "How many workspaces were read" })) },
@@ -243,46 +250,115 @@ export const BoundariesFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("BoundariesFinding", { description: "Every workspace within its row, or each import against it" }))
 
-/**
- * The decoded value of `BoundariesFinding`.
- *
- * @category models
- */
 export type BoundariesFinding = typeof BoundariesFinding.Type
 
-/** The encoded value of `BoundariesFinding`, written out, and each of its cases. */
 export declare namespace BoundariesFinding {
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"Held"`. Read the decoded payload from `workspaces`.
+   *
+   * @category models
+   */
   export type Held = Extract<BoundariesFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `BoundariesFinding` in its serialized form, with `workspaces`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly workspaces: number
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<BoundariesFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `BoundariesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"DeclaredAgainstRow"`.
+   *
+   * @category models
+   */
   export type DeclaredAgainstRow = Extract<BoundariesFinding, { readonly _tag: "DeclaredAgainstRow" }>
+  /**
+   * The wire representation of the `DeclaredAgainstRow` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DeclaredAgainstRow {
+    /**
+     * The `DeclaredAgainstRow` case of `BoundariesFinding` in its serialized form, with `name`, `dependency`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DeclaredAgainstRow"
       readonly name: string
       readonly dependency: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"IntoApps"`.
+   *
+   * @category models
+   */
   export type IntoApps = Extract<BoundariesFinding, { readonly _tag: "IntoApps" }>
+  /**
+   * The wire representation of the `IntoApps` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace IntoApps {
+    /**
+     * The `IntoApps` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "IntoApps"
       readonly where: string
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"Undeclared"`.
+   *
+   * @category models
+   */
   export type Undeclared = Extract<BoundariesFinding, { readonly _tag: "Undeclared" }>
+  /**
+   * The wire representation of the `Undeclared` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Undeclared {
+    /**
+     * The `Undeclared` case of `BoundariesFinding` in its serialized form, with `where`, `imported`, `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Undeclared"
       readonly where: string
@@ -290,8 +366,23 @@ export declare namespace BoundariesFinding {
       readonly name: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"UndeclaredThirdParty"`.
+   *
+   * @category models
+   */
   export type UndeclaredThirdParty = Extract<BoundariesFinding, { readonly _tag: "UndeclaredThirdParty" }>
+  /**
+   * The wire representation of the `UndeclaredThirdParty` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UndeclaredThirdParty {
+    /**
+     * The `UndeclaredThirdParty` case of `BoundariesFinding` in its serialized form, with `where`, `imported`, `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UndeclaredThirdParty"
       readonly where: string
@@ -299,8 +390,23 @@ export declare namespace BoundariesFinding {
       readonly name: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"TestOnly"`.
+   *
+   * @category models
+   */
   export type TestOnly = Extract<BoundariesFinding, { readonly _tag: "TestOnly" }>
+  /**
+   * The wire representation of the `TestOnly` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TestOnly {
+    /**
+     * The `TestOnly` case of `BoundariesFinding` in its serialized form, with `where`, `imported`, `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TestOnly"
       readonly where: string
@@ -308,16 +414,46 @@ export declare namespace BoundariesFinding {
       readonly name: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"ImportedAgainstRow"`.
+   *
+   * @category models
+   */
   export type ImportedAgainstRow = Extract<BoundariesFinding, { readonly _tag: "ImportedAgainstRow" }>
+  /**
+   * The wire representation of the `ImportedAgainstRow` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ImportedAgainstRow {
+    /**
+     * The `ImportedAgainstRow` case of `BoundariesFinding` in its serialized form, with `where`, `imported`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ImportedAgainstRow"
       readonly where: string
       readonly imported: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"ClosedKind"`.
+   *
+   * @category models
+   */
   export type ClosedKind = Extract<BoundariesFinding, { readonly _tag: "ClosedKind" }>
+  /**
+   * The wire representation of the `ClosedKind` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ClosedKind {
+    /**
+     * The `ClosedKind` case of `BoundariesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ClosedKind"
       readonly where: string
@@ -327,32 +463,92 @@ export declare namespace BoundariesFinding {
       readonly importedBy: ReadonlyArray<Importer.Encoded>
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"ForeignHostFile"`.
+   *
+   * @category models
+   */
   export type ForeignHostFile = Extract<BoundariesFinding, { readonly _tag: "ForeignHostFile" }>
+  /**
+   * The wire representation of the `ForeignHostFile` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ForeignHostFile {
+    /**
+     * The `ForeignHostFile` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ForeignHostFile"
       readonly where: string
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"DrizzleOutside"`.
+   *
+   * @category models
+   */
   export type DrizzleOutside = Extract<BoundariesFinding, { readonly _tag: "DrizzleOutside" }>
+  /**
+   * The wire representation of the `DrizzleOutside` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DrizzleOutside {
+    /**
+     * The `DrizzleOutside` case of `BoundariesFinding` in its serialized form, with `where`, `imported`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DrizzleOutside"
       readonly where: string
       readonly imported: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"DeclaresDrizzle"`.
+   *
+   * @category models
+   */
   export type DeclaresDrizzle = Extract<BoundariesFinding, { readonly _tag: "DeclaresDrizzle" }>
+  /**
+   * The wire representation of the `DeclaresDrizzle` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DeclaresDrizzle {
+    /**
+     * The `DeclaresDrizzle` case of `BoundariesFinding` in its serialized form, with `name`, `dependency`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DeclaresDrizzle"
       readonly name: string
       readonly dependency: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"TableOutside"`.
+   *
+   * @category models
+   */
   export type TableOutside = Extract<BoundariesFinding, { readonly _tag: "TableOutside" }>
+  /**
+   * The wire representation of the `TableOutside` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TableOutside {
+    /**
+     * The `TableOutside` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`, `ending`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TableOutside"
       readonly where: string
@@ -360,40 +556,115 @@ export declare namespace BoundariesFinding {
       readonly ending: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"TableReexport"`.
+   *
+   * @category models
+   */
   export type TableReexport = Extract<BoundariesFinding, { readonly _tag: "TableReexport" }>
+  /**
+   * The wire representation of the `TableReexport` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TableReexport {
+    /**
+     * The `TableReexport` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TableReexport"
       readonly where: string
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"DriverServerHalf"`.
+   *
+   * @category models
+   */
   export type DriverServerHalf = Extract<BoundariesFinding, { readonly _tag: "DriverServerHalf" }>
+  /**
+   * The wire representation of the `DriverServerHalf` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DriverServerHalf {
+    /**
+     * The `DriverServerHalf` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DriverServerHalf"
       readonly where: string
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"HostOutside"`.
+   *
+   * @category models
+   */
   export type HostOutside = Extract<BoundariesFinding, { readonly _tag: "HostOutside" }>
+  /**
+   * The wire representation of the `HostOutside` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HostOutside {
+    /**
+     * The `HostOutside` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HostOutside"
       readonly where: string
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"BrowserServerHalf"`.
+   *
+   * @category models
+   */
   export type BrowserServerHalf = Extract<BoundariesFinding, { readonly _tag: "BrowserServerHalf" }>
+  /**
+   * The wire representation of the `BrowserServerHalf` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace BrowserServerHalf {
+    /**
+     * The `BrowserServerHalf` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "BrowserServerHalf"
       readonly where: string
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"OneFileKey"`.
+   *
+   * @category models
+   */
   export type OneFileKey = Extract<BoundariesFinding, { readonly _tag: "OneFileKey" }>
+  /**
+   * The wire representation of the `OneFileKey` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace OneFileKey {
+    /**
+     * The `OneFileKey` case of `BoundariesFinding` in its serialized form, with `where`, `key`, `layer`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "OneFileKey"
       readonly where: string
@@ -401,8 +672,23 @@ export declare namespace BoundariesFinding {
       readonly layer: Layer.Encoded
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"NotAKindPattern"`.
+   *
+   * @category models
+   */
   export type NotAKindPattern = Extract<BoundariesFinding, { readonly _tag: "NotAKindPattern" }>
+  /**
+   * The wire representation of the `NotAKindPattern` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAKindPattern {
+    /**
+     * The `NotAKindPattern` case of `BoundariesFinding` in its serialized form, with `where`, `key`, `layer`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAKindPattern"
       readonly where: string
@@ -410,32 +696,92 @@ export declare namespace BoundariesFinding {
       readonly layer: Layer.Encoded
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"DeclaresScratchpad"`.
+   *
+   * @category models
+   */
   export type DeclaresScratchpad = Extract<BoundariesFinding, { readonly _tag: "DeclaresScratchpad" }>
+  /**
+   * The wire representation of the `DeclaresScratchpad` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DeclaresScratchpad {
+    /**
+     * The `DeclaresScratchpad` case of `BoundariesFinding` in its serialized form, with `name`, `dependency`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DeclaresScratchpad"
       readonly name: string
       readonly dependency: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"IntoScratchpad"`.
+   *
+   * @category models
+   */
   export type IntoScratchpad = Extract<BoundariesFinding, { readonly _tag: "IntoScratchpad" }>
+  /**
+   * The wire representation of the `IntoScratchpad` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace IntoScratchpad {
+    /**
+     * The `IntoScratchpad` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "IntoScratchpad"
       readonly where: string
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"OutOfPackage"`.
+   *
+   * @category models
+   */
   export type OutOfPackage = Extract<BoundariesFinding, { readonly _tag: "OutOfPackage" }>
+  /**
+   * The wire representation of the `OutOfPackage` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace OutOfPackage {
+    /**
+     * The `OutOfPackage` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "OutOfPackage"
       readonly where: string
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"UnknownFamily"`.
+   *
+   * @category models
+   */
   export type UnknownFamily = Extract<BoundariesFinding, { readonly _tag: "UnknownFamily" }>
+  /**
+   * The wire representation of the `UnknownFamily` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnknownFamily {
+    /**
+     * The `UnknownFamily` case of `BoundariesFinding` in its serialized form, with `name`, `word`, `accepted`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UnknownFamily"
       readonly name: string
@@ -443,8 +789,23 @@ export declare namespace BoundariesFinding {
       readonly accepted: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"UnknownLayer"`.
+   *
+   * @category models
+   */
   export type UnknownLayer = Extract<BoundariesFinding, { readonly _tag: "UnknownLayer" }>
+  /**
+   * The wire representation of the `UnknownLayer` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnknownLayer {
+    /**
+     * The `UnknownLayer` case of `BoundariesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UnknownLayer"
       readonly name: string
@@ -453,6 +814,11 @@ export declare namespace BoundariesFinding {
       readonly accepted: ReadonlyArray<string>
     }
   }
+  /**
+   * The encoded form accepted by the `BoundariesFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Held.Encoded
     | Refused.Encoded
@@ -571,7 +937,7 @@ const importerName = (from: Importer): string => (from === "app" ? "the app" : `
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const boundariesSentence: (finding: BoundariesFinding) => Line = BoundariesFinding.match({
   Held: ({ workspaces }) => out(`check-boundaries OK  ${workspaces} workspaces`),
@@ -856,7 +1222,9 @@ const contextMay: {
 /**
  * Whether a workspace of kind `a` may depend on one of kind `b`.
  *
- * Nothing depends on `tooling`: the repository's own commands are run by the root, never imported by a package.
+ * **Details**
+ *
+ * Repository commands are run by the root. The documentation model is shared by the CLI and the reference app.
  * Nothing depends on `infra` either: it declares what is deployed, so nothing that is deployed may import it, the
  * app included; the app's stack test is the one exception, made outside this table (`localStackEntry`). An `infra`
  * package itself may use the foundation and nothing else, but for the model's Worker, also made outside this table
@@ -867,7 +1235,7 @@ const contextMay: {
  * notion of a test, so a test outside the package may not import it either. An `ontology` package may use the
  * foundation, the kernel (where the vocabulary and the records it reads live) and a context's contract package.
  *
- * @category rules
+ * @category predicates
  */
 export const allowed =
   (a: WorkspaceKind) =>
@@ -902,7 +1270,7 @@ export const allowed =
  * dependencies, and a file under the app's `test` folder may import that package's `InventoryDev` entry and no other.
  * Its `src` still may not: nothing that is deployed imports what deploys it.
  *
- * @category rules
+ * @category constants
  */
 export const localStackEntry = "InventoryDev"
 
@@ -914,14 +1282,14 @@ export const localStackEntry = "InventoryDev"
  * and a file under its `src` may import that app's `Worker` entry and no other: the rest of the app is still not
  * infra's to read, and no other app is infra's at all, the site's included, whose stack test depends on infra.
  *
- * @category rules
+ * @category constants
  */
 export const workerEntry = "Worker"
 
 /**
  * The one app an infra package may declare: the model's Worker (`workerEntry`).
  *
- * @category rules
+ * @category constants
  */
 export const modelApp = "@inventory/model-app"
 
@@ -931,7 +1299,7 @@ export const modelApp = "@inventory/model-app"
  * entries whose file is a `.table.ts`, so a foreign key across contexts is typed. Any other entry of that host, a
  * type-only import and a test's included, is refused (`ForeignHostFile`); a `.relations.ts` is not a table.
  *
- * @category rules
+ * @category constants
  */
 export const tablesOnly = "table"
 
@@ -941,7 +1309,7 @@ export const tablesOnly = "table"
  * one table imported by a contract would ship sqlite-core to the browser. Better Auth's Drizzle adapter is held with
  * them, since it brings drizzle-orm wherever it is imported.
  *
- * @category rules
+ * @category constants
  */
 export const drizzlePackages: ReadonlyArray<string> = ["drizzle-orm", "drizzle-kit", "@better-auth/drizzle-adapter"]
 
@@ -949,7 +1317,7 @@ export const drizzlePackages: ReadonlyArray<string> = ["drizzle-orm", "drizzle-k
  * The two drivers that may import Drizzle: the D1 driver, which holds the Drizzle service and its batch bridge, and the
  * Better Auth driver, which runs Better Auth on its Drizzle adapter.
  *
- * @category rules
+ * @category constants
  */
 export const drizzleDrivers: ReadonlyArray<string> = ["@beep/d1", "@beep/better-auth"]
 
@@ -957,7 +1325,7 @@ export const drizzleDrivers: ReadonlyArray<string> = ["@beep/d1", "@beep/better-
  * The entries of other packages that load Drizzle, held as its packages are: Better Auth's own subpath re-exports its
  * Drizzle adapter, and Alchemy's Better Auth layer of that name imports it.
  *
- * @category rules
+ * @category constants
  */
 export const drizzleEntries: ReadonlyArray<string> = [
   "better-auth/adapters/drizzle",
@@ -967,9 +1335,17 @@ export const drizzleEntries: ReadonlyArray<string> = [
 /**
  * What of Drizzle a module specifier names: its package, or one of `drizzleEntries` (or a path under one).
  *
- * @example drizzleNamed("drizzle-orm/sqlite-core") // O.some("drizzle-orm")
- * @example drizzleNamed("better-auth/adapters/drizzle") // O.some("better-auth/adapters/drizzle")
- * @category rules
+ * **Example** (Identifying the package behind a Drizzle subpath)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { drizzleNamed } from "./Boundaries.check.ts"
+ *
+ * drizzleNamed("drizzle-orm/sqlite-core") // => O.some("drizzle-orm")
+ * drizzleNamed("better-auth/adapters/drizzle") // => O.some("better-auth/adapters/drizzle")
+ * ```
+ *
+ * @category getters
  */
 export const drizzleNamed = (specifier: string): O.Option<string> =>
   packageNameOf(specifier).pipe(
@@ -983,7 +1359,7 @@ export const drizzleNamed = (specifier: string): O.Option<string> =>
  * The entries of the two Drizzle drivers a web package may import: the browser half of Better Auth's driver
  * (Benjamin, 2026-11-26). The rest of those drivers is the server's, which runs on Drizzle.
  *
- * @category rules
+ * @category constants
  */
 export const webDriverEntries: ReadonlyArray<string> = ["@beep/better-auth/Client", "@beep/better-auth/ClientSchema"]
 
@@ -1022,7 +1398,7 @@ const drizzleInApp = (path: string): boolean =>
  * the app's server tests, for step 8's parity test, and the model Worker's source, which has no browser code. No other
  * folder of those apps' tests is one.
  *
- * @category rules
+ * @category getters
  */
 export const drizzleAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/server/", "apps/model/src/"]
 
@@ -1036,7 +1412,7 @@ export const drizzleAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/ser
  * 2026-12-03-the-apps-browser-code-takes-only-a-drivers-browser-half.md; `BrowserServerHalf`). Drizzle itself stays in
  * the narrower `drizzleAppPlaces`.
  *
- * @category rules
+ * @category getters
  */
 export const hostAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/server/", "apps/model/"]
 
@@ -1107,7 +1483,7 @@ const patternOf = (key: string): O.Option<KeyPattern> => S.decodeOption(PatternK
  * Under a pattern key the kind is the specifier's own ending (decision 25b): `./Item/ItemStore.port` resolves through
  * `"./*.port": "./src/*.port.ts"` to `./src/Item/ItemStore.port.ts`.
  *
- * @category rules
+ * @category getters
  */
 export const resolveExport = ({
   exports,
@@ -1168,7 +1544,7 @@ const shutsInternal = ({ key, target }: { readonly key: string; readonly target:
  * key that shuts an `internal/` folder (`shutsInternal`) opens no kind. A UI
  * package's keys are `laws pattern-keys`', and the kit's vendored keys `laws exports`'.
  *
- * @category rules
+ * @category getters
  */
 export const keysAgainstKinds = ({
   where,
@@ -1203,7 +1579,7 @@ class RootDeclared extends S.Opaque<RootDeclared, { readonly brand: unique symbo
 /**
  * Checks every workspace under `apps` and `packages`.
  *
- * @category rules
+ * @category programs
  */
 export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effect.fn.Return<
   ReadonlyArray<BoundariesFinding>,
@@ -1372,7 +1748,10 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       })
       const kindIn = (other: string): O.Option<WorkspaceKind> =>
         O.flatMap(R.get(byName, other), (found) => Result.getSuccess(kindOf(found)))
-      const may = (other: string): boolean => !O.exists(O.all([kind, kindIn(other)]), ([a, b]) => !allowed(a)(b))
+      const readsDocModel = name === "@beep/repo-cli" || name === "@inventory/docs"
+      const may = (other: string): boolean =>
+        (readsDocModel && other === "@beep/doc-model") ||
+        !O.exists(O.all([kind, kindIn(other)]), ([a, b]) => !allowed(a)(b))
       // What its code may import (dependencies and peerDependencies), and what its tests may import besides
       // (devDependencies).
       const forCode = R.keys({ ...workspace.manifest.dependencies, ...workspace.manifest.peerDependencies })
@@ -1742,60 +2121,66 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
                 A.filter(named(file, text), (specifier) => intoScratchpad(file, specifier)),
                 (specifier) => BoundariesFinding.cases.IntoScratchpad.make({ where, specifier })
               )
-              const ofImport = ({
+              const thirdPartyFindings = (imported: string): ReadonlyArray<BoundariesFinding> => {
+                if (A.contains(thirdParty, imported)) return A.empty<BoundariesFinding>()
+                return A.contains(forTests, imported)
+                  ? testOnlyFinding(imported)
+                  : A.of(BoundariesFinding.cases.UndeclaredThirdParty.make({ where, imported, name }))
+              }
+              type PackageImport = { readonly imported: string; readonly specifier: string; readonly typeOnly: boolean }
+
+              // An app test may load the local stack. The stack's code may load the Worker's entry.
+              const stackEntryAllowed = ({ imported, specifier }: PackageImport): boolean =>
+                code
+                  ? forStack(imported) && specifier === `${imported}/${workerEntry}`
+                  : forStackTest(imported) && specifier === `${imported}/${localStackEntry}`
+
+              // Once the row permits this dependency, the entry itself must be open to the importing file.
+              const entryFindings = ({
+                imported,
                 specifier,
                 typeOnly
-              }: {
-                readonly specifier: string
-                readonly typeOnly: boolean
-              }): ReadonlyArray<BoundariesFinding> => {
-                const byPath = pathFinding(specifier)
-                if (O.isSome(byPath)) return A.of(byPath.value)
-                // Drizzle by its name, by an entry that loads it, or through a `#` alias.
-                const drizzle = drizzleFindings({ file, specifier })
-                if (A.isReadonlyArrayNonEmpty(drizzle)) return drizzle
-                // The app's browser code: no host, and a driver's browser half alone, a type included.
-                const browser = browserFindings({ file, specifier })
-                if (A.isReadonlyArrayNonEmpty(browser)) return browser
-                // A path, a built-in or an alias names no package: what a path breaks is asked above.
-                const packageNamed = packageNameOf(specifier)
-                if (O.isNone(packageNamed)) return A.empty<BoundariesFinding>()
-                const imported = packageNamed.value
-                if (imported === name) return A.empty<BoundariesFinding>()
-                if (!R.has(byName, imported)) {
-                  if (A.contains(thirdParty, imported)) return A.empty<BoundariesFinding>()
-                  // Declared by the workspace for its tests only: said as that, with where to move it.
-                  return A.contains(forTests, imported)
-                    ? testOnlyFinding(imported)
-                    : A.of(BoundariesFinding.cases.UndeclaredThirdParty.make({ where, imported, name }))
-                }
+              }: PackageImport): ReadonlyArray<BoundariesFinding> => {
+                const entry = { where, imported, specifier }
+                const table = tableOutside({ file, ...entry })
+                if (O.isSome(table)) return A.of(table.value)
+                const half = serverHalf(entry)
+                if (O.isSome(half)) return A.of(half.value)
+                if (fromForeignHost(imported)) return tableOnly(entry)
+                return code && !typeOnly ? closedKind(entry) : A.empty<BoundariesFinding>()
+              }
+              const workspaceFindings = (entry: PackageImport): ReadonlyArray<BoundariesFinding> => {
+                const { imported } = entry
                 if (!A.contains(declared, imported)) {
                   return A.of(BoundariesFinding.cases.Undeclared.make({ where, imported, name }))
                 }
-                // Before the exceptions: the Worker's is for the code, so declared for the tests only it is not there.
+                // A worker declared only for tests is unavailable to source, even through the stack exception.
                 if (testOnly(imported)) return testOnlyFinding(imported)
-                if (!code && forStackTest(imported) && specifier === `${imported}/${localStackEntry}`) {
-                  return A.empty<BoundariesFinding>()
-                }
-                if (code && forStack(imported) && specifier === `${imported}/${workerEntry}`) {
-                  return A.empty<BoundariesFinding>()
-                }
-                if (!may(imported)) {
-                  return A.of(BoundariesFinding.cases.ImportedAgainstRow.make({ where, imported }))
-                }
-                const table = tableOutside({ file, imported, specifier, where })
-                if (O.isSome(table)) return A.of(table.value)
-                const half = serverHalf({ imported, specifier, where })
-                if (O.isSome(half)) return A.of(half.value)
-                if (fromForeignHost(imported)) return tableOnly({ where, imported, specifier })
-                return code && !typeOnly ? closedKind({ where, imported, specifier }) : A.empty<BoundariesFinding>()
+                if (stackEntryAllowed(entry)) return A.empty<BoundariesFinding>()
+                if (!may(imported)) return A.of(BoundariesFinding.cases.ImportedAgainstRow.make({ where, imported }))
+                return entryFindings(entry)
+              }
+              const ofImport = ({ specifier, typeOnly }: WrittenImport): ReadonlyArray<BoundariesFinding> => {
+                const byPath = pathFinding(specifier)
+                if (O.isSome(byPath)) return A.of(byPath.value)
+                const drizzle = drizzleFindings({ file, specifier })
+                if (A.isReadonlyArrayNonEmpty(drizzle)) return drizzle
+                const browser = browserFindings({ file, specifier })
+                if (A.isReadonlyArrayNonEmpty(browser)) return browser
+                const packageNamed = packageNameOf(specifier)
+                if (O.isNone(packageNamed) || packageNamed.value === name) return A.empty<BoundariesFinding>()
+                const imported = packageNamed.value
+                return R.has(byName, imported)
+                  ? workspaceFindings({ imported, specifier, typeOnly })
+                  : thirdPartyFindings(imported)
               }
               return A.appendAll(
                 globbed,
-                A.flatMap(readWrittenImports({ file, source: text }), ({ specifier, typeOnly, reexport }) => {
+                A.flatMap(readWrittenImports({ file, source: text }), (written) => {
+                  const { specifier, reexport } = written
                   const handedOn = reexport ? tableReexport({ file, specifier, where }) : A.empty<BoundariesFinding>()
                   const onlyByTests = code ? patternOnly(where, specifier) : A.empty<BoundariesFinding>()
-                  return A.flatten([handedOn, onlyByTests, ofImport({ specifier, typeOnly })])
+                  return A.flatten([handedOn, onlyByTests, ofImport(written)])
                 })
               )
             })

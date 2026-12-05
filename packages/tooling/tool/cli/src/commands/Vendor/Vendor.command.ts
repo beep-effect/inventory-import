@@ -20,7 +20,11 @@ const source = Flag.Directory("source").pipe(
   Flag.optional
 )
 
-/** `vendor check`: every vendored file still matches its recorded hash. */
+/**
+ * `vendor check`: every vendored file still matches its recorded hash.
+ *
+ * @category programs
+ */
 export const vendorCheckCommand = Command.make("check", { source }, (flags) =>
   flags.source.pipe(vendorCheck, Effect.flatMap(emit(vendorCheckSentence)))
 ).pipe(
@@ -37,7 +41,11 @@ const commit = Flag.String("commit").pipe(
   Flag.optional
 )
 
-/** `vendor sync --from <checkout> [--commit <sha>]`: copies the used subset of the kit and records its hashes. */
+/**
+ * `vendor sync --from <checkout> [--commit <sha>]`: copies the used subset of the kit and records its hashes.
+ *
+ * @category programs
+ */
 export const vendorSyncCommand = Command.make("sync", { from, commit }, (flags) =>
   Effect.flatMap(vendorSync(flags.from, flags.commit), emit(vendorSyncSentence))
 ).pipe(
@@ -48,7 +56,11 @@ export const vendorSyncCommand = Command.make("sync", { from, commit }, (flags) 
   })
 )
 
-/** The `vendor` group. */
+/**
+ * The `vendor` group.
+ *
+ * @category programs
+ */
 export const vendorCommand = Command.make("vendor").pipe(
   Command.withDescription("The kit packages vendored from beep-effect, and the Alchemy packages kept as files"),
   example({ words: "--help", does: "Lists the vendored packages' commands" }),

@@ -5,8 +5,8 @@
  */
 
 import * as A from "effect/Array"
-import * as MutableList from "effect/MutableList"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { KnownText, UnknownSetting } from "@beep/agent-record-model/Common"
@@ -34,23 +34,20 @@ const readPage = (part: TranscriptPart) => part.bytes.pipe(decodeEvidenceText, O
 /**
  * Read session identity and git context from captured T3 Code evidence.
  *
- * @category getters
+ * @category converting
  */
 export const parseT3 = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRows => {
-  const unread = MutableList.make<WitnessUnread>()
-  return rebuildSessionPages({
-    parts,
-    unread,
-    readPage: (part) => {
-      const page = O.filter(
-        readPage(part),
-        (value) =>
-          t3ThreadOf(part.segment.file) === value.thread.thread_id &&
-          A.every(value.events, (event) => (event.thread_id ?? event.stream_id) === value.thread.thread_id)
-      )
-      if (O.isNone(page)) {
-        MutableList.append(
-          unread,
+  const [pages, failures] = A.partition(parts, (part) => {
+    const page = O.filter(
+      readPage(part),
+      (value) =>
+        t3ThreadOf(part.segment.file) === value.thread.thread_id &&
+        A.every(value.events, (event) => (event.thread_id ?? event.stream_id) === value.thread.thread_id)
+    )
+    return O.match(page, {
+      onSome: ({ thread }) => Result.succeed({ thread, segment: part.segment }),
+      onNone: () =>
+        Result.fail(
           WitnessUnread.make({
             harness: "T3Code",
             parsedBy: t3ParserVersion,
@@ -61,9 +58,12 @@ export const parseT3 = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRo
               : "invalid T3 Code event page"
           })
         )
-      }
-      return page
-    },
+    })
+  })
+  return rebuildSessionPages({
+    first: A.headNonEmpty(parts).segment,
+    pages,
+    failures,
     sessionFields: ({ thread, evidence }) => ({
       session: SessionKey.make({ harness: "T3Code", sessionId: thread.thread_id }),
       file: t3ThreadFile(thread.thread_id),

@@ -1,15 +1,16 @@
 /**
- * Who is signed in, as atoms, read through the browser HTTP boundary: this module is in the sign-in screen's first
- * download, without the API client or contract. The answer is read by `askSession` (./Session.runtime.ts) and decoded
- * by a module of its own (./SessionDecode.rules.ts), asked for beside the first request. The rule this file
- * protects: the session is asked for once per page load and shared; it is asked again after signing in, creating an
- * organization, switching organization, and when the server says this page's idea of who is signed in is out of date.
- * One page is one member's: asked again, the page keeps the member it had, and an answer that is somebody else, another
- * organization or nobody leaves the page (a full page load, as signing out is), so nothing a person typed, chose or
- * read is there for whoever is next. Only the person's own switch of organization goes on without one, as Benjamin
- * decided (2026-11-19, "atoms, the reads after a sign-out or a switch"): a switch back shows the rows at once. Every tab
- * of the browser shares one session cookie, so each sign-in, sign-out, switch and session found ended is said to the
- * other tabs (`changedKey` in localStorage), and each of them asks again at once, as it does when it is shown again.
+ * The session atoms share one request per page load. Signing in, creating or switching organization, and a server
+ * response that invalidates the current session each trigger a fresh read. The first sign-in screen can draw while
+ * `askSession` loads `decodeSession` alongside the request.
+ *
+ * **Details**
+ *
+ * A page belongs to one member. When a refresh finds an unexpected member, organization, or signed-out session,
+ * the page stops writes and offers Reload. An intentional switch keeps the same member's per-organization reads,
+ * so switching back can show the previous rows immediately. Tabs share the session cookie and use `changedKey` to
+ * tell each other to refresh after a sign-in, sign-out, switch, or expiry. Returning to a tab also refreshes it.
+ *
+ * decision: 2026-11-19-atoms-the-reads-after-a-sign-out-or-a-switch
  *
  * @packageDocumentation
  */
@@ -51,15 +52,24 @@ import { SessionView } from "./values/SessionView.value.ts"
 import { StalePage } from "./values/StalePage.value.ts"
 
 /**
- * Set once the session's answer is not this page's member any more (Benjamin, 2026-11-29: a stale page says so before
- * it reloads). The page stays as it is, asks and writes nothing as whoever is signed in now, and shows the sentence
- * with a Reload button; none while the page is its member's.
+ * Holds the notice when the session no longer belongs to this page's member. The stale page stops reads and writes
+ * and shows the notice with a Reload button.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-a-stale-page-says-so-before-it-reloads
+ *
+ * @category constants
  */
 export const stalePage: Atom.Writable<O.Option<StalePage>> = Atom.make<O.Option<StalePage>>(O.none()).pipe(
   Atom.keepAlive
 )
 
-/** The person pressed Reload on a stale page: it is left for a fresh one, as whoever is signed in now. */
+/**
+ * The person pressed Reload on a stale page: it is left for a fresh one, as whoever is signed in now.
+ *
+ * @category programs
+ */
 export const reloadStalePage = Atom.fnSync((_: void, get) => {
   O.map(get(stalePage), (stale) => {
     if (stale.ended) rememberEnded(stale.had)
@@ -78,8 +88,13 @@ const switchingTo = Atom.make<O.Option<OrganizationSwitch>>(O.none()).pipe(Atom.
 const switchRun = Atom.make<O.Option<Fiber.Fiber<void, SwitchRefused | ChunkNotLoaded>>>(O.none()).pipe(Atom.keepAlive)
 
 /**
- * True from the person's press of another organization until the session has answered for it (Benjamin, 2026-12-01,
- * "switching organization locks until the session answers"): the organization picker is locked meanwhile.
+ * Locks the organization picker from the press until the session confirms the chosen organization.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-switching-organization-locks-until-the-session-answers
+ *
+ * @category getters
  */
 export const switching: Atom.Atom<boolean> = Atom.map(switchingTo, O.isSome)
 
@@ -100,8 +115,10 @@ const isChosen = (input: {
   )
 /**
  * Who is signed in, and as whom they act: one request (`GET /api/v1/identity/session`, always a 200), kept all tab.
- * Asked again while the page is a member's, it goes on being asked when the answer is anybody else: the page is on its
+ * Asked again while the page is a member's, an unexpected session change shows a stale-page notice. The page stays open and offers Reload as a
  * way out (`answeredFor`).
+ *
+ * @category getters
  */
 export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFailure>> = Atom.make((get) => {
   const before = O.flatMap(get.self<AsyncResult.AsyncResult<SessionState, SessionFailure>>(), AsyncResult.value)
@@ -169,10 +186,17 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
   )
 }).pipe(Atom.keepAlive)
 
-/** The language selected for the signed-in reader. */
+/**
+ * The language selected for the signed-in reader.
+ *
+ * @category constants
+ */
 export { readerLanguage } from "@inventory/client/Reader.atoms"
 
-/** Applies the same tag to the language selector and the document. */
+/** Applies the same tag to the language selector and the document.
+ *
+ * @category programs
+ */
 export const showLanguage = ({
   registry,
   tag
@@ -188,6 +212,8 @@ export const showLanguage = ({
 /**
  * The member this page is for: the session's, kept while the session is asked again and when it could not be read;
  * none before the first answer, while nobody is signed in, and with no organization.
+ *
+ * @category getters
  */
 export const actor: Atom.Atom<O.Option<Member>> = Atom.map(session, (result) =>
   memberOfAnswer({ session: result, memberOf: actorOfSession })
@@ -196,6 +222,8 @@ export const actor: Atom.Atom<O.Option<Member>> = Atom.map(session, (result) =>
 /**
  * True while who is signed in is not known for certain: asked (again), not read, or the person is switching
  * organization. Nothing is written until it is.
+ *
+ * @category getters
  */
 export const signedInAsked: Atom.Atom<boolean> = Atom.readable(
   (get) =>
@@ -217,6 +245,8 @@ const some = <A>(value: A): O.Some<A> => {
  * The session as the shell reads it. The first time it is asked, and after the sign-in page has signed somebody in, it
  * reads as loading until it answers. Asked again while a member is known, it reads as that member: the workspace stays
  * drawn, with whatever is being typed in it.
+ *
+ * @category getters
  */
 export const sessionView: Atom.Atom<SessionView> = Atom.map(session, (result): SessionView => {
   const shown = result.pipe(
@@ -248,6 +278,8 @@ export const sessionView: Atom.Atom<SessionView> = Atom.map(session, (result): S
 /**
  * Asks who is signed in again, for a new member (after signing in or creating an organization): every read of the
  * API follows the member, so nothing else has to be emptied.
+ *
+ * @category programs
  */
 export const refreshSession = Atom.fnSync((_: void, get) => {
   sayChanged()
@@ -259,6 +291,8 @@ export const refreshSession = Atom.fnSync((_: void, get) => {
  * shown, or gains focus, after it was hidden: the cookie is the browser's, not the tab's, and whoever pressed and read
  * here may not be who it names now. Until the answer comes nothing is written (`signedInAsked`), and the server refuses
  * a request named for another member than its cookie's (`pageMemberHeader`). Kept for the page's life.
+ *
+ * @category programs
  */
 export const askedWhenChangedElsewhere: Atom.Atom<void> = Atom.readable((get) => {
   if (P.isUndefined(globalThis.window) || P.isUndefined(globalThis.document)) return
@@ -287,8 +321,14 @@ export const askedWhenChangedElsewhere: Atom.Atom<void> = Atom.readable((get) =>
 })
 
 /**
+ * Better Auth refused a switch of organization.
+ *
+ * **Details**
+ *
  * Better Auth refused a switch of organization. `reason` is the sentence the person reads: the app's for the refusal's
  * code (`authSentence`), never Better Auth's own text.
+ *
+ * @category errors
  */
 export class SwitchRefused extends S.TaggedError<SwitchRefused, { readonly brand: unique symbol }>(
   $I.id("SwitchRefused")
@@ -297,8 +337,12 @@ export class SwitchRefused extends S.TaggedError<SwitchRefused, { readonly brand
   { reason: S.String.pipe(S.annotateKey({ description: "The app's sentence for the refusal" })) },
   { description: "Better Auth refused a switch of organization." }
 ) {}
-/** `SwitchRefused` encoded. */
 export declare namespace SwitchRefused {
+  /**
+   * The refusal tag and the reason shown when an organization switch fails.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SwitchRefused"
     readonly reason: string
@@ -357,6 +401,8 @@ const switchTo = Effect.fnUntraced(function* ({
  * answered nothing else is written (`signedInAsked`). From the press until the session answers the picker is locked
  * (`switching`), and the switch runs to its end in its own fiber: a second pick meanwhile waits for it and changes
  * nothing. Ends when the session has answered.
+ *
+ * @category programs
  */
 export const switchOrganization = Atom.fn((organizationId: string, { registry }) =>
   // The registry, not this run's context: a second pick runs the atom again, and the switch goes on all the same.

@@ -31,7 +31,7 @@ import type { SignedInUser } from "./values/SignedInUser.value.ts"
 /**
  * What the member directory does: who a signed-in user acts as, and the organizations and people around them.
  *
- * @category ports
+ * @category services
  */
 export interface MemberDirectoryShape {
   /**
@@ -70,7 +70,7 @@ const joinOrder = Order.combine(
 /**
  * People and their organizations, for the identity seam.
  *
- * @category ports
+ * @category services
  */
 export class MemberDirectory extends Context.Service<MemberDirectory, MemberDirectoryShape>()(
   $I.id("MemberDirectory")

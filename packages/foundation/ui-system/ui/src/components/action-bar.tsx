@@ -1,21 +1,9 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4); no longer as its registry has it.
- * Each bar on screen is one instance, made for its `useId` (`actionBarInstance`): a box holding what the latest draw was
- * handed for Escape (upstream's `useValueAsRef`) and the caller's ref, and the root's ref callback, which adds the
- * document's Escape listener when React hands it the bar's element (only while the bar is open, since only then is it
- * drawn) and removes it when React takes the element back, where upstream had an effect on `open`. Each group is one too
- * (`focusGroup`, for the group's `useId`): its roving tab stop, whether Shift+Tab is leaving it and how many items can
- * take the focus are atoms of that group, and each item is a part of it made for the item's `useId` (`itemOf`), whose
- * ref callback files the item with its group while its element is on screen, where upstream had a layout effect. Every
- * ref callback is held by an atom for the part and the caller's ref (`drawnRefs`, `refKey`): the same function while a
- * draw hands the same ref, a new one when it hands another, so React moves the element to it in the commit. What else a ref needs from the latest draw
- * (the Escape handlers, the item's `disabled`) is in the part's box, which the draw writes; a draw that changes an
- * item's `disabled` asks for a microtask that re-counts the group. This stands in place of Radix's internal
- * `useComposedRefs`.
- * `ActionBarContext` stays React context, read with `useContext` in one place: it carries what the bar was drawn with
- * (and, under a group, which group the parts are drawn in) down to its parts, which an atom could hold only if written
- * during that draw or after it (batch 1, `faceted.tsx`). Upstream's second context, the group's focus state, is gone:
- * the group hands its id down the same context and the items read the group's atoms.
+ * An action bar listens for Escape while open and gives each focus group a single tab stop.
+ *
+ * **Details**
+ *
+ * Items register while mounted. When an item becomes disabled, the group recounts eligible items after the render so keyboard navigation skips it.
  *
  * @packageDocumentation
  */
@@ -421,7 +409,7 @@ function ActionBar(props: ActionBarProps) {
   }))
 
   // Upstream asked `useSyncExternalStore` whether it was drawn on a server, where there is no page to portal into.
-  // This app is drawn only in the browser, so the page's body is there from the first draw (as `sortable.tsx`).
+  // This app is drawn only in the browser, so the page's body is there from the first draw.
   const portalContainer = portalContainerProp ?? globalThis.document?.body ?? null
 
   if (portalContainer === null || !open) return null
@@ -770,11 +758,46 @@ function ActionBarSeparator(props: ActionBarSeparatorProps) {
 }
 
 export {
+  /**
+   * Choose an action from a floating toolbar for the current selection.
+   *
+   * @category constructors
+   */
   ActionBar,
+  /**
+   * Dismiss the selection toolbar using its close control.
+   *
+   * @category constructors
+   */
   ActionBarClose,
+  /**
+   * Navigate related toolbar actions as a keyboard focus group.
+   *
+   * @category constructors
+   */
   ActionBarGroup,
+  /**
+   * Apply a toolbar command to the selection.
+   *
+   * @category constructors
+   */
   ActionBarItem,
+  /**
+   * Controls when the selection toolbar opens, where it appears and how keyboard focus moves.
+   *
+   * @category models
+   */
   type ActionBarProps,
+  /**
+   * See which items the toolbar’s actions will affect.
+   *
+   * @category constructors
+   */
   ActionBarSelection,
+  /**
+   * Distinguish one group of toolbar actions from the next.
+   *
+   * @category constructors
+   */
   ActionBarSeparator
 }

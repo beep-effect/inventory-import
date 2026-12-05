@@ -303,7 +303,10 @@ interface GraphViewProps {
   readonly href: (id: string) => string
 }
 
-/** Mount the class graph at the selected term. */
+/** Mount the class graph at the selected term.
+ *
+ * @category converting
+ */
 export const graphView: {
   /**
    * Data-first, render the selected class with the current HTML builder.

@@ -5,7 +5,9 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -472,7 +474,13 @@ export const runOf: {
 } = dual(3, (view: TableView, base: TableView, property: PropertyApiName): ColumnRun =>
   heldByDefinition(base, property)
     ? "Held"
-    : A.findFirst(view.columns, column => column.property === property).pipe(O.map((column): ColumnRun => column.pin), O.getOrElse((): ColumnRun => "None"))
+    : O.getOrElse(
+        O.map(
+          A.findFirst(view.columns, (column) => column.property === property),
+          (column): ColumnRun => column.pin
+        ),
+        (): ColumnRun => "None"
+      )
 )
 
 // A column as the View list holds it: its id and the run it moves within.
@@ -568,17 +576,28 @@ export const heldInRoom: {
     readonly released: ReadonlyArray<PropertyApiName>
   }
 } = dual(3, (view: TableView, base: TableView, room: number) => {
-  const step = (
-    drawn: TableView,
-    released: ReadonlyArray<PropertyApiName>
-  ): { readonly view: TableView; readonly released: ReadonlyArray<PropertyApiName> } =>
-    leavesRoom(drawn, room)
-      ? { view: drawn, released }
-      : A.findLast(drawn.columns, column => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, column.property)).pipe(O.orElse(() => A.findLast(drawn.columns, column => !ColumnPin.is.None(column.pin))), O.match({
-    onNone: () => ({ view: drawn, released }),
-    onSome: last => step(withColumns(drawn, A.map(drawn.columns, column => column.property === last.property ? ColumnView.make({ ...column, pin: "None" }) : column)), A.append(released, last.property))
-}))
-  return step(view, [])
+  const releases = Iterable.unfold(view, (drawn) => {
+    if (leavesRoom(drawn, room)) return O.none()
+    const last = O.orElse(
+      A.findLast(drawn.columns, (column) => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, column.property)),
+      () => A.findLast(drawn.columns, (column) => !ColumnPin.is.None(column.pin))
+    )
+    return O.map(last, ({ property }) => {
+      const next = withColumns(
+        drawn,
+        A.map(drawn.columns, (column) =>
+          column.property === property ? ColumnView.make({ ...column, pin: "None" }) : column
+        )
+      )
+      return [{ view: next, property }, next] as const
+    })
+  })
+  const drawn = Iterable.reduce(
+    releases,
+    { view, released: Chunk.empty<PropertyApiName>() },
+    (state, next) => ({ view: next.view, released: Chunk.append(state.released, next.property) })
+  )
+  return { view: drawn.view, released: A.fromIterable(drawn.released) }
 })
 
 /**
@@ -592,13 +611,22 @@ export const pinColumn: {
   (base: TableView, property: PropertyApiName, room: number): (view: TableView) => O.Option<TableView>
   (view: TableView, base: TableView, property: PropertyApiName, room: number): O.Option<TableView>
 } = dual(4, (view: TableView, base: TableView, property: PropertyApiName, room: number): O.Option<TableView> =>
-  A.findFirst(view.columns, column => column.property === property).pipe(O.filter(column => !column.hidden && ColumnPin.is.None(column.pin) && !heldByDefinition(base, property)), O.flatMap(column => {
-    const others = A.filter(view.columns, other => other.property !== property);
-    const starts = A.filter(others, other => ColumnPin.is.Start(other.pin));
-    const rest = A.filter(others, other => !ColumnPin.is.Start(other.pin));
-    const pinned = withColumns(view, A.appendAll(A.append(starts, ColumnView.make({ ...column, pin: "Start" })), rest));
-    return leavesRoom(pinned, room) ? O.some(pinned) : O.none();
-}))
+  O.flatMap(
+    O.filter(
+      A.findFirst(view.columns, (column) => column.property === property),
+      (column) => !column.hidden && ColumnPin.is.None(column.pin) && !heldByDefinition(base, property)
+    ),
+    (column) => {
+      const others = A.filter(view.columns, (other) => other.property !== property)
+      const starts = A.filter(others, (other) => ColumnPin.is.Start(other.pin))
+      const rest = A.filter(others, (other) => !ColumnPin.is.Start(other.pin))
+      const pinned = withColumns(
+        view,
+        A.appendAll(A.append(starts, ColumnView.make({ ...column, pin: "Start" })), rest)
+      )
+      return leavesRoom(pinned, room) ? O.some(pinned) : O.none()
+    }
+  )
 )
 
 /**
@@ -614,14 +642,31 @@ export const unpinColumn: {
   (base: TableView, property: PropertyApiName): (view: TableView) => O.Option<TableView>
   (view: TableView, base: TableView, property: PropertyApiName): O.Option<TableView>
 } = dual(3, (view: TableView, base: TableView, property: PropertyApiName): O.Option<TableView> =>
-  A.findFirst(view.columns, column => column.property === property).pipe(O.filter(column => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, property)), O.map(column => {
-    const placeOf = (name: PropertyApiName) => O.getOrElse(indexOf(base, name), () => base.columns.length);
-    const own = placeOf(property);
-    const others = A.filter(view.columns, other => other.property !== property);
-    const before = O.getOrElse(A.findFirstIndex(others, other => ColumnPin.is.None(other.pin) && placeOf(other.property) > own), () => O.getOrElse(A.findFirstIndex(others, other => ColumnPin.is.End(other.pin)), () => others.length));
-    const unpinned = ColumnView.make({ ...column, pin: "None" });
-    return withColumns(view, O.getOrElse(A.insertAt(others, before, unpinned), () => A.append(others, unpinned)));
-}))
+  O.map(
+    O.filter(
+      A.findFirst(view.columns, (column) => column.property === property),
+      (column) => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, property)
+    ),
+    (column) => {
+      const placeOf = (name: PropertyApiName) =>
+        O.getOrElse(indexOf(base, name), () => base.columns.length)
+      const own = placeOf(property)
+      const others = A.filter(view.columns, (other) => other.property !== property)
+      const before = O.getOrElse(
+        A.findFirstIndex(others, (other) => ColumnPin.is.None(other.pin) && placeOf(other.property) > own),
+        () =>
+          O.getOrElse(
+            A.findFirstIndex(others, (other) => ColumnPin.is.End(other.pin)),
+            () => others.length
+          )
+      )
+      const unpinned = ColumnView.make({ ...column, pin: "None" })
+      return withColumns(
+        view,
+        O.getOrElse(A.insertAt(others, before, unpinned), () => A.append(others, unpinned))
+      )
+    }
+  )
 )
 
 /**
@@ -650,7 +695,7 @@ export const widthRange: {
   const others = pinned
     ? heldTotal(without) - (widthLeast + added) + widestFree(without)
     : heldTotal(without)
-  const most = held ? Num.clamp(Math.floor(room - others) - added, { minimum: widthLeast, maximum: widthMost }) : widthMost
+  const most = held ? Num.min(widthMost, Num.max(widthLeast, Math.floor(room - others) - added)) : widthMost
   return [widthLeast, most] as const
 })
 

@@ -47,7 +47,15 @@ import { piece } from "./pieces.ts"
 import { stockingColumns, stockingToColumns } from "./stockingColumns.ts"
 import { storedFormat } from "./storedFormat.ts"
 
-/** Who is acting and where: every write is scoped to the actor's organization and names them in the audit line. */
+/**
+ * Who acts, as a statement binds them: their organization, their member id and their name
+ *
+ * **Details**
+ *
+ * Who is acting and where: every write is scoped to the actor's organization and names them in the audit line.
+ *
+ * @category models
+ */
 export class Acting extends S.Opaque<Acting, { readonly brand: unique symbol }>()(
   S.Struct({ org: OrganizationId, actor: MemberId, name: S.String }).pipe(
     $I.annotate("Acting", {
@@ -59,8 +67,12 @@ export class Acting extends S.Opaque<Acting, { readonly brand: unique symbol }>(
   static readonly ofMember = (member: Member): Acting =>
     Acting.make({ org: member.organizationId, actor: member.id, name: member.name })
 }
-/** `Acting` as a statement binds it. */
 export declare namespace Acting {
+  /**
+   * The organization, member ID, and member name that a write binds to its audit entry.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly org: string
     readonly actor: string
@@ -69,8 +81,14 @@ export declare namespace Acting {
 }
 
 /**
+ * A new upload as importUpload stores it
+ *
+ * **Details**
+ *
  * A new upload as `importUpload` stores it: the id it is given, the browser's key for the file (a begin sent again
  * with the same key is the same upload), its head, how many rows and pieces will follow, and when it began.
+ *
+ * @category models
  */
 export class UploadInsert extends S.Opaque<UploadInsert, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -86,6 +104,11 @@ export class UploadInsert extends S.Opaque<UploadInsert, { readonly brand: uniqu
 ) {}
 
 export declare namespace UploadInsert {
+  /**
+   * The upload metadata and expected row and piece counts bound when an upload starts.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly org: OrganizationId.Encoded
     readonly actor: MemberId.Encoded
@@ -101,8 +124,14 @@ export declare namespace UploadInsert {
 }
 
 /**
+ * The moment before which an organization's unfinished uploads are deleted
+ *
+ * **Details**
+ *
  * The cut-off of an organization's abandoned uploads: every upload begun before it, and its pieces, is deleted.
  * A moment, never text: `before: "9"` would sort after every stored moment and delete them all.
+ *
+ * @category models
  */
 export class AbandonedBefore extends S.Opaque<AbandonedBefore, { readonly brand: unique symbol }>()(
   S.Struct({ org: OrganizationId, before: D1Instant }).pipe(
@@ -113,13 +142,26 @@ export class AbandonedBefore extends S.Opaque<AbandonedBefore, { readonly brand:
 ) {}
 
 export declare namespace AbandonedBefore {
+  /**
+   * The organization and cutoff instant used to find abandoned imports.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly org: OrganizationId.Encoded
     readonly before: D1Instant.Encoded
   }
 }
 
-/** The number of a row of the file, from 1: the range `RowId` names. */
+/**
+ * The number of a row of the file, from 1
+ *
+ * **Details**
+ *
+ * The number of a row of the file, from 1: the range `RowId` names.
+ *
+ * @category models
+ */
 export const RowNumber = ContractRowNumber.pipe(
   $I.annotate("RowNumber", {
     description: "The number of a row of the file, from 1"
@@ -128,10 +170,23 @@ export const RowNumber = ContractRowNumber.pipe(
 
 export type RowNumber = typeof RowNumber.Type
 export declare namespace RowNumber {
+  /**
+   * The file row number as stored in an import table.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
-/** Which item of its row an item is: 0 for a row that is one item, else its part from 1, the range `RowId` names. */
+/**
+ * 0 for a row that is one item, else which of its row's items, from 1
+ *
+ * **Details**
+ *
+ * Which item of its row an item is: 0 for a row that is one item, else its part from 1, the range `RowId` names.
+ *
+ * @category models
+ */
 export const Part = PlannedRow.cases.Ready.fields.part.pipe(
   $I.annotate("Part", {
     description: "0 for a row that is one item, else which of its row's items, from 1"
@@ -140,6 +195,11 @@ export const Part = PlannedRow.cases.Ready.fields.part.pipe(
 
 export type Part = typeof Part.Type
 export declare namespace Part {
+  /**
+   * Zero for a single item, or the one-based item position within a split row.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -154,8 +214,14 @@ const itemInsertFields = {
 }
 
 /**
+ * An item a confirm writes, with the key its SKU is unique by
+ *
+ * **Details**
+ *
  * An item a confirm writes, as the JSON one statement reads with json_each. Its `skuKey` is never given: it is
  * worked out from the SKU as the row is written, so the unique index compares the key the import compared.
+ *
+ * @category models
  */
 export class ItemInsert extends S.Opaque<ItemInsert, { readonly brand: unique symbol }>()(
   S.Struct({ ...itemInsertFields, ...stockingColumns, skuKey: S.String }).pipe(
@@ -175,6 +241,11 @@ export class ItemInsert extends S.Opaque<ItemInsert, { readonly brand: unique sy
 ) {}
 
 export declare namespace ItemInsert {
+  /**
+   * The item fields and SKU key bound when a confirmation writes an item.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sku: string
     readonly name: string
@@ -198,13 +269,26 @@ export declare namespace ItemInsert {
   }
 }
 
-/** The items one confirm statement writes: a JSON array of one item or more, each with its key. */
+/**
+ * Items a confirm writes, as one bound value
+ *
+ * **Details**
+ *
+ * The items one confirm statement writes: a JSON array of one item or more, each with its key.
+ *
+ * @category models
+ */
 export const ItemsPiece = piece(ItemInsert).pipe(
   $I.annotate("ItemsPiece", { description: "Items a confirm writes, as one bound value" })
 )
 
 export type ItemsPiece = typeof ItemsPiece.Type
 export declare namespace ItemsPiece {
+  /**
+   * The JSON text storing a piece of the confirmed item list.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -213,10 +297,17 @@ export declare namespace ItemsPiece {
  * exactly what the plan holds (never empty, and within the model's bound on a reason) and no plan the review can make
  * is refused at the write. The result and the download of left-out rows read it back as `StoredReason` does: as
  * written when it fits, else with its long quoted values shortened.
+ *
+ * @category models
  */
 export const OutcomeReason = PlannedRow.cases.NotImported.fields.reason
 export type OutcomeReason = typeof OutcomeReason.Type
 export declare namespace OutcomeReason {
+  /**
+   * The reason carried by an already-imported planned row before storage.
+   *
+   * @category models
+   */
   export type Encoded = Extract<PlannedRow.Encoded, { readonly status: "Already" }>["reason"]
 }
 
@@ -224,10 +315,32 @@ export declare namespace OutcomeReason {
  * Text cut to at most `max` UTF-16 units, the last of them "…" when anything was cut; never a character cut in two,
  * so a pair of surrogates is kept whole or left out.
  *
- * @example clipped("Packaging crates", 10) // "Packaging…"
+ * @category converting
  */
 export const clipped: {
+  /**
+   * Data-last. Supply the options before the input.
+   *
+   * **Example** (Keeping a surrogate pair whole at the cutoff)
+   *
+   * ```ts
+   * import { clipped } from "./importRows.ts"
+   *
+   * clipped(3)("A📦B") // => "A…"
+   * ```
+   */
   (max: number): (text: string) => string
+  /**
+   * Data-first. Supply both arguments together.
+   *
+   * **Example** (Fitting a long label into ten characters)
+   *
+   * ```ts
+   * import { clipped } from "./importRows.ts"
+   *
+   * clipped("Packaging crates", 10) // => "Packaging…"
+   * ```
+   */
   (text: string, max: number): string
 } = dual(2, (text: string, max: number): string => {
   if (text.length <= max) return text
@@ -354,8 +467,18 @@ const eachLabelOnce = (parts: ReadonlyArray<string>): boolean => {
  * with nothing else, reads the same either way, and is read as two. A long cell named without quotes (a vendor, a
  * SKU) is never shortened.
  *
- * @example pastReasonShortened(`Category "${"x".repeat(4000)}" is not one of the 5 categories.`)
- * // `Category "${"x".repeat(80)}…" (4,000 characters) is not one of the 5 categories.`
+ * **Example** (Keeping the quoted prefix and original category length)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import { pastReasonShortened } from "./importRows.ts"
+ *
+ * const text = pastReasonShortened(`Category "${Str.repeat(4000)("x")}" is not one of the 5 categories.`)
+ * text === `Category "${Str.repeat(80)("x")}…" (4,000 characters) is not one of the 5 categories.`
+ * // => true
+ * ```
+ *
+ * @category constants
  */
 export const pastReasonShortened = (reason: string): string => {
   const paired = readWith(reason, quotedValue)
@@ -365,11 +488,17 @@ export const pastReasonShortened = (reason: string): string => {
 }
 
 /**
+ * A stored reason, its long quoted values shortened to fit the length the result reads
+ *
+ * **Details**
+ *
  * A reason as `importOutcome` holds it, written by any version. A confirm today never writes one past `maxReason`
  * (`fitted` holds the plan to it), so it reads as written. One a past version wrote by quoting whole cells, and that
  * is longer, reads with its quoted values said again as the review says them, and is cut at its end only if it is
  * still too long, losing the problems past the cut: a past import's Result and download still answer. Encoding writes
  * it as it is.
+ *
+ * @category models
  */
 export const StoredReason = S.String.pipe(
   S.decodeTo(
@@ -386,6 +515,11 @@ export const StoredReason = S.String.pipe(
 
 export type StoredReason = typeof StoredReason.Type
 export declare namespace StoredReason {
+  /**
+   * The reason text persisted with an import outcome.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -439,8 +573,14 @@ const notImportedColumns = S.Union([
 ]).pipe(S.toTaggedUnion("decidedBy"))
 
 /**
+ * The review's verdict on one row, before the confirm knows whether its item landed
+ *
+ * **Details**
+ *
  * The review's verdict before the confirm knows whether the item landed. Its write codec supplies the flat columns
  * for each status, including the empty reason and null attribution on items the confirm will write.
+ *
+ * @category models
  */
 export const OutcomeInsert = outcomeStatuses
   .mapMembers(([ready, update, already]) => [
@@ -501,6 +641,11 @@ export const OutcomeInsert = outcomeStatuses
 
 export type OutcomeInsert = typeof OutcomeInsert.Type
 export declare namespace OutcomeInsert {
+  /**
+   * The outcome fields bound when recording what happened to an import row.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly rowNumber: RowNumber.Encoded
@@ -557,7 +702,21 @@ export declare namespace OutcomeInsert {
 /**
  * What the outcome rows store for a planned row: the reason of a row that is not written, and who left it out.
  *
- * @example outcomeInsertOf(plannedAlready) // { status: "Already", reason: "SKU RJS-3545 is already there.", ... }
+ * **Example** (Keeping the reason an existing SKU was skipped)
+ *
+ * ```ts
+ * import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+ * import { outcomeInsertOf } from "./importRows.ts"
+ *
+ * const row = PlannedRow.cases.Already.make({
+ *   rowNumber: 2, part: 0, sku: "RJS-3545", name: "Bracket", reason: "SKU RJS-3545 is already there."
+ * })
+ * const stored = outcomeInsertOf(row)
+ * stored.status === "Already" && stored.reason
+ * // => "SKU RJS-3545 is already there."
+ * ```
+ *
+ * @category converting
  */
 export const outcomeInsertOf = (row: PlannedRow): OutcomeInsert => {
   const at = { rowNumber: row.rowNumber, part: row.part, sku: row.sku, name: row.name }
@@ -591,13 +750,21 @@ const outcomeFields = {
     })
   )
 }
-/** Outcome columns for a row whose reason was stored as prose. */
+/**
+ * Outcome columns for a row whose reason was stored as prose.
+ *
+ * @category constants
+ */
 export const earlierOutcomeFields = {
   ...outcomeFields,
   reasonFormat: storedFormat.earlier,
   reason: StoredReason
 }
-/** Outcome columns for a row whose reason was stored as a case. */
+/**
+ * Outcome columns for a row whose reason was stored as a case.
+ *
+ * @category constants
+ */
 export const currentOutcomeFields = {
   ...outcomeFields,
   reasonFormat: storedFormat.current,
@@ -605,13 +772,22 @@ export const currentOutcomeFields = {
     $I.annotate("Reason", { description: "The recorded reason for an outcome, read from its stored JSON." })
   )
 }
-/** A D1 outcome distinguished by the storage format of its reason. */
+/**
+ * A D1 outcome distinguished by the storage format of its reason.
+ *
+ * @category models
+ */
 export const OutcomeRow = S.Union([S.Struct(currentOutcomeFields), S.Struct(earlierOutcomeFields)]).pipe(
   $I.annotate("OutcomeRow", { description: "A D1 outcome distinguished by the storage format of its reason." }),
   S.toTaggedUnion("reasonFormat")
 )
 export type OutcomeRow = typeof OutcomeRow.Type
 export declare namespace OutcomeRow {
+  /**
+   * The stored representation of an outcome for one row or split part.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly rowNumber: RowNumber.Encoded
@@ -650,7 +826,15 @@ const outcomeWithPart = (row: OutcomeRow): RowOutcome =>
       : DecidedBy.cases.Nobody.make({})
   })
 
-/** The outcome projection used by SQL, from the same permissive columns as OutcomeRow. */
+/**
+ * An outcome as the result and download read it
+ *
+ * **Details**
+ *
+ * The outcome projection used by SQL, from the same permissive columns as OutcomeRow.
+ *
+ * @category models
+ */
 export const OutcomeRead = OutcomeRow.pipe(
   S.decodeTo(S.toType(RowOutcome), {
     decode: SchemaGetter.transform(outcomeWithPart),
@@ -659,10 +843,13 @@ export const OutcomeRead = OutcomeRow.pipe(
   $I.annotate("OutcomeRead", { description: "An outcome as the result and download read it" })
 )
 
-/** What the result and download read from an outcome row. */
 export type OutcomeRead = typeof OutcomeRead.Type
 
-/** The outcome columns on disk. */
 export declare namespace OutcomeRead {
+  /**
+   * The outcome columns used by the result screen and download.
+   *
+   * @category models
+   */
   export type Encoded = OutcomeRow.Encoded
 }

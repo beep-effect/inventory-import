@@ -49,12 +49,16 @@ import { isTransient } from "./SayError.rules.ts"
  * How long an answer nobody is looking at is kept. A screen opened again within it shows that answer at once, marked
  * waiting, and asks again behind it (Benjamin: "Old rows at once, refreshed behind"); after it, the screen starts from
  * its skeleton. Five minutes. A sign-out lets every one go at once (`forgetReads`).
+ *
+ * @category constants
  */
 export const keepUnwatched = Duration.minutes(5)
 
 /**
  * The app's one runtime, for the screens of every web package. Its layer is the app's to give (`provideApi`); until it
  * does, every API atom fails with a defect naming the omission, which no screen should ever show.
+ *
+ * @category constants
  */
 export const apiRuntime: Atom.AtomRuntime<unknown> = Effect.die(
   Invariant.make({ message: "The app did not provide the API's layer to the atom registry (provideApi)." })
@@ -64,6 +68,8 @@ export const apiRuntime: Atom.AtomRuntime<unknown> = Effect.die(
  * The initial value that gives the runtime its layer, for `RegistryProvider`'s `initialValues` (or a test's registry).
  * The app passes the layer that provides the client tag of every web package it mounts; that is its promise, as with
  * the tag each package declares, and it is not checked here.
+ *
+ * @category getters
  */
 export const provideApi = <R>(layer: Layer.Layer<R>): readonly [Atom.Atom<unknown>, unknown] =>
   // The runtime holds the layer as one that provides anything: what it provides is the app's promise (above).
@@ -76,7 +82,11 @@ export const provideApi = <R>(layer: Layer.Layer<R>): readonly [Atom.Atom<unknow
  */
 const reactivity: Reactivity.Reactivity = pageRuntime().runSync(Reactivity.make)
 
-/** Says that what `keys` name has changed: every read registered under one of them asks again. */
+/**
+ * Says that what `keys` name has changed: every read registered under one of them asks again.
+ *
+ * @category programs
+ */
 export const invalidate = (keys: Reactivity.KeysInput): void => reactivity.invalidateUnsafe(keys)
 
 /** A read that asks again whenever one of `keys` is invalidated (Effect's `withReactivity`, on the tab's instance). */
@@ -136,6 +146,8 @@ const servicesIn = (registry: AtomRegistry.AtomRegistry): Context.Context<never>
  * The time now on the clock of the API's runtime in `registry`: the clock a read stamps its request with. A time taken
  * outside an atom that is compared with a request's (when the server answered a write, `askAgain`'s `since`) is taken
  * here, so the two are read from the same clock.
+ *
+ * @category getters
  */
 export const apiNow = (registry: AtomRegistry.AtomRegistry): DateTime.Utc =>
   pageRuntime().runSync(DateTime.now.pipe(Effect.provideContext(servicesIn(registry))))
@@ -144,9 +156,57 @@ export const apiNow = (registry: AtomRegistry.AtomRegistry): DateTime.Utc =>
  * After everything that is running now: a write to an atom is never made from inside another atom's read. One turn of
  * the scheduler, on the API's runtime; it reads no clock (a sleep of zero on the wall clock is that same turn, and on a
  * test's clock no turn at all).
+ *
+ * @category programs
  */
 export const later: {
+  /**
+   * Data-last. Scheduling a prepared update on a registry.
+   *
+   * **Example** (Scheduling a prepared update on a registry)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { later } from "@inventory/client/Api.runtime"
+   *
+   * const registry = AtomRegistry.make()
+   * const turns: Array<string> = []
+   *
+   * const finished = Effect.callback<void>((resume) => {
+   *   const record = () => { turns.push("later"); resume(Effect.void) }
+   *   later(record)(registry)
+   *   turns.push("now")
+   * })
+   * await Effect.runPromise(finished)
+   * registry.dispose()
+   * turns // => ["now", "later"]
+   * ```
+   */
   (act: () => void): (registry: AtomRegistry.AtomRegistry) => void
+  /**
+   * Data-first. Finishing the current turn before updating a screen.
+   *
+   * **Example** (Finishing the current turn before updating a screen)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { later } from "@inventory/client/Api.runtime"
+   *
+   * const registry = AtomRegistry.make()
+   * const turns: Array<string> = []
+   *
+   * const finished = Effect.callback<void>((resume) => {
+   *   const record = () => { turns.push("later"); resume(Effect.void) }
+   *   later(registry, record)
+   *   turns.push("now")
+   * })
+   * await Effect.runPromise(finished)
+   * registry.dispose()
+   * turns // => ["now", "later"]
+   * ```
+   */
   (registry: AtomRegistry.AtomRegistry, act: () => void): void
 } = dual(2, (registry: AtomRegistry.AtomRegistry, act: () => void): void => {
   pageRuntime().runFork(
@@ -160,6 +220,8 @@ export const later: {
  * is atom-react's `useAtomSet(write, { mode: "promiseExit" })` with the Promise left out: the same set, then the same
  * wait (`AtomRegistry.getResult`, waiting suspended), whose subscription keeps the write alive until it has answered,
  * so the request outlives the screen. Two quick presses of one write may both read the same run's answer, as they did.
+ *
+ * @category programs
  */
 export const press = <Arg, A, E>(pressed: {
   readonly registry: AtomRegistry.AtomRegistry
@@ -182,6 +244,8 @@ const keptPastThePage = { keepalive: true } as const
  * aborted by the browser, and a server that loses the request writes nothing: the person pressed and nothing happened,
  * with no word. Sent with `keepalive`, the browser finishes the request after the page has gone. Such a request may
  * carry 64 KiB at most, so this is for a press, never an upload.
+ *
+ * @category combinators
  */
 export const outlivesThePage = <A, E, R>(
   write: Effect.Effect<A, E, R>
@@ -198,6 +262,8 @@ const keptBodyBytes = 32 * 1024
  * Whether a write's body, as the JSON text that goes on the wire, is small enough to send with `outlivesThePage`. A write whose body
  * grows with the file (a confirm carrying decisions not saved yet) is kept only while it is this small; a larger one is
  * sent as before, since the browser would refuse it kept.
+ *
+ * @category predicates
  */
 export const fitsPastThePage = (wire: string): boolean => new TextEncoder().encode(wire).byteLength <= keptBodyBytes
 
@@ -298,17 +364,27 @@ const heldByQueries: Array<{
  * "Keyed reads, and drop them on sign-out"), and whoever signs in next starts from the skeleton. A switch of
  * organization does not call this: the person's queries for the organization they left are kept for `keepUnwatched`
  * (a live read is not: it is closed the moment the page's member changes, `makeHolds`).
+ *
+ * @category programs
  */
 export const forgetReads = (): void => {
   invalidate(everyRead)
   for (const query of heldByQueries) query.forget()
 }
 
-/** The members some read is held for, across every query: for the tests that hold `forgetReads` to its word. */
+/**
+ * The members some read is held for, across every query: for the tests that hold `forgetReads` to its word.
+ *
+ * @category getters
+ */
 export const heldReadMembers = (): ReadonlyArray<O.Option<MemberKey>> =>
   A.flatMap(heldByQueries, (query) => query.members())
 
-/** How a live read of a model is held while nobody looks at it, by member. */
+/**
+ * How a live read of a model is held while nobody looks at it, by member.
+ *
+ * @category models
+ */
 export interface Holds {
   /**
    * The member's read is no longer looked at. While that member is the page's, `held` is kept in `registry` for
@@ -317,7 +393,53 @@ export interface Holds {
    * the read lets go of it too, so nothing is left of it for that member.
    */
   readonly left: {
+    /**
+     * Data-last. Releasing a former member when the registry is known.
+     *
+     * **Example** (Releasing a former member when the registry is known)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import * as Atom from "effect/reactivity/Atom"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeHolds, type Holds } from "@inventory/client/Api.runtime"
+     * import { MemberKey } from "@inventory/kernel/Member"
+     *
+     * const registry = AtomRegistry.make()
+     * const released: Array<O.Option<MemberKey>> = []
+     * const previous = O.some(MemberKey.make("mem_dana/org_prairie"))
+     * const holds: Holds = makeHolds({ members: () => [], forget: () => {}, leave: (member) => { released.push(member) } })
+     * const held = Atom.make("draft")
+     *
+     * holds.left(previous, held)(registry)
+     * registry.dispose()
+     * released.includes(previous) // => true
+     * ```
+     */
     (member: O.Option<MemberKey>, held: Atom.Atom<unknown>): (registry: AtomRegistry.AtomRegistry) => void
+    /**
+     * Data-first. Releasing a signed-out member’s draft immediately.
+     *
+     * **Example** (Releasing a signed-out member’s draft immediately)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import * as Atom from "effect/reactivity/Atom"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeHolds, type Holds } from "@inventory/client/Api.runtime"
+     * import { MemberKey } from "@inventory/kernel/Member"
+     *
+     * const registry = AtomRegistry.make()
+     * const released: Array<O.Option<MemberKey>> = []
+     * const previous = O.some(MemberKey.make("mem_dana/org_prairie"))
+     * const holds: Holds = makeHolds({ members: () => [], forget: () => {}, leave: (member) => { released.push(member) } })
+     * const held = Atom.make("draft")
+     *
+     * holds.left(registry, previous, held)
+     * registry.dispose()
+     * released.includes(previous) // => true
+     * ```
+     */
     (registry: AtomRegistry.AtomRegistry, member: O.Option<MemberKey>, held: Atom.Atom<unknown>): void
   }
   /**
@@ -335,6 +457,8 @@ export interface Holds {
  * address", "One minute at most"). `leave` is called too when the time runs out. `forgetReads` lets every one go at
  * once and calls `forget`, which lets go of what the read made for each member. `members` names the members it holds
  * a read for, for `heldReadMembers`.
+ *
+ * @category constructors
  */
 export const makeHolds = (read: {
   readonly forget: () => void
@@ -380,7 +504,11 @@ export const makeHolds = (read: {
   }
 }
 
-/** How a read behaves beyond its request. */
+/**
+ * How a read behaves beyond its request.
+ *
+ * @category models
+ */
 export interface QueryOptions {
   /** What it shows, so a write that names one of these keys reads it again. */
   readonly reactivityKeys: O.Option<Reactivity.KeysInput>
@@ -394,6 +522,8 @@ export interface QueryOptions {
 /**
  * A read. Its value is the answer as an `AsyncResult`; setting it to an answer puts that answer in place without a
  * request (a staged file's view, a draft's new revision), until the read is asked again.
+ *
+ * @category models
  */
 export interface Query<A, E> extends Atom.Writable<AsyncResult.AsyncResult<A, E>, A> {
   /**
@@ -416,12 +546,66 @@ export interface Query<A, E> extends Atom.Writable<AsyncResult.AsyncResult<A, E>
    * the read is asked once more when it does.
    */
   readonly askAgain: {
+    /**
+     * Data-last. Preparing a refresh before any read is held.
+     *
+     * **Example** (Preparing a refresh before any read is held)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeApiAtoms, type Query } from "@inventory/client/Api.runtime"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.5/Stock") {}
+     * const api = makeApiAtoms(Stock)
+     * const registry = AtomRegistry.make()
+     * const stock: Query<number, never> = api.query((client) => Effect.succeed(client.count), {
+     *   reactivityKeys: O.none(), keep: "Unwatched"
+     * })
+     *
+     * stock.askAgain(O.none())(registry)
+     * const empty = O.isNone(stock.peek(registry))
+     * registry.dispose()
+     * empty // => true
+     * ```
+     */
     (since: O.Option<DateTime.Utc>): (self: AtomRegistry.AtomRegistry) => void
+    /**
+     * Data-first. Leaving an unopened read empty on refresh.
+     *
+     * **Example** (Leaving an unopened read empty on refresh)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeApiAtoms, type Query } from "@inventory/client/Api.runtime"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.6/Stock") {}
+     * const api = makeApiAtoms(Stock)
+     * const registry = AtomRegistry.make()
+     * const stock: Query<number, never> = api.query((client) => Effect.succeed(client.count), {
+     *   reactivityKeys: O.none(), keep: "Unwatched"
+     * })
+     *
+     * stock.askAgain(registry, O.none())
+     * const empty = O.isNone(stock.peek(registry))
+     * registry.dispose()
+     * empty // => true
+     * ```
+     */
     (self: AtomRegistry.AtomRegistry, since: O.Option<DateTime.Utc>): void
   }
 }
 
-/** The atoms one web package makes against its client. */
+/**
+ * The atoms one web package makes against its client.
+ *
+ * @category models
+ */
 export interface ApiAtoms<Id, Client> {
   /**
    * A read: its value is the answer as an `AsyncResult` with the endpoint's own failures. `reactivityKeys` names what
@@ -430,7 +614,55 @@ export interface ApiAtoms<Id, Client> {
    * comes (the Items table's paging).
    */
   readonly query: {
+    /**
+     * Data-last. Sharing retention options across reads.
+     *
+     * **Example** (Sharing retention options across reads)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeApiAtoms, type ApiAtoms } from "@inventory/client/Api.runtime"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.7/Stock") {}
+     * const api: ApiAtoms<Stock, typeof Stock.Service> = makeApiAtoms(Stock)
+     * const registry = AtomRegistry.make()
+     * const options = { keep: "Unwatched", reactivityKeys: O.none() } as const
+     *
+     * const read = api.query(options)((stock) => Effect.succeed(stock.count))
+     * registry.set(read, 4)
+     * const count = read.peek(registry)
+     * registry.dispose()
+     * O.getOrNull(count) // => 4
+     * ```
+     */
     (options: QueryOptions): <A, E>(self: (client: Client, get: Atom.AtomContext) => Effect.Effect<A, E>) => Query<A, E>
+    /**
+     * Data-first. Seeding a read with a count the screen already knows.
+     *
+     * **Example** (Seeding a read with a count the screen already knows)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeApiAtoms, type ApiAtoms } from "@inventory/client/Api.runtime"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.8/Stock") {}
+     * const api: ApiAtoms<Stock, typeof Stock.Service> = makeApiAtoms(Stock)
+     * const registry = AtomRegistry.make()
+     * const options = { keep: "Unwatched", reactivityKeys: O.none() } as const
+     *
+     * const read = api.query((stock) => Effect.succeed(stock.count), options)
+     * registry.set(read, 4)
+     * const count = read.peek(registry)
+     * registry.dispose()
+     * O.getOrNull(count) // => 4
+     * ```
+     */
     <A, E>(self: (client: Client, get: Atom.AtomContext) => Effect.Effect<A, E>, options: QueryOptions): Query<A, E>
   }
   /**
@@ -464,6 +696,8 @@ export interface ApiAtoms<Id, Client> {
 /**
  * The query and write atoms for one client tag, run on `apiRuntime`. A web package calls it once, at module level,
  * with the tag the app's layer provides.
+ *
+ * @category constructors
  */
 export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms<Id, Client> => {
   const client = Effect.service(tag)
@@ -568,13 +802,13 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
               )
               const landedAt = registry.get(beside)
               // Something newer was learned while it was out (an answer a screen gave, or a write this answer may not
-              // include): asked once more, and what the screen gave stays on screen until that answer lands, so the
+              // include): if the read is kept while unwatched, it is asked once more and any answer the screen gave stays visible until the follow-up answer lands, so the
               // screen never steps back to what the server held when this request left.
               const again = Keeping.is.Unwatched(keeping) && landedAt.newer !== start.newer
               later(registry, () => {
                 if (!registry.getNodes().has(asked)) return
                 if (again) return onceMore(registry)
-                // Nothing was given while it was out: an answer given before it left is older than its answer, and is
+                // A page-kept read also lets go of an answer given while the request was out, in addition to the usual case: an answer given before it left is older than its answer, and is
                 // let go. One given after it landed stays.
                 O.map(landedAt.given, (given) => takenUp(registry, given))
               })
@@ -661,7 +895,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         })
       )
     // The reads nobody looks at in each registry, by member, each kept by a hold this module has on it there for
-    // `keepUnwatched`: one registry's leave never lets go of another's hold. A sign-out lets go of every one.
+    // the duration specified by the query's keeping mode: one registry's leave never lets go of another's hold. A sign-out lets go of every one.
     const keptIn = Atom.readable((get): MutableHashMap.MutableHashMap<O.Option<MemberKey>, Keep> => {
       const kept = MutableHashMap.empty<O.Option<MemberKey>, Keep>()
       get.addFinalizer(

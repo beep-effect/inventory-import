@@ -10,6 +10,8 @@
  * hash changes only with its own files. Without `--write` it says which file is missing,
  * stale or not needed.
  *
+ * **Details**
+ *
  * What it does not read is what the shapes laws leave out (`shapesLeftOut`), the kit's hashed files among it.
  *
  * @packageDocumentation
@@ -38,12 +40,18 @@ import { hashedKitFiles } from "./internal/kit.ts"
 import { writtenEncodeds } from "./internal/shapesCode.ts"
 import { parsedAs } from "./internal/tryCode.ts"
 
-/** The generated file's path in its package. */
+/**
+ * The generated file's path in its package.
+ *
+ * @category constants
+ */
 export const encodedTestFile = "test/Encoded.types.test.ts"
 
 /**
  * Each package's `encoded:write` script: its turbo task, which its check, tests and build wait for (goals/ci-cache,
  * step 7). `config-sync` writes it into a package that has none.
+ *
+ * @category constants
  */
 export const encodedWriteTask = ["encoded:write", "beep-cli laws encoded --write --package ."] as const
 
@@ -77,24 +85,27 @@ const formattedAs = Effect.fn("Encoded.formattedAs")(function* (drift: {
 })
 
 /**
+ * What is wrong with a drift test: missing, stale or not needed
+ *
+ * **Details**
+ *
  * What is wrong with a drift test: it is missing, it is not what the written-out Encoded types give, or no schema of
  * its package writes its Encoded out, so it is not needed.
  *
- * @category schemas
+ * @category models
  */
 export const StaleReason = LiteralKit(["Missing", "Stale", "Unneeded"]).pipe(
   $I.annotate("StaleReason", { description: "What is wrong with a drift test: missing, stale or not needed" })
 )
 
-/**
- * The decoded value of `StaleReason`.
- *
- * @category models
- */
 export type StaleReason = typeof StaleReason.Type
 
-/** The encoded value of `StaleReason`, written out. */
 export declare namespace StaleReason {
+  /**
+   * The encoded value of `StaleReason`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Missing" | "Stale" | "Unneeded"
 }
 
@@ -106,9 +117,13 @@ const staleWords: (reason: StaleReason) => string = StaleReason.match({
 })
 
 /**
+ * Whether each package's Encoded drift test is current
+ *
+ * **Details**
+ *
  * What `laws encoded` finds: every package's drift test is current, or what is wrong with one.
  *
- * @category schemas
+ * @category models
  */
 export const EncodedFinding = S.TaggedUnion({
   Clean: {
@@ -130,19 +145,14 @@ export const EncodedFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("EncodedFinding", { description: "Whether each package's Encoded drift test is current" }))
 
-/**
- * The decoded value of `EncodedFinding`.
- *
- * @category models
- */
 export type EncodedFinding = typeof EncodedFinding.Type
 
-/**
- * The encoded value of `EncodedFinding`, written out.
- *
- * @category models
- */
 export declare namespace EncodedFinding {
+  /**
+   * The encoded form accepted by the `EncodedFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly packages: number; readonly schemas: number }
     | { readonly _tag: "Wrote"; readonly file: string }
@@ -154,7 +164,7 @@ export declare namespace EncodedFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const encodedSentence: (finding: EncodedFinding) => Line = EncodedFinding.match({
   Clean: ({ packages, schemas }) =>
@@ -169,9 +179,13 @@ export const encodedSentence: (finding: EncodedFinding) => Line = EncodedFinding
 })
 
 /**
+ * What one run of laws encoded is asked
+ *
+ * **Details**
+ *
  * What one run of `laws encoded` is asked: whether to write, and the one package to look at, or every package.
  *
- * @category schemas
+ * @category models
  */
 export class EncodedRun extends S.Opaque<EncodedRun, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -186,8 +200,12 @@ export class EncodedRun extends S.Opaque<EncodedRun, { readonly brand: unique sy
   }).pipe($I.annotate("EncodedRun", { description: "What one run of laws encoded is asked" }))
 ) {}
 
-/** The encoded value of `EncodedRun`, written out. */
 export declare namespace EncodedRun {
+  /**
+   * The encoded value of `EncodedRun`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly write: boolean
     readonly only: O.Option<string>
@@ -204,7 +222,18 @@ interface Written {
 /**
  * The drift test for one package: each file's written-out `Encoded` against its schema's, or none when there is none.
  *
- * @example driftTest([{ file: "src/Sku.ts", from: "@x/catalog/Sku", names: ["Sku"] }]) // O.some("/**\n * Generated …")
+ * **Example** (Generating an import drift test for a public name)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Str from "effect/String"
+ *
+ * import { driftTest } from "./Encoded.check.ts"
+ *
+ * O.exists(driftTest([{ file: "src/Sku.ts", from: "@x/catalog/Sku", names: ["Sku"] }]), Str.includes("M0.Sku.Encoded")) // => true
+ * ```
+ *
+ * @category formatting
  */
 export const driftTest = (written: ReadonlyArray<Written>): O.Option<string> => {
   const files = A.filter(
@@ -253,7 +282,7 @@ const isSource = (file: string): boolean => O.isSome(Str.match(/\.tsx?$/)(file))
  * Runs the law over every package git would commit, or over the one `only` names: `write` writes each drift test that
  * is missing or stale and removes one no longer needed.
  *
- * @category rules
+ * @category programs
  */
 export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
   run: EncodedRun

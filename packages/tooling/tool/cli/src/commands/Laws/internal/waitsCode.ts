@@ -6,6 +6,8 @@
  * `.spec` and a JavaScript or TypeScript extension (`.test.ts`, `.spec.tsx`, `.slow.test.ts`, `.test.mjs`). The tree is read, not the text, so a word in a comment or a string is no place:
  * `vi.useFakeTimers({ toFake: ["setTimeout"] })` passes, and so does vi's own `vi.advanceTimersByTime`.
  *
+ * **Details**
+ *
  * What it does not see, each passed as no place (whether to refuse any of them is Benjamin's decision):
  *
  * - `Effect.sleep` or `DateTime.nowUnsafe` picked out of its module by name (a bare `sleep(1)`), or reached through
@@ -35,67 +37,68 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
-import { LawRead, Unread, unreadable } from "./budget.ts"
+import { LawRead } from "./budget.ts"
 import { bare, isTest } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
+import { identifierName, isNode, readProgram, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
+ * What kind of place waits in real time, or reads the wall clock
+ *
+ * **Details**
+ *
  * The kinds of place the law refuses: a real wait in a test (`Effect.sleep`), a real timer in a test (`setTimeout`),
  * and a read of the wall clock in source (`DateTime.nowUnsafe`).
  *
- * @category schemas
+ * @category models
  */
 export const WaitKind = LiteralKit(["Sleep", "Timer", "WallClock"]).pipe(
   $I.annotate("WaitKind", { description: "What kind of place waits in real time, or reads the wall clock" })
 )
 
-/**
- * The decoded value of `WaitKind`.
- *
- * @category models
- */
 export type WaitKind = typeof WaitKind.Type
 
-/**
- * `WaitKind` as it is written.
- *
- * @category models
- */
 export declare namespace WaitKind {
+  /**
+   * `WaitKind` encodes as `"Sleep"`, `"Timer"`, or `"WallClock"`.
+   *
+   * @category models
+   */
   export type Encoded = "Sleep" | "Timer" | "WallClock"
 }
 
-/** One place: its line, from 1, and its kind. */
+/**
+ * One place: its line, from 1, and its kind.
+ *
+ * @category models
+ */
 export interface WaitAt {
   readonly line: number
   readonly kind: WaitKind
 }
 
-/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type WaitsRead = LawRead<WaitAt>
 
 /** The names the global object goes by, through which `setTimeout` is reached too. */
 const globalObjects: ReadonlyArray<string> = ["globalThis", "window", "self"]
 
-const nameOf = (node: unknown): O.Option<string> =>
-  isNode(node) &&
-  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") &&
-  P.isString(node["name"])
-    ? O.some(node["name"])
-    : O.none()
-
 /** A member's name: an identifier after a dot, or a string in brackets (`x["setTimeout"]`). */
 const propertyOf = (member: Node): O.Option<string> => {
   const property = member["property"]
-  if (member["computed"] !== true) return nameOf(property)
+  if (member["computed"] !== true) return identifierName(property)
   return isNode(property) && property.type === syntaxNodeTypes.Literal && P.isString(property["value"])
     ? O.some(property["value"])
     : O.none()
@@ -111,7 +114,7 @@ const isMemberOf = (input: {
   return (
     isNode(node) &&
     node.type === "MemberExpression" &&
-    O.exists(nameOf(bare(node["object"])), (name) => A.contains(objects, name)) &&
+    O.exists(identifierName(bare(node["object"])), (name) => A.contains(objects, name)) &&
     O.exists(propertyOf(node), (name) => name === property)
   )
 }
@@ -120,7 +123,7 @@ const isMemberOf = (input: {
 const callsSetTimeout = (call: Node): boolean => {
   const callee = bare(call["callee"])
   return (
-    O.exists(nameOf(callee), (name) => name === "setTimeout") ||
+    O.exists(identifierName(callee), (name) => name === "setTimeout") ||
     isMemberOf({ node: callee, objects: globalObjects, property: "setTimeout" })
   )
 }
@@ -142,21 +145,28 @@ const byLine: Order.Order<WaitAt> = Order.mapInput(Order.Number, (found: WaitAt)
  * Every place in `source` that waits in real time (in a test) or reads the wall clock (in source), or where and why it
  * was not read.
  *
- * @example readWaits({ file: "test/a.test.ts", source: "Effect.sleep(1)" }).found // [{ line: 1, kind: "Sleep" }]
+ * **Example** (Locating an elapsed-time wait in a test)
+ *
+ * ```ts
+ * import { LawRead } from "./budget.ts"
+ * import { readWaits } from "./waitsCode.ts"
+ *
+ * const report = readWaits({ file: "test/a.test.ts", source: "Effect.sleep(1)" })
+ * const findings = LawRead.$is("Read")(report) ? report.found : []
+ * findings // => [{ line: 1, kind: "Sleep" }]
+ * ```
+ *
+ * @category converting
  */
 export const readWaits = (input: { readonly file: string; readonly source: string }): WaitsRead => {
   const { file, source } = input
   const lineAt = linesOf(source)
   const unreadAt = (stopped: Stopped): WaitsRead =>
     LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
-  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-  const refused = O.fromUndefinedOr(unreadable(source))
-  if (O.isSome(refused)) return unreadAt(refused.value)
-  const whole = parsedAs({ file, source })
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
+  const whole = readProgram({ file, source })
+  if (Result.isFailure(whole)) return unreadAt(whole.failure)
   const test = isTest(file)
-  const found = A.flatMap(nodesOf(whole.program.value), (node): ReadonlyArray<WaitAt> =>
+  const found = A.flatMap(nodesOf(whole.success.program), (node): ReadonlyArray<WaitAt> =>
     O.match(kindOf({ node, test }), {
       onNone: () => [],
       onSome: (kind) => [{ line: lineAt(node.start), kind }]

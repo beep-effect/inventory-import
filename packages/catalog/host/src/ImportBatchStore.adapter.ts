@@ -152,10 +152,17 @@ class ReversedAsked extends S.Opaque<ReversedAsked, { readonly brand: unique sym
  * An outcome as importOutcomeRow holds it: who left the row out as the JSON of `DecidedBy`.
  *
  * @category models
- * @since 0.0.0
  */
 const outcomeColumns = { ...BatchOutcome.fields, decidedBy: S.fromJsonString(DecidedBy) }
-/** An import outcome read from D1 in either the recorded or historical format. */
+/**
+ * The recorded outcome and the original English on earlier rows
+ *
+ * **Details**
+ *
+ * An import outcome read from D1 in either the recorded or historical format.
+ *
+ * @category models
+ */
 export const StoredOutcome = S.Union([
   S.Struct({ ...outcomeColumns, reasonFormat: storedFormat.current, reason: S.fromJsonString(OutcomeReason) }),
   S.Struct({
@@ -168,13 +175,12 @@ export const StoredOutcome = S.Union([
   $I.annotate("StoredOutcome", { description: "The recorded outcome and the original English on earlier rows" })
 )
 export type StoredOutcome = typeof StoredOutcome.Type
-/**
- * The encoded side of `StoredOutcome`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace StoredOutcome {
+  /**
+   * The columns read for one import outcome, including its row number and split part.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly importId: string
@@ -230,7 +236,6 @@ const mostInPiece = 500
  * its marker. An import's stream begins with its staging, so the projection never hands one.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D1Client | D1 | ConfirmPlanStore> =
   Layer.effect(

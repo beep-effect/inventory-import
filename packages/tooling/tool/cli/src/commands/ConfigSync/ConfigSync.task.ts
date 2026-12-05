@@ -3,6 +3,8 @@
  * is added in one place (a folder with a `package.json` under a `workspaces` pattern); every list and path that
  * depends on where it is and what it holds follows from that:
  *
+ * **Details**
+ *
  * - `sources`: `.syncpackrc.json` reads the root's `package.json` and one pattern for each `workspaces` pattern, so
  *   `deps:lint`, `deps:outdated` and `deps:update` see every package;
  * - `catalog`: the version group of `.syncpackrc.json` that holds dependencies to `catalog:` lists every name of the
@@ -82,9 +84,13 @@ import { installedTask } from "../Patches/PatchesCheck.check.ts"
 import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
 
 /**
+ * A package.json's name, workspace patterns and scripts
+ *
+ * **Details**
+ *
  * The parts of a `package.json` the derived configuration follows from.
  *
- * @category schemas
+ * @category models
  */
 export class PackageManifest extends S.Class<PackageManifest, { readonly brand: unique symbol }>(
   $I.id("ConfigSyncPackageManifest")
@@ -103,8 +109,12 @@ export class PackageManifest extends S.Class<PackageManifest, { readonly brand: 
   },
   { description: "A package.json's name, workspace patterns and scripts" }
 ) {}
-/** `PackageManifest` on the wire. */
 export declare namespace PackageManifest {
+  /**
+   * `PackageManifest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name?: string
     readonly workspaces?: ReadonlyArray<string>
@@ -113,9 +123,13 @@ export declare namespace PackageManifest {
 }
 
 /**
+ * A tsconfig's file list and project references
+ *
+ * **Details**
+ *
  * The parts of a `tsconfig` file the references follow from.
  *
- * @category schemas
+ * @category models
  */
 export class TsconfigFile extends S.Class<TsconfigFile, { readonly brand: unique symbol }>($I.id("TsconfigFile"))(
   {
@@ -136,8 +150,12 @@ export class TsconfigFile extends S.Class<TsconfigFile, { readonly brand: unique
   static readonly isSolution = (config: TsconfigFile): boolean =>
     O.isSome(config.references) && O.exists(config.files, A.isReadonlyArrayEmpty)
 }
-/** `TsconfigFile` on the wire. */
 export declare namespace TsconfigFile {
+  /**
+   * `TsconfigFile` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly references?: ReadonlyArray<{ readonly path: string }>
     readonly files?: ReadonlyArray<string>
@@ -182,9 +200,13 @@ const coveredBy: {
 )
 
 /**
+ * The task names turbo.json defines
+ *
+ * **Details**
+ *
  * The parts of `turbo.json` the root scripts follow from.
  *
- * @category schemas
+ * @category models
  */
 export class TurboFile extends S.Class<TurboFile, { readonly brand: unique symbol }>($I.id("TurboFile"))(
   {
@@ -192,19 +214,27 @@ export class TurboFile extends S.Class<TurboFile, { readonly brand: unique symbo
   },
   { description: "The task names turbo.json defines" }
 ) {}
-/** `TurboFile` on the wire. */
 export declare namespace TurboFile {
+  /**
+   * `TurboFile` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tasks: { readonly [key: string]: unknown }
   }
 }
 
 /**
+ * An entry of syncpack's semverGroups: what it names and the range it holds
+ *
+ * **Details**
+ *
  * One entry of the `semverGroups` of `.syncpackrc.json`: the dependencies it names (a name, or a pattern with `*` and
  * `**`) and the range it holds them to, `""` for an exact version. syncpack gives a dependency the first entry that
  * names it.
  *
- * @category schemas
+ * @category models
  */
 export class SemverGroup extends S.Class<SemverGroup, { readonly brand: unique symbol }>($I.id("SemverGroup"))(
   {
@@ -224,8 +254,12 @@ export class SemverGroup extends S.Class<SemverGroup, { readonly brand: unique s
   },
   { description: "An entry of syncpack's semverGroups: what it names and the range it holds" }
 ) {}
-/** `SemverGroup` on the wire. */
 export declare namespace SemverGroup {
+  /**
+   * `SemverGroup` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly dependencies?: ReadonlyArray<string>
     readonly range?: string
@@ -234,9 +268,13 @@ export declare namespace SemverGroup {
 }
 
 /**
+ * The semverGroups of .syncpackrc.json
+ *
+ * **Details**
+ *
  * The part of `.syncpackrc.json` the pins follow from: its `semverGroups`, in order.
  *
- * @category schemas
+ * @category models
  */
 export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique symbol }>($I.id("SyncpackFile"))(
   {
@@ -248,18 +286,26 @@ export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique
   },
   { description: "The semverGroups of .syncpackrc.json" }
 ) {}
-/** `SyncpackFile` on the wire. */
 export declare namespace SyncpackFile {
+  /**
+   * `SyncpackFile` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly semverGroups?: ReadonlyArray<SemverGroup.Encoded>
   }
 }
 
 /**
+ * Two catalog dependencies written at one version, and why
+ *
+ * **Details**
+ *
  * Two dependencies of the root's catalog that are written at one version: `follows` at the version of `lead`, for the
  * reason `why` gives.
  *
- * @category schemas
+ * @category models
  */
 export class HeldTogether extends S.Class<HeldTogether, { readonly brand: unique symbol }>($I.id("HeldTogether"))(
   {
@@ -269,8 +315,12 @@ export class HeldTogether extends S.Class<HeldTogether, { readonly brand: unique
   },
   { description: "Two catalog dependencies written at one version, and why" }
 ) {}
-/** `HeldTogether` on the wire. */
 export declare namespace HeldTogether {
+  /**
+   * `HeldTogether` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly lead: string
     readonly follows: string
@@ -369,7 +419,7 @@ const testProject = "tsconfig.test.json"
 /**
  * Compares every derived list and path with what the workspaces say, and writes nothing.
  *
- * @category rules
+ * @category programs
  */
 export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.fn.Return<Plan, RepoError, Repo> {
   const repo = yield* Repo
@@ -1135,12 +1185,45 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
 /**
  * `config-sync`: plans, then names, writes or lists what differs, as the mode asks.
  *
- * @category rules
+ * @category programs
  */
 export const configSync: {
+  /**
+   * Data-last. Checking a syncpack file without a source list.
+   *
+   * **Example** (Checking a syncpack file without a source list)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Effect from "effect/Effect"
+   * import { configSync } from "./ConfigSync.task.ts"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   *
+   * const install = Effect.die("Changing syncpack's source list should not run an install")
+   * const findings = await Effect.runPromise(inTree({ ".syncpackrc.json": json({}) }, configSync(install)("Check")))
+   * A.some(findings, (finding) => finding._tag === "Unrepaired" && finding.file === ".syncpackrc.json") // => true
+   * ```
+   */
   (
     install: Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
   ): (mode: Mode) => Effect.Effect<ReadonlyArray<SyncFinding>, RepoError, Repo>
+  /**
+   * Data-first. Repairing a stale syncpack source list.
+   *
+   * **Example** (Repairing a stale syncpack source list)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Effect from "effect/Effect"
+   * import { configSync } from "./ConfigSync.task.ts"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   *
+   * const install = Effect.die("Changing syncpack's source list should not run an install")
+   * const tree = { ".syncpackrc.json": json({ source: ["gone/package.json"] }) }
+   * const findings = await Effect.runPromise(inTree(tree, configSync("Write", install)))
+   * A.some(findings, (finding) => finding._tag === "Written" && finding.file === ".syncpackrc.json") // => true
+   * ```
+   */
   (
     mode: Mode,
     install: Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>

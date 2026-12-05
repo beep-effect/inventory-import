@@ -82,6 +82,9 @@ const auth: {
 } = { refuses: MutableRef.make(false), hold: MutableRef.make(O.none()) }
 vi.mock("@beep/better-auth/Client", () => ({
   betterAuthClient: {
+    currentUsername: Effect.succeedNone,
+    claimUsername: () => Effect.void,
+    signInUsername: () => Effect.void,
     // Read as the session's module loads; no test here signs in or out through Better Auth.
     signOut: Effect.void,
     signIn: () => Effect.void,

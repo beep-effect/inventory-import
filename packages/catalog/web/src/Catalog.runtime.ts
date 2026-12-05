@@ -39,15 +39,27 @@ type AnyEndpointError =
   | StorageUnavailable
   | HttpApiMiddleware.Error<HttpApiMiddleware.ProblemDetails | RequestValidation | SameOrigin>
 
-/** The typed client for the catalog's three groups. */
+/**
+ * The typed client for the catalog's three groups.
+ *
+ * @category models
+ */
 export type CatalogApiClient = HttpApiClient.Client<
   typeof ImportsApi | typeof ItemsApi | typeof AssistantApi,
   AnyEndpointError
 >
-/** The name the screens that moved here call the client by. */
+/**
+ * The name the screens that moved here call the client by.
+ *
+ * @category models
+ */
 export type Client = CatalogApiClient
 
-/** The groups available to the catalog screens. */
+/**
+ * The groups available to the catalog screens.
+ *
+ * @category services
+ */
 export interface CatalogClientShape {
   /** The import history, staging and review endpoints. */
   readonly imports: CatalogApiClient["imports"]
@@ -57,10 +69,18 @@ export interface CatalogClientShape {
   readonly assistant: CatalogApiClient["assistant"]
 }
 
-/** The catalog client, as the app's runtime provides it (from its one client for the whole API). */
+/**
+ * The catalog client, as the app's runtime provides it (from its one client for the whole API).
+ *
+ * @category services
+ */
 export class CatalogClient extends Context.Service<CatalogClient, CatalogClientShape>()($I.id("CatalogClient")) {}
 
-/** What the app hands over at start: the three calls bound to its runtime, the runtime, and where the API is. */
+/**
+ * What the app hands over at start: the three calls bound to its runtime, the runtime, and where the API is.
+ *
+ * @category models
+ */
 export type CatalogBinding = Api<CatalogApiClient> & {
   /** The app's one runtime: reading a chosen file and restoring saved progress run on it, so Cancel reaches them. */
   readonly runtime: ManagedRuntime.ManagedRuntime<never, never>
@@ -82,8 +102,12 @@ export type CatalogBinding = Api<CatalogApiClient> & {
 export class CatalogUnbound extends S.TaggedError<CatalogUnbound, { readonly brand: unique symbol }>(
   $I.id("CatalogUnbound")
 )("CatalogUnbound", { message: S.String }, { description: "A catalog call ran before the app bound its runtime" }) {}
-/** `CatalogUnbound` encoded. */
 export declare namespace CatalogUnbound {
+  /**
+   * `CatalogUnbound` encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CatalogUnbound"
     readonly message: string
@@ -106,7 +130,11 @@ const unbound: Api<CatalogApiClient> & { readonly runtime: ManagedRuntime.Manage
 
 let bound: O.Option<CatalogBinding> = O.none()
 
-/** Binds the catalog screens to the app's runtime. The app calls it once, before it mounts a screen. */
+/**
+ * Binds the catalog screens to the app's runtime. The app calls it once, before it mounts a screen.
+ *
+ * @category programs
+ */
 export const configureCatalog = (binding: CatalogBinding): void => {
   bound = O.some(binding)
 }
@@ -119,22 +147,38 @@ const binding = (): Api<CatalogApiClient> & { readonly runtime: ManagedRuntime.M
  * One write as an Effect, for a write that is not an atom's (the review's draft sends its saves itself). A failure
  * that may pass is sent again, twice at most; a refusal is not. A write names what it acts on, so a retry after a lost
  * answer adds nothing. The binding is read when it runs.
+ *
+ * @category programs
  */
 export const callWrite: Call<CatalogApiClient> = (use) => Effect.suspend(() => binding().callWrite(use))
 
 /**
  * One request as an Effect, sent once whatever its answer: the confirm of an import, whose outcome only the server
  * knows, so a lost answer is asked about and never sent again. The binding is read when it runs.
+ *
+ * @category programs
  */
 export const call: Call<CatalogApiClient> = (use) => Effect.suspend(() => binding().call(use))
 
-/** Runs a longer program against the API in the background; interrupting its fiber aborts its requests. */
+/**
+ * Runs a longer program against the API in the background; interrupting its fiber aborts its requests.
+ *
+ * @category programs
+ */
 export const fork: Fork<CatalogApiClient> = (use) => binding().fork(use)
 
-/** Reads, writes and the write retries against the catalog groups, as atoms on the app's one runtime. */
+/**
+ * Reads, writes and the write retries against the catalog groups, as atoms on the app's one runtime.
+ *
+ * @category constants
+ */
 export const catalogApi = makeApiAtoms(CatalogClient)
 
-/** Catalog commands, model reads and watches. Commands and reads use the member client in the app's atom runtime. */
+/**
+ * Catalog commands, model reads and watches. Commands and reads use the member client in the app's atom runtime.
+ *
+ * @category constants
+ */
 export const catalogModel = makeModelAtoms(CatalogMemberApi.Client, {
   liveClient: (member) =>
     Layer.unwrap(
@@ -154,8 +198,16 @@ export const catalogModel = makeModelAtoms(CatalogMemberApi.Client, {
     )
 })
 
-/** The app's runtime, for work that is not an API call: reading a chosen file, restoring saved progress. */
+/**
+ * The app's runtime, for work that is not an API call: reading a chosen file, restoring saved progress.
+ *
+ * @category getters
+ */
 export const catalogRuntime = (): ManagedRuntime.ManagedRuntime<never, never> => binding().runtime
 
-/** The path every endpoint is under, as the app bound it; none before it does. */
+/**
+ * The path every endpoint is under, as the app bound it; none before it does.
+ *
+ * @category getters
+ */
 export const apiPrefixOf = (): O.Option<string> => O.map(bound, (bound) => bound.apiPrefix)

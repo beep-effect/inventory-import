@@ -43,7 +43,7 @@ import {
 /**
  * Values as a sentence says them: `a`, `a or b`, `a, b or c`.
  *
- * @category rendering
+ * @category formatting
  */
 export const sayOr = (values: ReadonlyArray<string>): string =>
   A.match(values, {
@@ -142,7 +142,7 @@ const familyTargetOf = (request: PackageRequest): Result.Result<PackageTarget, s
  * The `beep` block of a package's `package.json`: its family, its context, layer or kind where the family has one,
  * and its first module where it has module folders.
  *
- * @category rules
+ * @category getters
  */
 export const beepOf: (target: PackageTarget) => BeepMeta = PackageTarget.match({
   context: ({ context, layer, module }) =>
@@ -166,7 +166,7 @@ export const beepOf: (target: PackageTarget) => BeepMeta = PackageTarget.match({
  * `src/web/`, which no shell writes: so the law reads such a package as no UI package, and so does the command
  * (`create-package apps --family drivers` takes no `--module`).
  *
- * @category rules
+ * @category predicates
  */
 export const takesModules = (target: PackageTarget): boolean => {
   const beep = beepOf(target)
@@ -179,7 +179,7 @@ export const takesModules = (target: PackageTarget): boolean => {
 /**
  * A package's first module: its folder name, for a package with module folders; none for any other.
  *
- * @category rules
+ * @category getters
  */
 export const moduleOf: (target: PackageTarget) => O.Option<string> = PackageTarget.match({
   context: ({ module }) => module,
@@ -192,7 +192,7 @@ export const moduleOf: (target: PackageTarget) => O.Option<string> = PackageTarg
 /**
  * The path of a module's data file inside its package's folder: `src/Prices/Prices.data.ts`.
  *
- * @category rules
+ * @category converting
  */
 export const moduleDataPathOf = (module: string): string => `src/${module}/${module}.data.ts`
 
@@ -268,7 +268,7 @@ const placeModule =
  * long for its data file's name. Each
  * sentence says what to write instead.
  *
- * @category rules
+ * @category getters
  */
 export const targetOf = (request: PackageRequest): Result.Result<PackageTarget, string> =>
   Result.flatMap(familyTargetOf(request), placeModule(request.module))
@@ -277,7 +277,7 @@ export const targetOf = (request: PackageRequest): Result.Result<PackageTarget, 
  * A package's name: `@inventory/<context>-<layer>` for a context's layer and `@inventory/<name>` for a ui-system
  * package; `@beep/<name>` for a driver, a foundation library and a tool.
  *
- * @category rules
+ * @category converting
  */
 export const packageNameOf: (target: PackageTarget) => string = PackageTarget.match({
   context: ({ context, layer }) => `@inventory/${context}-${layer}`,
@@ -290,7 +290,7 @@ export const packageNameOf: (target: PackageTarget) => string = PackageTarget.ma
 /**
  * A package's folder, from the root.
  *
- * @category rules
+ * @category converting
  */
 export const folderOf: (target: PackageTarget) => string = PackageTarget.match({
   context: ({ context, layer }) => `packages/${context}/${layer}`,
@@ -305,7 +305,7 @@ export const folderOf: (target: PackageTarget) => string = PackageTarget.match({
  * foundation package of the kind `browser` (a DOM project with no Node types, the browser lint, and no screens), and
  * `node` for everything else.
  *
- * @category rules
+ * @category getters
  */
 export const runsOf: (target: PackageTarget) => PackageRuns = PackageTarget.match({
   context: ({ layer }): PackageRuns => (layer === "web" ? "Screens" : "Node"),
@@ -318,14 +318,14 @@ export const runsOf: (target: PackageTarget) => PackageRuns = PackageTarget.matc
 /**
  * Whether a package has screens, so the app's two stylesheet lists name it: `runsOf` says `Screens`.
  *
- * @category rules
+ * @category predicates
  */
 export const hasScreens = (target: PackageTarget): boolean => runsOf(target) === "Screens"
 
 /**
  * How many folders down from the root a package sits: `packages/pricing/domain` is 3.
  *
- * @category rules
+ * @category getters
  */
 export const depthOf = (folder: string): number => Str.split("/")(folder).length
 
@@ -333,7 +333,7 @@ export const depthOf = (folder: string): number => Str.split("/")(folder).length
  * The path from a folder to a file of the repository, both from the root: from `packages/pricing/web` to
  * `packages/foundation/ui-system/ui/src/theme.css` is `../../foundation/ui-system/ui/src/theme.css`.
  *
- * @category rules
+ * @category converting
  */
 export const pathFrom =
   (folder: string) =>
@@ -350,7 +350,7 @@ export const pathFrom =
  * The root `package.json` with a `workspaces` pattern added for a package's folder when none covers it, and the
  * pattern added: the folder's parent with `/*`. A file whose list cannot be found is left as it is, with none.
  *
- * @category rules
+ * @category getters
  */
 export const withWorkspace =
   (folder: string) =>
@@ -375,7 +375,7 @@ export const withWorkspace =
  * `.fallowrc.jsonc` with paths added to `typeAware.projects`, each before the first one that sorts after it, so a
  * list kept in order stays in order. The comments around the list stay; a path already there is not added twice.
  *
- * @category rules
+ * @category getters
  */
 export const withFallowProjects =
   (paths: ReadonlyArray<string>) =>
@@ -402,7 +402,7 @@ export const withFallowProjects =
  * `vite.config.ts` with a package added to `screenPackages`, last, as the entries there are written. None when the
  * block is not there or already names the package.
  *
- * @category rules
+ * @category getters
  */
 export const withScreenPackage =
   (entry: { readonly name: string; readonly folder: string }) =>
@@ -420,7 +420,7 @@ export const withScreenPackage =
  * The app's stylesheet with an `@source` line for a package's `src`, after the last line that names a package's.
  * None when it already has the line.
  *
- * @category rules
+ * @category getters
  */
 export const withSource =
   (folder: string) =>
@@ -444,7 +444,7 @@ const files = (count: number) => `${count} ${count === 1 ? "file" : "files"}`
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const createPackageSentence: (finding: CreatePackageFinding) => Line = CreatePackageFinding.match({
   Planned: ({ name, folder, dryRun }) =>

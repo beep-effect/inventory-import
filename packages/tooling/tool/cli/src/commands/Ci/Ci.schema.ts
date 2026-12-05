@@ -3,6 +3,8 @@
  * base and the base chosen, the shared cache's settings, the ontology's pin, fallow's security report, what git
  * says of the heads a deploy waits on, and what a passing push run of main does to the reference point.
  *
+ * **Details**
+ *
  * The one thing not to break: each finding is what the shell step it replaces decided, case for case, so the sentence
  * each prints (`Ci.rules.ts`) is the step's own.
  *
@@ -21,10 +23,14 @@ import { $I } from "../../internal/identity.ts"
 const name = S.String.pipe(S.annotateKey({ description: "The variable's name, as the runner reads it" }))
 
 /**
+ * A name and a value a step hands the runner
+ *
+ * **Details**
+ *
  * A line a step hands the runner (`name=value` in GITHUB_OUTPUT or GITHUB_ENV): a plain value, or a secret, which is
  * written as it is and never printed.
  *
- * @category schemas
+ * @category models
  */
 export const RunnerLine = S.TaggedUnion({
   Plain: {
@@ -37,39 +43,74 @@ export const RunnerLine = S.TaggedUnion({
   }
 }).pipe($I.annotate("RunnerLine", { description: "A name and a value a step hands the runner" }))
 
-/**
- * The decoded value of `RunnerLine`.
- *
- * @category models
- */
 export type RunnerLine = typeof RunnerLine.Type
-/** `RunnerLine` on the wire. */
 export declare namespace RunnerLine {
+  /**
+   * Narrows `RunnerLine` to records whose `_tag` is `"Plain"`.
+   *
+   * @category models
+   */
   export type Plain = Extract<RunnerLine, { readonly _tag: "Plain" }>
+  /**
+   * The wire representation of the `Plain` case of `RunnerLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Plain {
+    /**
+     * The `Plain` case of `RunnerLine` in its serialized form, with `name`, `value`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Plain"
       readonly name: string
       readonly value: string
     }
   }
+  /**
+   * Narrows `RunnerLine` to records whose `_tag` is `"Secret"`.
+   *
+   * @category models
+   */
   export type Secret = Extract<RunnerLine, { readonly _tag: "Secret" }>
+  /**
+   * The wire representation of the `Secret` case of `RunnerLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Secret {
+    /**
+     * The `Secret` case of `RunnerLine` in its serialized form, with `name`, `value`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Secret"
       readonly name: string
       readonly value: Redacted.Redacted<string>
     }
   }
+  /**
+   * The encoded form accepted by the `RunnerLine` schema.
+   *
+   * @category models
+   */
   export type Encoded = Plain.Encoded | Secret.Encoded
 }
 
 /**
+ * What git said of one candidate for the ledgers' base
+ *
+ * **Details**
+ *
  * What git answered of one candidate for the bans' ledgers' base. `Missing`: it is not fetched, or does not hold every
  * ledger and the defaults' baseline. `InHistory`: it holds them and HEAD's history holds it. `Apart`: it holds them,
  * HEAD's history does not hold it, and where it and HEAD meet, when that commit holds the ledgers too.
  *
- * @category schemas
+ * What git said of one candidate for the ledgers' base.
+ *
+ * @category models
  */
 export const BaseCandidate = S.TaggedUnion({
   Missing: {
@@ -87,73 +128,164 @@ export const BaseCandidate = S.TaggedUnion({
   }
 }).pipe($I.annotate("BaseCandidate", { description: "What git said of one candidate for the ledgers' base" }))
 
-/** What git said of one candidate for the ledgers' base. */
 export type BaseCandidate = typeof BaseCandidate.Type
 
-/** `BaseCandidate` on the wire. */
 export declare namespace BaseCandidate {
+  /**
+   * Narrows `BaseCandidate` to records whose `_tag` is `"Missing"`. Read the decoded payload from `commit`.
+   *
+   * @category models
+   */
   export type Missing = Extract<BaseCandidate, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `BaseCandidate` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `BaseCandidate` in its serialized form, with `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly commit: string
     }
   }
+  /**
+   * Narrows `BaseCandidate` to records whose `_tag` is `"InHistory"`. Read the decoded payload from `commit`.
+   *
+   * @category models
+   */
   export type InHistory = Extract<BaseCandidate, { readonly _tag: "InHistory" }>
+  /**
+   * The wire representation of the `InHistory` case of `BaseCandidate` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InHistory {
+    /**
+     * The `InHistory` case of `BaseCandidate` in its serialized form, with `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "InHistory"
       readonly commit: string
     }
   }
+  /**
+   * Narrows `BaseCandidate` to records whose `_tag` is `"Apart"`.
+   *
+   * @category models
+   */
   export type Apart = Extract<BaseCandidate, { readonly _tag: "Apart" }>
+  /**
+   * The wire representation of the `Apart` case of `BaseCandidate` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Apart {
+    /**
+     * The `Apart` case of `BaseCandidate` in its serialized form, with `commit`, `joined`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Apart"
       readonly commit: string
       readonly joined?: string
     }
   }
+  /**
+   * The encoded form accepted by the `BaseCandidate` schema.
+   *
+   * @category models
+   */
   export type Encoded = Missing.Encoded | InHistory.Encoded | Apart.Encoded
 }
 
 /**
+ * What staging's step says, and whether it stops
+ *
+ * **Details**
+ *
  * What staging's step says, and where: a sentence on standard output, or one on standard error that stops the job.
  *
- * @category schemas
+ * What staging's step says, and whether it stops.
+ *
+ * @category models
  */
 export const StagingSaid = S.TaggedUnion({
   Says: { text: S.String.pipe(S.annotateKey({ description: "The sentence, on standard output" })) },
   Stops: { text: S.String.pipe(S.annotateKey({ description: "The sentence, on standard error; the job stops" })) }
 }).pipe($I.annotate("StagingSaid", { description: "What staging's step says, and whether it stops" }))
 
-/** What staging's step says, and whether it stops. */
 export type StagingSaid = typeof StagingSaid.Type
 
-/** `StagingSaid` on the wire. */
 export declare namespace StagingSaid {
+  /**
+   * Narrows `StagingSaid` to records whose `_tag` is `"Says"`. Read the decoded payload from `text`.
+   *
+   * @category models
+   */
   export type Says = Extract<StagingSaid, { readonly _tag: "Says" }>
+  /**
+   * The wire representation of the `Says` case of `StagingSaid` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Says {
+    /**
+     * The `Says` case of `StagingSaid` in its serialized form, with `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Says"
       readonly text: string
     }
   }
+  /**
+   * Narrows `StagingSaid` to records whose `_tag` is `"Stops"`. Read the decoded payload from `text`.
+   *
+   * @category models
+   */
   export type Stops = Extract<StagingSaid, { readonly _tag: "Stops" }>
+  /**
+   * The wire representation of the `Stops` case of `StagingSaid` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stops {
+    /**
+     * The `Stops` case of `StagingSaid` in its serialized form, with `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stops"
       readonly text: string
     }
   }
+  /**
+   * The encoded form accepted by the `StagingSaid` schema.
+   *
+   * @category models
+   */
   export type Encoded = Says.Encoded | Stops.Encoded
 }
 
 /**
+ * The commit the bans' ledgers are compared with on a push
+ *
+ * **Details**
+ *
  * The base the bans' ledgers are compared with on a push: a candidate HEAD holds, where one HEAD does not hold meets
  * it, or none, and then the law takes its own.
  *
- * @category schemas
+ * @category models
  */
 export const LedgerBase = S.TaggedUnion({
   Candidate: {
@@ -166,42 +298,90 @@ export const LedgerBase = S.TaggedUnion({
   LawsOwn: {}
 }).pipe($I.annotate("LedgerBase", { description: "The commit the bans' ledgers are compared with on a push" }))
 
-/**
- * The decoded value of `LedgerBase`.
- *
- * @category models
- */
 export type LedgerBase = typeof LedgerBase.Type
-/** `LedgerBase` on the wire. */
 export declare namespace LedgerBase {
+  /**
+   * Narrows `LedgerBase` to records whose `_tag` is `"Candidate"`. Read the decoded payload from `commit`.
+   *
+   * @category models
+   */
   export type Candidate = Extract<LedgerBase, { readonly _tag: "Candidate" }>
+  /**
+   * The wire representation of the `Candidate` case of `LedgerBase` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Candidate {
+    /**
+     * The `Candidate` case of `LedgerBase` in its serialized form, with `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Candidate"
       readonly commit: string
     }
   }
+  /**
+   * Narrows `LedgerBase` to records whose `_tag` is `"Joined"`.
+   *
+   * @category models
+   */
   export type Joined = Extract<LedgerBase, { readonly _tag: "Joined" }>
+  /**
+   * The wire representation of the `Joined` case of `LedgerBase` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Joined {
+    /**
+     * The `Joined` case of `LedgerBase` in its serialized form, with `commit`, `candidate`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Joined"
       readonly commit: string
       readonly candidate: string
     }
   }
+  /**
+   * Narrows `LedgerBase` to records whose `_tag` is `"LawsOwn"`.
+   *
+   * @category models
+   */
   export type LawsOwn = Extract<LedgerBase, { readonly _tag: "LawsOwn" }>
+  /**
+   * The wire representation of the `LawsOwn` case of `LedgerBase` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LawsOwn {
+    /**
+     * The `LawsOwn` case of `LedgerBase` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LawsOwn"
     }
   }
+  /**
+   * The encoded form accepted by the `LedgerBase` schema.
+   *
+   * @category models
+   */
   export type Encoded = Candidate.Encoded | Joined.Encoded | LawsOwn.Encoded
 }
 
 /**
+ * The shared turbo cache's settings for one run
+ *
+ * **Details**
+ *
  * The shared turbo cache's settings as the step is given them; an empty one is one not given.
  *
- * @category schemas
+ * @category models
  */
 export class CacheSettings extends S.Opaque<CacheSettings, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -212,8 +392,12 @@ export class CacheSettings extends S.Opaque<CacheSettings, { readonly brand: uni
   }).pipe($I.annotate("CacheSettings", { description: "The shared turbo cache's settings for one run" }))
 ) {}
 
-/** `CacheSettings` on the wire. */
 export declare namespace CacheSettings {
+  /**
+   * `CacheSettings` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly api: string
     readonly team: string
@@ -230,10 +414,14 @@ const pinValue = (key: string) =>
   )
 
 /**
+ * The reasoner's pin, as far as CI reads it
+ *
+ * **Details**
+ *
  * The parts of `packages/ontology/robot.lock.json` the reasoner's job reads: the release, the jar's hash and Java's
  * major version. The file is the ontology package's; this reads it as JSON, and imports nothing of that package.
  *
- * @category schemas
+ * @category models
  */
 export class RobotPin extends S.Opaque<RobotPin, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -243,8 +431,12 @@ export class RobotPin extends S.Opaque<RobotPin, { readonly brand: unique symbol
   }).pipe($I.annotate("RobotPin", { description: "The reasoner's pin, as far as CI reads it" }))
 ) {}
 
-/** `RobotPin` on the wire. */
 export declare namespace RobotPin {
+  /**
+   * `RobotPin` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly release?: string | number
     readonly sha256?: string | number
@@ -253,9 +445,13 @@ export declare namespace RobotPin {
 }
 
 /**
+ * One security candidate on a changed line
+ *
+ * **Details**
+ *
  * One security candidate fallow reports, as far as the comment shows it.
  *
- * @category schemas
+ * @category models
  */
 export class SecurityFinding extends S.Opaque<SecurityFinding, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -267,8 +463,12 @@ export class SecurityFinding extends S.Opaque<SecurityFinding, { readonly brand:
   }).pipe($I.annotate("SecurityFinding", { description: "One security candidate on a changed line" }))
 ) {}
 
-/** `SecurityFinding` on the wire. */
 export declare namespace SecurityFinding {
+  /**
+   * `SecurityFinding` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly severity: string
     readonly category: string
@@ -279,10 +479,14 @@ export declare namespace SecurityFinding {
 }
 
 /**
+ * fallow's security report, as the comment reads it
+ *
+ * **Details**
+ *
  * `bunx fallow security --format json`, as far as the comment reads it: a list left out or `null` is none, as jq's
  * `.security_findings // []` read it.
  *
- * @category schemas
+ * @category models
  */
 export class SecurityReport extends S.Opaque<SecurityReport, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -307,8 +511,12 @@ export class SecurityReport extends S.Opaque<SecurityReport, { readonly brand: u
   }).pipe($I.annotate("SecurityReport", { description: "fallow's security report, as the comment reads it" }))
 ) {}
 
-/** `SecurityReport` on the wire. */
 export declare namespace SecurityReport {
+  /**
+   * `SecurityReport` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly security_findings?: ReadonlyArray<SecurityFinding.Encoded> | null
   }
@@ -321,10 +529,14 @@ const release = {
 }
 
 /**
+ * Whether a release is still its branch's head and tag
+ *
+ * **Details**
+ *
  * Whether production may deploy a release after its approval: git could not say where its branch and tag are, both
  * are still at the commit CI checked, or a later release took its place.
  *
- * @category schemas
+ * @category models
  */
 export const ReleaseHead = S.TaggedUnion({
   Unknown: release,
@@ -337,30 +549,69 @@ export const ReleaseHead = S.TaggedUnion({
   }
 }).pipe($I.annotate("ReleaseHead", { description: "Whether a release is still its branch's head and tag" }))
 
-/**
- * The decoded value of `ReleaseHead`.
- *
- * @category models
- */
 export type ReleaseHead = typeof ReleaseHead.Type
-/** `ReleaseHead` on the wire. */
 export declare namespace ReleaseHead {
+  /**
+   * Narrows `ReleaseHead` to records whose `_tag` is `"Unknown"`.
+   *
+   * @category models
+   */
   export type Unknown = Extract<ReleaseHead, { readonly _tag: "Unknown" }>
+  /**
+   * The wire representation of the `Unknown` case of `ReleaseHead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unknown {
+    /**
+     * The `Unknown` case of `ReleaseHead` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unknown"
       readonly branch: string
       readonly tag: string
     }
   }
+  /**
+   * Narrows `ReleaseHead` to records whose `_tag` is `"Current"`.
+   *
+   * @category models
+   */
   export type Current = Extract<ReleaseHead, { readonly _tag: "Current" }>
+  /**
+   * The wire representation of the `Current` case of `ReleaseHead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Current {
+    /**
+     * The `Current` case of `ReleaseHead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Current"
     }
   }
+  /**
+   * Narrows `ReleaseHead` to records whose `_tag` is `"Replaced"`.
+   *
+   * @category models
+   */
   export type Replaced = Extract<ReleaseHead, { readonly _tag: "Replaced" }>
+  /**
+   * The wire representation of the `Replaced` case of `ReleaseHead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Replaced {
+    /**
+     * The `Replaced` case of `ReleaseHead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Replaced"
       readonly branch: string
@@ -370,13 +621,22 @@ export declare namespace ReleaseHead {
       readonly tagged: string
     }
   }
+  /**
+   * The encoded form accepted by the `ReleaseHead` schema.
+   *
+   * @category models
+   */
   export type Encoded = Unknown.Encoded | Current.Encoded | Replaced.Encoded
 }
 
 /**
+ * An open issue or pull request with a label
+ *
+ * **Details**
+ *
  * One open item GitHub lists for a label: its number, and whether it is a pull request, which the list holds too.
  *
- * @category schemas
+ * @category models
  */
 export class OpenIssue extends S.Opaque<OpenIssue, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -385,8 +645,12 @@ export class OpenIssue extends S.Opaque<OpenIssue, { readonly brand: unique symb
   }).pipe($I.annotate("OpenIssue", { description: "An open issue or pull request with a label" }))
 ) {}
 
-/** `OpenIssue` on the wire. */
 export declare namespace OpenIssue {
+  /**
+   * `OpenIssue` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly number: number
     readonly pullRequest: boolean
@@ -394,9 +658,13 @@ export declare namespace OpenIssue {
 }
 
 /**
+ * A comment on an issue or a pull request
+ *
+ * **Details**
+ *
  * One comment on an issue or a pull request: its id and its body.
  *
- * @category schemas
+ * @category models
  */
 export class IssueComment extends S.Opaque<IssueComment, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -405,8 +673,12 @@ export class IssueComment extends S.Opaque<IssueComment, { readonly brand: uniqu
   }).pipe($I.annotate("IssueComment", { description: "A comment on an issue or a pull request" }))
 ) {}
 
-/** `IssueComment` on the wire. */
 export declare namespace IssueComment {
+  /**
+   * `IssueComment` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: number
     readonly body: string
@@ -419,10 +691,14 @@ const optionalCommit = (description: string) =>
   S.String.pipe(S.annotateKey({ description }), S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
 
 /**
+ * What git said for one move of the reference point
+ *
+ * **Details**
+ *
  * What git said for the reference point's move: the commit a passing push run of main checked, where main and the
  * reference point are on `origin` (none when git listed no such branch), and which of the three histories holds which.
  *
- * @category schemas
+ * @category models
  */
 export class ReferenceFacts extends S.Opaque<ReferenceFacts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -439,8 +715,12 @@ export class ReferenceFacts extends S.Opaque<ReferenceFacts, { readonly brand: u
   }).pipe($I.annotate("ReferenceFacts", { description: "What git said for one move of the reference point" }))
 ) {}
 
-/** `ReferenceFacts` on the wire. */
 export declare namespace ReferenceFacts {
+  /**
+   * `ReferenceFacts` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly checked: string
     readonly main?: string
@@ -452,10 +732,14 @@ export declare namespace ReferenceFacts {
 }
 
 /**
+ * What GitHub and git said for one turn of staging
+ *
+ * **Details**
+ *
  * What staging's guard was told of the commit CI checked: the head of main's last passing push run (none when GitHub
  * listed none), and which of the two histories holds the other.
  *
- * @category schemas
+ * @category models
  */
 export class StagingFacts extends S.Opaque<StagingFacts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -470,8 +754,12 @@ export class StagingFacts extends S.Opaque<StagingFacts, { readonly brand: uniqu
   }).pipe($I.annotate("StagingFacts", { description: "What GitHub and git said for one turn of staging" }))
 ) {}
 
-/** `StagingFacts` on the wire. */
 export declare namespace StagingFacts {
+  /**
+   * `StagingFacts` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly checked: string
     readonly passed?: string
@@ -481,10 +769,14 @@ export declare namespace StagingFacts {
 }
 
 /**
+ * Whether the commit CI checked is the newest of main that passed
+ *
+ * **Details**
+ *
  * Whether staging deploys the commit CI checked: GitHub listed no passing run, the commit is the newest that passed,
  * a newer commit of main passed already, or the two histories went apart.
  *
- * @category schemas
+ * @category models
  */
 export const StagingTurn = S.TaggedUnion({
   Unknown: {},
@@ -499,51 +791,114 @@ export const StagingTurn = S.TaggedUnion({
   }
 }).pipe($I.annotate("StagingTurn", { description: "Whether the commit CI checked is the newest of main that passed" }))
 
-/**
- * The decoded value of `StagingTurn`.
- *
- * @category models
- */
 export type StagingTurn = typeof StagingTurn.Type
-/** `StagingTurn` on the wire. */
 export declare namespace StagingTurn {
+  /**
+   * Narrows `StagingTurn` to records whose `_tag` is `"Unknown"`.
+   *
+   * @category models
+   */
   export type Unknown = Extract<StagingTurn, { readonly _tag: "Unknown" }>
+  /**
+   * The wire representation of the `Unknown` case of `StagingTurn` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unknown {
+    /**
+     * The `Unknown` case of `StagingTurn` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unknown"
     }
   }
+  /**
+   * Narrows `StagingTurn` to records whose `_tag` is `"Newest"`.
+   *
+   * @category models
+   */
   export type Newest = Extract<StagingTurn, { readonly _tag: "Newest" }>
+  /**
+   * The wire representation of the `Newest` case of `StagingTurn` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Newest {
+    /**
+     * The `Newest` case of `StagingTurn` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Newest"
     }
   }
+  /**
+   * Narrows `StagingTurn` to records whose `_tag` is `"Passed"`.
+   *
+   * @category models
+   */
   export type Passed = Extract<StagingTurn, { readonly _tag: "Passed" }>
+  /**
+   * The wire representation of the `Passed` case of `StagingTurn` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Passed {
+    /**
+     * The `Passed` case of `StagingTurn` in its serialized form, with `checked`, `newer`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Passed"
       readonly checked: string
       readonly newer: string
     }
   }
+  /**
+   * Narrows `StagingTurn` to records whose `_tag` is `"Apart"`.
+   *
+   * @category models
+   */
   export type Apart = Extract<StagingTurn, { readonly _tag: "Apart" }>
+  /**
+   * The wire representation of the `Apart` case of `StagingTurn` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Apart {
+    /**
+     * The `Apart` case of `StagingTurn` in its serialized form, with `checked`, `passed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Apart"
       readonly checked: string
       readonly passed: string
     }
   }
+  /**
+   * The encoded form accepted by the `StagingTurn` schema.
+   *
+   * @category models
+   */
   export type Encoded = Unknown.Encoded | Newest.Encoded | Passed.Encoded | Apart.Encoded
 }
 
 /**
+ * What one passing push run of main does to the reference point
+ *
+ * **Details**
+ *
  * What a passing push run of main does to the reference point: nothing when git could not say where main is, when
  * main's history does not hold the commit, when the point already holds it, or when the two histories went apart;
  * otherwise the point is made at the commit, or moved forward to it.
  *
- * @category schemas
+ * @category models
  */
 export const ReferenceMove = S.TaggedUnion({
   Unknown: {
@@ -570,60 +925,149 @@ export const ReferenceMove = S.TaggedUnion({
   }
 }).pipe($I.annotate("ReferenceMove", { description: "What one passing push run of main does to the reference point" }))
 
-/**
- * The decoded value of `ReferenceMove`.
- *
- * @category models
- */
 export type ReferenceMove = typeof ReferenceMove.Type
-/** `ReferenceMove` on the wire. */
 export declare namespace ReferenceMove {
+  /**
+   * Narrows `ReferenceMove` to records whose `_tag` is `"Unknown"`. Read the decoded payload from `checked`.
+   *
+   * @category models
+   */
   export type Unknown = Extract<ReferenceMove, { readonly _tag: "Unknown" }>
+  /**
+   * The wire representation of the `Unknown` case of `ReferenceMove` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unknown {
+    /**
+     * The `Unknown` case of `ReferenceMove` in its serialized form, with `checked`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unknown"
       readonly checked: string
     }
   }
+  /**
+   * Narrows `ReferenceMove` to records whose `_tag` is `"NotOnMain"`.
+   *
+   * @category models
+   */
   export type NotOnMain = Extract<ReferenceMove, { readonly _tag: "NotOnMain" }>
+  /**
+   * The wire representation of the `NotOnMain` case of `ReferenceMove` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotOnMain {
+    /**
+     * The `NotOnMain` case of `ReferenceMove` in its serialized form, with `checked`, `main`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotOnMain"
       readonly checked: string
       readonly main: string
     }
   }
+  /**
+   * Narrows `ReferenceMove` to records whose `_tag` is `"Start"`. Read the decoded payload from `checked`.
+   *
+   * @category models
+   */
   export type Start = Extract<ReferenceMove, { readonly _tag: "Start" }>
+  /**
+   * The wire representation of the `Start` case of `ReferenceMove` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Start {
+    /**
+     * The `Start` case of `ReferenceMove` in its serialized form, with `checked`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Start"
       readonly checked: string
     }
   }
+  /**
+   * Narrows `ReferenceMove` to records whose `_tag` is `"Forward"`.
+   *
+   * @category models
+   */
   export type Forward = Extract<ReferenceMove, { readonly _tag: "Forward" }>
+  /**
+   * The wire representation of the `Forward` case of `ReferenceMove` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Forward {
+    /**
+     * The `Forward` case of `ReferenceMove` in its serialized form, with `from`, `checked`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Forward"
       readonly from: string
       readonly checked: string
     }
   }
+  /**
+   * Narrows `ReferenceMove` to records whose `_tag` is `"Kept"`.
+   *
+   * @category models
+   */
   export type Kept = Extract<ReferenceMove, { readonly _tag: "Kept" }>
+  /**
+   * The wire representation of the `Kept` case of `ReferenceMove` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Kept {
+    /**
+     * The `Kept` case of `ReferenceMove` in its serialized form, with `reference`, `checked`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Kept"
       readonly reference: string
       readonly checked: string
     }
   }
+  /**
+   * Narrows `ReferenceMove` to records whose `_tag` is `"Apart"`.
+   *
+   * @category models
+   */
   export type Apart = Extract<ReferenceMove, { readonly _tag: "Apart" }>
+  /**
+   * The wire representation of the `Apart` case of `ReferenceMove` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Apart {
+    /**
+     * The `Apart` case of `ReferenceMove` in its serialized form, with `reference`, `checked`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Apart"
       readonly reference: string
       readonly checked: string
     }
   }
+  /**
+   * The encoded form accepted by the `ReferenceMove` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Unknown.Encoded
     | NotOnMain.Encoded

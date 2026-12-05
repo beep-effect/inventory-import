@@ -104,7 +104,7 @@ const schemaIdiomsHintCommand = Command.make(
 /**
  * `beep schema-idioms` command group.
  *
- * @category cli-commands
+ * @category programs
  */
 export const schemaIdiomsCommand = Command.make("schema-idioms", {}, () =>
   printLines([

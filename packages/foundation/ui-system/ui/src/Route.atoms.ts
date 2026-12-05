@@ -13,7 +13,11 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { addressNow, followNavigate } from "./Route.browser.ts"
 
-/** The current path and query as one string, following `navigate` and the back and forward buttons. */
+/**
+ * The current path and query as one string, following `navigate` and the back and forward buttons.
+ *
+ * @category constants
+ */
 export const address: Atom.Atom<string> = Atom.readable((get) => {
   const follow = () => get.setSelf(addressNow())
   const unfollow = followNavigate(follow)
@@ -28,6 +32,8 @@ export const address: Atom.Atom<string> = Atom.readable((get) => {
 /**
  * The current path and query, read apart at the first question mark only: a question mark after it is part of the
  * query, so /items?search=a?b searches for "a?b".
+ *
+ * @category constants
  */
 export const location: Atom.Atom<{ readonly path: string; readonly params: URLSearchParams }> = Atom.map(
   address,

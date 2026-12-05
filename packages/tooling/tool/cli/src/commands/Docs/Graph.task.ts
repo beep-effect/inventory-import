@@ -3,6 +3,8 @@
  * `decisions/`, read as one. It counts the documents, their types and their links, and
  * lists each frontmatter block that is no YAML mapping and each link whose target is not there.
  *
+ * **Details**
+ *
  * The one thing not to break: it fails nothing. Every line goes to standard output and the command exits 0 whatever it
  * finds; `docs check` refuses the two lists (`corpusCheck`), from this same function, so the two say the same.
  *
@@ -34,9 +36,13 @@ const fileKey = RootPath.pipe(S.annotateKey({ description: "The document, from t
 const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted from 1 at the top of the file" }))
 
 /**
+ * How many documents name one type
+ *
+ * **Details**
+ *
  * How many documents name one `type`.
  *
- * @category schemas
+ * @category models
  */
 export class TypeCount extends S.Opaque<TypeCount, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -46,8 +52,12 @@ export class TypeCount extends S.Opaque<TypeCount, { readonly brand: unique symb
   }).pipe($I.annotate("TypeCount", { description: "How many documents name one type" }))
 ) {}
 
-/** The encoded value of `TypeCount`, written out. */
 export declare namespace TypeCount {
+  /**
+   * The encoded value of `TypeCount`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: string
     readonly documents: number
@@ -56,10 +66,14 @@ export declare namespace TypeCount {
 }
 
 /**
+ * What the corpus reader finds in the documents
+ *
+ * **Details**
+ *
  * What `docs graph` reports: the counts of the corpus, a document git lists that could not be read, a frontmatter block
  * that is no YAML mapping, and a link whose target is not there.
  *
- * @category schemas
+ * @category models
  */
 export const GraphFinding = S.TaggedUnion({
   Counted: {
@@ -88,13 +102,26 @@ export const GraphFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("GraphFinding", { description: "What the corpus reader finds in the documents" }))
 
-/** The decoded value of `GraphFinding`. */
 export type GraphFinding = typeof GraphFinding.Type
 
-/** `GraphFinding` and each case, written out. */
 export declare namespace GraphFinding {
+  /**
+   * Narrows `GraphFinding` to records whose `_tag` is `"Counted"`.
+   *
+   * @category models
+   */
   export type Counted = Extract<GraphFinding, { readonly _tag: "Counted" }>
+  /**
+   * The wire representation of the `Counted` case of `GraphFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Counted {
+    /**
+     * The `Counted` case of `GraphFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Counted"
       readonly documents: number
@@ -107,8 +134,23 @@ export declare namespace GraphFinding {
       readonly unparsed: number
     }
   }
+  /**
+   * Narrows `GraphFinding` to records whose `_tag` is `"Unparsed"`.
+   *
+   * @category models
+   */
   export type Unparsed = Extract<GraphFinding, { readonly _tag: "Unparsed" }>
+  /**
+   * The wire representation of the `Unparsed` case of `GraphFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unparsed {
+    /**
+     * The `Unparsed` case of `GraphFinding` in its serialized form, with `file`, `line`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unparsed"
       readonly file: string
@@ -116,8 +158,23 @@ export declare namespace GraphFinding {
       readonly reason: string
     }
   }
+  /**
+   * Narrows `GraphFinding` to records whose `_tag` is `"Missing"`.
+   *
+   * @category models
+   */
   export type Missing = Extract<GraphFinding, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `GraphFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `GraphFinding` in its serialized form, with `file`, `line`, `written`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly file: string
@@ -125,14 +182,34 @@ export declare namespace GraphFinding {
       readonly written: string
     }
   }
+  /**
+   * Narrows `GraphFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<GraphFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `GraphFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `GraphFinding` in its serialized form, with `file`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly file: string
       readonly reason: string
     }
   }
+  /**
+   * The encoded form accepted by the `GraphFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Counted.Encoded | Unparsed.Encoded | Missing.Encoded | Unread.Encoded
 }
 
@@ -164,7 +241,7 @@ const unparsedOf = (document: Document): O.Option<GraphFinding> =>
  * no YAML mapping and each link whose target is not there, in the order of the documents' paths and then of their
  * lines.
  *
- * @category rules
+ * @category getters
  */
 export const graphFindings = (graph: DocumentGraph): ReadonlyArray<GraphFinding> => {
   const documents = graph.documents.pipe(
@@ -228,7 +305,7 @@ const counted = (input: { readonly count: number; readonly one: string; readonly
 /**
  * The line each finding prints, every one to standard output: the command fails nothing.
  *
- * @category rendering
+ * @category formatting
  */
 export const graphSentence: (finding: GraphFinding) => Line = GraphFinding.match({
   Counted: ({ documents, types, untyped, internal, edges, missing, external, unparsed }) =>
@@ -255,7 +332,7 @@ export const graphSentence: (finding: GraphFinding) => Line = GraphFinding.match
 /**
  * Reads the corpus and reports on it.
  *
- * @category tasks
+ * @category programs
  */
 export const docsGraph = Effect.fn("Docs.graph")(function* (): Effect.fn.Return<
   ReadonlyArray<GraphFinding>,

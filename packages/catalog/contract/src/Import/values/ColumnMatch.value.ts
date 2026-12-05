@@ -47,8 +47,16 @@ class NotMatched extends S.Opaque<NotMatched, { readonly brand: unique symbol }>
 ) {}
 
 /**
+ * How one field is filled: from which file column, and how that was settled
+ *
+ * **Details**
+ *
  * How one field is filled, by how that was settled: by a heading (with its column), by a person (with the column
  * they chose, or none on purpose), or not at all. `matchedColumn` answers the column whatever settled it.
+ *
+ * How one field is filled.
+ *
+ * @category models
  */
 export const ColumnMatch = MatchHow.mapMembers(() => Tuple.make(MatchedByHeading, MatchedByPerson, NotMatched)).pipe(
   $I.annotate("ColumnMatch", {
@@ -67,10 +75,13 @@ export const ColumnMatch = MatchHow.mapMembers(() => Tuple.make(MatchedByHeading
     }
   })
 )
-/** The decoded value of `ColumnMatch`: how one field is filled. */
 export type ColumnMatch = typeof ColumnMatch.Type
-/** `ColumnMatch` on the wire. */
 export declare namespace ColumnMatch {
+  /**
+   * `ColumnMatch` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly how: "Heading"; readonly field: Field.Encoded; readonly column: ColumnPick.Encoded }
     | { readonly how: "Person"; readonly field: Field.Encoded; readonly column: ColumnPick.Encoded | null }
@@ -80,6 +91,23 @@ export declare namespace ColumnMatch {
 /**
  * The file column that fills the field, when one does, however it was settled.
  *
- * @example matchedColumn(match) // O.some({ index: 3, header: "Unit", examples: ["EA", "BX"] })
+ * **Example** (Reading the column picked for the unit of measure)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+ *
+ * const read = S.decodeEffect(ColumnMatch)
+ * const column = { index: 3, header: "Unit", examples: ["EA", "BX"] }
+ * const match = await Effect.runPromise(read({ how: "Heading", field: "uom", column }))
+ * const picked = O.getOrThrow(matchedColumn(match))
+ * picked.index // => 3
+ * picked.header // => "Unit"
+ * picked.examples // => ["EA", "BX"]
+ * ```
+ *
+ * @category getters
  */
 export const matchedColumn = ColumnMatch.matchedColumn

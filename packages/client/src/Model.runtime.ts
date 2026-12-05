@@ -64,10 +64,16 @@ import { Commit, Committed } from "./Receipt.schema.ts"
 /**
  * A frame of a view key's `events`, as far as the kit reads it: an entry, with the id of the command that made it and
  * its `seq` (the library's `View.Entry`), or the marker that the history has been sent (`Read.CaughtUp`).
+ *
+ * @category models
  */
 export type { Frame } from "./ReadFrame.schema.ts"
 
-/** A watched key's state as the screen reads it (`Model.atoms.ts`). */
+/**
+ * A watched key's state as the screen reads it (`Model.atoms.ts`).
+ *
+ * @category models
+ */
 export type { Watched } from "./Model.atoms.ts"
 
 /**
@@ -78,6 +84,8 @@ export type { Watched } from "./Model.atoms.ts"
  * and what it needs besides (the HTTP client, the WebSocket constructor) comes from the app's layer (`provideApi`).
  * The library puts the read in the address's query (`?read=`), so the member's id goes in its path. The member never
  * changes for an open read: when the page's member changes the read is closed and another is opened.
+ *
+ * @category models
  */
 export interface LiveReads<Id, R> {
   readonly liveClient: (member: O.Option<Member>) => Layer.Layer<Id, never, R>
@@ -88,6 +96,8 @@ export interface LiveReads<Id, R> {
  * is `null` for a key with nothing in it yet, `cursor` is the `seq` of the last entry the key had when it was read, and
  * `position` is the address of the last fact the key applied (the stream it was written to and its `seq` there, as a
  * command's receipt names its commit), `null` before it applied one.
+ *
+ * @category models
  */
 export interface Snapshot<S> {
   readonly state: S | null
@@ -95,12 +105,6 @@ export interface Snapshot<S> {
   readonly position: { readonly stream: string; readonly seq: number } | null
 }
 
-/**
- * What a model says a command would do, decided on the screen (the library's `Aggregate.Prediction`, as
- * `<Aggregate>.predict` gives it): the events it would record, each with the envelope the server would stamp; or a
- * rejection; or that only the server can tell. Only `Accepted` changes what the screen shows; the command is sent
- * whatever it says, and the server decides.
- */
 export type Prediction<Ev, Env> = Data.TaggedEnum<{
   readonly Accepted: { readonly events: ReadonlyArray<Ev>; readonly envelopes: ReadonlyArray<Env> }
   readonly Rejected: {}
@@ -111,20 +115,105 @@ interface PredictionOfAny extends Data.TaggedEnum.WithGenerics<2> {
   readonly taggedEnum: Prediction<this["A"], this["B"]>
 }
 
-/** The constructors, guards and matcher of `Prediction`. */
+/**
+ * The constructors, guards and matcher of `Prediction`.
+ *
+ * **Details**
+ *
+ * What a model says a command would do, decided on the screen (the library's `Aggregate.Prediction`, as
+ * `<Aggregate>.predict` gives it): the events it would record, each with the envelope the server would stamp; or a
+ * rejection; or that only the server can tell. Only `Accepted` changes what the screen shows; the command is sent
+ * whatever it says, and the server decides.
+ *
+ * @category constructors
+ */
 export const Prediction = Data.taggedEnum<PredictionOfAny>()
 
 /**
  * How one press changes what one view key shows until the server settles it, made from a `Predicting`
  * (`predicted` or `byHand`) and given to a command as its `shows`. Its parts are the command's to call.
+ *
+ * @category models
  */
 export interface PendingChange<Input> {
   /** Puts the press's change on the key it is about, if the screen holds that key's state now. */
   readonly put: {
+    /**
+     * Data-last. Preparing a press without opening a watch.
+     *
+     * **Example** (Preparing a press without opening a watch)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as DateTime from "effect/DateTime"
+     * import { dual } from "effect/Function"
+     * import * as Layer from "effect/Layer"
+     * import * as Stream from "effect/Stream"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { newRequestId } from "@inventory/client/Call.runtime"
+     * import { makeModelAtoms, type PendingChange } from "@inventory/client/Model.runtime"
+     * import { Sent } from "@inventory/client/Model.schema"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Model.runtime.1/Stock") {}
+     * const model = makeModelAtoms(Stock, { liveClient: () => Layer.succeed(Stock, { count: 4 }) })
+     * const view = model.predicted<string, number, never, never, never, never>({
+     *   watch: dual(2, (_stock: typeof Stock.Service, _key: string) => Stream.empty),
+     *   events: dual(2, (_stock: typeof Stock.Service, _key: string) => Stream.empty),
+     *   fold: dual(4, (_key: string, state: number | null, _event: never, _envelope: never) => state)
+     * })
+     * const change: PendingChange<number> = view.byHand({
+     *   key: () => "bin",
+     *   apply: dual(2, (_old: number | null, count: number) => count)
+     * })
+     * const registry = AtomRegistry.make()
+     * const pressed = { sent: Sent.make({ commandId: newRequestId() }), now: DateTime.makeUnsafe(0) }
+     *
+     * change.put(5, pressed)(registry)
+     * const opened = registry.getNodes().has(view.shown("bin"))
+     * registry.dispose()
+     * opened // => false
+     * ```
+     */
     (
       input: Input,
       pressed: { readonly sent: Sent; readonly now: DateTime.Utc }
     ): (registry: AtomRegistry.AtomRegistry) => void
+    /**
+     * Data-first. Skipping predictions for bins outside the screen.
+     *
+     * **Example** (Skipping predictions for bins outside the screen)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as DateTime from "effect/DateTime"
+     * import { dual } from "effect/Function"
+     * import * as Layer from "effect/Layer"
+     * import * as Stream from "effect/Stream"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { newRequestId } from "@inventory/client/Call.runtime"
+     * import { makeModelAtoms, type PendingChange } from "@inventory/client/Model.runtime"
+     * import { Sent } from "@inventory/client/Model.schema"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Model.runtime.2/Stock") {}
+     * const model = makeModelAtoms(Stock, { liveClient: () => Layer.succeed(Stock, { count: 4 }) })
+     * const view = model.predicted<string, number, never, never, never, never>({
+     *   watch: dual(2, (_stock: typeof Stock.Service, _key: string) => Stream.empty),
+     *   events: dual(2, (_stock: typeof Stock.Service, _key: string) => Stream.empty),
+     *   fold: dual(4, (_key: string, state: number | null, _event: never, _envelope: never) => state)
+     * })
+     * const change: PendingChange<number> = view.byHand({
+     *   key: () => "bin",
+     *   apply: dual(2, (_old: number | null, count: number) => count)
+     * })
+     * const registry = AtomRegistry.make()
+     * const pressed = { sent: Sent.make({ commandId: newRequestId() }), now: DateTime.makeUnsafe(0) }
+     *
+     * change.put(registry, 5, pressed)
+     * const opened = registry.getNodes().has(view.shown("bin"))
+     * registry.dispose()
+     * opened // => false
+     * ```
+     */
     (
       registry: AtomRegistry.AtomRegistry,
       input: Input,
@@ -143,6 +232,8 @@ export interface PendingChange<Input> {
  * a key (`(api, key) => api.ImportStatus.watch(key)`, `(api, key) => api.ImportStatus.events(key)`), and the view's own
  * fold of one event (`(key, state, event, envelope) => ImportStatus.evolve(state, { name, event, source, envelope })`,
  * the library's static `View.evolve`), so a predicted event changes the screen as the server's view will.
+ *
+ * @category models
  */
 export interface PredictedRead<Client, K, S, Ev, Env, E, E2> {
   readonly watch: {
@@ -159,7 +250,11 @@ export interface PredictedRead<Client, K, S, Ev, Env, E, E2> {
   }
 }
 
-/** One view followed with the presses still on their way shown on top. */
+/**
+ * One view followed with the presses still on their way shown on top.
+ *
+ * @category models
+ */
 export interface Predicting<K, S, Ev, Env, E> {
   /**
    * The key's snapshot with every change still on its way applied on top, in the order they were pressed, and marked
@@ -190,7 +285,11 @@ export interface Predicting<K, S, Ev, Env, E> {
   }) => PendingChange<Input>
 }
 
-/** How a model command behaves beyond its send. */
+/**
+ * How a model command behaves beyond its send.
+ *
+ * @category models
+ */
 export interface CommandOptions<Input> {
   /**
    * What it changes: the HTTP reads under these keys are asked again when it succeeds, and the model reads under them
@@ -201,7 +300,11 @@ export interface CommandOptions<Input> {
   readonly shows: O.Option<PendingChange<Input>>
 }
 
-/** How a model's read behaves beyond its request. */
+/**
+ * How a model's read behaves beyond its request.
+ *
+ * @category models
+ */
 export interface QueriedOptions {
   /** What it shows: a command that names one of these keys has its receipt waited for by this read. */
   readonly reactivityKeys: Reactivity.KeysInput
@@ -209,7 +312,11 @@ export interface QueriedOptions {
   readonly keep: Keeping
 }
 
-/** A model's read: the HTTP kit's `Query`, and what it still owes the writes it waits for. */
+/**
+ * A model's read: the HTTP kit's `Query`, and what it still owes the writes it waits for.
+ *
+ * @category models
+ */
 export interface Queried<A, E> extends Query<A, E> {
   /** The receipts this read will send as `atLeast` the next time it is asked, oldest first. */
   readonly receiptsOf: (registry: AtomRegistry.AtomRegistry) => ReadonlyArray<Commit>
@@ -224,6 +331,8 @@ export interface Queried<A, E> extends Query<A, E> {
  * The atoms one web package makes against a model's client: the HTTP kit's, its `query` asking a read the model
  * refused for want of a member again as the page's member (`readAsPageMember`), and a model's command, read, watch and
  * predicted view.
+ *
+ * @category models
  */
 export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
   /**
@@ -255,11 +364,61 @@ export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
    * want of a member is asked again as the page's member (`readAsPageMember`).
    */
   readonly queried: {
+    /**
+     * Data-last. Choosing invalidation keys before naming the query.
+     *
+     * **Example** (Choosing invalidation keys before naming the query)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeModelAtoms, type ModelAtoms } from "@inventory/client/Model.runtime"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Model.runtime.3/Stock") {}
+     * const model: ModelAtoms<Stock, typeof Stock.Service> = makeModelAtoms(Stock, {
+     *   liveClient: () => Layer.succeed(Stock, { count: 4 })
+     * })
+     * const options = { keep: "Unwatched", reactivityKeys: ["stock"] } as const
+     * const registry = AtomRegistry.make()
+     *
+     * const read = model.queried(options)((stock) => Effect.succeed(stock.count))
+     * const owed = read.receiptsOf(registry)
+     * registry.dispose()
+     * owed // => []
+     * ```
+     */
     (
       options: QueriedOptions
     ): <A, E>(
       self: (client: Client, get: Atom.AtomContext, atLeast: ReadonlyArray<Commit>) => Effect.Effect<A, E>
     ) => Queried<A, E>
+    /**
+     * Data-first. Starting a read before any writes are owed.
+     *
+     * **Example** (Starting a read before any writes are owed)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeModelAtoms, type ModelAtoms } from "@inventory/client/Model.runtime"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Model.runtime.4/Stock") {}
+     * const model: ModelAtoms<Stock, typeof Stock.Service> = makeModelAtoms(Stock, {
+     *   liveClient: () => Layer.succeed(Stock, { count: 4 })
+     * })
+     * const options = { keep: "Unwatched", reactivityKeys: ["stock"] } as const
+     * const registry = AtomRegistry.make()
+     *
+     * const read = model.queried((stock) => Effect.succeed(stock.count), options)
+     * const owed = read.receiptsOf(registry)
+     * registry.dispose()
+     * owed // => []
+     * ```
+     */
     <A, E>(
       self: (client: Client, get: Atom.AtomContext, atLeast: ReadonlyArray<Commit>) => Effect.Effect<A, E>,
       options: QueriedOptions
@@ -341,9 +500,49 @@ const commandRegistry = Atom.make(true).pipe(Atom.keepAlive)
  * (`SomeApi.Client`) and how a member's live reads reach the model (`LiveReads`). That layer gives the model's
  * protocol the kit's `modelHttpClient` (`@inventory/client/Http.browser`), so a 503, a 502 or a 429 from the edge fails as its
  * status, which a command sends again, and not as an unreadable answer.
+ *
+ * @category constructors
  */
 export const makeModelAtoms: {
+  /**
+   * Data-last. Keeping watches for different bins independent.
+   *
+   * **Example** (Keeping watches for different bins independent)
+   *
+   * ```ts
+   * import * as Context from "effect/Context"
+   * import * as Layer from "effect/Layer"
+   * import * as Stream from "effect/Stream"
+   * import { makeModelAtoms } from "@inventory/client/Model.runtime"
+   *
+   * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Model.runtime.5/Stock") {}
+   * const live = { liveClient: () => Layer.succeed(Stock, { count: 7 }) }
+   *
+   * const model = makeModelAtoms(live)(Stock)
+   * const byBin = model.watched((stock, bin: string) => Stream.succeed({ bin, count: stock.count }))
+   * Object.is(byBin("A"), byBin("B")) // => false
+   * ```
+   */
   <Id, R>(live: LiveReads<Id, R>): <Client>(tag: Context.Key<Id, Client>) => ModelAtoms<Id, Client>
+  /**
+   * Data-first. Sharing one watch for repeated reads of the same bin.
+   *
+   * **Example** (Sharing one watch for repeated reads of the same bin)
+   *
+   * ```ts
+   * import * as Context from "effect/Context"
+   * import * as Layer from "effect/Layer"
+   * import * as Stream from "effect/Stream"
+   * import { makeModelAtoms } from "@inventory/client/Model.runtime"
+   *
+   * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Model.runtime.6/Stock") {}
+   * const live = { liveClient: () => Layer.succeed(Stock, { count: 7 }) }
+   *
+   * const model = makeModelAtoms(Stock, live)
+   * const byBin = model.watched((stock, bin: string) => Stream.succeed({ bin, count: stock.count }))
+   * Object.is(byBin("A"), byBin("A")) // => true
+   * ```
+   */
   <Id, Client, R>(tag: Context.Key<Id, Client>, live: LiveReads<Id, R>): ModelAtoms<Id, Client>
 } = dual(2, <Id, Client, R>(tag: Context.Key<Id, Client>, live: LiveReads<Id, R>): ModelAtoms<Id, Client> => {
   const api = makeApiAtoms(tag)

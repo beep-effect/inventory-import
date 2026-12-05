@@ -46,7 +46,14 @@ import { importSession } from "../support/session.ts"
 
 // Better Auth agrees to every sign-out and sign-in.
 vi.mock("@beep/better-auth/Client", () => ({
-  betterAuthClient: { signOut: Effect.void, signIn: () => Effect.void, setActiveOrganization: () => Effect.void }
+  betterAuthClient: {
+    currentUsername: Effect.succeedNone,
+    claimUsername: () => Effect.void,
+    signInUsername: () => Effect.void,
+    signOut: Effect.void,
+    signIn: () => Effect.void,
+    setActiveOrganization: () => Effect.void
+  }
 }))
 
 // The workspace's code, as the session starts it for a signed-in member (only the sign-in gate's module calls it).
@@ -115,11 +122,11 @@ describe("signed-in, in the storage every tab shares", () => {
   it.live(
     "is read as signed in last time only when it is yes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const read: Array<boolean> = []
-      for (const kept of [{ "signed-in": "yes" }, { "signed-in": "true" }, { "inventory:signed-in": "yes" }]) {
-        const session = yield* sessionOf({ kept, tab: {} })
-        read.push(session.wasSignedIn())
-      }
+      const read = yield* Effect.forEach(
+        [{ "signed-in": "yes" }, { "signed-in": "true" }, { "inventory:signed-in": "yes" }],
+        (kept) => Effect.map(sessionOf({ kept, tab: {} }), (session) => session.wasSignedIn()),
+        { concurrency: 1 }
+      )
       expect(read).toEqual([true, false, false])
     })
   )
@@ -195,15 +202,11 @@ describe("signed-out-here, in the tab's own storage", () => {
   it.live(
     "is read as signed out here only when it is yes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const read: Array<boolean> = []
-      for (const tab of [
-        { "signed-out-here": "yes" },
-        { "signed-out-here": "no" },
-        { "inventory:signed-out-here": "yes" }
-      ]) {
-        const session = yield* sessionOf({ kept: {}, tab })
-        read.push(session.signedOutHere())
-      }
+      const read = yield* Effect.forEach(
+        [{ "signed-out-here": "yes" }, { "signed-out-here": "no" }, { "inventory:signed-out-here": "yes" }],
+        (tab) => Effect.map(sessionOf({ kept: {}, tab }), (session) => session.signedOutHere()),
+        { concurrency: 1 }
+      )
       expect(read).toEqual([true, false, false])
     })
   )

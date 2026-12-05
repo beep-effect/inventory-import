@@ -1,7 +1,6 @@
 /**
- * Local change: its native Set moved to Effect's collections (collections:check, 2026-11-29): the compare functions
- * that sort alphanumerically are a `HashSet` (a function is hashed by reference), and the changed rows a re-sort moves
- * a `MutableHashSet`.
+ * Builds sorted grid row models and tracks the rows affected by re-sorting. Alphanumeric comparators are
+ * identified by function reference.
  *
  * @packageDocumentation
  */
@@ -38,18 +37,38 @@ import {
 
 import { getColumnValueReader } from "@inventory/ui/components/data-grid/data-grid-utils"
 
+/**
+ * Tracks row objects that have already received the grid’s row behavior.
+ *
+ * @category constants
+ */
 export const patchedRows = new WeakSet()
 
+/**
+ * Identifies the previous row array and the removed and inserted positions of an update.
+ *
+ * @category models
+ */
 export interface RowChangeHint {
   from: readonly RowData[]
   removedIndexes: number[]
   insertedIndexes: number[]
 }
 
+/**
+ * Associates updated row arrays with the insertion and removal hints for rebuilding the model.
+ *
+ * @category constants
+ */
 export const rowChangeHints = new WeakMap<readonly RowData[], RowChangeHint>()
 
 type CoreRow = Row<TableFeatures, RowData>
 
+/**
+ * Build the grid’s row model for filtering the current data.
+ *
+ * @category constructors
+ */
 export function createDataGridFilteredRowModel<TFeatures extends TableFeatures, TData extends RowData>(): (
   table: Table<TFeatures, TData>
 ) => () => RowModel<TFeatures, TData> {
@@ -75,6 +94,11 @@ export function createDataGridFilteredRowModel<TFeatures extends TableFeatures, 
   }
 }
 
+/**
+ * Build the grid’s base row model with support for incremental row changes.
+ *
+ * @category constructors
+ */
 export function createDataGridCoreRowModel<TFeatures extends TableFeatures, TData extends RowData>(): (
   table: Table<TFeatures, TData>
 ) => () => RowModel<TFeatures, TData> {
@@ -144,6 +168,11 @@ interface SortCaches {
   filtered: Pick<SortCache, "rows" | "sorting" | "order"> | null
 }
 
+/**
+ * Build the grid’s row model for applying its current sort order.
+ *
+ * @category constructors
+ */
 export function createDataGridSortedRowModel<TFeatures extends TableFeatures, TData extends RowData>(): (
   table: Table<TFeatures, TData>
 ) => () => RowModel<TFeatures, TData> {

@@ -7,10 +7,11 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as MutableHashMap from "effect/MutableHashMap"
-import * as MutableHashSet from "effect/MutableHashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { Fix } from "../Region/values/Fix.value.ts"
@@ -43,6 +44,8 @@ const sameFix: {
 /**
  * The table's lines while one kind of problem (or the rules' own fixes) is on screen: each group of identical fixes
  * as a heading with its rows under it, then the rows that belong to no group.
+ *
+ * @category getters
  */
 export function entries(input: {
   readonly list: ReadonlyArray<RowView>
@@ -52,29 +55,20 @@ export function entries(input: {
   const rows = (views: ReadonlyArray<RowView>): ReadonlyArray<Entry> =>
     A.map(views, (view): Entry => ({ type: "Row", view }))
   if (A.isReadonlyArrayEmpty(input.groups)) return rows(input.list)
-  const owner = MutableHashMap.empty<string, string>()
-  for (const group of input.groups) for (const rowId of group.rowIds) MutableHashMap.set(owner, rowId, group.id)
-  const byOwner = MutableHashMap.empty<string, Array<RowView>>()
-  const unowned: Array<RowView> = []
-  for (const view of input.list) {
-    owner.pipe(
-      MutableHashMap.get(view.row.id),
-      O.match({
-        onNone: () => unowned.push(view),
-        onSome: (id) => {
-          const bucket = MutableHashMap.get(byOwner, id)
-          if (O.isSome(bucket)) bucket.value.push(view)
-          else MutableHashMap.set(byOwner, id, [view])
-        }
-      })
-    )
-  }
+  const owner = HashMap.fromIterable(
+    Iterable.flatMap(input.groups, (group) => Iterable.map(group.rowIds, (rowId) => [rowId, group.id] as const))
+  )
+  const unowned = Symbol()
+  const byOwner = A.groupBy(input.list, (view): string | symbol => {
+    const group = HashMap.get(owner, view.row.id)
+    return O.isSome(group) ? group.value : unowned
+  })
   return [
     ...A.flatMap(input.groups, (group): ReadonlyArray<Entry> => [
       { type: "Group", group, applied: input.applied === true },
-      ...byOwner.pipe(MutableHashMap.get(group.id), O.match({ onNone: A.empty<Entry>, onSome: rows }))
+      ...O.match(R.get(byOwner, group.id), { onNone: A.empty<Entry>, onSome: rows })
     ]),
-    ...rows(unowned)
+    ...O.match(R.get(byOwner, unowned), { onNone: A.empty<Entry>, onSome: rows })
   ]
 }
 
@@ -82,6 +76,8 @@ export function entries(input: {
  * "Needs you" as the table shows it: one heading per problem kind in the caller's order, then that kind's groups of
  * identical fixes (each a decision of its own, above its rows), then its other rows. A collapsed kind keeps its
  * heading and count and hides its rows.
+ *
+ * @category getters
  */
 export function sections(input: {
   readonly list: ReadonlyArray<RowView>
@@ -99,10 +95,7 @@ export function sections(input: {
     const collapsed = input.collapsed(kind, A.isReadonlyArrayNonEmpty(groups))
     const safe = A.map(
       A.filter(rows, (view) =>
-        openProblem(view).pipe(
-          O.flatMap(Problem.fixOf),
-          O.exists((fix) => A.containsWith(sameFix)(view.row.applied, fix))
-        )
+        O.exists(O.flatMap(openProblem(view), Problem.fixOf), (fix) => A.containsWith(sameFix)(view.row.applied, fix))
       ),
       (view) => view.row.id
     )
@@ -111,8 +104,8 @@ export function sections(input: {
     const lines = entries({ applied: false, list: rows, groups })
     // The rows of no group come last. Straight after a group's rows they read as part of it ("1 row" over six),
     // so a line of their own says where the group ends.
-    const grouped = MutableHashSet.fromIterable(A.flatMap(groups, (group) => group.rowIds))
-    const loose = A.length(A.filter(rows, (view) => !MutableHashSet.has(grouped, view.row.id)))
+    const grouped = HashSet.fromIterable(Iterable.flatMap(groups, (group) => group.rowIds))
+    const loose = A.length(A.filter(rows, (view) => !HashSet.has(grouped, view.row.id)))
     if (A.isReadonlyArrayEmpty(groups) || loose === 0) return [heading, ...lines]
     return [heading, ...A.dropRight(lines, loose), { type: "Rest", count: loose }, ...A.takeRight(lines, loose)]
   })
@@ -121,6 +114,8 @@ export function sections(input: {
 /**
  * The phone's decisions, one at a time: a group counts as one decision and its rows are not asked again, unless the
  * person chose to go through that group row by row (`split`). Then every other row that needs them, in file order.
+ *
+ * @category getters
  */
 export function queue(input: {
   readonly views: ReadonlyArray<RowView>
@@ -139,20 +134,24 @@ export function queue(input: {
     waitingGroups({ kind: O.none(), views: input.views }),
     (group) => !HashSet.has(split, group.id)
   )
-  const covered = MutableHashSet.fromIterable(A.flatMap(groups, (group) => group.rowIds))
+  const covered = HashSet.fromIterable(Iterable.flatMap(groups, (group) => group.rowIds))
   return [
     ...A.map(groups, (group): QueueEntry => ({ type: "Group", group, applied: false })),
     ...A.map(
       A.filter(
         input.views,
-        (view) => RowView.guards.Needs(view) && !view.blocked && !MutableHashSet.has(covered, view.row.id)
+        (view) => RowView.guards.Needs(view) && !view.blocked && !HashSet.has(covered, view.row.id)
       ),
       (view): QueueEntry => ({ type: "Row", view })
     )
   ]
 }
 
-/** The next undecided row after `afterId` in `list`, wrapping round; undefined when none is left. */
+/**
+ * The next undecided row after `afterId` in `list`, wrapping round; undefined when none is left.
+ *
+ * @category getters
+ */
 export function nextProblem(input: {
   readonly list: ReadonlyArray<RowView>
   readonly afterId: O.Option<string>
@@ -163,21 +162,21 @@ export function nextProblem(input: {
     A.findFirstIndex(list, (view) => O.contains(input.afterId, view.row.id)),
     { onNone: () => -1, onSome: (index) => index }
   )
-  for (let step = 1; step <= list.length; step += 1) {
+  return Iterable.findFirst(Iterable.take(Iterable.range(1), list.length), (step) => {
     const index = input.back === true ? start - step : start + step
-    const next = O.filter(
-      A.get(list, ((index % list.length) + list.length) % list.length),
-      (view) => RowView.guards.Needs(view) && !O.contains(input.afterId, view.row.id)
+    return A.get(list, ((index % list.length) + list.length) % list.length).pipe(
+      O.filter((view) => RowView.guards.Needs(view) && !O.contains(input.afterId, view.row.id)),
+      O.map((view) => view.row.id)
     )
-    if (O.isSome(next)) return O.some(next.value.row.id)
-  }
-  return O.none()
+  })
 }
 
 /**
  * The work list beside the table: every problem kind that has rows waiting, or had some since the review opened
  * (`seen`), in the caller's order, each with how many are left. A kind that is finished stays, ticked, so the person
  * sees the list go down instead of lines disappearing. The `left` counts add up to `counts.needs`.
+ *
+ * @category getters
  */
 export function workList(input: {
   readonly counts: Counts
@@ -193,6 +192,8 @@ export function workList(input: {
 /**
  * The kind "Next problem" goes to once `from` has no row left: the next kind down the list with rows waiting, then
  * from the top. Undefined when nothing is left anywhere.
+ *
+ * @category getters
  */
 export function nextKind(input: {
   readonly list: ReadonlyArray<WorkItem>
@@ -214,17 +215,62 @@ export function nextKind(input: {
 /**
  * How many decisions are left: one per group of identical fixes, one per other row that needs the person. The same
  * number the phone counts its cards by, so "Decision 2 of 60" and "59 decisions left" agree.
+ *
+ * @category getters
  */
-export const decisionsLeft = dual<
-  (split: Iterable<string>) => (views: ReadonlyArray<RowView>) => number,
-  (views: ReadonlyArray<RowView>, split: Iterable<string>) => number
->(2, (views, split) => queue({ blocked: false, views, split }).length)
+export const decisionsLeft: {
+  /**
+   * Data-last. Omitting blocked rows from the decision queue.
+   *
+   * **Example** (Omitting blocked rows from the decision queue)
+   *
+   * ```ts
+   * import { decisionsLeft } from "@inventory/review/Draft/Lines.rules"
+   * import { type RowView } from "@inventory/review/Draft/values/RowView.value"
+   * import { Problem } from "@inventory/review/Region/values/Problem.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Needs", row, cells, original: cells, written: row.cells, marks: {}, problem: Problem.make({ kind: "missing" }), blocked: false }
+   *
+   * decisionsLeft([])([{ ...view, blocked: true }]) // => 0
+   * ```
+   */
+  (split: Iterable<string>): (views: ReadonlyArray<RowView>) => number
+  /**
+   * Data-first. Counting an ungrouped row waiting for a decision.
+   *
+   * **Example** (Counting an ungrouped row waiting for a decision)
+   *
+   * ```ts
+   * import { decisionsLeft } from "@inventory/review/Draft/Lines.rules"
+   * import { type RowView } from "@inventory/review/Draft/values/RowView.value"
+   * import { Problem } from "@inventory/review/Region/values/Problem.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Needs", row, cells, original: cells, written: row.cells, marks: {}, problem: Problem.make({ kind: "missing" }), blocked: false }
+   *
+   * decisionsLeft([view], []) // => 1
+   * ```
+   */
+  (views: ReadonlyArray<RowView>, split: Iterable<string>): number
+} = dual(
+  2,
+  (views: ReadonlyArray<RowView>, split: Iterable<string>): number => queue({ blocked: false, views, split }).length
+)
 
 /**
  * How far through the decisions the person is: how many are done and how many there are in all. More can need the
  * person than when the queue opened (rows put back from "Left out", a value typed that brings up another problem):
  * the total grows with them, so nothing runs below empty. `done + left = all`, so the card's "Decision 2 of 60" and
  * the footer's "59 decisions left" agree.
+ *
+ * @category getters
  */
 export const decided = (progress: {
   readonly total: number

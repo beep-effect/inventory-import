@@ -4,6 +4,8 @@
  * (`scratchpad/experiments/<name>/`). The root check type-checks its TypeScript with the shared Effect profile
  * and checks imports, keys and home paths.
  *
+ * **Details**
+ *
  * - `scratch new <name> --template <template>` writes an experiment whose test already passes, and its `NOTE.md`.
  * - `scratch list` says what is open and how old, warns past 30 days or 200 files, and reads back the log.
  * - `scratch check` holds what keeps the scratchpad small: no install inside an experiment (a `package.json`, a
@@ -58,32 +60,143 @@ import { Template, filesOf, needsProver, servesPage, templates } from "./Scratch
 import type { Install, Listing, RunTests } from "./ScratchTools.task.ts"
 
 // What the tests and the other commands import from this path, which keeps serving them.
-export {
-  commentsOf,
-  diagnosticLines,
-  expectError,
-  ignore,
-  ignoredLines,
-  leakingComments,
-  leakingLines,
-  noCheck,
-  uncheckedLines
-} from "./ScratchDirectives.rules.ts"
-export { bunFiles, bunInstall, bunTypes, type Install, type Listing, programFiles } from "./ScratchTools.task.ts"
+/**
+ * Read TypeScript comments in source order while excluding comment-like text inside strings.
+ *
+ * @category getters
+ */
+export { commentsOf } from "./ScratchDirectives.rules.ts"
+
+/**
+ * Locate comments that disable an Effect diagnostic.
+ *
+ * @category getters
+ */
+export { diagnosticLines } from "./ScratchDirectives.rules.ts"
+
+/**
+ * The directive that requires the following line to have a type error.
+ *
+ * @category constants
+ */
+export { expectError } from "./ScratchDirectives.rules.ts"
+
+/**
+ * The directive that hides a type error on the next line.
+ *
+ * @category constants
+ */
+export { ignore } from "./ScratchDirectives.rules.ts"
+
+/**
+ * Locate comments that suppress type errors on the following line.
+ *
+ * @category getters
+ */
+export { ignoredLines } from "./ScratchDirectives.rules.ts"
+
+/**
+ * The diagnostic directives that permit a service to escape its scope.
+ *
+ * @category constants
+ */
+export { leakingComments } from "./ScratchDirectives.rules.ts"
+
+/**
+ * Find lines containing service-leak directives in actual comments.
+ *
+ * @category getters
+ */
+export { leakingLines } from "./ScratchDirectives.rules.ts"
+
+/**
+ * The directive that suppresses type checking for the whole file.
+ *
+ * @category constants
+ */
+export { noCheck } from "./ScratchDirectives.rules.ts"
+
+/**
+ * Locate whole-file type-check suppressions regardless of capitalization.
+ *
+ * @category getters
+ */
+export { uncheckedLines } from "./ScratchDirectives.rules.ts"
+/**
+ * Ask the compiler which files it includes when checking the scratchpad.
+ *
+ * @category programs
+ */
+export { bunFiles } from "./ScratchTools.task.ts"
+
+/**
+ * Install dependencies with the scratchpad’s own lockfile.
+ *
+ * @category programs
+ */
+export { bunInstall } from "./ScratchTools.task.ts"
+
+/**
+ * Type-check the experiments selected by the scratchpad configuration.
+ *
+ * @category programs
+ */
+export { bunTypes } from "./ScratchTools.task.ts"
+
+/**
+ * A scratchpad installation run with its output and exit status.
+ *
+ * @category models
+ */
+export { type Install } from "./ScratchTools.task.ts"
+
+/**
+ * A program that lists the absolute paths included by the scratchpad compiler.
+ *
+ * @category models
+ */
+export { type Listing } from "./ScratchTools.task.ts"
+
+/**
+ * Extract TypeScript filenames from the compiler’s file listing.
+ *
+ * @category converting
+ */
+export { programFiles } from "./ScratchTools.task.ts"
 
 const scratchpad = scratchpadFolder
-/** An experiment older than this many days is named when the experiments are listed. */
+/**
+ * An experiment older than this many days is named when the experiments are listed.
+ *
+ * @category constants
+ */
 export const oldAfter = Duration.days(30)
-/** An experiment with more files than this is named when the experiments are listed. */
+/**
+ * An experiment with more files than this is named when the experiments are listed.
+ *
+ * @category constants
+ */
 export const largeAfterFiles = 200
 
 /**
+ * Where an experiment may graduate to, from the root
+ *
+ * **Details**
+ *
  * Where an experiment may graduate to, as a path from the root: outside the scratchpad, inside the repository, and
  * with no space in it. Whether it is there is asked of the disk, not of the path.
  *
- * @example S.is(GraduationPath)("packages/x/src/Y.ts") // true
- * @example S.is(GraduationPath)("scratchpad/y") // false
- * @category schemas
+ * **Example** (Where an experiment may graduate to, from the root)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { GraduationPath } from "./Scratch.task.ts"
+ *
+ * S.is(GraduationPath)("packages/x/src/Y.ts") // => true
+ * S.is(GraduationPath)("scratchpad/y") // => false
+ * ```
+ *
+ * @category models
  */
 export const GraduationPath = S.String.check(
   S.isPattern(/^\S*$/, { expected: "a path with no space in it" }),
@@ -93,36 +206,51 @@ export const GraduationPath = S.String.check(
   )
 ).pipe($I.annotate("GraduationPath", { description: "Where an experiment may graduate to, from the root" }))
 
-/** The decoded value of `GraduationPath`. */
 export type GraduationPath = typeof GraduationPath.Type
 
-/** The encoded value of `GraduationPath`, written out. */
 export declare namespace GraduationPath {
+  /**
+   * The encoded value of `GraduationPath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * Open, graduated into a package, or dropped
+ *
+ * **Details**
+ *
  * Where an experiment stands. Only `open` is ever in a note: an experiment that graduated or was dropped has no
  * folder, and its line in the log says which.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the status words people write in an experiment note
 export const Status = LiteralKit(["open", "graduated", "dropped"]).pipe(
   $I.annotate("Status", { description: "Open, graduated into a package, or dropped" })
 )
 export type Status = typeof Status.Type
-/** `Status` on the wire. */
 export declare namespace Status {
+  /**
+   * `Status` encodes as `"open"`, `"graduated"`, or `"dropped"`.
+   *
+   * @category models
+   */
   export type Encoded = "open" | "graduated" | "dropped"
 }
 
 const day = CivilDay.pipe(S.annotateKey({ description: "A day, as 2026-11-22" }))
 
 /**
+ * What an experiment is, when it started and the libraries only it needs
+ *
+ * **Details**
+ *
  * The head of an experiment's `NOTE.md`: what it is, since when, and what it needs that nothing else does.
  *
- * @category schemas
+ * @category models
  */
 export class Note extends S.Class<Note, { readonly brand: unique symbol }>($I.id("Note"))(
   {
@@ -138,8 +266,12 @@ export class Note extends S.Class<Note, { readonly brand: unique symbol }>($I.id
   },
   { description: "What an experiment is, when it started and the libraries only it needs" }
 ) {}
-/** `Note` on the wire. */
 export declare namespace Note {
+  /**
+   * `Note` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "open"
     readonly started: string
@@ -173,43 +305,80 @@ class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand: unique
 const NoteFromFrontmatter = NoteFrontmatter.pipe(S.decodeTo(Note))
 
 /**
+ * Graduated to a place in the repository, or dropped
+ *
+ * **Details**
+ *
  * How an experiment ended.
  *
- * @category schemas
+ * @category models
  */
 export const Ending = S.TaggedUnion({
   Graduated: { to: S.String.pipe(S.annotateKey({ description: "Where its code went, from the root" })) },
   Dropped: {}
 }).pipe($I.annotate("Ending", { description: "Graduated to a place in the repository, or dropped" }))
 
-/**
- * The decoded value of `Ending`.
- *
- * @category models
- */
 export type Ending = typeof Ending.Type
-/** `Ending` on the wire. */
 export declare namespace Ending {
+  /**
+   * Narrows `Ending` to records whose `_tag` is `"Graduated"`. Read the decoded payload from `to`.
+   *
+   * @category models
+   */
   export type Graduated = Extract<Ending, { readonly _tag: "Graduated" }>
+  /**
+   * The wire representation of the `Graduated` case of `Ending` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Graduated {
+    /**
+     * The `Graduated` case of `Ending` in its serialized form, with `to`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Graduated"
       readonly to: string
     }
   }
+  /**
+   * Narrows `Ending` to records whose `_tag` is `"Dropped"`.
+   *
+   * @category models
+   */
   export type Dropped = Extract<Ending, { readonly _tag: "Dropped" }>
+  /**
+   * The wire representation of the `Dropped` case of `Ending` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Dropped {
+    /**
+     * The `Dropped` case of `Ending` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Dropped"
     }
   }
+  /**
+   * The encoded form accepted by the `Ending` schema.
+   *
+   * @category models
+   */
   export type Encoded = Graduated.Encoded | Dropped.Encoded
 }
 
 /**
+ * An experiment that ended, how, and what was learned
+ *
+ * **Details**
+ *
  * One line of the log: an experiment that ended, and what was learned.
  *
- * @category schemas
+ * @category models
  */
 export class Ended extends S.Class<Ended, { readonly brand: unique symbol }>($I.id("Ended"))(
   {
@@ -220,8 +389,12 @@ export class Ended extends S.Class<Ended, { readonly brand: unique symbol }>($I.
   },
   { description: "An experiment that ended, how, and what was learned" }
 ) {}
-/** `Ended` on the wire. */
 export declare namespace Ended {
+  /**
+   * `Ended` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly day: string
     readonly name: string
@@ -231,9 +404,13 @@ export declare namespace Ended {
 }
 
 /**
+ * The scratchpad's name and what it depends on
+ *
+ * **Details**
+ *
  * The parts of the scratchpad's `package.json` its rules read.
  *
- * @category schemas
+ * @category models
  */
 export class ScratchPackage extends S.Class<ScratchPackage, { readonly brand: unique symbol }>($I.id("ScratchPackage"))(
   {
@@ -253,8 +430,12 @@ export class ScratchPackage extends S.Class<ScratchPackage, { readonly brand: un
   },
   { description: "The scratchpad's name and what it depends on" }
 ) {}
-/** `ScratchPackage` on the wire. */
 export declare namespace ScratchPackage {
+  /**
+   * `ScratchPackage` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly dependencies?: { readonly [key: string]: string }
@@ -266,9 +447,13 @@ export declare namespace ScratchPackage {
 const name = S.String.pipe(S.annotateKey({ description: "The experiment's name" }))
 
 /**
+ * What a scratch command made, found, listed or ended
+ *
+ * **Details**
+ *
  * What the scratch commands say.
  *
- * @category schemas
+ * @category models
  */
 export const ScratchFinding = S.TaggedUnion({
   Created: {
@@ -322,16 +507,25 @@ export const ScratchFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("ScratchFinding", { description: "What a scratch command made, found, listed or ended" }))
 
-/**
- * The decoded value of `ScratchFinding`.
- *
- * @category models
- */
 export type ScratchFinding = typeof ScratchFinding.Type
-/** `ScratchFinding` on the wire. */
 export declare namespace ScratchFinding {
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Created"`.
+   *
+   * @category models
+   */
   export type Created = Extract<ScratchFinding, { readonly _tag: "Created" }>
+  /**
+   * The wire representation of the `Created` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Created {
+    /**
+     * The `Created` case of `ScratchFinding` in its serialized form, with `name`, `template`, `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Created"
       readonly name: string
@@ -339,28 +533,88 @@ export declare namespace ScratchFinding {
       readonly files: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Next"`. Read the decoded payload from `text`.
+   *
+   * @category models
+   */
   export type Next = Extract<ScratchFinding, { readonly _tag: "Next" }>
+  /**
+   * The wire representation of the `Next` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Next {
+    /**
+     * The `Next` case of `ScratchFinding` in its serialized form, with `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Next"
       readonly text: string
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"None"`.
+   *
+   * @category models
+   */
   export type None = Extract<ScratchFinding, { readonly _tag: "None" }>
+  /**
+   * The wire representation of the `None` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace None {
+    /**
+     * The `None` case of `ScratchFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "None"
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Listed"`. Read the decoded payload from `open`.
+   *
+   * @category models
+   */
   export type Listed = Extract<ScratchFinding, { readonly _tag: "Listed" }>
+  /**
+   * The wire representation of the `Listed` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Listed {
+    /**
+     * The `Listed` case of `ScratchFinding` in its serialized form, with `open`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Listed"
       readonly open: number
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Open"`.
+   *
+   * @category models
+   */
   export type Open = Extract<ScratchFinding, { readonly _tag: "Open" }>
+  /**
+   * The wire representation of the `Open` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Open {
+    /**
+     * The `Open` case of `ScratchFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Open"
       readonly name: string
@@ -370,69 +624,204 @@ export declare namespace ScratchFinding {
       readonly files: number
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Warned"`.
+   *
+   * @category models
+   */
   export type Warned = Extract<ScratchFinding, { readonly _tag: "Warned" }>
+  /**
+   * The wire representation of the `Warned` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Warned {
+    /**
+     * The `Warned` case of `ScratchFinding` in its serialized form, with `name`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Warned"
       readonly name: string
       readonly why: string
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Learned"`. Read the decoded payload from `ended`.
+   *
+   * @category models
+   */
   export type Learned = Extract<ScratchFinding, { readonly _tag: "Learned" }>
+  /**
+   * The wire representation of the `Learned` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Learned {
+    /**
+     * The `Learned` case of `ScratchFinding` in its serialized form, with `ended`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Learned"
       readonly ended: Ended.Encoded
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Kept"`.
+   *
+   * @category models
+   */
   export type Kept = Extract<ScratchFinding, { readonly _tag: "Kept" }>
+  /**
+   * The wire representation of the `Kept` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Kept {
+    /**
+     * The `Kept` case of `ScratchFinding` in its serialized form, with `experiments`, `dependencies`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Kept"
       readonly experiments: number
       readonly dependencies: number
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Refused"`. Read the decoded payload from `problems`.
+   *
+   * @category models
+   */
   export type Refused = Extract<ScratchFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `ScratchFinding` in its serialized form, with `problems`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly problems: number
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Problem"`.
+   *
+   * @category models
+   */
   export type Problem = Extract<ScratchFinding, { readonly _tag: "Problem" }>
+  /**
+   * The wire representation of the `Problem` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Problem {
+    /**
+     * The `Problem` case of `ScratchFinding` in its serialized form, with `where`, `message`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Problem"
       readonly where: string
       readonly message: string
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Typed"`. Read the decoded payload from `experiments`.
+   *
+   * @category models
+   */
   export type Typed = Extract<ScratchFinding, { readonly _tag: "Typed" }>
+  /**
+   * The wire representation of the `Typed` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Typed {
+    /**
+     * The `Typed` case of `ScratchFinding` in its serialized form, with `experiments`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Typed"
       readonly experiments: number
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"TestsPassed"`.
+   *
+   * @category models
+   */
   export type TestsPassed = Extract<ScratchFinding, { readonly _tag: "TestsPassed" }>
+  /**
+   * The wire representation of the `TestsPassed` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TestsPassed {
+    /**
+     * The `TestsPassed` case of `ScratchFinding` in its serialized form, with `name`, `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TestsPassed"
       readonly name: string
       readonly output: string
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"TestsFailed"`.
+   *
+   * @category models
+   */
   export type TestsFailed = Extract<ScratchFinding, { readonly _tag: "TestsFailed" }>
+  /**
+   * The wire representation of the `TestsFailed` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TestsFailed {
+    /**
+     * The `TestsFailed` case of `ScratchFinding` in its serialized form, with `name`, `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TestsFailed"
       readonly name: string
       readonly output: string
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"NoTests"`.
+   *
+   * @category models
+   */
   export type NoTests = Extract<ScratchFinding, { readonly _tag: "NoTests" }>
+  /**
+   * The wire representation of the `NoTests` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoTests {
+    /**
+     * The `NoTests` case of `ScratchFinding` in its serialized form, with `name`, `folder`, `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoTests"
       readonly name: string
@@ -440,15 +829,45 @@ export declare namespace ScratchFinding {
       readonly output: string
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"TypeErrors"`. Read the decoded payload from `output`.
+   *
+   * @category models
+   */
   export type TypeErrors = Extract<ScratchFinding, { readonly _tag: "TypeErrors" }>
+  /**
+   * The wire representation of the `TypeErrors` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TypeErrors {
+    /**
+     * The `TypeErrors` case of `ScratchFinding` in its serialized form, with `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TypeErrors"
       readonly output: string
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Over"`.
+   *
+   * @category models
+   */
   export type Over = Extract<ScratchFinding, { readonly _tag: "Over" }>
+  /**
+   * The wire representation of the `Over` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Over {
+    /**
+     * The `Over` case of `ScratchFinding` in its serialized form, with `ended`, `files`, `libraries`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Over"
       readonly ended: Ended.Encoded
@@ -456,6 +875,11 @@ export declare namespace ScratchFinding {
       readonly libraries: ReadonlyArray<string>
     }
   }
+  /**
+   * The encoded form accepted by the `ScratchFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Created.Encoded
     | Next.Encoded
@@ -483,7 +907,7 @@ const endingWords: (ending: Ending) => string = Ending.match({
 /**
  * An ended experiment as its line of the log, and back.
  *
- * @category rules
+ * @category converting
  */
 export const logLine = (ended: Ended): string =>
   `- ${DateTime.formatIsoDateUtc(ended.day)} ${ended.name}: ${endingWords(ended.ending)}. ${ended.learned}`
@@ -492,10 +916,14 @@ export const logLine = (ended: Ended): string =>
 const logLinePattern = /^- (\d{4}-\d{2}-\d{2}) ([a-z][a-z0-9-]*): (?:graduated to (\S+)|dropped)\. (.+)$/
 
 /**
+ * An ended experiment as its line of the log
+ *
+ * **Details**
+ *
  * An ended experiment as its line of the log (`logLine`), read back: a line that is not one (the heading, the
  * paragraph under it) does not decode.
  *
- * @category schemas
+ * @category models
  */
 export const EndedLogLine = S.String.pipe(
   S.decodeTo(S.toType(Ended), {
@@ -530,18 +958,21 @@ export const EndedLogLine = S.String.pipe(
   $I.annotate("EndedLogLine", { description: "An ended experiment as its line of the log" })
 )
 
-/** The decoded value of `EndedLogLine`. */
 export type EndedLogLine = typeof EndedLogLine.Type
 
-/** The encoded value of `EndedLogLine`, written out. */
 export declare namespace EndedLogLine {
+  /**
+   * The encoded value of `EndedLogLine`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * A line of the log read back; a line that is not one (the heading, the paragraph under it) is none.
  *
- * @category rules
+ * @category converting
  */
 export const readLogLine = (line: string): O.Option<Ended> => S.decodeOption(EndedLogLine)(line)
 
@@ -553,7 +984,7 @@ const plural: {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const scratchSentence: (finding: ScratchFinding) => Line = ScratchFinding.match({
   Created: ({ name: slug, template, files }) =>
@@ -616,7 +1047,7 @@ const ownState = (path: string) =>
 /**
  * The head of a `NOTE.md` (the lines between its two `---`) as a note; what does not read as one is none.
  *
- * @category rules
+ * @category converting
  */
 export const readNote = (text: string): O.Option<Note> => {
   // A note saved on Windows, or with a byte-order mark, is the same note.
@@ -638,7 +1069,7 @@ export const readNote = (text: string): O.Option<Note> => {
 /**
  * A new experiment's `NOTE.md`.
  *
- * @category rules
+ * @category converting
  */
 export const noteText = (options: { readonly name: string; readonly note: Note; readonly question: string }): string =>
   A.join(
@@ -718,6 +1149,8 @@ const includedBy = Effect.fnUntraced(function* (dir: string): Effect.fn.Return<R
 /**
  * vitest in the scratchpad, through its `tests` script, limited to the files under one folder: the folder ends in a
  * slash, so `experiments/xlsx-dates/` never matches `experiments/xlsx-dates-2/`.
+ *
+ * @category programs
  */
 export const bunTests: RunTests = Effect.fn("Scratch.bunTests")(function* (
   folder: string
@@ -731,10 +1164,47 @@ export const bunTests: RunTests = Effect.fn("Scratch.bunTests")(function* (
  * `scratch test [name]`: every experiment's tests, or one experiment's only. The name is a folder, so `xlsx-dates`
  * never runs `xlsx-dates-2` too (a test runner's name filter matches any part of a path).
  *
- * @category rules
+ * @category programs
  */
 export const scratchTest: {
+  /**
+   * Data-last. Returning a failed test run to the command.
+   *
+   * **Example** (Returning a failed test run to the command)
+   *
+   * ```ts
+   * import { scratchTest } from "./Scratch.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const files = { "scratchpad/package.json": '{"name":"scratch"}', "scratchpad/experiments/.keep": "" }
+   *
+   * const run = () => Effect.succeed({ code: 1, output: "mismatch" })
+   * const report = scratchTest(run)(O.none())
+   * const findings = await Effect.runPromise(inTree(files, report))
+   * findings[0]?._tag // => "TestsFailed"
+   * ```
+   */
   (run: RunTests): (name: O.Option<string>) => Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
+  /**
+   * Data-first. Reporting the result for the whole scratchpad.
+   *
+   * **Example** (Reporting the result for the whole scratchpad)
+   *
+   * ```ts
+   * import { scratchTest } from "./Scratch.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const files = { "scratchpad/package.json": '{"name":"scratch"}', "scratchpad/experiments/.keep": "" }
+   *
+   * const report = scratchTest(O.none(), () => Effect.succeed({ code: 0, output: "passed" }))
+   * const findings = await Effect.runPromise(inTree(files, report))
+   * findings[0]?._tag // => "TestsPassed"
+   * ```
+   */
   (name: O.Option<string>, run: RunTests): Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
 } = dual(
   2,
@@ -857,7 +1327,7 @@ const withBlock: {
 /**
  * `scratch new`: a folder for one experiment, from a template whose test already passes.
  *
- * @category rules
+ * @category programs
  */
 export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
   readonly name: string
@@ -939,7 +1409,7 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
 /**
  * `scratch list`: what is open, how old and how large, what is past a limit, and what the ended ones taught.
  *
- * @category rules
+ * @category programs
  */
 export const scratchList = Effect.fn("Scratch.scratchList")(function* (): Effect.fn.Return<
   ReadonlyArray<ScratchFinding>,
@@ -999,10 +1469,50 @@ export const scratchList = Effect.fn("Scratch.scratchList")(function* (): Effect
  * `scratch check`: no install inside an experiment, a note for each, every dependency accounted for, and then the
  * type-checker with the Effect diagnostics over every experiment. An empty scratchpad has nothing to type-check.
  *
- * @category rules
+ * @category programs
  */
 export const scratchCheck: {
+  /**
+   * Data-last. Recording a successful type check without experiments.
+   *
+   * **Example** (Recording a successful type check without experiments)
+   *
+   * ```ts
+   * import { scratchCheck } from "./Scratch.task.ts"
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const tree = { "scratchpad/package.json": '{"name":"scratchpad"}' }
+   * const files = Effect.succeed([])
+   *
+   * const types = Effect.succeed({ code: 0, output: "" })
+   * const findings = await Effect.runPromise(inTree(tree, scratchCheck(files)(types)))
+   * O.getOrThrow(A.last(findings))._tag // => "Typed"
+   * ```
+   */
   (files: Listing): (types: Install) => Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
+  /**
+   * Data-first. Reporting a failed scratchpad type check.
+   *
+   * **Example** (Reporting a failed scratchpad type check)
+   *
+   * ```ts
+   * import { scratchCheck } from "./Scratch.task.ts"
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const tree = { "scratchpad/package.json": '{"name":"scratchpad"}' }
+   * const files = Effect.succeed([])
+   *
+   * const types = Effect.succeed({ code: 1, output: "Type mismatch" })
+   * const findings = await Effect.runPromise(inTree(tree, scratchCheck(types, files)))
+   * O.getOrThrow(A.last(findings))._tag // => "TypeErrors"
+   * ```
+   */
   (types: Install, files: Listing): Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
 } = dual(
   2,
@@ -1280,9 +1790,28 @@ export const scratchCheck: {
  * `scratch graduate` and `scratch drop`: the experiment's folder is deleted, the libraries only it named leave the
  * scratchpad's package.json, and one line of what was learned is appended to the log.
  *
- * @category rules
+ * @category programs
  */
 export const scratchEnd: {
+  /**
+   * Data-last. Keeping an experiment until it records what was learned.
+   *
+   * **Example** (Keeping an experiment until it records what was learned)
+   *
+   * ```ts
+   * import { scratchEnd } from "./Scratch.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import * as O from "effect/Option"
+   *
+   * const install = Effect.succeed({ code: 0, output: "" })
+   * const options = { name: "labels", to: O.none<string>(), learned: "Preserve the printed label." }
+   *
+   * const tree = { "scratchpad/package.json": '{"name":"scratchpad"}', "scratchpad/experiments/labels/sample.ts": "export {}" }
+   * const failure = await Effect.runPromise(inTree(tree, Effect.flip(scratchEnd(install)({ ...options, learned: "" }))))
+   * failure.message // => "say what was learned, in one line (--learned): it is all that stays of the experiment"
+   * ```
+   */
   (
     install: Install
   ): (options: {
@@ -1290,6 +1819,25 @@ export const scratchEnd: {
     readonly to: O.Option<string>
     readonly learned: string
   }) => Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
+  /**
+   * Data-first. Naming an experiment that is already gone.
+   *
+   * **Example** (Naming an experiment that is already gone)
+   *
+   * ```ts
+   * import { scratchEnd } from "./Scratch.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import * as O from "effect/Option"
+   *
+   * const install = Effect.succeed({ code: 0, output: "" })
+   * const options = { name: "labels", to: O.none<string>(), learned: "Preserve the printed label." }
+   *
+   * const tree = { "scratchpad/package.json": '{"name":"scratchpad"}' }
+   * const failure = await Effect.runPromise(inTree(tree, Effect.flip(scratchEnd(options, install))))
+   * failure.path // => "scratchpad/experiments/labels"
+   * ```
+   */
   (
     options: { readonly name: string; readonly to: O.Option<string>; readonly learned: string },
     install: Install

@@ -19,7 +19,11 @@ import { revertedFiles } from "./Reverts.rules.ts"
 import type { RevertedFile } from "./Reverts.schema.ts"
 import { EarlierCopy, FileHistory } from "./Reverts.schema.ts"
 
-/** How many of the base's changes to a file are read back: enough for the day's merges, few enough to stay quick. */
+/**
+ * How many of the base's changes to a file are read back: enough for the day's merges, few enough to stay quick.
+ *
+ * @category constants
+ */
 export const RECENT_CHANGES = 20
 
 const git = Effect.fn("Reverts.git")(function* (call: {
@@ -74,7 +78,7 @@ const historyOf = Effect.fn("Reverts.historyOf")(function* (input: {
 /**
  * The files the branch at HEAD puts back to a copy `base` had before a change it already has.
  *
- * @category tasks
+ * @category programs
  */
 export const revertedOnto = Effect.fn("Reverts.revertedOnto")(function* (
   base: string

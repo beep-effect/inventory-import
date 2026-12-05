@@ -17,7 +17,7 @@ const lines = (all: ReadonlyArray<string>): string => `${A.join(all, "\n")}\n`
 /**
  * The scratchpad's files, from its folder.
  *
- * @category data
+ * @category constants
  */
 export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
   templateFile({

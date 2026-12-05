@@ -44,7 +44,11 @@ import { installedRefusals, installedReporting, installedTroubles } from "./SayE
 import { HttpStatusKind, ServerStatus, TooManyStatus } from "./SayError.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-/** A failure as the person reads it: a short title, an explanation, and the separate problems when there are several. */
+/**
+ * A failure as the person reads it: a short title, an explanation, and the separate problems when there are several.
+ *
+ * @category models
+ */
 export type Said = {
   readonly title: string
   readonly sentence: string
@@ -82,7 +86,17 @@ export const renderForReader =
  * The line a failure's reference is shown on, under its sentence: the word and the whole id, as the Activity page
  * prints it. None for a failure that has no reference.
  *
- * @example referenceLine(sayError(serverError, { fields: {} })) // O.some("Reference 7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
+ * **Example** (Showing a reference the person can quote)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { referenceLine } from "@inventory/client/SayError.rules"
+ * import { TraceId } from "@inventory/kernel/Ids"
+ *
+ * const id = TraceId.make("7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
+ * O.getOrNull(referenceLine({ title: "Request failed", sentence: "Quote this reference.", problems: [], reference: O.some(id) }))
+ * // => "Reference 7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c"
+ * ```
  *
  * @category formatting
  */
@@ -91,7 +105,11 @@ export const readerReferenceLine =
   (said: Said): O.Option<string> =>
     O.map(said.reference, (id) => reader.say(FailureText.cases.Reference.make({ id }), failures))
 
-/** The English reference line for callers without reader settings. */
+/**
+ * The English reference line for callers without reader settings.
+ *
+ * @category formatting
+ */
 export const referenceLine = readerReferenceLine(English.words)
 
 const troubleSentence =
@@ -196,10 +214,32 @@ const ProblemLabel = S.String.pipe(S.decode(SchemaTransformation.capitalize()))
  * fields in its own words (`{ action: "Action" }`), and a field it does not name is said from its key. It says the
  * problem only: the failure is said, and logged, once, by `sayError`. A form says each of its boxes with it.
  *
- * @example sayRequestIssue(["payload", "email"], { fields: {} }) // "Email was not accepted. Check it and try again."
+ * @category formatting
  */
 export const sayRequestIssue: {
+  /**
+   * Data-last. Using the field label shown on the form.
+   *
+   * **Example** (Using the field label shown on the form)
+   *
+   * ```ts
+   * import { sayRequestIssue } from "@inventory/client/SayError.rules"
+   *
+   * sayRequestIssue({ fields: { email: "Contact email" } })(["payload", "email"]) // => "Contact email was not accepted. Check it and try again."
+   * ```
+   */
   (options: FailureOptions): (path: ReadonlyArray<unknown>) => string
+  /**
+   * Data-first. Naming the rejected email field.
+   *
+   * **Example** (Naming the rejected email field)
+   *
+   * ```ts
+   * import { sayRequestIssue } from "@inventory/client/SayError.rules"
+   *
+   * sayRequestIssue(["payload", "email"], { fields: {} }) // => "Email was not accepted. Check it and try again."
+   * ```
+   */
   (path: ReadonlyArray<unknown>, options: FailureOptions): string
 } = dual(2, (path: ReadonlyArray<unknown>, options: FailureOptions): string => {
   const key = A.findLast(path, P.isString)
@@ -252,7 +292,11 @@ const requestProblems =
   (error: unknown): ReadonlyArray<string> =>
     A.dedupe(A.map(legacyRequestPaths(error), sayRequestIssue(options)))
 
-/** Place typed request issues on their payload fields, with request-wide problems on the form. */
+/**
+ * Place typed request issues on their payload fields, with request-wide problems on the form.
+ *
+ * @category getters
+ */
 export const formIssuesOfRequest = (
   error: unknown
 ): O.Option<ReadonlyArray<{ readonly path: ReadonlyArray<string | number>; readonly message: string }>> => {
@@ -357,10 +401,37 @@ const reportOnce = (error: unknown): O.Option<TraceId> => {
  * answer that could not be read. `fields` gives the screen's own names for a form's fields. The failure goes to the
  * app's log once (`installFailureReporting`), and a failure on our side comes back with its reference.
  *
- * @example sayError(networkFailure).sentence // "The server could not be reached. Check the connection and try again."
+ * @category formatting
  */
 export const sayError: {
+  /**
+   * Data-last: choose field labels before receiving the failure.
+   *
+   * **Example** (Explaining a refused write)
+   *
+   * ```ts
+   * import { sayError } from "@inventory/client/SayError.rules"
+   * import { StorageUnavailable } from "@inventory/kernel/Storage"
+   *
+   * const explain = sayError({ fields: {} })
+   * explain(StorageUnavailable.make({ during: "Write" })).sentence
+   * // => "Nothing was saved. Try again in a moment."
+   * ```
+   */
   (options: FailureOptions): (error: unknown) => Said
+  /**
+   * Data-first: explain the failure with the supplied field labels.
+   *
+   * **Example** (Explaining a failed read)
+   *
+   * ```ts
+   * import { sayError } from "@inventory/client/SayError.rules"
+   * import { StorageUnavailable } from "@inventory/kernel/Storage"
+   *
+   * sayError(StorageUnavailable.make({ during: "Read" }), { fields: {} }).sentence
+   * // => "Nothing could be loaded just now. Try again in a moment."
+   * ```
+   */
   (error: unknown, options: FailureOptions): Said
 } = dual(2, (error: unknown, options: FailureOptions): Said => {
   const reference = reportOnce(error)
@@ -545,7 +616,18 @@ const worded =
  * travels as one value `sayError` says in the server error's words, since the action may not have gone through.
  * Every screen reads a cause through this, never through `Cause.squash`, which turns an interrupt into an error.
  *
- * @example failureOf(Cause.interrupt()) // O.none()
+ * **Example** (Keeping interruptions out of error messages)
+ *
+ * ```ts
+ * import * as Cause from "effect/Cause"
+ * import * as O from "effect/Option"
+ * import { failureOf } from "@inventory/client/SayError.rules"
+ *
+ * const interrupted = Cause.interrupt()
+ * failureOf(interrupted) // => O.none()
+ * ```
+ *
+ * @category getters
  */
 export const failureOf = <E>(cause: Cause.Cause<E>): O.Option<unknown> => {
   if (Cause.hasInterruptsOnly(cause)) return O.none()
@@ -569,10 +651,42 @@ const unexpectedFor = <E>(cause: Cause.Cause<E>): O.Option<Unexpected> =>
 /**
  * Says a cause: `sayError`'s words for what it holds, and nothing for an interrupt.
  *
- * @example sayCause(exit.cause, { fields: {} }) // O.none() when the person cancelled
+ * @category formatting
  */
 export const sayCause: {
+  /**
+   * Data-last: choose the labels before handling a cause.
+   *
+   * **Example** (Suppressing the message for a cancelled request)
+   *
+   * ```ts
+   * import * as Cause from "effect/Cause"
+   * import * as O from "effect/Option"
+   * import { sayCause } from "@inventory/client/SayError.rules"
+   *
+   * const explain = sayCause({ fields: {} })
+   * const explanation = explain(Cause.interrupt())
+   * O.isNone(explanation)
+   * // => true
+   * ```
+   */
   (options: FailureOptions): <E>(cause: Cause.Cause<E>) => O.Option<Said>
+  /**
+   * Data-first: explain this cause with the supplied field labels.
+   *
+   * **Example** (Preserving the reason for a failed write)
+   *
+   * ```ts
+   * import * as Cause from "effect/Cause"
+   * import * as O from "effect/Option"
+   * import { sayCause } from "@inventory/client/SayError.rules"
+   * import { StorageUnavailable } from "@inventory/kernel/Storage"
+   *
+   * const cause = Cause.fail(StorageUnavailable.make({ during: "Write" }))
+   * O.getOrThrow(sayCause(cause, { fields: {} })).sentence
+   * // => "Nothing was saved. Try again in a moment."
+   * ```
+   */
   <E>(cause: Cause.Cause<E>, options: FailureOptions): O.Option<Said>
 } = dual(2, <E>(cause: Cause.Cause<E>, options: FailureOptions): O.Option<Said> =>
   cause.pipe(failureOf, O.map(sayError(options)))
@@ -635,10 +749,18 @@ const unreadable = (reader: WordsShape): Said =>
     reader.say(FailureText.cases.ReloadRetry.make({}), failures)
   )
 
-/** English wording for an unavailable file on the Upload screen. */
+/**
+ * English wording for an unavailable file on the Upload screen.
+ *
+ * @category formatting
+ */
 export const fileNotKept = fileNotKeptFor(English.words)
 
-/** English wording shown when the application chunk has changed. */
+/**
+ * English wording shown when the application chunk has changed.
+ *
+ * @category formatting
+ */
 export const newerVersion = newerVersionFor(English.words)
 
 /**
@@ -655,7 +777,11 @@ const Met = S.TaggedUnion({
 }).annotate({ description: "What a request met before any handler answered it." })
 type Met = typeof Met.Type
 
-/** What an HTTP status says: too many requests (429), a server's failure of its own (from 500), or any other. */
+/**
+ * What an HTTP status says: too many requests (429), a server's failure of its own (from 500), or any other.
+ *
+ * @category getters
+ */
 export const httpStatusKind = (status: number): HttpStatusKind =>
   S.is(TooManyStatus)(status)
     ? HttpStatusKind.Enum.TooMany
@@ -663,7 +789,11 @@ export const httpStatusKind = (status: number): HttpStatusKind =>
       ? HttpStatusKind.Enum.ServerFailed
       : HttpStatusKind.Enum.Other
 
-/** Whether an HTTP response status can pass on a later attempt: too many requests, or a server's failure. */
+/**
+ * Whether an HTTP response status can pass on a later attempt: too many requests, or a server's failure.
+ *
+ * @category predicates
+ */
 export const statusMayPass = (status: number): boolean =>
   HttpStatusKind.match(httpStatusKind(status), {
     TooMany: () => true,
@@ -767,6 +897,8 @@ const isUndeclared = (error: unknown): boolean => error instanceof Error && S.is
  * call is read the same way through its RPC error (`metOf`): its HTTP request by the same rule, and a socket's failure
  * as one that may pass. A protocol defect is not asked again here: a live read that lost its connection and an answer
  * that could not be decoded differ only in their message, and a live read is asked again by its own atom.
+ *
+ * @category predicates
  */
 export const isTransient = (error: unknown): boolean =>
   // The server's own 500, as the API's problem document: the request was fine, so another try may pass.

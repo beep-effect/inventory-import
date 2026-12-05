@@ -148,7 +148,11 @@ const taskReadsOf = Effect.fn("Check.profile.taskReads")(function* (): Effect.fn
   return [...shared, ...A.flatten(own)]
 })
 
-/** Every workspace and every input a task reads from outside its own, as the profile takes them. */
+/**
+ * Every workspace and every input a task reads from outside its own, as the profile takes them.
+ *
+ * @category programs
+ */
 export const profileFacts = Effect.fn("Check.profile.facts")(function* (): Effect.fn.Return<
   { readonly packages: ReadonlyArray<ProfilePackage>; readonly taskReads: ReadonlyArray<TaskRead> },
   RepoError,
@@ -191,7 +195,11 @@ const profileOf = Effect.fn("Check.profile.read")(function* (options: {
   return changeProfile(ProfileInput.make({ job, base: from.value, ...facts.success, changedFiles }))
 })
 
-/** Prints the profile for a job and the two lines a workflow reads. */
+/**
+ * Prints the profile for a job and the two lines a workflow reads.
+ *
+ * @category programs
+ */
 export const checkProfile = Effect.fn("Check.profile")(function* (options: {
   readonly job: ProfileJob
   readonly base: string

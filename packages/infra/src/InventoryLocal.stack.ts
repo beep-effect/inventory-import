@@ -1,20 +1,17 @@
 /**
- * The app on this machine, as `bun run dev` starts it (Benjamin, 2026-11-30, "dev starts Alchemy's stack"): the
- * app's own stack on the local providers, for the personal stage `dev_<user>`, the site's Worker under Vite and the
- * model's Worker with its Durable Objects beside it, so two tabs see each other's changes live.
+ * Starts the inventory site and model Worker on local providers. Both browser tabs reach the same Durable Objects,
+ * so a change in one tab reaches the other.
  *
- * It keeps the person's data across restarts (Benjamin, 2026-11-30, "Keep data across restarts"): its state is in
- * memory but for the local database's record, which Alchemy's own local store keeps on disk (`.alchemy/state`,
- * git-ignored, files of mode 0600). That record holds the database's local id and the hashes of the migrations and
- * seeds it was given, so a restart finds the same database where the in-memory state alone made a new, empty one each
- * start. The two Workers have fixed names, so the Durable Objects' records (`.alchemy/local`, named after the Worker)
- * are found again too. A linked worktree's names carry a mark of that worktree (`LinkedWorktree`): Alchemy finds the
- * model's Worker by name in one registry for the whole machine, so two checkouts started at once must not share one.
+ * **Details**
  *
- * Must not break: no secret is written by this entry. The sign-in secret and the site's other settings (the model's
- * key among them) are read from the app's git-ignored `.dev.vars` (`db migrate` writes the secret there the first
- * time) and held in memory; only the database's record, which holds none, goes to Alchemy's state on disk. This entry
- * reaches no account.
+ * The database record persists its local ID and migration and seed hashes. Stable Worker names let each Durable
+ * Object find its records after a restart. Linked worktrees use distinct names because the development registry
+ * is shared across the machine.
+ *
+ * The local state store writes only the database record, with owner-only file permissions. The sign-in secret
+ * and other Worker settings come from the local development environment and stay in memory.
+ *
+ * decision: 2026-11-30-bun-run-dev-starts-alchemys-stack-and-keeps-its-data
  *
  * @packageDocumentation
  */
@@ -29,6 +26,8 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
 
 import * as Alchemy from "alchemy"
 import type { StateService, StateStoreError } from "alchemy/State"
@@ -147,14 +146,31 @@ const devVars = Effect.gen(function* () {
  */
 const devVarsSecret = Effect.flatMap(devVars, (provider) => secretOf("BETTER_AUTH_SECRET").parse(provider))
 
-/** The other settings of `.dev.vars` the site's Worker reads (`localSettingNames`), each one that is set. */
-const devVarsSettings = Effect.flatMap(devVars, (provider) =>
+/**
+ * The local Workers’ optional settings. A managed endpoint takes precedence over the manually configured collector
+ * and omits its authorization header.
+ *
+ * @category programs
+ */
+export const localWorkerSettings = Effect.flatMap(devVars, (provider) =>
   Effect.forEach(
     localSettingNames,
     (name) => Effect.map(secretOf(name).parse(provider), (value) => [name, value] as const),
     { concurrency: 1 }
   )
-).pipe(Effect.map((settings) => R.getSomes(R.fromEntries(settings))))
+).pipe(
+  Effect.flatMap((settings) =>
+    Effect.map(Config.schema(S.Port, "INVENTORY_MANAGED_OTLP_PORT").pipe(Config.withDefault(0)), (port) => {
+      const configured = R.getSomes(R.fromEntries(settings))
+      return port === 0
+        ? configured
+        : {
+            ...R.remove(configured, "OTEL_EXPORTER_OTLP_HEADERS"),
+            OTEL_EXPORTER_OTLP_ENDPOINT: Redacted.make(`http://127.0.0.1:${port}`)
+          }
+    })
+  )
+)
 
 /**
  * The linked worktree this checkout is, as its folder's absolute path: a linked worktree's `.git` is a file naming its
@@ -174,7 +190,7 @@ const linkedWorktree = Effect.gen(function* () {
 /**
  * The local stack for development or for the production preview. The two stack names keep their databases separate.
  *
- * @category stacks
+ * @category constructors
  */
 export const localStack = (name: "inventory" | "inventory-preview") =>
   Alchemy.Stack(
@@ -185,10 +201,15 @@ export const localStack = (name: "inventory" | "inventory-preview") =>
       Effect.provideService(KeptAcrossRestarts, true),
       Effect.provideServiceEffect(GivenSignInSecret, devVarsSecret),
       Effect.provideServiceEffect(LinkedWorktree, linkedWorktree),
-      Effect.provideServiceEffect(GivenLocalSettings, devVarsSettings),
+      Effect.provideServiceEffect(GivenLocalSettings, localWorkerSettings),
       Effect.provideServiceEffect(InfraStage, InfraStage.personal),
       refusalsAsConfig
     )
   )
 
+/**
+ * The inventory stack used by the local development entry point.
+ *
+ * @category programs
+ */
 export default localStack("inventory")

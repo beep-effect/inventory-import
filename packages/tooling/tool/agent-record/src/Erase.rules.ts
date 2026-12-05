@@ -22,7 +22,11 @@ import { CodexThreadId, codexThreadOf } from "./CodexCapture.schema.ts"
 import { GrokSessionId } from "./GrokCapture.schema.ts"
 import { T3ThreadId, t3ThreadOf } from "./T3Capture.schema.ts"
 
-/** Partition a manifest by the selected session’s source paths. */
+/**
+ * Partition a manifest by the selected session’s source paths.
+ *
+ * @category constructors
+ */
 export const sessionErasePlan = (input: {
   readonly target: ErasedSession
   readonly segments: ReadonlyArray<Segment>
@@ -52,14 +56,22 @@ export const sessionErasePlan = (input: {
   return { retained, removed, unreferenced: A.filter(hashes, (hash) => !HashSet.has(shared, hash)) }
 }
 
-/** The sender comes from the authenticated storage prefix. The writer in the manifest is untrusted. */
+/**
+ * The sender comes from the authenticated storage prefix. The writer in the manifest is untrusted.
+ *
+ * @category models
+ */
 export interface StoredCapture {
   readonly sender: EvidenceSender
   readonly run: RunName
   readonly manifest: Manifest
 }
 
-/** Produce one change set for a store transaction, after resolving all matching senders. */
+/**
+ * Produce one change set for a store transaction, after resolving all matching senders.
+ *
+ * @category constructors
+ */
 export const selectSession = (input: {
   readonly target: ErasedSession
   readonly captures: ReadonlyArray<StoredCapture>
@@ -107,10 +119,18 @@ const prepareSessionErase = (
     tombstone: Tombstone.make({ erased, objects, by: input.by, reason: input.reason, erasedAt: input.erasedAt })
   }))
 
-/** The storage transaction receives only keys and replacement manifests belonging to the resolved sender. */
+/**
+ * The storage transaction receives only keys and replacement manifests belonging to the resolved sender.
+ *
+ * @category models
+ */
 export type SessionEraseChanges = Result.Result.Success<ReturnType<typeof prepareSessionErase>>
 
-/** Resolve the target before admitting any write to the evidence store. */
+/**
+ * Resolve the target before admitting any write to the evidence store.
+ *
+ * @category programs
+ */
 export const eraseSession = <E, R>(
   input: Parameters<typeof prepareSessionErase>[0] & {
     readonly commit: (changes: SessionEraseChanges) => Effect.Effect<void, E, R>

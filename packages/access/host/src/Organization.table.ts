@@ -14,7 +14,7 @@ import { authChecks } from "./internal/authChecks.ts"
 /**
  * `organization`: one tenant.
  *
- * @category tables
+ * @category models
  */
 export const organization = sqliteTable(
   "organization",

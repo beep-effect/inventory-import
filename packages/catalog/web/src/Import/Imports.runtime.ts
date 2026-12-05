@@ -21,6 +21,8 @@ import { afterImportChange } from "./Imports.data.ts"
  * Changes the view held for an import, worked out from the view as it is held at this moment: an answer that took
  * its time (suggestions, a saved decision) changes only its own part, and never takes back what landed meanwhile.
  * With no view held there is nothing to change: the next screen asks the server.
+ *
+ * @category programs
  */
 export const changeView = (input: {
   readonly registry: AtomRegistry.AtomRegistry
@@ -38,6 +40,8 @@ export const changeView = (input: {
 /**
  * Puts a view the server answered with in place, unless the one held is of a later revision: two requests can answer
  * in the other order, and the earlier answer must not replace the later one.
+ *
+ * @category programs
  */
 export const putView = (input: { readonly registry: AtomRegistry.AtomRegistry; readonly view: ImportView }): void => {
   const read = importViewOf(input.view.id)
@@ -49,6 +53,8 @@ export const putView = (input: { readonly registry: AtomRegistry.AtomRegistry; r
 /**
  * A confirm the server made (the review's draft sends it): the import's new view, with the result, is put in place at
  * once, and what the confirm wrote is asked for again.
+ *
+ * @category programs
  */
 export const putConfirmed = (input: {
   readonly registry: AtomRegistry.AtomRegistry

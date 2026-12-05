@@ -84,6 +84,8 @@ export const trialSite = ({
   const access: typeof AccessLive = (build) =>
     accessServices({
       ...build,
+      passkey: true,
+      authenticator: true,
       emailCode: O.isSome(delivery),
       widgetSiteKey: bindings.AUTH_TURNSTILE_SITE_KEY
     }).pipe(Layer.provideMerge(Layer.merge(AccessAdaptersD1, trialDirectory(connection))))

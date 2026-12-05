@@ -5,6 +5,8 @@
  * holds. A layer is built at the entry point (`Layer.build`, then `Effect.provideContext`, or
  * `Effect.provideServiceEffect`), a file is read through the `FileSystem` service, a request through `HttpClient`.
  *
+ * **Details**
+ *
  * What is refused: the diagnostic directive, optionally with its next-line suffix, followed by a rule and a setting
  * (`strictEffectProvide:off`), in every code file git would commit. The text is matched, not parsed, because the
  * checker reads the directive in a string too: a test that needs one puts it together (`ScratchTemplates.data.ts`,
@@ -38,7 +40,11 @@ import { Standing, ledgerAgainst, ledgerShard, standingOf, standingWords } from 
 import { linesOf } from "./internal/lines.ts"
 import { readLedgerScope } from "./internal/listed.ts"
 
-/** What is not read, each from the root, a folder with its closing slash. */
+/**
+ * What is not read, each from the root, a folder with its closing slash.
+ *
+ * @category constants
+ */
 export const diagnosticsLeftOut: ReadonlyArray<string> = [".agents/", "vendor/", "docs/", `${scratchpadFolder}/`]
 
 const isLeftOut = (file: string): boolean => A.some(diagnosticsLeftOut, (path) => Str.startsWith(path)(file))
@@ -52,7 +58,15 @@ const directive = new RegExp(
 /**
  * The lines of `text` that hold a directive, from 1.
  *
- * @example directiveLines("const a = 1\n") // []: a directive is not written out here, since the checker would read it
+ * **Example** (An ordinary declaration has no diagnostic directive)
+ *
+ * ```ts
+ * import { directiveLines } from "./Diagnostics.check.ts"
+ *
+ * directiveLines("const a = 1") // => []
+ * ```
+ *
+ * @category getters
  */
 export const directiveLines = (text: string): ReadonlyArray<number> => {
   const lineAt = linesOf(text)
@@ -65,7 +79,11 @@ export const directiveLines = (text: string): ReadonlyArray<number> => {
   )
 }
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const diagnosticsLedger = ledgerShard("diagnostics")
 
 /** The paths not read, as the output names them each time. */
@@ -78,7 +96,7 @@ const notRead = `${A.join(diagnosticsLeftOut, ", ")} are not read; the files in 
  *
  * A finding can also report a file that still has a ledger entry after its last directive was removed.
  *
- * @category schemas
+ * @category models
  */
 export const DiagnosticsFinding = S.TaggedUnion({
   Clean: {},
@@ -109,44 +127,113 @@ export const DiagnosticsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `DiagnosticsFinding`.
- *
- * @category models
- */
 export type DiagnosticsFinding = typeof DiagnosticsFinding.Type
 
-/** The encoded value of `DiagnosticsFinding`, written out, and each of its cases. */
 export declare namespace DiagnosticsFinding {
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<DiagnosticsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `DiagnosticsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"Refused"`. Read the decoded payload from `directive`.
+   *
+   * @category models
+   */
   export type Refused = Extract<DiagnosticsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `DiagnosticsFinding` in its serialized form, with `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly directive: boolean
     }
   }
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<DiagnosticsFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `DiagnosticsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"At"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type At = Extract<DiagnosticsFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `DiagnosticsFinding` in its serialized form, with `place`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
     }
   }
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<DiagnosticsFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `DiagnosticsFinding` in its serialized form, with `file`, `grew`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
@@ -154,13 +241,33 @@ export declare namespace DiagnosticsFinding {
       readonly words: string
     }
   }
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<DiagnosticsFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `DiagnosticsFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `DiagnosticsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Refused.Encoded
@@ -173,7 +280,7 @@ export declare namespace DiagnosticsFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const diagnosticsSentence: (finding: DiagnosticsFinding) => Line = DiagnosticsFinding.match({
   Clean: () => out(`diagnostics:check OK  no ${diagnosticDirective} directive is written (${notRead})`),
@@ -193,7 +300,7 @@ export const diagnosticsSentence: (finding: DiagnosticsFinding) => Line = Diagno
 /**
  * Reads every code file git would commit, from the repository's root, but what `diagnosticsLeftOut` names.
  *
- * @category rules
+ * @category programs
  */
 export const diagnostics = Effect.fn("Diagnostics.diagnostics")(function* (): Effect.fn.Return<
   ReadonlyArray<DiagnosticsFinding>,

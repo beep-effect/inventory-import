@@ -111,7 +111,11 @@ const fixStep = Effect.fn("LintFix.fixStep")(function* (
   }
 })
 
-/** `lint:fix`: the changed files' oxlint fixes and format, or every file's with `--full`; exits 1 when any step failed. */
+/**
+ * `lint:fix`: the changed files' oxlint fixes and format, or every file's with `--full`; exits 1 when any step failed.
+ *
+ * @category programs
+ */
 export const lintFix = Effect.fn("Lint.fix")(function* (
   full: boolean
 ): Effect.fn.Return<

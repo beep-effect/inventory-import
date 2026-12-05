@@ -42,7 +42,11 @@ const question = Flag.String("question").pipe(
   Flag.withDefault("")
 )
 
-/** `scratch new <name> [--template probe|service|screen|verify|served]`: an experiment whose test already passes. */
+/**
+ * `scratch new <name> [--template probe|service|screen|verify|served]`: an experiment whose test already passes.
+ *
+ * @category programs
+ */
 export const scratchNewCommand = Command.make("new", { name, template, question }, (flags) =>
   Effect.flatMap(scratchNew(flags), emit(scratchSentence))
 ).pipe(
@@ -61,7 +65,11 @@ const testedName = Argument.String("name").pipe(
   Argument.optional
 )
 
-/** `scratch test [name]`: the experiments' tests, or one experiment's only. */
+/**
+ * `scratch test [name]`: the experiments' tests, or one experiment's only.
+ *
+ * @category programs
+ */
 export const scratchTestCommand = Command.make("test", { name: testedName }, (flags) =>
   flags.name.pipe(scratchTest(bunTests), Effect.flatMap(emit(scratchSentence)))
 ).pipe(
@@ -72,7 +80,11 @@ export const scratchTestCommand = Command.make("test", { name: testedName }, (fl
   ])
 )
 
-/** `scratch list`: what is open, what is past a limit, and what the ended ones taught. */
+/**
+ * `scratch list`: what is open, what is past a limit, and what the ended ones taught.
+ *
+ * @category programs
+ */
 export const scratchListCommand = Command.make("list", {}, () =>
   Effect.flatMap(scratchList(), emit(scratchSentence))
 ).pipe(
@@ -80,7 +92,11 @@ export const scratchListCommand = Command.make("list", {}, () =>
   example({ does: "Lists the open experiments with their age and size, and the log of the ended ones" })
 )
 
-/** `scratch check`: the scratchpad's own rules, then the type-checker with the Effect diagnostics. */
+/**
+ * `scratch check`: the scratchpad's own rules, then the type-checker with the Effect diagnostics.
+ *
+ * @category programs
+ */
 export const scratchCheckCommand = Command.make("check", {}, () =>
   bunTypes.pipe(scratchCheck(bunFiles), Effect.flatMap(emit(scratchSentence)))
 ).pipe(
@@ -95,7 +111,11 @@ const to = Flag.String("to").pipe(
   Flag.withDescription("Where the experiment's code now is: a file or folder of the repository, outside the scratchpad")
 )
 
-/** `scratch graduate <name> --to <path> --learned <line>`: the code has moved into a package; the folder goes. */
+/**
+ * `scratch graduate <name> --to <path> --learned <line>`: the code has moved into a package; the folder goes.
+ *
+ * @category programs
+ */
 export const scratchGraduateCommand = Command.make("graduate", { name, to, learned }, (flags) =>
   Effect.flatMap(
     scratchEnd({ name: flags.name, to: O.some(flags.to), learned: flags.learned }, bunInstall),
@@ -109,7 +129,11 @@ export const scratchGraduateCommand = Command.make("graduate", { name, to, learn
   })
 )
 
-/** `scratch drop <name> --learned <line>`: the idea is not pursued; the folder goes. */
+/**
+ * `scratch drop <name> --learned <line>`: the idea is not pursued; the folder goes.
+ *
+ * @category programs
+ */
 export const scratchDropCommand = Command.make("drop", { name, learned }, (flags) =>
   Effect.flatMap(
     scratchEnd({ name: flags.name, to: O.none(), learned: flags.learned }, bunInstall),
@@ -123,7 +147,11 @@ export const scratchDropCommand = Command.make("drop", { name, learned }, (flags
   })
 )
 
-/** `scratch serve`: the scratchpad's own Vite server, for an experiment with a page. */
+/**
+ * `scratch serve`: the scratchpad's own Vite server, for an experiment with a page.
+ *
+ * @category programs
+ */
 export const scratchServeCommand = Command.make("serve", {}, () => runTool(tools.scratchServe)).pipe(
   Command.withShortDescription("Serve the scratchpad's pages with its own Vite server (scratchpad/vite.config.ts)"),
   Command.withDescription(
@@ -132,7 +160,11 @@ export const scratchServeCommand = Command.make("serve", {}, () => runTool(tools
   example({ does: "Serves the scratchpad's pages with its own Vite server" })
 )
 
-/** The `scratch` group. */
+/**
+ * The `scratch` group.
+ *
+ * @category programs
+ */
 export const scratchCommand = Command.make("scratch").pipe(
   Command.withDescription(
     "The scratchpad: experiments tried against the repository's packages, apart from every check"

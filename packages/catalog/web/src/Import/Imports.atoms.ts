@@ -59,6 +59,8 @@ type ImportEndpointError<K extends keyof Client["imports"]> =
 /**
  * The imports nobody has confirmed yet, newest first, each a file of its own: the first screen offers to continue or
  * remove each. The server sends the newest few in full and counts the rest (`older`). Shown through removals.
+ *
+ * @category constants
  */
 export const openImports = shown(
   catalogApi.query((api) => api.imports.open(), { keep: "Unwatched", reactivityKeys: O.some(catalogKeys.openImports) })
@@ -67,6 +69,8 @@ export const openImports = shown(
 /**
  * The imports confirmed at least once, last confirmed first, each with how many of its items are stored now: the way
  * back to a past import's result from the first screen. The server counts the older ones.
+ *
+ * @category constants
  */
 export const pastImports = catalogApi.query((api) => api.imports.past(), {
   keep: "Unwatched",
@@ -86,6 +90,8 @@ const leaveIfNamed = (id: ImportId): void => {
  * Remove buttons alone. An import that is already gone (someone else removed it, or the first answer was lost and the
  * request went again) is what the person asked for: it counts as removed. Afterwards the tab keeps nothing of it: its
  * view and its staged rows are let go, its draft is emptied and the workbook it was read from is forgotten.
+ *
+ * @category constructors
  */
 export const removeImportOf = perKey((id: ImportId) =>
   optimisticWrite({
@@ -132,6 +138,8 @@ export const removeImportOf = perKey((id: ImportId) =>
  * so a card mounts no read of its own and the first screen asks for no import it only lists. Never over a later
  * revision the tab already holds, like every other answer put in place: the list the card comes from can be behind
  * what the import's own screens have since been told.
+ *
+ * @category constants
  */
 export const giveView = Atom.fnSync((view: ImportView, get) => {
   putView({ registry: get.registry, view })
@@ -143,7 +151,11 @@ type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
 type MatchPrediction = Prediction<ColumnMatched.Event, StatusEntry["envelope"]>
 const MatchPrediction = Data.taggedEnum<MatchPrediction>()
 
-/** The live import status with this tab's outstanding column match shown. */
+/**
+ * The live import status with this tab's outstanding column match shown.
+ *
+ * @category constants
+ */
 export const importMatching = catalogModel.predicted({
   watch: dual(2, (client: MemberClient, id: ImportId) => client.ImportStatus.watch(id)),
   events: dual(2, (client: MemberClient, id: ImportId) => client.ImportStatus.events(id)),
@@ -152,7 +164,11 @@ export const importMatching = catalogModel.predicted({
   )
 })
 
-/** The review projected from the model, waiting for any match receipt from this page. */
+/**
+ * The review projected from the model, waiting for any match receipt from this page.
+ *
+ * @category constructors
+ */
 export const importReviewOf = perKey((id: ImportId) =>
   catalogModel.queried(
     (client, get, atLeast) => {
@@ -176,7 +192,11 @@ export const importReviewOf = perKey((id: ImportId) =>
   )
 )
 
-/** Refresh projected match details for a match confirmed in this or another tab. */
+/**
+ * Refresh projected match details for a match confirmed in this or another tab.
+ *
+ * @category constructors
+ */
 export const followMatchReviewOf = perKey((id: ImportId) =>
   Atom.setIdleTTL(
     Atom.readable((get) => {
@@ -202,7 +222,11 @@ export const followMatchReviewOf = perKey((id: ImportId) =>
   )
 )
 
-/** Send the columns and matching captured when the person pressed, using one command id for every attempt. */
+/**
+ * Send the columns and matching captured when the person pressed, using one command id for every attempt.
+ *
+ * @category constructors
+ */
 export const sendColumnMatchOf = perKey((id: ImportId) =>
   catalogModel.command<MatchColumn.Command>()(
     (client, command, sent) => outlivesThePage(client.MatchColumn(command, sent)),
@@ -245,6 +269,8 @@ export const sendColumnMatchOf = perKey((id: ImportId) =>
 /**
  * Opens a confirmed import's review again (to fix what was not imported): its new view is put in place at once, and
  * the lists of open and past imports and the audit trail are asked again.
+ *
+ * @category constants
  */
 export const reopenImport = apiRuntime.fn<ImportId>()(
   Effect.fnUntraced(function* (
@@ -259,7 +285,11 @@ export const reopenImport = apiRuntime.fn<ImportId>()(
   { concurrent: true }
 )
 
-/** Takes a confirmed import back: one atomic write on the server; its new view is put in place at once. */
+/**
+ * Takes a confirmed import back: one atomic write on the server; its new view is put in place at once.
+ *
+ * @category constants
+ */
 export const takeBackImport = apiRuntime.fn<ImportView>()(
   Effect.fnUntraced(function* (
     view: ImportView
@@ -282,6 +312,8 @@ export const takeBackImport = apiRuntime.fn<ImportView>()(
  * Asks for suggestions where the rules have none. Nothing it returns changes a row: each waits for the person. The
  * suggestions are put into the import's view as it is held when they arrive, where the review reads them: decisions
  * saved and a column matched while the model worked stay.
+ *
+ * @category constants
  */
 export const suggestFixes = apiRuntime.fn<ImportId>()(
   Effect.fnUntraced(function* (

@@ -18,6 +18,8 @@ const mediumUnder = 1101
 /**
  * The layout for the room the page has. Worked out from the window and the sidebar's width, never from an element,
  * so nothing measures layout. Every part of the region reads it here.
+ *
+ * @category constants
  */
 export const regionLayout: Atom.Atom<Layout> = Atom.readable((get) =>
   get(contentBelowOf(narrowUnder))

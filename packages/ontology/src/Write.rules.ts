@@ -2,6 +2,8 @@
  * The writer (report 14 section 6.1; report 12 section 3.1): one projection becomes the exact bytes of one Turtle
  * file. It is the package's own, so that the bytes are its to fix; no library serializer writes a file.
  *
+ * **Details**
+ *
  * Do not break: the same projection gives the same text on every machine and on every run. UTF-8, LF, one final
  * newline, no trailing space; two comment lines; only the prefixes the file uses, sorted; subjects by section and,
  * within one, by IRI in code-point order; predicates in the projection's order, `rdf:type` written `a`; a name
@@ -16,9 +18,9 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
-import * as MutableHashSet from "effect/MutableHashSet"
+import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -34,6 +36,10 @@ import { term } from "./Project.rules.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A projection the writer will not turn into a file.
+ *
+ * **Details**
+ *
  * A projection the writer will not turn into a file, and why.
  *
  * @category errors
@@ -43,8 +49,12 @@ export class WriteRefused extends S.TaggedError<WriteRefused, { readonly brand: 
   { reason: S.String.pipe(S.annotateKey({ description: "What the projection holds that is not written" })) },
   { description: "A projection the writer will not turn into a file." }
 ) {}
-/** `WriteRefused` on the wire. */
 export declare namespace WriteRefused {
+  /**
+   * `WriteRefused` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "WriteRefused"
     readonly reason: string
@@ -90,7 +100,15 @@ const renderIri: {
   )
 )
 
-/** Words in Unicode's composed form (NFC), the one form the files write, so one text has one spelling. */
+/**
+ * Words in Unicode normalization form C
+ *
+ * **Details**
+ *
+ * Words in Unicode's composed form (NFC), the one form the files write, so one text has one spelling.
+ *
+ * @category models
+ */
 export const NfcText = S.String.check(
   S.makeFilter((value: string) => Str.normalize("NFC")(value) === value, {
     expected: "words in Unicode's composed form, NFC",
@@ -98,35 +116,60 @@ export const NfcText = S.String.check(
     description: "The words must be in Unicode's composed form, NFC."
   })
 ).pipe($I.annotate("NfcText", { description: "Words in Unicode normalization form C" }))
-/** Runtime type of {@link NfcText}. */
 export type NfcText = typeof NfcText.Type
-/** `NfcText` on the wire. */
 export declare namespace NfcText {
+  /**
+   * `NfcText` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 const isNfc = S.is(NfcText)
 
-/** The one spelling of each boolean the files write; XSD's `1` and `0` are refused, so a value has one text. */
+/**
+ * The two Boolean spellings written as Turtle keywords
+ *
+ * **Details**
+ *
+ * The one spelling of each boolean the files write; XSD's `1` and `0` are refused, so a value has one text.
+ *
+ * @category models
+ */
 // literal-case: XML Schema lexical forms for xsd:boolean, written as Turtle
 export const BooleanLexical = LiteralKit(["true", "false"]).pipe(
   $I.annotate("BooleanLexical", { description: "The two Boolean spellings written as Turtle keywords" })
 )
-/** Runtime type of {@link BooleanLexical}. */
 export type BooleanLexical = typeof BooleanLexical.Type
-/** `BooleanLexical` on the wire. */
 export declare namespace BooleanLexical {
+  /**
+   * The XML Schema boolean spelling written to Turtle.
+   *
+   * @category models
+   */
   // literal-case: XML Schema lexical forms for xsd:boolean, written as Turtle
   export type Encoded = "true" | "false"
 }
 
-/** A boolean value as the word the files write for it: `true` is `true`, `false` is `false`. */
+/**
+ * A boolean read as its Turtle keyword
+ *
+ * **Details**
+ *
+ * A boolean value as the word the files write for it: `true` is `true`, `false` is `false`.
+ *
+ * @category models
+ */
 export const BooleanText = S.Literals([true, false])
   .transform(["true", "false"])
   .pipe($I.annotate("BooleanText", { description: "A boolean read as its Turtle keyword" }))
-/** Runtime type of {@link BooleanText}. */
 export type BooleanText = typeof BooleanText.Type
-/** `BooleanText` on the wire. */
 export declare namespace BooleanText {
+  /**
+   * `BooleanText` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = boolean
 }
 
@@ -167,7 +210,15 @@ const dayFits = (value: string): boolean =>
     )
   )
 
-/** An XML Schema date-time lexical value, with its original time and zone spellings. */
+/**
+ * The as-written text of an xsd:dateTime literal
+ *
+ * **Details**
+ *
+ * An XML Schema date-time lexical value, with its original time and zone spellings.
+ *
+ * @category models
+ */
 export const DateTimeLexical = S.String.check(
   S.isPattern(dateTimeForm),
   S.makeFilter(dayFits, {
@@ -175,10 +226,13 @@ export const DateTimeLexical = S.String.check(
     description: "The day must fit the month, including February 29 in leap years."
   })
 ).pipe($I.annotate("DateTimeLexical", { description: "The as-written text of an xsd:dateTime literal" }))
-/** Runtime type of {@link DateTimeLexical}. */
 export type DateTimeLexical = typeof DateTimeLexical.Type
-/** `DateTimeLexical` on the wire. */
 export declare namespace DateTimeLexical {
+  /**
+   * `DateTimeLexical` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -187,10 +241,40 @@ export declare namespace DateTimeLexical {
  * lift asks the same before it states one, so the two refuse the same misreadings of a datatype. Whether the text is
  * NFC is the writer's check alone: a lifted literal that is not NFC is refused only when it is written.
  *
- * @example misread("2026-02-30T00:00:00Z", term("xsd", "dateTime")) // Some('is no xsd:dateTime: "2026-02-30T00:00:00Z"')
+ * @category getters
  */
 export const misread: {
+  /**
+   * Data-last. Refusing an impossible February date.
+   *
+   * **Example** (Refusing an impossible February date)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { term } from "./Project.rules.ts"
+   * import { misread } from "./Write.rules.ts"
+   *
+   * const dateTime = term("xsd", "dateTime")
+   * const why = misread(dateTime)("2026-02-30T00:00:00Z")
+   * why // => O.some('is no xsd:dateTime: "2026-02-30T00:00:00Z"')
+   * ```
+   */
   (datatype: Iri): (value: string) => O.Option<string>
+  /**
+   * Data-first. Refusing an impossible February date.
+   *
+   * **Example** (Refusing an impossible February date)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { term } from "./Project.rules.ts"
+   * import { misread } from "./Write.rules.ts"
+   *
+   * const dateTime = term("xsd", "dateTime")
+   * const why = misread("2026-02-30T00:00:00Z", dateTime)
+   * why // => O.some('is no xsd:dateTime: "2026-02-30T00:00:00Z"')
+   * ```
+   */
   (value: string, datatype: Iri): O.Option<string>
 } = dual(2, (value: string, datatype: Iri): O.Option<string> => {
   if (datatype === term("xsd", "boolean") && !S.is(BooleanLexical)(value)) {
@@ -205,7 +289,24 @@ export const misread: {
 /**
  * The file's text for one projection, or a refusal.
  *
- * @example writeTurtle(owlProjection(context, source)) // "# GENERATED by …\n# inventory-import ontology 0.1.0\n\n@prefix …"
+ * **Example** (Writing the header and refusing embedded line breaks)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Str from "effect/String"
+ *
+ * import { Projection } from "./Project.rules.ts"
+ * import { writeTurtle } from "./Write.rules.ts"
+ *
+ * const projection = Projection.make({ header: ["GENERATED", "v1"], prefixes: {}, sections: [], predicates: [] })
+ * const text = Effect.runSync(writeTurtle(projection))
+ * Str.startsWith("# GENERATED\n# v1\n")(text) // => true
+ *
+ * const invalid = Projection.make({ ...projection, header: ["GENERATED", "extra\nline"] })
+ * writeTurtle(invalid).pipe(Effect.flip, Effect.runSync).reason // => "a header line holds a line break"
+ * ```
+ *
+ * @category programs
  */
 export const writeTurtle = Effect.fnUntraced(function* (
   projection: Projection
@@ -217,29 +318,29 @@ export const writeTurtle = Effect.fnUntraced(function* (
     R.toEntries(projection.prefixes),
     Order.mapInput(Order.flip(Order.Number), ([, namespace]: readonly [string, Iri]) => namespace.length)
   )
-  const used = MutableHashSet.empty<string>()
-  const iri = (value: Iri): string => {
-    const rendered = renderIri(value, prefixes)
-    if (O.isSome(rendered.prefix)) {
-      MutableHashSet.add(used, rendered.prefix.value)
-    }
-    return rendered.text
-  }
-  const object = (node: ObjectNode): string =>
+  const iri = (value: Iri) => renderIri(value, prefixes)
+  const object = (node: ObjectNode) =>
     ObjectNode.match(node, {
       Iri: (thing) => iri(thing.iri),
       Literal: (value) => {
         if (value.datatype === plain) {
-          return `"${quoted(value.value)}"`
+          return { text: `"${quoted(value.value)}"`, prefix: O.none<string>() }
         }
         // Checked below to be `true` or `false`, so the bare word is Turtle's boolean and nothing else.
         if (value.datatype === term("xsd", "boolean")) {
-          return value.value
+          return { text: value.value, prefix: O.none<string>() }
         }
-        return `"${quoted(value.value)}"^^${iri(value.datatype)}`
+        const datatype = iri(value.datatype)
+        return { text: `"${quoted(value.value)}"^^${datatype.text}`, prefix: datatype.prefix }
       },
-      Text: (words) => `"${quoted(words.value)}"@${words.language}`
+      Text: (words) => ({ text: `"${quoted(words.value)}"@${words.language}`, prefix: O.none<string>() })
     })
+  const markPrefix: {
+    (prefix: O.Option<string>): (used: HashSet.HashSet<string>) => HashSet.HashSet<string>
+    (used: HashSet.HashSet<string>, prefix: O.Option<string>): HashSet.HashSet<string>
+  } = dual(2, (used: HashSet.HashSet<string>, prefix: O.Option<string>) =>
+    O.isSome(prefix) ? HashSet.add(used, prefix.value) : used
+  )
   if (O.isSome(A.findFirst(projection.header, (line) => !S.is(HeaderLine)(line)))) {
     return yield* WriteRefused.make({ reason: "a header line holds a line break" })
   }
@@ -252,7 +353,10 @@ export const writeTurtle = Effect.fnUntraced(function* (
   }
   const sections = yield* Effect.forEach(
     projection.sections,
-    Effect.fnUntraced(function* (section): Effect.fn.Return<ReadonlyArray<string>, WriteRefused> {
+    Effect.fnUntraced(function* (section): Effect.fn.Return<
+      { readonly blocks: ReadonlyArray<string>; readonly used: HashSet.HashSet<string> },
+      WriteRefused
+    > {
       const refusal = A.findFirst(section, (triple): O.Option<string> => {
         if (!A.contains(projection.predicates, triple.predicate)) {
           return O.some(`${triple.predicate} is not a predicate this file writes`)
@@ -271,32 +375,38 @@ export const writeTurtle = Effect.fnUntraced(function* (
         return yield* WriteRefused.make({ reason: refusal.value })
       }
       const subjects = A.sort(A.dedupe(A.map(section, (triple) => triple.subject)), byCodePoint)
-      return A.map(subjects, (subject) => {
+      const [used, blocks] = A.mapAccum(subjects, HashSet.empty<string>(), (used, subject) => {
         const own = A.filter(section, (triple) => triple.subject === subject)
-        const lines = A.filterMap(
-          projection.predicates,
-          Filter.fromPredicateOption((predicate) => {
-            const objects = pipe(
-              A.filter(own, (triple) => triple.predicate === predicate),
-              A.map((triple) => triple.object),
-              A.dedupeWith((self, that) => ObjectNode.objectLine(self) === ObjectNode.objectLine(that)),
-              A.sort(Order.mapInput(byCodePoint, ObjectNode.objectLine)),
-              A.map(object)
-            )
-            return A.isReadonlyArrayNonEmpty(objects)
-              ? O.some(`${predicate === type ? "a" : iri(predicate)} ${A.join(objects, " ,\n        ")}`)
-              : O.none()
+        const [withPredicates, lines] = A.mapAccum(projection.predicates, used, (used, predicate) => {
+          const objects = pipe(
+            A.filter(own, (triple) => triple.predicate === predicate),
+            A.map((triple) => triple.object),
+            A.dedupeWith((self, that) => ObjectNode.objectLine(self) === ObjectNode.objectLine(that)),
+            A.sort(Order.mapInput(byCodePoint, ObjectNode.objectLine))
+          )
+          if (A.isReadonlyArrayEmpty(objects)) return [used, O.none<string>()]
+          const [withObjects, texts] = A.mapAccum(objects, used, (used, node) => {
+            const rendered = object(node)
+            return [markPrefix(used, rendered.prefix), rendered.text]
           })
-        )
-        return `${iri(subject)} ${A.join(lines, " ;\n    ")} .`
+          const rendered = predicate === type ? { text: "a", prefix: O.none<string>() } : iri(predicate)
+          return [markPrefix(withObjects, rendered.prefix), O.some(`${rendered.text} ${A.join(texts, " ,\n        ")}`)]
+        })
+        const rendered = iri(subject)
+        return [
+          markPrefix(withPredicates, rendered.prefix),
+          `${rendered.text} ${A.join(A.getSomes(lines), " ;\n    ")} .`
+        ]
       })
+      return { blocks, used }
     }),
     { concurrency: 1 }
   )
-  const blocks = A.flatten(sections)
+  const blocks = A.flatMap(sections, ({ blocks }) => blocks)
+  const used = HashSet.fromIterable(Iterable.flatMap(sections, ({ used }) => used))
   const declared = A.map(
     A.sort(
-      A.filter(R.toEntries(projection.prefixes), ([prefix]) => MutableHashSet.has(used, prefix)),
+      A.filter(R.toEntries(projection.prefixes), ([prefix]) => HashSet.has(used, prefix)),
       Order.mapInput(byCodePoint, ([prefix]: readonly [string, Iri]) => prefix)
     ),
     ([prefix, namespace]) => `@prefix ${prefix}: <${namespace}> .`

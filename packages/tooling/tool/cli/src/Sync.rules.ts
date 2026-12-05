@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -17,42 +18,66 @@ import { RepoError } from "./Cli.errors.ts"
 import type { RepoShape } from "./Repo.service.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The widest line the formatter leaves alone (`printWidth` in `.oxfmtrc.json`). */
+/**
+ * The widest line the formatter leaves alone (`printWidth` in `.oxfmtrc.json`).
+ *
+ * @category constants
+ */
 export const printWidth = 120
+
+const quotedEnd: {
+  (start: number, limit: number): (text: string) => number
+  (text: string, start: number, limit: number): number
+} = dual(3, (text: string, start: number, limit: number): number => {
+  let i = start + 1
+  while (i < limit && text[i] !== '"') i += text[i] === "\\" ? 2 : 1
+  return i + 1
+})
+
+/** Rewrite tokens outside quoted strings while consuming each string, including escapes, in one step. */
+const rewriteOutsideStrings = ({
+  text,
+  token
+}: {
+  readonly text: string
+  readonly token: (at: { readonly char: string; readonly start: number }) => readonly [string, number]
+}): string =>
+  Iterable.reduce(
+    Iterable.unfold(0, (start) => {
+      const char = text[start]
+      if (char === undefined) return O.none()
+      if (char !== '"') return O.some(token({ char, start }))
+      const end = quotedEnd(text, start, text.length)
+      return O.some([Str.slice(start, end)(text), end] as const)
+    }),
+    "",
+    Str.concat
+  )
 
 /**
  * JSON-with-comments text with every comment turned into spaces, so an offset into the result is the same offset
  * into the file, and a key in a comment is never mistaken for the file's own.
  *
- * @category rules
+ * @category combinators
  */
-export const blankComments = (text: string): string => {
-  let blanked = ""
-  let i = 0
-  while (i < text.length) {
-    const c = text[i] ?? ""
-    if (c === '"') {
-      let j = i + 1
-      while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1
-      blanked += Str.slice(i, j + 1)(text)
-      i = j + 1
-    } else if (c === "/" && text[i + 1] === "/") {
-      while (i < text.length && text[i] !== "\n") {
-        blanked += " "
-        i += 1
+export const blankComments = (text: string): string =>
+  rewriteOutsideStrings({
+    text,
+    token: ({ char: c, start }) => {
+      if (c === "/" && text[start + 1] === "/") {
+        const end = O.getOrElse(Str.indexOf(text, "\n", start + 2), () => text.length)
+        return [Str.repeat(end - start)(" "), end]
       }
-    } else if (c === "/" && text[i + 1] === "*") {
-      const close = O.getOrElse(Str.indexOf("*/")(Str.slice(i + 2)(text)), () => text.length)
-      const end = Math.min(text.length, i + 2 + close + 2)
-      blanked += Str.replace(/[^\n]/g, " ")(Str.slice(i, end)(text))
-      i = end
-    } else {
-      blanked += c
-      i += 1
+      if (c === "/" && text[start + 1] === "*") {
+        const end = O.match(Str.indexOf(text, "*/", start + 2), {
+          onNone: () => text.length,
+          onSome: (closing) => closing + 2
+        })
+        return [Str.replace(/[^\n]/g, " ")(Str.slice(start, end)(text)), end]
+      }
+      return [c, start + 1]
     }
-  }
-  return blanked
-}
+  })
 
 /** White space between JSON tokens. */
 const isJsonSpace = (c: string | undefined): boolean => c === " " || c === "\t" || c === "\n" || c === "\r"
@@ -62,30 +87,20 @@ const isJsonSpace = (c: string | undefined): boolean => c === " " || c === "\t" 
  * space closes an array or an object. A comma inside a string is the string's own and stays, so `"label,}"` keeps its
  * comma. Comments are blanked or stripped first.
  *
- * @category rules
+ * @category combinators
  */
-export const dropTrailingCommas = (text: string): string => {
-  let kept = ""
-  let i = 0
-  while (i < text.length) {
-    const c = text[i]
-    if (c === '"') {
-      let j = i + 1
-      while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1
-      kept += Str.slice(i, j + 1)(text)
-      i = j + 1
-    } else if (c === ",") {
-      let next = i + 1
-      while (next < text.length && isJsonSpace(text[next])) next += 1
-      if (text[next] !== "}" && text[next] !== "]") kept += c
-      i += 1
-    } else {
-      kept += c
-      i += 1
+export const dropTrailingCommas = (text: string): string =>
+  rewriteOutsideStrings({
+    text,
+    token: ({ char: c, start }) => {
+      if (c === ",") {
+        let next = start + 1
+        while (next < text.length && isJsonSpace(text[next])) next += 1
+        if (text[next] === "}" || text[next] === "]") return ["", start + 1]
+      }
+      return [c, start + 1]
     }
-  }
-  return kept
-}
+  })
 
 /** A string found in a file: what it says and where its characters are, the quotes left out. */
 class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
@@ -96,13 +111,17 @@ class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Found", { description: "A quoted string and its span in the file" }))
 ) {}
 
-/** A string with every character a regular expression reads as its own taken literally. */
+/**
+ * A string with every character a regular expression reads as its own taken literally.
+ *
+ * @category formatting
+ */
 export const literally = (text: string): string => Str.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&")(text)
 
 /**
  * Every `"key": "value"` of a JSON file, comments left out, in the order they are written.
  *
- * @category rules
+ * @category getters
  */
 export const stringValues =
   (key: string) =>
@@ -129,15 +148,31 @@ class FoundBlock extends S.Opaque<FoundBlock, { readonly brand: unique symbol }>
   }).pipe($I.annotate("FoundBlock", { description: "A block span with the surrounding line layout" }))
 ) {}
 
-export type { Found, FoundBlock }
+/**
+ * A quoted string and its span in the file
+ *
+ * @category models
+ */
+export type { Found }
 
-/** The string span shared by text scanners and the dependency planner. */
+/**
+ * A block span with the surrounding line layout
+ *
+ * @category models
+ */
+export type { FoundBlock }
+
+/**
+ * The string span shared by text scanners and the dependency planner.
+ *
+ * @category constants
+ */
 export const syncSpan = { string: Found }
 
 /**
  * A stretch of a file with what a writer of it needs to know of the lines it is on.
  *
- * @category rules
+ * @category getters
  */
 export const placed =
   (span: { readonly start: number; readonly end: number }) =>
@@ -160,38 +195,52 @@ export const placed =
     })
   }
 
+const bracketDepth = (char: string | undefined): number => {
+  if (char === "{" || char === "[") return 1
+  if (char === "}" || char === "]") return -1
+  return 0
+}
+
 /**
  * The members written directly in an array or an object: an array's items, an object's `"key": value` pairs, each
  * from its first character to its last. What a string, a comment or a block inside a member holds divides nothing.
  *
- * @example
- * membersOf({ start: 0, end: 21 })('{ "a": [1, 2], "b": 3 }') // the spans of `"a": [1, 2]` and `"b": 3`
+ * **Example** (Keeping nested array entries inside their object member)
  *
- * @category rules
+ * ```ts
+ * import * as Str from "effect/String"
+ * import * as A from "effect/Array"
+ * import { membersOf } from "./Sync.rules.ts"
+ *
+ * const text = '{ "a": [1, 2], "b": 3 }'
+ * const members = membersOf({ start: 0, end: text.length })(text)
+ * A.map(members, ({ start, end }) => Str.slice(start, end)(text))
+ * // => ['"a": [1, 2]', '"b": 3']
+ * ```
+ *
+ * @category getters
  */
 export const membersOf =
   (block: { readonly start: number; readonly end: number }) =>
   (text: string): ReadonlyArray<{ readonly start: number; readonly end: number }> => {
     const blanked = blankComments(text)
     const last = block.end - 1
-    const cuts: Array<number> = [block.start]
-    let depth = 0
-    let i = block.start + 1
-    while (i < last) {
-      const c = blanked[i]
-      if (c === '"') {
+    const cuts = A.unfold(block.start + 1, (start) => {
+      let depth = 0
+      let i = start
+      while (i < last) {
+        const c = blanked[i]
+        if (c === '"') {
+          i = quotedEnd(blanked, i, last)
+          continue
+        }
+        if (c === "," && depth === 0) return O.some([i, i + 1] as const)
+        depth += bracketDepth(c)
         i += 1
-        while (i < last && blanked[i] !== '"') i += blanked[i] === "\\" ? 2 : 1
-      } else if (c === "[" || c === "{") {
-        depth += 1
-      } else if (c === "]" || c === "}") {
-        depth -= 1
-      } else if (c === "," && depth === 0) {
-        cuts.push(i)
       }
-      i += 1
-    }
-    const ends = A.append(cuts, last)
+      return O.none()
+    })
+    const ends = [block.start, ...cuts, last]
     return A.flatMap(ends, (cut, index) => {
       const from = ends[index - 1]
       if (from === undefined) return []
@@ -238,21 +287,21 @@ const blockOf: {
 /**
  * The array a key holds, the first time the key is written.
  *
- * @category rules
+ * @category getters
  */
 export const arrayOf = blockOf("[", "]")
 
 /**
  * The object a key holds, the first time the key is written.
  *
- * @category rules
+ * @category getters
  */
 export const objectOf = blockOf("{", "}")
 
 /**
  * The strings written directly in a stretch of a file, in order.
  *
- * @category rules
+ * @category getters
  */
 export const stringsIn =
   (span: { readonly start: number; readonly end: number }) =>
@@ -270,11 +319,16 @@ export const stringsIn =
  * An array as the formatter leaves it: on one line when that line stays within the print width, otherwise one item
  * a line, with no trailing comma. `items` are already JSON.
  *
- * @example
- * renderArray({ indent: "  ", before: 12, after: 1 })(['"package.json"', '"apps/*\/package.json"'])
- * // '["package.json", "apps/*\/package.json"]'
+ * **Example** (Keeping a short file list on one line)
  *
- * @category rules
+ * ```ts
+ * import { renderArray } from "./Sync.rules.ts"
+ *
+ * renderArray({ indent: "  ", before: 12, after: 1 })(['"package.json"', '"settings.json"'])
+ * // => '["package.json", "settings.json"]'
+ * ```
+ *
+ * @category converting
  */
 export const renderArray =
   (at: { readonly indent: string; readonly before: number; readonly after: number }) =>
@@ -287,7 +341,11 @@ export const renderArray =
     )}\n${at.indent}]`
   }
 
-/** The line an offset is on, from 1. */
+/**
+ * The line an offset is on, from 1.
+ *
+ * @category getters
+ */
 export const lineAt =
   (text: string) =>
   (offset: number): number =>
@@ -296,11 +354,16 @@ export const lineAt =
 /**
  * Whether a path, or a package's name, fits a pattern: `*` is anything but a slash, `**` is anything.
  *
- * @example
- * fits("packages/foundation/*\/*")("packages/foundation/modeling/csv") // true
- * fits("@alchemy.run/**")("@alchemy.run/cloudflare") // true
+ * **Example** (Matching a package two folders below foundation)
  *
- * @category rules
+ * ```ts
+ * import { fits } from "./Sync.rules.ts"
+ *
+ * fits("packages/foundation/*\/*")("packages/foundation/modeling/csv") // => true
+ * fits("@alchemy.run/**")("@alchemy.run/cloudflare") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const fits = (pattern: string): ((candidate: string) => boolean) => {
   const body = A.join(
@@ -311,16 +374,32 @@ export const fits = (pattern: string): ((candidate: string) => boolean) => {
   return (candidate) => expression.test(candidate)
 }
 
-/** A relative path with the `./` and `../` it starts with taken off: what it names, whatever folder it was read from. */
+/**
+ * A relative path with the `./` and `../` it starts with taken off: what it names, whatever folder it was read from.
+ *
+ * @category converting
+ */
 export const anchorless = (path: string): string => Str.replace(/^(?:\.{1,2}\/)+/, "")(path)
 
 /**
+ * A value that is a path on this disk, not an address or a name
+ *
+ * **Details**
+ *
  * A value that is a path on this disk, and not an address (no `scheme:` before it) or a package's name: one that
  * starts `.` or `node_modules/`.
  *
- * @example S.is(LocalPath)("./src/a.ts") // true
- * @example S.is(LocalPath)("file:./a.tgz") // false
- * @category schemas
+ * **Example** (A value that is a path on this disk, not an address or a name)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { LocalPath } from "./Sync.rules.ts"
+ *
+ * S.is(LocalPath)("./src/a.ts") // => true
+ * S.is(LocalPath)("file:./a.tgz") // => false
+ * ```
+ *
+ * @category models
  */
 export const LocalPath = S.String.check(
   S.makeFilter(
@@ -330,22 +409,29 @@ export const LocalPath = S.String.check(
   )
 ).pipe($I.annotate("LocalPath", { description: "A value that is a path on this disk, not an address or a name" }))
 
-/** The decoded value of `LocalPath`. */
 export type LocalPath = typeof LocalPath.Type
 
-/** The encoded value of `LocalPath`, written out. */
 export declare namespace LocalPath {
+  /**
+   * The encoded value of `LocalPath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** Whether a value is a path on this disk, and not an address or a package's name (`LocalPath`). */
+/**
+ * Whether a value is a path on this disk, and not an address or a package's name (`LocalPath`).
+ *
+ * @category predicates
+ */
 export const isLocalPath = (value: string): boolean => S.is(LocalPath)(value)
 
 /**
  * The names and values of an object of strings (a `dependencies` block, a `scripts` block), in the order written:
  * inside such a block the strings alternate, a name and then its value.
  *
- * @category rules
+ * @category getters
  */
 export const entriesOf =
   (block: { readonly start: number; readonly end: number }) =>
@@ -359,7 +445,7 @@ export const entriesOf =
 /**
  * An object of strings as the formatter leaves it in a `package.json`: one entry a line, no trailing comma.
  *
- * @category rules
+ * @category converting
  */
 export const renderObject =
   (indent: string) =>
@@ -371,14 +457,22 @@ export const renderObject =
           ",\n"
         )}\n${indent}}`
 
-/** A file's text with where it is, from the root and on disk. */
+/**
+ * A file's text with where it is, from the root and on disk.
+ *
+ * @category models
+ */
 export interface SyncText {
   readonly file: string
   readonly absolute: string
   readonly text: string
 }
 
-/** Build the required and optional file readers for a sync command. */
+/**
+ * Build the required and optional file readers for a sync command.
+ *
+ * @category constructors
+ */
 export const syncTextReaders = (command: "ConfigSync" | "VersionSync") => (repo: RepoShape) => {
   const read = Effect.fn(`${command}.read`)(function* (absolute: string): Effect.fn.Return<SyncText, RepoError> {
     const text = yield* repo.text(absolute)

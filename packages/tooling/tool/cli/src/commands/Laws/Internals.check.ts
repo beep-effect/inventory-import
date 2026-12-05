@@ -4,6 +4,8 @@
  * breaks a rule of docs/standards/internals.md (PS-1 to PS-14) by rule, package, file and line, vendored files
  * included: their breaks go into the upstream note. Owned breaks fail the command.
  *
+ * **Details**
+ *
  * The judging is `internal/internalsCode.ts`; this file reads the folders and counts.
  *
  * @packageDocumentation
@@ -31,9 +33,13 @@ import { isInternalPath, judgePackage, readLinks, readSignatures, targetsOf } fr
 import { isVendoredUi, uiPackageOf } from "./internal/uiPackages.ts"
 
 /**
+ * A package.json's exports field, absent or present
+ *
+ * **Details**
+ *
  * The one field of a `package.json` the law must tell absent from empty: `exports`.
  *
- * @category schemas
+ * @category models
  */
 export class ExportsField extends S.Opaque<ExportsField, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -44,14 +50,22 @@ export class ExportsField extends S.Opaque<ExportsField, { readonly brand: uniqu
   }).pipe($I.annotate("ExportsField", { description: "A package.json's exports field, absent or present" }))
 ) {}
 
-/** The encoded value of `ExportsField`, written out. */
 export declare namespace ExportsField {
+  /**
+   * The encoded value of `ExportsField`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly exports?: { readonly [x: string]: unknown }
   }
 }
 
-/** What the command is asked to print beside the breaks. */
+/**
+ * What the command is asked to print beside the breaks.
+ *
+ * @category models
+ */
 export interface InternalsOptions {
   /** One rule's breaks only; every rule's when none. */
   readonly rule: O.Option<InternalsRule>
@@ -190,7 +204,7 @@ const workspaceLine = (pkg: PackageRead): InternalsFinding => {
  * Reads every workspace and reports each place that breaks a rule, after what was read and a count for each rule
  * broken.
  *
- * @category rules
+ * @category programs
  */
 export const internals = Effect.fn("Internals.internals")(function* (
   options: InternalsOptions

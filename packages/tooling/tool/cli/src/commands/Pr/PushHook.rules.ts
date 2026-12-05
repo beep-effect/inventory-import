@@ -5,6 +5,8 @@
  * `main`, to a `release/*` branch or of a tag (`refs/tags/…`, or a name such as `v0.7.0`), deletions included. Every
  * other push runs without asking, which is what lets an agent push the branch it works on.
  *
+ * **Details**
+ *
  * The command is read with the gh hook's lexer (`PrHook.rules.ts`). A simple command is a push when its program is
  * `git` (or a path ending in `/git`), read past `-C <dir>`, `-c <key=value>` and other global flags, and its verb is
  * `push`. The folder a push runs in starts as the payload's `cwd` and follows `cd` and `git -C` in order, so
@@ -21,7 +23,9 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -99,33 +103,57 @@ export interface Folders {
 const pushesIn: {
   (folders: Folders): (command: string) => ReadonlyArray<GitPush>
   (command: string, folders: Folders): ReadonlyArray<GitPush>
-} = dual(
-  2,
-  (command: string, { cwd, home }: Folders): ReadonlyArray<GitPush> =>
-    A.reduce(simpleCommands(command), { directory: cwd, pushes: A.empty<GitPush>() }, (state, words) => {
+} = dual(2, (command: string, { cwd, home }: Folders): ReadonlyArray<GitPush> => {
+  const commands = Iterable.scan(
+    simpleCommands(command),
+    { directory: cwd, push: O.none<GitPush>() },
+    ({ directory }, words) => {
       const run = program(words)
-      return O.match(A.head(run), {
-        onNone: () => state,
-        onSome: (first) => {
-          if (first === "cd" || first === "pushd")
-            return { ...state, directory: changedTo(A.drop(run, 1), state.directory, home) }
-          if (!isGit(first)) return state
-          return O.match(readGit(A.drop(run, 1), state.directory, home), {
-            onNone: () => state,
-            onSome: (push) => ({ ...state, pushes: A.append(state.pushes, push) })
-          })
-        }
-      })
-    }).pushes
-)
+      const first = A.head(run)
+      if (O.isNone(first)) return { directory, push: O.none() }
+      if (first.value === "cd" || first.value === "pushd")
+        return { directory: changedTo(A.drop(run, 1), directory, home), push: O.none() }
+      return { directory, push: isGit(first.value) ? readGit(A.drop(run, 1), directory, home) : O.none() }
+    }
+  )
+  return A.getSomes(Iterable.map(commands, ({ push }) => push))
+})
 
 /**
  * Every `git push` of a shell command, each with the folder it runs in.
  *
- * @category parsing
+ * @category getters
  */
 export const pushesOf: {
+  /**
+   * Data-last. Ignoring a command that only mentions a push.
+   *
+   * **Example** (Ignoring a command that only mentions a push)
+   *
+   * ```ts
+   * import { pushesOf } from "./PushHook.rules.ts"
+   * import * as O from "effect/Option"
+   *
+   * const folders = { cwd: O.some("/repo"), home: O.none<string>() }
+   *
+   * pushesOf(folders)("echo git push origin feature") // => []
+   * ```
+   */
   (folders: Folders): (command: string) => ReadonlyArray<GitPush>
+  /**
+   * Data-first. Reading the destination from a git push command.
+   *
+   * **Example** (Reading the destination from a git push command)
+   *
+   * ```ts
+   * import { pushesOf } from "./PushHook.rules.ts"
+   * import * as O from "effect/Option"
+   *
+   * const folders = { cwd: O.some("/repo"), home: O.none<string>() }
+   *
+   * pushesOf("git push origin feature", folders)[0]?.args // => ["origin", "feature"]
+   * ```
+   */
   (command: string, folders: Folders): ReadonlyArray<GitPush>
 } = dual(2, pushesIn)
 
@@ -133,17 +161,21 @@ export const pushesOf: {
 const valued = ["--repo", "--receive-pack", "--exec", "-o", "--push-option"]
 
 /** A push's words as its options and its positionals (the remote, then the refspecs). */
-const parts = (args: Words): { readonly options: Words; readonly positionals: Words } =>
-  A.reduce(
+const parts = (args: Words): { readonly options: Words; readonly positionals: Words } => {
+  const { options, positionals } = A.reduce(
     args,
-    { options: A.empty<string>(), positionals: A.empty<string>(), skip: false, ended: false },
+    { options: Chunk.empty<string>(), positionals: Chunk.empty<string>(), skip: false, ended: false },
     (state, word) => {
       if (state.skip) return { ...state, skip: false }
-      if (state.ended || !Str.startsWith("-")(word)) return { ...state, positionals: A.append(state.positionals, word) }
+      if (state.ended || !Str.startsWith("-")(word)) {
+        return { ...state, positionals: Chunk.append(state.positionals, word) }
+      }
       if (word === "--") return { ...state, ended: true }
-      return { ...state, options: A.append(state.options, word), skip: A.contains(valued, word) }
+      return { ...state, options: Chunk.append(state.options, word), skip: A.contains(valued, word) }
     }
   )
+  return { options: Chunk.toReadonlyArray(options), positionals: Chunk.toReadonlyArray(positionals) }
+}
 
 /** Whether a word is a cluster of short flags holding `letter`, as `-uf` holds `f`. */
 const holds: {
@@ -187,7 +219,7 @@ const refspecsOf = (push: GitPush): Words => A.drop(parts(push.args).positionals
 /**
  * Whether the push sends the branch checked out in its folder, so the hook must ask git for that branch's name.
  *
- * @category rules
+ * @category predicates
  */
 export const needsBranch = (push: GitPush): boolean => {
   const refspecs = refspecsOf(push)
@@ -206,10 +238,34 @@ const instead =
 /**
  * The refusal of one push, given the branch checked out in its folder (none when git could not name it).
  *
- * @category rules
+ * @category getters
  */
 export const pushRefusal: {
+  /**
+   * Data-last. Allowing an ordinary update to a topic branch.
+   *
+   * **Example** (Allowing an ordinary update to a topic branch)
+   *
+   * ```ts
+   * import { pushRefusal } from "./PushHook.rules.ts"
+   * import * as O from "effect/Option"
+   *
+   * O.isNone(pushRefusal(O.some("topic"))({ directory: O.none(), args: ["origin", "topic"] })) // => true
+   * ```
+   */
   (branch: O.Option<string>): (push: GitPush) => O.Option<string>
+  /**
+   * Data-first. Recognizing a forced update to a topic branch.
+   *
+   * **Example** (Recognizing a forced update to a topic branch)
+   *
+   * ```ts
+   * import { pushRefusal } from "./PushHook.rules.ts"
+   * import * as O from "effect/Option"
+   *
+   * O.isSome(pushRefusal({ directory: O.none(), args: ["--force", "origin", "topic"] }, O.some("topic"))) // => true
+   * ```
+   */
   (push: GitPush, branch: O.Option<string>): O.Option<string>
 } = dual(2, (push: GitPush, branch: O.Option<string>): O.Option<string> => {
   const { options } = parts(push.args)

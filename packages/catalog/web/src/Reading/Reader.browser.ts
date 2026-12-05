@@ -57,7 +57,11 @@ const stopped = ({ event, fileName }: { readonly event: Event; readonly fileName
   })
 }
 
-/** The reader worker as a stream of its messages. Closing the stream (done, failed or interrupted) ends the worker. */
+/**
+ * The reader worker as a stream of its messages. Closing the stream (done, failed or interrupted) ends the worker.
+ *
+ * @category constructors
+ */
 export const reader = (request: ReadRequest) =>
   Stream.callback<ReadMessage>(
     Effect.fnUntraced(function* (queue): Effect.fn.Return<void, never, Scope.Scope> {

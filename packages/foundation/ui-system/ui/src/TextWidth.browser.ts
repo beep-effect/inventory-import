@@ -60,9 +60,44 @@ type TextWidthOptions = { readonly medium: boolean; readonly mono: boolean }
 /**
  * The width of `text` in the table's face: the text face, or the mono face a SKU is set in; `medium` is the weight
  * a proposed value's chip uses. The same text is measured once.
+ *
+ * @category getters
  */
 export const textWidth: {
+  /**
+   * Data-last. Estimating SKU width without a canvas.
+   *
+   * **Example** (Estimating SKU width without a canvas)
+   *
+   * ```ts
+   * import { textWidth } from "@inventory/ui/TextWidth.browser"
+   * import { onTestFinished, vi } from "vitest"
+   *
+   * vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) })
+   * onTestFinished(() => {
+   *   vi.unstubAllGlobals()
+   * })
+   * const measure = textWidth({ medium: true, mono: true })
+   * measure("A123") // => 30
+   * ```
+   */
   (options: TextWidthOptions): (text: string) => number
+  /**
+   * Data-first. Giving an empty label zero width.
+   *
+   * **Example** (Giving an empty label zero width)
+   *
+   * ```ts
+   * import { textWidth } from "@inventory/ui/TextWidth.browser"
+   * import { onTestFinished, vi } from "vitest"
+   *
+   * vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) })
+   * onTestFinished(() => {
+   *   vi.unstubAllGlobals()
+   * })
+   * textWidth("", { medium: false, mono: false }) // => 0
+   * ```
+   */
   (text: string, options: TextWidthOptions): number
 } = dual(2, (text: string, options: TextWidthOptions): number => {
   const medium = options.medium

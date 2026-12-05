@@ -1,5 +1,5 @@
 /**
- * .xlsx bytes -> the grid of one sheet, with @beep/xlsx. The upload screen runs this inside its own module worker.
+ * .xlsx bytes -> the grid of one sheet, with the XLSX reader. The upload screen runs this inside its own module worker.
  * Every sheet is counted (the chooser lists each one's rows, and the sheet with the most data is read), and only
  * the chosen sheet's rows are built. The package keeps each cell as the file holds it; here a cell becomes the
  * app's `Cell`: its type, its text without coercion and the text Excel would display.
@@ -9,9 +9,12 @@
 
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
+import * as Chunk from "effect/Chunk"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -113,6 +116,8 @@ const problemOf: {
 /**
  * What an archive is, from its first bytes and the names inside: a workbook this reader takes, or which other kind of
  * file. Asked only of a file that starts as a zip archive or an older Office file does.
+ *
+ * @category getters
  */
 export const containerOf = (bytes: Uint8Array): XlsxContainer => Xlsx.container(bytes)
 
@@ -142,7 +147,11 @@ const unreadableNote: {
   })
 )
 
-/** Reads a workbook the person chose into a table from one sheet (`sheet`, or the one with the most data). */
+/**
+ * Reads a workbook the person chose into a table from one sheet (`sheet`, or the one with the most data).
+ *
+ * @category programs
+ */
 export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
   readonly fileName: string
   readonly bytes: Uint8Array
@@ -172,74 +181,101 @@ export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
         onSome: Effect.succeed
       })
       const total = sheet.count.rows
-      const kept: Array<XlsxRow> = []
-      let lastColumn = -1
-      let lastRow = 0
-      yield* Xlsx.rows(bytes, sheet.count.info.name, options).pipe(
+      const kept = yield* Xlsx.rows(bytes, sheet.count.info.name, options).pipe(
         Stream.mapError(failed),
-        Stream.runForEach((row) =>
-          Effect.sync(() => {
-            kept.push(row)
-            O.map(A.last(row.cells), (last) => {
-              lastRow = Math.max(lastRow, row.number)
-              lastColumn = Math.max(lastColumn, last.column)
-            })
-            if (kept.length % reportEvery === 0) {
-              input.onProgress({ rowsRead: kept.length, rowsAbout: total, exact: true })
-            }
-          })
-        )
+        Stream.zipWithIndex,
+        Stream.tap(([, index]) =>
+          (index + 1) % reportEvery === 0
+            ? Effect.sync(() => input.onProgress({ rowsRead: index + 1, rowsAbout: total, exact: true }))
+            : Effect.void
+        ),
+        Stream.map(([row]) => row),
+        Stream.runCollect
       )
       input.onProgress({ rowsRead: total, rowsAbout: total, exact: true })
       // The grid runs from A1 to the last cell the sheet writes, whatever extent the file declares for itself.
-      const width = lastColumn + 1
-      const blank = (): Array<Cell> => A.makeBy(width, () => emptyCell)
-      const rows: Array<GridRow> = A.makeBy(lastRow, (i) => ({ rowNumber: i + 1, cells: blank(), hidden: false }))
-      const filled = MutableHashMap.empty<number, true>()
-      const unreadable: Array<string> = []
-      const unreadableRows: Array<number> = []
-      const notShown = MutableHashMap.empty<string, number>()
-      const readRow = (row: XlsxRow): Array<Cell> => {
-        const cells = blank()
-        for (const cell of row.cells) {
-          cells[cell.column] = toCell(cell, system)
-          if (XlsxValue.guards.Unreadable(cell.value)) {
-            unreadable.push(`${columnLetters(cell.column)}${row.number}`)
-            if (!A.contains(unreadableRows, row.number)) unreadableRows.push(row.number)
-          } else if (
-            XlsxValue.isAnyOf(["Number", "Date"])(cell.value) &&
-            O.isNone(XlsxCell.shown(cell, system)) &&
-            !XlsxFormatKind.guards.General(XlsxNumberFormat.kind(cell.format))
-          ) {
-            const code = cell.format.code
-            notShown.pipe(
-              MutableHashMap.get(code),
-              O.match({
-                onNone: () => MutableHashMap.set(notShown, code, 1),
-                onSome: (count) => MutableHashMap.set(notShown, code, count + 1)
-              })
-            )
+      const extent = A.reduce(kept, { row: 0, column: -1 }, (extent, row) =>
+        O.match(A.last(row.cells), {
+          onNone: () => extent,
+          onSome: (last) => ({ row: Math.max(extent.row, row.number), column: Math.max(extent.column, last.column) })
+        })
+      )
+      const width = extent.column + 1
+      const first = A.reduce(kept, HashMap.empty<number, number>(), (rows, row, index) =>
+        row.number > extent.row || HashMap.has(rows, row.number) ? rows : HashMap.set(rows, row.number, index)
+      )
+      const selected = A.filter(kept, (row, index) => O.exists(HashMap.get(first, row.number), (at) => at === index))
+      const rows = A.makeBy(extent.row, (index): GridRow => {
+        const rowNumber = index + 1
+        const row = O.flatMap(HashMap.get(first, rowNumber), (index) => A.get(kept, index))
+        function* cells(): Generator<Cell> {
+          let column = 0
+          if (O.isSome(row)) {
+            // The workbook reader returns unique cells in increasing column order.
+            for (const cell of row.value.cells) {
+              while (column < cell.column) {
+                yield emptyCell
+                column++
+              }
+              yield toCell(cell, system)
+              column++
+            }
+          }
+          // Array.makeBy, used for the blank grid, produced at least one cell even on a blank sheet.
+          while (column < Math.max(width, 1)) {
+            yield emptyCell
+            column++
           }
         }
-        return cells
-      }
-      for (const row of kept) {
-        if (row.number > lastRow || MutableHashMap.has(filled, row.number)) continue
-        MutableHashMap.set(filled, row.number, true)
-        rows[row.number - 1] = { rowNumber: row.number, cells: readRow(row), hidden: row.hidden }
-      }
-      const notes: Array<Note> = []
-      if (A.isReadonlyArrayNonEmpty(unreadable)) notes.push(unreadableNote(unreadable, unreadableRows))
-      for (const [code, cells] of notShown) {
-        notes.push(
-          Note.make({
+        return { rowNumber, cells: A.fromIterable(cells()), hidden: O.exists(row, (row) => row.hidden) }
+      })
+      const unreadable = A.flatMap(selected, (row) =>
+        A.filterMap(
+          row.cells,
+          Filter.fromPredicateOption((cell) =>
+            XlsxValue.guards.Unreadable(cell.value) ? O.some({ column: cell.column, row: row.number }) : O.none()
+          )
+        )
+      )
+      const notShown = Iterable.filterMap(
+        Iterable.flatMap(selected, (row) => row.cells),
+        Filter.fromPredicateOption((cell) =>
+          XlsxValue.isAnyOf(["Number", "Date"])(cell.value) &&
+          O.isNone(XlsxCell.shown(cell, system)) &&
+          !XlsxFormatKind.guards.General(XlsxNumberFormat.kind(cell.format))
+            ? O.some(cell.format.code)
+            : O.none()
+        )
+      )
+      const formats = Iterable.reduce(
+        notShown,
+        { codes: Chunk.empty<string>(), counts: HashMap.empty<string, number>() },
+        ({ codes, counts }, code) =>
+          O.match(HashMap.get(counts, code), {
+            onNone: () => ({ codes: Chunk.append(codes, code), counts: HashMap.set(counts, code, 1) }),
+            onSome: (count) => ({ codes, counts: HashMap.set(counts, code, count + 1) })
+          })
+      )
+      const notes = [
+        ...A.match(unreadable, {
+          onEmpty: A.empty<Note>,
+          onNonEmpty: (cells) => [
+            unreadableNote(
+              A.map(cells, ({ column, row }) => `${columnLetters(column)}${row}`),
+              A.dedupe(A.map(cells, ({ row }) => row))
+            )
+          ]
+        }),
+        ...A.map(Chunk.toReadonlyArray(formats.codes), (code) => {
+          const cells = HashMap.getUnsafe(formats.counts, code)
+          return Note.make({
             kind: "FormatNotShown",
             level: "Info",
             message: `${plural(cells, "cell has", "cells have")} the number format ${code}, which is not shown here as Excel shows it; the stored ${cells === 1 ? "value was" : "values were"} read.`,
             rows: []
           })
-        )
-      }
+        })
+      ]
       const merges: Array<MergedRange> = A.map(sheet.merges, (range) => ({
         firstRow: range.first.row,
         lastRow: range.last.row,

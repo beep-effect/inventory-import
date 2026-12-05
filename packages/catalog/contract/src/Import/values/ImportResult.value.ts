@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Num from "effect/Number"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -17,14 +18,21 @@ import { personName } from "../../internal/described.ts"
 import { $I } from "../../internal/identity.ts"
 import { RowOutcome } from "./RowOutcome.value.ts"
 
-// A count of rows: never negative.
 const RowCount = S.Natural
 
 /**
  * The five counts of a result, each the rows that have its outcome: what `ImportResult` must say, and how its
  * generator says it.
  *
- * @example resultCounts([]) // { created: 0, updated: 0, already: 0, notImported: 0, takenBack: 0 }
+ * **Example** (Counting the results of an empty import)
+ *
+ * ```ts
+ * import { resultCounts } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+ *
+ * resultCounts([]) // => { created: 0, updated: 0, already: 0, notImported: 0, takenBack: 0 }
+ * ```
+ *
+ * @category getters
  */
 export const resultCounts = (rows: ReadonlyArray<RowOutcome>) => ({
   created: A.countBy(rows, RowOutcome.isAnyOf(["Created"])),
@@ -92,11 +100,7 @@ const isWire: (input: unknown) => input is ImportResultShape = S.is(ImportResult
 const addsUp = (result: ImportResultShape): boolean => {
   const counted = resultCounts(result.rows)
   return (
-    result.created === counted.created &&
-    result.updated === counted.updated &&
-    result.already === counted.already &&
-    result.notImported === counted.notImported &&
-    result.takenBack === counted.takenBack &&
+    R.every(counted, (count, outcome) => result[outcome] === count) &&
     result.fixed.rows <= result.fixed.cells &&
     (result.fixed.rows === 0) === (result.fixed.cells === 0) &&
     result.fixed.rows <= result.created + result.updated
@@ -153,9 +157,15 @@ const CountedResult = S.declare((input: unknown): input is ImportResultShape => 
 )
 
 /**
+ * What the confirms of an import did with each row of its file
+ *
+ * **Details**
+ *
  * What a confirmed import did, row by row, counted from the stored rows. Kept with the import, so it survives a
  * reload. The five counts are the Result screen's numbers, so they must be the rows of each outcome and add up to the
  * rows of the file (the import rules: "the outcomes add up"); a result that says otherwise is refused, never shown.
+ *
+ * @category models
  */
 export const ImportResult = ImportResultWire.pipe(
   S.decodeTo(CountedResult),
@@ -163,10 +173,13 @@ export const ImportResult = ImportResultWire.pipe(
     description: "What the confirms of an import did with each row of its file"
   })
 )
-/** The decoded value of `ImportResult`: what a confirmed import did, row by row, counted from the stored rows. */
 export type ImportResult = typeof ImportResult.Type
-/** `ImportResult` on the wire. */
 export declare namespace ImportResult {
+  /**
+   * `ImportResult` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly importedBy: string
     readonly importedAt: string

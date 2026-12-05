@@ -42,6 +42,7 @@ import {
   runsEverything,
   unreadableProfile
 } from "../src/commands/Check/CheckProfile.schema.ts"
+import { prePushPlan } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { inTree, json } from "./support/tree.ts"
 
 const label = (path: string) =>
@@ -517,4 +518,32 @@ layer(here)("on this repository", (it) => {
       expect(Str.includes("steps.profile.outputs.documents != 'false'")(text)).toBe(false)
     })
   )
+})
+
+describe("static reference in the publication plan", () => {
+  for (const documents of [true, false]) {
+    it.effect(`selects the browser test after the package build when documents=${documents}`, () =>
+      inTree(
+        {
+          "package.json": json({ name: "root", workspaces: [], scripts: { beep: "bun profile.ts" } }),
+          "profile.ts": `console.log("run=false\\ndocuments=${documents}")`
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const steps = yield* prePushPlan({ cwd: repo.root, base: "main" })
+          const selected = A.filter(steps, (step) => step.name === "CI static reference")
+          expect(A.map(selected, (step) => step.args)).toEqual(
+            documents ? [] : [["run", "--cwd", "apps/docs", "test:reference"]]
+          )
+          if (!documents) {
+            const names = A.map(steps, (step) => step.name)
+            expect(A.zip(names, A.drop(names, 1))).toContainEqual([
+              "CI packages (other workspaces)",
+              "CI static reference"
+            ])
+          }
+        })
+      )
+    )
+  }
 })

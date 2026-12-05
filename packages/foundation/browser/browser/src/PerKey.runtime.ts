@@ -1,9 +1,6 @@
 /**
- * `perKey`, the one way to key an atom (explorations/module-taxonomy/decisions/2026-11-29-perkey-is-the-one-way-to-key-
- * an-atom.md). The one thing a reader must not break: every entry is held with an ordinary reference for the life of the
- * page, so a keyed atom's state never disappears while the page is open; `Atom.family` holds its entries weakly, and a
- * read made anew after a garbage collection starts empty. `laws atom-builds` finds this file from its code and lets
- * `Atom.family` be called only in this package.
+ * Keep one cached value per key for the life of the page. The cache holds a strong reference so a keyed atom keeps
+ * its state when nothing else currently holds it.
  *
  * @packageDocumentation
  */
@@ -12,10 +9,27 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 
 /**
- * One atom per key, made on first use and held with an ordinary reference (`Atom.family` holds them weakly, and a
- * read made anew after a garbage collection starts empty). For reads per import: a tab opens a handful.
+ * Create one value per key on first use and reuse it on later reads.
  *
- * @example const recordOf = perKey((code: string) => catalogApi.query((api) => api.items.record({ params: { code } })))
+ * **Details**
+ *
+ * For a keyed atom, the cache holds the atom after its last reader leaves. A later reader keeps that atom's state.
+ * decision: 2026-11-29-perkey-is-the-one-way-to-key-an-atom
+ *
+ * **Example** (Keeping the same record for repeated reads of one SKU)
+ *
+ * ```ts
+ * import { perKey } from "@beep/browser/PerKey"
+ *
+ * const recordOf = perKey((sku: string) => ({ sku }))
+ * const first = recordOf("BRK-040")
+ * const again = recordOf("BRK-040")
+ * const other = recordOf("BRK-041")
+ * first === again // => true
+ * first === other // => false
+ * ```
+ *
+ * @category combinators
  */
 export const perKey = <K, A>(make: (key: K) => A): ((key: K) => A) => {
   const made = MutableHashMap.empty<K, A>()

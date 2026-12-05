@@ -15,7 +15,11 @@ const full = Flag.Boolean("full").pipe(
   Flag.withDefault(false)
 )
 
-/** Applies oxlint's fixes, the lint's and the two import laws', then oxfmt, to the changed files. */
+/**
+ * Applies oxlint's fixes, the lint's and the two import laws', then oxfmt, to the changed files.
+ *
+ * @category programs
+ */
 export const lintFixCommand = Command.make("fix", { full }, ({ full }) => lintFix(full)).pipe(
   Command.withShortDescription(
     "Effect pipe suggestions, oxlint --fix (each package's lint, type-imports, sort-imports), then oxfmt, over the files changed since HEAD and the untracked ones; --full for every file"
@@ -29,7 +33,11 @@ export const lintFixCommand = Command.make("fix", { full }, ({ full }) => lintFi
   ])
 )
 
-/** The lint's commands. */
+/**
+ * The lint's commands.
+ *
+ * @category programs
+ */
 export const lintCommand = Command.make("lint").pipe(
   Command.withDescription("The lint's fixers"),
   example({ words: "--help", does: "Lists the lint's fixers" }),

@@ -29,6 +29,8 @@ const askAgainEvery = Duration.seconds(30)
  * answered any other request, and every `askAgainEvery` while its last try stays failed. Only a read whose last try
  * failed, and is not being asked now; of those, the ones `mayPass` says (by default the network, a server error, "too
  * many requests"). The timer runs on the API's runtime, so its clock is the one the app (or a test) provides.
+ *
+ * @category programs
  */
 export const askedAgainWhenBack = <A, E>(input: {
   readonly read: Atom.Atom<AsyncResult.AsyncResult<A, E>>

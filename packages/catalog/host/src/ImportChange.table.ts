@@ -16,7 +16,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 /**
  * One changed field in a confirm, with its source and the decision that accepted it.
  *
- * @category tables
+ * @category models
  */
 export const importChange = sqliteTable(
   "importChange",

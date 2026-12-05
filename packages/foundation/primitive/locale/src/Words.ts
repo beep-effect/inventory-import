@@ -47,9 +47,63 @@ export interface WordsShape {
   readonly tag: LocaleTag
   /** A case in that language, from its book. */
   readonly say: {
-    /** Data-last: the book first, for a pipe or a list of cases. */
+    /**
+     * Data-last. Capture the book to render several cases.
+     *
+     * **Example** (Use the same words for two save states)
+     *
+     * ```ts
+     * import { LiteralKit } from "@beep/schema/LiteralKit"
+     *
+     * import * as English from "@beep/locale/English"
+     * import type { Book } from "@beep/locale/Catalog"
+     * import type { WordsShape } from "@beep/locale/Words"
+     *
+     * const State = LiteralKit(["Ready", "Saved"])
+     * const states = {
+     *   cases: State,
+     *   en: { Ready: "Ready to save", Saved: "Changes saved" },
+     *   es: {},
+     *   "es-MX": {}
+     * } satisfies Book<typeof State>
+     * const words: WordsShape = English.words
+     *
+     *
+     * const sayState = words.say(states)
+     *
+     * sayState("Ready")
+     * // => "Ready to save"
+     * sayState("Saved")
+     * // => "Changes saved"
+     * ```
+     */
     <Cases extends Sayable>(book: Book<Cases>): (self: Cases["Type"]) => string
-    /** Data-first: the case and its book. */
+    /**
+     * Data-first. Render a case with its book immediately.
+     *
+     * **Example** (Write the confirmation for a saved change)
+     *
+     * ```ts
+     * import { LiteralKit } from "@beep/schema/LiteralKit"
+     *
+     * import * as English from "@beep/locale/English"
+     * import type { Book } from "@beep/locale/Catalog"
+     * import type { WordsShape } from "@beep/locale/Words"
+     *
+     * const State = LiteralKit(["Ready", "Saved"])
+     * const states = {
+     *   cases: State,
+     *   en: { Ready: "Ready to save", Saved: "Changes saved" },
+     *   es: {},
+     *   "es-MX": {}
+     * } satisfies Book<typeof State>
+     * const words: WordsShape = English.words
+     *
+     *
+     * words.say("Saved", states)
+     * // => "Changes saved"
+     * ```
+     */
     <Cases extends Sayable>(self: Cases["Type"], book: Book<Cases>): string
   }
 }

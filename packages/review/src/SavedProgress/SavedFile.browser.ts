@@ -25,7 +25,11 @@ import { progressKey } from "./SavedProgress.rules.ts"
 const database = "saved-progress"
 const files = "files"
 
-/** The browser would not keep or read the chosen file: a private window, a full disk, or storage turned off. */
+/**
+ * The browser would not keep or read the chosen file: a private window, a full disk, or storage turned off.
+ *
+ * @category errors
+ */
 export class FileNotKept extends S.TaggedError<FileNotKept, { readonly brand: unique symbol }>($I.id("FileNotKept"))(
   "FileNotKept",
   {},
@@ -34,8 +38,12 @@ export class FileNotKept extends S.TaggedError<FileNotKept, { readonly brand: un
       "The browser would not keep or read the chosen file: a private window, a full disk, or storage turned off."
   }
 ) {}
-/** `FileNotKept` as it is encoded. */
 export declare namespace FileNotKept {
+  /**
+   * `FileNotKept` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "FileNotKept"
   }
@@ -125,9 +133,56 @@ const inFiles: {
     )
 )
 
-/** Keeps the chosen file for one scope, replacing the one kept before. */
+/**
+ * Keeps the chosen file for one scope, replacing the one kept before.
+ *
+ * @category programs
+ */
 export const saveFile: {
+  /**
+   * Data-last. Keeping the file available when saving it for a scope fails.
+   *
+   * **Example** (Keeping the file available when saving it for a scope fails)
+   *
+   * ```ts
+   * import { saveFile } from "@inventory/review/SavedProgress/SavedFile.browser"
+   * import * as Effect from "effect/Effect"
+   * import { onTestFinished, vi } from "vitest"
+   *
+   * const scope = { organizationId: "prairie", memberId: "dana", screen: "import" }
+   * const file = new File(["SKU,Quantity"], "items.csv")
+   *
+   * vi.stubGlobal("indexedDB", undefined)
+   * onTestFinished(() => {
+   *   vi.unstubAllGlobals()
+   * })
+   * const refusal = await saveFile(file)(scope).pipe(Effect.flip, Effect.runPromise)
+   * refusal._tag // => "FileNotKept"
+   * await file.text() // => "SKU,Quantity"
+   * ```
+   */
   (file: File): (scope: ProgressScope) => Effect.Effect<void, FileNotKept>
+  /**
+   * Data-first. Reporting a storage refusal for the selected file.
+   *
+   * **Example** (Reporting a storage refusal for the selected file)
+   *
+   * ```ts
+   * import { saveFile } from "@inventory/review/SavedProgress/SavedFile.browser"
+   * import * as Effect from "effect/Effect"
+   * import { onTestFinished, vi } from "vitest"
+   *
+   * const scope = { organizationId: "prairie", memberId: "dana", screen: "import" }
+   * const file = new File(["SKU,Quantity"], "items.csv")
+   *
+   * vi.stubGlobal("indexedDB", undefined)
+   * onTestFinished(() => {
+   *   vi.unstubAllGlobals()
+   * })
+   * const refusal = await saveFile(scope, file).pipe(Effect.flip, Effect.runPromise)
+   * refusal._tag // => "FileNotKept"
+   * ```
+   */
   (scope: ProgressScope, file: File): Effect.Effect<void, FileNotKept>
 } = dual(
   2,
@@ -141,7 +196,11 @@ export const saveFile: {
   })
 )
 
-/** The file kept for one scope, or none. */
+/**
+ * The file kept for one scope, or none.
+ *
+ * @category programs
+ */
 export const loadFile = Effect.fn("savedProgress.loadFile")(function* (
   scope: ProgressScope
 ): Effect.fn.Return<O.Option<File>, FileNotKept> {
@@ -155,7 +214,11 @@ export const loadFile = Effect.fn("savedProgress.loadFile")(function* (
   )
 })
 
-/** Reads a saved upload for reselection, warning only when storage refused the read. */
+/**
+ * Reads a saved upload for reselection, warning only when storage refused the read.
+ *
+ * @category programs
+ */
 export const loadFileForResume = Effect.fn("savedProgress.loadFileForResume")((scope: ProgressScope) =>
   loadFile(scope).pipe(
     Effect.catchTag("FileNotKept", () =>
@@ -164,7 +227,11 @@ export const loadFileForResume = Effect.fn("savedProgress.loadFileForResume")((s
   )
 )
 
-/** Forgets the file kept for one scope. */
+/**
+ * Forgets the file kept for one scope.
+ *
+ * @category programs
+ */
 export const dropFile = Effect.fn("savedProgress.dropFile")(function* (
   scope: ProgressScope
 ): Effect.fn.Return<void, FileNotKept> {

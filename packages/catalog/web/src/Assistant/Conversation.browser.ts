@@ -99,7 +99,11 @@ const encode = S.encodeOption(S.fromJsonString(Conversation))
 // The global `localStorage`, as this module has always read it (the same storage as `window.localStorage`).
 const conversations = progressStorage(browserStorage(() => localStorage))
 
-/** Reads the conversation, converting a version 1 one and dropping one that decodes as neither. */
+/**
+ * Reads the conversation, converting a version 1 one and dropping one that decodes as neither.
+ *
+ * @category programs
+ */
 export const readConversation = (key: string): Conversation =>
   // A private window or a refused store: the conversation starts empty, and the table still works.
   conversations
@@ -112,9 +116,59 @@ export const readConversation = (key: string): Conversation =>
     })
     .pipe(O.flatten, O.match({ onNone: () => emptyConversation, onSome: identity }))
 
-/** Writes the conversation. A refusal (a private window, a full disk) is ignored: only the refresh loses it. */
+/**
+ * Writes the conversation. A refusal (a private window, a full disk) is ignored: only the refresh loses it.
+ *
+ * @category programs
+ */
 export const writeConversation: {
+  /**
+   * Data-first. Restoring a hidden column after saving the conversation.
+   *
+   * **Example** (Restoring a hidden column after saving the conversation)
+   *
+   * ```ts
+   * import { writeConversation, readConversation } from "./Conversation.browser.ts"
+   * import { Conversation } from "@inventory/catalog-web/Assistant/values/Conversation.value"
+   * import { onTestFinished, vi } from "vitest"
+   *
+   * const entries = new Map<string, string>()
+   * onTestFinished(() => { vi.unstubAllGlobals() })
+   * vi.stubGlobal("localStorage", {
+   *   getItem: (key: string) => entries.get(key) ?? null,
+   *   setItem: (key: string, text: string) => { entries.set(key, text) },
+   *   removeItem: (key: string) => { entries.delete(key) }
+   * })
+   * const hidden = Conversation.make({ visibility: { cost: false } })
+   *
+   * writeConversation("items", hidden)
+   * readConversation("items").visibility // => { cost: false }
+   * ```
+   */
   (key: string, conversation: Conversation): void
+  /**
+   * Data-last. Saving one conversation without changing another.
+   *
+   * **Example** (Saving one conversation without changing another)
+   *
+   * ```ts
+   * import { writeConversation, readConversation } from "./Conversation.browser.ts"
+   * import { Conversation } from "@inventory/catalog-web/Assistant/values/Conversation.value"
+   * import { onTestFinished, vi } from "vitest"
+   *
+   * const entries = new Map<string, string>()
+   * onTestFinished(() => { vi.unstubAllGlobals() })
+   * vi.stubGlobal("localStorage", {
+   *   getItem: (key: string) => entries.get(key) ?? null,
+   *   setItem: (key: string, text: string) => { entries.set(key, text) },
+   *   removeItem: (key: string) => { entries.delete(key) }
+   * })
+   * const hidden = Conversation.make({ visibility: { cost: false } })
+   *
+   * writeConversation(hidden)("items")
+   * readConversation("imports").visibility // => {}
+   * ```
+   */
   (conversation: Conversation): (key: string) => void
 } = dual(2, (key: string, conversation: Conversation): void => {
   const text = encode(conversation)
@@ -123,9 +177,38 @@ export const writeConversation: {
   conversations.write(key, text.value)
 })
 
-/** The columns the assistant has hidden or shown, kept from before a refresh, for the table's first state. */
+/**
+ * The columns the assistant has hidden or shown, kept from before a refresh, for the table's first state.
+ *
+ * @category getters
+ */
 export const keptVisibility: {
+  /**
+   * Data-last. Reading default visibility for a fresh scope.
+   *
+   * **Example** (Reading default visibility for a fresh scope)
+   *
+   * ```ts
+   * import { keptVisibility } from "./Conversation.browser.ts"
+   * import * as O from "effect/Option"
+   *
+   * const scope = { organizationId: "docs-example", memberId: "new-member" }
+   * keptVisibility(O.some(scope))("items") // => O.some({})
+   * ```
+   */
   (scope: O.Option<Omit<ProgressScope, "screen">>): (table: string) => O.Option<Readonly<Record<string, boolean>>>
+  /**
+   * Data-first. Ignoring stored visibility before sign-in.
+   *
+   * **Example** (Ignoring stored visibility before sign-in)
+   *
+   * ```ts
+   * import { keptVisibility } from "./Conversation.browser.ts"
+   * import * as O from "effect/Option"
+   *
+   * O.isNone(keptVisibility("items", O.none())) // => true
+   * ```
+   */
   (table: string, scope: O.Option<Omit<ProgressScope, "screen">>): O.Option<Readonly<Record<string, boolean>>>
 } = dual(
   2,

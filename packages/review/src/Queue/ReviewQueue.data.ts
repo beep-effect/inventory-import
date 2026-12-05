@@ -5,5 +5,9 @@
  * @packageDocumentation
  */
 
-/** How many rows of a plain list are drawn at first, and how many more each "Show more" adds. */
+/**
+ * How many rows of a plain list are drawn at first, and how many more each "Show more" adds.
+ *
+ * @category constants
+ */
 export const page = 30

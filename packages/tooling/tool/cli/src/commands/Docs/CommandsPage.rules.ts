@@ -24,7 +24,11 @@ import { PageRow, PageSection } from "./CommandsPage.schema.ts"
 /** What a part of a line runs: the CLI's help, the command and the line as a person types it from the CLI's door. */
 type Runs = { readonly tree: HelpTree; readonly command: CommandHelp; readonly typed: string }
 
-/** The scripts of each tabled `package.json`, by its folder from the root (empty for the root). */
+/**
+ * The scripts of each tabled `package.json`, by its folder from the root (empty for the root).
+ *
+ * @category models
+ */
 export type Manifests = R.ReadonlyRecord<string, R.ReadonlyRecord<string, string>>
 
 /** The words of a line, without empty ones. */
@@ -112,12 +116,20 @@ const partRuns = (options: {
  * for a part that runs a tool. A line that is a single `bun run --cwd <folder> <script>` runs what that script runs,
  * when it is one part.
  *
- * @param options.line - The line.
- * @param options.folder - Its package's folder from the root; empty for the root.
- * @param options.targets - The CLIs a line may run.
- * @param options.manifests - The scripts of the packages a line may hand on to.
- * @returns Each part's command, or none; no parts when the line runs no command of a CLI at all.
- * @category rules
+ * **Details**
+ *
+ * `options.line` — The line.
+ *
+ * `options.folder` — Its package's folder from the root; empty for the root.
+ *
+ * `options.targets` — The CLIs a line may run.
+ *
+ * `options.manifests` — The scripts of the packages a line may hand on to.
+ *
+ * Returns each part's command, or none; no parts when the line runs no command of a CLI at all.
+ *
+ *
+ * @category getters
  */
 export const lineRuns = (options: {
   readonly line: string
@@ -156,11 +168,18 @@ const byCommand: Order.Order<PageRow> = Order.mapInput(Str.Order, (row: PageRow)
 /**
  * A `package.json`'s section: each script, sorted by name, with what it does.
  *
- * @param options.source - The package and the section's words.
- * @param options.targets - The CLIs a line may run.
- * @param options.manifests - Every tabled package's scripts, this one's among them.
- * @returns The section.
- * @category rules
+ * **Details**
+ *
+ * `options.source` — The package and the section's words.
+ *
+ * `options.targets` — The CLIs a line may run.
+ *
+ * `options.manifests` — Every tabled package's scripts, this one's among them.
+ *
+ * Returns the section.
+ *
+ *
+ * @category converting
  */
 export const scriptsSection = (options: {
   readonly source: ScriptsSource
@@ -197,12 +216,20 @@ export const scriptsSection = (options: {
  * The laws of `bun run check`, each with what the command its line runs holds, and each law whose line runs no
  * command of a CLI.
  *
- * @param options.laws - Each law's name and its line in the tooling package's `package.json`.
- * @param options.folder - The tooling package's folder.
- * @param options.targets - The CLIs a line may run.
- * @param options.before - The section's words.
- * @returns The section, and the laws whose line was not read.
- * @category rules
+ * **Details**
+ *
+ * `options.laws` — Each law's name and its line in the tooling package's `package.json`.
+ *
+ * `options.folder` — The tooling package's folder.
+ *
+ * `options.targets` — The CLIs a line may run.
+ *
+ * `options.before` — The section's words.
+ *
+ * Returns the section, and the laws whose line was not read.
+ *
+ *
+ * @category converting
  */
 export const lawsSection = (options: {
   readonly laws: ReadonlyArray<readonly [string, string]>
@@ -260,9 +287,14 @@ const commandRow = (options: { readonly tree: HelpTree; readonly command: Comman
  * A CLI's sections: its root's commands, then, for each of them that holds commands, a section listing every command
  * under it, each in the order its `--help` lists them.
  *
- * @param tree - The CLI's help.
- * @returns The sections.
- * @category rules
+ * **Details**
+ *
+ * `tree` — The CLI's help.
+ *
+ * Returns the sections.
+ *
+ *
+ * @category converting
  */
 export const cliSections = (tree: HelpTree): ReadonlyArray<PageSection> =>
   A.match(tree.commands, {
@@ -322,11 +354,18 @@ const renderSection = (section: PageSection): string =>
 /**
  * The page: its start, each section, then its end.
  *
- * @param options.start - The words before the first section.
- * @param options.sections - The sections, in order.
- * @param options.end - The words after the last.
- * @returns The page's text, ending in one line break.
- * @category rules
+ * **Details**
+ *
+ * `options.start` — The words before the first section.
+ *
+ * `options.sections` — The sections, in order.
+ *
+ * `options.end` — The words after the last.
+ *
+ * Returns the page's text, ending in one line break.
+ *
+ *
+ * @category converting
  */
 export const renderPage = (options: {
   readonly start: string
@@ -337,9 +376,14 @@ export const renderPage = (options: {
 /**
  * How many rows the page's tables hold.
  *
- * @param sections - The sections.
- * @returns The count.
- * @category rules
+ * **Details**
+ *
+ * `sections` — The sections.
+ *
+ * Returns the count.
+ *
+ *
+ * @category getters
  */
 export const rowCount = (sections: ReadonlyArray<PageSection>): number =>
   A.reduce(sections, 0, (sum, section) => sum + section.rows.length)
@@ -348,13 +392,41 @@ export const rowCount = (sections: ReadonlyArray<PageSection>): number =>
  * The first line, counted from 1, where two texts differ; past the shorter one's last line when one is the start of
  * the other.
  *
- * @param committed - The page as committed.
- * @param generated - The page as generated.
- * @returns The line number.
- * @category rules
+ * **Details**
+ *
+ * `committed` — The page as committed.
+ *
+ * `generated` — The page as generated.
+ *
+ * Returns the line number.
+ *
+ *
+ * @category getters
  */
 export const firstDifferingLine: {
+  /**
+   * Data-last. Locating a newly appended line.
+   *
+   * **Example** (Locating a newly appended line)
+   *
+   * ```ts
+   * import { firstDifferingLine } from "./CommandsPage.rules.ts"
+   *
+   * firstDifferingLine("run\nnext")("run") // => 2
+   * ```
+   */
   (generated: string): (committed: string) => number
+  /**
+   * Data-first. Locating the first edited line.
+   *
+   * **Example** (Locating the first edited line)
+   *
+   * ```ts
+   * import { firstDifferingLine } from "./CommandsPage.rules.ts"
+   *
+   * firstDifferingLine("run\nold", "run\nnew") // => 2
+   * ```
+   */
   (committed: string, generated: string): number
 } = dual(2, (committed: string, generated: string): number => {
   const left = Str.split(committed, "\n")

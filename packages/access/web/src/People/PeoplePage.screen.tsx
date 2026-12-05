@@ -33,7 +33,10 @@ import { AddPersonDialog } from "./AddPerson.component.tsx"
 import { people, peopleRows, remove, setRole } from "./People.atoms.ts"
 import { peopleColumns } from "./PeopleTable.atoms.ts"
 
-/** Who is in the organization and with what role. An admin adds people, changes roles and removes members here. */
+/** Who is in the organization and with what role. An admin adds people, changes roles and removes members here.
+ *
+ * @category constructors
+ */
 export function PeoplePage() {
   const who = useAtomValue(signedIn)
   const admin = O.exists(who, (member) => hasRole(member.role, "admin"))

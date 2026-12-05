@@ -36,7 +36,11 @@ const aliases: Readonly<Record<string, ReadonlyArray<string>>> = {
   // beep-effect writes both Num and N; Benjamin chose Num (explorations/ideal-architecture/DECISIONS.md).
   "effect/Number": ["Num"]
 }
-/** Packages whose root is imported by name, as beep-effect does: the test runner's `describe`, `it`, `layer`. */
+/**
+ * Packages whose root is imported by name, as beep-effect does: the test runner's `describe`, `it`, `layer`.
+ *
+ * @category constants
+ */
 export const namedRoots: ReadonlyArray<string> = ["@effect/vitest", "@effect/atom-react"]
 /** Modules a value may be picked from by name. */
 const namedLeaves: ReadonlyArray<string> = ["effect/Function", "@effect/vitest/utils"]
@@ -48,12 +52,18 @@ const effectPackageOf = (source: string): O.Option<PackageSpecifier> =>
     O.filter(({ name }) => name === "effect" || Str.startsWith("@effect/")(name))
   )
 
-/** Whether a specifier is an Effect package's. */
+/**
+ * Whether a specifier is an Effect package's.
+ *
+ * @category predicates
+ */
 export const isEffect = (source: string): boolean => O.isSome(effectPackageOf(source))
 
 /**
  * What the installed Effect packages hold: for each package found, the files under its `dist`; and the names of the
  * flat functions `effect/Function` exports.
+ *
+ * @category models
  */
 export interface Installed {
   readonly dist: Readonly<Record<string, HashSet.HashSet<string>>>
@@ -64,6 +74,10 @@ const local = S.String.pipe(S.annotateKey({ description: "The name the import bi
 const type = S.Boolean.pipe(S.annotateKey({ description: "Whether the name is imported as a type only" }))
 
 /**
+ * One name an import statement binds
+ *
+ * **Details**
+ *
  * One name an import statement binds: a whole module under a name, its default export, or one export by its name.
  *
  * @category models
@@ -74,29 +88,72 @@ export const BoundName = S.TaggedUnion({
   Named: { imported: S.String.pipe(S.annotateKey({ description: "The export's own name" })), local, type }
 }).pipe($I.annotate("BoundName", { description: "One name an import statement binds" }))
 
-/** The decoded value of `BoundName`. */
 export type BoundName = typeof BoundName.Type
 
-/** The encoded value of `BoundName`, written out, and each of its cases. */
 export declare namespace BoundName {
+  /**
+   * Narrows `BoundName` to records whose `_tag` is `"Namespace"`.
+   *
+   * @category models
+   */
   export type Namespace = Extract<BoundName, { readonly _tag: "Namespace" }>
+  /**
+   * The wire representation of the `Namespace` case of `BoundName` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Namespace {
+    /**
+     * The `Namespace` case of `BoundName` in its serialized form, with `local`, `type`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Namespace"
       readonly local: string
       readonly type: boolean
     }
   }
+  /**
+   * Narrows `BoundName` to records whose `_tag` is `"Default"`.
+   *
+   * @category models
+   */
   export type Default = Extract<BoundName, { readonly _tag: "Default" }>
+  /**
+   * The wire representation of the `Default` case of `BoundName` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Default {
+    /**
+     * The `Default` case of `BoundName` in its serialized form, with `local`, `type`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Default"
       readonly local: string
       readonly type: boolean
     }
   }
+  /**
+   * Narrows `BoundName` to records whose `_tag` is `"Named"`.
+   *
+   * @category models
+   */
   export type Named = Extract<BoundName, { readonly _tag: "Named" }>
+  /**
+   * The wire representation of the `Named` case of `BoundName` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Named {
+    /**
+     * The `Named` case of `BoundName` in its serialized form, with `imported`, `local`, `type`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Named"
       readonly imported: string
@@ -104,10 +161,19 @@ export declare namespace BoundName {
       readonly type: boolean
     }
   }
+  /**
+   * The encoded form accepted by the `BoundName` schema.
+   *
+   * @category models
+   */
   export type Encoded = Namespace.Encoded | Default.Encoded | Named.Encoded
 }
 
-/** A wrong import: where it starts, what is wrong with it, and whether it is an example in a comment. */
+/**
+ * A wrong import: where it starts, what is wrong with it, and whether it is an example in a comment.
+ *
+ * @category models
+ */
 export interface Hit {
   readonly offset: number
   readonly fault: ImportFault
@@ -115,6 +181,10 @@ export interface Hit {
 }
 
 /**
+ * What a specifier names in its installed package
+ *
+ * **Details**
+ *
  * What a specifier names in its installed package: a barrel (the package's root or a folder of modules), a leaf (one
  * module), or nothing that is there.
  *
@@ -124,15 +194,22 @@ export const ModuleShape = LiteralKit(["Barrel", "Leaf", "Missing"]).pipe(
   $I.annotate("ModuleShape", { description: "What a specifier names in its installed package" })
 )
 
-/** The decoded value of `ModuleShape`. */
 export type ModuleShape = typeof ModuleShape.Type
 
-/** The encoded value of `ModuleShape`, written out. */
 export declare namespace ModuleShape {
+  /**
+   * The encoded value of `ModuleShape`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Barrel" | "Leaf" | "Missing"
 }
 
-/** What a specifier names in its installed package; one this rule cannot see is a leaf, not its business. */
+/**
+ * What a specifier names in its installed package; one this rule cannot see is a leaf, not its business.
+ *
+ * @category getters
+ */
 export const shapeOf =
   (installed: Installed) =>
   (source: string): ModuleShape => {
@@ -146,24 +223,38 @@ export const shapeOf =
     return HashSet.has(files.value, `${subpath}.js`) ? ModuleShape.Enum.Leaf : ModuleShape.Enum.Missing
   }
 
-/** The names a module may take: its listed one, or the last part of its path. */
+/**
+ * The names a module may take: its listed one, or the last part of its path.
+ *
+ * @category getters
+ */
 export const canonicalOf = (source: string): readonly [string, ...Array<string>] => {
   const listed = aliases[source]
   return listed !== undefined && A.isReadonlyArrayNonEmpty(listed) ? listed : [A.lastNonEmpty(Str.split("/")(source))]
 }
 
-/** The flat functions "effect" re-exports from "effect/Function": `pipe`, `flow`, `identity`, `dual`. */
+/**
+ * The flat functions "effect" re-exports from "effect/Function": `pipe`, `flow`, `identity`, `dual`.
+ *
+ * @category predicates
+ */
 export const isFunctionExport =
   (installed: Installed) =>
   (name: string): boolean =>
     A.contains(installed.functionNames, name)
 
-/** One import line, the house way. */
+/**
+ * One import line, the house way.
+ *
+ * @category formatting
+ */
 export const importLine = (line: { readonly local: string; readonly source: string; readonly type: boolean }): string =>
   `import ${line.type ? "type " : ""}* as ${line.local} from "${line.source}"`
 
 /**
  * What is wrong with one import. `taken` says whether a name is bound by something else in the file.
+ *
+ * @category converting
  */
 export const judge =
   (installed: Installed) =>
@@ -265,13 +356,21 @@ const statementsIn = (text: string): ReadonlyArray<Found> =>
     specifiers: readClause(match[2] ?? "", match[1] !== undefined)
   }))
 
-/** The line a character offset is on, from 1. */
+/**
+ * The line a character offset is on, from 1.
+ *
+ * @category getters
+ */
 export const lineOf =
   (text: string) =>
   (offset: number): number =>
     Str.split("\n")(Str.slice(0, offset)(text)).length
 
-/** The wrong import statements in a stretch of prose or comment, each with the offset it starts at. */
+/**
+ * The wrong import statements in a stretch of prose or comment, each with the offset it starts at.
+ *
+ * @category converting
+ */
 export const judgeText =
   (installed: Installed) =>
   (text: string): ReadonlyArray<Hit> =>
@@ -282,7 +381,11 @@ export const judgeText =
       )
     )
 
-/** The same stretch with every import statement that can be repaired written the house way. */
+/**
+ * The same stretch with every import statement that can be repaired written the house way.
+ *
+ * @category converting
+ */
 export const repairText =
   (installed: Installed) =>
   (text: string): string => {

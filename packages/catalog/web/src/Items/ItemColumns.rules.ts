@@ -51,6 +51,8 @@ import { dimensionsText } from "./ItemText.rules.ts"
 /**
  * Which columns show when the table opens in `room` pixels: all of them when they fit, else the queue steps aside
  * one by one until the rest do, so the table opens without a sideways scroll. "View" brings any of them back.
+ *
+ * @category predicates
  */
 export const fitting = (room: number): Partial<Record<ColumnId, boolean>> => {
   const all = aroundTable + editWidth + A.reduce(columnIds, 0, (sum, id) => sum + widths[id][0])
@@ -124,8 +126,18 @@ const valuesOf = (listed: Counted) =>
     A.map((entry) => entry.value),
     A.take(100)
   )
+/**
+ * Show the category’s display name when known and preserve an unrecognized filter value.
+ *
+ * @category formatting
+ */
 export const categoryLabel = (value: string): string => (S.is(Category)(value) ? categoryWords[value] : value)
 
+/**
+ * Build the item column catalog using the filter values available for the current results.
+ *
+ * @category constructors
+ */
 export const itemsCatalog = (facets: O.Option<ItemFacets>): ColumnCatalog => [
   catalogColumn("name", "Name", "Text", { sortable: true, hideable: false, filterable: true, values: [] }),
   catalogColumn("sku", "SKU", "Text", { sortable: true, hideable: true, filterable: true, values: [] }),
@@ -200,6 +212,8 @@ const range = (
 /**
  * The columns of the Items table for an editor or a viewer, made once when the page's code loads. What the Filter
  * menu offers is not in them (`withFilterValues`); the two toolbar filters read theirs from an atom (`ItemsTableQuickFilters`).
+ *
+ * @category constructors
  */
 export const buildColumns = (canImport: boolean) => {
   // An editor can change an item, from the pencil at the end of its row. A changed item stays if the import
@@ -322,6 +336,11 @@ export const buildColumns = (canImport: boolean) => {
     ...edit
   ])
 }
+/**
+ * Turn counted facet values into labeled filter options, returning no options until counts arrive.
+ *
+ * @category converting
+ */
 export const options = (text: (value: string) => string) => (listed: Counted) =>
   listed.pipe(
     O.match({ onNone: A.empty, onSome: (entries) => entries }),
@@ -347,13 +366,48 @@ const flagOptions = (listed: Counted) =>
  * table copies a column's meta when it takes the columns (`applyColumnConfig`), so the Filter menu can read them only
  * from the column it is given; the two toolbar filters read theirs from `quickFilterOptions` instead. Each column here
  * is the column made once with another meta: its cell, its heading and its pencil are the same components.
+ *
+ * @category combinators
  */
 export const withFilterValues: {
+  /**
+   * Data-last. Preserving the SKU column when applying filter choices.
+   *
+   * **Example** (Preserving the SKU column when applying filter choices)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { withFilterValues, buildColumns } from "@inventory/catalog-web/Items/ItemColumns.rules"
+   * import * as O from "effect/Option"
+   *
+   * const columns = buildColumns(false)
+   *
+   * const enriched = withFilterValues(O.none())(columns)
+   * const original = O.getOrThrow(A.findFirst(columns, (column) => column.id === "sku"))
+   * O.getOrThrow(A.findFirst(enriched, (column) => column.id === "sku")) === original // => true
+   * ```
+   */
   (
     found: O.Option<ItemFacets>
   ): (
     columns: ReadonlyArray<ReturnType<typeof buildColumns>[number]>
   ) => ReadonlyArray<ReturnType<typeof buildColumns>[number]>
+  /**
+   * Data-first. Showing an empty category menu before facets arrive.
+   *
+   * **Example** (Showing an empty category menu before facets arrive)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { withFilterValues, buildColumns } from "@inventory/catalog-web/Items/ItemColumns.rules"
+   * import * as O from "effect/Option"
+   *
+   * const columns = buildColumns(false)
+   *
+   * const enriched = withFilterValues(columns, O.none())
+   * O.getOrThrow(A.findFirst(enriched, (column) => column.id === "category")).meta?.options // => []
+   * ```
+   */
   (
     columns: ReadonlyArray<ReturnType<typeof buildColumns>[number]>,
     found: O.Option<ItemFacets>

@@ -19,7 +19,11 @@ import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 import { tierTasks } from "./CheckTier.schema.ts"
 import type { HostBudget } from "./HostBudget.service.ts"
 
-/** Runs the package tasks of `check:ci` alone; the words after `--` go to turbo. */
+/**
+ * Runs the package tasks of `check:ci` alone; the words after `--` go to turbo.
+ *
+ * @category programs
+ */
 export const checkPackages = Effect.fn("Check.packages")(function* (
   args: ReadonlyArray<string>
 ): Effect.fn.Return<

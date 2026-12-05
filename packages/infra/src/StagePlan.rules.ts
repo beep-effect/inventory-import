@@ -1,12 +1,17 @@
 /**
- * The plan of a stage, from its name. This is the one place that says what differs between stages, as Benjamin
- * decided it (decisions "infra I4", "I5" and "I8"): production alone answers at the real address and holds a model
- * key; it is never seeded; a preview and a test stage live on `workers.dev` with the test accounts and no sign-up, so
- * no real email is ever stored on them; production takes the owner's list. Staging, main's head once its check passed
- * (decision "releases and deploys"), is a rehearsal the same way: the test accounts and no model key, since decision
- * I5 gives one to production only; it alone among the rehearsals reads the owner's sign-up list at deploy, closed
- * when the list is unset (decision "staging, invited sign-up"). A name that is none of the six kinds is refused, `live_<user>`
- * among them, which is what a deploy without `--stage` would use.
+ * Builds the deployment plan for a recognized stage. Production uses the live address and model key and has no
+ * seeded accounts. Preview and test stages use Worker addresses, seeded accounts and closed sign-up.
+ *
+ * **Details**
+ *
+ * Staging rehearses a passing main build without the production model key. Only its own invitation list can open
+ * sign-up. An unknown stage name stops deployment, including the default name used when the stage is omitted.
+ *
+ * decision: 2026-11-19-previews-use-a-separate-account
+ *
+ * decision: 2026-11-19-only-production-holds-a-model-key
+ *
+ * decision: 2026-11-19-production-signup-by-invitation
  *
  * @packageDocumentation
  */
@@ -45,9 +50,32 @@ import {
 } from "./Stage.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-export { previewAccessVariable, signUpVariable, testPasswordOf } from "./Stage.schema.ts"
+/**
+ * The environment key holding the preview access list.
+ *
+ * @category constants
+ */
+export { previewAccessVariable } from "./Stage.schema.ts"
 
 /**
+ * The environment key controlling sign-up.
+ *
+ * @category constants
+ */
+export { signUpVariable } from "./Stage.schema.ts"
+
+/**
+ * Read the test-account password policy for a stage.
+ *
+ * @category getters
+ */
+export { testPasswordOf } from "./Stage.schema.ts"
+
+/**
+ * A stage name that is none of the six kinds
+ *
+ * **Details**
+ *
  * The stage name is none of: `prod`, `staging`, `auth-integration`, `pr-<number>`, `test_<user>`, `dev_<user>`.
  *
  * @category errors
@@ -63,12 +91,12 @@ export class UnknownStage extends S.TaggedError<UnknownStage, { readonly brand: 
   }
 }
 
-/**
- * `UnknownStage` on the wire.
- *
- * @category errors
- */
 export declare namespace UnknownStage {
+  /**
+   * The encoded form accepted by the `UnknownStage` schema, with `stage`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "UnknownStage"
     readonly stage: string
@@ -78,8 +106,18 @@ export declare namespace UnknownStage {
 /**
  * What kind of stage a name is, when it is one.
  *
- * @example kindOf("pr-42") // Result.succeed("Preview")
- * @example kindOf("live_ben") // Result.fail(UnknownStage)
+ * **Example** (Recognizing a pull request stage and refusing an unknown name)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { kindOf } from "@beep/infra/StagePlan"
+ *
+ * Result.getOrThrow(kindOf("pr-42")) // => "Preview"
+ * const unknown = kindOf("live_ben")
+ * Result.isFailure(unknown) // => true
+ * ```
+ *
+ * @category converting
  */
 export const kindOf = (stage: string): Result.Result<StageKind, UnknownStage> =>
   Result.fromOption(
@@ -90,8 +128,21 @@ export const kindOf = (stage: string): Result.Result<StageKind, UnknownStage> =>
 /**
  * The plan of a stage.
  *
- * @example planFor("prod") // production: inventory.beep-effect.com, no seed, OPENROUTER_API_KEY and SIGN_UP from the environment
- * @example planFor("pr-42") // preview: workers.dev, the test organizations and accounts, sign-up closed, no model key
+ * **Example** (Choosing seed data and model access by stage)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { planFor } from "@beep/infra/StagePlan"
+ *
+ * const prod = planFor("prod").pipe(Result.getOrThrow)
+ * const preview = planFor("pr-42").pipe(Result.getOrThrow)
+ * prod.seeds // => []
+ * preview.seeds // => ["organizations", "accounts"]
+ * prod.modelKey.from // => "Environment"
+ * preview.modelKey.from // => "Nowhere"
+ * ```
+ *
+ * @category constructors
  */
 export const planFor = (stage: string): Result.Result<StagePlan, UnknownStage> =>
   Result.map(kindOf(stage), (kind): StagePlan =>
@@ -139,9 +190,13 @@ export const givenPasswordSource = (stage: string) =>
 export const anyPreviewStage = "pr-<number>"
 
 /**
+ * Every preview, as the repository's stack writes their shared settings
+ *
+ * **Details**
+ *
  * Every preview at once, as the repository's stack names it when it writes the settings they share.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the shared preview stage name used to report deploy settings
 export const EveryPreview = S.Literal(anyPreviewStage).pipe(
@@ -150,50 +205,48 @@ export const EveryPreview = S.Literal(anyPreviewStage).pipe(
   })
 )
 
-/**
- * Runtime type of {@link EveryPreview}.
- *
- * @category models
- */
 export type EveryPreview = typeof EveryPreview.Type
 
-/**
- * `EveryPreview` on the wire.
- *
- * @category models
- */
 export declare namespace EveryPreview {
+  /**
+   * The label for a setting shared by all numbered previews.
+   *
+   * @category models
+   */
   // literal-case: the shared preview stage name used to report deploy settings
   export type Encoded = "pr-<number>"
 }
 
 /**
+ * One stage, or every preview at once
+ *
+ * **Details**
+ *
  * The stage a refusal about a preview's settings names: one stage, or every preview when the repository's stack
  * writes their shared settings.
  *
- * @category schemas
+ * @category models
  */
 export const PreviewSettingStage = S.Union([StageName, EveryPreview]).pipe(
   $I.annotate("PreviewSettingStage", { description: "One stage, or every preview at once" })
 )
 
-/**
- * Runtime type of {@link PreviewSettingStage}.
- *
- * @category models
- */
 export type PreviewSettingStage = typeof PreviewSettingStage.Type
 
-/**
- * `PreviewSettingStage` on the wire.
- *
- * @category models
- */
 export declare namespace PreviewSettingStage {
+  /**
+   * The encoded form accepted by the `PreviewSettingStage` schema.
+   *
+   * @category models
+   */
   export type Encoded = StageName.Encoded | EveryPreview.Encoded
 }
 
 /**
+ * A preview deployed without the one password its test accounts take
+ *
+ * **Details**
+ *
  * A preview was deployed without the password its test accounts take.
  *
  * @category errors
@@ -224,12 +277,12 @@ export class MissingPreviewPassword extends S.TaggedError<MissingPreviewPassword
   }
 }
 
-/**
- * `MissingPreviewPassword` on the wire.
- *
- * @category errors
- */
 export declare namespace MissingPreviewPassword {
+  /**
+   * The encoded form accepted by the `MissingPreviewPassword` schema, with `stage`, `variable`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "MissingPreviewPassword"
     readonly stage: PreviewSettingStage.Encoded
@@ -241,7 +294,19 @@ export declare namespace MissingPreviewPassword {
  * The password a preview's test accounts take: the one it was given, or the deploy stops. None is ever minted for a
  * preview, because nothing could carry a minted one to its reviewer without printing it.
  *
- * @example givenTestPassword({ stage: "pr-42", given: O.none() }) // Result.fail(MissingPreviewPassword)
+ * **Example** (Refusing to start a preview without its test password)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { givenTestPassword } from "@beep/infra/StagePlan"
+ *
+ * const decision = givenTestPassword({ stage: "pr-42", given: O.none() })
+ * const reason = Result.isFailure(decision) ? decision.failure._tag : ""
+ * reason // => "MissingPreviewPassword"
+ * ```
+ *
+ * @category getters
  */
 export const givenTestPassword = <Password>(input: {
   readonly stage: PreviewSettingStage
@@ -284,6 +349,8 @@ export const localSettingNames = [
  * disk, in folders named after the Worker, are found again on the next start. `-` for `_`, as Alchemy names a Worker;
  * a personal stage's name is lower case already (`PersonalStageName`).
  *
+ * **Details**
+ *
  * The name is also how one Worker finds another under `alchemy dev`: the site's `MODEL` binding is looked up by name in
  * Alchemy's one dev registry for the whole machine (`~/.local/state/alchemy/registry`), and the newest Worker of a
  * name takes it over. So a linked worktree (`linkedWorktree`, its folder's absolute path) adds a mark of its own: two
@@ -291,7 +358,16 @@ export const localSettingNames = [
  * would read another database and another secret and refuse every call "NoSession". The primary clone keeps the
  * plain name, so the data its earlier starts kept is found again.
  *
- * @example localWorkerName({ stage: "dev_ada", worker: "model", linkedWorktree: O.none() }) // "inventory-model-dev-ada"
+ * **Example** (Naming a local model Worker for its stage)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { localWorkerName } from "@beep/infra/StagePlan"
+ *
+ * localWorkerName({ stage: "dev_ada", worker: "model", linkedWorktree: O.none() }) // => "inventory-model-dev-ada"
+ * ```
+ *
+ * @category formatting
  */
 export const localWorkerName = (input: {
   readonly stage: string
@@ -307,6 +383,10 @@ export const localWorkerName = (input: {
   )
 
 /**
+ * The repository's stack deployed without production's sign-up list
+ *
+ * **Details**
+ *
  * The repository's stack deployed with no sign-up list for production. Stopped: writing none, or `closed` in its
  * place, would close production to everyone on a run again that only lost the line.
  *
@@ -332,12 +412,12 @@ export class MissingSignUpList extends S.TaggedError<MissingSignUpList, { readon
   }
 }
 
-/**
- * `MissingSignUpList` on the wire.
- *
- * @category errors
- */
 export declare namespace MissingSignUpList {
+  /**
+   * The encoded form accepted by the `MissingSignUpList` schema, with `variable`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "MissingSignUpList"
     readonly variable: VariableName.Encoded
@@ -347,39 +427,52 @@ export declare namespace MissingSignUpList {
 /**
  * Production's sign-up list as the repository's stack writes it: the one it was given, or the deploy stops.
  *
- * @example givenSignUpList(O.none()) // Result.fail(MissingSignUpList)
+ * **Example** (Detecting an unset production sign-up list)
  *
- * @category rules
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { givenSignUpList } from "@beep/infra/StagePlan"
+ *
+ * const decision = givenSignUpList(O.none())
+ * const reason = Result.isFailure(decision) ? decision.failure._tag : ""
+ * reason // => "MissingSignUpList"
+ * ```
+ *
+ * @category getters
  */
 export const givenSignUpList = <List>(given: O.Option<List>): Result.Result<List, MissingSignUpList> =>
   Result.fromOption(given, () => MissingSignUpList.make({ variable: signUpVariable }))
 
 /**
+ * Why a preview has no readable list of who may open it
+ *
+ * **Details**
+ *
  * Why a preview has no list of who may open it: the variable is unset, or what it holds is no list of emails.
  *
- * @category schemas
+ * @category models
  */
 export const AccessRefusal = LiteralKit(["Unset", "Unreadable"]).pipe(
   $I.annotate("AccessRefusal", { description: "Why a preview has no readable list of who may open it" })
 )
 
-/**
- * Runtime type of {@link AccessRefusal}.
- *
- * @category models
- */
 export type AccessRefusal = typeof AccessRefusal.Type
 
-/**
- * `AccessRefusal` on the wire.
- *
- * @category models
- */
 export declare namespace AccessRefusal {
+  /**
+   * `AccessRefusal` encodes as `"Unset"` or `"Unreadable"`.
+   *
+   * @category models
+   */
   export type Encoded = "Unset" | "Unreadable"
 }
 
 /**
+ * A preview deployed without a readable list of the emails that may open it
+ *
+ * **Details**
+ *
  * A preview deployed with no list of who may open it, or with one that is no list of emails. Stopped: a preview
  * without its gate would answer anyone with the shared test password.
  *
@@ -414,12 +507,12 @@ export class MissingPreviewAccess extends S.TaggedError<MissingPreviewAccess, { 
   }
 }
 
-/**
- * `MissingPreviewAccess` on the wire.
- *
- * @category errors
- */
 export declare namespace MissingPreviewAccess {
+  /**
+   * The encoded form accepted by the `MissingPreviewAccess` schema, with `stage`, `variable`, `reason`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "MissingPreviewAccess"
     readonly stage: PreviewSettingStage.Encoded
@@ -432,11 +525,20 @@ export declare namespace MissingPreviewAccess {
  * The emails a stage's Access policy lets in: none for a stage whose plan names no policy, and for a preview the
  * list it was given, or the reason the deploy stops. The message never repeats what was given.
  *
- * @example
- * accessEmailsFor({ stage: "pr-42", source: { from: "Environment", variable: "PREVIEW_ACCESS" }, given: O.none() })
- * // Failure(MissingPreviewAccess): "... PREVIEW_ACCESS is not set ..."
+ * **Example** (Identifying an unset preview allowlist)
  *
- * @category rules
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { accessEmailsFor, planFor } from "@beep/infra/StagePlan"
+ *
+ * const preview = planFor("pr-42").pipe(Result.getOrThrow)
+ * const decision = accessEmailsFor({ stage: "pr-42", source: preview.access, given: O.none() })
+ * const missing = Result.isFailure(decision) ? decision.failure.variable : ""
+ * missing // => "PREVIEW_ACCESS"
+ * ```
+ *
+ * @category getters
  */
 export const accessEmailsFor = (input: {
   readonly stage: PreviewSettingStage
@@ -462,9 +564,20 @@ export const accessEmailsFor = (input: {
  * was given, once it reads as a list of emails, or the reason it stops. Checked as a preview's deploy checks it
  * (`accessEmailsFor`), so a list that would stop every preview stops this one run instead.
  *
- * @example givenPreviewAccess(O.some(Redacted.make("ben@example.test"))) // Result.succeed(that same value)
+ * **Example** (Keeping an accepted preview list redacted)
  *
- * @category rules
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import * as Redacted from "effect/Redacted"
+ * import { givenPreviewAccess } from "@beep/infra/StagePlan"
+ *
+ * const given = Redacted.make("ben@example.test")
+ * const approved = given.pipe(O.some, givenPreviewAccess, Result.getOrThrow)
+ * approved === given // => true
+ * ```
+ *
+ * @category getters
  */
 export const givenPreviewAccess = (
   given: O.Option<Redacted.Redacted<string>>
@@ -486,6 +599,10 @@ export const givenPreviewAccess = (
   })
 
 /**
+ * A collector address that is not an https address
+ *
+ * **Details**
+ *
  * A stage's collector address that is not an `https` address. Stopped: Cloudflare would refuse it at the deploy, or
  * send a stage's traces somewhere a typing mistake names.
  *
@@ -512,12 +629,12 @@ export class UnreadableCollector extends S.TaggedError<UnreadableCollector, { re
   }
 }
 
-/**
- * `UnreadableCollector` on the wire.
- *
- * @category errors
- */
 export declare namespace UnreadableCollector {
+  /**
+   * The encoded form accepted by the `UnreadableCollector` schema, with `stage`, `variable`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "UnreadableCollector"
     readonly stage: StageName.Encoded
@@ -529,14 +646,27 @@ export declare namespace UnreadableCollector {
  * Where a stage's telemetry goes: nowhere for a stage whose plan names no collector, nowhere when the address is
  * unset, and otherwise the collector with the header it asks for, when one is given. Cloudflare sends the site's own
  * traces and logs to its two OTLP paths (`traces`, `logs`); the model's Worker sends its own spans, logs and metrics to
- * the same collector from its base address (`collector`), each signal's path added by its exporter (Benjamin,
- * 2026-11-26, "Same rule, same collector").
+ * the same collector from its base address (`collector`). Each exporter adds its signal’s path.
  *
- * @example
- * telemetryFor({ stage: "staging", source: plan.telemetry, address: O.some("https://otel.example.test/"), authorization: O.none() })
- * // Success(Some({ collector: "https://otel.example.test", traces: "https://otel.example.test/v1/traces", ... }))
+ * **Details**
  *
- * @category rules
+ * decision: 2026-11-26-model-worker-uses-the-stage-collector
+ *
+ * **Example** (Building the traces endpoint from the staging collector)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { planFor, telemetryFor } from "@beep/infra/StagePlan"
+ *
+ * const staging = planFor("staging").pipe(Result.getOrThrow)
+ * const settings = telemetryFor({
+ *   stage: "staging", source: staging.telemetry, address: O.some("https://otel.example.test/"), authorization: O.none()
+ * }).pipe(Result.getOrThrow, O.getOrThrow)
+ * settings.traces // => "https://otel.example.test/v1/traces"
+ * ```
+ *
+ * @category getters
  */
 export const telemetryFor = <Secret>(input: {
   readonly stage: StageName
@@ -568,17 +698,26 @@ export const telemetryFor = <Secret>(input: {
   })
 
 /**
- * What the stack hands the model's Worker for its own spans, logs and metrics (host-05): the collector's base address
- * and header wherever the stage's telemetry goes (`telemetryFor`), and none wherever it goes nowhere, so the Worker
- * binds no exporter there (Benjamin, 2026-11-26, "Same rule, same collector"). The Worker's own default is none too,
- * so a stack that handed it nothing would type-check and send nothing: the stack hands it this, and the plan guard's
- * test reads that it does (`packages/tooling/tool/cli/test/PlanCheck.test.ts`).
+ * Derives the model Worker’s exporter settings from the site’s telemetry destination. A configured destination
+ * supplies the collector base address and optional header. An absent destination leaves the exporter disabled.
  *
- * @example
- * modelCollectorFor(O.some({ collector: "https://otel.example.test", traces: "...", logs: "...", authorization: O.none() }))
- * // Some({ url: "https://otel.example.test", authorization: None })
+ * **Details**
  *
- * @category rules
+ * decision: 2026-11-26-model-worker-uses-the-stage-collector
+ *
+ * **Example** (Sharing the base collector address with the model worker)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { modelCollectorFor } from "@beep/infra/StagePlan"
+ *
+ * const collector = "https://otel.example.test"
+ * const destination = O.some({ collector, authorization: O.none() })
+ * modelCollectorFor(destination) // => O.some({ url: collector, authorization: O.none() })
+ * modelCollectorFor(O.none()) // => O.none()
+ * ```
+ *
+ * @category getters
  */
 export const modelCollectorFor = <Secret>(
   sendsTo: O.Option<{ readonly collector: string; readonly authorization: O.Option<Secret> }>
@@ -586,9 +725,8 @@ export const modelCollectorFor = <Secret>(
   O.map(sendsTo, ({ collector, authorization }) => ({ url: collector, authorization }))
 
 /**
- * The variable of the Cloudflare token every preview's deploy job takes: the owner's own account-owned
- * token for the previews' account (Benjamin, 2026-11-22: "Use my own token"), which the repository's stack writes to
- * GitHub and never mints.
+ * Names the account-owned credential used for preview deploys. The repository stack reads it from
+ * 1Password and publishes it as a preview environment secret.
  *
  * @category constants
  */
@@ -602,6 +740,10 @@ export const previewTokenVariable = "PREVIEW_CLOUDFLARE_API_TOKEN"
 export const previewAccountVariable = "PREVIEW_CLOUDFLARE_ACCOUNT_ID"
 
 /**
+ * The repository's stack deployed without the Cloudflare token previews deploy with
+ *
+ * **Details**
+ *
  * The repository's stack was deployed without the token the previews' jobs deploy with.
  *
  * @category errors
@@ -629,12 +771,12 @@ export class MissingPreviewToken extends S.TaggedError<MissingPreviewToken, { re
   }
 }
 
-/**
- * `MissingPreviewToken` on the wire.
- *
- * @category errors
- */
 export declare namespace MissingPreviewToken {
+  /**
+   * The encoded form accepted by the `MissingPreviewToken` schema, with `variable`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "MissingPreviewToken"
     readonly variable: VariableName.Encoded
@@ -645,7 +787,19 @@ export declare namespace MissingPreviewToken {
  * The token the previews' jobs deploy with: the one the owner gave, or the stack stops. None is minted,
  * because the login this stack is deployed with does not reach the previews' account.
  *
- * @example givenPreviewToken(O.none()) // Result.fail(MissingPreviewToken)
+ * **Example** (Refusing a preview without its deployment token)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { givenPreviewToken } from "@beep/infra/StagePlan"
+ *
+ * const decision = givenPreviewToken(O.none())
+ * const reason = Result.isFailure(decision) ? decision.failure._tag : ""
+ * reason // => "MissingPreviewToken"
+ * ```
+ *
+ * @category getters
  */
 export const givenPreviewToken = <Token>(given: O.Option<Token>): Result.Result<Token, MissingPreviewToken> =>
   Result.fromOption(given, () => MissingPreviewToken.make({ variable: previewTokenVariable }))
@@ -658,6 +812,10 @@ export const givenPreviewToken = <Token>(given: O.Option<Token>): Result.Result<
 export const withoutModelKeyFlag = "DEPLOY_WITHOUT_MODEL_KEY"
 
 /**
+ * A stage whose plan names a model key, deployed with none and without the flag that means it
+ *
+ * **Details**
+ *
  * A stage whose plan names a model key was deployed with none, and nobody said that was meant.
  *
  * @category errors
@@ -685,12 +843,12 @@ export class MissingModelKey extends S.TaggedError<MissingModelKey, { readonly b
   }
 }
 
-/**
- * `MissingModelKey` on the wire.
- *
- * @category errors
- */
 export declare namespace MissingModelKey {
+  /**
+   * The encoded form accepted by the `MissingModelKey` schema, with `stage`, `variable`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "MissingModelKey"
     readonly stage: StageName.Encoded
@@ -703,8 +861,23 @@ export declare namespace MissingModelKey {
  * A stage whose plan names one stops without it (decision "infra, a missing model key"): a mistyped name would
  * otherwise show only as "answered by rules". The flag deploys without one on purpose.
  *
- * @example modelKeyFor({ stage: "prod", source: prod.modelKey, key: O.none(), withoutOnPurpose: false }) // Result.fail(MissingModelKey), where prod is planFor("prod")'s plan
- * @example modelKeyFor({ stage: "pr-42", source: preview.modelKey, key: O.some(key), withoutOnPurpose: false }) // Result.succeed(O.none()), where preview is planFor("pr-42")'s plan
+ * **Example** (Requiring a production model key and ignoring it for previews)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { modelKeyFor, planFor } from "@beep/infra/StagePlan"
+ *
+ * const production = planFor("prod").pipe(Result.getOrThrow)
+ * const missing = modelKeyFor({ stage: "prod", source: production.modelKey, key: O.none(), withoutOnPurpose: false })
+ * const reason = Result.isFailure(missing) ? missing.failure._tag : ""
+ * reason // => "MissingModelKey"
+ * const preview = planFor("pr-42").pipe(Result.getOrThrow)
+ * const unused = modelKeyFor({ stage: "pr-42", source: preview.modelKey, key: O.some("unused"), withoutOnPurpose: false })
+ * unused // => Result.succeed(O.none())
+ * ```
+ *
+ * @category getters
  */
 export const modelKeyFor = <Key>(input: {
   readonly stage: StageName

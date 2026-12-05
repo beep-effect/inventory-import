@@ -9,7 +9,11 @@ import { useAtomValue } from "@effect/atom-react"
 import { isNarrow } from "./ContentWidth.atoms.ts"
 import { Skeleton } from "./components/skeleton.tsx"
 
-/** The import's step bar while the import page's code is on its way: the same band, 48px, 56 on a phone. */
+/**
+ * The import's step bar while the import page's code is on its way: the same band, 48px, 56 on a phone.
+ *
+ * @category constructors
+ */
 export function StepsSkeleton() {
   // On a desk the steps are in the shell's top bar, so the page has no band to hold a place for.
   const narrow = useAtomValue(isNarrow)

@@ -42,6 +42,11 @@ interface DataTableFacetedFilterProps<TData extends RowData, TValue> {
   }
 }
 
+/**
+ * Narrow table rows by choosing from the values offered for a column.
+ *
+ * @category constructors
+ */
 export function DataTableFacetedFilter<TData extends RowData, TValue>({
   column,
   ...props

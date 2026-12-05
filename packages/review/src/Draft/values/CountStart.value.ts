@@ -9,14 +9,26 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
-/** A count starts at zero before its first member is counted. */
+/**
+ * A count before any member
+ *
+ * **Details**
+ *
+ * A count starts at zero before its first member is counted.
+ *
+ * @category models
+ */
 export class CountStart extends S.Opaque<CountStart, { readonly brand: unique symbol }>()(
   S.Struct({
     value: S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0)), S.withDecodingDefaultTypeKey(Effect.succeed(0)))
   }).pipe($I.annotate("CountStart", { description: "A count before any member" }))
 ) {}
-/** `CountStart` as it is encoded. */
 export declare namespace CountStart {
+  /**
+   * `CountStart` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly value?: number
   }

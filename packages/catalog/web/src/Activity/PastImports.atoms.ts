@@ -38,16 +38,28 @@ export const confirmedImports = catalogApi.query((api) => api.imports.confirmed(
 export const confirmedImportRows = Atom.map(answerOf(confirmedImports), rowsUntilRead)
 
 const pastImportsAnswer = answerOf(pastImports)
-/** The confirmed imports as a list follows them: empty until they have been read. */
+/**
+ * The confirmed imports as a list follows them: empty until they have been read.
+ *
+ * @category constants
+ */
 export const pastImportRows = Atom.map(pastImportsAnswer, (answer) =>
   answer.pipe(
     O.map((page) => page.imports),
     rowsUntilRead
   )
 )
-/** Every column, as Activity's list follows them. */
+/**
+ * Every column, as Activity's list follows them.
+ *
+ * @category constants
+ */
 export const pastImportColumnList = Atom.make(pastImportColumns)
-/** The few columns that fit the first screen, as its list follows them. */
+/**
+ * The few columns that fit the first screen, as its list follows them.
+ *
+ * @category constants
+ */
 export const pastImportShortColumnList = Atom.make(pastImportColumnsShort)
 
 /**

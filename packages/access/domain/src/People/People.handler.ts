@@ -63,7 +63,7 @@ const auditLine: {
 /**
  * Everyone in the actor's organization. Any member may read it.
  *
- * @category handlers
+ * @category programs
  */
 export const listPeople = Effect.fnUntraced(function* (): Effect.fn.Return<
   ReadonlyArray<Person>,
@@ -80,7 +80,7 @@ export const listPeople = Effect.fnUntraced(function* (): Effect.fn.Return<
  * with that email, or they are already a member with another role. Already there with the role asked for is the
  * same add: the person comes back and nothing is written.
  *
- * @category handlers
+ * @category programs
  */
 export const addPerson = Effect.fnUntraced(function* (
   command: AddPerson
@@ -141,7 +141,7 @@ const personNamed: {
  * Gives a member a role. Refused with `LastAdmin` when it would leave the organization with no admin; the audit
  * line is written only if the role was.
  *
- * @category handlers
+ * @category programs
  */
 export const changeRole = Effect.fnUntraced(function* (change: {
   readonly member: MemberId
@@ -179,7 +179,7 @@ export const changeRole = Effect.fnUntraced(function* (change: {
 /**
  * Removes a member from the organization. Refused with `LastAdmin` when it would leave no admin.
  *
- * @category handlers
+ * @category programs
  */
 export const removePerson = Effect.fnUntraced(function* (
   member: MemberId

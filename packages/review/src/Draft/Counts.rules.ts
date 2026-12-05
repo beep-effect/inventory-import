@@ -6,18 +6,17 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
-import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { Gathered } from "./Groups.rules.ts"
-import { fixGroupOf, gathered } from "./Groups.rules.ts"
+import { variantsOf } from "./Groups.rules.ts"
 import { AppliedHow } from "./values/AppliedHow.value.ts"
 import { CellMark } from "./values/CellMark.value.ts"
 import type { Counts } from "./values/Counts.value.ts"
 import { completeCounts } from "./values/Counts.value.ts"
-import type { FixGroup } from "./values/FixGroup.value.ts"
+import { FixGroup } from "./values/FixGroup.value.ts"
 import { RowView } from "./values/RowView.value.ts"
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -31,60 +30,65 @@ const byRule = (mark: CellMark): boolean => CellMark.guards.Applied(mark) && App
 const fromFix = (mark: CellMark): boolean =>
   CellMark.guards.Applied(mark) && AppliedHow.isAnyOf(["Accepted", "Ruled"])(mark.how)
 
-/** Needs + cannot + ready + out + stored = total, and the kinds add up to needs. */
+/**
+ * Needs + cannot + ready + out + stored = total, and the kinds add up to needs.
+ *
+ * @category getters
+ */
 export function count(views: ReadonlyArray<RowView>): Counts {
-  const kinds = MutableHashMap.empty<string, number>()
-  let unfixable = 0
-  let blocked = 0
-  let ready = 0
-  let out = 0
-  let stored = 0
-  let applied = 0
-  for (const view of views) {
-    RowView.match(view, {
-      Out: () => {
-        out += 1
-      },
-      Stored: () => {
-        stored += 1
-      },
-      Ready: () => {
-        ready += 1
-      },
-      Cannot: () => {
-        unfixable += 1
-      },
-      Needs: (view) => {
-        if (view.blocked) {
-          blocked += 1
-          return
-        }
-        const kind = view.problem.kind
-        const seen = MutableHashMap.get(kinds, kind)
-        if (O.isSome(seen)) MutableHashMap.set(kinds, kind, seen.value + 1)
-        else MutableHashMap.set(kinds, kind, 1)
-      }
-    })
-    for (const fix of view.row.applied) {
-      if (O.exists(O.fromUndefinedOr(view.marks[fix.column]), byRule)) applied += 1
+  const totals = A.reduce(
+    views,
+    { unfixable: 0, blocked: 0, ready: 0, out: 0, stored: 0, kinds: HashMap.empty<string, number>(), applied: 0 },
+    (totals, view) => {
+      const applied = A.countBy(view.row.applied, (fix) => O.exists(O.fromUndefinedOr(view.marks[fix.column]), byRule))
+      const counted = { ...totals, applied: totals.applied + applied }
+      return RowView.match(view, {
+        Out: () => ({ ...counted, out: totals.out + 1 }),
+        Stored: () => ({ ...counted, stored: totals.stored + 1 }),
+        Ready: () => ({ ...counted, ready: totals.ready + 1 }),
+        Cannot: () => ({ ...counted, unfixable: totals.unfixable + 1 }),
+        Needs: (view) => ({
+          ...counted,
+          blocked: totals.blocked + (view.blocked ? 1 : 0),
+          kinds: view.blocked
+            ? totals.kinds
+            : HashMap.modifyAt(totals.kinds, view.problem.kind, (seen) => O.some(O.isSome(seen) ? seen.value + 1 : 1))
+        })
+      })
     }
-  }
-  return completeCounts({ unfixable, blocked, ready, out, stored, kinds: HashMap.fromIterable(kinds), applied })
+  )
+  return completeCounts(totals)
 }
 
-/** The rule fixes in force, grouped the same way, so a group can be undone at once. */
+/**
+ * The rule fixes in force, grouped the same way, so a group can be undone at once.
+ *
+ * @category getters
+ */
 export function appliedGroups(views: ReadonlyArray<RowView>): ReadonlyArray<FixGroup> {
-  const found = MutableHashMap.empty<string, Gathered>()
-  for (const view of views) {
-    for (const fix of view.row.applied) {
-      const applied = O.filter(R.get(view.marks, fix.column), fromFix)
-      if (O.isNone(applied)) continue
-      const mark = applied.value
-      const id = O.match(fix.group, { onNone: () => `${fix.column}:${fix.to}`, onSome: (group) => group })
-      const seen = MutableHashMap.get(found, id)
-      if (O.isSome(seen)) seen.value.add(view.row.id, mark.from, fix)
-      else MutableHashMap.set(found, id, gathered({ fix, rowId: view.row.id, from: mark.from }))
-    }
-  }
-  return found.pipe(A.fromIterable, A.map(fixGroupOf))
+  const fixes = A.flatMap(views, (view) =>
+    A.filterMap(
+      view.row.applied,
+      Filter.fromPredicateOption((fix) =>
+        O.map(O.filter(R.get(view.marks, fix.column), fromFix), (mark) => ({
+          id: O.getOrElse(fix.group, () => `${fix.column}:${fix.to}`),
+          fix,
+          rowId: view.row.id,
+          from: mark.from
+        }))
+      )
+    )
+  )
+  // Prefix record keys so numeric group IDs also stay in first-seen order.
+  return A.map(R.values(A.groupBy(fixes, ({ id }) => `:${id}`)), (group) => {
+    const first = A.headNonEmpty(group)
+    return FixGroup.fromFix(first.fix, {
+      id: first.id,
+      heading: O.isSome(first.fix.label)
+        ? { kind: "Labelled", label: first.fix.label.value }
+        : { kind: A.some(group, ({ fix }) => fix.to !== first.fix.to) ? "Mixed" : "Value" },
+      variants: variantsOf(A.map(group, ({ from }) => from)),
+      rowIds: A.map(group, ({ rowId }) => rowId)
+    })
+  })
 }

@@ -37,7 +37,7 @@ import type { State } from "alchemy/State"
 
 import { github } from "@beep/infra/GitHub"
 import { InfraStage } from "@beep/infra/InfraStage"
-import { GivenLocalSettings, inventory } from "@beep/infra/Inventory"
+import { GivenLocalSettings, KeptAcrossRestarts, inventory } from "@beep/infra/Inventory"
 import {
   MissingModelKey,
   MissingPreviewAccess,
@@ -530,6 +530,36 @@ for (const { name, env, variable } of [
 const sharedPassword = "synthetic-shared-password"
 const inventoryForStage = inventory.pipe(InfraStage.provided, refusalsAsConfig)
 const localInventory = inventory.pipe(Effect.provideServiceEffect(InfraStage, InfraStage.personal), refusalsAsConfig)
+
+layer(
+  Layer.merge(
+    declarationLayer({ stage: "dev_ada", env: {} }),
+    Layer.succeed(Alchemy.AlchemyContext, { dev: true, dotAlchemy: ".alchemy", adopt: false })
+  )
+)("local inventory HTTPS", (it) => {
+  it.effect(
+    "the model Worker reads the secure cookie issued by the named local site",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof localInventory> | Alchemy.Stack | State
+    > {
+      const origin = "https://inventory-checkout.localhost:2443"
+      yield* localInventory.pipe(
+        Effect.provideService(KeptAcrossRestarts, true),
+        Effect.provideService(
+          ConfigProvider.ConfigProvider,
+          ConfigProvider.fromUnknown({ PORTLESS_URL: origin, PORT: "4456", USER: "ada" })
+        )
+      )
+      const stack = yield* Alchemy.Stack
+      const model = stack.resources.ModelWorker
+      assertDefined(model)
+      expect(model.Props.env.BETTER_AUTH_SECURE_COOKIES).toBe("true")
+      expect(websiteEnv(stack).BETTER_AUTH_URL).toBe(origin)
+    })
+  )
+})
 
 layer(
   Layer.merge(

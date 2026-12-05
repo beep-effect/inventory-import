@@ -37,7 +37,7 @@ one you can run yourself, to put open decisions to him as questions.
 | After editing TypeScript and before committing it; when Benjamin states a reusable coding preference | `traits`, with the `traits` MCP server | Call `check_traits` on the files you changed; a finding is advice, read against the code and named in the hand-back, and fails nothing. Never save a trait with `derive_trait`: draft it, ask Benjamin, then write the file and its decision. The five rules and how they are checked are in [standards/traits.md](standards/traits.md); decisions in `explorations/traits/decisions/` |
 | Turborepo tasks, caching, `turbo.json` | `turborepo` | Reads the docs bundled in the installed `turbo` package |
 | OAuth callbacks on named local dev URLs | `oauth` | Provider-specific callback setup for Portless. Follow the origin rules in [auth.md](auth.md). |
-| Named local dev URLs | `portless` | `bun run --cwd apps/inventory dev:portless` serves the app as `inventory` |
+| Named local dev URLs | [portless](../.agents/skills/portless/SKILL.md) | Use the normal dev command and open its checkout-specific HTTPS URL. The [local development guide](local-development.md) covers workstation trust, route discovery and private telemetry. |
 | Ontology work (classes, mappings, SPARQL) | the `ontology-*` skills, `sparql-expert` | For `explorations/erp-ontology` only, not the app. Each reads `.agents/skills/_shared/project-profile.md` first: it holds this repository's ontology decisions and wins over skill text |
 | Cutting filler from prose | `unslop` | On documents and messages, never on code |
 | A screen looks generic | `design-taste-frontend` | App screens only: read its `references/app-screens.md` and run `inspect.mjs --app`. Never its page build (pictures and fonts from the network; our policy blocks them). Where it and "UI" in [ui](ui.md) disagree, "UI" wins |
@@ -97,6 +97,15 @@ The command checks the changes and opens one pull request for the package with t
 It records the reviewed fingerprints alongside the edits. Run the same command again to check for fresh work.
 When the reviewed code and comments are unchanged, it prints that there is nothing to review and makes no
 model calls.
+
+For a review that belongs in a larger pull request, start at a clean commit in that branch and run
+`bun run beep docs loop <package> --apply-only`. The command applies comment changes and updates the ledgers
+in the current worktree, then prints the verdicts for the pull request body. The owning pull request supplies
+the checks and publication. Use the same flag when resuming an interrupted apply-only review.
+
+For a migration pass, add `--written-categories` to review the current written categories and the documented
+functions still missing one. The package ledger fingerprints the reviewed code and blocks. The command reports
+unclassified exports that first need a documentation block.
 
 ## Sub-agents
 

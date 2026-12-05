@@ -90,12 +90,28 @@ const screenOf = (key: string): O.Option<string> => {
  * The parts of the screen a saved-progress key of this version names, each as it was before the key escaped it, or
  * None for any other key. The inverse of the escaping `progressKey` gives a part.
  *
- * @example screenParts(progressKey({ ...scope, screen: "import:ab%c:waiting:t1" })) // some(["import", "ab%c", "waiting", "t1"])
+ * **Example** (Recovering an import ID with a literal percent sign)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
+ * import { screenParts } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
+ *
+ * const key = progressKey({ organizationId: "org", memberId: "reader", screen: "import:ab%c:waiting:t1" })
+ * O.getOrNull(screenParts(key))
+ * // => ["import", "ab%c", "waiting", "t1"]
+ * ```
+ *
+ * @category getters
  */
 export const screenParts = (key: string): O.Option<ReadonlyArray<string>> =>
   O.map(screenOf(key), (screen) => A.map(Str.split(screenSeparator)(screen), Str.replaceAll(escapedPercent, "%")))
 
-/** Keys from the row-save versions of the draft, including the oldest shared entry. */
+/**
+ * Keys from the row-save versions of the draft, including the oldest shared entry.
+ *
+ * @category getters
+ */
 export const legacyReviewQueueKeys = (keys: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.filter(keys, (key) =>
     O.exists(screenOf(key), (encoded) => {
@@ -104,7 +120,11 @@ export const legacyReviewQueueKeys = (keys: ReadonlyArray<string>): ReadonlyArra
     })
   )
 
-/** The queue of one import, for one member of one organization and the tab that made the presses. */
+/**
+ * The queue of one import, for one member of one organization and the tab that made the presses.
+ *
+ * @category getters
+ */
 export const reviewQueueKey = (
   scope: Omit<ProgressScope, "screen"> & {
     readonly importId: ImportId
@@ -112,7 +132,11 @@ export const reviewQueueKey = (
   }
 ): string => progressKey({ ...scope, screen: `import:${scope.importId}:acts:${scope.tab}` })
 
-/** The other tabs' saved queues for the same member and import. */
+/**
+ * The other tabs' saved queues for the same member and import.
+ *
+ * @category getters
+ */
 export const otherReviewQueues = (input: {
   readonly key: string
   readonly tab: string
@@ -133,7 +157,11 @@ export const otherReviewQueues = (input: {
   })
 }
 
-/** Whether this tab has a saved review act that still needs to be sent or settled. */
+/**
+ * Whether this tab has a saved review act that still needs to be sent or settled.
+ *
+ * @category predicates
+ */
 export const tabHasReviewActs = (input: {
   readonly tab: string
   readonly storage: Pick<BrowserStorage, "keys" | "read">
@@ -165,7 +193,11 @@ const dropLegacyReviewQueues = (storage: Pick<BrowserStorage, "keys" | "remove">
   })
 }
 
-/** Open the new queue without reading or migrating any payload belonging to the previous draft. */
+/**
+ * Open the new queue without reading or migrating any payload belonging to the previous draft.
+ *
+ * @category programs
+ */
 export const restoreReviewQueue = Effect.fn("ReviewQueue.restore")(function* (input: {
   readonly key: string
   readonly storage: Pick<BrowserStorage, "keys" | "read" | "remove">
@@ -178,7 +210,11 @@ export const restoreReviewQueue = Effect.fn("ReviewQueue.restore")(function* (in
   })
 })
 
-/** Persist the exact queue before an act is sent. False means the browser refused to keep it. */
+/**
+ * Persist the exact queue before an act is sent. False means the browser refused to keep it.
+ *
+ * @category programs
+ */
 export const saveReviewQueue = Effect.fn("ReviewQueue.save")(function* (input: {
   readonly key: string
   readonly queue: StoredReviewQueue
@@ -191,18 +227,35 @@ export const saveReviewQueue = Effect.fn("ReviewQueue.save")(function* (input: {
   return yield* Effect.sync(() => O.isSome(input.storage.write(input.key, text)))
 })
 
-/** A tab's queue must be stored before a command can leave the browser. */
+/**
+ * The browser refused to save a review act before sending it
+ *
+ * **Details**
+ *
+ * A tab's queue must be stored before a command can leave the browser.
+ *
+ * @category errors
+ */
 export class ReviewQueueNotKept extends S.TaggedError<ReviewQueueNotKept, { readonly brand: unique symbol }>(
   $I.id("ReviewQueueNotKept")
 )("ReviewQueueNotKept", {}, { description: "The browser refused to save a review act before sending it" }) {}
 
 export declare namespace ReviewQueueNotKept {
+  /**
+   * The encoded form accepted by the `ReviewQueueNotKept` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ReviewQueueNotKept"
   }
 }
 
-/** Claim the next act so a reload can retry it under the original id. */
+/**
+ * Claim the next act so a reload can retry it under the original id.
+ *
+ * @category programs
+ */
 export const claimReviewAct = Effect.fn("ReviewQueue.claim")(function* (input: {
   readonly key: string
   readonly queue: ReadonlyArray<ReviewActEntry>

@@ -82,7 +82,7 @@ const effectIdiomsLookupCommand = Command.make(
 /**
  * `beep effect-idioms` command group.
  *
- * @category cli-commands
+ * @category programs
  */
 export const effectIdiomsCommand = Command.make("effect-idioms", {}, () =>
   printLines([

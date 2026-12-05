@@ -129,12 +129,14 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
 /**
  * What a signed-in member sees: the sidebar with the organization, the pages and who is using it, and the current
  * page beside it. Its own chunk, with the API client and every page's skeleton: the sign-in screen loads without it.
+ *
+ * @category constructors
  */
 export default function Workspace() {
   const { path, params } = useAtomValue(location)
   // The browser asks before the page is left while an import has rows still to be sent, whatever page is shown.
   useAtomMount(askBeforeLeaving)
-  // An address that names no page shows the first one, as before.
+  // An address that names no page shows the first one.
   const current = O.orElse(
     A.findFirst(appPages, (page) => page.path === path),
     () => A.head(appPages)

@@ -4,6 +4,8 @@
  * profile beep-effect runs it in (`.oxlintrc.deprecated-apis.jsonc`): one rule, an error, on the same engine
  * (`tsrs-lint`).
  *
+ * **Details**
+ *
  * What the law adds is that nothing is left unread and nothing is turned off. oxlint passes over a file its config
  * ignores, drops a finding a comment or an `overrides` entry turns off, and reads a file no tsconfig includes without
  * its package's types (no Node types, so a deprecated `node:url` function passes), each without a word. So the law:
@@ -126,6 +128,16 @@ const UnmatchedLog = S.String.pipe(
   })
 )
 const readUnmatched = readerOf({ codec: UnmatchedLog, name: "UnmatchedLog" })
+/**
+ * No deprecated API is used, or each use, or why that could not be told
+ *
+ * **Details**
+ *
+ * The decoded value of `DeprecatedApisFinding`.
+ * The encoded value of `DeprecatedApisFinding`, written out, and each of its cases.
+ *
+ * @category models
+ */
 export const DeprecatedApisFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},
@@ -156,72 +168,191 @@ export const DeprecatedApisFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `DeprecatedApisFinding`.
- *
- * @category models
- */
 export type DeprecatedApisFinding = typeof DeprecatedApisFinding.Type
 
-/** The encoded value of `DeprecatedApisFinding`, written out, and each of its cases. */
 export declare namespace DeprecatedApisFinding {
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<DeprecatedApisFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `DeprecatedApisFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `DeprecatedApisFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<DeprecatedApisFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `DeprecatedApisFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `DeprecatedApisFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<DeprecatedApisFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `DeprecatedApisFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `DeprecatedApisFinding` in its serialized form, with `place`, `note`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
       readonly note: string
     }
   }
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<DeprecatedApisFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `DeprecatedApisFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `DeprecatedApisFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<DeprecatedApisFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `DeprecatedApisFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `DeprecatedApisFinding` in its serialized form, with `listed`, `read`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly listed: number
       readonly read: number
     }
   }
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"Unowned"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Unowned = Extract<DeprecatedApisFinding, { readonly _tag: "Unowned" }>
+  /**
+   * The wire representation of the `Unowned` case of `DeprecatedApisFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unowned {
+    /**
+     * The `Unowned` case of `DeprecatedApisFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unowned"
       readonly file: string
     }
   }
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"Loosened"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Loosened = Extract<DeprecatedApisFinding, { readonly _tag: "Loosened" }>
+  /**
+   * The wire representation of the `Loosened` case of `DeprecatedApisFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Loosened {
+    /**
+     * The `Loosened` case of `DeprecatedApisFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Loosened"
       readonly why: string
     }
   }
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"Silenced"`.
+   *
+   * @category models
+   */
   export type Silenced = Extract<DeprecatedApisFinding, { readonly _tag: "Silenced" }>
+  /**
+   * The wire representation of the `Silenced` case of `DeprecatedApisFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Silenced {
+    /**
+     * The `Silenced` case of `DeprecatedApisFinding` in its serialized form, with `place`, `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Silenced"
       readonly place: string
       readonly directive: string
     }
   }
+  /**
+   * The encoded form accepted by the `DeprecatedApisFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Refused.Encoded
@@ -238,7 +369,7 @@ const fail = (message: string): Line => err(`deprecated:check FAIL  ${message}`)
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const deprecatedApisSentence: (finding: DeprecatedApisFinding) => Line = DeprecatedApisFinding.match({
   Clean: () => out("deprecated:check OK  no deprecated API is used (.agents/ and scratchpad/ are not read)"),
@@ -278,7 +409,7 @@ const oneLine = collapsedLine
 /**
  * Reads every code file git would commit, from the repository's root.
  *
- * @category rules
+ * @category programs
  */
 export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(function* (): Effect.fn.Return<
   ReadonlyArray<DeprecatedApisFinding>,

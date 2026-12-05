@@ -10,7 +10,8 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
-import * as MutableHashSet from "effect/MutableHashSet"
+import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as Ordering from "effect/Ordering"
@@ -31,7 +32,11 @@ class SizedColumn extends S.Opaque<SizedColumn, { readonly brand: unique symbol 
     keep: S.Boolean.pipe(S.annotateKey({ description: "Whether the column must stay in the table" }))
   }).pipe($I.annotate("SizedColumn", { description: "A measured column before table widths are assigned" }))
 ) {}
-/** A column's measurements before planning. */
+/**
+ * A column's measurements before planning.
+ *
+ * @category models
+ */
 export type SizedColumnInput = Parameters<typeof SizedColumn.make>[0]
 
 /** Widths and visibility for the columns in one table. */
@@ -45,9 +50,40 @@ class ColumnPlan extends S.Opaque<ColumnPlan, { readonly brand: unique symbol }>
   }).pipe($I.annotate("ColumnPlan", { description: "Columns left in the table or moved to row detail" }))
 ) {}
 
-/** Structural equality for published table plans. */
+/**
+ * Structural equality for published table plans.
+ *
+ * @category predicates
+ */
 export const sameColumnPlan: {
+  /**
+   * Data-last. Comparing a new layout with the saved one.
+   *
+   * **Example** (Comparing a new layout with the saved one)
+   *
+   * ```ts
+   * import { planColumns, sameColumnPlan } from "@inventory/review/Grid/ColumnPlan.rules"
+   *
+   * const layout = () => planColumns({ columns: [], room: 300, fixed: 20 })
+   *
+   * const matches = sameColumnPlan(layout())
+   * matches(layout()) // => true
+   * ```
+   */
   (that: ColumnPlan): (self: ColumnPlan) => boolean
+  /**
+   * Data-first. Recognizing equivalent layouts computed independently.
+   *
+   * **Example** (Recognizing equivalent layouts computed independently)
+   *
+   * ```ts
+   * import { planColumns, sameColumnPlan } from "@inventory/review/Grid/ColumnPlan.rules"
+   *
+   * const layout = () => planColumns({ columns: [], room: 300, fixed: 20 })
+   *
+   * sameColumnPlan(layout(), layout()) // => true
+   * ```
+   */
   (self: ColumnPlan, that: ColumnPlan): boolean
 } = dual(2, S.toEquivalence(ColumnPlan))
 
@@ -55,7 +91,11 @@ export const sameColumnPlan: {
  * Widths for the columns the person is showing, given the room the table has and what it takes beside them
  * (`fixed`: the status and actions columns).
  *
- * @example
+ * **Example** (Folding the lowest-priority column first)
+ *
+ * ```ts
+ * import { planColumns } from "@inventory/review/Grid/ColumnPlan.rules"
+ *
  * planColumns({
  *   columns: [
  *     { id: "name", size: "Fill", need: 200, priority: 9, keep: true },
@@ -64,7 +104,11 @@ export const sameColumnPlan: {
  *   ],
  *   fixed: 240,
  *   room: 700
- * }).folded // ["note"]: the lowest priority goes first, and the name keeps its 200
+ * }).folded
+ * // => ["note"]
+ * ```
+ *
+ * @category getters
  */
 export function planColumns(input: {
   readonly columns: ReadonlyArray<SizedColumnInput>
@@ -73,9 +117,8 @@ export function planColumns(input: {
 }): ColumnPlan {
   const { fixed, room } = input
   const columns = A.map(input.columns, (column) => SizedColumn.make(column))
-  const folded = MutableHashSet.empty<string>()
-  const isShown = (column: SizedColumn): boolean => !MutableHashSet.has(folded, column.id)
-  const total = (): number => A.reduce(columns, fixed, (sum, column) => (isShown(column) ? sum + column.need : sum))
+  const total = (folded: HashSet.HashSet<string>): number =>
+    A.reduce(columns, fixed, (sum, column) => (HashSet.has(folded, column.id) ? sum : sum + column.need))
 
   // The lowest priority first; between equals, the one furthest right. `Fit` columns go before any `Fill` one.
   const candidates = A.sort(
@@ -91,13 +134,16 @@ export function planColumns(input: {
         ? ColumnSize.match(a.column.size, { Fit: (): Ordering.Ordering => -1, Fill: (): Ordering.Ordering => 1 })
         : Num.sign(a.column.priority - b.column.priority || b.index - a.index)
   )
-  for (const { column } of candidates) {
-    if (total() <= room) break
-    MutableHashSet.add(folded, column.id)
-  }
-
-  const shown = A.filter(columns, isShown)
-  const used = total()
+  const empty = HashSet.empty<string>()
+  const folds = Iterable.unfold({ index: 0, folded: empty }, ({ index, folded }) => {
+    const candidate = A.get(candidates, index)
+    if (O.isNone(candidate) || total(folded) <= room) return O.none()
+    const next = HashSet.add(folded, candidate.value.column.id)
+    return O.some([next, { index: index + 1, folded: next }])
+  })
+  const folded = Iterable.reduce(folds, empty, (_, next) => next)
+  const shown = A.filter(columns, (column) => !HashSet.has(folded, column.id))
+  const used = total(folded)
   const scrolls = used > room
   const fills = A.filter(shown, (column) => ColumnSize.is.Fill(column.size))
   // What is left over goes to the `Fill` columns in equal parts; with none, the first column takes it.
@@ -117,7 +163,7 @@ export function planColumns(input: {
     })),
     flex,
     folded: A.map(
-      A.filter(columns, (column) => MutableHashSet.has(folded, column.id)),
+      A.filter(columns, (column) => HashSet.has(folded, column.id)),
       (column) => column.id
     ),
     minWidth: used,
@@ -125,6 +171,10 @@ export function planColumns(input: {
   })
 }
 
-/** A column's priority as the rule reads it: its own number, else 1 for a `core` column and 0 for the rest. */
+/**
+ * A column's priority as the rule reads it: its own number, else 1 for a `core` column and 0 for the rest.
+ *
+ * @category getters
+ */
 export const priorityOf = (column: { readonly priority: O.Option<number>; readonly core: boolean }): number =>
   O.match(column.priority, { onNone: () => (column.core ? 1 : 0), onSome: (priority) => priority })

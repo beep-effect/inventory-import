@@ -22,7 +22,11 @@ export const readBrowserDateText = (text: string): O.Option<DateTime.Utc> => dec
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
 
-/** A moment from the server, decoded where its payload is read, as the person's own date and time. */
+/**
+ * A moment from the server, decoded where its payload is read, as the person's own date and time.
+ *
+ * @category formatting
+ */
 export const when = (at: DateTime.Utc): string => DateTime.formatIntl(at, dateTime)
 
 const dayTime = new Intl.DateTimeFormat(undefined, {
@@ -41,9 +45,44 @@ const isThisYear: {
   return year(at) === year(now)
 })
 
-/** A date and time for a table column: the year is left out while it is this year ("Nov 14, 5:28 AM"). */
+/**
+ * A date and time for a table column: the year is left out while it is this year ("Nov 14, 5:28 AM").
+ *
+ * @category formatting
+ */
 export const whenShort: {
+  /**
+   * Data-last. Showing the year for a previous summer.
+   *
+   * **Example** (Showing the year for a previous summer)
+   *
+   * ```ts
+   * import { whenShort } from "@inventory/ui/Dates.rules"
+   * import * as DateTime from "effect/DateTime"
+   *
+   * const at = DateTime.makeUnsafe("2024-07-15T12:00:00Z")
+   *
+   * const now = DateTime.makeUnsafe("2025-07-15T12:00:00Z")
+   * const expected = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(DateTime.toDateUtc(at))
+   * whenShort(now)(at) === expected // => true
+   * ```
+   */
   (now: DateTime.Utc): (at: DateTime.Utc) => string
+  /**
+   * Data-first. Using the short format within the same year.
+   *
+   * **Example** (Using the short format within the same year)
+   *
+   * ```ts
+   * import { whenShort } from "@inventory/ui/Dates.rules"
+   * import * as DateTime from "effect/DateTime"
+   *
+   * const at = DateTime.makeUnsafe("2024-07-15T12:00:00Z")
+   *
+   * const expected = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(DateTime.toDateUtc(at))
+   * whenShort(at, at) === expected // => true
+   * ```
+   */
   (at: DateTime.Utc, now: DateTime.Utc): string
 } = dual(2, (at: DateTime.Utc, now: DateTime.Utc): string =>
   DateTime.formatIntl(at, isThisYear(at, now) ? dayTime : dateTime)
@@ -52,7 +91,45 @@ export const whenShort: {
 const dayOnly = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
 const dayAndYear = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" })
 
-/** A moment as the person's own date, for a column too narrow for the time. The year shows once it is not this one. */
-export const day: typeof whenShort = dual(2, (at: DateTime.Utc, now: DateTime.Utc): string =>
+/**
+ * A moment as the person's own date, for a column too narrow for the time. The year shows once it is not this one.
+ *
+ * @category formatting
+ */
+export const day: {
+  /**
+   * Data-last. Showing the year for a previous summer.
+   *
+   * **Example** (Showing the year for a previous summer)
+   *
+   * ```ts
+   * import { day } from "@inventory/ui/Dates.rules"
+   * import * as DateTime from "effect/DateTime"
+   *
+   * const at = DateTime.makeUnsafe("2024-07-15T12:00:00Z")
+   *
+   * const now = DateTime.makeUnsafe("2025-07-15T12:00:00Z")
+   * const expected = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(DateTime.toDateUtc(at))
+   * day(now)(at) === expected // => true
+   * ```
+   */
+  (now: DateTime.Utc): (at: DateTime.Utc) => string
+  /**
+   * Data-first. Using the short format within the same year.
+   *
+   * **Example** (Using the short format within the same year)
+   *
+   * ```ts
+   * import { day } from "@inventory/ui/Dates.rules"
+   * import * as DateTime from "effect/DateTime"
+   *
+   * const at = DateTime.makeUnsafe("2024-07-15T12:00:00Z")
+   *
+   * const expected = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(DateTime.toDateUtc(at))
+   * day(at, at) === expected // => true
+   * ```
+   */
+  (at: DateTime.Utc, now: DateTime.Utc): string
+} = dual(2, (at: DateTime.Utc, now: DateTime.Utc): string =>
   DateTime.formatIntl(at, isThisYear(at, now) ? dayOnly : dayAndYear)
 )

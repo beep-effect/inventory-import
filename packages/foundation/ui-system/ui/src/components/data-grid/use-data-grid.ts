@@ -1,18 +1,9 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * Its native Map and Set moved to Effect's collections (collections:check, 2026-11-29): the rows by index are a
- * `MutableHashMap`, the utility column ids a `HashSet`, and the rows a shortcut deletes a list without repeats.
- * One grid on screen is one instance, made for its `useId` (`gridInstance`): what upstream kept in refs (the table, the
- * two virtualizers, the rows by index, the focus waiting for a row, the pending edit) is that instance's own, and its
- * handlers are made once with it and read, when they run, the props of the last commit, as upstream's refs did. The
- * listeners upstream's effects added are added when React gives the grid its element (`dataGridRef` starts them as
- * its node is set, `onScreenRef`) and removed when it takes the element back; what upstream ran after a commit runs
- * after a commit of the table (`afterEachCommit`, `afterCommitOf`); what upstream did on unmount is the finalizer of
- * `gridMounted`.
+ * Each grid instance tracks its table, selection, pending edit and virtualizers.
  *
- * The rule this file protects: the handlers handed to the rows and cells keep one identity for the grid's life (the
- * rows are `React.memo` with identity compares), and every value upstream memoized keeps its identity exactly while
- * what it was worked out from does (`keepOne`).
+ * **Details**
+ *
+ * Row and cell handlers keep their identity across renders and read props from the latest commit. Attaching the grid element starts its listeners, and detaching it removes them.
  *
  * @packageDocumentation
  */
@@ -49,7 +40,6 @@ import * as React from "react"
 import { toast } from "sonner"
 
 // Local change: grid commands compose as Effects and run at the keyboard and pointer boundaries.
-// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import type { DataGridFeatures, GridActionResult } from "@inventory/ui/components/data-grid/data-grid-features"
@@ -1125,7 +1115,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
 
     const isInDataGrid = dataGridElement.contains(target)
 
-    // Works from anywhere but text fields, editors and another grid, like an app's undo.
+    // Works from anywhere except text fields, editors, other grids, and areas of popovers outside toolbars, like an app's undo.
     const undoRedoKey = Str.toLowerCase(key)
     if (
       currentTable != null &&
@@ -1997,4 +1987,17 @@ function toastClipboardNotice({ variant, message }: ClipboardNotice) {
   else toast.success(message)
 }
 
-export { useDataGrid, type UseDataGridProps }
+export {
+  /**
+   * Create the table and interaction state consumed by the editable grid.
+   *
+   * @category constructors
+   */
+  useDataGrid,
+  /**
+   * The row data, column definitions and interaction settings supplied to the grid hook.
+   *
+   * @category models
+   */
+  type UseDataGridProps
+}

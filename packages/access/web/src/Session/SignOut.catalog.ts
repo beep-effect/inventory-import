@@ -51,7 +51,7 @@ export const signOutBook = {
     Decisions:
       ".input {$count :integer useGrouping=never}\n.match $count\n1 {{{$count} decision not saved}}\n* {{{$count} decisions not saved}}",
     Stay: "Stay signed in",
-    Leave: "Sign out"
+    Leave: "Sign out of all accounts on this browser"
   },
   es: {},
   "es-MX": {}

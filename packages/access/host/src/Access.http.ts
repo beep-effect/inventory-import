@@ -37,7 +37,7 @@ import { Sessions } from "./SessionIdentity.adapter.ts"
 /**
  * The identity group: the session answer (open), the people of the actor's organization and the actor.
  *
- * @category handlers
+ * @category programs
  */
 export const identityEndpoints = Effect.gen(function* () {
   const sessions = yield* Sessions
@@ -75,7 +75,7 @@ export const identityEndpoints = Effect.gen(function* () {
 /**
  * The people group. Every write starts with `requireRole("admin")`, in the handler it calls.
  *
- * @category handlers
+ * @category programs
  */
 export const peopleEndpoints = Effect.gen(function* () {
   const ports = yield* Effect.context<PeopleStore | SecureRandom.SecureRandom>()
@@ -110,7 +110,7 @@ export const peopleEndpoints = Effect.gen(function* () {
 /**
  * The activity group: the audit trail of the actor's organization.
  *
- * @category handlers
+ * @category programs
  */
 export const activityEndpoints = Effect.gen(function* () {
   const store = yield* AuditTrailStore
@@ -131,7 +131,7 @@ export const activityEndpoints = Effect.gen(function* () {
  * How many audit lines the actor's organization has, for the system status: its proof that the database answers
  * for this tenant. Resolved once, like the endpoints.
  *
- * @category handlers
+ * @category programs
  */
 export const activityCount = Effect.gen(function* () {
   const store = yield* AuditTrailStore

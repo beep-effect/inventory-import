@@ -32,7 +32,7 @@ const decodeInput = S.decodeUnknownOption(S.fromJsonString(PrHookInput))
 /**
  * The refusal of a pull request body for one payload, or none.
  *
- * @category use-cases
+ * @category getters
  */
 export const prHookOutput = (stdin: string): O.Option<string> =>
   O.flatMap(decodeInput(stdin), (input) => refusalFor(input.tool_input.command))
@@ -41,10 +41,44 @@ export const prHookOutput = (stdin: string): O.Option<string> =>
  * The refusal of a push for one payload, or none: each push of its command read in its folder, the checked-out
  * branch asked for only when a push names no destination.
  *
- * @category use-cases
+ * @category programs
  */
 export const pushHookOutput: {
+  /**
+   * Data-last. Ignoring an incomplete shell payload.
+   *
+   * **Example** (Ignoring an incomplete shell payload)
+   *
+   * ```ts
+   * import { pushHookOutput } from "./PrHook.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { CheckedOut } from "./CheckedOut.service.ts"
+   *
+   * const checkout = CheckedOut.of({ branchIn: Effect.fn("Example.branchIn")(() => Effect.succeedSome("feature")) })
+   *
+   * const result = await pushHookOutput(O.none())("{}").pipe(Effect.provideService(CheckedOut, checkout), Effect.runPromise)
+   * O.isNone(result) // => true
+   * ```
+   */
   (home: O.Option<string>): (stdin: string) => Effect.Effect<O.Option<string>, never, CheckedOut>
+  /**
+   * Data-first. Leaving a read-only Git command alone.
+   *
+   * **Example** (Leaving a read-only Git command alone)
+   *
+   * ```ts
+   * import { pushHookOutput } from "./PrHook.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { CheckedOut } from "./CheckedOut.service.ts"
+   *
+   * const checkout = CheckedOut.of({ branchIn: Effect.fn("Example.branchIn")(() => Effect.succeedSome("feature")) })
+   *
+   * const result = await pushHookOutput('{"tool_name":"Bash","session_id":"example","cwd":"/work","tool_input":{"command":"git status"}}', O.none()).pipe(Effect.provideService(CheckedOut, checkout), Effect.runPromise)
+   * O.isNone(result) // => true
+   * ```
+   */
   (stdin: string, home: O.Option<string>): Effect.Effect<O.Option<string>, never, CheckedOut>
 } = dual(
   2,
@@ -81,7 +115,7 @@ const elsewhere = /(^|[\s;&|(])(cd|pushd)\s|--cwd|--filter/
  * of the folder the command starts in, and answers only there, at the root (the one `package.json` with a `beep`
  * script): a package's own scripts keep their names, and a command that changes its folder is let through.
  *
- * @category use-cases
+ * @category programs
  */
 export const scriptHookOutput = Effect.fn("Pr.scriptHookOutput")(function* (
   stdin: string
@@ -102,7 +136,7 @@ export const scriptHookOutput = Effect.fn("Pr.scriptHookOutput")(function* (
  * What the hook says of one payload: the refusal of its pull request body, of its push, or of a root script that has
  * left `package.json`, or nothing. It never fails.
  *
- * @category use-cases
+ * @category programs
  */
 export const prHookSays = Effect.fn("Pr.prHookSays")(
   function* (

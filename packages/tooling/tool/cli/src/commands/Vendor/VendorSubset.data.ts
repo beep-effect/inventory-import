@@ -21,16 +21,29 @@ class KitPackage extends S.Opaque<KitPackage, { readonly brand: unique symbol }>
   }).pipe($I.annotate("KitPackage", { description: "A package in the vendored kit" }))
 ) {}
 
+/**
+ * A package in the vendored kit
+ *
+ * @category models
+ */
 export type { KitPackage }
 
-/** The three packages, where they live upstream and here (the same path). */
+/**
+ * The three packages, where they live upstream and here (the same path).
+ *
+ * @category constants
+ */
 export const packages: ReadonlyArray<KitPackage> = [
   KitPackage.make({ name: "@beep/types", dir: "packages/foundation/primitive/types" }),
   KitPackage.make({ name: "@beep/schema", dir: "packages/foundation/modeling/schema" }),
   KitPackage.make({ name: "@beep/utils", dir: "packages/foundation/modeling/utils" })
 ]
 
-/** What the format packages import. Everything these reach is vendored, nothing else. */
+/**
+ * What the format packages import. Everything these reach is vendored, nothing else.
+ *
+ * @category constants
+ */
 export const entries: ReadonlyArray<string> = [
   "@beep/schema/Email",
   "@beep/schema/LiteralKit",
@@ -41,7 +54,11 @@ export const entries: ReadonlyArray<string> = [
   "@beep/utils/Schema"
 ]
 
-/** Upstream tests copied with their package, per package, by file name under `test/`. */
+/**
+ * Upstream tests copied with their package, per package, by file name under `test/`.
+ *
+ * @category constants
+ */
 export const tests: Readonly<Record<string, ReadonlyArray<string>>> = {
   "@beep/types": ["TString.test.ts"],
   "@beep/schema": [
@@ -71,13 +88,15 @@ export const tests: Readonly<Record<string, ReadonlyArray<string>>> = {
   ]
 }
 
-/**
- * What a test's import is rewritten to: a fixed specifier, or a file of the package the test reaches by relative path.
- */
 export type RewriteTarget = Data.TaggedEnum<{
   readonly Specifier: { readonly specifier: string }
   readonly File: { readonly file: string }
 }>
+/**
+ * What a test's import is rewritten to: a fixed specifier, or a file of the package the test reaches by relative path.
+ *
+ * @category constants
+ */
 export const RewriteTarget = Data.taggedEnum<RewriteTarget>()
 
 /**
@@ -86,6 +105,8 @@ export const RewriteTarget = Data.taggedEnum<RewriteTarget>()
  * comes from `test/support/fcRuns.ts`. Internal modules are imported by relative path, never through an export.
  * Each entry: the specifier, and what replaces it: a fixed specifier, or a file of the package the test reaches by
  * relative path.
+ *
+ * @category constants
  */
 export const testRewrites: ReadonlyArray<{ readonly specifier: string; readonly to: RewriteTarget }> = [
   { specifier: "@beep/test-runner", to: RewriteTarget.Specifier({ specifier: "@effect/vitest" }) },
@@ -108,6 +129,8 @@ const keyword = "try"
  * reason it exists and what would make it unnecessary upstream. A patch replaces exact text; a refresh fails when the text is gone, so a patch that upstream
  * has made unnecessary is noticed and removed. The import closure (which files are vendored) is computed from the
  * upstream files, omitting relative imports replaced by package-local modules. Additional imports are checked before copying.
+ *
+ * @category constants
  */
 export const sourcePatches: ReadonlyArray<{
   readonly pkg: string
@@ -286,14 +309,22 @@ ${statement} * as GlobalValue from "./GlobalValue.ts";`,
   }
 ]
 
-/** Exact specifiers supplied outside the upstream kit copy. */
+/**
+ * Exact specifiers supplied outside the upstream kit copy.
+ *
+ * @category constants
+ */
 export const allowedOutside: Readonly<Record<string, "External" | "Workspace">> = {
   "type-fest": "External",
   "@beep/identity/Identity": "Workspace",
   "@beep/utils/Defect": "Workspace"
 }
 
-/** Stands in for beep-effect's run-count helper in the vendored tests. */
+/**
+ * Stands in for beep-effect's run-count helper in the vendored tests.
+ *
+ * @category constants
+ */
 export const fcRuns = `/**
  * Stands in for beep-effect's @beep/fc-runs in the vendored tests: a fixed property-test run count.
  *
@@ -313,5 +344,7 @@ export const fcRuns = (inline?: number): Arbitrary.CheckOptions & { readonly run
  * This repository's own packages a copied test may import under upstream's name: each is the package of that name
  * here, with the same function, so the import is kept and the package becomes a dev dependency. `@beep/test-throw`
  * holds `throwInTest`, the one throw a test double makes, here as upstream.
+ *
+ * @category constants
  */
 export const testWorkspaceImports: ReadonlyArray<string> = ["@beep/test-throw"]

@@ -1,5 +1,5 @@
 /**
- * The blocks of @alchemy.run/domain one file declares, read from its syntax tree: a call of a block's maker, under
+ * The Alchemy domain blocks one file declares, read from its syntax tree: a call of a block's maker, under
  * whichever name the file imported it by (`Domain.View(` through `import * as Domain from "@alchemy.run/domain"`, or
  * from `"@alchemy.run/domain/index"`, or through `import Domain = require("@alchemy.run/domain")`, `View(` through
  * `import { View } from "@alchemy.run/domain"`, `View.make(` through `import * as View from
@@ -22,6 +22,8 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -45,6 +47,8 @@ import { child, children, isNode, syntaxNodeTypes } from "./tryCode.ts"
  * This includes the eleven blocks the law places by their ending, the other blocks of the
  * library (a model, an aggregate, a decision, a command, an event, a rejection, a request context, a relation), and a
  * hand-written `Context.Service` port (which takes `.port.ts`).
+ *
+ * @category models
  */
 // literal-case: each is the file ending that holds the block (`X.view.ts`), compared with KindEnding as written
 export const BlockKind = LiteralKit([
@@ -70,7 +74,6 @@ export const BlockKind = LiteralKit([
   "relation"
 ]).pipe($I.annotate("BlockKind", { description: "A block or service port the block-files law recognizes." }))
 
-/** The decoded value of `BlockKind`. */
 export type BlockKind = typeof BlockKind.Type
 
 export declare namespace BlockKind {
@@ -126,8 +129,14 @@ class PickedAt extends S.Opaque<PickedAt, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * The block declarations and imports read in one file
+ *
+ * **Details**
+ *
  * What reading one file gives: its blocks, whether they are all it holds, the names it exports and those it picks, or
  * the parser's first complaint when it could not read the file.
+ *
+ * @category models
  */
 export const BlocksRead = S.TaggedUnion({
   Read: {
@@ -143,13 +152,26 @@ export const BlocksRead = S.TaggedUnion({
   }
 }).pipe($I.annotate("BlocksRead", { description: "The block declarations and imports read in one file" }))
 
-/** The decoded value of `BlocksRead`. */
 export type BlocksRead = typeof BlocksRead.Type
 
-/** The encoded value of `BlocksRead`, written out, and each of its cases. */
 export declare namespace BlocksRead {
+  /**
+   * Narrows `BlocksRead` to records whose `_tag` is `"Read"`.
+   *
+   * @category models
+   */
   export type Read = Extract<BlocksRead, { readonly _tag: "Read" }>
+  /**
+   * The wire representation of the `Read` case of `BlocksRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Read {
+    /**
+     * The `Read` case of `BlocksRead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Read"
       readonly found: ReadonlyArray<{
@@ -163,17 +185,49 @@ export declare namespace BlocksRead {
       readonly picked: ReadonlyArray<{ readonly imported: string; readonly from: string; readonly line: number }>
     }
   }
+  /**
+   * Narrows `BlocksRead` to records whose `_tag` is `"Unread"`. Read the decoded payload from `complaint`.
+   *
+   * @category models
+   */
   export type Unread = Extract<BlocksRead, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `BlocksRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `BlocksRead` in its serialized form, with `complaint`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly complaint: string
     }
   }
+  /**
+   * The encoded form accepted by the `BlocksRead` schema.
+   *
+   * @category models
+   */
   export type Encoded = Read.Encoded | Unread.Encoded
 }
 
-export type { BlockAt, PickedAt }
+/**
+ * A file’s declared block
+ *
+ * @category models
+ */
+export type { BlockAt }
+
+/**
+ * A name picked from an import
+ *
+ * @category models
+ */
+export type { PickedAt }
 
 /** The library's makers by the name the package's index exports them under, which is also their module's name. */
 const makers: Readonly<Record<string, BlockKind>> = {
@@ -457,7 +511,20 @@ const exportedBy = (statement: Node): ReadonlyArray<string> =>
 /**
  * Every block `source` declares, in the order written, or why it could not be read.
  *
- * @example readBlocks({ file: "a.ts", source: 'import * as Domain from "@alchemy.run/domain"\nexport class V extends Domain.View("V", {}) {}' }) // Read { found: [{ kind: "view", name: Some("V"), line: 2 }], ... }
+ * **Example** (Reading the name and line of a domain view)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { readBlocks } from "./blocksCode.ts"
+ *
+ * const source = 'import * as Domain from "@alchemy.run/domain"\nexport class V extends Domain.View("V", {}) {}'
+ * const report = readBlocks({ file: "V.ts", source })
+ * const found = report._tag === "Read" ? report.found : []
+ * A.map(found, (at) => [at.kind, at.name, at.line]) // => [["view", O.some("V"), 2]]
+ * ```
+ *
+ * @category getters
  */
 export const readBlocks = (input: { readonly file: string; readonly source: string }): BlocksRead => {
   const parsed = parseSync(input.file, input.source)
@@ -469,54 +536,49 @@ export const readBlocks = (input: { readonly file: string; readonly source: stri
   const declarations = A.filter(body, (statement) => statement.type === "ImportDeclaration")
   const bound = A.appendAll(A.map(declarations, bindingsOf), A.map(A.flatMap(body, importEqualsOf), requiredOf))
   const bindings: Bindings = {
-    namespaces: A.reduce(bound, R.empty<string, Readonly<Record<string, BlockKind>>>(), (all, one) => ({
-      ...all,
-      ...one.namespaces
-    })),
-    names: A.reduce(bound, R.empty<string, BlockKind>(), (all, one) => ({ ...all, ...one.names }))
+    namespaces: R.fromEntries(Iterable.flatMap(bound, (one) => R.toEntries(one.namespaces))),
+    names: R.fromEntries(Iterable.flatMap(bound, (one) => R.toEntries(one.names)))
   }
   const line = linesOf(input.source)
-  const found: Array<BlockAt> = []
-  // Where each block's call starts, to tell a statement that declares a block from one that holds other code.
-  const starts: Array<number> = []
-  // Which class or constant has given its name to a block: the first block under it takes its name, and a block
-  // written inside another (a view inside a model's `views`) takes the name it gives itself.
-  const named: Array<number> = []
-  let declared = 0
-  // Each node with the name of the nearest class or constant around it, visited once, from a list of its own, in
-  // the order written: a node's children go on the list last first, and the list is taken from its end.
-  const left: Array<{ readonly node: Node; readonly name: O.Option<string>; readonly scope: number }> = [
-    { node: program, name: O.none(), scope: 0 }
-  ]
-  while (A.isArrayNonEmpty(left)) {
-    const { node, name, scope: around } = A.lastNonEmpty(left)
-    left.pop()
-    const own = declaredName(node)
-    if (O.isSome(own)) declared += 1
-    const here = O.orElse(own, () => name)
-    const scope = O.isSome(own) ? declared : around
-    if (node.type === "CallExpression") {
-      const kind = kindOfCall(node, bindings)
-      if (O.isSome(kind)) {
-        starts.push(node.start)
-        const first = O.isSome(here) && !A.contains(named, scope)
-        if (first) named.push(scope)
-        found.push(
-          BlockAt.make({
-            kind: kind.value,
-            name: first ? here : O.orElse(firstText(node), () => here),
-            tag: firstText(node),
-            line: line(node.start)
-          })
-        )
-      }
+  // Visit each node once in source order, carrying its nearest class or constant.
+  function* scopedNodes(root: Node) {
+    let declared = 0
+    const left: Array<{ readonly node: Node; readonly name: O.Option<string>; readonly scope: number }> = [
+      { node: root, name: O.none(), scope: 0 }
+    ]
+    while (A.isArrayNonEmpty(left)) {
+      const { node, name, scope: around } = A.lastNonEmpty(left)
+      left.pop()
+      const own = declaredName(node)
+      const here = O.orElse(own, () => name)
+      const scope = O.isSome(own) ? ++declared : around
+      yield { node, here, scope }
+      for (const next of A.reverse(children(node))) left.push({ node: next, name: here, scope })
     }
-    for (const next of A.reverse(children(node))) left.push({ node: next, name: here, scope })
   }
+  const calls = Iterable.filterMap(
+    scopedNodes(program),
+    Filter.fromPredicateOption((entry) =>
+      entry.node.type === "CallExpression"
+        ? O.map(kindOfCall(entry.node, bindings), (kind) => ({ ...entry, kind }))
+        : O.none()
+    )
+  )
+  const [, blocks] = A.mapAccum(calls, HashSet.empty<number>(), (named, { node, kind, here, scope }) => {
+    const first = O.isSome(here) && !HashSet.has(named, scope)
+    const tag = firstText(node)
+    return [
+      first ? HashSet.add(named, scope) : named,
+      {
+        start: node.start,
+        block: BlockAt.make({ kind, name: first ? here : O.orElse(tag, () => here), tag, line: line(node.start) })
+      }
+    ]
+  })
   const alone = A.every(
     body,
     (statement) =>
-      holdsNoCode(statement) || A.some(starts, (start) => start >= statement.start && start < statement.end)
+      holdsNoCode(statement) || A.some(blocks, ({ start }) => start >= statement.start && start < statement.end)
   )
   const picked = A.flatMap(declarations, (declaration) =>
     O.match(stringOf(declaration, "source"), {
@@ -538,5 +600,10 @@ export const readBlocks = (input: { readonly file: string; readonly source: stri
         )
     })
   )
-  return BlocksRead.cases.Read.make({ found, alone, exported: A.flatMap(body, exportedBy), picked })
+  return BlocksRead.cases.Read.make({
+    found: A.map(blocks, ({ block }) => block),
+    alone,
+    exported: A.flatMap(body, exportedBy),
+    picked
+  })
 }

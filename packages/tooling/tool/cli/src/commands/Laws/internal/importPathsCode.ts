@@ -2,6 +2,8 @@
  * Which path reaches which file, and how React is imported (`docs/standards/imports.md`, IM-4, IM-5, IM-7 and IM-8),
  * read from one file's syntax tree: what is wrong, and the file written the house way.
  *
+ * **Details**
+ *
  * - IM-4: a test reaches a file its package exports by the package's name, not by `../src/`;
  * - IM-5: a package's `src` reaches its own files by a relative path, not by its own name (the shadcn components of
  *   `@inventory/ui` keep their aliases);
@@ -15,8 +17,11 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -32,14 +37,18 @@ import {
   parseFile as parse,
   sourceOf,
   specifiersOf,
-  walkTree as walk
+  walkEntries
 } from "./effectImportsCode.ts"
 import type { Hit } from "./effectImportsJudge.ts"
 import { BoundName } from "./effectImportsJudge.ts"
 import type { Node } from "./tryCode.ts"
 import { nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
 
-/** One workspace package: its name, its folder from the root, and its `exports`. */
+/**
+ * One workspace package: its name, its folder from the root, and its `exports`.
+ *
+ * @category models
+ */
 export interface Owner {
   readonly name: string
   readonly dir: string
@@ -49,6 +58,8 @@ export interface Owner {
 /**
  * A workspace as an `Owner`, when its `package.json` names it: its folder from the root (`dir`, as given) and its
  * exports. One with no name owns its files but no name to be imported by.
+ *
+ * @category converting
  */
 export const asOwner = (workspace: {
   readonly dir: string
@@ -63,7 +74,11 @@ export const asOwner = (workspace: {
     }))
   )
 
-/** What the rules read besides the file: the packages, the files there are, and the app's web code. */
+/**
+ * What the rules read besides the file: the packages, the files there are, and the app's web code.
+ *
+ * @category models
+ */
 export interface Layout {
   readonly packages: ReadonlyArray<Owner>
   readonly files: HashSet.HashSet<string>
@@ -73,7 +88,11 @@ export interface Layout {
   readonly aliased: ReadonlyArray<string>
 }
 
-/** The name each React module is imported under. */
+/**
+ * The name each React module is imported under.
+ *
+ * @category constants
+ */
 export const reactNames: Readonly<Record<string, string>> = {
   react: "React",
   "react-dom": "ReactDOM",
@@ -85,11 +104,17 @@ export const reactNames: Readonly<Record<string, string>> = {
 // literal-case: file extensions
 const codeEndings = [".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs"] as const
 
-/** `a/b/../c/./d` as `a/c/d`. */
+/**
+ * `a/b/../c/./d` as `a/c/d`.
+ *
+ * @category converting
+ */
 export const normalize = (path: string): string =>
   A.join(
-    A.reduce(Str.split("/")(path), A.empty<string>(), (so, part) =>
-      part === "." || Str.isEmpty(part) ? so : part === ".." ? A.dropRight(so, 1) : A.append(so, part)
+    Chunk.reverse(
+      A.reduce(Str.split("/")(path), Chunk.empty<string>(), (so, part) =>
+        part === "." || Str.isEmpty(part) ? so : part === ".." ? Chunk.drop(so, 1) : Chunk.prepend(so, part)
+      )
     ),
     "/"
   )
@@ -199,7 +224,17 @@ const exportedAs: {
 /**
  * The name a consumer imports a package's file by, when the package exports it (IM-4).
  *
- * @example exportName({ owner, file: "packages/review/src/Kept/Kept.atoms.ts" }) // O.some("@inventory/review/Kept/Kept.atoms")
+ * **Example** (Resolving the published name of a review atom)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { exportName } from "./importPathsCode.ts"
+ *
+ * const owner = { name: "@inventory/review", dir: "packages/review", exports: { "./*.atoms": "./src/*.atoms.ts" } }
+ * exportName({ owner, file: "packages/review/src/Kept/Kept.atoms.ts" }) // => O.some("@inventory/review/Kept/Kept.atoms")
+ * ```
+ *
+ * @category getters
  */
 export const exportName = (input: { readonly owner: Owner; readonly file: string }): O.Option<string> =>
   exportedAs(input.owner, input.file)
@@ -316,19 +351,20 @@ const pathFault: {
 )
 
 /** The string node each import, re-export or `import(…)` of the file names its module by. */
-const specifierNodes = (program: Node): ReadonlyArray<Node> => {
-  let found: ReadonlyArray<Node> = []
-  walk(program, O.none(), (node) => {
-    if (!typeIs(node, ["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDeclaration", "ImportExpression"]))
-      return
-    const literal = O.filter(
-      child(node, "source"),
-      (source) => source.type === syntaxNodeTypes.Literal && P.isString(source["value"])
+const specifierNodes = (program: Node): ReadonlyArray<Node> =>
+  A.fromIterable(
+    Iterable.filterMap(
+      walkEntries(program),
+      Filter.fromPredicateOption(({ node }) =>
+        typeIs(node, ["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDeclaration", "ImportExpression"])
+          ? O.filter(
+              child(node, "source"),
+              (source) => source.type === syntaxNodeTypes.Literal && P.isString(source["value"])
+            )
+          : O.none()
+      )
     )
-    if (O.isSome(literal)) found = A.append(found, literal.value)
-  })
-  return found
-}
+  )
 
 const valueOf = (literal: Node): string => (P.isString(literal["value"]) ? literal["value"] : "")
 
@@ -386,7 +422,20 @@ const reactFaults = (program: Node): ReadonlyArray<Hit> =>
 /**
  * What is wrong with the paths and the React imports of one file (`file` from the root).
  *
- * @example judgePaths(layout)("packages/review/test/Kept.test.ts", source) // the test-relative and React faults
+ * **Example** (Detecting a named React import in a test file)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
+ * import { judgePaths } from "./importPathsCode.ts"
+ *
+ * const layout = { packages: [], files: HashSet.empty<string>(), web: "apps/sample/src/web", aliased: [] }
+ * const source = 'import { Fragment } from "react"'
+ * const hits = judgePaths(layout)("packages/review/test/Kept.test.ts", source)
+ * A.map(hits, (hit) => hit.fault._tag) // => ["ReactNamed"]
+ * ```
+ *
+ * @category converting
  */
 export const judgePaths =
   (layout: Layout) =>
@@ -530,15 +579,16 @@ const reactEdits: {
     )
     // A module's name must be free: bound by nothing but its own imports.
     const used = A.dedupe(A.map(wrong, (declaration) => reactNames[O.getOrElse(sourceOf(declaration), () => "")] ?? ""))
-    let seen: ReadonlyArray<{ readonly node: Node; readonly parent: O.Option<Node>; readonly as: Seen }> = []
-    walk(program, O.none(), (node, parent) => {
-      if (!typeIs(node, ["Identifier", "JSXIdentifier"])) return
-      seen = A.append(seen, {
-        node,
-        parent,
-        as: seenAs(node, { declarations, used, renames }, O.getOrUndefined(parent))
-      })
-    })
+    const seen = A.fromIterable(
+      Iterable.filterMap(
+        walkEntries(program),
+        Filter.fromPredicateOption(({ node, parent }) =>
+          typeIs(node, ["Identifier", "JSXIdentifier"])
+            ? O.some({ node, parent, as: seenAs(node, { declarations, used, renames }, O.getOrUndefined(parent)) })
+            : O.none()
+        )
+      )
+    )
     const clash = A.some(seen, (one) => one.as === "Clash")
     const shadowed = A.map(
       A.filter(seen, (one) => one.as === "Shadowed"),
@@ -594,6 +644,8 @@ const reactEdits: {
 /**
  * One file written the house way: each path IM-4, IM-5 or IM-8 refuses replaced by the one it gives, and each React
  * import made whole with the names it brought written through the module. Returns the new text, and what it left.
+ *
+ * @category converting
  */
 export const repairPaths =
   (layout: Layout) =>

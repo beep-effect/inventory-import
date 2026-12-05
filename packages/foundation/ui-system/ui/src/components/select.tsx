@@ -147,14 +147,64 @@ function SelectScrollDownButton({
 }
 
 export {
+  /**
+   * Choose one option from a list that opens from a trigger.
+   *
+   * @category constructors
+   */
   Select,
+  /**
+   * Browse the available choices in the floating list.
+   *
+   * @category constructors
+   */
   SelectContent,
+  /**
+   * Group a related set of options under a common label.
+   *
+   * @category constructors
+   */
   SelectGroup,
+  /**
+   * Select this value and see an indicator when it is the current choice.
+   *
+   * @category constructors
+   */
   SelectItem,
+  /**
+   * Read the heading for a group of choices.
+   *
+   * @category constructors
+   */
   SelectLabel,
+  /**
+   * Reveal additional choices below the visible part of the list.
+   *
+   * @category constructors
+   */
   SelectScrollDownButton,
+  /**
+   * Return to choices above the visible part of the list.
+   *
+   * @category constructors
+   */
   SelectScrollUpButton,
+  /**
+   * See where one set of options ends and the next begins.
+   *
+   * @category constructors
+   */
   SelectSeparator,
+  /**
+   * Open the choices from the control that displays the current selection.
+   *
+   * @category constructors
+   */
   SelectTrigger,
+  /**
+   * See the current selection, or a placeholder before choosing.
+   *
+   * @category constructors
+   */
   SelectValue
 }

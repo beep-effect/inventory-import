@@ -109,7 +109,11 @@ const matchNoticesOf = (input: {
   })
 }
 
-/** The notices for this member and import, including matches made before this screen opened. */
+/**
+ * The notices for this member and import, including matches made before this screen opened.
+ *
+ * @category constructors
+ */
 export const modelMatchNoticesOf = perKey((id: ImportId) =>
   Atom.readable((get) => {
     const actor = get(member)
@@ -130,7 +134,11 @@ export const modelMatchNoticesOf = perKey((id: ImportId) =>
   })
 )
 
-/** Dismiss this notice for this member and import. Other members' notices remain in their own browser state. */
+/**
+ * Dismiss this notice for this member and import. Other members' notices remain in their own browser state.
+ *
+ * @category constructors
+ */
 export const dismissModelMatchNoticeOf = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,

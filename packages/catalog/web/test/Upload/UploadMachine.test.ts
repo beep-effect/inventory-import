@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import * as Num from "effect/Number"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -170,23 +170,24 @@ describe("progress", () => {
     ({ saved, rows }) => {
       const { done, total } = saving({ rowsSaved: saved, rows })
       expect(total).toEqual(O.some(rows))
-      const accountedFor = Math.min(saved, rows)
-      expect(done).toBe(Math.max(0, accountedFor))
+      expect(done).toBe(Math.max(0, Math.min(saved, rows)))
     }
   )
 
   it("follows a CSV whose first pieces are shorter than its last, without passing the total", () => {
     // Short rows first make the estimate too low; it rises with the rows read and ends at the count.
     const total = 4_000_000
-    let rows = 0
-    for (let chars = 250_000; chars <= total; chars += 250_000) {
-      rows += chars <= 1_000_000 ? 6_000 : 2_500
-      const about = rowsAbout({ rowsRead: rows, charsRead: chars, charsTotal: total })
+    const pieceSize = 250_000
+    const rows = Iterable.reduce(Iterable.range(1, total / pieceSize), 0, (rowsSoFar, piece) => {
+      const chars = piece * pieceSize
+      const rowsRead = rowsSoFar + (chars <= 1_000_000 ? 6_000 : 2_500)
+      const about = rowsAbout({ rowsRead, charsRead: chars, charsTotal: total })
       const { done, total: shown } = progressOf({
-        state: reading({ rowsRead: rows, rowsAbout: O.some(about), exact: false })
+        state: reading({ rowsRead, rowsAbout: O.some(about), exact: false })
       })
       expect(shown).toEqual(O.some(Math.max(done, about)))
-    }
+      return rowsRead
+    })
     expect(rowsAbout({ rowsRead: rows, charsRead: total, charsTotal: total })).toBe(rows)
   })
 
@@ -218,7 +219,7 @@ describe("progress", () => {
       acknowledged: S.Array(S.Int.check(S.isBetween({ minimum: 0, maximum: 11 }))).check(S.isMaxLength(40))
     },
     ({ sizes, acknowledged }) => {
-      const rows = Num.sumAll(sizes)
+      const rows = A.reduce(sizes, 0, (a, b) => a + b)
       const seen = A.filter(acknowledged, (seq) => seq < sizes.length)
       expect(savedRows({ chunkSizes: sizes, acknowledged: seen })).toBeLessThanOrEqual(rows)
       // Every piece acknowledged, in any order and any number of times: exactly the file's rows.

@@ -36,25 +36,41 @@ import {
 import type { PackageRequest } from "./CreatePackage.schema.ts"
 import { CreatePackageFinding, PackageJsonText, PackageTarget, isDomain } from "./CreatePackage.schema.ts"
 
-/** The formatter, run on files by their paths from the root. */
+/**
+ * The formatter, run on files by their paths from the root.
+ *
+ * @category models
+ */
 export type Format = (
   files: ReadonlyArray<string>
 ) => Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
 
-/** The tools a run uses beyond reading and writing files: the install and the formatter, a test's own stand-ins. */
+/**
+ * The tools a run uses beyond reading and writing files: the install and the formatter, a test's own stand-ins.
+ *
+ * @category models
+ */
 export interface Tools {
   readonly install: Install
   readonly format: Format
 }
 
-/** `bun install` at the root: what links a new workspace and names it in `bun.lock`. */
+/**
+ * `bun install` at the root: what links a new workspace and names it in `bun.lock`.
+ *
+ * @category programs
+ */
 export const rootInstall: Install = Effect.gen(function* () {
   const repo = yield* Repo
   const answer = yield* repo.run("bun", ["install"], { cwd: repo.root })
   return { code: answer.code, output: Str.trim(`${answer.stdout}\n${answer.stderr}`) }
 })
 
-/** The root's own formatter, as `bun run format` runs it, on the files named. */
+/**
+ * The root's own formatter, as `bun run format` runs it, on the files named.
+ *
+ * @category programs
+ */
 export const rootFormat: Format = Effect.fn("CreatePackage.rootFormat")(function* (
   files: ReadonlyArray<string>
 ): Effect.fn.Return<{ readonly code: number; readonly output: string }, RepoError, Repo> {
@@ -235,10 +251,49 @@ const nextSteps = (input: {
  * `create-package`: checks the request and the tree, then writes the package and its registration, formats what it
  * wrote, runs `config-sync` and the install, and says what is left. On a dry run it says the same and writes nothing.
  *
- * @category rules
+ * @category programs
  */
 export const createPackage: {
+  /**
+   * Data-last. Preserving an existing driver folder.
+   *
+   * **Example** (Preserving an existing driver folder)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { createPackage } from "./CreatePackage.task.ts"
+   * import { PackageRequest } from "./CreatePackage.schema.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const request = PackageRequest.make({ name: "stripe", family: "drivers" })
+   * const unused = Effect.die("A refused package should not invoke the install or formatter")
+   * const tools = { install: unused, format: () => unused }
+   * const tree = { "packages/drivers/stripe/notes.md": "keep this file" }
+   * const refusal = await Effect.runPromise(inTree(tree, Effect.flip(createPackage(tools)(request))))
+   * refusal.path // => "packages/drivers/stripe"
+   * ```
+   */
   (tools: Tools): (request: PackageRequest) => Effect.Effect<ReadonlyArray<CreatePackageFinding>, RepoError, Repo>
+  /**
+   * Data-first. Refusing a name owned by another workspace.
+   *
+   * **Example** (Refusing a name owned by another workspace)
+   *
+   * ```ts
+   * import * as Str from "effect/String"
+   * import * as Effect from "effect/Effect"
+   * import { createPackage } from "./CreatePackage.task.ts"
+   * import { PackageRequest } from "./CreatePackage.schema.ts"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   *
+   * const request = PackageRequest.make({ name: "stripe", family: "drivers" })
+   * const unused = Effect.die("A refused package should not invoke the install or formatter")
+   * const tools = { install: unused, format: () => unused }
+   * const tree = { "packages/old/package.json": json({ name: "@beep/stripe" }) }
+   * const refusal = await Effect.runPromise(inTree(tree, Effect.flip(createPackage(request, tools))))
+   * Str.startsWith("@beep/stripe is taken: packages/old is that package.")(refusal.message) // => true
+   * ```
+   */
   (request: PackageRequest, tools: Tools): Effect.Effect<ReadonlyArray<CreatePackageFinding>, RepoError, Repo>
 } = dual(
   2,

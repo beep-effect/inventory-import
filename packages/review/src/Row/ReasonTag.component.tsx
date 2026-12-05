@@ -12,7 +12,11 @@ import { StatusPill } from "@inventory/ui/StatusPill.component"
 
 import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
 
-/** What `ReasonTag` is given. */
+/**
+ * What `ReasonTag` is given.
+ *
+ * @category models
+ */
 export type ReasonTagProps = {
   readonly kind: O.Option<ProblemKind>
   /** The problem's own tone, over its kind's (`Problem.tone`). */
@@ -20,7 +24,11 @@ export type ReasonTagProps = {
   readonly fallback: string
 }
 
-/** The reason a row needs the person: an icon and three words at most. Never colour alone. */
+/**
+ * The reason a row needs the person: an icon and three words at most. Never colour alone.
+ *
+ * @category constructors
+ */
 export function ReasonTag(props: ReasonTagProps) {
   const blocker = props.tone.pipe(
     O.orElse(() => O.map(props.kind, (kind) => kind.tone)),

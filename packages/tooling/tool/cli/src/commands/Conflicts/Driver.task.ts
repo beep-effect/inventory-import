@@ -4,6 +4,8 @@
  * reads as a conflict. `conflicts install` writes the driver into the clone's git configuration, and the SSH keepalive a
  * push needs where no configuration git reads has an SSH command.
  *
+ * **Details**
+ *
  * The one thing not to break: the driver says nothing on standard output, since `git merge-tree` prints its own answer
  * there and the census reads it.
  *
@@ -119,7 +121,7 @@ const mergePlanFile = Effect.fn("Driver.mergePlanFile")(function* (
  * tables merge row by row and say nothing when clean; a generated page keeps this side's text until the commit hook can regenerate it. A line that fails the merge (`failsTheMerge`) names the rows and prose left in
  * conflict.
  *
- * @category tasks
+ * @category programs
  */
 export const mergeDriver = Effect.fn("Driver.merge")(function* (
   input: DriverInput
@@ -133,7 +135,7 @@ export const mergeDriver = Effect.fn("Driver.merge")(function* (
 /**
  * Whether a line of the driver fails the merge: a note (`out`) does not, a conflict left (`err`) does.
  *
- * @category rules
+ * @category predicates
  */
 export const failsTheMerge = (line: Line): boolean => line.to === "Err"
 
@@ -200,7 +202,7 @@ const setKeepalive = Effect.fn("Driver.setKeepalive")(function* (): Effect.fn.Re
  * what to add to it. A failure to write the
  * keepalive is a sentence on standard error, never a failed install.
  *
- * @category tasks
+ * @category programs
  */
 export const installDriver = Effect.fn("Driver.install")(function* (): Effect.fn.Return<
   ReadonlyArray<Line>,
@@ -261,7 +263,7 @@ export const runInstall = Effect.fn("Driver.runInstall")(function* (): Effect.fn
  * The driver as git runs it: every line on standard error, and a failure (exit 1, a conflict to git) when a line
  * fails the merge.
  *
- * @category tasks
+ * @category programs
  */
 export const runDriver = Effect.fn("Driver.run")(function* (
   input: DriverInput

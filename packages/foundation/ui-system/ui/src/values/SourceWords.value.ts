@@ -8,7 +8,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
 
-/** The short tag, accessible words and tooltip for one attribution source. */
+/**
+ * The words for one proposal source.
+ *
+ * **Details**
+ *
+ * The short tag, accessible words and tooltip for one attribution source.
+ *
+ * @category models
+ */
 export class SourceWords extends S.Opaque<SourceWords, { readonly brand: unique symbol }>()(
   S.Struct({
     tag: S.String.annotateKey({ description: "The short tag shown beside a proposal" }),
@@ -18,7 +26,11 @@ export class SourceWords extends S.Opaque<SourceWords, { readonly brand: unique 
 ) {}
 
 export declare namespace SourceWords {
-  /** The three plain text fields of the attribution copy. */
+  /**
+   * The three plain text fields of the attribution copy.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tag: string
     readonly hidden: string

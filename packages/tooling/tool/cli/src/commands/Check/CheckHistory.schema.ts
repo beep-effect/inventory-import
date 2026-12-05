@@ -18,12 +18,12 @@ import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { alignedRows, byteSizeText, cpuSecondsText, groupedCount } from "../../internal/reportFormatting.ts"
 import type { CheckRecordLine, HistoryFilter, TurboNote } from "./CheckRecord.schema.ts"
 import { CpuUsage, HistoryRun, MemoryUsage, RunOutcome, RunSubject } from "./CheckRecord.schema.ts"
 
@@ -203,18 +203,6 @@ export const selectRuns: {
   return A.flatMap(shown, (run) => [run, ...stepsOf(run)])
 })
 
-/** A whole number with a comma between each three digits: 1840 is "1,840". */
-const grouped = (whole: number): string => Str.replace(/\B(?=(\d{3})+(?!\d))/g, ",")(`${Math.round(whole)}`)
-
-/** CPU time as history says it: one decimal under ten seconds, whole and grouped above. */
-const secondsText = (time: Duration.Duration): string => {
-  const seconds = Duration.toSeconds(time)
-  return seconds < 10 ? `${Num.round(seconds, 1)} s` : `${grouped(seconds)} s`
-}
-
-/** A size as history says it: 9.4 GiB. */
-const sizeText = (size: ByteSize.ByteSize): string => ByteSize.format(size, { precision: 1 })
-
 /** A time on the clock as history says it: whole seconds, or milliseconds under one. */
 const wallText = (wall: Duration.Duration): string => {
   const millis = Duration.toMillis(wall)
@@ -223,7 +211,7 @@ const wallText = (wall: Duration.Duration): string => {
 
 /** A start as history says it, in the zone given: the day and the minute, `yyyy-mm-dd hh:mm`. */
 const startText = (input: { readonly at: DateTime.Utc; readonly zone: DateTime.TimeZone }): string => {
-  const parts = input.at.pipe(DateTime.setZone(input.zone), DateTime.toParts)
+  const parts = DateTime.toParts(DateTime.setZone(input.at, input.zone))
   const two = (value: number) => Str.padStart(2, "0")(`${value}`)
   return `${parts.year}-${two(parts.month)}-${two(parts.day)} ${two(parts.hour)}:${two(parts.minute)}`
 }
@@ -285,9 +273,9 @@ const sharedText = (width: NoteWidth): string => {
     onNone: () => "shared",
     onSome: (count) => (count === 1 ? "alone on the host" : `shared by ${count}`)
   })
-  return width.lanes.pipe(
-    O.filter((lanes) => lanes > 1),
-    O.match({ onNone: () => runs, onSome: (lanes) => `${runs}, split between ${lanes} turbo runs` })
+  return O.match(
+    O.filter(width.lanes, (lanes) => lanes > 1),
+    { onNone: () => runs, onSome: (lanes) => `${runs}, split between ${lanes} turbo runs` }
   )
 }
 
@@ -305,13 +293,13 @@ const noteWidths = (note: TurboNote): string => {
           ? `${input.tool} at most ${width.text} (${sourceText(width)})`
           : `${input.tool} ${width.text} (${sourceText(width)})`
     })
-  const waited = note.waited.pipe(
-    O.filter((time) => !Duration.isZero(time)),
-    O.match({
+  const waited = O.match(
+    O.filter(note.waited, (time) => !Duration.isZero(time)),
+    {
       onNone: () => "",
       onSome: (time) =>
         `, after ${Duration.format(time)} waiting for memory${O.match(note.floorGib, { onNone: () => "", onSome: (gib) => ` (floor ${gib} GiB)` })}`
-    })
+    }
   )
   return `${one({ tool: "turbo", width: note.turbo })}, ${one({ tool: "vitest", width: note.vitest })}${waited}`
 }
@@ -330,7 +318,7 @@ const tasksText = (notes: ReadonlyArray<TurboNote>): string => {
   const counts = A.getSomes(A.map(notes, (note) => note.counts))
   return A.isReadonlyArrayEmpty(counts)
     ? "-"
-    : `${grouped(A.reduce(counts, 0, (sum, c) => sum + c.attempted))} (${grouped(A.reduce(counts, 0, (sum, c) => sum + c.cached))})`
+    : `${groupedCount(A.reduce(counts, 0, (sum, c) => sum + c.attempted))} (${groupedCount(A.reduce(counts, 0, (sum, c) => sum + c.cached))})`
 }
 
 /** How a run ended, in words; a run that has not ended says whether its process still lives. */
@@ -365,13 +353,13 @@ const rowOf = (input: {
   const cpu = O.match(ended, {
     onNone: () => "-",
     onSome: (end) =>
-      CpuUsage.match(end.cpu, { Measured: ({ time }) => secondsText(time), NotMeasured: () => notMeasured })
+      CpuUsage.match(end.cpu, { Measured: ({ time }) => cpuSecondsText(time), NotMeasured: () => notMeasured })
   })
   const peak = O.match(ended, {
     onNone: () => "-",
     onSome: (end) =>
       MemoryUsage.match(end.memory, {
-        Measured: ({ peakAnon, peakResident }) => `${sizeText(peakAnon)} / ${sizeText(peakResident)}`,
+        Measured: ({ peakAnon, peakResident }) => `${byteSizeText(peakAnon)} / ${byteSizeText(peakResident)}`,
         NotMeasured: () => notMeasured
       })
   })
@@ -379,7 +367,7 @@ const rowOf = (input: {
     onNone: () => started.beside,
     onSome: (end) => Math.max(started.beside, end.besideMost)
   })
-  const least = O.flatMap(ended, (end) => O.map(end.host, (host) => sizeText(host.leastAvailable)))
+  const least = O.flatMap(ended, (end) => O.map(end.host, (host) => byteSizeText(host.leastAvailable)))
   return [
     startText({ at: started.at, zone: input.zone }),
     input.under ? `  ${runText(started)}` : runText(started),
@@ -413,21 +401,6 @@ const tableHead: ReadonlyArray<string> = [
   "Least available",
   "Ended"
 ]
-
-/** Rows of cells as lines, each column as wide as its widest cell, two spaces between. */
-const aligned = (rows: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<string> => {
-  const widths = A.map(A.headNonEmpty(A.isReadonlyArrayNonEmpty(rows) ? rows : [A.empty<string>()]), (_, column) =>
-    A.reduce(rows, 0, (most, row) => Math.max(most, A.get(row, column).pipe(O.getOrElse(() => "")).length))
-  )
-  return A.map(rows, (row) =>
-    Str.trimEnd(
-      A.join(
-        A.map(row, (cell, column) => Str.padEnd(A.get(widths, column).pipe(O.getOrElse(() => 0)))(cell)),
-        "  "
-      )
-    )
-  )
-}
 
 /** Why each number not measured was not, once each, with how many runs say it. */
 const reasonLines = (runs: ReadonlyArray<HistoryRun>): ReadonlyArray<string> => {
@@ -478,7 +451,7 @@ export const historyTable = (input: {
   const rows = A.map(input.runs, (run) =>
     rowOf({ run, all: input.all, now: input.now, zone: input.zone, under: under(run) })
   )
-  return [...aligned([tableHead, ...rows]), ...reasonLines(input.runs)]
+  return [...alignedRows([tableHead, ...rows]), ...reasonLines(input.runs)]
 }
 
 /**
@@ -591,7 +564,7 @@ export const historySummary = (runs: ReadonlyArray<HistoryRun>): ReadonlyArray<s
       )
     )
     const least = A.getSomes(A.map(passed, ({ ended: end }) => O.map(end.host, (host) => bytesOf(host.leastAvailable))))
-    const bytes = (value: number) => sizeText(ByteSize.bytes(Math.round(value)))
+    const bytes = (value: number) => byteSizeText(ByteSize.bytes(Math.round(value)))
     return [
       run ?? "",
       label ?? "-",
@@ -601,12 +574,12 @@ export const historySummary = (runs: ReadonlyArray<HistoryRun>): ReadonlyArray<s
         text: (value) => wallText(Duration.millis(value)),
         spread: "range"
       }),
-      spreadText({ values: cpus, text: (value) => secondsText(Duration.millis(value)), spread: "range" }),
+      spreadText({ values: cpus, text: (value) => cpuSecondsText(Duration.millis(value)), spread: "range" }),
       spreadText({ values: peaks, text: bytes, spread: "most" }),
       spreadText({ values: least, text: bytes, spread: "least" })
     ]
   })
-  return aligned([
+  return alignedRows([
     [
       "Run",
       "Label",

@@ -182,19 +182,20 @@ const historicalBaseline = (input: {
     const answer = yield* repo.run("git", args)
     if (answer.code !== 0) return yield* RepoError.make({ path: pkg.dir, message: answer.stderr })
     const fields = gitPaths(answer.stdout)
-    const moved = MutableHashMap.empty<string, string>()
-    for (let index = 0; index < fields.length;) {
-      const status = fields[index] ?? ""
-      const old = fields[index + 1]
-      const next = fields[index + 2]
-      if (Str.startsWith("R")(status) && old !== undefined && next !== undefined) {
-        MutableHashMap.set(moved, next, old)
-        index += 3
-      } else {
-        index += 2
+    const moves = function* (): IterableIterator<readonly [string, string]> {
+      for (let index = 0; index < fields.length;) {
+        const status = fields[index] ?? ""
+        const old = fields[index + 1]
+        const next = fields[index + 2]
+        if (Str.startsWith("R")(status) && old !== undefined && next !== undefined) {
+          yield [next, old]
+          index += 3
+        } else {
+          index += 2
+        }
       }
     }
-    return moved
+    return MutableHashMap.fromIterable(moves())
   })
   const headOf = (graph: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<string> =>
     A.head(graph).pipe(O.flatMap(A.head), O.toArray)

@@ -1,17 +1,9 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * Its native Set moved to Effect's collections (collections:check, 2026-11-29): the read-only columns are a `HashSet`.
- * The viewport of one grid on screen is one instance, made for its `useId` (`viewportOf`): the insets it measures are
- * its atom, written by a ResizeObserver it starts from its own ref callbacks; where the last scroll left the rows is
- * recorded when the row virtualizer reports a change (after the commit a scroll makes); the virtualizers are handed to
- * the hook's boxes when the grid's element is attached and taken back when it is detached; the columns are measured
- * again a frame after the table's column state changes, while the element is attached. Each ref callback is an atom's
- * value for the viewport and the boxes it fills (`gridRefs`, `footerRefs`, running `gridRefFor`, `footerRefFor`), so a
- * draw handed another grid's boxes or another table attaches the element to them, and the old attachment's cleanup
- * empties only what it filled.
+ * The editable grid viewport measures pinned columns and renders the visible rows.
  *
- * The rule this file protects: what the rows and the header are given keeps its identity exactly while upstream's
- * memos did (`keepOne`), so a draw of the viewport draws no row whose props did not change.
+ * **Details**
+ *
+ * Ref callbacks attach the virtualizers and observe the viewport insets. After column state changes, the next frame measures the columns again. Detaching a viewport clears only the references that attachment filled.
  *
  * @packageDocumentation
  */
@@ -36,7 +28,6 @@ import { Plus } from "lucide-react"
 import * as React from "react"
 
 // Local change: run the row-add Effect from the grid footer events.
-// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { DataGridColumnHeader } from "@inventory/ui/components/data-grid/data-grid-column-header"
@@ -67,6 +58,11 @@ interface DataGridProps<TData extends RowData>
   actionBar?: React.ReactNode
 }
 
+/**
+ * Browse and edit rows in a keyboard-navigable grid.
+ *
+ * @category constructors
+ */
 export function DataGrid<TData extends RowData>({
   table,
   dataGridRef,
@@ -253,7 +249,7 @@ function makeViewport<TData extends RowData>(registry: AtomRegistry.AtomRegistry
     // The grid and its header are measured from when the grid is attached, the footer from when it appears: each is
     // observed while it is on screen, where upstream measured them again when the footer or the row count changed.
     // While attached, the element fills this attachment's boxes with it and the virtualizers (upstream's layout
-    // effects), and both virtualizers measure again a frame after this table's columns, order, pinning, sizes,
+    // effects), and both virtualizers measure again a frame after this table's column filters, order, pinning, sizes,
     // visibility or sorting change, and once at once. Its cleanup empties only the boxes that still hold what it put.
     gridRefFor: (owner) => (node) => {
       if (node === null) return undefined

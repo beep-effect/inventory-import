@@ -282,8 +282,8 @@ key, the feature's rules answer. The `modelCall` table stays, unused, until move
 
 ## What is there
 
-`bun install && bun run dev` is the whole setup: no key and no secret to make by hand (`bun run dev` writes the
-sign-in secret into `.dev.vars` the first time).
+After the one-time workstation setup, `bun install && bun run dev` starts Inventory. The dev command writes the
+sign-in secret into `.dev.vars` the first time. [Local development in a worktree](local-development.md)
 
 - **The frame**: a sidebar with the organization (a picker when there are two), the pages and the signed-in person's
   menu (theme, sign-out, the test accounts), a breadcrumb in the bar beside it, and `PageHeader` for each page's
@@ -459,11 +459,13 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
 docs/                   Standards, the kit, patterns, the glossary and sign-in (`docs/index.md` lists them); qa/ is evidence.
 explorations/           Questions being shaped: research, decisions, briefs.
 goals/                  Work with a definition of done: SPEC.md and PLAN.md.
+packages/foundation/primitive/system-chrome/  @beep/system-chrome: the system browser lookup for the app's journeys and map capture.
 packages/foundation/primitive/redaction/  @beep/redaction: secret detection and replacement for captured bytes.
 packages/tooling/tool/app-map/       @beep/app-map: target policies, request authorization and capture scrubbing.
 packages/tooling/tool/agent-record/  @beep/agent-record: the coding-agent record on the machine, behind `bun run beep
                         agents`: capture of each enrolled repository's Claude Code sessions, sub-agent and workflow
                         files included, into a local outbox, with a receipt for each source on each run.
+packages/tooling/tool/doc-model/  @beep/doc-model: the shared schema for extracted module and export documentation.
 packages/tooling/tool/cli/  @beep/repo-cli: the repository's own rules as commands (`bun run beep <group> <command>`):
                         `laws` (boundaries: which package may import which, which kind of file of a context's package
                         a layer may load, and that a domain and a contract export by one pattern key for each kind they
@@ -526,6 +528,7 @@ A technique that reads the same in another product fails the test. It goes to a 
 | `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity` |
 | `packages/foundation/browser/` | The browser's APIs, read once and answered as an Option or an Effect, and what every package that runs in the browser shares. | `@beep/browser` |
 | `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. | `@beep/same-origin` |
+| `packages/tooling/tool/doc-model/` | Documentation records consumed by the extractor and the reference site. | `DocModel.schema.ts` |
 | `packages/agent-briefings/host/` | A local MCP host process launched by the agent-record CLI. | `Witness.mcp.ts` |
 | `packages/drivers/` | An external engine, SDK or service. | `@beep/d1`, `@beep/duckdb` (the Witness tables), `@beep/agent-record-ingest` (the R2 ingest Worker) |
 

@@ -227,14 +227,10 @@ describe("the items a confirm writes", () => {
       const pieces = yield* pipe(texts, jsonPieces({ of: S.String, most }))
       expect(A.flatten(pieces)).toEqual(texts)
       // The pieces as the values drawn, in order, so each is measured from the drawing alone.
-      const drawn = A.reduce(
-        pieces,
-        { at: 0, groups: A.empty<ReadonlyArray<Pick<LongText, "size" | "char">>>() },
-        (cut, group) => ({
-          at: cut.at + group.length,
-          groups: A.append(cut.groups, A.take(A.drop(longs, cut.at), group.length))
-        })
-      ).groups
+      const [, drawn] = A.mapAccum(pieces, 0, (at, group) => {
+        const next = at + group.length
+        return [next, A.take(A.drop(longs, at), group.length)]
+      })
       A.forEach(drawn, (group, index) => {
         if (group.length > 1) expect(pieceSize(group)).toBeLessThanOrEqual(pieceBytes)
         const next = O.flatMap(A.get(drawn, index + 1), A.head)

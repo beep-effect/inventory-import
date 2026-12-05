@@ -175,13 +175,58 @@ function AttachmentGroup({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 export {
+  /**
+   * See an attached file and whether it is uploading, processing, ready or in error.
+   *
+   * @category constructors
+   */
   Attachment,
+  /**
+   * Browse related attachments together.
+   *
+   * @category constructors
+   */
   AttachmentGroup,
+  /**
+   * Recognize the attachment from its thumbnail or file-type icon.
+   *
+   * @category constructors
+   */
   AttachmentMedia,
+  /**
+   * Read the file name and supporting information beside the preview.
+   *
+   * @category constructors
+   */
   AttachmentContent,
+  /**
+   * Identify the attachment by its displayed name.
+   *
+   * @category constructors
+   */
   AttachmentTitle,
+  /**
+   * Read secondary details about an attached file.
+   *
+   * @category constructors
+   */
   AttachmentDescription,
+  /**
+   * Find the operations available for a particular attachment.
+   *
+   * @category constructors
+   */
   AttachmentActions,
+  /**
+   * Invoke an action beside the file’s details.
+   *
+   * @category constructors
+   */
   AttachmentAction,
+  /**
+   * Activate an attachment from anywhere on its surface.
+   *
+   * @category constructors
+   */
   AttachmentTrigger
 }

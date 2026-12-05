@@ -16,7 +16,15 @@ import { Allowance } from "./Allowance/Allowance.aggregate.ts"
 import { AllowanceToday } from "./Allowance/AllowanceToday.view.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The usage model: one allowance of model calls per organization, and its count for the day. */
+/**
+ * Each organization's model calls: forty a UTC day, back together at midnight UTC
+ *
+ * **Details**
+ *
+ * The usage model: one allowance of model calls per organization, and its count for the day.
+ *
+ * @category models
+ */
 export class Usage extends Domain.Model(
   "Usage",
   {

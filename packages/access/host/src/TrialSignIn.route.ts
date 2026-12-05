@@ -28,6 +28,7 @@ import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 import { D1 } from "@beep/d1/D1"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import { UsernameDirectory } from "@inventory/access-domain/Username/UsernameDirectory.port"
 
 import { AccessAdaptersD1 } from "./Access.host.ts"
 import { authSettings } from "./Auth.config.ts"
@@ -41,10 +42,29 @@ import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./
 /** Browser operations used by the existing-account trial. Access owns the product roster. */
 const browserPaths = HashSet.fromIterable([
   "/api/auth/get-session",
+  "/api/auth/browser-handoff/start",
+  "/api/auth/browser-handoff/redeem",
   "/api/auth/organization/set-active",
   "/api/auth/sign-in/email",
+  "/api/auth/sign-in/username",
+  "/api/auth/username/claim",
+  "/api/auth/username/current",
   "/api/auth/email-otp/send-verification-otp",
   "/api/auth/sign-in/email-otp",
+  "/api/auth/passkey/generate-register-options",
+  "/api/auth/passkey/verify-registration",
+  "/api/auth/passkey/generate-authenticate-options",
+  "/api/auth/passkey/verify-authentication",
+  "/api/auth/passkey/list-user-passkeys",
+  "/api/auth/passkey/delete-passkey",
+  "/api/auth/authenticator/settings",
+  "/api/auth/two-factor/enable",
+  "/api/auth/two-factor/verify-totp",
+  "/api/auth/two-factor/verify-backup-code",
+  "/api/auth/browser-accounts/list",
+  "/api/auth/browser-accounts/remember",
+  "/api/auth/browser-accounts/select",
+  "/api/auth/browser-accounts/remove",
   "/api/auth/list-sessions",
   "/api/auth/revoke-session",
   "/api/auth/revoke-sessions",
@@ -69,6 +89,7 @@ export const trialSignIn = (input: {
     BetterAuth,
     Effect.gen(function* () {
       const logContext = yield* Effect.context()
+      const registry = yield* Effect.serviceOption(UsernameDirectory)
       const settings = yield* authSettings({ production: input.production })
       const keys = BetterAuthSettings.make({
         secret: settings.secret,
@@ -99,7 +120,15 @@ export const trialSignIn = (input: {
             rules,
             store: AuthStore.Enum.Postgres,
             declared: authPlugins({
+              ...O.match(
+                O.filter(settings.publicUrl, (site) => !directory && site.protocol === "https:"),
+                {
+                  onNone: () => ({}),
+                  onSome: (site) => ({ passkeySite: site })
+                }
+              ),
               challenge: directory ? O.none() : input.challenge,
+              usernames: directory ? O.none() : O.map(registry, ({ client }) => client),
               signInCodes: directory ? O.none() : input.delivery,
               directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none()
             })

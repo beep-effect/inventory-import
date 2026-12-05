@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -85,23 +86,31 @@ const responseBriefing = (output: unknown) => {
 }
 
 const readRollout = (rollout: ReadonlyArray<TranscriptPart>) => {
-  let complete = true
-  let next = 0
-  const entries = A.flatMap(rollout, ({ segment, bytes }) => {
-    if (!Cursor.guards.Bytes(segment.cursor)) {
-      complete = false
-      return []
+  const frames = Iterable.scan(
+    rollout,
+    { next: 0, complete: true, entries: A.empty<O.Option.Value<ReturnType<typeof line>>>() },
+    (state, { segment, bytes }) => {
+      if (!Cursor.guards.Bytes(segment.cursor)) return { ...state, complete: false, entries: [] }
+      const decoded = decodeEvidenceText(bytes)
+      const aligned = state.complete && segment.cursor.from === state.next
+      if (O.isNone(decoded)) return { next: segment.cursor.to, complete: false, entries: [] }
+      const lines = A.filter(Str.split(decoded.value, "\n"), (record) => Str.isNonEmpty(Str.trim(record)))
+      const parsed = A.map(lines, (record) => line(record))
+      return {
+        next: segment.cursor.to,
+        complete: aligned && A.every(parsed, O.isSome),
+        entries: A.getSomes(parsed)
+      }
     }
-    const decoded = decodeEvidenceText(bytes)
-    if (segment.cursor.from !== next || O.isNone(decoded)) complete = false
-    next = segment.cursor.to
-    if (O.isNone(decoded)) return []
-    const lines = A.filter(Str.split(decoded.value, "\n"), (record) => Str.isNonEmpty(Str.trim(record)))
-    const parsed = A.map(lines, (record) => line(record))
-    if (A.some(parsed, O.isNone)) complete = false
-    return A.getSomes(parsed)
-  })
-  return { entries, complete }
+  )
+  const parsed = A.fromIterable(frames)
+  return {
+    entries: A.flatMap(parsed, (frame) => frame.entries),
+    complete: O.getOrElse(
+      O.map(A.last(parsed), (frame) => frame.complete),
+      () => true
+    )
+  }
 }
 
 const completionSubject = (payload: unknown) => {

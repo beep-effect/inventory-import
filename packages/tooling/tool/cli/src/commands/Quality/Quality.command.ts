@@ -14,7 +14,11 @@ import { emit } from "../../Report.schema.ts"
 import { ceilings, ceilingsSentence } from "./Ceilings.check.ts"
 import { strict, strictSentence } from "./Strict.check.ts"
 
-/** `quality ceilings`: the packages' recorded ceilings add up to at most the cap. */
+/**
+ * `quality ceilings`: the packages' recorded ceilings add up to at most the cap.
+ *
+ * @category programs
+ */
 export const ceilingsCommand = Command.make("ceilings", {}, () =>
   Effect.flatMap(ceilings(), emit(ceilingsSentence))
 ).pipe(
@@ -31,7 +35,11 @@ const all = Flag.Boolean("all").pipe(
   Flag.withDefault(false)
 )
 
-/** `quality strict <ceiling file>`: the package in the current folder still has exactly its recorded findings. */
+/**
+ * `quality strict <ceiling file>`: the package in the current folder still has exactly its recorded findings.
+ *
+ * @category programs
+ */
 export const strictCommand = Command.make("strict", { ceilingFile, all }, (flags) =>
   flags.ceilingFile.pipe(strict(flags.all), Effect.flatMap(emit(strictSentence)))
 ).pipe(
@@ -44,7 +52,11 @@ export const strictCommand = Command.make("strict", { ceilingFile, all }, (flags
   ])
 )
 
-/** The `quality` group. */
+/**
+ * The `quality` group.
+ *
+ * @category programs
+ */
 export const qualityCommand = Command.make("quality").pipe(
   Command.withDescription("What a package's strictness is measured against"),
   example({ words: "--help", does: "Lists the quality commands" }),

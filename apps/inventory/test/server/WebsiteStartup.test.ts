@@ -11,6 +11,8 @@ import * as Fiber from "effect/Fiber"
 import * as Num from "effect/Number"
 import * as Ref from "effect/Ref"
 
+import { vi } from "vitest"
+
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { makeFetch } from "../../src/server/worker.main.ts"
@@ -25,16 +27,18 @@ describe("Website startup", () => {
       const builds = yield* Ref.make(0)
       const fetch = makeFetch(Ref.update(builds, Num.increment).pipe(Effect.as(answer)))
 
+      const context = { waitUntil: vi.fn<ExecutionContext["waitUntil"]>() }
       const before = yield* Ref.get(builds)
       expect(before).toBe(0)
-      const first = yield* Effect.promise(() => fetch(request()))
+      const first = yield* Effect.promise(() => fetch(request(), undefined, context))
       expect(first.status).toBe(204)
       const afterFirst = yield* Ref.get(builds)
       expect(afterFirst).toBe(1)
-      const later = yield* Effect.promise(() => fetch(request()))
+      const later = yield* Effect.promise(() => fetch(request(), undefined, context))
       expect(later.status).toBe(204)
       const afterLater = yield* Ref.get(builds)
       expect(afterLater).toBe(1)
+      expect(context.waitUntil).toHaveBeenCalledTimes(1)
     })
   )
 

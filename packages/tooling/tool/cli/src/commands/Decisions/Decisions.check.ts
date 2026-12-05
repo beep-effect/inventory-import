@@ -4,6 +4,8 @@
  * file of a `decisions/` folder is named `<date>-<slug>.md` and says its type, title, date and state. No two files of
  * the repository's `decisions/` folders share a file name.
  *
+ * **Details**
+ *
  * A log is compared with a hash and not with `main`, so the answer is the tree's alone: the same on a branch, on
  * `main` and in a checkout with no history. A decision file is compared with `main` (`Freeze.check.ts`).
  *
@@ -21,9 +23,11 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -40,7 +44,11 @@ import { baseName, field, isDecisionFile, isLog, isNamed, slugOfFile } from "./D
 import { DecisionState, DecisionsFinding, Frozen } from "./Decisions.schema.ts"
 import { supersession } from "./Supersession.rules.ts"
 
-/** Where the frozen logs are named, from the repository's root. */
+/**
+ * Where the frozen logs are named, from the repository's root.
+ *
+ * @category constants
+ */
 export const frozenPath = "packages/tooling/tool/cli/src/commands/Decisions/frozen.json"
 
 /** The folders a log or a decision may be in, from the root. */
@@ -55,7 +63,7 @@ const listed =
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const decisionsSentence: (finding: DecisionsFinding) => Line = DecisionsFinding.match({
   FrozenChanged: ({ file }) =>
@@ -167,11 +175,30 @@ const lacks: {
   ])
 })
 
-/** The repair shared by the check and both lists. */
+/**
+ * The repair shared by the check and both lists.
+ *
+ * @category formatting
+ */
 export const irregularSentence = (file: string): string =>
   `${file}: a decision must be a regular file in a real folder. Put the file itself there and replace any symbolic link in its path.`
 
-/** Regular candidates and paths that cannot hold decisions, optionally scoped to selected folders. */
+/** The paths whose file type matters to the decision inventory. */
+const decisionPath = (file: string) => {
+  const root = A.head(Str.split("/")(file))
+  const log = isLog(file) && (!Str.includes("/")(file) || O.exists(root, (name) => A.contains(folders, name)))
+  const decision = isDecisionFile(file)
+  const folder = /^(?:(?:explorations|goals)\/[^/]+\/)?decisions$/.test(file)
+  const packet = /^(?:explorations|goals)\/[^/]+$/.test(file)
+  const top = /^(?:explorations|goals)$/.test(file)
+  return { file, log, decision, folder, top, relevant: A.contains([log, decision, folder, packet, top], true) }
+}
+
+/**
+ * Regular candidates and paths that cannot hold decisions, optionally scoped to selected folders.
+ *
+ * @category programs
+ */
 export const inventory = Effect.fn("Decisions.inventory")(function* (options?: {
   readonly wanted?: ReadonlyArray<string> | undefined
   readonly members?: ReadonlyArray<string> | undefined
@@ -182,33 +209,45 @@ export const inventory = Effect.fn("Decisions.inventory")(function* (options?: {
 > {
   const repo = yield* Repo
   const fs = yield* FileSystem.FileSystem
-  const files = A.empty<string>()
-  const irregular = A.empty<string>()
   const wanted = options?.wanted
   const inScope = (file: string) =>
     wanted === undefined ||
     A.some(wanted, (folder) => folder === file || Str.startsWith(`${file}/`)(folder) || folder === repo.dirname(file))
-  for (const file of options?.members ?? (yield* corpusFiles())) {
-    if (!inScope(file)) continue
-    const root = A.head(Str.split("/")(file))
-    const log = isLog(file) && (!Str.includes("/")(file) || O.exists(root, (name) => A.contains(folders, name)))
-    const folder = /^(?:(?:explorations|goals)\/[^/]+\/)?decisions$/.test(file)
-    const packet = /^(?:explorations|goals)\/[^/]+$/.test(file)
-    const top = /^(?:explorations|goals)$/.test(file)
-    if (!log && !folder && !packet && !top && !isDecisionFile(file)) continue
-    const path = repo.join(repo.root, file)
-    const info = yield* fs
-      .lstat(path)
-      .pipe(Effect.mapError((cause) => RepoError.make({ path: file, message: cause.message })))
-    if (log || (isDecisionFile(file) && info.type === "File")) files.push(file)
-    else if (isDecisionFile(file) || folder || (top && info.type === "SymbolicLink")) irregular.push(file)
-    else if (packet && info.type === "SymbolicLink" && (yield* repo.exists(repo.join(path, "decisions"))))
-      irregular.push(`${file}/decisions`)
-  }
+  const members = options?.members ?? (yield* corpusFiles())
+  const scoped = Iterable.filter<string>(members, inScope)
+  const paths = Iterable.map(scoped, decisionPath)
+  const candidates = yield* Effect.filterMapEffect(
+    Iterable.filter(paths, (kind) => kind.relevant),
+    Effect.fnUntraced(function* (
+      kind: ReturnType<typeof decisionPath>
+    ): Effect.fn.Return<Result.Result<{ readonly file: string; readonly regular: boolean }, void>, RepoError> {
+      const { file } = kind
+      const path = repo.join(repo.root, file)
+      const info = yield* fs
+        .lstat(path)
+        .pipe(Effect.mapError((cause) => RepoError.make({ path: file, message: cause.message })))
+      if (kind.log) return Result.succeed({ file, regular: true })
+      if (kind.decision) return Result.succeed({ file, regular: info.type === "File" })
+      if (kind.folder) return Result.succeed({ file, regular: false })
+      if (info.type !== "SymbolicLink") return Result.failVoid
+      if (kind.top) return Result.succeed({ file, regular: false })
+      if (yield* repo.exists(repo.join(path, "decisions")))
+        return Result.succeed({ file: `${file}/decisions`, regular: false })
+      return Result.failVoid
+    }),
+    { concurrency: 1 }
+  )
+  const [files, irregular] = A.partition(candidates, ({ file, regular }) =>
+    regular ? Result.succeed(file) : Result.fail(file)
+  )
   return { files: A.sort(files, Order.String), irregular: A.sort(irregular, Order.String) }
 })
 
-/** The frozen log inventory shared by the freeze check and packet membership. */
+/**
+ * The frozen log inventory shared by the freeze check and packet membership.
+ *
+ * @category programs
+ */
 export const frozenLogs = Effect.fn("Decisions.frozenLogs")(function* (): Effect.fn.Return<Frozen, RepoError, Repo> {
   const repo = yield* Repo
   const path = repo.join(repo.root, frozenPath)
@@ -218,7 +257,7 @@ export const frozenLogs = Effect.fn("Decisions.frozenLogs")(function* (): Effect
 /**
  * The frozen logs against their hashes, new logs, and each decision file's name and frontmatter.
  *
- * @category rules
+ * @category programs
  */
 export const decisions = Effect.fn("Decisions.check")(function* (corpus?: {
   readonly members: ReadonlyArray<string>

@@ -27,7 +27,11 @@ import { importRefusalFor } from "../Import/ImportWords.rules.ts"
 import { importMatching, sendColumnMatchOf } from "../Import/Imports.atoms.ts"
 import { modelColumnPick } from "./ColumnMatch.rules.ts"
 
-/** The visible matching and the same command press on Match and Review. */
+/**
+ * The visible matching and the same command press on Match and Review.
+ *
+ * @category constructors
+ */
 export function useColumnMatch({ id, table }: { readonly id: ImportId; readonly table: StagedTable }) {
   const write = sendColumnMatchOf(id)
   const sending = useAtomValue(write).waiting

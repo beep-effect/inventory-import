@@ -12,7 +12,15 @@ import * as Str from "effect/String"
 
 import { $I } from "../../internal/identity.ts"
 
-/** One tool run over a batch of files, from the repository's root. */
+/**
+ * One fixer run over a batch of files
+ *
+ * **Details**
+ *
+ * One tool run over a batch of files, from the repository's root.
+ *
+ * @category models
+ */
 export class LintFixStep extends S.Opaque<LintFixStep, { readonly brand: unique symbol }>()(
   S.Struct({
     label: S.NonEmptyString.pipe(S.annotateKey({ description: "What the step fixes, printed before it runs" })),
@@ -20,8 +28,12 @@ export class LintFixStep extends S.Opaque<LintFixStep, { readonly brand: unique 
     args: S.Array(S.String).pipe(S.annotateKey({ description: "Its flags, then the files it is given" }))
   }).pipe($I.annotate("LintFixStep", { description: "One fixer run over a batch of files" }))
 ) {}
-/** `LintFixStep` on the wire. */
 export declare namespace LintFixStep {
+  /**
+   * `LintFixStep` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly label: string
     readonly tool: string
@@ -29,30 +41,54 @@ export declare namespace LintFixStep {
   }
 }
 
-/** The files to fix, from the repository's root, and whether they are every file or only the changed ones. */
+/**
+ * The files lint:fix is given
+ *
+ * **Details**
+ *
+ * The files to fix, from the repository's root, and whether they are every file or only the changed ones.
+ *
+ * @category models
+ */
 export class LintFixInput extends S.Opaque<LintFixInput, { readonly brand: unique symbol }>()(
   S.Struct({
     files: S.Array(S.String).pipe(S.annotateKey({ description: "Paths from the repository's root" })),
     full: S.Boolean.pipe(S.annotateKey({ description: "Every file git knows, not only the changed ones" }))
   }).pipe($I.annotate("LintFixInput", { description: "The files lint:fix is given" }))
 ) {}
-/** `LintFixInput` on the wire. */
 export declare namespace LintFixInput {
+  /**
+   * `LintFixInput` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly files: ReadonlyArray<string>
     readonly full: boolean
   }
 }
 
-/** The steps in order, with the sentence printed before them. */
+/**
+ * What lint:fix runs and over which files
+ *
+ * **Details**
+ *
+ * The steps in order, with the sentence printed before them.
+ *
+ * @category models
+ */
 export class LintFixPlan extends S.Opaque<LintFixPlan, { readonly brand: unique symbol }>()(
   S.Struct({
     steps: S.Array(LintFixStep).pipe(S.annotateKey({ description: "Every fixer run, in order" })),
     sentence: S.String.pipe(S.annotateKey({ description: "The scope printed before the steps" }))
   }).pipe($I.annotate("LintFixPlan", { description: "What lint:fix runs and over which files" }))
 ) {}
-/** `LintFixPlan` on the wire. */
 export declare namespace LintFixPlan {
+  /**
+   * `LintFixPlan` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly steps: ReadonlyArray<LintFixStep.Encoded>
     readonly sentence: string
@@ -79,10 +115,18 @@ const oxlintFixers = [
   }
 ] as const
 
-/** Whether oxlint reads a file, by its ending. */
+/**
+ * Whether oxlint reads a file, by its ending.
+ *
+ * @category predicates
+ */
 export const isLinted = (file: string): boolean => A.some(lintedEndings, (ending) => Str.endsWith(ending)(file))
 
-/** Every fixer over every batch, oxlint first so oxfmt has the last word on layout, as `format:check` reads it. */
+/**
+ * Every fixer over every batch, oxlint first so oxfmt has the last word on layout, as `format:check` reads it.
+ *
+ * @category constructors
+ */
 export const lintFixPlan = (input: LintFixInput): LintFixPlan => {
   const files = A.dedupe(input.files)
   const linted = A.filter(files, isLinted)

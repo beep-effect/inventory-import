@@ -1,17 +1,6 @@
 /**
- * What every package's vitest.config.ts shares, so a test's limit is one decision and not one per file.
- *
- * A limit here is a guard against a test that hangs, not a measure of speed: it has to hold on the slowest machine
- * that runs the check, which is GitHub's runner (four cores, each about half as fast as a workstation's, and busy
- * with the rest of the check). Vitest's own defaults, 5 s for a test and 10 s for a hook, were sized for neither: a
- * property test of 150 workbooks that takes 0.4 s on a workstation took over 5 s there, and CI failed on code that
- * had not changed.
- *
- * Sized from the check run as CI runs it on two pinned cores, which stands in for the runner's four slower ones:
- * the slowest test under the fast limit took 4.4 s, and the slowest `*.slow.test.ts` (a confirm of 50,000 rows)
- * 31 s. The limits are about seven and four times those. A test that needs longer still says so itself
- * (`{ timeout }`) and writes beside it what was measured; one that needs less takes the shared limit. Every
- * package uses these, the vendored kit's too (vendor sync writes them into its configs) and the scratchpad.
+ * Shares test timeouts, property run counts and module-cache settings across packages. Timeouts allow for
+ * contention on hosted runners. A test that needs longer can supply its own timeout and record the measurement.
  *
  * A run's workers are bounded here as well, for a `vitest run` that nothing else bounds (one started by hand in a
  * package, outside the check's runner): 4, capped at the CPUs less one, where Vitest's own default is a worker for
@@ -35,15 +24,13 @@ import type { TestProjectInlineConfiguration } from "vitest/config"
 import { configDefaults } from "vitest/config"
 
 /**
- * How long the longest properties run, from one variable: `PROPERTY_RUNS=short`, which CI sets on a pull request,
- * gives them fewer runs; unset (or `full`) gives today's counts, which a workstation, the push to main and the
- * nightly run, each with the variable unset so their results share one hash (Benjamin's
- * decision of 2026-11-26, explorations/ideal-architecture/DECISIONS.md, "CI speed: the split, the seeds, the cache
- * and the run counts"). A test reads it with `inject("propertyRuns")`, a slow or a live test too (`slowLimits`). The
- * `test`, `test:slow` and `test:live` tasks name the variable in their `env` (turbo.json), so it reaches each task
- * under strict `envMode` and a result made at one count is never replayed at the other (Benjamin's decision of
- * 2026-12-01, "the 21 developer-only findings are fixed"). Unset is `full`; any other value stops every test run
- * before it starts, with the value named.
+ * Selects the property sample size that tests read with Vitest’s inject function. The default is full. An invalid
+ * value stops the run before any tests start. Test tasks include this setting in their cache keys, so a short run
+ * cannot supply a cached full result.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-26-property-run-counts-and-cache-keys
  */
 const propertyRuns = Effect.runSync(
   Config.Literals(["full", "short"], "PROPERTY_RUNS").pipe(Config.withDefault("full")).parse(ConfigProvider.fromEnv())
@@ -57,7 +44,7 @@ export type PropertyRuns = typeof propertyRuns
 
 declare module "vitest" {
   export interface ProvidedContext {
-    /** `short` on a pull request's CI, `full` everywhere else (`PropertyRuns`, vitest.shared.ts). */
+    /** `short` selects the smaller sample. The default is `full`. */
     readonly propertyRuns: PropertyRuns
   }
 }
@@ -111,13 +98,8 @@ export const workerDefault: { readonly maxWorkers?: number } = O.match(maxWorker
 })
 
 /**
- * The limits of a fast test and of a hook, where the package keeps vitest's module cache, and the run counts of the
- * longest properties (above). Vitest keeps one cache
- * folder for the whole repository by default and empties it after a change to `bun.lock`; the first package's tests
- * to start then emptied it while other packages' tests were reading it, and those failed with ENOENT (seen here after
- * a merge, and in beep-effect, whose `vitest.shared.ts` gives each package its own folder for the same reason).
- * The path is relative, so vitest reads it from the package's own root however it was started. With them, the run's
- * workers where the config is the one to say (`workerDefault`, above).
+ * Fast tests allow 30 seconds per test and 60 seconds per hook. Each package keeps its own module cache so a
+ * concurrent package invalidating its cache cannot remove files that another test is reading. Local runs use the shared worker cap.
  */
 export const limits = {
   ...workerDefault,
@@ -128,9 +110,8 @@ export const limits = {
 } as const
 
 /**
- * The limits of a slow test (`*.slow.test.ts`: a real database, sign-in, or 50,000 rows), its own module cache (turbo
- * starts a package's fast and slow tests side by side, and each would empty the other's folder), and the run counts
- * of the longest properties and the run's workers, as the fast tests have them.
+ * Slow tests allow two minutes per test and hook. Their separate module cache lets fast and slow projects run
+ * concurrently in one package. Both use the same property sample setting and worker cap.
  */
 export const slowLimits = {
   ...workerDefault,
@@ -144,10 +125,8 @@ export const slowLimits = {
 export const slowTests = ["test/**/*.slow.test.ts"] as const
 
 /**
- * The two projects of a package with slow tests: "fast", which `test` runs (`vitest run --project fast`), and "slow",
- * the `*.slow.test.ts` files, which `test:slow` runs. Each has its own limits and module cache (above). A package
- * with a third project writes its projects itself
- * (apps/inventory/vitest.config.ts).
+ * Defines separate fast and slow projects. The fast project excludes the slow suite so each test runs once.
+ * Packages that need additional projects can compose their own configuration.
  */
 export const fastAndSlow: ReadonlyArray<TestProjectInlineConfiguration> = [
   {

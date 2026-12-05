@@ -54,6 +54,8 @@ import { ItemsTableMenus, ItemsTableQuickFilters } from "./ItemsTable.component.
  * The items the organization has now, a page at a time. The server sorts and filters them (one question in the
  * address, one answer with a page of rows and the page count), so a long list is never sent whole to be sorted
  * here. Items are created by confirming an import.
+ *
+ * @category constructors
  */
 export function ItemsPage() {
   const narrow = useAtomValue(isNarrow)

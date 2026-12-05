@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import { dual, identity, pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -190,14 +191,14 @@ const listText = (values: ReadonlyArray<string>): string =>
   )
 
 interface ListRead {
-  readonly items: ReadonlyArray<string>
+  readonly items: Chunk.Chunk<string>
   readonly item: string
   readonly quoted: boolean
   readonly wasQuoted: boolean
   readonly skip: boolean
 }
 
-const listStart: ListRead = { items: [], item: "", quoted: false, wasQuoted: false, skip: false }
+const listStart: ListRead = { items: Chunk.empty(), item: "", quoted: false, wasQuoted: false, skip: false }
 
 const readList = (text: string): ReadonlyArray<string> => {
   const units = Str.split(text, "")
@@ -212,10 +213,10 @@ const readList = (text: string): ReadonlyArray<string> => {
             ? { ...at, item: `${at.item}"`, skip: true }
             : { ...at, quoted: !at.quoted, wasQuoted: true }
           : unit === "," && !at.quoted
-            ? { ...at, items: A.append(at.items, at.wasQuoted ? at.item : Str.trim(at.item)), item: "", wasQuoted: false }
+            ? { ...at, items: Chunk.append(at.items, at.wasQuoted ? at.item : Str.trim(at.item)), item: "", wasQuoted: false }
             : { ...at, item: `${at.item}${unit}` }
   )
-  return Str.isEmpty(text) ? [] : A.append(end.items, end.wasQuoted ? end.item : Str.trim(end.item))
+  return Str.isEmpty(text) ? [] : Chunk.toReadonlyArray(Chunk.append(end.items, end.wasQuoted ? end.item : Str.trim(end.item)))
 }
 
 // -----------------------------------------------------------------------------

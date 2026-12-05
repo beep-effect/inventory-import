@@ -82,11 +82,17 @@ class ColumnSuggestion extends S.Opaque<ColumnSuggestion, { readonly brand: uniq
 ) {}
 
 /**
+ * A stored suggestion for something the fixed rules cannot settle; the person accepts or rejects it
+ *
+ * **Details**
+ *
  * A stored suggestion for something the fixed rules cannot settle: a name for a row with none (`name`), a category
  * for a row whose category is not on the list (`category`), or a file column for a field no heading matched
  * (`column`). A model or a rule made it and the guard in Suggest.ts checked it before it was stored. It never
  * applies itself: a name or a category becomes a proposal in `review` that the person accepts or rejects, and a
  * column is offered for the person to match.
+ *
+ * @category models
  */
 export const Suggestion = SuggestionKind.mapMembers(() =>
   Tuple.make(NameSuggestion, CategorySuggestion, ColumnSuggestion)
@@ -96,12 +102,25 @@ export const Suggestion = SuggestionKind.mapMembers(() =>
   }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `Suggestion`. */
 export type Suggestion = typeof Suggestion.Type
-/** `Suggestion` on the wire. */
 export declare namespace Suggestion {
+  /**
+   * `Suggestion` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = Name.Encoded | Category.Encoded | Column.Encoded
+  /**
+   * A proposed item name and the row it would change. See `Encoded` for the serialized fields.
+   *
+   * @category models
+   */
   export namespace Name {
+    /**
+     * The `Name` case of `Suggestion` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Name"
       readonly id: string
@@ -114,7 +133,17 @@ export declare namespace Suggestion {
       readonly basis: ProposalEvidence.Encoded
     }
   }
+  /**
+   * A proposed category and the row it would change. See `Encoded` for the serialized fields.
+   *
+   * @category models
+   */
   export namespace Category {
+    /**
+     * The `Category` case of `Suggestion` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Category"
       readonly id: string
@@ -127,7 +156,17 @@ export declare namespace Suggestion {
       readonly basis: ProposalEvidence.Encoded
     }
   }
+  /**
+   * A proposed match between a column heading and a catalog field. See `Encoded` for the serialized fields.
+   *
+   * @category models
+   */
   export namespace Column {
+    /**
+     * The `Column` case of `Suggestion` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Column"
       readonly id: string
@@ -151,24 +190,35 @@ const NewColumnSuggestion = ColumnSuggestion.mapFields(Struct.omit(["id"])).pipe
   $I.annotate("NewColumnSuggestion", { description: "A file column suggested for a field, before it is stored" })
 )
 
-/** A suggestion before it is stored: everything but its id. */
+/**
+ * A suggestion before it is stored: everything but its id
+ *
+ * @category models
+ */
 export const NewSuggestion = SuggestionKind.mapMembers(() =>
   Tuple.make(NewNameSuggestion, NewCategorySuggestion, NewColumnSuggestion)
 ).pipe(
   $I.annotate("NewSuggestion", { description: "A suggestion before it is stored: everything but its id" }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `NewSuggestion`. */
 export type NewSuggestion = typeof NewSuggestion.Type
-/** `NewSuggestion` written out: a `Suggestion` with no id. */
 export declare namespace NewSuggestion {
+  /**
+   * `NewSuggestion` written out: a `Suggestion` with no id.
+   *
+   * @category models
+   */
   export type Encoded =
     | Omit<Suggestion.Name.Encoded, "id">
     | Omit<Suggestion.Category.Encoded, "id">
     | Omit<Suggestion.Column.Encoded, "id">
 }
 
-/** The field a suggestion is for: its own for a column, and the one its kind names for a row's cell. */
+/**
+ * The field a suggestion is for: its own for a column, and the one its kind names for a row's cell.
+ *
+ * @category getters
+ */
 export const suggestionField = (suggestion: NewSuggestion): Field =>
   NewSuggestion.match(suggestion, {
     Name: (): Field => "name",
@@ -176,7 +226,11 @@ export const suggestionField = (suggestion: NewSuggestion): Field =>
     Column: (column) => column.field
   })
 
-/** A new suggestion as it is stored, with its id. */
+/**
+ * A new suggestion as it is stored, with its id.
+ *
+ * @category constructors
+ */
 export const storedSuggestion = (input: { readonly id: SuggestionId; readonly made: NewSuggestion }): Suggestion =>
   NewSuggestion.match(input.made, {
     Name: (cell): Suggestion => NameSuggestion.make({ ...cell, id: input.id }),
@@ -188,6 +242,8 @@ export const storedSuggestion = (input: { readonly id: SuggestionId; readonly ma
  * A suggestion as the columns of `importSuggestion` hold it, decoded: a column suggestion has no row and a row's has
  * no column, and only a model's names one. The table stores an empty row id, and nulls, for those; its adapter
  * decodes them to none.
+ *
+ * @category models
  */
 export type StoredSuggestionRow = {
   readonly id: SuggestionId
@@ -204,7 +260,11 @@ export type StoredSuggestionRow = {
   readonly basis: string | ProposalEvidence
 }
 
-/** A suggestion as its table's columns: a column suggestion stores its heading as the value suggested. */
+/**
+ * A suggestion as its table's columns: a column suggestion stores its heading as the value suggested.
+ *
+ * @category converting
+ */
 export const suggestionToStored = (suggestion: Suggestion) => {
   const shared = {
     id: suggestion.id,
@@ -239,9 +299,14 @@ export const suggestionToStored = (suggestion: Suggestion) => {
 const decodeStored = S.decodeUnknownOption(Suggestion)
 
 /**
- * The suggestion the stored columns say, or none for a row that says no whole suggestion (a column with no
- * position, a row's suggestion with no row) or that breaks a rule written since: such a row is never shown, and the
- * others still are (Benjamin, 2026-12-01: "a single bad stored suggestion is dropped instead of hiding all of them").
+ * Decodes one stored suggestion. An incomplete row or invalid value yields none, so a bad row can be skipped
+ * while the rest of the suggestions remain available.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-stored-import-records-new-writes-checked-old-read-leniently
+ *
+ * @category converting
  */
 export const suggestionFromStored = (row: StoredSuggestionRow): O.Option<Suggestion> => {
   const by: SuggestionBy.Encoded = row.model.pipe(
@@ -267,7 +332,7 @@ export const suggestionFromStored = (row: StoredSuggestionRow): O.Option<Suggest
 
 // One of the listed categories, told by the category's own schema.
 const isCategory = S.is(Category)
-// A name as a model may propose it: no space before or after, and something in it.
+// A name as a model may propose it: non-empty, with no leading or trailing whitespace and at most 200 characters.
 const isProposableName = S.is(S.Trimmed.check(S.isNonEmpty(), S.isMaxLength(maxNameLength)))
 // A cell that holds nothing but spaces, or nothing at all.
 const isBlank = S.is(S.String.check(S.isPattern(/^\s*$/)))
@@ -276,6 +341,8 @@ const isBlank = S.is(S.String.check(S.isPattern(/^\s*$/)))
  * Whether a suggestion still fits its row: a name only for a row whose name is empty, at most 120 characters; a
  * category only one of the listed ones, for a row whose category is not listed. The guard asks before storing and
  * the review asks again before showing, so a stored row that no longer fits is never proposed.
+ *
+ * @category predicates
  */
 export const suggestionFits = (input: {
   readonly kind: SuggestionKind

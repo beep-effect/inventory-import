@@ -3,6 +3,8 @@
  * registry answers `<registry>/<name>/<commit>` with a redirect to the tarball, and the redirect is what names its
  * hash), and the tarball itself, checked against the SHA-256 its address states.
  *
+ * **Details**
+ *
  * An answer worth asking again (500, 502, 503 or 504, or no answer at all) is asked again, three times in all, two
  * seconds more between each: seen on 2026-11-29 (goals/repository-acceptance, step 2), one 500 from the registry
  * stopped a move. Every other failure stops the move with the sentence the Python script before it printed, naming the
@@ -32,7 +34,11 @@ import { $I } from "../../internal/identity.ts"
 import { NpmPackument } from "./AlchemyCeiling.schema.ts"
 import { addressSha256, registry } from "./AlchemyPin.rules.ts"
 
-/** npm's registry, where the library publishes its releases. */
+/**
+ * npm's registry, where the library publishes its releases.
+ *
+ * @category constants
+ */
 export const npmRegistry = "https://registry.npmjs.org"
 
 /** The statuses worth asking again: the server's own failure, or a gateway in front of it. */
@@ -117,7 +123,11 @@ const answerOf: (outcome: Result.Result<Answer, string>) => RegistryAnswer = Res
           )
 })
 
-/** What the registry does. */
+/**
+ * What the registry does.
+ *
+ * @category services
+ */
 export interface AlchemyRegistryShape {
   /** The address of the tarball of one commit's build of a package. */
   readonly tarballAddress: (build: {
@@ -261,7 +271,19 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
 /**
  * Whether bytes are the ones an address names: its SHA-256 is the one in the address.
  *
- * @example namedBy({ address, sha256 }) // true when the address states that hash
+ * **Example** (Refusing a registry file with the wrong digest)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import { namedBy } from "./AlchemyRegistry.service.ts"
+ *
+ * const digest = Str.repeat(64)("a")
+ * const address = `https://pkg.alchemy.run/alchemy/-/${digest}.tgz`
+ * namedBy({ address, sha256: digest }) // => true
+ * namedBy({ address, sha256: Str.repeat(64)("b") }) // => false
+ * ```
+ *
+ * @category predicates
  */
 export const namedBy = ({ address, sha256 }: { readonly address: string; readonly sha256: string }): boolean =>
   O.contains(addressSha256(address), sha256)

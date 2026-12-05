@@ -30,7 +30,11 @@ import { accessApi } from "../Access.runtime.ts"
 import { PersonRow } from "./values/PersonRow.value.ts"
 import { RoleChange } from "./values/RoleChange.value.ts"
 
-/** The people of the organization, as the server has them, with each optimistic change on top while it is saved. */
+/**
+ * The people of the organization, as the server has them, with each optimistic change on top while it is saved.
+ *
+ * @category constants
+ */
 export const people = shown(
   accessApi.query((api) => api.people.list(), { keep: "Unwatched", reactivityKeys: O.some(accessKeys.people) })
 )
@@ -58,7 +62,11 @@ const sendRoleChange = Effect.fn("PeopleScreen.setRole")(function* (
     .pipe(Effect.ensuring(Effect.sync(() => registry.update(savingRoles, HashSet.remove(memberId)))))
 })
 
-/** The optimistic write behind each role selector. */
+/**
+ * The optimistic write behind each role selector.
+ *
+ * @category programs
+ */
 export const setRole = optimisticWrite({
   send: sendRoleChange,
   changes: [
@@ -72,7 +80,11 @@ export const setRole = optimisticWrite({
   settled: O.some(accessKeys.activity)
 })
 
-/** A removal, shown at once and put back, with the reason, if the server refuses (an organization keeps an admin). */
+/**
+ * A removal, shown at once and put back, with the reason, if the server refuses (an organization keeps an admin).
+ *
+ * @category programs
+ */
 export const remove = optimisticWrite({
   send: (person: Person) =>
     accessApi.send((api) => outlivesThePage(api.people.remove({ params: { memberId: person.memberId } }))),
@@ -85,7 +97,10 @@ export const remove = optimisticWrite({
   settled: O.some(accessKeys.activity)
 })
 
-/** Writes the selected person's role through the same registry as their table. */
+/** Writes the selected person's role through the same registry as their table.
+ *
+ * @category programs
+ */
 export const changeRole =
   (registry: AtomRegistry.AtomRegistry) =>
   (person: Person, role: Role): void =>
@@ -95,6 +110,8 @@ export const changeRole =
  * The list's rows: each says whether its role is on its way to the server. Carried in the row itself: the table
  * redraws a row when its data changes, and the list the server sends back after a change can be the very object shown
  * before.
+ *
+ * @category getters
  */
 export const peopleRows = Atom.readable((get): ReadonlyArray<PersonRow> => {
   const saving = get(savingRoles)
@@ -105,5 +122,9 @@ export const peopleRows = Atom.readable((get): ReadonlyArray<PersonRow> => {
   )
 })
 
-/** Whether the Add person dialog is open: the signed-in member's, as everything they open is. */
+/**
+ * Whether the Add person dialog is open: the signed-in member's, as everything they open is.
+ *
+ * @category constants
+ */
 export const addOpen = ofMember(() => false)

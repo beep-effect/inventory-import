@@ -15,7 +15,7 @@ import type { DisplayName } from "@inventory/kernel/Text"
 /**
  * Nobody has signed up with the email. It is named as the lookup read it: trimmed and lower-cased.
  *
- * @category rules
+ * @category constructors
  */
 export const noAccount = (email: AccountEmail): AddPersonProblem =>
   AddPersonProblem.make({
@@ -27,7 +27,7 @@ export const noAccount = (email: AccountEmail): AddPersonProblem =>
 /**
  * The account is already a member, with another role than the one asked for.
  *
- * @category rules
+ * @category constructors
  */
 export const alreadyMember = (found: {
   readonly name: DisplayName
