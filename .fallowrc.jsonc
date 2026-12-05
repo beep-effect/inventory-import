@@ -6,7 +6,6 @@
   // entries name no file: `packages/*` in the root's workspaces also matches the folders packages/foundation and
   // packages/tooling, which hold workspaces but are none, and these silence fallow's warning about them.
   "ignorePatterns": [
-    "scratchpad/**",
     ".scratch/**",
     ".claude/worktrees/**",
     "apps/inventory/public/**",
@@ -36,11 +35,19 @@
     "packages/infra/src/AuthTrialWorkflow.stack.ts",
     "packages/infra/src/InventoryPreview.stack.ts",
     "packages/review/test/support/RenderHook.ts",
-    "packages/review/test/support/ReviewTable.ts"
+    "packages/review/test/support/ReviewTable.ts",
+    // Independent experiments run through Vite, HtmlServer and Vitest, outside the production workspace graph.
+    "scratchpad/{vite,vitest}.config.ts",
+    "scratchpad/experiments/*/{web.main,entry.server,vite.config}.{ts,tsx}",
+    "scratchpad/experiments/*/test/**/*.test.{ts,tsx}"
   ],
   // A package's type tests (`test/**/*.types.ts`, at any depth of packages/) are read by the type-check, not imported;
   // the catalog's handlers are checked at compile time.
-  "dynamicallyLoaded": ["packages/**/test/**/*.types.ts", "packages/catalog/domain/src/Catalog.handlers.ts"],
+  "dynamicallyLoaded": [
+    "packages/**/test/**/*.types.ts",
+    "scratchpad/experiments/*/test/**/*.types.ts",
+    "packages/catalog/domain/src/Catalog.handlers.ts"
+  ],
   // index.html loads it by URL from public/.
   "ignoreUnresolvedImports": ["/theme-init.js"],
   // @shadcn/lint is an oxlint plugin, loaded by name from .oxlintrc.shadcn.jsonc; fallow-similar-code is the companion
@@ -164,6 +171,7 @@
       "packages/usage/contract/tsconfig.test.json",
       "packages/usage/domain/tsconfig.json",
       "packages/usage/domain/tsconfig.test.json",
+      "scratchpad/tsconfig.json",
       "tsconfig.config.json"
     ]
   },
@@ -186,6 +194,13 @@
   // recorded patch), so a class's members are beep-effect's API, used there: LocalDate's toString and toDateTime have
   // no caller here and cannot be removed here. The one local file among them, schema's Wire.schema.ts, holds no class.
   "overrides": [
+    // The scratchpad is no workspace: an experiment imports every package and shared library from the root's install,
+    // and `bun run beep scratch check` refuses one in the scratchpad's package.json (docs/scratchpad.md). So no import
+    // there is unlisted; every other rule reads the experiments as it reads a package.
+    {
+      "files": ["scratchpad/**"],
+      "rules": { "unlisted-dependencies": "off" }
+    },
     {
       "files": [
         "packages/foundation/primitive/types/src/**",
