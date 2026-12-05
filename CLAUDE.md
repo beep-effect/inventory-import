@@ -138,7 +138,8 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   step the plan names as his. Wait for checks and merges inside the turn (the gate's `--wait`, run in the
   background), never by ending it. Where the work left is his, ask him with the ask tool and hold the turn.
 - **When Benjamin asks for a merge**, it is `bun run beep pr merge <n> --wait --head <sha>`: the gate refuses while `main` or the
-  pull request's own run is red, and submits at once with `--match-head-commit`; when `main` has moved since that run,
+  pull request's own run is red, and submits that head at once, to `main`'s merge queue with GitHub's enqueue (where
+  `main` has no queue, `gh pr merge --match-head-commit`); when `main` has moved since that run,
   `main`'s merge queue checks the head merged with it before it lands (Benjamin, 2026-12-04; where `main` has no
   queue, the gate checks that merge here first); its branch is deleted. `--auto` is gone: it merged later, on a `main`
   nobody checked (Benjamin, 2026-11-30). The Bash hook refuses `gh pr merge`.
