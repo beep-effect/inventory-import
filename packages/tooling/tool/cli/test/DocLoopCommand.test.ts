@@ -173,6 +173,21 @@ fixtures("docs loop through public command", (spec) => {
           const phase = yield* Ref.make("Ready")
           const refusedTool = toolAnswer({ ...ok(), stderr: "forced publication failure", code: 1 })
           const calls = yield* Ref.make(0)
+          const asks = (command: ChildProcess.StandardCommand, words: string) =>
+            A.some(command.args, (word) => P.isString(word) && Str.includes(words)(word))
+          const fixerAnswer = Effect.fnUntraced(function* (command: ChildProcess.StandardCommand) {
+            const stdin = command.options.stdin
+            const raw = Stream.isStream(stdin) ? yield* stdin.pipe(Stream.decodeText(), Stream.mkString) : ""
+            expect(raw).toContain("addition")
+            expect(raw).not.toContain('"id":"prose"')
+            return structured({ replacements: [{ id: "addition", replacement: "Adds two." }] })
+          })
+          const cannedAnswer = (command: ChildProcess.StandardCommand) =>
+            asks(command, "Independently verify")
+              ? Effect.succeedSome(structured({ verdicts }))
+              : asks(command, "Resolve the confirmed")
+                ? fixerAnswer(command).pipe(Effect.asSome)
+                : Effect.succeedNone
           const fakeSpawner = ChildProcessSpawner.make(
             Effect.fnUntraced(function* (
               command: ChildProcess.Command
@@ -182,16 +197,9 @@ fixtures("docs loop through public command", (spec) => {
               yield* Ref.update(calls, (count) => count + 1)
               const current = yield* Ref.get(mode)
               let payload = auth
-              if (A.some(command.args, (word) => P.isString(word) && Str.includes("Independently verify")(word))) {
-                payload = structured({ verdicts })
-              } else if (
-                A.some(command.args, (word) => P.isString(word) && Str.includes("Resolve the confirmed")(word))
-              ) {
-                const stdin = command.options.stdin
-                const raw = Stream.isStream(stdin) ? yield* stdin.pipe(Stream.decodeText(), Stream.mkString) : ""
-                expect(raw).toContain("addition")
-                expect(raw).not.toContain('"id":"prose"')
-                payload = structured({ replacements: [{ id: "addition", replacement: "Adds two." }] })
+              const canned = yield* cannedAnswer(command)
+              if (O.isSome(canned)) {
+                payload = canned.value
               } else if (!A.contains(command.args, "auth")) {
                 const stdin = command.options.stdin
                 if (Stream.isStream(stdin)) {
