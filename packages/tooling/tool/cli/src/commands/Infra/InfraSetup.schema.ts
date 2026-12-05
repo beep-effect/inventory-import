@@ -47,7 +47,7 @@ export declare namespace SetupSize {
 }
 
 /**
- * The account that holds previews, test stages and staging, or the one that holds production
+ * The account that holds previews and test stages, or the one that holds production
  *
  * **Details**
  *
