@@ -30,10 +30,10 @@ Search; versioned docs; an own code ontology or an ontology IRI on a page; `llms
 ## Acceptance
 
 - [ ] `bun run check` passes with `apps/docs` in the workspace, each exception it needed recorded as a decision.
-- [ ] The build writes a page and a `.md` twin for every module in the model, a root `llms.txt` and one for each
+- [x] The build writes a page and a `.md` twin for every module in the model, a root `llms.txt` and one for each
       package.
-- [ ] A test loads every page's JSON-LD as a graph and finds no blank node.
-- [ ] A module page was seen in the headless browser in light and dark and at 390 px wide, and with JavaScript off;
+- [x] A test loads every page's JSON-LD as a graph and finds no blank node.
+- [x] A module page was seen in the headless browser in light and dark and at 390 px wide, and with JavaScript off;
       the pull request says what was read.
 - [ ] The stack serves the site on a merge to `main`, once Benjamin asks for the deploy.
 

@@ -36,8 +36,7 @@ daily reset, the fields kept on a call, who may read the allowance, and the requ
 now points back to the gateway sentence and answer type.
 
 The later package sweeps reconciled observability, schema, agent-record tooling, access contract and access domain
-to zero measured documentation findings. Access host retains three storage example tags. The CLI help package
-retains the legacy example on its failure-reporting constructor. These findings remain in their package ledgers.
+to zero measured documentation findings. The [integration PR](https://github.com/beep-effect/inventory-import/pull/1087) replaces the three access-host storage examples with checks of the read and write refusals. The CLI help example checks when a failure needs a second report. Both packages’ refused-tag ledgers were removed.
 
 Both argument orders now have examples for the four observability duals, the four wire-shape helpers, and the
 six access-domain duals. The example generator produced 15 runnable observability examples, eight wire examples

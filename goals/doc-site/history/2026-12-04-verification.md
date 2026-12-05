@@ -10,8 +10,10 @@ The full build emitted 1,226 public module pages and Markdown twins, 38 agent in
 Oxigraph loaded the JSON-LD from every HTML page and found no blank nodes or dangling references.
 [Hosted build and graph check](https://github.com/beep-effect/inventory-import/actions/runs/47406899243/job/145299993480)
 
-The same run launched Chromium and started the preview server. The browser test stopped at a harness assertion before
-opening the Role module. The revised test still needs hosted proof of the light, dark and 390 px views with JavaScript disabled.
+A later hosted run passed both reference tests and uploaded the screenshots. With JavaScript disabled,
+Chromium read the Role module heading and followed the on-page link to the `hasRole` declaration in light
+and dark at 1,320 px and in light at 390 px. The test compared the document width to each viewport.
+[Hosted Chromium and graph tests](https://github.com/beep-effect/inventory-import/actions/runs/47433516489/job/145393116559)
 
 ## Deployment
 

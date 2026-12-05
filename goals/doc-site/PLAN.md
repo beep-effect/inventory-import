@@ -15,7 +15,7 @@ Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
 | 2 | `apps/docs` in the workspace, passing `bun run check`, one module page from the model | 1 | doing |
 | 3 | Every module: pages, `.md` twins, the `llms.txt` files | 2 | done |
 | 4 | JSON-LD and its graph test | 2 | done |
-| 5 | The responsive layout, seen at 390 px and with JavaScript off | 2 | doing |
+| 5 | The responsive layout, seen at 390 px and with JavaScript off | 2 | done |
 | 6 | The site in the stack | 3, 4, 5 | doing |
 
 ## Blockers
