@@ -95,7 +95,6 @@ const BreakingStore = Layer.effect(
     const listPast: ImportStoreShape["listPast"] = inner.listPast
     const remove: ImportStoreShape["remove"] = inner.remove
     const decisions: ImportStoreShape["decisions"] = inner.decisions
-    const decide: ImportStoreShape["decide"] = inner.decide
     const choices: ImportStoreShape["choices"] = inner.choices
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
     const reopen: ImportStoreShape["reopen"] = inner.reopen
@@ -136,7 +135,6 @@ const BreakingStore = Layer.effect(
       listPast,
       remove,
       decisions,
-      decide,
       choices,
       createdRows,
       reopen,

@@ -53,6 +53,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
@@ -186,7 +187,6 @@ const Around = Layer.effect(
     const listPast: ImportStoreShape["listPast"] = inner.listPast
     const remove: ImportStoreShape["remove"] = inner.remove
     const decisions: ImportStoreShape["decisions"] = inner.decisions
-    const decide: ImportStoreShape["decide"] = inner.decide
     const choices: ImportStoreShape["choices"] = inner.choices
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
     const reopen: ImportStoreShape["reopen"] = inner.reopen
@@ -217,7 +217,6 @@ const Around = Layer.effect(
       listPast,
       remove,
       decisions,
-      decide,
       choices,
       createdRows,
       reopen,
@@ -428,15 +427,15 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | HttpClientError
       | Cause.NoSuchElementError,
       // literal-case: HttpApi group names.
-      ImportStore | TestApiNeeds<"activity" | "imports">
+      Models | TestApiNeeds<"activity" | "imports">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "refused.csv")) }).pipe(marcus)
       const params = { id: staged.id }
-      // Dana decides a row Marcus's screen has not shown: the draft moves on by one.
+      // Dana decides a row Marcus's screen has not shown: the import's record moves on by one act.
       const set = { "row-2": decisionFromFlags({ out: true }) }
-      yield* savedBy({ who: Members.dana, id: staged.id, set, clear: [] })
+      yield* savedBy({ who: Members.dana, id: staged.id, set })
       const before = yield* client.activity.recent().pipe(marcus)
       const moved = yield* Effect.flip(
         client.imports.commit({ params, payload: confirmOf(staged, staged.revision) }).pipe(marcus)

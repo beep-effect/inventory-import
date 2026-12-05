@@ -1,6 +1,6 @@
 /**
- * A confirm the catalog's model took, whose D1 write is then refused: another person's save lands between the model's
- * answer and the store's write, so D1 answers that the draft moved and writes nothing. The person is told so, reads the
+ * A confirm the catalog's model took, whose D1 write is then refused: the store's write names a revision the draft is
+ * no longer at, as one made just before the draft moved on, so D1 answers that the draft moved and writes nothing. The person is told so, reads the
  * import again and presses again: that press is written, never answered "already imported" for an import that holds
  * nothing. On the real handlers, the catalog's model and SQL, a fresh D1, with a stand-in around the store's confirm.
  *
@@ -8,28 +8,22 @@
  */
 
 import { afterEach, beforeEach, expect, layer } from "@effect/vitest"
-import { assertNone, assertTrue } from "@effect/vitest/utils"
+import { assertFalse, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { DraftBusy, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -39,14 +33,12 @@ import { stage } from "./support/files.ts"
 import { pressed } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
-/** What runs once, just before the store's next confirm write. */
-const beforeCommit = MutableRef.make(
-  O.none<(store: ImportStore["Service"]) => Effect.Effect<unknown, StorageUnavailable>>()
-)
+/** While true, the store's next confirm write names the revision after the one it was made on, and this turns false. */
+const movedOnce = MutableRef.make(false)
 /** While true, every confirm write answers that an item its judgement read changed, and writes nothing. */
 const itemsKeepChanging = MutableRef.make(false)
 const nothingWaiting = () => {
-  MutableRef.set(beforeCommit, O.none())
+  MutableRef.set(movedOnce, false)
   MutableRef.set(itemsKeepChanging, false)
 }
 beforeEach(nothingWaiting)
@@ -61,16 +53,12 @@ const Around = Layer.effect(
       Effect.suspend(() =>
         MutableRef.get(itemsKeepChanging)
           ? Effect.succeed(Confirmed.cases.ItemsChanged.make({}))
-          : beforeCommit.pipe(
-              MutableRef.get,
-              O.match({
-                onNone: () => inner.commit(write),
-                onSome: (run) => {
-                  MutableRef.set(beforeCommit, O.none())
-                  return Effect.andThen(run(inner), inner.commit(write))
-                }
-              })
-            )
+          : MutableRef.get(movedOnce)
+            ? Effect.andThen(
+                Effect.sync(() => MutableRef.set(movedOnce, false)),
+                inner.commit(ConfirmWrite.make({ ...write, expected: write.expected + 1 }))
+              )
+            : inner.commit(write)
       )
     const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
@@ -98,7 +86,6 @@ const Around = Layer.effect(
     const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
     const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
     const items: ImportStoreShape["items"] = inner.items
-    const decide: ImportStoreShape["decide"] = inner.decide
     const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
     return ImportStore.of({
       recordDownload,
@@ -128,19 +115,10 @@ const Around = Layer.effect(
       takeBackCounts,
       outcomes,
       items,
-      decide,
       commit
     })
   })
 )
-
-const dana = Member.make({
-  id: MemberId.make("mem_dana"),
-  name: "Dana Whitfield",
-  role: "admin",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
 
 layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model took and D1 refused", (it) => {
   it.effect(
@@ -160,25 +138,8 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const view = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
-      // Dana leaves row 3 out on another screen, between the model's answer and the store's write.
-      MutableRef.set(
-        beforeCommit,
-        O.some((store) =>
-          Effect.flatMap(store.find(view.id, dana.organizationId), (draft) =>
-            O.match(draft, {
-              onNone: () => Effect.void,
-              onSome: (found) =>
-                store.decide(
-                  found,
-                  dana,
-                  DecisionDelta.make({ set: { "row-3": decisionFromFlags({ out: true }) }, clear: [] }),
-                  noItemsRead,
-                  O.none()
-                )
-            })
-          )
-        )
-      )
+      // The model takes the confirm; the store's write then names a revision the draft is not at.
+      MutableRef.set(movedOnce, true)
       const refused = yield* client.imports
         .commit({
           params: { id: view.id },
@@ -186,10 +147,10 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
         })
         .pipe(marcus, Effect.flip)
       assertTrue(S.is(DraftMoved)(refused), "expected the confirm refused as DraftMoved")
-      assertNone(beforeCommit.pipe(MutableRef.get))
-      // Nothing was written: the import is open, one revision on, with Dana's row left out.
+      assertFalse(MutableRef.get(movedOnce), "expected the store's confirm write to have run")
+      // Nothing was written: the import is open, at the revision it was staged at.
       const after = yield* client.imports.get({ query: { row: [] }, params: { id: view.id } }).pipe(marcus)
-      expect([after.status, after.revision > view.revision]).toEqual(["Open", true])
+      expect([after.status, after.revision]).toEqual(["Open", view.revision])
       // The person has seen the newer picture and presses again: it is written.
       const confirmed = yield* client.imports
         .commit({
@@ -198,13 +159,13 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
         })
         .pipe(marcus)
       expect(confirmed.status).toBe("Imported")
-      // The outcomes add up to the file's 25 rows: 24 imported, Dana's row 3 not imported.
+      // The outcomes add up to the file's 25 rows, every one imported.
       const result = yield* Effect.fromOption(confirmed.result)
       expect([
         result.created,
         result.notImported,
         result.created + result.updated + result.already + result.notImported + result.takenBack
-      ]).toEqual([24, 1, 25])
+      ]).toEqual([25, 0, 25])
       // Activity says the refused press was tried and changed nothing, once.
       const trail = yield* client.activity.recent().pipe(marcus)
       const failed = A.filter(trail, (line) => line.action === "ImportFailed")

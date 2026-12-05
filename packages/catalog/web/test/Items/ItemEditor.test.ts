@@ -46,6 +46,7 @@ import {
   saveEditorOf,
   saveOutOf
 } from "@inventory/catalog-web/Items/ItemEditor.atoms"
+import { withEdit } from "@inventory/catalog-web/Items/ItemEditor.rules"
 import * as ItemEditorState from "@inventory/catalog-web/Items/ItemEditor.state"
 import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
 import { ItemSave } from "@inventory/catalog-web/Items/values/ItemSave.value"
@@ -488,18 +489,11 @@ describe("an item edited again after its save has answered, before the table is 
               answersAfter("1 millis")(
                 Effect.suspend(() =>
                   request.payload.revision === MutableRef.get(server).revision
-                    ? Effect.sync(() => {
-                        const { revision: _revision, ...values } = request.payload
-                        MutableRef.set(
-                          server,
-                          StoredItem.make({
-                            ...MutableRef.get(server),
-                            ...values,
-                            revision: MutableRef.get(server).revision + 1
-                          })
+                    ? Effect.sync(() =>
+                        MutableRef.updateAndGet(server, (stored) =>
+                          StoredItem.make({ ...withEdit(stored, request.payload), revision: stored.revision + 1 })
                         )
-                        return MutableRef.get(server)
-                      })
+                      )
                     : Effect.fail(
                         ItemChanged.make({
                           reason: "Someone changed this item since you opened it.",

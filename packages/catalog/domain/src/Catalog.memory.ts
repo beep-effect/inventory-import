@@ -368,7 +368,6 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const listPast: ImportStoreShape["listPast"] = confirms.listPast
     const remove: ImportStoreShape["remove"] = drafts.remove
     const decisions: ImportStoreShape["decisions"] = drafts.decisions
-    const decide: ImportStoreShape["decide"] = drafts.decide
     const choices: ImportStoreShape["choices"] = drafts.choices
     const createdRows: ImportStoreShape["createdRows"] = confirms.createdRows
     const reopen: ImportStoreShape["reopen"] = drafts.reopen
@@ -437,7 +436,6 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
       listPast,
       remove,
       decisions,
-      decide,
       choices,
       createdRows,
       reopen,

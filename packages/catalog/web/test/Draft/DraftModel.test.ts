@@ -7,6 +7,7 @@
 import { expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { dual, identity, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -19,6 +20,8 @@ import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
+
+import { sharedStorage } from "@beep/browser/Storage"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -53,13 +56,16 @@ import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import {
   liveReviewNotSavedOf,
   liveReviewPressOf,
-  liveReviewWaitingOf
+  liveReviewWaitingOf,
+  retryLiveReviewOf
 } from "@inventory/catalog-web/Review/LiveReview.atoms"
 import { forgetReads } from "@inventory/client/Api.runtime"
+import { thisTab } from "@inventory/client/Tab.atoms"
 import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { Act } from "@inventory/review/Draft/values/Act.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
+import { progressStorage } from "@inventory/review/SavedProgress/ProgressWrites.browser"
 
 import { modelWorld } from "../support/modelWorld.ts"
 
@@ -609,42 +615,47 @@ it.effect(
   })
 )
 
+type TabStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
+
+const installTabStorage = Effect.fnUntraced(function* (): Effect.fn.Return<
+  { readonly writes: ReadonlyArray<string>; readonly storage: TabStorage },
+  never,
+  Scope.Scope
+> {
+  const writes: Array<string> = []
+  const saved = MutableHashMap.empty<string, string>()
+  // The browser's Storage sets the order of its members.
+  const storage = {
+    get length() {
+      return MutableHashMap.size(saved)
+    },
+    key: (index: number) =>
+      pipe(saved, MutableHashMap.keys, A.fromIterable, A.get(index), O.match({ onNone: () => null, onSome: identity })),
+    getItem: (key: string) => pipe(saved, MutableHashMap.get(key), O.match({ onNone: () => null, onSome: identity })),
+    setItem: (key: string, value: string) => {
+      writes.push(value)
+      MutableHashMap.set(saved, key, value)
+    },
+    removeItem: (key: string) => {
+      MutableHashMap.remove(saved, key)
+    }
+  } satisfies TabStorage
+  // A browser without Web Locks, on every Node: Node 26 has `navigator.locks` and Node 22 has none, and with locks
+  // the tab's id (`thisTab`) is settled on the page's runtime after `world.drain` has returned.
+  yield* Effect.acquireRelease(
+    Effect.sync(() => {
+      vi.stubGlobal("window", { localStorage: storage, sessionStorage: storage })
+      vi.stubGlobal("navigator", {})
+    }),
+    () => Effect.sync(() => vi.unstubAllGlobals())
+  )
+  return { writes, storage }
+})
+
 it.effect(
   "the live press atom saves a command before recording it and clears the queue after the model read includes it",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const writes: Array<string> = []
-    const saved = MutableHashMap.empty<string, string>()
-    // The browser's Storage sets the order of its members.
-    const storage = {
-      get length() {
-        return MutableHashMap.size(saved)
-      },
-      key: (index: number) =>
-        pipe(
-          saved,
-          MutableHashMap.keys,
-          A.fromIterable,
-          A.get(index),
-          O.match({ onNone: () => null, onSome: identity })
-        ),
-      getItem: (key: string) => pipe(saved, MutableHashMap.get(key), O.match({ onNone: () => null, onSome: identity })),
-      setItem: (key: string, value: string) => {
-        writes.push(value)
-        MutableHashMap.set(saved, key, value)
-      },
-      removeItem: (key: string) => {
-        MutableHashMap.remove(saved, key)
-      }
-    } satisfies Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
-    // A browser without Web Locks, on every Node: Node 26 has `navigator.locks` and Node 22 has none, and with locks
-    // the tab's id (`thisTab`) is settled on the page's runtime after `world.drain` has returned.
-    yield* Effect.acquireRelease(
-      Effect.sync(() => {
-        vi.stubGlobal("window", { localStorage: storage, sessionStorage: storage })
-        vi.stubGlobal("navigator", {})
-      }),
-      () => Effect.sync(() => vi.unstubAllGlobals())
-    )
+    const { writes } = yield* installTabStorage()
     const world = yield* staged
     const client = yield* world.memberAs(ana)
     const registry = yield* world.registryAs(ana)
@@ -682,5 +693,77 @@ it.effect(
     expect(A.some(writes, (saved) => Str.includes('"state":"Waiting"')(saved))).toBe(true)
     expect(A.some(writes, (saved) => Str.includes('"state":"Sent"')(saved))).toBe(true)
     expect(warnings).toEqual([0])
+  })
+)
+
+it.effect(
+  "Save again keeps a row included when a colleague put it back after the leave-out reply was lost",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const { storage } = yield* installTabStorage()
+    const world = yield* staged
+    const sender = yield* world.memberAs(ana)
+    const colleague = yield* world.memberAs(dana)
+    const retried = yield* Deferred.make<Effect.Success<ReturnType<typeof sender.DecideRow>>>()
+    const registry = yield* world.registryOver({
+      who: ana,
+      client: {
+        ...sender,
+        DecideRow: (...sent: Parameters<typeof sender.DecideRow>) =>
+          sender.DecideRow(...sent).pipe(Effect.tap((receipt) => Deferred.succeed(retried, receipt)))
+      }
+    })
+    const read = importReviewOf(importId)
+    yield* Effect.acquireRelease(
+      Effect.sync(() => registry.mount(read)),
+      (release) => Effect.sync(release)
+    )
+    const initial = yield* AtomRegistry.getResult(registry, read, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    const tab = yield* Effect.fromOption(registry.get(thisTab)).pipe(Effect.orDie)
+    const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab })
+    const original = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
+    const sent = yield* claimReviewAct({
+      key,
+      queue: [ActWaiting.make({ act: original })],
+      storage: progressStorage(sharedStorage)
+    }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
+    // The host accepts the command. Its reply never clears the browser's saved send.
+    const receipt = yield* sendQueuedReviewAct({ client: sender, act: sent.act }).pipe(Effect.orDie)
+    yield* world.drain
+
+    const leftOut = yield* colleague.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(leftOut.decisions).toMatchObject([{ row: press.row, by: ana.id, decision: { place: { kind: "LeftOut" } } }])
+    const putBack = yield* queuePressOnReview({
+      importId,
+      commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"),
+      read: leftOut,
+      press: Act.cases.Row.make({
+        type: "Row",
+        step: "put-back-row-2",
+        row: press.row,
+        label: "Put back row 2",
+        decision: ReviewDecision.make({ place: { kind: "Open" } })
+      })
+    }).pipe(Effect.orDie)
+    yield* sendQueuedReviewAct({ client: colleague, act: putBack }).pipe(Effect.orDie)
+    yield* world.drain
+    const included = yield* colleague.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(included.progress).toEqual(initial.progress)
+    expect(A.some(included.decisions, (entry) => entry.decision.place.kind === "LeftOut")).toBe(false)
+
+    registry.set(retryLiveReviewOf(importId), undefined)
+    const replayReceipt = yield* Deferred.await(retried)
+    expect(replayReceipt).toEqual(receipt)
+    yield* world.drain
+    yield* AtomRegistry.toStream(registry, liveReviewWaitingOf(importId)).pipe(
+      Stream.filter((waiting) => waiting === 0),
+      Stream.take(1),
+      Stream.runDrain
+    )
+    expect(storage.getItem(key)).toBeNull()
+    const after = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(after.decisions).toEqual(included.decisions)
+    expect(after.progress).toEqual(initial.progress)
+    const recorded = yield* sender.ImportActs.list(importId).pipe(Effect.orDie)
+    expect(recorded.entries).toHaveLength(2)
   })
 )

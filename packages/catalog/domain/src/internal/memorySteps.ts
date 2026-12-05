@@ -437,48 +437,19 @@ export const commitStep: {
  * revision it was saved at as they are; a new or changed one is theirs, saved at `savedAt`; a cleared row has none.
  * Every row the save names, changed or not, was last saved by them, on the revision the draft was at (`savedOn`).
  *
- * **Example** (Reading the author of a saved row decision)
+ * **Example** (The same decision sent again keeps its author and moves who saved it last)
  *
  * ```ts
- * import * as DateTime from "effect/DateTime"
- * import * as Effect from "effect/Effect"
- * import * as O from "effect/Option"
- * import * as Ref from "effect/Ref"
- *
- * import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
  * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
- * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
- * import { CatalogMemoryRef, CatalogState, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
- * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
- * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
- * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
- * import { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
- * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
- * import { Member } from "@inventory/kernel/Member"
+ * import { withSaved } from "./memorySteps.ts"
  *
- * const organizationId = OrganizationId.make("org-1")
- * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
- * const draft = Draft.make({
- *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
- *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
- *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
- * })
- * const after = Effect.gen(function* () {
- *   const store = yield* ImportStore
- *   const memory = yield* CatalogMemoryRef
- *   const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
- *   yield* Ref.set(memory, CatalogState.make({ drafts: [entry] }))
- *   const actor = Member.make({
- *     id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor"
- *   })
- *   const delta = DecisionDelta.make({ set: { "row-2": decisionFromFlags({ kept: true }) }, clear: [] })
- *   const read = ItemsAsRead.cases.Performed.make({ keys: [], items: [], created: [], suggestions: [] })
- *   yield* store.decide(draft, actor, delta, read, O.none())
- *   const decisions = yield* store.decisions(importId, organizationId)
- *   return [decisions.authors["row-2"], decisions.lastSavedBy["row-2"]]
- * }).pipe(Effect.provide(catalogMemory), Effect.runSync)
+ * const decision = decisionFromFlags({ kept: true })
+ * const set = { rowId: "row-2", json: '{"kept":true}', decision }
+ * const first = withSaved([], { sets: [set], clear: [], author: "Ana", authorId: "ana", savedAt: 1, savedOn: 0 })
+ * const again = withSaved(first, { sets: [set], clear: [], author: "Ben", authorId: "ben", savedAt: 2, savedOn: 1 })
+ * const after = [again[0]?.author, again[0]?.lastSavedBy]
  *
- * after // => ["Ana", "ana"]
+ * after // => ["Ana", "ben"]
  * ```
  *
  * @category combinators
