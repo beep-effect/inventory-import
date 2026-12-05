@@ -1419,6 +1419,29 @@ How many rows beyond the view are drawn (`overscanLines`, ten) was not asked: it
   UoM, Category.
 - Not seen: dark mode for A, B and C; Every type; the long sample; a screen reader.
 
+### After the check of these three
+
+- **Reset columns says so.** Choosing it empties the View list's search (an atom, `viewListSearch`, emptied whenever
+  the list opens or closes) and puts "Columns reset to the table's order, widths and pins." in the list's live region.
+- **A start pin on a column the definition holds at the end** is refused with a note
+  (`pin: "createdAt.start" pins a column this table holds at the end`), not dropped unsaid. No definition holds a
+  column at the end today.
+- **The drag's property** accepts the least or the most width where it is the whole width nearest the pointer; the
+  rule (`widthForEdge`) was right and the test's clamp check was not. The case it failed on is a fixed test.
+- **Two held columns' edge**, seen again by the orchestrating session before and after the fix: before, an
+  apostrophe-like sliver beside "AAT-7076" and no line between SKU and Unit cost; after, the hairline between them at
+  rest and scrolled 600 px, and the last held column's trailing line as before.
+- **Seen by the orchestrating session**, 1440x900 light: `?pin=uom.end&width=name.300` sized Name to 300, held
+  nothing and said the end pin in the note; Active ordered first with `?group=category` read "Category: components ·
+  29 items" whole under Name (250 px), Active's cell empty, the totals "Calculate" then "155 items"; from
+  `?search=Washer&hide=uom&order=name,category,sku&pin=unitCost.start&width=sku.160`, View ended "Coverage", "Reset
+  columns", and choosing it left `?search=Washer&hide=uom`, the live sentence above, "7 items", and no entry.
+- **Left as today's table has it:** after a search in the View list is emptied, the list keeps the order the search
+  sorted it into until it is opened again (cmdk's behaviour, the same with today's component). A reset reached by
+  typing "reset" therefore leaves the list in that order once.
+- **Not changed:** a second Reset columns in one opening of the list puts the same sentence in the live region, which
+  a screen reader may not read again.
+
 ## Still provisional
 
 Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04 and the
