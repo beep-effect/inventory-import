@@ -12,7 +12,7 @@ import { organization } from "@inventory/access-host/Organization.table"
 /**
  * The latest projected outcome for a source row and part.
  *
- * @category tables
+ * @category models
  */
 export const importOutcomeRow = sqliteTable(
   "importOutcomeRow",

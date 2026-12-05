@@ -43,7 +43,11 @@ import type { ImportReads } from "./importReads.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
 
-/** The members that take a confirm back and read the history of confirms and take-backs and preview what a take-back would do now. */
+/**
+ * The members that take a confirm back and read the history of confirms and take-backs and preview what a take-back would do now.
+ *
+ * @category constructors
+ */
 export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches">) => {
   const { sql, batch, run, Scope, Ids, Count, TakeBackScope, findBatches } = deps
 

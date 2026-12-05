@@ -13,7 +13,7 @@ import { organization } from "@inventory/access-host/Organization.table"
 /**
  * A staged import's file header, review progress, column matches and projection state.
  *
- * @category tables
+ * @category models
  */
 export const importDraft = sqliteTable(
   "importDraft",

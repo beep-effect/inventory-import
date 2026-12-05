@@ -17,7 +17,7 @@ import { item } from "./Item.table.ts"
 /**
  * An item's earlier values and revisions, kept so a take-back can restore them.
  *
- * @category tables
+ * @category models
  */
 export const importReplaced = sqliteTable(
   "importReplaced",

@@ -54,7 +54,11 @@ export const storedChange = {
 }
 
 // Older builds stored plain basis text under both English and PascalCase actions.
-/** Columns for a change whose basis records a case. */
+/**
+ * Columns for a change whose basis records a case.
+ *
+ * @category converting
+ */
 export const currentChange = {
   ...storedChange,
   basisFormat: storedFormat.current,
@@ -65,7 +69,11 @@ export const currentChange = {
     $I.annotate("ChangeBasis", { description: "The evidence recorded for a change in the current format." })
   )
 }
-/** Columns for a historical change whose basis preserves the original wording. */
+/**
+ * Columns for a historical change whose basis preserves the original wording.
+ *
+ * @category converting
+ */
 export const previousChange = { ...storedChange, basisFormat: storedFormat.earlier }
 
 // Whether the row creates its item or replaces the stored one: a replace's change is recorded without looking for a
@@ -109,7 +117,11 @@ export const ChangeInsert = S.Union([
 )
 export type ChangeInsert = typeof ChangeInsert.Type
 
-/** The changed values of a planned row that writes an item, each made with its checks. */
+/**
+ * The changed values of a planned row that writes an item, each made with its checks.
+ *
+ * @category converting
+ */
 export const plannedChanges = (
   row: Extract<PlannedRow, { readonly status: "Ready" | "Update" }>
 ): ReadonlyArray<ChangeInsert> =>

@@ -11,7 +11,7 @@ import { organization } from "@inventory/access-host/Organization.table"
 /**
  * The file name the batch projection uses in an import's activity lines.
  *
- * @category tables
+ * @category models
  */
 export const importFileRow = sqliteTable(
   "importFileRow",

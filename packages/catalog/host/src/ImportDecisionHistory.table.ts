@@ -14,7 +14,7 @@ import { importDraft } from "./ImportDraft.table.ts"
 /**
  * One decision-history entry with the member and change numbers used to find it.
  *
- * @category tables
+ * @category models
  */
 export const importDecisionHistory = sqliteTable(
   "importDecisionHistory",

@@ -21,7 +21,11 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageStep } from "@inventory/kernel/Storage"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-/** What a store method's SQL can fail with, a refusal an inner method made among them. */
+/**
+ * What a store method's SQL can fail with, a refusal an inner method made among them.
+ *
+ * @category models
+ */
 export type StorageFailure = SqlError.SqlError | D1Error | S.SchemaError | Cause.NoSuchElementError | StorageUnavailable
 
 /**
@@ -80,6 +84,8 @@ const unreachable = ({
  * refusal.during
  * // => "Read"
  * ```
+ *
+ * @category combinators
  */
 export const storageRefused =
   ({ step, during }: { readonly step: string; readonly during: StorageStep }) =>

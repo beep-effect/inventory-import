@@ -12,7 +12,7 @@ import { organization } from "@inventory/access-host/Organization.table"
 /**
  * An item projection's current record and version, keyed by organization and item instance.
  *
- * @category tables
+ * @category models
  */
 export const itemRow = sqliteTable(
   "itemRow",

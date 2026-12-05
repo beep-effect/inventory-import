@@ -16,7 +16,7 @@ import { importDraft } from "./ImportDraft.table.ts"
 /**
  * An organization's stock item, including its file origin, revision and last editor.
  *
- * @category tables
+ * @category models
  */
 export const item = sqliteTable(
   "item",

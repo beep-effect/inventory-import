@@ -13,7 +13,7 @@ import { importDraft } from "./ImportDraft.table.ts"
 /**
  * An ordered chunk of file rows belonging to a finished upload.
  *
- * @category tables
+ * @category models
  */
 export const importChunk = sqliteTable(
   "importChunk",

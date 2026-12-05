@@ -12,7 +12,7 @@ import { confirmPlan } from "./ConfirmPlan.table.ts"
 /**
  * An ordered piece of a confirm's staged rows or replacements.
  *
- * @category tables
+ * @category models
  */
 export const confirmPlanPiece = sqliteTable(
   "confirmPlanPiece",

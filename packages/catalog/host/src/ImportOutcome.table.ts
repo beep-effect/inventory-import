@@ -14,7 +14,7 @@ import { importDraft } from "./ImportDraft.table.ts"
 /**
  * The outcome of one source row or split part, with the reason and attribution.
  *
- * @category tables
+ * @category models
  */
 export const importOutcome = sqliteTable(
   "importOutcome",

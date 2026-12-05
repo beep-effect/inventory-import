@@ -12,7 +12,7 @@ import { organization } from "@inventory/access-host/Organization.table"
 /**
  * A version saved by the item projection at a replacement's stream position.
  *
- * @category tables
+ * @category models
  */
 export const itemRowCopy = sqliteTable(
   "itemRowCopy",

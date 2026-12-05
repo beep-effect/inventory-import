@@ -1,5 +1,4 @@
 {
-  "packages/catalog/host/src/Catalog.http.ts": 3,
   "packages/catalog/host/src/ImportBatchStore.adapter.ts": 1,
   "packages/catalog/host/src/internal/auditLine.ts": 2,
   "packages/catalog/host/src/internal/changeInsert.ts": 2,

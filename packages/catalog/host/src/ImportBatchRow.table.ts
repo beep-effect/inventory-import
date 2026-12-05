@@ -12,7 +12,7 @@ import { organization } from "@inventory/access-host/Organization.table"
 /**
  * A projected confirm, with counts populated when the item write or take-back finishes.
  *
- * @category tables
+ * @category models
  */
 export const importBatchRow = sqliteTable(
   "importBatchRow",

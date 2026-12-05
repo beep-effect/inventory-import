@@ -12,7 +12,7 @@ import { importDraft } from "./ImportDraft.table.ts"
 /**
  * A fact or act recorded at an event's position in the draft journal.
  *
- * @category tables
+ * @category models
  */
 export const importDraftFact = sqliteTable(
   "importDraftFact",

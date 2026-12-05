@@ -48,7 +48,11 @@ class MatchContention extends S.TaggedError<MatchContention, { readonly brand: u
   $I.id("MatchContention")
 )("MatchContention", {}, { description: "The draft changed while the column match was being saved." }) {}
 
-/** The members that read and match columns, and the reads of stored items. */
+/**
+ * The members that read and match columns, and the reads of stored items.
+ *
+ * @category converting
+ */
 export const columnsOf = (
   deps: ImportStoreKit &
     Pick<ImportReads, "findDraft" | "findCreatedRows" | "findStored"> &

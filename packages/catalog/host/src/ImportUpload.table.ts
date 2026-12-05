@@ -12,7 +12,7 @@ import { organization } from "@inventory/access-host/Organization.table"
 /**
  * An unfinished upload's header, expected chunks and idempotency key.
  *
- * @category tables
+ * @category models
  */
 export const importUpload = sqliteTable(
   "importUpload",

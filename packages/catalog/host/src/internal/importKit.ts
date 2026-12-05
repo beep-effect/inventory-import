@@ -213,7 +213,11 @@ const batchColumns = {
   ),
   kept: S.Int.pipe($I.annotate("Kept", { description: "The count of items left in force by a take-back." }))
 }
-/** The stored columns selected for confirm history. */
+/**
+ * The stored columns selected for confirm history.
+ *
+ * @category constants
+ */
 export const batchReadFields = {
   ...batchColumns,
   takenBackByName: S.OptionFromNullOr(S.String).pipe(
@@ -402,7 +406,11 @@ const shared = {
   TakeBackScope
 }
 
-/** What a part of the store is handed: the shared schemas and the layer's clients. */
+/**
+ * What a part of the store is handed: the shared schemas and the layer's clients.
+ *
+ * @category models
+ */
 export type ImportStoreKit = typeof shared & {
   readonly sql: SqlClient.SqlClient
   readonly query: Effect.Success<typeof drizzleReads>
@@ -416,6 +424,8 @@ export type ImportStoreKit = typeof shared & {
  * D1's batch and run, and randomness. A part that writes with Drizzle resolves its statements from the `Drizzle` in
  * context. `ImportStoreD1` builds its parts on it, and so does an adapter that
  * reads with the same statements (`TakeBackPreviewStoreD1`), so a statement is defined once.
+ *
+ * @category programs
  */
 export const importStoreKit: Effect.Effect<
   ImportStoreKit,

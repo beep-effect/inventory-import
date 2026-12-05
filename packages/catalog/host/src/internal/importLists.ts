@@ -43,7 +43,11 @@ import { Acting } from "./importRows.ts"
 import { storageRefused } from "./storage.ts"
 import { wholeSuggestion } from "./suggestionRows.ts"
 
-/** The write lists and their guard, and the members that save, reopen and list. */
+/**
+ * The write lists and their guard, and the members that save, reopen and list.
+ *
+ * @category constructors
+ */
 export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "countOpen">) => {
   const {
     sql,
@@ -528,5 +532,9 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   return { dropLists, guardOf, putRead, itemsAsRead, openRevision, decide, reopen, listOpen, listPast }
 }
 
-/** What `listsOf` gives. */
+/**
+ * What `listsOf` gives.
+ *
+ * @category models
+ */
 export type ImportLists = ReturnType<typeof listsOf>

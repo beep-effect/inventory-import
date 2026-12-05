@@ -12,7 +12,7 @@ import { organization } from "@inventory/access-host/Organization.table"
 /**
  * The change projection's record of a field that differed from the file.
  *
- * @category tables
+ * @category models
  */
 export const importChangeRow = sqliteTable(
   "importChangeRow",

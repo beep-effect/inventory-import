@@ -107,7 +107,11 @@ export declare namespace ActivityLine {
   export type Encoded = Line.Encoded
 }
 
-/** The two original columns of a historical line, or the code of the fact recorded today. */
+/**
+ * The two original columns of a historical line, or the code of the fact recorded today.
+ *
+ * @category constants
+ */
 export const auditColumns = (entry: {
   readonly action: string
   readonly detail: string
@@ -118,7 +122,11 @@ export const auditColumns = (entry: {
     onSome: (fact) => ({ action: fact._tag, detail: "" })
   })
 
-/** The insert of one audit line. */
+/**
+ * The insert of one audit line.
+ *
+ * @category converting
+ */
 export const auditLine = Effect.gen(function* () {
   const insert = yield* Drizzle.statement({
     Request: S.Struct({

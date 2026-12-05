@@ -31,7 +31,11 @@ import { piece } from "./pieces.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
 
-/** The member that writes a confirm. */
+/**
+ * The member that writes a confirm.
+ *
+ * @category constructors
+ */
 export const confirmOf = (
   deps: ImportStoreKit & Pick<ImportLists, "dropLists" | "guardOf" | "putRead" | "itemsAsRead" | "openRevision">
 ) => {

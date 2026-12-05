@@ -15,7 +15,7 @@ import { importDraft } from "./ImportDraft.table.ts"
 /**
  * A legacy confirm and its counts, including the take-back when one has run.
  *
- * @category tables
+ * @category models
  */
 export const importBatch = sqliteTable(
   "importBatch",

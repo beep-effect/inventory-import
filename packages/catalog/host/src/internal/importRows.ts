@@ -276,16 +276,32 @@ export declare namespace OutcomeReason {
  * Text cut to at most `max` UTF-16 units, the last of them "…" when anything was cut; never a character cut in two,
  * so a pair of surrogates is kept whole or left out.
  *
- * **Example** (Fitting a long label into ten characters)
- *
- * ```ts
- * import { clipped } from "./importRows.ts"
- *
- * clipped("Packaging crates", 10) // => "Packaging…"
- * ```
+ * @category converting
  */
 export const clipped: {
+  /**
+   * Data-last. Supply the options before the input.
+   *
+   * **Example** (Keeping a surrogate pair whole at the cutoff)
+   *
+   * ```ts
+   * import { clipped } from "./importRows.ts"
+   *
+   * clipped(3)("A📦B") // => "A…"
+   * ```
+   */
   (max: number): (text: string) => string
+  /**
+   * Data-first. Supply both arguments together.
+   *
+   * **Example** (Fitting a long label into ten characters)
+   *
+   * ```ts
+   * import { clipped } from "./importRows.ts"
+   *
+   * clipped("Packaging crates", 10) // => "Packaging…"
+   * ```
+   */
   (text: string, max: number): string
 } = dual(2, (text: string, max: number): string => {
   if (text.length <= max) return text
@@ -421,6 +437,8 @@ const eachLabelOnce = (parts: ReadonlyArray<string>): boolean => {
  * text === `Category "${"x".repeat(80)}…" (4,000 characters) is not one of the 5 categories.`
  * // => true
  * ```
+ *
+ * @category constants
  */
 export const pastReasonShortened = (reason: string): string => {
   const paired = readWith(reason, quotedValue)
@@ -647,6 +665,8 @@ export declare namespace OutcomeInsert {
  * stored.status === "Already" && stored.reason
  * // => "SKU RJS-3545 is already there."
  * ```
+ *
+ * @category converting
  */
 export const outcomeInsertOf = (row: PlannedRow): OutcomeInsert => {
   const at = { rowNumber: row.rowNumber, part: row.part, sku: row.sku, name: row.name }
@@ -680,13 +700,21 @@ const outcomeFields = {
     })
   )
 }
-/** Outcome columns for a row whose reason was stored as prose. */
+/**
+ * Outcome columns for a row whose reason was stored as prose.
+ *
+ * @category constants
+ */
 export const earlierOutcomeFields = {
   ...outcomeFields,
   reasonFormat: storedFormat.earlier,
   reason: StoredReason
 }
-/** Outcome columns for a row whose reason was stored as a case. */
+/**
+ * Outcome columns for a row whose reason was stored as a case.
+ *
+ * @category constants
+ */
 export const currentOutcomeFields = {
   ...outcomeFields,
   reasonFormat: storedFormat.current,

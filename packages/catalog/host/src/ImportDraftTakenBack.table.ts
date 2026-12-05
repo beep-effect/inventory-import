@@ -11,7 +11,7 @@ import { importDraft } from "./ImportDraft.table.ts"
 /**
  * A part of a decision taken back after its column match changed.
  *
- * @category tables
+ * @category models
  */
 export const importDraftTakenBack = sqliteTable(
   "importDraftTakenBack",

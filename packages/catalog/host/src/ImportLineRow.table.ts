@@ -12,7 +12,7 @@ import { organization } from "@inventory/access-host/Organization.table"
 /**
  * An activity line the batch projection wrote for a confirm or take-back.
  *
- * @category tables
+ * @category models
  */
 export const importLineRow = sqliteTable(
   "importLineRow",

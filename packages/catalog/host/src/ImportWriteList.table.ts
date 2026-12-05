@@ -14,7 +14,7 @@ import { importDraft } from "./ImportDraft.table.ts"
 /**
  * One piece of a list staged for an atomic import write.
  *
- * @category tables
+ * @category models
  */
 export const importWriteList = sqliteTable(
   "importWriteList",

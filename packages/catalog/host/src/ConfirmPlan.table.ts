@@ -12,7 +12,7 @@ import { organization } from "@inventory/access-host/Organization.table"
 /**
  * The first plan staged for a confirm command, with its generation and expiry state.
  *
- * @category tables
+ * @category models
  */
 export const confirmPlan = sqliteTable(
   "confirmPlan",

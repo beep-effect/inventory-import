@@ -31,6 +31,8 @@ import { Invariant } from "@inventory/kernel/Invariant"
  * Result.isSuccess(defect) && S.is(Invariant)(defect.success) && defect.success.message
  * // => "The stored search patterns are invalid"
  * ```
+ *
+ * @category combinators
  */
 export const ownValue =
   (message: string) =>

@@ -12,7 +12,11 @@ import { Stocking, discontinuedOn, isActive, stockingOf } from "@inventory/catal
 
 import { $I } from "./identity.ts"
 
-/** The columns that store a stocking value. */
+/**
+ * The columns that store a stocking value.
+ *
+ * @category constants
+ */
 export const stockingColumns = {
   isActive: S.BooleanFromBit.pipe(
     $I.annotate("IsActive", { description: "Whether an item is active, as a stored bit." })
@@ -22,7 +26,11 @@ export const stockingColumns = {
   )
 }
 
-/** The values both item writes give to the stocking columns. */
+/**
+ * The values both item writes give to the stocking columns.
+ *
+ * @category converting
+ */
 export const stockingToColumns = (stocking: Stocking) => ({
   isActive: isActive(stocking),
   discontinuedOn: discontinuedOn(stocking)
