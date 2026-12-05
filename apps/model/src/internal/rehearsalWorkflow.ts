@@ -1,6 +1,6 @@
 /**
  * Account-local operator Workflows for the staging rehearsal. The Cloudflare management API is their only caller.
- * Each deployment exports one role and binds its two model namespaces. Workflow state carries encrypted capsules.
+ * Each deployment exports one role and binds its two model namespaces. Workflow results identify encrypted capsules held in each account’s private transfer buffer.
  *
  * @packageDocumentation
  */
