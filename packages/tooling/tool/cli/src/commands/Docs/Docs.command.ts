@@ -16,7 +16,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -41,11 +40,10 @@ import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
 import { corpusCheck, corpusSentence } from "./Corpus.check.ts"
 import { Corpus, CorpusLive } from "./Corpus.service.ts"
 import { decisionOutcomes } from "./DecisionOutcomes.task.ts"
-import { DocExtractorLive } from "./DocExtract.service.ts"
 import { docsLoopCommand } from "./DocLoop.command.ts"
 import { docsFixCommand } from "./DocMaintenance.command.ts"
-import { docsModel, modelSentence } from "./DocModel.task.ts"
 import { docsStaleCommand } from "./DocStale.command.ts"
+import { docsModelCommand } from "./DocsModel.command.ts"
 import { DocumentIdentifier, DocumentTypeName } from "./DocumentType.schema.ts"
 import { TypeFinding, typeSentence, typesCheck } from "./DocumentTypes.check.ts"
 import { ExamplesRun } from "./Examples.schema.ts"
@@ -528,66 +526,6 @@ const docsRetypeCommand = Command.make(
       does: "Rewrites every document of type Tooling Guide or Playbook to type Guide, printing each"
     },
     { words: "--from note --to Note", does: "Rewrites a second spelling of Note to Note" }
-  ])
-)
-
-/**
- * `docs model [--package <folder or name>] [--force]`: the documentation model of every package, or of one, read from
- * the sources' syntax trees and written to `.data/docs/`. It fails only when a package cannot be read; each link that
- * resolves to no record is listed, not refused.
- */
-const docsModelCommand = Command.make(
-  "model",
-  {
-    package: Flag.String("package").pipe(
-      Flag.withDescription(
-        "One package to read, by its folder (packages/catalog/domain) or its name; every package when left out"
-      ),
-      Flag.optional
-    ),
-    inputsOnly: Flag.Boolean("inputs-only").pipe(
-      Flag.withDescription("Write the compiler input hash beside the model for the package cache"),
-      Flag.withDefault(false)
-    ),
-    workspaceInputsOnly: Flag.Boolean("workspace-inputs-only").pipe(
-      Flag.withDescription("Write the fingerprint shared by every package's documentation task"),
-      Flag.withDefault(false)
-    ),
-    usePreparedInputs: Flag.Boolean("use-prepared-inputs").pipe(
-      Flag.withDescription(
-        "Use the prerequisite fingerprint in a Turbo package task; direct package runs compute fresh inputs"
-      ),
-      Flag.withDefault(false)
-    ),
-    force: Flag.Boolean("force").pipe(
-      Flag.withDescription("Write the model even when its sources are unchanged since it was last written"),
-      Flag.withDefault(false)
-    )
-  },
-  (flags) =>
-    Config.option(Config.String("TURBO_HASH")).pipe(
-      Effect.flatMap((taskHash) =>
-        docsModel({ ...flags, usePreparedInputs: flags.usePreparedInputs && O.isSome(taskHash) })
-      ),
-      (model) => Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(model, extractor)),
-      Effect.flatMap(emit(modelSentence))
-    )
-).pipe(
-  Command.withShortDescription(
-    "The documentation model of every package, or of one: a record for each module and export, each link resolved; written to .data/docs/"
-  ),
-  Command.withDescription(
-    "Read every package under `packages/` and `apps/` (or the one `--package` names, by folder or name) from its syntax trees with ts-morph, never importing a module, and write the documentation model to `.data/docs/model.json` (one package: `.data/docs/<folder with - for />.json`; `.data/` is git-ignored): a record for each module and for each export, namespace and member, its block split into lead, When to use, Details and Gotchas, its `**Example** (Title)` fences, its tags and its links resolved to a record. A model whose sources are unchanged is not written again unless `--force`; each link that resolves to no record is printed with its file and line. What in a block breaks the layout is kept in its record's diagnostics, an example heading with the title inside the bold among it. Fails only when a package cannot be read."
-  ),
-  examples([
-    { does: "Writes .data/docs/model.json, the model of every package, when its sources changed" },
-    {
-      words: "--package packages/catalog/domain",
-      does: "Writes the model of one package, .data/docs/packages-catalog-domain.json"
-    },
-    { words: "--force", does: "Writes the model of every package even when its sources are unchanged" },
-    { words: "--package . --inputs-only", does: "Writes the current package's compiler input hash" },
-    { words: "--workspace-inputs-only", does: "Writes the input fingerprint shared by the package tasks" }
   ])
 )
 
