@@ -9,8 +9,8 @@ libraries:
 
 Can a data table derive its columns and behavior from a real inventory row model? See the
 [exploration packet](../../../explorations/data-table/BRIEF.md). This note covers slice 1, "Derived", slice 2,
-"Asked", and the rework's step A, "The first look" (at the end). Slice 2's own controls named below were deleted in
-step A; its pure rules stay.
+"Asked", the rework, builds 2 and 3, and the answers that settled build 3 ("Decided, the fourth round", near the
+end). Slice 2's own controls named below were deleted in step A; its pure rules stay.
 
 ## How to run it
 
@@ -1097,7 +1097,8 @@ The tab keeps saying in its note above the table that it is a held list, not the
 - The group's button and the totals' row count stay in the first drawn column, as before. With Active moved first
   (122 px) and the rows grouped by Category, the group's name is cut to nothing and the row reads "· 29 items"; the
   button's name still says "Category: components · 29 items". With Sum chosen under a pinned Unit cost, the count
-  "155 items" gives way to the sum, as it does under Name. Handed up, not changed.
+  "155 items" gives way to the sum, as it does under Name. Handed up, not changed. (Since decided and built: see
+  "Decided, the fourth round".)
 - Each heading holds a separator now, so a screen reader in browse mode meets "Resize <label>" in every heading.
   It is not a Tab stop and not drawn, so the Tab order and the look at rest are unchanged.
 - The View list's grips were Tab stops inside the popover (14 more than today's list); since the review they are not
@@ -1264,9 +1265,10 @@ The tab keeps saying in its note above the table that it is a held list, not the
 
 ### Differences left, each explained
 
-- The phone's cards are not windowed: Long draws 15,035 cards at 390 (6.2 s). Handed up (critique F16).
+- The phone's cards are not windowed: Long draws 15,035 cards at 390 (6.2 s). Handed up (critique F16); since decided
+  as built, with this cost recorded here.
 - The window is our own pure rule, not `@tanstack/react-virtual`, which the decision on a core of our own names
-  ("Rendering uses `@tanstack/react-virtual` only"). Handed up.
+  ("Rendering uses `@tanstack/react-virtual` only"). Handed up; since decided as built, superseding that line.
 - The stop settles after a draw over the drawn rows (as build B did), so when a filter removes the focused row of a
   windowed body, its fallback is the drawn row at its old place in the window, not in the whole list. Seen once
   (search while on row 3) and right; not checked further.
@@ -1328,10 +1330,98 @@ The tab keeps saying in its note above the table that it is a held list, not the
 - At rest: the headings' set widths 200, 104, 136, 84, 104, 136, 98, 232 (all shown: 200, 104, 136, 84, 104, 136,
   116, 98, 122, 150, 124, 124, 176, 232, 180), row 1 as before, no note, no `data-pin` on Items.
 
+## Decided, the fourth round (2026-12-04)
+
+Benjamin's fifteen answers on moving, pinning, sizing, the keys and long lists, each a decision file dated 2026-12-04
+(the product's under `decisions/`, two under `explorations/data-table/decisions/`). Twelve settle a rule built in build
+3 as it was built; the code's comments now say each rule as decided, by the decision's subject, and the entries left
+"Still provisional":
+
+| Answer | Rule | Where |
+| --- | --- | --- |
+| A long list is windowed by a rule of our own, not `@tanstack/react-virtual` | `rowWindow` | `table/RowWindow.rules.ts` |
+| A plain table with the arrow keys, no `role="grid"` | the `Table` | `primitives/DataTable.component.tsx` |
+| A card's heading stays the name; its lines follow the table's order | `titleAt`, the card builder | `table/TitleColumn.rules.ts`, `DataTable.screen.tsx` |
+| Pin to start is offered while the pins and the widest other column fit | `leavesRoom` | `table/TableView.rules.ts` |
+| Pins a narrower screen cannot hold scroll with the rest, stay in the link, and a note names them | `heldInRoom` | `table/TableView.rules.ts` |
+| Headings with a menu move and pin; every column of the view resizes | `movesWithItsMenu`, `resizable` | `primitives/HeadingMenu.rules.ts` |
+| F2 on a heading reaches its resize handle; a key press is 8 px | `resizeKey`, `widthStep` | `primitives/ColumnResize.rules.ts`, `table/TableView.rules.ts` |
+| An unpinned column returns to its defined place | `unpinColumn` | `table/TableView.rules.ts` |
+| A list of more than 500 rows draws only the rows near the view | `virtualFrom` | `table/RowWindow.rules.ts` |
+| A phone's cards are not windowed; the cost stays recorded here (15,035 cards on Long, the first after 6.2 s) | the card list | `DataTable.screen.tsx` |
+| Ctrl+Home and Ctrl+End move focus and leave the rows where they are | `gridIntent` | `primitives/GridMove.rules.ts` |
+| A key a link says twice reads the first; the note names the second | `secondKeys` | `table/TableAddress.rules.ts` |
+
+How many rows beyond the view are drawn (`overscanLines`, ten) was not asked: it stays a tuning value, marked so.
+
+### What was built
+
+- **A link cannot pin a column to the end.** `readView` refuses `pin=<column>.end` with a note naming the value
+  (`pin: "sku.end" pins to the end, which a link cannot`), as it refuses a width out of range; the address's other
+  keys still read. A column the table's definition holds at the end stays there whatever `pin=` names, and a
+  `<column>.end` naming it is not refused, since the writer repeats the definition's pins beside a person's. No
+  definition holds a view column at the end today (Every type's Blanks is a display column). Held by
+  `table/TableAddress.moves.test.ts`; the property that reads back every written view no longer makes end pins, which
+  no person can.
+- **A group's button and the totals' row count sit under the title column.** One rule, `titleAt`
+  (`table/TitleColumn.rules.ts`), names the title column's place among the drawn columns (the title property's, else
+  the first); the cards' heading, the group row's button and the totals' row count all read it. The cells before the
+  title column in a group row hold their subtotals, as the cells after it do. The totals row draws today: a
+  calculation chosen under a column replaces what the cell held with nothing chosen, so a calculation chosen under the
+  title column takes the count's place there, as it did when the title column was first; a calculation under a column
+  drawn first stays in that column's cell and the count stays under the title. The grid needs no change: a group's
+  row is one stop whose focus target is its button wherever it is, and a click on the button names the title's
+  column. Held by `table/TitleColumn.test.ts` (with a property) and `primitives/DataTableGroupRow.component.test.tsx`.
+- **View offers "Reset columns".** `laidOutApart` (`table/TableView.rules.ts`) says whether the order, a width or a
+  pin differs from the view the table opened with; `resetColumns` puts back the definition's order, widths and pins
+  and keeps which columns are shown, their formats and calculations, the coverage line and the grouping (sort, filter
+  and search are the query's, not the view's). The address then writes no `order=`, `width=` or `pin=`. The entry ends
+  the View list after its own separator, composed as `FacetedClear` draws Clear filters (a centred item in its own
+  group, no ticked state), since `FacetedClear` itself clears the list's selection. At rest the screen passes no
+  `onReset` and the list is as before. Held by `table/TableView.moves.test.ts` and a property in
+  `table/ViewGestures.property.test.ts` (reset of any gestures equals the definition's layout with the same shown
+  columns, is not apart, is its own reset, and writes no layout key; the entry is offered exactly while the layout
+  differs).
+- **Two held columns' edge** (a fix after the review, `2e9f467e4`): a second column held at the start draws its own
+  divider, so nothing scrolled underneath shows through between two held columns when the table is scrolled sideways.
+  Seen by its builder at 1440x900 with `?pin=sku.start,unitCost.start`, every column shown, scrolled 600 px.
+
+### Seen on screen, 2026-12-05 (1440x900 light unless said, `.scratch/shots/build3-answers-*`)
+
+- At rest, before and after the group and totals change, `?group=category`: the group rows', the totals row's, the
+  heading row's and the body's markup were the same string (compared by hash); the first group row read
+  "Category: components· 29 items" in Name (250 px) and nothing in the other seven cells; the totals "155 items" under
+  Name. Without grouping, the heading, body and totals markup were the same as well.
+- At rest, the View list's markup, its generated ids aside, was the same with the new component as with the one before
+  it (the old file put back for the measure, then restored): Name to Added, then Coverage, no Reset columns.
+- `?group=category`, Active's heading menu, Move left six times: the headings read Active, Name, SKU, ... and the
+  address held `order=isActive,name,...`. The first group row: Active's cell empty (122 px), Name's cell "Category:
+  components · 29 items", whole; the totals "155 items" under Name. Down from Active's heading: focus on that button,
+  inside Name's cell; Left: `aria-expanded` false (`closed=Components`); Right: true; Enter: false; Enter: true; Down:
+  row 1's Active cell, "Yes". The totals under Active, Filled: "Filled 155 of 155" under Active, "155 items" under
+  Name, and the group row "29 of 29" under Active beside the button
+  (`build3-answers-B-active-first.png`).
+- `?group=category&pin=unitCost.start`: Unit cost first and empty in the group row, the button under Name; the totals
+  "155 items" under Name.
+- `?pin=sku.end,unitCost.start&width=name.300`: Unit cost held at the start, Name sized, SKU not held; the note read
+  "The address held what this table could not read, so it was left out: pin: "sku.end" pins to the end, which a link
+  cannot." SKU's menu then listed Asc, Desc, Hide, Group by, Move left, Move right, Pin to start.
+- `?group=category&hide=uom`, typed "Washer" in the search, SKU's menu Move right, Unit cost's menu Pin to start, F2
+  and Right twice on SKU's heading (120 px), Escape: View listed Unit cost, Category, SKU, UoM (unticked), ... Added,
+  Coverage, then "Reset columns", centred under its own separator (`build3-answers-C-reset-offered.png`,
+  `build3-answers-C-reset-list-end.png`). The group row showed "components · 7 items" under Name, second after the
+  pinned Unit cost. Reset columns: the address went to `?search=Washer&hide=uom&group=category`; the headings read
+  Name 200, SKU 104, Category 136, Unit cost 104 (not held), Qty on hand 136, ...; UoM still hidden; the search still
+  "Washer" and the totals "7 items"; the list stayed open, focus in its search box, and the entry was gone.
+- 390x844: at rest the first three cards read "Brass Washer M6", "Oak Sanding Disc", "Nylon Rod 1/2in", each then SKU,
+  Category, UoM, Unit cost, as before; `?order=sku,name,uom,category` kept "Brass Washer M6" as the heading, then SKU,
+  UoM, Category.
+- Not seen: dark mode for A, B and C; Every type; the long sample; a screen reader.
+
 ## Still provisional
 
-Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04. No
-decision settles what each assumes; each is one named place, so an answer is a small change.
+Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04 and the
+fifteen that settled build 3. No decision settles what each assumes; each is one named place, so an answer is a small change.
 
 - R5, what a blank is (`isBlank`, `table/Order.rules.ts`): a missing key, null, `None`, an empty text or an empty list.
   Not asked. The decisions on blanks say what a blank does (sorts last, kept by "is not", skipped by a calculation);
@@ -1362,33 +1452,11 @@ decision settles what each assumes; each is one named place, so an answer is a s
   (`explorations/data-table/decisions/2026-12-04-a-nested-value-keeps-its-identity-and-is-reported.md`); the drawing
   is not. Not asked yet: the decision leaves it to the cells' step.
 - A column the definition pins (`heldByDefinition`, `table/TableView.rules.ts`): stays as defined, offering no Pin,
-  Unpin or Move, and no column moves past it. Handed up by build 3 step A.
-- Which headings move and pin, and which columns size (`movesWithItsMenu` and `resizable`,
-  `primitives/HeadingMenu.rules.ts`): Move and Pin only on a heading that already has a menu (Tags, Dimensions and
-  Vendors move from the View list); every column of the view sizes. `resizable` reads each heading's facts (one of the
-  view's or a display column, and its menu's facts) and the screen asks it of every heading, so an answer changes that
-  rule alone. Handed up by build 3 step A.
-- "A pinned column never covers a value" (`leavesRoom`, `table/TableView.rules.ts`): the pinned widths and the widest
-  unpinned column fit the frame together; Pin to start is not offered past that, and a width is capped by it. Handed
-  up by build 3 step A.
-- Held columns a narrower frame cannot keep (`heldInRoom`, `table/TableView.rules.ts`): in a frame narrower than the
-  view was made in, the last pins a person made are drawn as not held until `leavesRoom` holds; the view and the
-  address keep them, and the screen names them. Handed up by the review of build 3.
-- The keyboard's step (`widthStep`, `table/TableView.rules.ts`): 8 px. Reaching the handle and resetting it
-  (`resizeKey`, `primitives/ColumnResize.rules.ts`): F2 from the heading, Enter or a double click resets. Handed up
-  by build 3 step A; build B's grid keeps F2 for it (the grid reads no F2).
-- The table's semantics (the `Table` in `primitives/DataTable.component.tsx`): a plain table with the arrow keys
-  added as one tab stop, no `role="grid"`. Handed up by build 3 step B.
-- A card's heading (the card builder, `DataTable.screen.tsx`): the title column whatever was moved or pinned; the
-  other lines follow the table's order. Handed up by build 3 step A.
-- When a list draws only a window of its rows (`virtualFrom`, `table/RowWindow.rules.ts`): more than 500 rows; 500 or
-  fewer draw every row, as before. Handed up by build 3 step C.
-- How far past the view rows are drawn (`overscanLines`, `table/RowWindow.rules.ts`): ten lines each side. Handed up
-  by build 3 step C with `virtualFrom`.
-- The window's rule is our own (`rowWindow`, `table/RowWindow.rules.ts`), not `@tanstack/react-virtual`, which
-  `explorations/data-table/decisions/2026-12-04-a-core-of-our-own-in-atoms.md` names. Handed up by build 3 step C.
-- The phone's cards draw every row (the card list, `DataTable.screen.tsx`): not windowed, 15,035 cards on Long.
-  Handed up by build 3 step C.
+  Unpin or Move, and no column moves past it. Handed up by build 3 step A. That a definition may hold a column at the
+  end while a link may not is decided (`decisions/2026-12-04-a-link-cannot-pin-a-column-to-the-end.md`); that a person
+  cannot unpin or move it is not.
+- How far past the view rows are drawn (`overscanLines`, `table/RowWindow.rules.ts`): ten lines each side. A tuning
+  value, not asked; `virtualFrom` beside it is decided.
 
 Open too, with no marker in the code: R19, R20, R21, R29, the `aria-sort` rule and the range's two ends (see "Choices
 of slice 2"), a missing required value's words (see "Choices of slice 1"), and whether a number box reads "1,000"
