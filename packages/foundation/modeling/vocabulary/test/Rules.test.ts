@@ -1629,9 +1629,9 @@ describe("what an identity criterion rests on", () => {
     "the decode: a criterion states no basis unless it says one, and an inherited one cannot say one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Vocabulary> {
       const decoded = yield* decodeVocabulary(valid)
-      const basis = O.flatMap(
-        O.flatMap(R.get(decoded.classes, "Library"), (term) => term.identity),
-        (identity) => (IdentityCriterion.guards.Stated(identity) ? O.some(identity.restsOn) : O.none())
+      const basis = R.get(decoded.classes, "Library").pipe(
+        O.flatMap((term) => term.identity),
+        O.flatMap((identity) => (IdentityCriterion.guards.Stated(identity) ? O.some(identity.restsOn) : O.none()))
       )
       assertSome(basis, [])
       const inherited = { ...branch, identity: { kind: "Inherited", restsOn: ["registrationNumber"] } }

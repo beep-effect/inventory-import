@@ -18,7 +18,7 @@ import { SummaryRequest } from "./Totals.ts"
 const name = PropertyApiName.make
 const columns = Result.getOrThrow(itemsTable).columns
 const same = S.toEquivalence(SummaryRequest)
-const items = initialView(Result.getOrThrow(itemsLayout), Number.POSITIVE_INFINITY, itemsAround)
+const items = itemsLayout.pipe(Result.getOrThrow, initialView(Number.POSITIVE_INFINITY, itemsAround))
 const totalled = chooseTotal(chooseTotal(switchCoverage(items), name("unitCost"), O.some("Sum")), name("sku"), O.some("Filled"))
 const requestOf = (view: TableView) => summaryRequestOf(view, columns)
 

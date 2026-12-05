@@ -23,7 +23,7 @@ export const modelTransport = Effect.fn("test.modelTransport")(function* (stores
   readonly database: ReturnType<typeof D1.layer>
   readonly settings: ReturnType<typeof settingsLayer>
 }): Effect.fn.Return<HttpClient.HttpClient, never, Scope.Scope> {
-  const modelEnv = yield* Layer.build(Layer.merge(stores.settings, stores.database))
+  const modelEnv = yield* stores.settings.pipe(Layer.merge(stores.database), Layer.build)
   const model = yield* workerOn({
     platform: InMemoryPlatform.make().layer,
     catalogStores: CatalogStoresD1,

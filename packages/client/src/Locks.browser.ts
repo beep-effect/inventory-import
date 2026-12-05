@@ -93,14 +93,17 @@ export const holdLock = Effect.fn("Locks.holdLock")(function* (
       asked.locks.request(asked.name, canQueue(asked.options) ? { ...asked.options, signal } : asked.options, (lock) =>
         O.match(O.fromNullOr(lock), {
           // Held by another: the browser is told at once that nothing was done with it.
-          onNone: () => run(Deferred.succeed(granted, false)),
+          onNone: () => granted.pipe(Deferred.succeed(false), run),
           // Held by this page until the scope closes: the browser lets it go when this settles.
-          onSome: () => run(Effect.andThen(Deferred.succeed(granted, true), Deferred.await(released)))
+          onSome: () => granted.pipe(Deferred.succeed(true), Effect.andThen(Deferred.await(released)), run)
         })
       ),
     catch: (cause) => LockRefused.make({ lock: asked.name, reason: Formatter.format(cause) })
   })
-  yield* Effect.forkScoped(Effect.catch(request, (refused) => Deferred.fail(granted, refused)))
+  yield* request.pipe(
+    Effect.catch((refused) => Deferred.fail(granted, refused)),
+    Effect.forkScoped
+  )
   return yield* Deferred.await(granted)
 })
 

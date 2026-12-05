@@ -488,7 +488,7 @@
       },
       "Catalog.AGroupsChangeIsOneItsImportGave": {
         "kind": "model invariant",
-        "source": "(all) =>\n  everyGroupOfItsImport(\n    all,\n    (group, life) =>\n      group.change >= 1\n      && group.change <= life.changes\n      && (ActStanding.guards.InForce(group.standing) || group.standing.at <= life.changes)\n  )"
+        "source": "(all) =>\n  everyGroupOfItsImport(\n    all,\n    (group, life) =>\n      Num.between(group.change, { minimum: 1, maximum: life.changes })\n      && (ActStanding.guards.InForce(group.standing) || group.standing.at <= life.changes)\n  )"
       },
       "Catalog.AGroupsUndoComesAfterIt": {
         "kind": "model invariant",
@@ -616,7 +616,7 @@
       },
       "Catalog.ARowsChangeIsOneItsImportGave": {
         "kind": "model invariant",
-        "source": "(all) =>\n        everyRowOfItsImport(\n          all,\n          (row, life) =>\n            row.undone.change >= 0 &&\n            row.undone.change <= life.changes &&\n            (!RowState.guards.Decided(row) || (row.change >= 1 && row.change <= life.changes))\n        )"
+        "source": "(all) =>\n  everyRowOfItsImport(\n    all,\n    (row, life) =>\n      Num.between(row.undone.change, { minimum: 0, maximum: life.changes })\n      && (!RowState.guards.Decided(row) || Num.between(row.change, { minimum: 1, maximum: life.changes }))\n  )"
       },
       "Item.ASecondCreateChangesNothing": {
         "kind": "transition",

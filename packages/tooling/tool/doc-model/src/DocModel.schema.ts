@@ -1365,7 +1365,12 @@ const collisionRule = S.makeFilter(
     return O.match(
       A.findFirst(
         model.apis,
-        (api) => api.hasFqnCollision !== O.exists(HashMap.get(counts, api.apiFqn), (count) => count > 1)
+        (api) =>
+          api.hasFqnCollision !==
+          counts.pipe(
+            HashMap.get(api.apiFqn),
+            O.exists((count) => count > 1)
+          )
       ),
       { onNone: () => true, onSome: (api) => `the collision flag of ${api.id} does not match the other records` }
     )
@@ -1378,7 +1383,11 @@ const linkRule = S.makeFilter(
     const fqns = fqnById(model.apis)
     const broken = A.findFirst(allLinks(model), (link) =>
       DocLinkResolution.match(link.resolution, {
-        Resolved: (resolved) => !O.exists(HashMap.get(fqns, resolved.apiId), (fqn) => fqn === resolved.apiFqn),
+        Resolved: (resolved) =>
+          !fqns.pipe(
+            HashMap.get(resolved.apiId),
+            O.exists((fqn) => fqn === resolved.apiFqn)
+          ),
         Unresolved: (unresolved) => !A.every(unresolved.candidates, (candidate) => HashMap.has(fqns, candidate))
       })
     )
@@ -1409,7 +1418,10 @@ const keepModelRules = (model: DocModelFields): DocModelFields => {
   const counts = fqnCounts(unique)
   const apis = A.map(unique, (api): DocApi => ({
     ...api,
-    hasFqnCollision: O.exists(HashMap.get(counts, api.apiFqn), (count) => count > 1)
+    hasFqnCollision: counts.pipe(
+      HashMap.get(api.apiFqn),
+      O.exists((count) => count > 1)
+    )
   }))
   const fqns = fqnById(apis)
   const first = A.head(apis)
@@ -1417,14 +1429,17 @@ const keepModelRules = (model: DocModelFields): DocModelFields => {
     ...link,
     resolution: DocLinkResolution.match(link.resolution, {
       Resolved: (resolved): DocLinkResolution =>
-        O.match(HashMap.get(fqns, resolved.apiId), {
-          onSome: (apiFqn) => ({ ...resolved, apiFqn }),
-          onNone: () =>
-            O.match(first, {
-              onSome: (api) => ({ ...resolved, apiId: api.id, apiFqn: api.apiFqn }),
-              onNone: () => DocLinkResolution.cases.Unresolved.make({ reason: "NotFound", candidates: [] })
-            })
-        }),
+        fqns.pipe(
+          HashMap.get(resolved.apiId),
+          O.match({
+            onSome: (apiFqn) => ({ ...resolved, apiFqn }),
+            onNone: () =>
+              O.match(first, {
+                onSome: (api) => ({ ...resolved, apiId: api.id, apiFqn: api.apiFqn }),
+                onNone: () => DocLinkResolution.cases.Unresolved.make({ reason: "NotFound", candidates: [] })
+              })
+          })
+        ),
       Unresolved: (unresolved): DocLinkResolution => ({
         ...unresolved,
         candidates: A.filter(unresolved.candidates, (candidate) => HashMap.has(fqns, candidate))

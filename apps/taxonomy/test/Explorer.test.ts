@@ -54,7 +54,10 @@ it.layer(runtime)("public term navigation", (it) => {
       const router = yield* Router.Router
       const play = yield* HtmlPlay.make(
         Components.Explorer,
-        Effect.map(Router.currentRoute(ExplorerRoute), (route) => ({ route, taxonomy }))
+        ExplorerRoute.pipe(
+          Router.currentRoute,
+          Effect.map((route) => ({ route, taxonomy }))
+        )
       )
       yield* play.expect(heading("Person")).toExist()
       yield* play.expect(heading("Parents")).toExist()

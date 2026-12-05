@@ -226,8 +226,9 @@ export function makeJobs(): ReadonlyArray<Job> {
     questions,
     { jobs: HashMap.fromIterable(A.map(jobs, (job, index) => [index, job] as const)), comma: 0, stranger: 0 },
     (state, [jobAt, lineAt, kind]) => {
-      const found = O.flatMap(HashMap.get(state.jobs, jobAt), (job) =>
-        O.map(A.get(job.lines, lineAt), (target) => ({ job, target }))
+      const found = state.jobs.pipe(
+        HashMap.get(jobAt),
+        O.flatMap((job) => O.map(A.get(job.lines, lineAt), (target) => ({ job, target })))
       )
       return O.match(found, {
         onNone: () => state,

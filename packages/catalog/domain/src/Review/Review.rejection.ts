@@ -247,7 +247,7 @@ export const openRowReview: {
    *   record: <E>(event: E) => Decision.recorded(rowStream, event)
    * }
    * const cmd = { importId, opening: 0, sawGroup: 0 }
-   * const after = Effect.runSync(Effect.provideService(openRowReview(() => false)({ read: life, row, cmd }), CurrentActor, actor))
+   * const after = openRowReview(() => false)({ read: life, row, cmd }).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * O.isSome(after) && after.value.actor.memberId // => "ana"
    * ```
@@ -283,7 +283,7 @@ export const openRowReview: {
    *   record: <E>(event: E) => Decision.recorded(rowStream, event)
    * }
    * const cmd = { importId, opening: 0, sawGroup: 0 }
-   * const after = Effect.runSync(Effect.provideService(openRowReview({ read: life, row, cmd }, () => false), CurrentActor, actor))
+   * const after = openRowReview({ read: life, row, cmd }, () => false).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * O.isSome(after) && after.value.actor.memberId // => "ana"
    * ```

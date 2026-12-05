@@ -11,6 +11,7 @@ import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Scheduler from "effect/Scheduler"
@@ -71,12 +72,12 @@ const serving = (collector: O.Option<(scope: Scope.Scope) => Effect.Effect<Trace
           app: Layer.merge(app, time),
           telemetry: RequestTelemetry.layer.pipe(
             Layer.provide(
-              collecting(
+              collector.pipe(
                 O.map(
-                  collector,
                   (make) => (scope: Scope.Scope) =>
                     Effect.map(make(scope), (tracer) => ({ tracer, context: Context.empty() }))
-                )
+                ),
+                collecting
               )
             ),
             Layer.provide(settingsLayer(testSettings)),
@@ -122,7 +123,7 @@ it.live(
               spans.push(options.name)
               const end = span.end.bind(span)
               span.end = (endTime, exit) => {
-                MutableRef.update(ended, (count) => count + 1)
+                MutableRef.update(ended, Num.increment)
                 end(endTime, exit)
               }
               return span
@@ -380,7 +381,7 @@ it.live(
 )
 
 // The scope a request's exporters live in is opened by hand, since it is closed after the request's fiber has ended
-// (src/server/RequestTelemetry.service.ts). So each way a request can end without an answer is checked to close it.
+// (`RequestTelemetry`). So each way a request can end without an answer is checked to close it.
 
 it.live("a request whose exporters cannot be built closes the scope they were being built into", () =>
   Effect.scoped(

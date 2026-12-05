@@ -123,11 +123,12 @@ const step = Effect.fn("CiTest.step")(function* (
   const given = O.getOrElse(O.fromUndefinedOr(run.github), () => ({}))
   // The host of a run alone, counted by nobody: no test writes under the real home.
   const services = Layer.mergeAll(RunnerLive, standIn({ given, writes }), HostBudget.layerOf(testHost))
-  const context = yield* Layer.build(
-    O.match(O.fromUndefinedOr(run.tools), {
+  const context = yield* O.fromUndefinedOr(run.tools).pipe(
+    O.match({
       onNone: () => services,
       onSome: (tools) => Layer.merge(services, tools)
-    })
+    }),
+    Layer.build
   )
   const result = yield* ci(run.args).pipe(
     Effect.provideContext(context),

@@ -55,7 +55,7 @@ const succeeded = <A>(result: Result.Result<A, A.NonEmptyReadonlyArray<UntypedFi
 const refusals = <A>(
   result: Result.Result<A, A.NonEmptyReadonlyArray<UntypedField>>
 ): ReadonlyArray<{ readonly path: ReadonlyArray<string>; readonly reason: unknown }> =>
-  O.getOrElse(Result.getFailure(result), (): ReadonlyArray<UntypedField> => [])
+  result.pipe(Result.getFailure, O.getOrElse((): ReadonlyArray<UntypedField> => []))
 
 const shown = (drawn: Drawn): O.Option<React.ReactElement> => (drawn._tag === "Shown" ? O.some(drawn.element) : O.none())
 

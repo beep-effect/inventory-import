@@ -17,6 +17,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as TestClock from "effect/testing/TestClock"
@@ -91,7 +92,7 @@ const runOf = (executionId: string): Saga.Run<never, never> => ({
 const flaky = ({ tries, started }: Starts): Saga.Client<unknown, unknown, never, never> => {
   const start: Saga.Client<unknown, unknown, never, never>["start"] = Effect.fnUntraced(
     function* (key): Effect.fn.Return<Saga.Run<never, never>> {
-      const tried = yield* Ref.updateAndGet(tries, (n) => n + 1)
+      const tried = yield* Ref.updateAndGet(tries, Num.increment)
       if (tried <= 2)
         return yield* Effect.die(Invariant.make({ message: `the workflow engine was not reached (try ${tried})` }))
       yield* Ref.update(started, A.append<unknown>(key))

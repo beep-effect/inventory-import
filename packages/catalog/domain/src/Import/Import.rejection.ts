@@ -232,7 +232,7 @@ export const openSeenImport: {
    *
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
    * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, changes: 3, columns: "{}" })
-   * const after = Effect.runSync(Effect.provideService(openSeenImport({ seen: 3 })(before), CurrentActor, actor))
+   * const after = openSeenImport({ seen: 3 })(before).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after.state.changes // => 3
    * after.actor.memberId // => "ana"
@@ -255,7 +255,7 @@ export const openSeenImport: {
    *
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
    * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, changes: 3, columns: "{}" })
-   * const after = Effect.runSync(Effect.provideService(openSeenImport(before, { seen: 3 }), CurrentActor, actor))
+   * const after = openSeenImport(before, { seen: 3 }).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after.state.changes // => 3
    * after.actor.memberId // => "ana"

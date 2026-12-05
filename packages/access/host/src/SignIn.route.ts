@@ -109,6 +109,7 @@ export const signIn = (options: {
             rules: built,
             store: AuthStore.Enum.D1,
             declared: authPlugins({
+              passkeySite: O.none(),
               challenge: O.none(),
               usernames: O.map(registry, ({ client }) => client),
               signInCodes: options.signInCodes,
@@ -151,7 +152,13 @@ export const SignInRoute = BetterAuth.route({
           fetchSite: Headers.get(request.headers, "sec-fetch-site"),
           origin: Headers.get(request.headers, "origin")
         }),
-        own: [...O.toArray(O.map(HttpServerRequest.toURL(request), (url) => url.origin)), ...O.toArray(publicOrigin)]
+        own: [
+          ...HttpServerRequest.toURL(request).pipe(
+            O.map((url) => url.origin),
+            O.toArray
+          ),
+          ...O.toArray(publicOrigin)
+        ]
       }
       // The method and the headers are the sender's: one the source's schema refuses (a method of over 16
       // characters, say) is refused as a request from another site, never answered as our fault.

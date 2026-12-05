@@ -165,12 +165,19 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
                   R.toEntries(after),
                   ([name, places]) =>
                     HashMap.has(conflicts, name) &&
-                    places.length > O.getOrElse(O.map(R.get(before, name), A.length), () => 0)
+                    places.length >
+                      R.get(before, name).pipe(
+                        O.map(A.length),
+                        O.getOrElse(() => 0)
+                      )
                 )
                 if (O.isSome(blocked)) {
                   const reason = HashMap.get(conflicts, blocked.value[0])
                   return {
-                    lines: A.map(O.toArray(reason), (reason) => err(`${plan.file}:1 identity fix: ${reason}`)),
+                    lines: reason.pipe(
+                      O.toArray,
+                      A.map((reason) => err(`${plan.file}:1 identity fix: ${reason}`))
+                    ),
                     edited: O.none<string>()
                   }
                 }

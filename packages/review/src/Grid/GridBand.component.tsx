@@ -197,10 +197,13 @@ export function GridBandGroup(props: GridBandGroupProps) {
   const rowIds = A.filter(group.rowIds, (rowId) => !HashSet.has(props.excluded, rowId))
   const n = rowIds.length
   const choices = choicesOf(group)
-  const column = O.match(HashMap.get(props.labels, group.column), {
-    onNone: () => group.column,
-    onSome: (label) => label
-  })
+  const column = props.labels.pipe(
+    HashMap.get(group.column),
+    O.match({
+      onNone: () => group.column,
+      onSome: (label) => label
+    })
+  )
   const c = RegionControl.cases
   const other = say(c.OtherField.make({ field: inSentence(column) }))
   const leaveOut = say(RegionControl.cases.LeaveOut.make({ count: n }))

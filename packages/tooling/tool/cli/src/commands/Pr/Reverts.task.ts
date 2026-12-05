@@ -67,11 +67,9 @@ const historyOf = Effect.fn("Reverts.historyOf")(function* (input: {
     head: blob(0),
     base: blob(1),
     earlier: A.filterMap(changes, (change, index) =>
-      Result.fromOption(
-        O.map(blob(index + 2), (before) =>
-          EarlierCopy.make({ commit: change.commit, subject: change.subject, before })
-        ),
-        () => undefined
+      blob(index + 2).pipe(
+        O.map((before) => EarlierCopy.make({ commit: change.commit, subject: change.subject, before })),
+        Result.fromOption(() => undefined)
       )
     )
   })

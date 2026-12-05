@@ -257,13 +257,13 @@ ${statement} * as GlobalValue from "./GlobalValue.ts";`,
     pkg: "@beep/utils",
     file: "test/TaggedError.equivalence.test.ts",
     from: `      ${keyword} {
-        const fileSystemFirst = yield* Effect.map(
-          captureEffectDefect(FileSystem.existsSync("missing")),
-          unwrapPlatformError
+        const fileSystemFirst = yield* FileSystem.existsSync("missing").pipe(
+          captureEffectDefect,
+          Effect.map(unwrapPlatformError)
         );
-        const fileSystemSecond = yield* Effect.map(
-          captureEffectDefect(FileSystem.existsSync("missing")),
-          unwrapPlatformError
+        const fileSystemSecond = yield* FileSystem.existsSync("missing").pipe(
+          captureEffectDefect,
+          Effect.map(unwrapPlatformError)
         );
         const pathFirst = capture(() => Path.join("one", "two"));
         const pathSecond = capture(() => Path.join("one", "two"));
@@ -279,13 +279,13 @@ ${statement} * as GlobalValue from "./GlobalValue.ts";`,
         }
       }`,
     to: `      yield* Effect.gen(function* () {
-        const fileSystemFirst = yield* Effect.map(
-          captureEffectDefect(FileSystem.existsSync("missing")),
-          unwrapPlatformError
+        const fileSystemFirst = yield* FileSystem.existsSync("missing").pipe(
+          captureEffectDefect,
+          Effect.map(unwrapPlatformError)
         );
-        const fileSystemSecond = yield* Effect.map(
-          captureEffectDefect(FileSystem.existsSync("missing")),
-          unwrapPlatformError
+        const fileSystemSecond = yield* FileSystem.existsSync("missing").pipe(
+          captureEffectDefect,
+          Effect.map(unwrapPlatformError)
         );
         const pathFirst = capture(() => Path.join("one", "two"));
         const pathSecond = capture(() => Path.join("one", "two"));

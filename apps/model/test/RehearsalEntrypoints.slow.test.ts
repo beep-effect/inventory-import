@@ -6,12 +6,14 @@ import { expect, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 
 import type { DurableObjectNamespace } from "@cloudflare/workers-types"
 import { createTestHarness } from "wrangler"
 
 import type { CatalogRehearsalTarget, UsageRehearsalTarget } from "../src/internal/rehearsalDestination.ts"
-import { type RehearsalScope, signRehearsalRequest } from "../src/internal/rehearsalEnvelope.ts"
+import type { RehearsalScope } from "../src/internal/rehearsalEnvelope.ts"
+import { signRehearsalRequest } from "../src/internal/rehearsalEnvelope.ts"
 import type {
   "Catalog.Domain" as CatalogSource,
   "Usage.Domain" as UsageSource
@@ -114,8 +116,8 @@ it.effect(
       readonly Catalog: DurableObjectNamespace<CatalogRehearsalTarget>
       readonly Usage: DurableObjectNamespace<UsageRehearsalTarget>
     }>(targetName)
-    const originalDefault = yield* Effect.promise(() => source.getExport())
-    const defaultReply = yield* Effect.promise(() => originalDefault.defaultFixture())
+    const defaultResponse = yield* Effect.promise(() => source.fetch("/"))
+    const defaultReply = yield* Effect.promise(() => defaultResponse.text())
     expect(defaultReply).toBe("original default export")
     const originalBindings = yield* Effect.promise(() => source.getEnv())
     const namedReply = yield* Effect.promise(() => originalBindings.Unrelated.getByName("untouched").namedFixture())
@@ -131,13 +133,11 @@ it.effect(
       operation: "capture",
       binding: { accountId, workerName: sourceName, objectId: sourceObject.id.toString() }
     } as const
-    const captureToken = yield* Effect.promise(() => signRehearsalRequest(sourceRun, scope, capturePermit))
-    const miswiredToken = yield* Effect.promise(() =>
-      signRehearsalRequest(sourceRun, scope, {
-        ...capturePermit,
-        binding: { ...capturePermit.binding, objectId: targetObject.id.toString() }
-      })
-    )
+    const captureToken = yield* signRehearsalRequest(sourceRun, scope, capturePermit).pipe(Effect.orDie)
+    const miswiredToken = yield* signRehearsalRequest(sourceRun, scope, {
+      ...capturePermit,
+      binding: { ...capturePermit.binding, objectId: targetObject.id.toString() }
+    }).pipe(Effect.orDie)
     yield* Effect.promise(() =>
       expect(sourceObject.captureRehearsal({ scope, token: miswiredToken })).rejects.toThrow(
         "Rehearsal capture refused"
@@ -160,7 +160,7 @@ it.effect(
       binding: { ...capturePermit.binding, objectId: usageObject.id.toString() }
     }
     yield* Effect.promise(() => usageObject.seedFixture(alarmMs))
-    const usageToken = yield* Effect.promise(() => signRehearsalRequest(sourceRun, usageScope, usagePermit))
+    const usageToken = yield* signRehearsalRequest(sourceRun, usageScope, usagePermit).pipe(Effect.orDie)
     const usageCapture = yield* Effect.promise(() =>
       usageObject.captureRehearsal({ scope: usageScope, token: usageToken })
     )
@@ -172,7 +172,7 @@ it.effect(
       envelope,
       schemaSha256
     } as const
-    const restoreToken = yield* Effect.promise(() => signRehearsalRequest(targetRun, scope, restorePermit))
+    const restoreToken = yield* signRehearsalRequest(targetRun, scope, restorePermit).pipe(Effect.orDie)
     yield* Effect.promise(() =>
       expect(targetObject.restoreRehearsal({ scope, envelope, schemaSha256, token: captureToken })).rejects.toThrow(
         "Rehearsal restore refused"
@@ -180,7 +180,7 @@ it.effect(
     )
     yield* Effect.promise(() =>
       expect(
-        targetObject.restoreRehearsal({ scope, envelope, schemaSha256: "f".repeat(64), token: restoreToken })
+        targetObject.restoreRehearsal({ scope, envelope, schemaSha256: Str.repeat("f", 64), token: restoreToken })
       ).rejects.toThrow("Rehearsal restore refused")
     )
     const restore = { scope, envelope, schemaSha256, token: restoreToken }
@@ -199,13 +199,11 @@ it.effect(
       envelope: usageCapture.envelope,
       schemaSha256: usageCapture.schemaSha256
     }
-    const usageRestoreToken = yield* Effect.promise(() =>
-      signRehearsalRequest(targetRun, usageScope, {
-        ...usageRestore,
-        operation: "restore",
-        binding: { ...restorePermit.binding, objectId: usageTarget.id.toString() }
-      })
-    )
+    const usageRestoreToken = yield* signRehearsalRequest(targetRun, usageScope, {
+      ...usageRestore,
+      operation: "restore",
+      binding: { ...restorePermit.binding, objectId: usageTarget.id.toString() }
+    }).pipe(Effect.orDie)
     const usageReceipt = yield* Effect.promise(() =>
       usageTarget.restoreRehearsal({ ...usageRestore, token: usageRestoreToken })
     )

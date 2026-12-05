@@ -443,10 +443,7 @@ const proposeByRule: {
         basis: evidence.AmbiguousDate.make({ cell: trimmed, monthFirst, dayFirst }),
         reading: proposalReadings.Question.make({
           alternatives: [dayFirst],
-          labels: [
-            evidence.MonthFirstLabel.make({ date: monthFirst }),
-            evidence.DayFirstLabel.make({ date: dayFirst })
-          ]
+          labels: [evidence.MonthFirstLabel.make({ date: monthFirst }), evidence.DayFirstLabel.make({ date: dayFirst })]
         }),
         group: groups.Ask.make({ field, text: trimmed })
       })

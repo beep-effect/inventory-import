@@ -182,12 +182,7 @@ export const heldMismatch: {
   if (PropertyTypes.guards.Array(type)) {
     const element = (field: O.Option<SchemaAST.AST>) =>
       field.pipe(O.filter(SchemaAST.isArrays), O.flatMap((array) => A.head(array.rest)))
-    return heldMismatch(
-      O.getOrElse(element(wanted), (): HeldField => "Unknown"),
-      O.getOrElse(element(found), (): HeldField => "Unknown"),
-      type.elementType,
-      A.append(path, "[]")
-    )
+    return wanted.pipe(element, O.getOrElse((): HeldField => "Unknown"), heldMismatch(found.pipe(element, O.getOrElse((): HeldField => "Unknown")), type.elementType, A.append(path, "[]")))
   }
   const wantedStruct = O.filter(wanted, SchemaAST.isObjects)
   const foundStruct = O.filter(found, SchemaAST.isObjects)
@@ -308,7 +303,7 @@ export const classify: {
   return pipe(
     O.fromNullishOr(SchemaAST.resolveIdentifier(decoded)),
     O.flatMap(decodeIdentity),
-    O.flatMap((identity) => O.map(HashMap.get(valueTypes.known, identity), (type) => ({ identity, type }))),
+    O.flatMap((identity) => valueTypes.known.pipe(HashMap.get(identity), O.map(type => ({ identity, type })))),
     O.match({
       onNone: () => found,
       onSome: ({ identity, type }) => agree(type, identity, found, path)

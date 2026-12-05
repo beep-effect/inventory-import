@@ -66,9 +66,9 @@ export function MatchStep(props: MatchStepProps) {
   const review = importReviewOf(view.id)
   const projected = AsyncResult.value(useAtomValue(review))
   useAtomMount(followMatchReviewOf(view.id))
-  const mapping = O.match(
-    O.flatMap(open, (state) => modelColumnMapping({ state, head, table })),
-    { onNone: () => view.mapping, onSome: identity }
+  const mapping = open.pipe(
+    O.flatMap((state) => modelColumnMapping({ state, head, table })),
+    O.match({ onNone: () => view.mapping, onSome: identity })
   )
   const matchingReview = O.filter(projected, (read) =>
     O.exists(A.last(read.columnsAt), ({ matching }) => O.exists(open, (current) => matching === current.matching))

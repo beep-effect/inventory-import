@@ -295,12 +295,14 @@ const mutantTests = layer(
   Layer.effectContext(
     Effect.gen(function* () {
       const active = yield* Ref.make(O.none<Vitest["Service"]>())
-      const current = Effect.flatMap(
-        Ref.get(active),
-        O.match({
-          onNone: () => Effect.die(NotSetUp.make({ message: "The test did not set up its Vitest stand-in" })),
-          onSome: Effect.succeed
-        })
+      const current = active.pipe(
+        Ref.get,
+        Effect.flatMap(
+          O.match({
+            onNone: () => Effect.die(NotSetUp.make({ message: "The test did not set up its Vitest stand-in" })),
+            onSome: Effect.succeed
+          })
+        )
       )
       return Context.make(VitestFixture, { active }).pipe(
         Context.add(
@@ -377,7 +379,7 @@ const run: {
         const tsv = (yield* repo.exists(results)) ? yield* Effect.map(repo.text(results), timeless) : ""
         const source = yield* repo.text(repo.join(repo.root, "packages/shop/domain/src/Shop.aggregate.ts"))
         return {
-          said: A.map(MutableRef.get(said), timeless),
+          said: said.pipe(MutableRef.get, A.map(timeless)),
           tsv,
           report: render(mutantsSentence)(findings),
           lines: A.map(printed(render(mutantsSentence)(findings)), timeless),

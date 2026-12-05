@@ -34,7 +34,7 @@ const table = Result.getOrThrow(itemsTable)
 const options = { locale: "en", search: itemsSearch, words: itemsWords }
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
-  Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy })), A.map(itemsDerived.row))
+  api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }).pipe(Stream.runCollect, Effect.map(A.map(itemsDerived.row)))
 )
 
 // A result as the oracle writes it.
@@ -273,12 +273,7 @@ layer(scratchItemsLayer)("the groups against the oracle", (it) => {
       const keyOf = (row: Parameters<ReturnType<typeof readerNamed>["value"]>[0]) =>
         String(O.getOrThrow(readerNamed("id").value(row)))
       const activeOf = (key: string) =>
-        O.getOrThrow(
-          O.flatMap(
-            A.findFirst(rows, (row) => keyOf(row) === key),
-            (row) => readerNamed("isActive").value(row)
-          )
-        )
+        A.findFirst(rows, row => keyOf(row) === key).pipe(O.flatMap(row => readerNamed("isActive").value(row)), O.getOrThrow)
       // Whether a list reads in an order: each one not before the one ahead of it.
       const inOrder = (values: ReadonlyArray<unknown>, order: Order.Order<boolean>) =>
         A.every(A.zip(values, A.drop(values, 1)), ([self, that]) => order(self === true, that === true) <= 0)

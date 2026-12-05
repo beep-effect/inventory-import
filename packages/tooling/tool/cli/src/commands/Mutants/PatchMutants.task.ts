@@ -267,7 +267,7 @@ export const patchMutants: {
   ): Effect.fn.Return<void, RepoError | CheckFailed | CheckStopped, Repo | Vitest> {
     const repo = yield* Repo
     const every = yield* loaded()
-    const wanted = O.filter(O.map(flags.only, keysIn), A.isReadonlyArrayNonEmpty)
+    const wanted = flags.only.pipe(O.map(keysIn), O.filter(A.isReadonlyArrayNonEmpty))
     if (O.isSome(wanted)) {
       const keys = A.map(every, (m) => m.entry.key)
       const unknown = A.filter(wanted.value, (key) => !A.contains(keys, key))

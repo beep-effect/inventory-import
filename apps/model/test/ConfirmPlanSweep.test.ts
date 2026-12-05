@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -149,7 +150,7 @@ const fixture = Effect.fnUntraced(function* (
   const store: ConfirmPlanStoreShape = {
     ...memory,
     expired: Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<ExpiringConfirmPlan>, StorageUnavailable> {
-      const index = yield* Ref.getAndUpdate(reads, (count) => count + 1)
+      const index = yield* Ref.getAndUpdate(reads, Num.increment)
       yield* called({ operation: "expired", generation: "" })
       yield* TestClock.adjust(Duration.hours(1))
       return yield* Effect.fromOption(A.get(pages, index)).pipe(Effect.orDie)
