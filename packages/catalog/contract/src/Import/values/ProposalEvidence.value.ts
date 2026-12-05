@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
+import { recordedCellFields } from "../../internal/recordedCellFields.ts"
 import { Field } from "../../values/Field.value.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
 import { CaseText, CellExcerpt, storedText } from "./CellExcerpt.value.ts"
@@ -464,12 +465,10 @@ export declare namespace ProposalEvidence {
 /** A recorded proposal keeps a bounded excerpt and original length for the cell values the reader sees clipped. */
 export const recordedEvidence = (basis: ProposalEvidence): ProposalEvidence => ({
   ...basis,
-  ...("written" in basis ? { written: storedText(basis.written) } : {}),
+  ...recordedCellFields(basis),
   ...("first" in basis ? { first: storedText(basis.first) } : {}),
   ...("heading" in basis ? { heading: storedText(basis.heading) } : {}),
-  ...("name" in basis ? { name: storedText(basis.name) } : {}),
   ...("names" in basis ? { names: A.map(basis.names, storedText) } : {}),
-  ...("cell" in basis ? { cell: storedText(basis.cell) } : {}),
   ...("clippedDigits" in basis ? { clippedDigits: storedText(basis.clippedDigits) } : {}),
   ...("quotedTo" in basis ? { quotedTo: storedText(basis.quotedTo) } : {})
 })

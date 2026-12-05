@@ -9,6 +9,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
+import { recordedCellFields } from "../../internal/recordedCellFields.ts"
 import { Field } from "../../values/Field.value.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
 import { CaseText, CellExcerpt, storedText } from "./CellExcerpt.value.ts"
@@ -460,6 +461,7 @@ const recordedLocation = (place: RowLocation): RowLocation =>
 /** Bound the file text before a plan or an outcome is serialized. Live review cases retain the full cell. */
 export const recordedRowReason = (reason: RowReason): RowReason => ({
   ...reason,
+  ...recordedCellFields(reason),
   ...("kept" in reason ? { kept: recordedLocation(reason.kept) } : {}),
   ...("rivals" in reason
     ? { rivals: { ...reason.rivals, places: A.map(reason.rivals.places, recordedLocation) } }
@@ -473,10 +475,7 @@ export const recordedRowReason = (reason: RowReason): RowReason => ({
         }))
       }
     : {}),
-  ...("cell" in reason ? { cell: storedText(reason.cell) } : {}),
-  ...("written" in reason ? { written: storedText(reason.written) } : {}),
   ...("sku" in reason ? { sku: storedText(reason.sku) } : {}),
   ...("date" in reason ? { date: storedText(reason.date) } : {}),
-  ...("name" in reason ? { name: storedText(reason.name) } : {}),
   ...("names" in reason ? { names: A.map(reason.names, storedText) } : {})
 })
