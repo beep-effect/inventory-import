@@ -305,48 +305,33 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
   )
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const tokenEnv = command.value === "turbo" ? yield* cacheTokenEnv() : {}
-  // The child's scope closes before its guard's, whatever the caller's scope does with its finalizers: the child's stop
-  // and grace run while the guard still sees a live owner, and only then is the guard ended.
-  const scope = yield* Effect.scope
-  const pair = yield* Scope.fork(scope, "sequential")
-  const guardScope = yield* Scope.fork(pair)
-  const childScope = yield* Scope.fork(pair)
-  const handle = yield* spawner
-    .spawn(
-      ChildProcess.make(
-        command.value,
-        turboWords({
-          args: A.drop(args, 1),
-          widthArgs: O.match(widths, { onNone: () => A.empty<string>(), onSome: turboWidthArgs }),
-          logArgs: ownsLog ? [`--log-file=${structuredPath}`] : []
-        }),
-        {
-          cwd: repo.root,
-          stdin: "inherit",
-          stdout: "inherit",
-          stderr: "inherit",
-          env: { ...O.match(widths, { onNone: () => ({}), onSome: vitestWidthEnv }), ...tokenEnv },
-          extendEnv: true,
-          // The child leads its own process group (the spawner's default). When the run is interrupted (Ctrl-C,
-          // SIGTERM, or a hangup, which the entry turns into SIGTERM) the group is sent SIGINT, turbo's graceful
-          // stop, and SIGKILL if anything of it is left after the grace; and a guard ends it if this process is
-          // killed outright.
-          killSignal: "SIGINT",
-          forceKillAfter: turboGrace
-        }
-      )
-    )
-    .pipe(
-      Scope.provide(childScope),
-      Effect.mapError((cause) =>
-        RepoError.make({ path: "turbo", message: `turbo could not be run: ${Formatter.format(cause)}` })
-      )
-    )
+  const child = ChildProcess.make(
+    command.value,
+    turboWords({
+      args: A.drop(args, 1),
+      widthArgs: O.match(widths, { onNone: () => A.empty<string>(), onSome: turboWidthArgs }),
+      logArgs: ownsLog ? [`--log-file=${structuredPath}`] : []
+    }),
+    {
+      cwd: repo.root,
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+      env: { ...O.match(widths, { onNone: () => ({}), onSome: vitestWidthEnv }), ...tokenEnv },
+      extendEnv: true,
+      killSignal: "SIGINT",
+      forceKillAfter: turboGrace
+    }
+  )
   const guard = yield* Effect.serviceOption(RunGuard)
-  if (O.isSome(guard))
-    yield* guard.value
-      .watch({ target: handle.pid, command: command.value, signal: "SIGINT", grace: turboGrace })
-      .pipe(Scope.provide(guardScope))
+  const handle = yield* O.match(guard, {
+    onNone: () => spawner.spawn(child),
+    onSome: (owner) => owner.spawn({ child, command: command.value, signal: "SIGINT", grace: turboGrace })
+  }).pipe(
+    Effect.mapError((cause) =>
+      RepoError.make({ path: "turbo", message: `turbo could not be run: ${Formatter.format(cause)}` })
+    )
+  )
   // A child a signal stopped has no exit code: the platform fails, and the runner says so, naming the child.
   const code = yield* handle.exitCode.pipe(
     Effect.mapError((cause) =>

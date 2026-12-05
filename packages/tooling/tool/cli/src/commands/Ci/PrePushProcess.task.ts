@@ -10,7 +10,6 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
-import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -90,39 +89,27 @@ export const prePushProcess = Effect.fn("PrePush.process")(function* (call: {
   }
   return yield* Effect.scoped(
     Effect.gen(function* () {
-      // The child's scope closes before its guard's: the child's stop and grace run while the guard still sees a live
-      // owner, and only then is the guard ended.
-      const scope = yield* Effect.scope
-      const pair = yield* Scope.fork(scope, "sequential")
-      const guardScope = yield* Scope.fork(pair)
-      const childScope = yield* Scope.fork(pair)
-      const handle = yield* spawner
-        .spawn(
-          ChildProcess.make(call.command, call.args, {
-            cwd: call.cwd,
-            env: { ...workstation, ...call.env },
-            extendEnv: false,
-            stdin: "ignore",
-            stdout: live ? "inherit" : "pipe",
-            stderr: live ? "inherit" : "pipe",
-            // The child leads its own process group; an interrupted push sends the group SIGTERM, then SIGKILL after
-            // the grace, and a guarded call's guard does the same if this process is killed outright.
-            killSignal: "SIGTERM",
-            forceKillAfter: stepGrace
-          })
-        )
-        .pipe(Scope.provide(childScope))
+      const child = ChildProcess.make(call.command, call.args, {
+        cwd: call.cwd,
+        env: { ...workstation, ...call.env },
+        extendEnv: false,
+        stdin: "ignore",
+        stdout: live ? "inherit" : "pipe",
+        stderr: live ? "inherit" : "pipe",
+        killSignal: "SIGTERM",
+        forceKillAfter: stepGrace
+      })
       const guard = call.guarded === true ? yield* Effect.serviceOption(RunGuard) : O.none()
-      // The guard is named by the whole call, since every step's command is `bun`.
-      if (O.isSome(guard))
-        yield* guard.value
-          .watch({
-            target: handle.pid,
+      const handle = yield* O.match(guard, {
+        onNone: () => spawner.spawn(child),
+        onSome: (owner) =>
+          owner.spawn({
+            child,
             command: A.join([call.command, ...call.args], " "),
             signal: "SIGTERM",
             grace: stepGrace
           })
-          .pipe(Scope.provide(guardScope))
+      })
       const [code, stdout, stderr] = yield* Effect.all(
         [
           handle.exitCode,
