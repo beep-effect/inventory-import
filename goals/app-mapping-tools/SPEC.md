@@ -61,13 +61,16 @@ decision file of their own in this repository.
   the guard (`APIRequestContext.fetch`, bindings, routes, DevTools sessions, `connect`), and keeps Playwright's server
   side for the guard alone. The guard attaches to the browser over the DevTools protocol and holds every request of
   every target (page, popup, frame, dedicated, shared and service worker) until the policy releases it. A worker's
-  sockets are refused before its script runs, and a page's by Playwright's `routeWebSocket`. A target that cannot be
-  set up, or that ran before the guard, is closed, and if the guard's session ends the browser goes with it
+  sockets and peer connections are refused before its script runs, and a page's by Playwright's `routeWebSocket` and
+  an init script (`WebSocketStream`, `WebTransport`, `RTCPeerConnection`, `RTCDataChannel` and the like). A target that
+  cannot be set up is closed, and if the guard's session ends the browser goes with it
   ([the guard intercepts every browser target](../../explorations/app-mapping-tools/decisions/2026-12-05-the-guard-intercepts-every-browser-target.md)).
-  What remains open, were the check skipped: `child_process` (the runner starts its workers through it, and a worker
-  starts its browser), `process.binding` and native addons, and Playwright's server launcher (`_serverLauncher`), whose
-  browser no client can reach once `connect` is refused. A page's `WebSocketStream` and `WebTransport` are refused
-  by an init script, which no test here exercises.
+  The guard comes first: it installs with the context offline and refuses to install on a browser that already has a
+  page or worker; a target that appears while it installs closes the browser
+  ([the guard comes first](../../explorations/app-mapping-tools/decisions/2026-12-05-the-guard-comes-first.md)).
+  Playwright's server launcher (`_serverLauncher.launchServer`) is locked too. What remains open, were the check
+  skipped: `child_process` (the runner starts its workers through it, and a worker starts its browser),
+  `process.binding` and native addons.
 - **This repository's own rules.** Everything run is a command (`docs/standards/commands-only.md`); schema, then
   service contract, then implementation; a tooling package imports only the foundation; a new package is made by
   `create-package`; versions are pinned exactly.
