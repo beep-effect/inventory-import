@@ -77,6 +77,7 @@ import { keys, keysSentence } from "./Keys.check.ts"
 import { literalCase, literalCaseSentence } from "./LiteralCase.check.ts"
 import { directionRule, formatRule, messageRule, pluralRule } from "./Locale.data.ts"
 import { logKeysSpec, logPayloadsSpec, redactedOpeningsSpec, schemaReportInputSpec } from "./LoggingPrivacy.check.ts"
+import { misusedSpread, misusedSpreadSentence } from "./MisusedSpread.check.ts"
 import { moduleFolders, moduleFoldersSentence } from "./ModuleFolders.check.ts"
 import { orDie, orDieSentence } from "./OrDie.check.ts"
 import { patternKeys, patternKeysSentence } from "./PatternKeys.check.ts"
@@ -724,6 +725,24 @@ export const modelInputsCommand = Command.make("model-inputs", {}, () =>
     "Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each task that reads it (`verify`, the mutants, `prove`), the mutants' tasks also walking from each package's `mutants/mutants.json` and every file it names, and no relative import names no file"
   ),
   example({ does: "Checks that every file a model reaches is an input of its verify task" })
+)
+
+/**
+ * `laws misused-spread`: no spread loses what it copies (a class instance, an iterable or a string), in any code file
+ * git would commit outside `.agents`.
+ *
+ * @category programs
+ */
+export const misusedSpreadCommand = Command.make("misused-spread", {}, () =>
+  Effect.flatMap(misusedSpread(), emit(misusedSpreadSentence))
+).pipe(
+  Command.withShortDescription(
+    "No class instance, iterable or string is spread, in any code file git would commit outside .agents"
+  ),
+  Command.withDescription(
+    "No class instance, iterable or string is spread where the spread loses what it copies, in any code file git would commit outside .agents, the scratchpad included, read from every file's types: a class instance is copied with Struct.assign (`docs/standards/misused-spread.md`)"
+  ),
+  example({ does: "Checks that no committed code file spreads a class instance, an iterable or a string" })
 )
 
 /**
@@ -1737,6 +1756,7 @@ export const lawsCommand = Command.make("laws").pipe(
     loggingPrivacyCommand.pipe(withReach("offered to beep-effect")),
     lowerCommand.pipe(withReach("own")),
     metricsCommand.pipe(withReach("offered to beep-effect")),
+    misusedSpreadCommand.pipe(withReach("offered to beep-effect")),
     modelInputsCommand.pipe(withReach("own")),
     moduleFoldersCommand.pipe(withReach("offered to beep-effect")),
     moduleHeadersCommand.pipe(withReach("offered to beep-effect")),

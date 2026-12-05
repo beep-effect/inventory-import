@@ -12,87 +12,22 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Order from "effect/Order"
-import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { vi } from "vitest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
-import type { RepoShape } from "../src/Repo.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import { deprecatedApis, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed } from "./support/tree.ts"
+import { committedRepository, off, project } from "./support/typedLaw.ts"
 
 const clean = "out: deprecated:check OK  no deprecated API is used (.agents/ and scratchpad/ are not read)"
 const refused = "err: deprecated:check FAIL  a deprecated API is used. Move to what its note names:"
 const profile = ".oxlintrc.deprecated-apis.jsonc"
-
-type OffOptions = { readonly rules?: string }
-
-/** A comment that turns rules off, put together here so this file holds none itself: the law reads it too. */
-const off: {
-  (
-    scope: "" | "-next-line" | "-line",
-    options: OffOptions
-  ): (
-    tool: "oxlint" | "eslint"
-  ) =>
-    | `oxlint-disable ${string}`
-    | `oxlint-disable-next-line ${string}`
-    | `oxlint-disable-line ${string}`
-    | `eslint-disable ${string}`
-    | `eslint-disable-next-line ${string}`
-    | `eslint-disable-line ${string}`
-  (
-    tool: "oxlint" | "eslint",
-    scope: "" | "-next-line" | "-line",
-    options: OffOptions
-  ):
-    | `oxlint-disable ${string}`
-    | `oxlint-disable-next-line ${string}`
-    | `oxlint-disable-line ${string}`
-    | `eslint-disable ${string}`
-    | `eslint-disable-next-line ${string}`
-    | `eslint-disable-line ${string}`
-} = dual(
-  3,
-  (
-    tool: "oxlint" | "eslint",
-    scope: "" | "-next-line" | "-line",
-    { rules = "" }: OffOptions
-  ):
-    | `oxlint-disable ${string}`
-    | `oxlint-disable-next-line ${string}`
-    | `oxlint-disable-line ${string}`
-    | `eslint-disable ${string}`
-    | `eslint-disable-next-line ${string}`
-    | `eslint-disable-line ${string}` => Str.trim(`${tool}-disable${scope} ${rules}`)
-)
-
-type ProjectOptions = { readonly types?: ReadonlyArray<string> }
-
-const project: {
-  (options: ProjectOptions): (include: ReadonlyArray<string>) => string
-  (include: ReadonlyArray<string>, options: ProjectOptions): string
-} = dual(2, (include: ReadonlyArray<string>, { types = [] }: ProjectOptions): string =>
-  json({
-    compilerOptions: {
-      noEmit: true,
-      strict: true,
-      module: "esnext",
-      moduleResolution: "bundler",
-      target: "ES2025",
-      lib: ["ESNext", "DOM"],
-      jsx: "react-jsx",
-      allowImportingTsExtensions: true,
-      types
-    },
-    include
-  })
-)
 
 /** A package that exports one deprecated thing of each kind, each beside what replaces it. */
 const library = `
@@ -128,43 +63,8 @@ const packages: Tree = {
   "packages/use/tsconfig.json": project(["src"], {})
 }
 
-/** This repository's root, from this file's folder: its profile and what it has installed are what the law is run with. */
-const real: {
-  (path: string): (repo: RepoShape) => string
-  (repo: RepoShape, path: string): string
-} = dual(2, (repo: RepoShape, path: string): string => repo.resolve(import.meta.dirname, "../../../../..", path))
-
 const inRepository = Effect.fn("inRepository")(function* (untracked: Tree): Effect.fn.Return<Report, RepoError, Repo> {
-  const repo = yield* Repo
-  const here = (path: string) => repo.join(repo.root, path)
-  const own = here(profile)
-  const given = yield* repo.exists(own)
-  if (!given) {
-    const text = yield* repo.text(real(repo, profile))
-    yield* repo.write(own, text)
-  }
-  yield* repo.run("ln", ["-s", real(repo, "node_modules"), here("node_modules")])
-  yield* repo.run("mkdir", ["-p", here("packages/use/node_modules/@x")])
-  yield* repo.run("ln", ["-s", here("packages/lib"), here("packages/use/node_modules/@x/lib")])
-  yield* repo.run("git", ["init", "-q"])
-  yield* repo.run("git", ["add", "--all"])
-  const committed = yield* repo.run("git", [
-    "-c",
-    "user.name=Test",
-    "-c",
-    "user.email=test@example.test",
-    "-c",
-    "commit.gpgsign=false",
-    "commit",
-    "-q",
-    "-m",
-    "files"
-  ])
-  expect(committed.code, committed.stderr).toBe(0)
-  yield* Effect.forEach(R.toEntries(untracked), ([file, content]) => repo.write(here(file), content), {
-    concurrency: 1,
-    discard: true
-  })
+  yield* committedRepository({ profile, links: { "packages/use/node_modules/@x/lib": "packages/lib" }, untracked })
   const found = yield* deprecatedApis()
   return render(deprecatedApisSentence)(found)
 })

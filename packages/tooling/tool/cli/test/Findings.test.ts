@@ -37,6 +37,7 @@ import {
 import { EventPropsFinding, eventPropsSentence } from "../src/commands/Laws/EventProps.check.ts"
 import { ExportsFinding, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
 import { KeysFinding, keysSentence } from "../src/commands/Laws/Keys.check.ts"
+import { MisusedSpreadFinding, misusedSpreadSentence } from "../src/commands/Laws/MisusedSpread.check.ts"
 import { ModuleFoldersFinding, moduleFoldersSentence } from "../src/commands/Laws/ModuleFolders.check.ts"
 import { PatternKeysFinding, patternKeysSentence } from "../src/commands/Laws/PatternKeys.check.ts"
 import type { PromiseFinding } from "../src/commands/Laws/Promises.check.ts"
@@ -405,6 +406,40 @@ members<DeprecatedApisFinding>("laws deprecated-apis", DeprecatedApisFinding, de
   Silenced: [
     DeprecatedApisFinding.cases.Silenced.make({ place: "a.ts:3", directive: "oxlint-disable-next-line" }),
     "err: deprecated:check FAIL  a.ts:3 turns the rule off (oxlint-disable-next-line): no comment does. Move to what the note names"
+  ]
+})
+
+members<MisusedSpreadFinding>("laws misused-spread", MisusedSpreadFinding, misusedSpreadSentence, {
+  Clean: [
+    MisusedSpreadFinding.cases.Clean.make({}),
+    "out: misused-spread:check OK  no spread loses what it copies (.agents/ is not read)"
+  ],
+  Refused: [
+    MisusedSpreadFinding.cases.Refused.make({}),
+    "err: misused-spread:check FAIL  a spread loses what it copies. Copy a class instance with Struct.assign from effect/Struct, never a spread (docs/standards/misused-spread.md):"
+  ],
+  At: [
+    MisusedSpreadFinding.cases.At.make({
+      place: "a.ts:1:2",
+      note: "Using the spread operator on class instances will lose their class prototype."
+    }),
+    "err: a.ts:1:2  Using the spread operator on class instances will lose their class prototype."
+  ],
+  Unlisted: [
+    MisusedSpreadFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: misused-spread:check FAIL  git could not list the files, so none was checked: not a git repository"
+  ],
+  Unread: [
+    MisusedSpreadFinding.cases.Unread.make({ listed: 2, read: 1 }),
+    "err: misused-spread:check FAIL  oxlint read 1 of the 2 files it was handed: none may be passed over"
+  ],
+  Loosened: [
+    MisusedSpreadFinding.cases.Loosened.make({ why: 'Unexpected key with value [] at ["overrides"]' }),
+    'err: misused-spread:check FAIL  .oxlintrc.misused-spread.jsonc must be the one rule as an error and nothing else (no allow list, overrides, ignorePatterns or extends), so nothing was checked: Unexpected key with value [] at ["overrides"]'
+  ],
+  Silenced: [
+    MisusedSpreadFinding.cases.Silenced.make({ place: "a.ts:3", directive: "oxlint-disable-next-line" }),
+    "err: misused-spread:check FAIL  a.ts:3 turns the rule off (oxlint-disable-next-line): no comment does. Copy with Struct.assign instead"
   ]
 })
 

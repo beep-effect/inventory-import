@@ -65,6 +65,7 @@
     "loggers:check": "bun src/bin.main.ts laws loggers",
     "logging-privacy:check": "bun src/bin.main.ts laws logging-privacy",
     "metrics:check": "bun src/bin.main.ts laws metrics",
+    "misused-spread:check": "bun src/bin.main.ts laws misused-spread",
     "model-inputs:check": "bun src/bin.main.ts laws model-inputs",
     "module-folders:check": "bun src/bin.main.ts laws module-folders",
     "module-headers:check": "bun src/bin.main.ts laws module-headers",

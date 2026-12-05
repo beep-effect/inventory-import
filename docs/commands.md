@@ -116,6 +116,7 @@ ledger rises once for a new rule").
 | `loggers:check` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span |
 | `logging-privacy:check` | Check log arguments and keys, Redacted openings and schema diagnostics |
 | `metrics:check` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset |
+| `misused-spread:check` | No class instance, iterable or string is spread where the spread loses what it copies, in any code file git would commit outside .agents, the scratchpad included, read from every file's types: a class instance is copied with Struct.assign (`docs/standards/misused-spread.md`) |
 | `model-inputs:check` | Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each task that reads it (`verify`, the mutants, `prove`), the mutants' tasks also walking from each package's `mutants/mutants.json` and every file it names, and no relative import names no file |
 | `module-folders:check` | Every file of a package with module folders sits in a module its `package.json` lists, the context's own root files excepted, and every test in test/<Module>/ (`docs/architecture.md`) |
 | `module-headers:check` | Every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one |
@@ -408,6 +409,7 @@ The repository's rules over its own source
 | `bun run beep laws logging-privacy` | Check log arguments and keys, Redacted openings and schema diagnostics |
 | `bun run beep laws lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none |
 | `bun run beep laws metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset |
+| `bun run beep laws misused-spread` | No class instance, iterable or string is spread where the spread loses what it copies, in any code file git would commit outside .agents, the scratchpad included, read from every file's types: a class instance is copied with Struct.assign (`docs/standards/misused-spread.md`) |
 | `bun run beep laws model-inputs` | Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each task that reads it (`verify`, the mutants, `prove`), the mutants' tasks also walking from each package's `mutants/mutants.json` and every file it names, and no relative import names no file |
 | `bun run beep laws module-folders` | Every file of a package with module folders sits in a module its `package.json` lists, the context's own root files excepted, and every test in test/<Module>/ (`docs/architecture.md`) |
 | `bun run beep laws module-headers` | Every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one |
