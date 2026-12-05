@@ -1,6 +1,6 @@
 /**
- * Reads one organization's items with an organization API key. The key is verified for the items-read permission.
- * A key that belongs to another organization is refused before any items are read.
+ * Reads one organization's items with an organization or personal API key. The key is verified for the items-read
+ * permission. A key for another organization is refused, and a personal key is refused once its member is gone.
  *
  * @packageDocumentation
  */
@@ -11,7 +11,7 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { itemsReadPermission } from "./OrganizationKeys.config.ts"
+import { itemsReadPermission, personalKeyConfigId } from "./OrganizationKeys.config.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -24,7 +24,7 @@ export class ApiKeyRefused extends S.TaggedError<ApiKeyRefused, { readonly brand
 )(
   "ApiKeyRefused",
   {
-    reason: LiteralKit(["Invalid", "Expired", "WrongOrganization"]).pipe(
+    reason: LiteralKit(["Invalid", "Expired", "WrongOrganization", "MemberRemoved"]).pipe(
       S.annotateKey({ description: "Which check refused the key" })
     )
   },
@@ -39,7 +39,7 @@ export declare namespace ApiKeyRefused {
    */
   export interface Encoded {
     readonly _tag: "ApiKeyRefused"
-    readonly reason: "Invalid" | "Expired" | "WrongOrganization"
+    readonly reason: "Invalid" | "Expired" | "WrongOrganization" | "MemberRemoved"
   }
 }
 
@@ -47,9 +47,22 @@ const VerifyError = S.Struct({
   code: S.String.pipe(S.annotateKey({ description: "The refusal code" }))
 }).pipe($I.annotate("VerifyError", { description: "Why a key was not accepted" }))
 
+const KeyMetadata = S.Struct({
+  ceiling: S.String.pipe(S.annotateKey({ description: "The ceiling stored for the key" })),
+  organizationId: S.String.pipe(
+    S.annotateKey({ description: "The organization a personal key acts in" }),
+    S.optionalKey
+  ),
+  actorName: S.String.pipe(S.annotateKey({ description: "The member a personal key acts as" }), S.optionalKey)
+}).pipe($I.annotate("KeyMetadata", { description: "What a key stores beside its hash" }))
+
 const VerifiedKey = S.Struct({
-  referenceId: S.String.pipe(S.annotateKey({ description: "The organization the key belongs to" }))
-}).pipe($I.annotate("VerifiedKey", { description: "An accepted organization key" }))
+  configId: S.String.pipe(S.annotateKey({ description: "Whether the key is the organization's or a person's" })),
+  referenceId: S.String.pipe(S.annotateKey({ description: "The organization, or the member, the key belongs to" })),
+  metadata: S.NullOr(S.Union([KeyMetadata, S.fromJsonString(KeyMetadata)])).pipe(
+    S.annotateKey({ description: "The ceiling and, for a personal key, its organization" })
+  )
+}).pipe($I.annotate("VerifiedKey", { description: "An accepted key" }))
 
 const VerifyResult = S.Struct({
   valid: S.Boolean.pipe(S.annotateKey({ description: "Whether the key was accepted" })),
@@ -78,6 +91,30 @@ const refused = (verified: typeof VerifyResult.Type): O.Option<ApiKeyRefused["re
 const organizationOf = (verified: typeof VerifyResult.Type): O.Option<string> =>
   O.map(O.fromNullishOr(verified.key), (row) => row.referenceId)
 
+const personalOrganization = (verified: typeof VerifyResult.Type): O.Option<string> =>
+  O.flatMap(O.fromNullishOr(verified.key), (row) =>
+    row.configId === personalKeyConfigId
+      ? O.flatMap(O.fromNullishOr(row.metadata), (metadata) => O.fromNullishOr(metadata.organizationId))
+      : O.none()
+  )
+
+const boundRefusal = (
+  verified: typeof VerifyResult.Type,
+  organizationId: string
+): O.Option<ApiKeyRefused["reason"]> => {
+  const personal = personalOrganization(verified)
+  if (O.isSome(personal)) return personal.value === organizationId ? O.none() : O.some("WrongOrganization")
+  const referenceId = organizationOf(verified)
+  if (O.isNone(referenceId) || referenceId.value !== organizationId) return O.some("WrongOrganization")
+  return O.none()
+}
+
+const isPersonal = (verified: typeof VerifyResult.Type): boolean =>
+  O.match(O.fromNullishOr(verified.key), {
+    onNone: () => false,
+    onSome: (row) => row.configId === personalKeyConfigId
+  })
+
 /**
  * The items of `organizationId` when `key` verifies for that organization. Any other organization is refused.
  *
@@ -87,6 +124,7 @@ export const readOrganizationItems = Effect.fn("apiKey.readOrganizationItems")(f
   readonly verify: (key: string) => Promise<unknown>
   readonly key: string
   readonly organizationId: string
+  readonly memberRemains: (userId: string, organizationId: string) => Promise<boolean>
   readonly list: (organizationId: string) => Effect.Effect<ReadonlyArray<S.Json>>
 }): Effect.fn.Return<ReadonlyArray<S.Json>, ApiKeyRefused> {
   const verified = yield* Effect.tryPromise({
@@ -99,11 +137,18 @@ export const readOrganizationItems = Effect.fn("apiKey.readOrganizationItems")(f
   )
   const reason = refused(verified)
   if (O.isSome(reason)) return yield* Effect.fail(ApiKeyRefused.make({ reason: reason.value }))
-  const referenceId = organizationOf(verified)
-  if (O.isNone(referenceId) || referenceId.value !== input.organizationId) {
-    return yield* Effect.fail(ApiKeyRefused.make({ reason: "WrongOrganization" }))
+  const bound = boundRefusal(verified, input.organizationId)
+  if (O.isSome(bound)) return yield* Effect.fail(ApiKeyRefused.make({ reason: bound.value }))
+  if (isPersonal(verified)) {
+    const userId = organizationOf(verified)
+    if (O.isNone(userId)) return yield* Effect.fail(ApiKeyRefused.make({ reason: "Invalid" }))
+    const remains = yield* Effect.tryPromise({
+      try: () => input.memberRemains(userId.value, input.organizationId),
+      catch: () => ApiKeyRefused.make({ reason: "MemberRemoved" })
+    })
+    if (!remains) return yield* Effect.fail(ApiKeyRefused.make({ reason: "MemberRemoved" }))
   }
-  return yield* input.list(referenceId.value)
+  return yield* input.list(input.organizationId)
 })
 
 /**

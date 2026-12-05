@@ -1,7 +1,8 @@
 /**
- * Organization API keys from Better Auth's API key plugin. An organization admin creates and revokes a named key.
- * The key is stored hashed, returned once, and carries only the read of that organization's items. Requests made
- * with it are counted on the same window and maximum as the other authentication routes.
+ * Organization and personal API keys from Better Auth's API key plugin. An organization admin creates and revokes a
+ * named key and picks its ceiling, viewer or editor. Any member creates a personal key that acts as themselves.
+ * Both are stored hashed, returned once, and read items only. Requests made with either are counted on the same
+ * window and maximum as the other authentication routes.
  *
  * Better Auth 1.7.29 ships this plugin. It does not ship Agent Auth: the tag's guide names `@better-auth/agent-auth`,
  * and that package is not among the tagged packages.
@@ -25,14 +26,27 @@ import { sharedRateLimit } from "./AuthOptions.config.ts"
 export const organizationKeyConfigId = "organization"
 
 /**
- * The only permission an organization key carries.
+ * The configuration id of a member's own keys.
+ *
+ * @category constants
+ */
+export const personalKeyConfigId = "personal"
+
+/**
+ * The only permission a key carries today. An editor ceiling is stored and gains writes when a write route is named.
  *
  * @category constants
  */
 export const itemsReadPermission = { items: ["read"] } as const
 
+const rateLimit = {
+  enabled: true,
+  timeWindow: Duration.toMillis(sharedRateLimit.window),
+  maxRequests: sharedRateLimit.maximum
+}
+
 /**
- * Organization API keys, on both stores.
+ * Organization and personal API keys, on both stores. The ceiling rules sit beside this list (`keyRules`).
  *
  * @category constructors
  */
@@ -40,17 +54,24 @@ export const organizationKeys: AuthPluginDeclaration = {
   id: "api-key",
   stores: PluginStores.Enum.Both,
   plugins: [
-    apiKey({
-      configId: organizationKeyConfigId,
-      references: "organization",
-      requireName: true,
-      rateLimit: {
-        enabled: true,
-        timeWindow: Duration.toMillis(sharedRateLimit.window),
-        maxRequests: sharedRateLimit.maximum
+    apiKey([
+      {
+        configId: organizationKeyConfigId,
+        references: "organization",
+        requireName: true,
+        enableMetadata: true,
+        rateLimit,
+        permissions: { defaultPermissions: itemsReadPermission }
       },
-      permissions: { defaultPermissions: itemsReadPermission }
-    })
+      {
+        configId: personalKeyConfigId,
+        references: "user",
+        requireName: true,
+        enableMetadata: true,
+        rateLimit,
+        permissions: { defaultPermissions: itemsReadPermission }
+      }
+    ])
   ],
   disabledPaths: []
 }

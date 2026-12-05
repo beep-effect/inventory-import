@@ -21,6 +21,7 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
 import { authenticator } from "./Authenticator.config.ts"
 import { browserHandoff } from "./BrowserHandoff.config.ts"
+import { keyRuleDeclaration } from "./KeyRules.config.ts"
 import { loopbackIssuer, oauthAndMcp } from "./McpIssuer.config.ts"
 import { accountOperators } from "./Operators.config.ts"
 import { organizationKeys } from "./OrganizationKeys.config.ts"
@@ -54,6 +55,7 @@ export const authPlugins = (input: {
 }): ReadonlyArray<AuthPluginDeclaration> => [
   oauthAndMcp(input.issuer ?? loopbackIssuer),
   organizationKeys,
+  keyRuleDeclaration,
   ...O.toArray(input.challenge),
   authenticator,
   accountOperators({ operators: input.operators ?? [] }),
