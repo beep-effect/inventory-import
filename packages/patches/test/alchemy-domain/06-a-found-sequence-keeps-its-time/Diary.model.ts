@@ -15,7 +15,7 @@ import * as Domain from "@alchemy.run/domain"
 /** A UTC day, in milliseconds. */
 const dayMs = Duration.toMillis(Duration.days(1))
 
-/** An entry was written on this UTC day, as days since 1970-01-01. */
+/** An entry was written on this UTC day, as days since the Unix epoch. */
 export class EntryWritten extends Domain.Event("EntryWritten", { day: S.Int }) {}
 
 /** Write an entry today. */
