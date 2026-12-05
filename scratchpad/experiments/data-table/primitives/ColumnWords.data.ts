@@ -25,6 +25,8 @@ export const columnWords = {
   resize: { before: "Resize", after: "" },
   /** The resize handle's value, for a screen reader: "104 pixels". */
   pixels: { one: "pixel", many: "pixels" },
+  /** What the View list says once "Reset columns" was chosen, for a screen reader. */
+  reset: "Columns reset to the table's order, widths and pins.",
   /** The View list's handle, for a screen reader: "Reorder Tags column". */
   reorder: { before: "Reorder", after: "column" },
   /**

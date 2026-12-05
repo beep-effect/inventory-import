@@ -7,7 +7,8 @@
  * move the highlighted column a place. A column moves only within its run (pinned, not pinned), and each move, or
  * a refusal, is said by the column's label in a live region. Once a column was moved, pinned or sized, the list ends
  * with "Reset columns", apart, drawn as the faceted list's own footer action (Clear filters) is; at rest it is not
- * there, and the list is today's.
+ * there, and the list is today's. Chosen, it empties the search, leaves the first column highlighted and says the reset
+ * in the live region.
  *
  * @packageDocumentation
  */
@@ -36,8 +37,9 @@ import {
 
 import type { ColumnRun } from "../table/TableView.ts"
 import { stepInList } from "../table/TableView.rules.ts"
+import { columnWords } from "./ColumnWords.data.ts"
 import { movingSentence, reorderSentence } from "./ColumnWords.rules.ts"
-import { viewListSaid } from "./ViewList.atoms.ts"
+import { viewListSaid, viewListSearch } from "./ViewList.atoms.ts"
 
 /**
  * One column the View list offers.
@@ -289,6 +291,8 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
   const dir = useDirection()
   const said = useAtomValue(viewListSaid)
   const say = useAtomSet(viewListSaid)
+  const search = useAtomValue(viewListSearch)
+  const setSearch = useAtomSet(viewListSearch)
   const words = props.labels ?? english
   const coverage = props.coverage
   const shown = A.map(
@@ -296,7 +300,12 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
     (column) => column.id
   )
   return (
-  <Faceted multiple value={coverage?.on === true ? A.append(shown, coverageValue) : shown}>
+  <Faceted
+    multiple
+    value={coverage?.on === true ? A.append(shown, coverageValue) : shown}
+    // Each opening starts with an empty search box, as the list did when it held its own.
+    onOpenChange={() => setSearch("")}
+  >
     <FacetedTrigger asChild>
       <Button aria-label={words.trigger} variant="outline" className="ms-auto">
         <Settings2 className="text-muted-foreground" />
@@ -306,6 +315,8 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
     <FacetedContent aria-label={words.dialog} dir={dir} align="end" className="w-44" onEscapeKeyDown={keepListOpen}>
       <FacetedInput
         placeholder={words.search}
+        value={search}
+        onValueChange={setSearch}
         onKeyDown={(event) => {
           if (props.onReorder !== undefined) stepKey(event, props.columns, props.onReorder, say)
         }}
@@ -344,7 +355,13 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
               <FacetedItem
                 value={resetValue}
                 keywords={[words.reset]}
-                onSelect={props.onReset}
+                // The entry leaves the list once the columns are back: the search is emptied, so the list shows every
+                // column with the first highlighted, and the live region says what happened.
+                onSelect={() => {
+                  setSearch("")
+                  say(columnWords.reset)
+                  props.onReset?.()
+                }}
                 aria-checked={undefined}
                 className="justify-center text-center"
               >
