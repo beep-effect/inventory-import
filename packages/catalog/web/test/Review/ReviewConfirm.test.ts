@@ -77,6 +77,8 @@ const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
 const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<never> }) => {
   const { id, time } = options
   const signedIn = Atom.make<O.Option<Member>>(dana).pipe(Atom.keepAlive)
+  // True while who is signed in is being asked again: a press waits for the answer.
+  const asked = Atom.make(false).pipe(Atom.keepAlive)
   const gets: Array<Deferred.Deferred<ImportView>> = []
   const confirms: Array<{
     readonly payload: ConfirmRequest
@@ -87,6 +89,7 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
     ...registryStart,
     time,
     signedIn: O.some(signedIn),
+    asked: O.some(asked),
     endpoints: {
       imports: {
         get: () => {
@@ -116,7 +119,12 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
         atRevision,
         gets,
         confirms,
-        signOut: () => registry.set(signedIn, O.none()),
+        // Who is signed in is asked again, and answered: nobody.
+        asking: () => registry.set(asked, true),
+        signedOut: () => {
+          registry.set(signedIn, O.none())
+          registry.set(asked, false)
+        },
         sent: () =>
           A.map(confirms, ({ payload: { revision, madeOn, set, clear } }) => ({ revision, madeOn, set, clear })),
         press: () => registry.set(pressConfirmOf(id), undefined),
@@ -258,11 +266,14 @@ describe("the review's confirm", () => {
   )
 
   it.effect(
-    "pressed with the member who opened the review signed out, sends nothing and says so",
+    "pressed while who is signed in is asked, and answered signed out, sends nothing and says so",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world(importNo(67))
-      t.signOut()
+      t.asking()
       t.press()
+      yield* settle
+      expect([t.confirms.length, t.confirming()]).toEqual([0, true])
+      t.signedOut()
       yield* settle
       expect([t.confirms.length, t.confirming(), page.said]).toEqual([0, false, ["Not imported: you are signed out"]])
     })

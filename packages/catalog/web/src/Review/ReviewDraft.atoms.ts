@@ -194,12 +194,8 @@ const scopeFor: {
   )
 )
 
-/**
- * A confirm ends the draft and its undo history: nothing of either comes back on the next visit.
- *
- * @category combinators
- */
-export const forget: {
+/** A confirm ends the draft and its undo history: nothing of either comes back on the next visit. */
+const forget: {
   (id: ImportId): (registry: AtomRegistry.AtomRegistry) => void
   (registry: AtomRegistry.AtomRegistry, id: ImportId): void
 } = dual(2, (registry: AtomRegistry.AtomRegistry, id: ImportId): void => {
@@ -211,6 +207,15 @@ export const forget: {
     )
   )
 })
+
+/**
+ * A confirm made ends the review's kept progress for the person signed in: its undo history and the file kept beside
+ * it do not come back on the next visit.
+ *
+ * @category combinators
+ */
+export const forgetReview = (input: { readonly registry: AtomRegistry.AtomRegistry; readonly id: ImportId }): void =>
+  forget(input.registry, input.id)
 
 /**
  * When the server last answered a write of each import's draft from this tab (a save or a confirm, made or not): what

@@ -14,10 +14,13 @@ import { MemberRef } from "../../Draft/values/MemberRef.value.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * Where one import's confirm stands in this tab: sent and not answered yet (`out`), the revision it named
- * (`confirmOn`), the revision a held-back confirm waits for the screen to have read (`heldUntil`) and why it was held
- * back, whether the Review step is drawn (`onScreen`), and the member the review was opened or last pressed for
- * (`owner`).
+ * Where one import's confirm stands in this tab
+ *
+ * **Details**
+ *
+ * Sent and not answered yet (`out`), the revision it named (`confirmOn`), the revision a held-back confirm waits for the
+ * screen to have read (`heldUntil`) and why it was held back, whether the Review step is drawn (`onScreen`), and the
+ * member the review was opened or last pressed for (`owner`).
  *
  * @category models
  */

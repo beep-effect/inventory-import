@@ -48,7 +48,7 @@ import { importViewOf, importViewShownOf } from "../Import/ImportView.atoms.ts"
 import { importRefusalFor } from "../Import/ImportWords.rules.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
 import { putConfirmed } from "../Import/Imports.runtime.ts"
-import { forget } from "./ReviewDraft.atoms.ts"
+import { forgetReview } from "./ReviewDraft.atoms.ts"
 import { acceptsSentenceFor } from "./ReviewDraft.rules.ts"
 import { ConfirmHold } from "./values/ConfirmHold.value.ts"
 
@@ -227,7 +227,7 @@ const send = Effect.fnUntraced(function* (input: {
           const onScreen = registry.get(holdOf(id)).onScreen
           registry.update(holdOf(id), (now) => ConfirmHold.make({ ...now, out: false, heldBack: O.none() }))
           putConfirmed({ registry, view })
-          forget(registry, id)
+          forgetReview({ registry, id })
           if (onScreen) navigate(importAddress(view.id, "result"), { replace: false })
         },
         onFailure: (cause) =>
