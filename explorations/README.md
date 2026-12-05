@@ -136,7 +136,7 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   a census of `main`, two divergent runs and four decisions, answered.
 
 - [ci-sharding](ci-sharding/README.md): whether and how the CI check is cut into shards as beep-effect's is, so a
-  run answers sooner without waiting longer for a runner. One report and nine decisions. Graduated to the goal
+  run answers sooner without waiting longer for a runner. One report and eleven decisions. Graduated to the goal
   `ci-plan` (2026-12-05), started.
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
