@@ -25,7 +25,7 @@ env HOME="$agent_chrome_root" XDG_CONFIG_HOME="$agent_chrome_root/config" \
 ```
 
 In that window, `chrome://version` should report
-`/home/elpresidank/.local/share/inventory-import-agent-chrome/chrome/Default` as the profile path.
+`$HOME/.local/share/inventory-import-agent-chrome/chrome/Default` as the profile path.
 Use this same profile on later visits so that the providers can recognize the browser. Keep its session
 data in this directory. Use a browser control surface that can target this window and issue a paste on
 the local Plasma clipboard.
