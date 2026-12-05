@@ -18,6 +18,7 @@ import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
 
@@ -755,16 +756,26 @@ it.effect.each(["rematch", "put-back"] as const)(
       Effect.sync(() => registry.mount(followLiveReviewOf(importId))),
       (off) => Effect.sync(off)
     )
-    yield* Deferred.await(sent)
-    yield* AtomRegistry.toStream(registry, liveReviewWaitingOf(importId)).pipe(
-      Stream.filter((n) => n === 0),
-      Stream.take(1),
-      Stream.runDrain
+    const cleared = yield* Deferred.await(sent).pipe(
+      Effect.andThen(
+        AtomRegistry.toStream(registry, liveReviewWaitingOf(importId)).pipe(
+          Stream.filter((n) => n === 0),
+          Stream.take(1),
+          Stream.runDrain
+        )
+      ),
+      Effect.timeoutOption("15 seconds"),
+      TestClock.withLive
     )
-    expect(registry.get(liveReviewReadyOf(importId))).toBe(true)
-    expect(registry.get(liveReviewLinesOf(importId))).toEqual({})
-    expect(registry.get(liveReviewNotSavedOf(importId))).toBe(0)
-    expect(storage.getItem(key)).toBeNull()
+    const sendFinished = yield* Deferred.isDone(sent)
+    expect({
+      sendFinished,
+      queueCleared: O.isSome(cleared),
+      ready: registry.get(liveReviewReadyOf(importId)),
+      lines: registry.get(liveReviewLinesOf(importId)),
+      notSaved: registry.get(liveReviewNotSavedOf(importId)),
+      stored: storage.getItem(key)
+    }).toEqual({ sendFinished: true, queueCleared: true, ready: true, lines: {}, notSaved: 0, stored: null })
     const final = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
     if (change === "rematch") {
       expect(final.decisions).toMatchObject([
