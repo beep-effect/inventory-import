@@ -18,6 +18,7 @@ import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import type * as CryptoError from "effect/crypto/CryptoError"
+import type * as Digest from "effect/crypto/Digest"
 import * as KeyFormat from "effect/crypto/KeyFormat"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Signature from "effect/crypto/Signature"
@@ -31,8 +32,8 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
-import { secretFailure } from "./SecretCapture.rules.ts"
-import type { GitHubMint } from "./SecretCapture.schema.ts"
+import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
+import type { GitHubMint, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
 /**
  * Mints a GitHub installation token with access to one repository.
  *
@@ -55,16 +56,18 @@ export class GitHubSecretProvider extends Context.Service<GitHubSecretProvider, 
 ) {}
 
 /**
- * Stores a redacted value in 1Password and verifies its reference.
+ * Stores or generates a password in 1Password and verifies its reference.
  *
  * @category services
  */
 export interface SecretVaultShape {
   /** Write a concealed password field and read back the reference without output. */
   readonly store: (input: {
-    readonly destination: Pick<GitHubMint, "vault" | "title">
+    readonly destination: PasswordDestination.Encoded
     readonly value: Redacted.Redacted<string>
   }) => Effect.Effect<string, RepoError>
+  /** Generate a password in 1Password and return its receipt after read-back. */
+  readonly generate: (destination: PasswordDestination) => Effect.Effect<SecretReceipt, RepoError, Digest.Digest>
 }
 
 /**
@@ -76,6 +79,7 @@ export class SecretVault extends Context.Service<SecretVault, SecretVaultShape>(
 
 const OpId = S.String.check(S.isPattern(/^[a-z0-9]{26}$/))
 const CreatedItem = S.fromJsonString(S.Struct({ id: OpId, vault: S.Struct({ id: OpId }) }))
+const GeneratedPassword = S.RedactedFromValue(S.String.check(S.isPattern(/^[!-~]{32}$/)))
 const TokenAnswer = S.fromJsonString(
   S.Struct({
     token: S.RedactedFromValue(S.String.check(S.isPattern(/^ghs_[A-Za-z0-9_.-]+$/)))
@@ -140,8 +144,11 @@ const runOp = Effect.fnUntraced(
   Effect.timeout("30 seconds")
 )
 
+const referenceOfCreated = (answer: string) =>
+  S.decodeEffect(CreatedItem)(answer).pipe(Effect.map((item) => `op://${item.vault.id}/${item.id}/password`))
+
 /**
- * Runs the fixed op commands with captured output and discards the verification read.
+ * Runs the 1Password commands and keeps verification output within the vault service.
  *
  * @category layers
  */
@@ -171,8 +178,7 @@ export const secretVaultLive = Layer.effect(
             }
           )
         ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner))
-        const item = yield* S.decodeEffect(CreatedItem)(answer)
-        const reference = `op://${item.vault.id}/${item.id}/password`
+        const reference = yield* referenceOfCreated(answer)
         const code = yield* spawner
           .exitCode(
             ChildProcess.make("op", ["read", reference], { stdin: "ignore", stdout: "ignore", stderr: "ignore" })
@@ -187,7 +193,56 @@ export const secretVaultLive = Layer.effect(
           "1Password could not confirm the write and read-back. Run op-doctor and inspect the requested vault before retrying."
       })
     )
-    return SecretVault.of({ store })
+    const generate: SecretVaultShape["generate"] = Effect.fnUntraced(
+      function* ({
+        title,
+        vault
+      }: PasswordDestination): Effect.fn.Return<
+        SecretReceipt,
+        S.SchemaError | RepoError | PlatformError.PlatformError | Cause.TimeoutError,
+        Digest.Digest
+      > {
+        const reference = yield* runOp(
+          ChildProcess.make(
+            "op",
+            [
+              "item",
+              "create",
+              "--category",
+              "password",
+              "--generate-password=letters,digits,symbols,32",
+              "--title",
+              title,
+              "--vault",
+              vault,
+              "--format",
+              "json"
+            ],
+            { stdin: "ignore", stdout: "pipe", stderr: "ignore" }
+          )
+        ).pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          Effect.flatMap(referenceOfCreated)
+        )
+        const password = yield* runOp(
+          ChildProcess.make("op", ["read", reference, "--no-newline"], {
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "ignore"
+          })
+        ).pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          Effect.flatMap(S.decodeEffect(GeneratedPassword))
+        )
+        return yield* receiptOf(reference)(password)
+      },
+      secretFailure({
+        path: "op",
+        message:
+          "1Password could not confirm password generation and read-back. Run op-doctor and inspect the requested vault before retrying."
+      })
+    )
+    return SecretVault.of({ store, generate })
   })
 )
 

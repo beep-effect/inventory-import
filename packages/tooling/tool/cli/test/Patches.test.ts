@@ -287,9 +287,9 @@ describe("patches check", () => {
       const turbo = (tasks: Readonly<Record<string, unknown>>) =>
         `{\n  // which task waits for which\n  "tasks": ${json(tasks)}\n}\n`
       const wired = {
-        transit: { dependsOn: ["^transit", "@beep/repo-cli#patches:installed"] },
+        transit: { dependsOn: ["^transit", "@inventory/patches#patches:installed"] },
         test: { dependsOn: ["transit"], outputs: [] },
-        prove: { dependsOn: ["@beep/repo-cli#patches:installed"] },
+        prove: { dependsOn: ["@inventory/patches#patches:installed"] },
         "//#docs:check": {}
       }
       const held = yield* inTree(registry({ "turbo.json": turbo(wired) }), checked)
@@ -307,7 +307,7 @@ describe("patches check", () => {
       } = dual(
         2,
         (file: string, task: string) =>
-          `err: ${file}: the task "${task}" does not wait for @beep/repo-cli#patches:installed, so it can run on an install that is behind the patches and be replayed after \`bun install\` as if it had run with them. Add "@beep/repo-cli#patches:installed" to its dependsOn, or to a task it depends on`
+          `err: ${file}: the task "${task}" does not wait for @inventory/patches#patches:installed, so it can run on an install that is behind the patches and be replayed after \`bun install\` as if it had run with them. Add "@inventory/patches#patches:installed" to its dependsOn, or to a task it depends on`
       )
       expect(lines).toEqual([
         notWaiting("turbo.json", "prove"),
@@ -319,7 +319,12 @@ describe("patches check", () => {
   )
 
   it("follows a task to the one it waits for, through the tasks between, and stops at a circle", () => {
-    const root = { transit: ["^transit", "@beep/repo-cli#patches:installed"], test: ["transit"], a: ["b"], b: ["a"] }
+    const root = {
+      transit: ["^transit", "@inventory/patches#patches:installed"],
+      test: ["transit"],
+      a: ["b"],
+      b: ["a"]
+    }
     expect([waits(root)(["transit"]), waits(root)(["test"]), waits(root)(["a"]), waits(root)([])]).toEqual([
       true,
       true,

@@ -136,7 +136,20 @@ const processes = [
   }),
   // A shell working in /w/e, and the command reading the host, working in /w/g.
   seen({ process: { pid: 800, name: "zsh", ppid: 1 }, args: ["zsh"], cwd: "/w/e/src" }),
-  seen({ process: { pid: 900, name: "bun", ppid: 1 }, args: ["bun", "run", "beep", "leftovers"], cwd: "/w/g" })
+  seen({ process: { pid: 900, name: "bun", ppid: 890 }, args: ["bun", "run", "beep", "leftovers"], cwd: "/w/g" }),
+  // What started the command: a shell and `bun run`, working elsewhere, whose words name /w/h, the worktree to remove.
+  seen({
+    process: { pid: 880, name: "zsh", ppid: 1 },
+    args: ["zsh", "-c", "bun run beep leftovers worktrees --remove /w/h"],
+    cwd: "/w"
+  }),
+  seen({
+    process: { pid: 890, name: "bun", ppid: 880 },
+    args: ["bun", "run", "beep", "leftovers", "worktrees", "--remove", "/w/h"],
+    cwd: "/w"
+  }),
+  // Another session's command, whose words name /w/i: a use of it.
+  seen({ process: { pid: 950, name: "bun", ppid: 1 }, args: ["bun", "test", "/w/i/src/a.test.ts"], cwd: "/w" })
 ]
 
 /** The fixture's worktrees: the main one, one not merged, and merged ones in each state. */
@@ -149,7 +162,8 @@ const worktrees = [
   worktree({ path: "/w/e", branch: "lane-e", merged: true, changes: 0, touched: hoursAgo(9) }),
   worktree({ path: "/w/f", branch: "lane-f", merged: true, changes: 0, touched: hoursAgo(9), locked: "on a stick" }),
   worktree({ path: "/w/g", merged: true, changes: 0, touched: hoursAgo(9) }),
-  worktree({ path: "/w/h", branch: "lane-h", merged: true, changes: 0, touched: hoursAgo(5) })
+  worktree({ path: "/w/h", branch: "lane-h", merged: true, changes: 0, touched: hoursAgo(5) }),
+  worktree({ path: "/w/i", branch: "lane-i", merged: true, changes: 0, touched: hoursAgo(5) })
 ]
 
 /** A run record of a worktree, written `days` before the fixture's now. */
@@ -248,7 +262,8 @@ describe("merged worktrees", () => {
       "/w/e",
       "/w/f",
       "/w/g",
-      "/w/h"
+      "/w/h",
+      "/w/i"
     ])
   })
 
@@ -261,7 +276,8 @@ describe("merged worktrees", () => {
       ["/w/e", false],
       ["/w/f", false],
       ["/w/g", true],
-      ["/w/h", true]
+      ["/w/h", true],
+      ["/w/i", false]
     ])
     const why = (where: string) => {
       const verdict = rowAt({ rows, where }).verdict
@@ -272,6 +288,7 @@ describe("merged worktrees", () => {
     expect(why("/w/d")).toContain("3 files changed")
     expect(why("/w/e")).toContain("pid 800 zsh")
     expect(why("/w/f")).toContain("locked: on a stick")
+    expect(why("/w/i")).toContain("pid 950")
     expect(O.getOrThrow(rowAt({ rows, where: "/w/g" }).owner)).toContain("detached at 01234567")
   })
 })
