@@ -83,9 +83,30 @@ CI then passed, the 23 cases of `PrePushLeases.test.ts` among them. CI never run
 the pull request merge only after the checks below had run on the host, then that it merge on CI with those checks
 following at once, their fixes in a pull request of their own
 ([the decision](../../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-the-hook-clean-up-merges-before-its-host-checks.md)):
-the step that changes the caches waits on this one. Nothing of it ran on the host before the merge: the draft was
-made ready without the local preflight, as Benjamin chose for every draft green on CI that night. The new code's
-first real run is the first of the checks below, and the step stays at `doing` until they have passed.
+the step that changes the caches waits on this one. The draft was made ready without the local preflight, as Benjamin
+chose for every draft green on CI that night. The checks that stop early ran from this branch while the pull request
+waited its turn in the merge queue, and the next section says what they showed; the step stays at `doing` until the
+rest have run and what they showed is mended.
+
+## What the host showed
+
+Run on 2026-12-05 from this branch merged with `main`, one at a time, under the pinned Node.
+
+| Check | Result |
+| --- | --- |
+| `bun run beep ci leftovers --legacy-in "$TMPDIR"` | 2 seconds. No dead lease; 45 leftovers of the hook before leases: 4 clones of 2.6 to 2.9 GiB, 20 base folders and 21 refs, one base folder not this repository's. One clone was 17 minutes old, left by a push of another session. Nothing was removed. |
+| A cache on a tmpfs (kill test 4) | Refused in under a second, before any folder of the hook was made. The sentence names the folder by a path relative to the repository, a row of `../`: to mend. |
+| SIGKILL after the `LEASE` line (kill test 1) | The listing showed the lease as DEAD, "no process … is running", with its folder (2.6 GiB) and its ref. The next preflight printed `CLEANED 1 leftovers of pushes whose process is gone: 1 folders, 1 refs`, and both were gone. |
+| SIGHUP while turbo ran (kill test 2) | Within 2 seconds none of the run's 11 processes was left, and the lease folder and ref were gone without a sweep. The run ended with status 130 and recorded itself as interrupted. |
+| SIGINT while turbo ran (kill test 3) | The same, within 2 seconds. |
+| SIGKILL while turbo ran | Not in the list below, and the one that showed something: 8 processes of the step that was running (its own group, turbo and turbo's tasks) went on after the owner was killed, for between 120 and 150 seconds, until the step's work ended. No later step started. The lease stayed for the next start's sweep. |
+
+So a killed hook leaves no folder and no ref past the next start, and a hook that is told to stop leaves no process.
+A hook killed outright leaves one step's processes running until that step ends, in a lease folder the next start may
+sweep from under them. That is the case the process mark and the reap by mark are for, and they are owed.
+
+Not run yet: a preflight to its PASS line with a browser journey under the lease's `tmp` (kill test 6), and the same
+under `nohup` (kill test 5).
 
 ## The kill test, to run on the host
 
