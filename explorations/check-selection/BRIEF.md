@@ -6,8 +6,8 @@ description: A change is proved once, a run starts with one cheap job that plans
 
 # Brief
 
-Not signed. It is written from twelve answers Benjamin gave by dialog on 2026-12-05, each a file in
-[decisions](decisions/); the question that signs it is open.
+Signed. Benjamin said [it matches](decisions/2026-12-05-the-check-selection-brief-matches.md) on 2026-12-05. It is
+written from the answers he gave by dialog that day, each a file in [decisions](decisions/).
 
 ## Problem
 
@@ -79,10 +79,10 @@ builds are CI's ([decision](decisions/2026-12-05-local-runs-the-first-stage-only
 
 ## Rabbit holes
 
-- **Who writes the cache.** Today only `main`'s push and the workstation write it and pull requests read. If a
-  merge group's results never reach the cache, the push to `main` has nothing to replay. Either the group writes, or
-  the push runs unforced and writes what the group could not: settle it with a measured replay rate before the
-  forced run is removed.
+- **Who writes the cache.** The merge group writes it too
+  ([decision](decisions/2026-12-05-the-merge-group-writes-the-shared-cache.md)); pull requests never do. The write
+  token reaches a job only on the `merge_group` event, and the push's replay rate is measured before its forced run
+  is removed.
 - **A stacked group's base.** Up to five groups build at once, each on the one ahead. The selector's base for a
   group is `main`, not the group ahead, or a group could skip what an earlier, later-dropped group changed.
 - **Per file by proof.** A law is per file only when its verdict on a file reads nothing else. Each law claimed as
@@ -108,7 +108,8 @@ builds are CI's ([decision](decisions/2026-12-05-local-runs-the-first-stage-only
 
 ## Map
 
-One goal, `check-selection`, steps in the decided order
+One goal, [check-selection](../../goals/check-selection/SPEC.md)
+([decision](decisions/2026-12-05-one-goal-check-selection.md)), steps in the decided order
 ([decision](decisions/2026-12-05-proof-once-is-the-first-slice.md)).
 
 | Step | What | Built on |

@@ -2,9 +2,9 @@
 type: Exploration
 title: Check selection
 description: How a change comes to run only the checks it can fail, locally and in CI, so certainty arrives sooner and no runner works on something the change cannot affect.
-status: active
-stage: research
-next: Benjamin's answers to the first round, on what the packet covers, which run owns full certainty, how a run starts and the targets.
+status: graduated
+stage: graduated
+next: The goal check-selection starts once check-footprint's open pull requests on ci.yml have merged.
 ---
 
 # Check selection
@@ -48,17 +48,26 @@ supersedes it, never assumed.
 - `goals/check-footprint` is in flight on the cost of each check on the workstation and the runner. This packet
   takes its measurements as given and does not redo its steps.
 
-## Open questions
+## Decisions
 
-- What the packet covers: selection alone, or the whole path from a push to certainty.
-- Which of the three runs owns full certainty, and what the other two may leave out.
-- How a run starts, so a superseded push costs little.
-- The targets, and the one number that says whether this worked.
-- Then: the root laws by changed file, a classify step before any install, the always-run list, selection inside a
-  job, and what the local commands run.
+Fifteen, all answered by Benjamin by dialog on 2026-12-05, each as recommended; `bun run beep decisions list
+explorations/check-selection` prints them. The [brief](BRIEF.md) is signed, and the packet graduated to the goal
+[check-selection](../../goals/check-selection/SPEC.md) the same day.
+
+Five of them supersede one part each of an earlier decision in `explorations/ideal-architecture/decisions/`: "main
+always runs everything" and "every manifest runs everything" (round three), "each job asks for itself, after its
+install" (round four), "a documents-only change runs every root law" (round two), and the pre-push hook running
+every check CI selects. One changes a line of the frozen log: the merge group writes the shared cache too.
+
+## Left for later
+
+Selection of tasks inside a job by the diff, and the change classes as a closed list
+([change-taxonomy](../change-taxonomy/README.md)).
 
 ## Trail
 
 - 2026-12-05: packet opened from Benjamin's request. beep-effect read at `aad74bf165be` (report 01); this repository
   read at `f2888a7f0` and 60 green pull-request runs, 60 red, 20 merge groups and the day's 994 runs measured
   (report 02).
+- 2026-12-05: fifteen decisions answered in four rounds of dialog, each as recommended. Brief written and signed;
+  graduated to the goal `check-selection`, not started.
