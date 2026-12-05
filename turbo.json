@@ -126,16 +126,16 @@
       "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "db:check"],
       "outputs": []
     },
+    "@inventory/app#db:check": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/*/host/src/**/*.table.ts"],
+      "outputs": []
+    },
     // The UI's check runs a repository command after the type checker (`beep-cli laws exports`): the CLI's source,
     // and the kit it is built on, reach its hash through the CLI's own `transit`. The root has no dependency on the
     // CLI, which would put its source into every task's hash (goals/ci-speed).
     "@inventory/ui#check": {
       "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "examples:write"],
-      "outputs": []
-    },
-    "@inventory/app#db:check": {
-      "dependsOn": ["transit"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/*/host/src/**/*.table.ts"],
       "outputs": []
     },
     // The production build and its identity check. Cloudflare's Vite plugin copies a `.dev.vars` (and a `.env`) it

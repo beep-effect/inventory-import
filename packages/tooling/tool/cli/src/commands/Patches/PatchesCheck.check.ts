@@ -287,7 +287,7 @@ export declare namespace PatchesCheckFinding {
  * The task every run of code waits for: what is installed holds what the patches write (`patches installed`). It is
  * the patches folder's task, not the tooling package's with the laws: turbo puts a package's own `turbo.json` into
  * each of its tasks' hashes, and so into every task that waits for it, and the tooling package's changes with every
- * law (goals/check-footprint).
+ * law.
  *
  * @category models
  */

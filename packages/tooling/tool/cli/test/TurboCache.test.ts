@@ -308,7 +308,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
           O.exists(A.contains(cliTransit))
         )
       // The shared check is the type checker, which reads no CLI file: an edit to a law is replayed by every
-      // package's check that does not start the CLI (goals/check-footprint, step 6).
+      // package's check that does not start the CLI.
       expect(waitsForCli("check")).toBe(false)
       // A package whose check script starts the CLI has its own entry that waits for the CLI's source.
       const starting = A.sort(
@@ -335,8 +335,9 @@ layer(here)("turbo's results, shared between machines", (it) => {
     "the task every task waits for is the patches folder's, hashing the patches and the root's package.json alone",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const files = yield* turboFiles
-      // Turbo adds a package's own package.json and turbo.json to each of its tasks, and so to every task that waits
-      // for it: in the CLI's package, every new law gave every task a new hash (goals/check-footprint, step 6).
+      // Turbo adds a package's own manifest and turbo config to each of its tasks, and so to every task that waits
+      // for it: in the CLI's package, every new law gave every task a new hash.
+      // decision: patches-installed-moves-to-the-patches-package
       const declared = A.flatMap(files, ({ file, decoded }) =>
         R.has(decoded.tasks, "patches:installed") || R.has(decoded.tasks, installedTask) ? [file] : []
       )
