@@ -30,6 +30,7 @@ export const AccessAdaptersD1 = Layer.mergeAll(MemberDirectoryD1, PeopleStoreD1,
  */
 export const accessServices = (build: {
   readonly production: boolean
+  readonly authenticator?: boolean
   readonly emailCode?: boolean
   readonly widgetSiteKey?: string | undefined
 }) => Sessions.layer(build).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
@@ -43,6 +44,7 @@ export const accessServices = (build: {
  */
 export const AccessLive = (build: {
   readonly production: boolean
+  readonly authenticator?: boolean
   readonly emailCode?: boolean
   readonly widgetSiteKey?: string | undefined
 }) => accessServices(build).pipe(Layer.provideMerge(AccessAdaptersD1))

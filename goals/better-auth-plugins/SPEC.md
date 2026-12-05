@@ -125,6 +125,8 @@ Nothing is open on 2026-12-05. A question that a slice raises is asked by dialog
 - [Resend delivered the hosted inbox](../../explorations/better-auth/decisions/2026-12-04-resend-for-hosted-inbox.md).
 - [PostgreSQL serves the integration stage, then staging](../../explorations/better-auth/decisions/2026-12-05-postgresql-serves-integration-then-staging.md).
 - [Google and Microsoft open a verified account only](../../decisions/2026-12-05-google-and-microsoft-open-a-verified-account-only.md).
+- [Passwordless members confirm authenticator enrollment with a fresh email sign-in code](../../decisions/2026-12-05-passwordless-members-confirm-enrollment-by-email.md).
+- [Signing out clears authenticator trust on this browser](../../decisions/2026-12-05-signing-out-clears-authenticator-trust-on-this-browser.md).
 - [A lost second factor is recovery codes, then an operator](../../decisions/2026-12-05-a-lost-second-factor-is-recovery-codes-then-an-operator.md).
 - [A team is a group, and a defined role sits under the three](../../decisions/2026-12-05-a-team-is-a-group-and-a-defined-role-sits-under-the-three.md).
 - [Operators are a named list and may sign in as a person](../../decisions/2026-12-05-operators-are-a-named-list-and-may-sign-in-as-a-person.md).

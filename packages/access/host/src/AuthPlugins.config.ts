@@ -19,6 +19,7 @@ import type { UsernameClient } from "@inventory/access-domain/Username/UsernameD
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
+import { authenticator } from "./Authenticator.config.ts"
 import { memberUsernames } from "./Username.config.ts"
 
 /**
@@ -38,6 +39,7 @@ export const authPlugins = (input: {
   readonly directory: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
   ...O.toArray(input.challenge),
+  authenticator,
   ...O.toArray(O.map(input.usernames, memberUsernames)),
   ...O.toArray(O.map(input.signInCodes, signInCodes)),
   ...O.toArray(input.directory)

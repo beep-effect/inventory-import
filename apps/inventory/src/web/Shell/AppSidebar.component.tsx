@@ -16,6 +16,8 @@ import { CheckIcon, ChevronsUpDownIcon, LogOutIcon, UserRoundIcon } from "lucide
 import { LocaleTag, Shipped } from "@beep/locale/LocaleTag"
 
 import { roleWords } from "@inventory/access-web/Access.data"
+import { authenticatorOpen } from "@inventory/access-web/Session/Authenticator.atoms"
+import { AuthenticatorDialog } from "@inventory/access-web/Session/Authenticator.component"
 import { chooseLanguage } from "@inventory/access-web/Session/Language.atoms"
 import { readerLanguage, sessionView, signedInAsked, switching } from "@inventory/access-web/Session/Session.atoms"
 import { usernameSettingsOpen } from "@inventory/access-web/Session/Username.atoms"
@@ -135,6 +137,8 @@ function UserMenu() {
   const setTheme = useAtomSet(themeChoice)
   const signInTo = useAtomSet(signInSaid)
   const leave = useAtomSet(signOutSaid)
+  const openAuthenticator = useAtomSet(authenticatorOpen)
+  const offersAuthenticator = O.exists(features, (site) => O.contains(site.authenticator, true))
   const openUsername = useAtomSet(usernameSettingsOpen)
   const { isMobile } = useSidebar()
   if (O.isNone(member)) return null
@@ -270,6 +274,9 @@ function UserMenu() {
               )
             })}
             <DropdownMenuSeparator />
+            {offersAuthenticator ? (
+              <DropdownMenuItem onSelect={() => openAuthenticator(true)}>Authenticator app</DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem onSelect={() => openUsername(true)}>Sign-in username</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => leave()}>
               <LogOutIcon />
@@ -278,6 +285,7 @@ function UserMenu() {
           </DropdownMenuContent>
         </DropdownMenu>
         <UsernameDialog />
+        {offersAuthenticator ? <AuthenticatorDialog key={actor.id} features={features} /> : null}
       </SidebarMenuItem>
     </SidebarMenu>
   )
