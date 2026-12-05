@@ -2,23 +2,22 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
-import type * as Scope from "effect/Scope"
 
 import { App } from "../src/App.service.ts"
 import { CheckFailed } from "../src/Cli.errors.ts"
 import { authCommand } from "../src/commands/Auth/Auth.command.ts"
-import { cliOf } from "./support/folder.ts"
+import { built, cliOf } from "./support/folder.ts"
 
 const check = cliOf(authCommand)(["auth", "schema", "--store", "postgres", "--check"])
 
 it.effect(
   "checks the committed PostgreSQL migrations and detects a missing authentication column",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const result = yield* check.pipe(Effect.provide(App.layer), Effect.result, Effect.provide(NodeServices.layer))
-    expect(result).toEqual(Result.succeed(undefined))
-
-    const missing = yield* Effect.gen(function* () {
+  () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.result(check)
+      expect(result).toEqual(Result.succeed(undefined))
       const fs = yield* FileSystem.FileSystem
       const root = yield* fs.makeTempDirectoryScoped()
       const folder = root + "/packages/infra/auth-integration/postgres"
@@ -30,9 +29,8 @@ it.effect(
       // A database migration that drops a field while the Drizzle declaration still includes it.
       yield* fs.writeFileString(later + "/migration.sql", 'ALTER TABLE "user" DROP COLUMN image')
       yield* fs.copyFile(folder + "/20261204000000_trial/snapshot.json", later + "/snapshot.json")
-      return yield* check.pipe(Effect.provide(App.inFolder(root + "/apps/inventory")), Effect.result)
-    }).pipe(Effect.provide(App.layer), Effect.provide(NodeServices.layer), Effect.orDie)
-    expect(missing).toEqual(Result.fail(CheckFailed.make({})))
-  }),
+      const missing = yield* check.pipe(built(App.inFolder(root + "/apps/inventory")), Effect.result)
+      expect(missing).toEqual(Result.fail(CheckFailed.make({})))
+    }).pipe(built(App.layer.pipe(Layer.provideMerge(NodeServices.layer))), Effect.orDie),
   120_000
 )

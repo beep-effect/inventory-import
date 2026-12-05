@@ -98,7 +98,7 @@ export const trialSignIn = (input: {
             store: AuthStore.Enum.Postgres,
             declared: authPlugins({
               signInCodes: directory ? O.none() : input.delivery,
-              directory: directory ? O.some(directoryPlugins(input.credential)) : O.none()
+              directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none()
             })
           })
         })

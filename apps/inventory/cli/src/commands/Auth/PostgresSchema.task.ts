@@ -102,7 +102,7 @@ export const checkPostgresSchema = Effect.fn("auth.checkPostgresSchema")(functio
     store: AuthStore.Enum.Postgres,
     declared: authPlugins({
       signInCodes: O.some({ deliver: () => Effect.void }),
-      directory: O.some(directoryPlugins(secret))
+      directory: secret.pipe(directoryPlugins, O.some)
     })
   })
   const plan = {
@@ -115,6 +115,6 @@ export const checkPostgresSchema = Effect.fn("auth.checkPostgresSchema")(functio
     }),
     drift
   }
-  yield* Effect.forEach(postgresSchemaLines(plan), (line) => Console.log(line), { discard: true })
+  yield* Effect.forEach(postgresSchemaLines(plan), (line) => Console.log(line), { concurrency: 1, discard: true })
   if (check && postgresMissing(plan)) return yield* CheckFailed.make({})
 }, Effect.scoped)
