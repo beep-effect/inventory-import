@@ -1,0 +1,102 @@
+/**
+ * Verify removal of the providers' stage resources using IDs retained before the integration trial was destroyed.
+ *
+ * @packageDocumentation
+ */
+
+import * as Config from "effect/Config"
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Command from "effect/cli/Command"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+
+import { CredentialsFromEnv as cloudflareCredentials } from "@distilled.cloud/cloudflare/Credentials"
+import * as D1 from "@distilled.cloud/cloudflare/d1"
+import * as Hyperdrive from "@distilled.cloud/cloudflare/hyperdrive"
+import * as Turnstile from "@distilled.cloud/cloudflare/turnstile"
+import * as Workers from "@distilled.cloud/cloudflare/workers"
+import * as Neon from "@distilled.cloud/neon"
+import { CredentialsFromEnv as neonCredentials } from "@distilled.cloud/neon/Credentials"
+
+import { CommandFailed } from "../../Cli.errors.ts"
+import { example } from "../../Door.data.ts"
+import { confirmTrialRemoval } from "./TrialRemoval.task.ts"
+
+const verify = Effect.gen(function* () {
+  const accountId = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID")
+  const organization = yield* Config.NonEmptyString("AUTH_INTEGRATION_NEON_ORG")
+  const site = yield* Config.NonEmptyString("AUTH_INTEGRATION_SITE_WORKER")
+  const hostname = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_HOST")
+  const model = yield* Config.NonEmptyString("AUTH_INTEGRATION_MODEL_WORKER")
+  const databaseId = yield* Config.NonEmptyString("AUTH_INTEGRATION_ROSTER_ID")
+  const hyperdriveId = yield* Config.NonEmptyString("AUTH_INTEGRATION_HYPERDRIVE_ID")
+  const project = yield* Config.NonEmptyString("AUTH_INTEGRATION_PROJECT_ID")
+  const child = yield* Config.NonEmptyString("AUTH_INTEGRATION_BRANCH_ID")
+  const parent = yield* Config.NonEmptyString("AUTH_INTEGRATION_PARENT_ID")
+  const sitekey = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_SITE_KEY")
+  if (site === model || child === parent)
+    return yield* CommandFailed.make({
+      message: "The receipt must identify distinct Workers and distinct Neon branches."
+    })
+  // Verify the account and organization are reachable before interpreting any missing resource.
+  const domain = yield* Workers.getSubdomain({ accountId }).pipe(
+    Effect.mapError(() => CommandFailed.make({ message: "Could not read the trial Cloudflare account." }))
+  )
+  if (hostname !== `${site}.${domain.subdomain}.workers.dev`)
+    return yield* CommandFailed.make({
+      message: "The retained site hostname does not belong to this Worker and account."
+    })
+  const org = yield* Neon.getOrganization({ org_id: organization }).pipe(
+    Effect.mapError(() => CommandFailed.make({ message: "Could not read the trial Neon organization." }))
+  )
+  if (org.id !== organization) return yield* CommandFailed.make({ message: "Neon returned a different organization." })
+  for (const worker of [site, model]) {
+    yield* confirmTrialRemoval({
+      resource: `Worker ${worker}`,
+      absentTag: "WorkerNotFound",
+      read: Workers.getScriptScriptAndVersionSetting({ accountId, scriptName: worker })
+    })
+  }
+  yield* confirmTrialRemoval({
+    resource: `D1 ${databaseId}`,
+    absentTag: "DatabaseNotFound",
+    read: D1.getDatabase({ accountId, databaseId })
+  })
+  yield* confirmTrialRemoval({
+    resource: `Hyperdrive ${hyperdriveId}`,
+    absentTag: "HyperdriveConfigNotFound",
+    read: Hyperdrive.getConfig({ accountId, hyperdriveId })
+  })
+  yield* confirmTrialRemoval({
+    resource: `Turnstile widget ${sitekey}`,
+    absentTag: "WidgetNotFound",
+    read: Turnstile.getWidget({ accountId, sitekey })
+  })
+  for (const branch of [child, parent]) {
+    yield* confirmTrialRemoval({
+      resource: `Neon branch ${branch}`,
+      absentTag: "NotFound",
+      read: Neon.getProjectBranch({ project_id: project, branch_id: branch })
+    })
+  }
+  yield* confirmTrialRemoval({
+    resource: `Neon project ${project}`,
+    absentTag: "NotFound",
+    read: Neon.getProject({ project_id: project })
+  })
+  yield* Console.log(
+    "Verified removal of both Workers, D1, Hyperdrive, the widget, both Neon branches and the project."
+  )
+})
+
+/**
+ * Read the recorded Cloudflare and Neon resources after Alchemy destroys a Turnstile inbox trial.
+ *
+ * @category commands
+ */
+export const authTrialRemovedCommand = Command.make("trial-removed", {}, () => verify).pipe(
+  Command.provide(Layer.mergeAll(cloudflareCredentials, neonCredentials, FetchHttpClient.layer)),
+  Command.withDescription("Verify removal of the Turnstile inbox trial's Cloudflare and Neon resources."),
+  example({ words: "", does: "Reads the resource IDs recorded before teardown" })
+)

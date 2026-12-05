@@ -405,6 +405,7 @@ export const inventory = Effect.gen(function* () {
       onNone: () => ({}),
       onSome: ({ branch, project, connection }) => ({
         authSiteWorker: website.workerName,
+        authModelWorker: models.workerName,
         authProjectId: project.projectId,
         authBranchId: branch.branchId,
         authParentBranchId: project.defaultBranchId,
