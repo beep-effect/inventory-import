@@ -126,8 +126,12 @@ const adminBypass: NonNullable<GitHub.RulesetProps["bypassActors"]> = [
  */
 const mergeQueueApp = 262318
 
-/** The branches the merge queue makes for its groups, of every base. */
-const mergeQueueBranches = "gh-readonly-queue/**"
+/**
+ * The branches the merge queue makes for its groups, of every base (`gh-readonly-queue/main/pr-<n>-<sha>`). The
+ * trailing `/*` is needed: in GitHub's ref patterns a trailing `**` does not cross a `/`, so `gh-readonly-queue/**`
+ * alone matches no group's branch, and a person's push of one is never evaluated.
+ */
+const mergeQueueBranches = "gh-readonly-queue/**/*"
 
 /** The one bypass of the merge queue's branches: the queue itself, always. */
 const mergeQueueBypass: NonNullable<GitHub.RulesetProps["bypassActors"]> = [

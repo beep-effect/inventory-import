@@ -342,7 +342,7 @@ layer(
         name: "merge queue branches",
         target: "branch",
         enforcement: "active",
-        conditions: { include: ["refs/heads/gh-readonly-queue/**"] },
+        conditions: { include: ["refs/heads/gh-readonly-queue/**/*"] },
         bypassActors: [{ actorType: "Integration", actorId: 262318, bypassMode: "always" }],
         creation: true,
         update: true
