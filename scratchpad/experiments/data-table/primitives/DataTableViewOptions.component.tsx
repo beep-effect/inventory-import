@@ -1,8 +1,8 @@
 /**
  * Today's View list (`data-table-view-options.tsx`), carried over the table's own view: every column that can be
  * hidden, in the table's order, ticked while shown, searched by its name; after them, apart, the coverage line's
- * switch and the headings' type icons' switch. Given a reorder, each column also has a grip, made of the sort list's parts, that moves it in the list and
- * so in the table: not drawn until its item is hovered, so the list reads as today's when it opens. The grips are no
+ * switch and the headings' type icons' switch. Given a reorder, each column also has a grip, made of the sort list's
+ * parts, that moves it in the list and so in the table: not drawn until its item is hovered, so the list reads as today's when it opens. The grips are no
  * Tab stop: the list keeps today's one stop, its search box, and the arrows through the options; Ctrl+Up and Ctrl+Down
  * move the highlighted column a place. A column moves only within its run (pinned, not pinned), and each move, or
  * a refusal, is said by the column's label in a live region. Once a column was moved, pinned or sized, the list ends
@@ -70,7 +70,7 @@ export interface DataTableViewOptionsProps {
     readonly on: boolean
     readonly onSwitch: () => void
   }
-  /** The headings' type icons: its words, whether they are on, and its switch, listed under Coverage; none offers none. */
+  /** The headings' type icons: its words, whether they are on, and its switch, under Coverage; none offers none. */
   readonly typeIcons?: {
     readonly label: string
     readonly on: boolean

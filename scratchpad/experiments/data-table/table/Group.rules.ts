@@ -234,9 +234,9 @@ const collect = <A>(results: ReadonlyArray<Grouped<A>>): Grouped<ReadonlyArray<A
 
 /**
  * The groups of rows by each level in turn, outermost first: at each level a group for each value its rows hold (and
- * each unit beside it, PG1), Not set for the blank ones, in the order of the column's groups (`groupOrder`) with Not set last; inside a group the
- * next level's groups, or at the last level its rows' keys in the order given. Each group carries its count and its
- * subtotals, worked out by `subtotalsOf` over its rows. No level gives no groups.
+ * each unit beside it, PG1), Not set for the blank ones, in the order of the column's groups (`groupOrder`) with Not
+ * set last; inside a group the next level's groups, or at the last level its rows' keys in the order given. Each group
+ * carries its count and its subtotals, worked out by `subtotalsOf` over its rows. No level gives no groups.
  *
  * @category rules
  */

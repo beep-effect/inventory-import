@@ -118,11 +118,10 @@ export const valueOrder: {
     O.map(sortable(type, locale), (found) => found.order)
 )
 
-// PROVISIONAL R5, not asked: the decisions on blanks (decisions/2026-12-04-a-blank-sorts-last-both-ways.md,
-// decisions/2026-12-04-is-not-keeps-a-row-with-a-blank.md, decisions/2026-12-04-a-calculation-skips-blank-values.md)
-// say what a blank does, not what one is; only the last counts a row with no tags among them. It assumes a blank is a
-// missing key, null, `None` (the reader removes those), an empty text or an empty list, following the Items page's SQL
-// (`IS NULL OR = ''`) and slice 1's cell, which draws an empty tag list as "Not set".
+// A blank is a missing value (a missing key, null or `None`, which the reader removes), an empty text or an empty list
+// (decision a-blank-is-missing-empty-text-or-an-empty-list), as the Items page's SQL reads one (`IS NULL OR = ''`):
+// a row with no tags is blank under Tags. Text of only spaces is not blank. What a blank does is decided apart: it
+// sorts last both ways, "is not" keeps it, a calculation skips it.
 /**
  * Whether a value a row holds is blank: absent, empty text or an empty list.
  *
@@ -134,11 +133,10 @@ export const isBlank = (value: O.Option<unknown>): boolean =>
     onSome: (present) => (P.isString(present) && present === "") || (A.isArray(present) && present.length === 0)
   })
 
-// PROVISIONAL R30, said in slice 2 to be asked of Benjamin and answered by no decision (the packet's open questions do
-// not list it): it assumes a value that is not its column's own (it fails the data type's guard: 21.5 in a
-// whole-number column, a decimal held as text) is read as blank by the whole interpreter: no comparison matches it,
-// the sort puts it last both ways, and "is not set" keeps it, so it is never in no filter at all. Its cell says it as
-// a mismatch. The other answer, refusing the rows or marking them apart, changes this function only.
+// A value that is not its column's own (it fails the data type's guard: 21.5 in a whole-number column, a decimal held
+// as text) is said in its cell as a mismatch and read as blank by the whole interpreter (decision
+// a-value-not-its-columns-own-is-said-in-its-cell-and-read-as-blank): no comparison matches it, the sort puts it last
+// both ways, and "is not set" keeps it, so the row stays visible and counted.
 /**
  * Whether a value a row holds is blank for a column whose own values `is` admits: blank as {@link isBlank} says, or
  * not one of the column's own values.

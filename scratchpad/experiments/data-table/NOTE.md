@@ -10,7 +10,8 @@ libraries:
 Can a data table derive its columns and behavior from a real inventory row model? See the
 [exploration packet](../../../explorations/data-table/BRIEF.md). This note covers slice 1, "Derived", slice 2,
 "Asked", the rework, builds 2 and 3, and the answers that settled build 3 ("Decided, the fourth round", near the
-end). Slice 2's own controls named below were deleted in step A; its pure rules stay.
+end), and the three answers built after it with the marks they settled ("Decided, the fifth round", at the end).
+Slice 2's own controls named below were deleted in step A; its pure rules stay.
 
 ## How to run it
 
@@ -1444,30 +1445,15 @@ How many rows beyond the view are drawn (`overscanLines`, ten) was not asked: it
 
 ## Still provisional
 
-Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04 and the
-fifteen that settled build 3. No decision settles what each assumes; each is one named place, so an answer is a small change.
+Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04, the
+fifteen that settled build 3 and the eight marks the fifth round settled (see "Decided, the fifth round"). No decision
+settles what each assumes; each is one named place, so an answer is a small change.
 
-- R5, what a blank is (`isBlank`, `table/Order.rules.ts`): a missing key, null, `None`, an empty text or an empty list.
-  Not asked. The decisions on blanks say what a blank does (sorts last, kept by "is not", skipped by a calculation);
-  only the calculation's counts a row with no tags among them.
-- R11, the order of a yes or no (`booleanOrder`, `table/Order.rules.ts`): No before Yes. Not asked.
-- R12, which types sort (`orderable`, `core/Ordering/Ordering.policy.ts`): every scalar type; a list or a group of
-  fields never. Not asked; `decisions/2026-12-04-no-grouping-by-a-list-column.md` decides grouping only.
-- R13, how far text folds (`fold`, `table/Search.rules.ts`, and the text leaves in `table/Evaluate.rules.ts`): case and
-  accents ignored, ß and ø kept as themselves; equality on text exact. Not asked yet: one of the packet's open
-  questions, put to Benjamin when its step is reached. The text leaves' orderings use the sort's collator, as
-  `decisions/2026-12-04-text-sorts-in-the-persons-language.md` compares text.
-- R30, a value that is not its column's own (`isBlankFor`, `table/Order.rules.ts`): blank to the whole interpreter, a
-  mismatch in its cell. Said in slice 2 to be asked of Benjamin; no decision answers it, and the packet's open
-  questions do not list it.
-- The zone a picked day is read in against instants (`localInstant` and `todayOf`, `table/DayOnInstant.rules.ts`; the
-  relative ranges read today through it): the reader's, in the browser's zone, as today's filter. Not asked yet: one
-  of the packet's open questions.
-- The calendar filter's label for a day (`daysLabel`, `primitives/RangeFilter.rules.ts`): as written, year-month-day,
-  as the cells show it (ruling 8). Not asked yet: one of the packet's open questions;
-  `decisions/2026-12-04-a-day-in-a-table-reads-as-written.md` decides the cell only.
-- A column's default label (`defaultLabel`, `table/Label.rules.ts`): the field's name in sentence case, relabelled by
-  an override. Deferred by the brief, asked when its step is reached.
+- R13's rest, the filter's orderings on text (`textTest`'s neighbours, `table/Evaluate.rules.ts`): less than and
+  greater than on a text column use the sort's collator. How far text folds and that "is" on text is exact are
+  decided (`decisions/2026-12-04-text-matches-with-capitals-and-accents-ignored.md`);
+  `decisions/2026-12-04-text-sorts-in-the-persons-language.md` decides the sort only, so that the filter's orderings
+  follow it is not asked.
 - A condition naming several properties, under a facet (`withoutProperty`, `table/Facet.rules.ts`): only a condition
   every leaf of which names the property is the facet's own choice and is left out of its count; a mixed one stays
   among the others. Not asked; the two facet decisions do not say.
@@ -1485,3 +1471,90 @@ fifteen that settled build 3. No decision settles what each assumes; each is one
 Open too, with no marker in the code: R19, R20, R21, R29, the `aria-sort` rule and the range's two ends (see "Choices
 of slice 2"), a missing required value's words (see "Choices of slice 1"), and whether a number box reads "1,000"
 (one of the packet's open questions; no number box is built yet, so nothing carries it).
+
+## Decided, the fifth round (2026-12-04 answers, built 2026-12-05)
+
+Three answers of 2026-12-04 that were decided and not yet built, built on `data-table/slice-6-answers`, and the
+PROVISIONAL marks the answers of 2026-12-04 settle. Each mark below is gone from the code; its comment now states the
+rule as decided and names the decision.
+
+| Rule | Was | Now | Decision |
+| --- | --- | --- | --- |
+| R11, `booleanOrder` and the groups' order (`table/Order.rules.ts`, `groupOrder`; `table/Group.rules.ts`) | No before Yes everywhere, groups too | A sort puts No first ascending and Yes first descending; grouped by a yes or no, the Yes group comes first (new rule `groupOrder`, which `levelReader` reads); Not set stays last | `decisions/2026-12-04-a-yes-group-comes-first-and-a-sort-puts-no-first.md` |
+| `daysLabel` (`primitives/RangeFilter.rules.ts`) | Year-month-day, as the cells | In words in the reader's language, each end of a range: "Jan 3, 2024 - Feb 1, 2024" in English, "3 ene 2024 - 1 feb 2024" in Spanish; the cells still read year-month-day | `decisions/2026-12-04-a-picked-day-reads-in-words-on-its-filter.md` (with `a-day-in-a-table-reads-as-written`) |
+| The zone a picked day is read in (`localInstant`, `todayOf`, `table/DayOnInstant.rules.ts`) | The browser's zone, assumed | The same, decided; comment only | `decisions/2026-12-04-a-picked-day-is-read-in-the-readers-zone.md` |
+| R5, `isBlank` (`table/Order.rules.ts`) | Missing, empty text or an empty list, assumed | The same, decided; text of only spaces is not blank; comment only | `decisions/2026-12-04-a-blank-is-missing-empty-text-or-an-empty-list.md` |
+| R30, `isBlankFor` (`table/Order.rules.ts`) | Said in its cell, blank to the interpreter, assumed | The same, decided; comment only | `decisions/2026-12-04-a-value-not-its-columns-own-is-said-in-its-cell-and-read-as-blank.md` |
+| R12, `orderable` (`core/Ordering/Ordering.policy.ts`) | Every scalar sorts, a list and a group of fields never, assumed | The same, decided; comment only | `decisions/2026-12-04-a-list-column-does-not-sort.md` |
+| R13, `fold` (`table/Search.rules.ts`) and the text leaves (`table/Evaluate.rules.ts`) | Capitals and accents ignored, ß and ø kept, "is" exact, assumed | The same, decided. The filter's orderings on text keep the mark (see "Still provisional") | `decisions/2026-12-04-text-matches-with-capitals-and-accents-ignored.md` |
+| `defaultLabel` (`table/Label.rules.ts`) and a field's title (`keyWords`, `table/Metadata.ts`) | A title was sentence-cased like a name ("SKU" would read "Sku") | A title reads as written; only a label made from a field's name is sentence-cased. No field has a title today, so no heading changed | `explorations/data-table/decisions/2026-12-04-a-fields-title-is-shown-as-written.md` |
+
+Read and found to settle no mark: the decisions on searching the text columns as shown, trimming typed text, a
+quick range's days, codes read in their owner's words and sorted by them, and a yes or no's words (each already
+built as decided or about a step not built). The facet decisions do not say what a condition naming several
+properties is; no decision draws a nested value, lets a person unpin a column the definition holds, or tunes the
+overscan.
+
+### What was built
+
+- **Type icons from View** (`decisions/2026-12-04-type-icons-are-off-until-switched-on-from-view.md`). `TableView`
+  gains `typeIcons` (off when not said). The address writes `icons=on` only while on, reads it back, and refuses any
+  other value with a note (`icons: "yes"`), as `coverage` does; Reset columns keeps it, since it is not the layout.
+  One rule, `typeIcon` (`primitives/TypeIcon.rules.ts`), maps each of the thirteen data types to a lucide icon
+  through a record keyed by every type tag, so a type added to the core without an icon fails the type-check: a yes
+  or no `ToggleLeft`, every number `Hash`, text `CaseSensitive`, a day `Calendar`, a moment `CalendarClock`, a list
+  `List`, a group of fields `Braces`. The heading draws it before its label, hidden from a screen reader (the label
+  stays the heading's name); a display column (Every type's Blanks) has no type and no icon. View lists "Type icons"
+  after Coverage, in Coverage's group, composed as its switch is. Held by `primitives/TypeIcon.test.ts`,
+  `table/TableAddress.test.ts`, `table/TableView.property.test.ts` and the gestures' address property
+  (`table/ViewGestures.property.test.ts`, which now switches the icons among its gestures).
+- **The phone's cards do not change.** The decision speaks of headings only and cards have none, so the switch does
+  nothing on a phone; with `?icons=on` at 390x844 no icon is drawn.
+- **The Yes group first.** `groupOrder` flips a yes or no's order for its groups; the sort keeps `booleanOrder`.
+  Rows inside a group still follow the query's order. Held by `table/Interpret.test.ts` and
+  `DataTable.groups.test.ts` (grouped by Active "true 141, false 14" whichever way the rows sort; grouped by Category
+  and sorted by Active, each group's rows read No first ascending and Yes first descending).
+- **A picked day in words.** `daysLabel(from, to, locale)` prints each end at its UTC midnight with `Intl` through
+  `DateTime.formatUtc` (month short, day, year, as today's button), so the day cannot slip in a zone west of
+  Greenwich; text that is not a day reads as written. The calendar filter's button and the filter menu's value read
+  the reader's locale from one atom, `readerLocale`, moved to `primitives/ReaderLocale.atoms.ts` (the screen's atoms
+  import it from there). Held by `primitives/RangeFilter.test.ts` with fixed locales ("en", "es", "en-GB") and
+  `primitives/DataTableDateFilter.component.test.tsx`.
+
+### Seen on screen, 2026-12-05 (`.scratch/shots/build6-*`)
+
+- At rest, 1440x900 light, Derived: headings Name, SKU, Category, UoM, Unit cost, Qty on hand, Active, Vendors at set
+  widths 200, 104, 136, 84, 104, 136, 98, 232 px (drawn 250, 130, 170, 105, 130, 170, 122, 290, the table spread to
+  its frame); row 1 Brass Washer M6, AAT-7076, components, BX, $26.99, 2,455 BX, Yes, Not set; totals "155 items" then
+  seven "Calculate"; one `tabindex="0"` in the table; no icon drawn. View listed SKU ... Added, Coverage, Type icons,
+  neither ticked. After the title change the headings, their set widths, row 1 and the one `tabindex="0"` read the
+  same again.
+- View, chose "Type icons": the address read `?icons=on`, the entry ticked, and every heading showed its icon: Name,
+  SKU, Category and UoM the letters, Unit cost and Qty on hand the hash, Active the switch, Vendors the list
+  (`build6-icons-derived-on.png`). At 1440 every label read whole. Measured at the set widths (the table held to their
+  sum, 1094 px, for the measure only): Name, SKU, Category and Vendors read whole; **UoM (23 of 29 px), Unit cost
+  (43 of 56), Qty on hand (75 of 76) and Active (37 of 39) are cut** wherever the table is drawn at its set widths.
+  Nothing was widened: handed up.
+- `?icons=yes`: no icon, and the note read 'The address held what this table could not read, so it was left out:
+  icons: "yes".'
+- Every type, View, "Type icons": String the letters, Boolean the switch, Byte to Decimal the hash, Date the
+  calendar, Timestamp the calendar with a clock, Array the list, Struct the braces, Blanks none; every label whole at
+  its set width (140, 170 for Long, 200 for Timestamp). Every type keeps its view in its own atom, so the address did
+  not change.
+- `?group=isActive`: the group rows read "Active: Yes · 141 items" then "Active: No · 14 items". With
+  `&sort=isActive.asc` the same order. `?sort=isActive.asc` alone: the first 14 rows' Active read No, then Yes.
+- `?group=category`, Sort, chose Active in place of SKU (the address became `sort=isActive.asc`): inside every group
+  the No rows came first (components N then 28 Y; packaging NNNN then Y; raw-materials six N then Y).
+- First received, picked Dec 1 then Dec 3 2026 in the calendar: the button read "First received | Dec 1, 2026 - Dec 3,
+  2026" (`firstReceivedOn=between.2026-12-01,2026-12-03`, no row). With
+  `?firstReceivedOn=between.2024-01-01,2024-06-30&show=firstReceivedOn`: the button read "Jan 1, 2024 - Jun 30, 2024",
+  the cells "2024-02-27", "2024-04-03", "2024-06-20", "8 items"; the Filter menu's row read "First received / Is
+  between / Jan 1, 2024 - Jun 30, 2024" (`build6-day-words.png`).
+- 390x844 at rest: no sideways scroll (390 px), the first card "Brass Washer M6" then SKU, Category, UoM, Unit cost,
+  Qty on hand, Active as before; one `tabindex="0"`. With `?icons=on` no icon was drawn on the cards.
+- Not seen: dark mode; a Spanish reader (only the tests read "es"); a screen reader.
+
+### Handed up
+
+- With the type icons on, four Items headings are cut at their set widths (above). The decision's rationale names
+  widening only for the always-shown option it rejected, so nothing was widened.
