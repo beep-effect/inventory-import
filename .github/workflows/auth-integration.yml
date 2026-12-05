@@ -60,7 +60,7 @@ jobs:
       AUTH_INTEGRATION_RESEND_FROM: ${{ secrets.AUTH_INTEGRATION_RESEND_FROM }}
       AUTH_INTEGRATION_MAILBOX: ${{ secrets.AUTH_INTEGRATION_MAILBOX }}
       AUTH_INTEGRATION_RESEND_SEND_KEY: ${{ secrets.AUTH_INTEGRATION_RESEND_SEND_KEY }}
-      NO_COLOR: '1'
+      NO_COLOR: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,18 +73,18 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - name: Require the scoped sender and an unused stage
-        id: start
         shell: bash
         run: |
           set -euo pipefail
           : "${AUTH_INTEGRATION_RESEND_FROM:?Missing trial sender}" "${AUTH_INTEGRATION_MAILBOX:?Missing trial mailbox}" "${AUTH_INTEGRATION_RESEND_SEND_KEY:?Missing restricted sending key}"
           bun run --silent beep app auth trial-removed --help >/dev/null
           bunx --no-install alchemy state list inventory > "$RUNNER_TEMP/stages"
-          grep -Eq '^inventory/[^/]+/$' "$RUNNER_TEMP/stages"
-          if grep -Fxq 'inventory/auth-integration/' "$RUNNER_TEMP/stages"; then
-            echo 'The auth-integration stage already exists. This run cannot adopt it.' >&2
-            exit 1
-          fi
+          bun run --silent beep app auth trial-available --file "$RUNNER_TEMP/stages"
+      - name: Reserve teardown for this run and mask the trial token
+        id: start
+        shell: bash
+        run: |
+          set -euo pipefail
           scim=$(openssl rand -hex 32)
           printf '::add-mask::%s\n' "$scim"
           printf 'AUTH_INTEGRATION_SCIM_TOKEN=%s\n' "$scim" >> "$GITHUB_ENV"
@@ -102,6 +102,10 @@ jobs:
           bunx --no-install alchemy state read inventory/auth-integration/output > "$RUNNER_TEMP/second.json"
           mkdir "$RUNNER_TEMP/trial-receipt"
           bun run --silent beep app auth trial-outputs --file "$RUNNER_TEMP/second.json" --widget > "$RUNNER_TEMP/trial-receipt/ids.env"
+      - name: Verify both applies identify the same stores and site
+        shell: bash
+        run: |
+          set -euo pipefail
           # The second apply must retain the entire first deployment and add only its widget.
           bun run --silent beep app auth trial-outputs --file "$RUNNER_TEMP/first.json" > "$RUNNER_TEMP/first.env"
           grep -v '^AUTH_INTEGRATION_TURNSTILE_SITE_KEY=' "$RUNNER_TEMP/trial-receipt/ids.env" | diff - "$RUNNER_TEMP/first.env"
@@ -119,17 +123,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Verify the hosted password and email-code routes require a challenge
-        shell: bash
-        run: |
-          set -euo pipefail
-          site="https://$AUTH_INTEGRATION_TURNSTILE_HOST"
-          for route in sign-in/email email-otp/send-verification-otp sign-in/email-otp; do
-            status=$(curl --silent --show-error --max-time 20 --output "$RUNNER_TEMP/refusal.json" --write-out '%{http_code}' \
-              --header "Origin: $site" --header 'Content-Type: application/json' --data '{}' "$site/api/auth/$route")
-            test "$status" = 400
-            jq -e '.code == "MISSING_RESPONSE"' "$RUNNER_TEMP/refusal.json" >/dev/null
-            echo "$route refused the missing challenge."
-          done
+        run: bun run --silent beep app auth trial-challenge
 
   remove-widget:
     name: Remove the dedicated stage and verify its resource IDs
