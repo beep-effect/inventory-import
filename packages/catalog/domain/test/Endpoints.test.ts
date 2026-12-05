@@ -1345,7 +1345,7 @@ describe("a revision the draft has not reached", () => {
             })
             .pipe(as(marcus))
         )
-        expect(S.is(RevisionAhead)(confirm)).toBe(true)
+        assertTrue(S.is(RevisionAhead)(confirm))
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", view.revision, []])
       })

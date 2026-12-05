@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -53,8 +54,8 @@ describe("the revisions a confirm's decisions were made on", () => {
   )
 
   it("are of at most 50,000 rows: one more is refused", () => {
-    expect(O.isSome(read(rows(50_000)))).toBe(true)
-    expect(O.isSome(read(rows(50_001)))).toBe(false)
+    assertSome(read(rows(50_000)), rows(50_000))
+    assertNone(read(rows(50_001)))
   })
 
   it.effect(
@@ -79,7 +80,7 @@ describe("the revisions a confirm's decisions were made on", () => {
     "are revisions, never negative and always whole: anything else is refused",
     [Arbitrary.schema(Revisions), Arbitrary.schema(RowId), Arbitrary.schema(NoRevision)],
     ([madeOn, row, wrong]) => {
-      expect(O.isSome(read({ ...madeOn, [row]: wrong }))).toBe(false)
+      assertNone(read({ ...madeOn, [row]: wrong }))
     },
     runs
   )
