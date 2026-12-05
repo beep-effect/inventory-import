@@ -9,6 +9,8 @@ import * as ReactDOMServer from "react-dom/server"
 import { afterAll, expect, it, onTestFinished, vi } from "vitest"
 
 import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
+import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
+import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 import type { ReviewRegionProps } from "@inventory/review/Region/ReviewRegion.component"
 import { ReviewRegion } from "@inventory/review/Region/ReviewRegion.component"
 import { LoadState, RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
@@ -32,7 +34,10 @@ afterAll(() => vi.unstubAllGlobals())
 const h = React.createElement
 const draw = (
   input: Partial<
-    Pick<ReviewRegionProps, "load" | "mode" | "onShowMatching" | "readOnly" | "summary" | "summaryAction">
+    Pick<
+      ReviewRegionProps,
+      "explain" | "history" | "load" | "mode" | "onShowMatching" | "readOnly" | "summary" | "summaryAction"
+    >
   > & { readonly columns: ReadonlyArray<ReviewColumn> }
 ) => {
   const { columns, ...options } = input
@@ -107,4 +112,25 @@ it("shows the standalone title and caller's summary but hides editing actions in
   expect(editable).toContain("12 lines read · 2 sheets checked")
   expect(editable).toContain("Suggest fixes")
   expect(draw({ ...input, readOnly: Atom.make(true) })).not.toContain("Suggest fixes")
+})
+
+it("uses the caller's next undo and redo labels and hides the controls for read-only review", () => {
+  const undo = HistoryStep.make({ step: "undo", change: 1, label: "First edit", kind: "Row", rows: ["one"] })
+  const redo = HistoryStep.make({ step: "redo", change: 2, label: "Second edit", kind: "Row", rows: ["two"] })
+  const history = {
+    stacks: Atom.make(ReviewHistory.make({ undo: [undo], redo: [redo] })),
+    onPress: Atom.writable(() => undefined, vi.fn())
+  }
+  const input = { columns: [], history }
+  const editable = draw(input)
+  expect(editable).toContain('aria-label="Undo: First edit"')
+  expect(editable).toContain('aria-label="Redo: Second edit"')
+  expect(draw({ ...input, readOnly: Atom.make(true) })).not.toContain('aria-label="Undo: First edit"')
+})
+
+it("offers flag explanations when loaded and keeps the caller's renderer idle while the sheet is closed", () => {
+  const explain = vi.fn(() => "Flag details")
+  expect(draw({ columns: [], explain })).toContain('aria-label="Why flagged?"')
+  expect(draw({ columns: [], explain, load: LoadState.Loading() })).not.toContain('aria-label="Why flagged?"')
+  expect(explain).not.toHaveBeenCalled()
 })
