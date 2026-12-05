@@ -193,5 +193,17 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
       return yield* Effect.succeedNone
     })
     const mounts: ProcessTableShape["mounts"] = Effect.succeedNone
-    return ProcessTable.of({ stats, stat, memory, commandLine, host, self, boot, pidNamespace, gone, workingFolder, mounts })
+    return ProcessTable.of({
+      stats,
+      stat,
+      memory,
+      commandLine,
+      host,
+      self,
+      boot,
+      pidNamespace,
+      gone,
+      workingFolder,
+      mounts
+    })
   })
