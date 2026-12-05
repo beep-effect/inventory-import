@@ -39,9 +39,9 @@ const runTwice = inTree(
     yield* onMain()
     const repo = yield* Repo
     const once = yield* Layer.build(CorpusLive)
-    const first = yield* Effect.provideContext(
-      Effect.map(docsRetype({ from: ["Tooling Guide", "Playbook"], to: "Guide" }), render(retypeSentence)),
-      once
+    const first = yield* docsRetype({ from: ["Tooling Guide", "Playbook"], to: "Guide" }).pipe(
+      Effect.map(render(retypeSentence)),
+      Effect.provideContext(once)
     )
     const files = yield* Effect.forEach(
       [
@@ -59,9 +59,9 @@ const runTwice = inTree(
       { concurrency: 1 }
     )
     const again = yield* Layer.build(CorpusLive)
-    const second = yield* Effect.provideContext(
-      Effect.map(docsRetype({ from: ["Tooling Guide", "Playbook"], to: "Guide" }), render(retypeSentence)),
-      again
+    const second = yield* docsRetype({ from: ["Tooling Guide", "Playbook"], to: "Guide" }).pipe(
+      Effect.map(render(retypeSentence)),
+      Effect.provideContext(again)
     )
     return { first, files, second }
   })

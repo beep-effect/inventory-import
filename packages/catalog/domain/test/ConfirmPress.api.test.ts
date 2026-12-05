@@ -13,6 +13,7 @@ import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -95,8 +96,8 @@ type Hosted = {
 const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Return<Hosted, S.SchemaError, Scope.Scope> {
   const memory = InMemory.make({ manual: true })
   const store = yield* Layer.build(draftRowsMemory)
-  const plans = yield* Layer.build(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory))
-  const rows = yield* Layer.build(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
+  const plans = yield* importResultsMemory.pipe(Layer.provideMerge(ConfirmPlanStoreMemory), Layer.build)
+  const rows = yield* HeldItemsMemory.pipe(Layer.provideMerge(itemRowsMemory), Layer.build)
   const drafts = Context.get(store, DraftStore)
   const draftStoreLayer = Layer.sync(DraftStore, () => {
     const organizationOf: DraftStoreShape["organizationOf"] = drafts.organizationOf
@@ -195,8 +196,9 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
       ImportState.guards.Open(state) ? state.changes : 0
     ),
     drain: memory.control.drain,
-    releaseGroup: Effect.flatMap(Ref.getAndSet(held, []), (waiting) =>
-      Effect.forEach(waiting, (deliver) => deliver, { concurrency: 1, discard: true })
+    releaseGroup: held.pipe(
+      Ref.getAndSet<ReadonlyArray<Effect.Effect<void>>>([]),
+      Effect.flatMap((waiting) => Effect.forEach(waiting, (deliver) => deliver, { concurrency: 1, discard: true }))
     ),
     commits: () => memory.control.commits.length
   }
@@ -385,10 +387,7 @@ describe("preparing a confirm press on the memory host", () => {
           DraftRead.make({ ...written, place: DraftPlace.make({ change: 0, standing: "Open" }) })
         )
       const comparisons = yield* Ref.make(0)
-      const readStoredItems = Effect.as(
-        Ref.update(comparisons, (count) => count + 1),
-        confirmStock
-      )
+      const readStoredItems = comparisons.pipe(Ref.update(Num.increment), Effect.as(confirmStock))
       const pending = yield* prepare(
         { ...press(host), readStoredItems },
         { ...host, drafts: { ...host.drafts, read } }
@@ -460,7 +459,7 @@ describe("preparing a confirm press on the memory host", () => {
         DraftRead,
         StorageUnavailable
       > {
-        const number = yield* Ref.getAndUpdate(reads, (count) => count + 1)
+        const number = yield* Ref.getAndUpdate(reads, Num.increment)
         const written = yield* host.drafts.read(importId)
         return number === 0
           ? DraftRead.make({ ...written, place: DraftPlace.make({ change: 0, standing: "Open" }) })

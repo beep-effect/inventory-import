@@ -665,12 +665,11 @@ export class SheetReader {
         d: () => {
           // A clock past 23:59:59 is no time of day: it would roll into another valid-looking date, so it is
           // unreadable. The fraction of a second is kept: rounding it is the format's to do, when it renders.
-          const serial = O.flatMap(
+          const serial = Str.match(isoDate)(Str.trim(raw)).pipe(
             O.filter(
-              Str.match(isoDate)(Str.trim(raw)),
               (found) => Number(found[4] ?? "0") <= 23 && Number(found[5] ?? "0") <= 59 && Number(found[6] ?? "0") <= 59
             ),
-            (found) =>
+            O.flatMap((found) =>
               serialOf({
                 parts: {
                   year: Number(found[1]),
@@ -682,6 +681,7 @@ export class SheetReader {
                 },
                 date1904: this.date1904
               })
+            )
           )
           if (O.isNone(serial) || serial.value > maxSerialOf(this.date1904 ? "Date1904" : "Date1900"))
             return unreadable("Date")
@@ -754,7 +754,14 @@ export class SheetReader {
   }
 
   private countNotShown(code: string): void {
-    MutableHashMap.set(this.notShown, code, O.getOrElse(MutableHashMap.get(this.notShown, code), () => 0) + 1)
+    MutableHashMap.set(
+      this.notShown,
+      code,
+      this.notShown.pipe(
+        MutableHashMap.get(code),
+        O.getOrElse(() => 0)
+      ) + 1
+    )
   }
 }
 

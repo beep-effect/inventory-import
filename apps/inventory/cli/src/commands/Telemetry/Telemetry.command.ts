@@ -1,5 +1,5 @@
 /**
- * The optional telemetry stack (telemetry/compose.yaml): Grafana's otel-lgtm image, in Docker.
+ * The optional telemetry stack (the telemetry folder's compose file): Grafana's otel-lgtm image, in Docker.
  * Start and stop the checkout's project and its Grafana alias. Publish a collector binding once ready.
  *
  * @packageDocumentation

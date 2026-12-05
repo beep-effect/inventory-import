@@ -26,7 +26,7 @@ const source = Flag.Directory("source").pipe(
  * @category programs
  */
 export const vendorCheckCommand = Command.make("check", { source }, (flags) =>
-  Effect.flatMap(vendorCheck(flags.source), emit(vendorCheckSentence))
+  flags.source.pipe(vendorCheck, Effect.flatMap(emit(vendorCheckSentence)))
 ).pipe(
   Command.withDescription("Every vendored kit file still matches the hash recorded when it was copied"),
   examples([

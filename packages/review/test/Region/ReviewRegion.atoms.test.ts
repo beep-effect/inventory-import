@@ -596,7 +596,7 @@ describe("the review region's atoms", () => {
             if (!pending) Deferred.doneUnsafe(settledAgain, Effect.void)
           })
         )
-        at.region.saveNotImported({ ...request, deliver: () => Effect.asVoid(Deferred.succeed(again, undefined)) })
+        at.region.saveNotImported({ ...request, deliver: () => Deferred.succeed(again, undefined).pipe(Effect.asVoid) })
         yield* Deferred.await(again)
         yield* Deferred.await(settledAgain)
         expect(at.registry.get(at.region.downloading)).toBe(false)
@@ -661,7 +661,10 @@ describe("the review region's atoms", () => {
     )
     expect(
       A.every(group.rowIds, (id) =>
-        O.exists(HashMap.get(before.decisions, id), (decision) => A.contains(decision.accepted, group.column))
+        before.decisions.pipe(
+          HashMap.get(id),
+          O.exists((decision) => A.contains(decision.accepted, group.column))
+        )
       )
     ).toBe(true)
     toast.value.undo()
@@ -1363,7 +1366,10 @@ describe("the review grid's atoms", () => {
       onSome: (seen) => A.take(A.drop(lines(), seen.startIndex), seen.endIndex - seen.startIndex + 1)
     })
     expect(at.registry.get(at.grid.lead)).toEqual(
-      O.map(O.filter(A.findFirst(inView, leadable), Entry.guards.Group), (line) => line.group.id)
+      A.findFirst(inView, leadable).pipe(
+        O.filter(Entry.guards.Group),
+        O.map((line) => line.group.id)
+      )
     )
     scrollTo(0)
     expect(at.registry.get(at.grid.lead)).toEqual(O.some(first.group.id))
@@ -1375,7 +1381,12 @@ describe("the review grid's atoms", () => {
     expect(lines().length).toBeLessThan(before)
     const next = A.head(groupsAt())
     assertTrue(O.isSome(next), "expected a present test value")
-    expect(at.registry.get(at.grid.lead)).toEqual(O.map(O.filter(next, Entry.guards.Group), (line) => line.group.id))
+    expect(at.registry.get(at.grid.lead)).toEqual(
+      next.pipe(
+        O.filter(Entry.guards.Group),
+        O.map((line) => line.group.id)
+      )
+    )
     expect(virtual.options.count).toBe(lines().length)
 
     // While the confirm step is open its own button is the filled one; someone only looking is offered none.
@@ -1419,7 +1430,12 @@ describe("the review grid's atoms", () => {
     expect(virtual.options).toBe(options)
     // What is read is of these lines: the lead is the first rule group in view among them, and every line drawn is one.
     const next = A.findFirst(lines(), leadable)
-    expect(at.registry.get(at.grid.lead)).toEqual(O.map(O.filter(next, Entry.guards.Group), (line) => line.group.id))
+    expect(at.registry.get(at.grid.lead)).toEqual(
+      next.pipe(
+        O.filter(Entry.guards.Group),
+        O.map((line) => line.group.id)
+      )
+    )
     expect(drawn.items.length).toBeGreaterThan(0)
     expect(A.every(drawn.items, (item) => item.index < lines().length)).toBe(true)
     setOptions.mockRestore()

@@ -213,7 +213,7 @@ const readJudged = passes("5 millis")
 const sentAgain = passes("480 millis")
 
 /** The five minutes a read nobody looks at is kept pass, and a second more. */
-const fiveMinutesPass = passes(Duration.sum(keepUnwatched, Duration.seconds(1)))
+const fiveMinutesPass = keepUnwatched.pipe(Duration.sum(Duration.seconds(1)), passes)
 
 /**
  * The library's clock, for the registry's idle sweep: it lets an atom nobody reads go on `setTimeout` and `Date.now()`
@@ -266,9 +266,8 @@ const recording: {
       })
     )
   })
-  const layer = Layer.effect(
-    CountingApi.Client,
-    Effect.map(CountingApi.client, (api) => {
+  const layer = CountingApi.client.pipe(
+    Effect.map((api) => {
       const send: typeof api.Bump = (input, options) =>
         Effect.suspend(() => {
           MutableRef.update(sent, A.append(String(options?.commandId)))
@@ -276,8 +275,11 @@ const recording: {
           return losing && sent.current.length === 1 ? Effect.andThen(once, Effect.fail(lostAnswer)) : once
         })
       return { ...api, Bump: send }
-    })
-  ).pipe(Layer.provide(Domain.protocolInProcess(CountingApi)), Layer.provide(Layer.succeedContext(host)))
+    }),
+    Layer.effect(CountingApi.Client),
+    Layer.provide(Domain.protocolInProcess(CountingApi)),
+    Layer.provide(Layer.succeedContext(host))
+  )
   return { sent, layer }
 })
 
@@ -339,8 +341,9 @@ const shown: {
   (counter: CounterId): (registry: AtomRegistry.AtomRegistry) => O.Option<number>
   (registry: AtomRegistry.AtomRegistry, counter: CounterId): O.Option<number>
 } = dual(2, (registry: AtomRegistry.AtomRegistry, counter: CounterId): O.Option<number> =>
-  O.flatMap(AsyncResult.value(registry.get(total(counter))), (snapshot) =>
-    O.map(O.fromNullishOr(snapshot.state), (state) => state.total)
+  registry.get(total(counter)).pipe(
+    AsyncResult.value,
+    O.flatMap((snapshot) => O.map(O.fromNullishOr(snapshot.state), (state) => state.total))
   )
 )
 
@@ -410,12 +413,13 @@ const totalHeld: {
   (counter: CounterId, receipt: Commit.Encoded): (host: Host) => HeldTotal
   (host: Host, counter: CounterId, receipt: Commit.Encoded): HeldTotal
 } = dual(3, (host: Host, counter: CounterId, receipt: Commit.Encoded): HeldTotal =>
-  Effect.forkChild(
-    Effect.flatMap(CountingApi.clientInProcess, (api) => api.CounterTotal.get(counter, { atLeast: [receipt] })).pipe(
-      Effect.provideContext(host),
-      Effect.scoped
-    )
-  ).pipe(Effect.flatMap((read) => Effect.andThen(passes("250 millis"), Fiber.join(read))))
+  CountingApi.clientInProcess.pipe(
+    Effect.flatMap((api) => api.CounterTotal.get(counter, { atLeast: [receipt] })),
+    Effect.provideContext(host),
+    Effect.scoped,
+    Effect.forkChild,
+    Effect.flatMap((read) => Effect.andThen(passes("250 millis"), Fiber.join(read)))
+  )
 )
 
 /**
@@ -511,7 +515,12 @@ describe("a model's command", () => {
         yield* settle
         yield* answered(registry, O.none(), bumpShown)
         yield* settle
-        const askedAfter = yield* found(() => O.filter(AsyncResult.value(registry.get(totals)), (now) => now > 1))
+        const askedAfter = yield* found(() =>
+          registry.get(totals).pipe(
+            AsyncResult.value,
+            O.filter((now) => now > 1)
+          )
+        )
         expect([askedFirst, askedAfter]).toEqual([1, 2])
       })
     )
@@ -855,11 +864,10 @@ describe("a watched key", () => {
           )
           registry.set(bump, { counterId: counter, by: 3 })
           const after = yield* seenOverSockets(registry, totalOverSockets(counter), (now) =>
-            O.filter(
-              O.flatMap(AsyncResult.value(now), (snapshot) =>
-                O.map(O.fromNullishOr(snapshot.state), (state) => state.total)
-              ),
-              (total) => total === 3
+            now.pipe(
+              AsyncResult.value,
+              O.flatMap((snapshot) => O.map(O.fromNullishOr(snapshot.state), (state) => state.total)),
+              O.filter((total) => total === 3)
             )
           )
           expect([judgedAgain >= 2, after, A.filter(seen, AsyncResult.isFailure)]).toEqual([true, 3, []])
@@ -962,7 +970,7 @@ const refusalOf = (counter: CounterId): Effect.Effect<void, NotSignedIn | RpcCli
  * connection (one), and any other as the model answers it.
  */
 const guardedTotal = counting.watched((api, counter: CounterId) =>
-  Stream.unwrap(Effect.as(refusalOf(counter), api.CounterTotal.watch(counter)))
+  refusalOf(counter).pipe(Effect.as(api.CounterTotal.watch(counter)), Stream.unwrap)
 )
 
 /** Refused for want of a member the first `refusals` times it is sent, then sent to the model. */
@@ -1037,7 +1045,12 @@ const failureOf: {
 
 /** How often the page has asked who is signed in, if it has asked at all by now. */
 const askedYet = (asks: MutableRef.MutableRef<number>) =>
-  found(() => O.liftPredicate(MutableRef.get(asks), (n) => n > 0))
+  found(() =>
+    asks.pipe(
+      MutableRef.get,
+      O.liftPredicate((n) => n > 0)
+    )
+  )
 
 describe("a model call refused for want of a member", () => {
   it.effect("two refused watches ask once and end when the same member's retry is refused again", () =>
@@ -1173,9 +1186,9 @@ const take = counting.command<TakeInput>()((api, input, sent) => api.Take(input,
  */
 const hostedWithControl = (signedIn: boolean) =>
   Effect.flatMap(memoryOnTestClock, (memory) =>
-    Effect.map(
-      Layer.build(Layer.mergeAll(countingOn(memory.layer), noExpiry.pipe(judging).layer, signing(signedIn))),
-      (host) => ({ control: memory.control, host })
+    Layer.mergeAll(countingOn(memory.layer), noExpiry.pipe(judging).layer, signing(signedIn)).pipe(
+      Layer.build,
+      Effect.map((host) => ({ control: memory.control, host }))
     )
   )
 

@@ -87,7 +87,10 @@ const gitTree = (input: {
 const withGit =
   (input: Parameters<typeof gitTree>[0]) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    Effect.flatMap(Layer.build(gitTree(input)), (context) => Effect.provideContext(effect, context))
+    gitTree(input).pipe(
+      Layer.build,
+      Effect.flatMap((context) => Effect.provideContext(effect, context))
+    )
 
 describe("documentation ledger", () => {
   it.effect("the shared command defaults to all laws and accepts a single law with list", () => {
@@ -284,20 +287,28 @@ describe("documentation ledger", () => {
   it.effect("the initial writer refuses an unreadable origin/main even with a readable local main", () =>
     inTree(
       manifests,
-      Effect.map(Effect.flip(ledgerOnMain(blocks)), (error) => {
-        expect(error.path).toBe(blocks)
-        expect(error.message).toContain("could not read the current main tip")
-      }).pipe(withGit({ shard: blocks, before: "{}", brokenTipRef: true }))
+      ledgerOnMain(blocks).pipe(
+        Effect.flip,
+        Effect.map((error) => {
+          expect(error.path).toBe(blocks)
+          expect(error.message).toContain("could not read the current main tip")
+        }),
+        withGit({ shard: blocks, before: "{}", brokenTipRef: true })
+      )
     )
   )
 
   it.effect("the initial writer refuses an unreadable main tree", () =>
     inTree(
       manifests,
-      Effect.map(Effect.flip(ledgerOnMain(blocks)), (error) => {
-        expect(error.path).toBe(blocks)
-        expect(error.message).toContain("could not read the ledger tree")
-      }).pipe(withGit({ shard: blocks, before: "{}", brokenTip: true }))
+      ledgerOnMain(blocks).pipe(
+        Effect.flip,
+        Effect.map((error) => {
+          expect(error.path).toBe(blocks)
+          expect(error.message).toContain("could not read the ledger tree")
+        }),
+        withGit({ shard: blocks, before: "{}", brokenTip: true })
+      )
     )
   )
 })

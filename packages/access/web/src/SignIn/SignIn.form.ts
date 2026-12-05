@@ -372,10 +372,13 @@ const refusedBox = S.decodeUnknownOption(RefusedBox)
 const signUpRefusedOf = (refused: BetterAuthRefused): SignInRefused | SignUpFieldRefused =>
   O.contains(refused.status, 429)
     ? refusedOf("SignUp")(refused)
-    : O.match(O.flatMap(refused.code, refusedBox), {
-        onNone: () => refusedOf("SignUp")(refused),
-        onSome: (field) => SignUpFieldRefused.make({ field, reason: authSentence({ refused, step: "SignUp" }) })
-      })
+    : refused.code.pipe(
+        O.flatMap(refusedBox),
+        O.match({
+          onNone: () => refusedOf("SignUp")(refused),
+          onSome: (field) => SignUpFieldRefused.make({ field, reason: authSentence({ refused, step: "SignUp" }) })
+        })
+      )
 
 /** Asks who is signed in again, as the page does after any sign-in: the app's first screen follows the answer. */
 const askWhoIsSignedIn = Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AtomRegistry.AtomRegistry> {

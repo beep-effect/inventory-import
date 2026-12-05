@@ -474,7 +474,7 @@ export const maximumDecimalScale = 4096
 
 const BoundedDecimal = S.BigDecimal.check(
   S.makeFilter(
-    ({ scale }) => scale <= maximumDecimalScale && scale >= -maximumDecimalScale,
+    ({ scale }) => Num.between(scale, { minimum: -maximumDecimalScale, maximum: maximumDecimalScale }),
     {
       title: "Bounded decimal scale",
       description: "A decimal whose scale is small enough to be written out in full.",
@@ -699,7 +699,7 @@ const hasRealCalendarDay: (text: string) => boolean = flow(
   Str.match(/^([+-]?\d{4,6})-(\d{2})-(\d{2})T/),
   O.flatMap((groups) => O.all([A.get(groups, 1), A.get(groups, 2), A.get(groups, 3)])),
   O.flatMap(([year, month, day]) => O.all([Num.parse(year), Num.parse(month), Num.parse(day)])),
-  O.exists(([year, month, day]) => month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month))
+  O.exists(([year, month, day]) => Num.between(month, { minimum: 1, maximum: 12 }) && day >= 1 && day <= daysInMonth(year, month))
 )
 
 /**

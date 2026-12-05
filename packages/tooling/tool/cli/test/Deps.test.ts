@@ -442,9 +442,9 @@ describe("deps update", () => {
       (current: string): (candidate: string) => boolean
       (candidate: string, current: string): boolean
     } = dual(2, (candidate: string, current: string) =>
-      O.getOrElse(
-        O.zipWith(versionOf(candidate), versionOf(current), (a, b) => newerThan(b)(a)),
-        () => false
+      versionOf(candidate).pipe(
+        O.zipWith(versionOf(current), (a, b) => newerThan(b)(a)),
+        O.getOrElse(() => false)
       )
     )
     expect(later("4.1.5", "4.1.4")).toBe(true)

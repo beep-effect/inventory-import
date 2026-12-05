@@ -18,6 +18,7 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -369,9 +370,9 @@ const assertionEdit = (input: {
   ) {
     const lineStart = Str.lastIndexOf("\n")(Str.slice(0, node.start)(code))
     const indentation = Str.slice(
-      O.getOrElse(
-        O.map(lineStart, (at) => at + 1),
-        () => 0
+      lineStart.pipe(
+        O.map(Num.increment),
+        O.getOrElse(() => 0)
       ),
       node.start
     )(code)
@@ -396,9 +397,9 @@ const helperName = (code: string): string => {
 const specifierEdit =
   (rebase: (specifier: string) => string) =>
   (node: Node): ReadonlyArray<Edit> =>
-    O.match(
-      O.filter(child(node, "source"), (source) => P.isString(source["value"])),
-      {
+    child(node, "source").pipe(
+      O.filter((source) => P.isString(source["value"])),
+      O.match({
         onNone: () => [],
         onSome: (source) => {
           const written = String(source["value"])
@@ -406,7 +407,7 @@ const specifierEdit =
             ? [{ start: source.start, end: source.end, text: quoted(rebase(written)) }]
             : []
         }
-      }
+      })
     )
 
 /**

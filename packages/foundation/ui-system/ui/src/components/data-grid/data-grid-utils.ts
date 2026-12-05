@@ -12,6 +12,7 @@ import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as Num from "effect/Number"
 // Local change: `Option` and `Effect`, for the `try` statements upstream has here.
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -368,9 +369,9 @@ export function getBooleanCellValue(value: unknown): boolean {
 export function getDateCellValue(value: unknown): string {
   if (typeof value === "string") return value
   if (value instanceof Date) {
-    return O.getOrElse(
-      O.map(S.decodeOption(S.DateTimeUtcFromDate)(value), DateTime.withDateUtc(formatDateToString)),
-      () => ""
+    return S.decodeOption(S.DateTimeUtcFromDate)(value).pipe(
+      O.map(DateTime.withDateUtc(formatDateToString)),
+      O.getOrElse(() => "")
     )
   }
   return ""
@@ -558,8 +559,10 @@ export const parsePastedCellValue: {
   Match.value(meta).pipe(
     Match.when({ variant: "number" }, (): PastedValue => {
       if (Str.isEmpty(text)) return { value: null }
-      const num = Number.parseFloat(text)
-      return Number.isNaN(num) ? null : { value: num }
+      return O.liftPredicate(Number.parseFloat(text), (num) => !Number.isNaN(num)).pipe(
+        O.map((value) => ({ value })),
+        O.getOrNull
+      )
     }),
     Match.when({ variant: "boolean" }, (): PastedValue => {
       if (Str.isEmpty(text)) return { value: false }
@@ -814,7 +817,8 @@ export const getRowCellSelectionKey: {
 } = dual(2, (bounds: CellSelectionBounds[], rowIndex: number): string => {
   let key = ""
   for (const bound of bounds) {
-    if (rowIndex < bound.minRowIndex || rowIndex > bound.maxRowIndex) continue
+    const before = rowIndex < bound.minRowIndex
+    if (before || rowIndex > bound.maxRowIndex) continue
     key += `${bound.minColumnIndex}:${bound.maxColumnIndex},`
   }
   return key
@@ -1284,7 +1288,8 @@ export function getColumnFitSize({
   }
   measurer.remove()
 
-  return Math.min(maxSize, Math.max(minSize, Math.ceil(contentSize)))
+  const lowerBounded = Math.max(minSize, Math.ceil(contentSize))
+  return Math.min(maxSize, lowerBounded)
 }
 
 /**
@@ -1382,17 +1387,15 @@ const matchSelectOption: {
   (options: ReadonlyArray<Pick<ColumnSelectOption, "value" | "label">>): (value: string) => string | undefined
   (value: string, options: ReadonlyArray<Pick<ColumnSelectOption, "value" | "label">>): string | undefined
 } = dual(2, (value: string, options: ReadonlyArray<Pick<ColumnSelectOption, "value" | "label">>): string | undefined =>
-  O.getOrUndefined(
-    O.map(
-      A.findFirst(
-        options,
-        (o) =>
-          o.value === value ||
-          Str.toLowerCase(o.value) === Str.toLowerCase(value) ||
-          Str.toLowerCase(o.label) === Str.toLowerCase(value)
-      ),
-      (o) => o.value
-    )
+  A.findFirst(
+    options,
+    (o) =>
+      o.value === value ||
+      Str.toLowerCase(o.value) === Str.toLowerCase(value) ||
+      Str.toLowerCase(o.label) === Str.toLowerCase(value)
+  ).pipe(
+    O.map((o) => o.value),
+    O.getOrUndefined
   )
 )
 
@@ -1693,12 +1696,12 @@ export const getIsPointOnScrollbar: {
 
   if (container.scrollHeight > container.clientHeight) {
     const edgeDistance = isRtl ? clientX - rect.left : rect.right - clientX
-    if (edgeDistance >= 0 && edgeDistance <= SCROLLBAR_HITBOX_SIZE) return true
+    if (Num.between(edgeDistance, { minimum: 0, maximum: SCROLLBAR_HITBOX_SIZE })) return true
   }
 
   if (container.scrollWidth > container.clientWidth) {
     const edgeDistance = rect.bottom - clientY
-    if (edgeDistance >= 0 && edgeDistance <= SCROLLBAR_HITBOX_SIZE) return true
+    if (Num.between(edgeDistance, { minimum: 0, maximum: SCROLLBAR_HITBOX_SIZE })) return true
   }
 
   return false
@@ -1793,7 +1796,7 @@ function readLocalCalendar(value: unknown): O.Option<DateTime.Utc> {
  * @category converting
  */
 export function parseLocalDate(value: unknown): Date | null {
-  return O.getOrNull(O.map(readLocalCalendar(value), DateTime.toDateUtc))
+  return readLocalCalendar(value).pipe(O.map(DateTime.toDateUtc), O.getOrNull)
 }
 
 /**

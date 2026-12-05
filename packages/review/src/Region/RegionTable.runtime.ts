@@ -375,9 +375,9 @@ export const makeRegionTable: {
     const button = O.flatMap(root, (root) => query({ selector: "[data-import-button]", root }))
     if (O.isSome(button) && button.value.checkVisibility()) button.value.focus()
     else
-      O.map(
-        O.flatMap(root, (root) => query({ selector: '[data-slot="sticky-table-frame"]', root })),
-        (frame) => frame.focus()
+      root.pipe(
+        O.flatMap((root) => query({ selector: '[data-slot="sticky-table-frame"]', root })),
+        O.map((frame) => frame.focus())
       )
   }
   const focusRow: {
@@ -397,13 +397,13 @@ export const makeRegionTable: {
       const row = O.flatMap(root, (root) => query({ selector: `[data-row-id="${CSS.escape(rowId)}"]`, root }))
       // A row under a group's heading is decided by the heading: its accept takes the focus, not the row's tick.
       const group = toGroup ? O.flatMap(row, (row) => data("group")(row)) : O.none<string>()
-      const target = O.orElse(
-        O.flatMap(group, (group) =>
+      const target = group.pipe(
+        O.flatMap((group) =>
           O.flatMap(root, (root) =>
             query({ selector: `[data-group-id="${CSS.escape(group)}"] [data-group-accept]`, root })
           )
         ),
-        () => O.flatMap(row, (row) => query({ selector: "[data-first-action]", root: row }))
+        O.orElse(() => O.flatMap(row, (row) => query({ selector: "[data-first-action]", root: row })))
       )
       O.match(target, { onNone: focusLast, onSome: (target) => target.focus() })
     })
@@ -474,8 +474,8 @@ export const makeRegionTable: {
       const stays = O.filter(from, left)
       // Read before the decision is written: advancing follows the kind the person was on.
       const onScreen = registry.get(region.activeKind)
-      move = O.some(
-        O.match(next, {
+      move = next.pipe(
+        O.match({
           onNone: () =>
             O.match(stays, {
               onNone: () =>
@@ -494,7 +494,8 @@ export const makeRegionTable: {
                 return Wanted.Among({ rowId: A.head(ids), ids, last: false })
               }
             })
-        })
+        }),
+        O.some
       )
     }
     const actStep = A.isReadonlyArrayNonEmpty(writtenOf(outcome))
@@ -552,12 +553,12 @@ export const makeRegionTable: {
       const onScreen = registry.get(region.activeKind)
       if (!back && O.isSome(onScreen)) want(O.some(Wanted.Advance({ from: onScreen })))
       else
-        O.match(
-          O.flatMap(at, (at) => A.get(places, at)),
-          {
+        at.pipe(
+          O.flatMap((at) => A.get(places, at)),
+          O.match({
             onNone: () => undefined,
             onSome: (place) => focusRow(O.some(place.rowId), false)
-          }
+          })
         )
       return
     }
@@ -589,9 +590,9 @@ export const makeRegionTable: {
         const next = nextKind({ list: registry.get(region.work), from })
         if (O.isNone(next) || O.exists(next, (next) => O.contains(from, next))) {
           want(O.none())
-          focusRow(
-            O.map(A.head(places), (place) => place.rowId),
-            false
+          A.head(places).pipe(
+            O.map((place) => place.rowId),
+            focusRow(false)
           )
           return
         }
@@ -619,9 +620,9 @@ export const makeRegionTable: {
       // A kind was just unfolded to step into it: its first row as drawn (its last, stepping backwards).
       Among: (move) => {
         const drawn = A.filter(places, (stop) => isStopRow(stop) && A.contains(move.ids, stop.rowId))
-        const target = O.orElse(
-          O.map(move.last ? A.last(drawn) : A.head(drawn), (place) => place.rowId),
-          () => move.rowId
+        const target = (move.last ? A.last(drawn) : A.head(drawn)).pipe(
+          O.map((place) => place.rowId),
+          O.orElse(() => move.rowId)
         )
         registry.set(region.nav, { wanted: O.none(), stepped: target })
         focusRow(target, false)

@@ -82,7 +82,10 @@ export const naming: {
   })
   const rows = R.fromEntries(
     Iterable.filterMap(decisions, ([rowId, decision], index) =>
-      O.exists(HashMap.get(byRow, rowId), (row) => row.firstAt === index)
+      byRow.pipe(
+        HashMap.get(rowId),
+        O.exists((row) => row.firstAt === index)
+      )
         ? Result.succeed([rowId, decision] as const)
         : Result.failVoid
     )

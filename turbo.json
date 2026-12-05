@@ -288,6 +288,7 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/budget.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/effectImportsCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/effectImportsJudge.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/generatedTestSources.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/importPathsCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/importsCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts",
@@ -299,7 +300,8 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/identity.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/time.ts"
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/time.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/toolThreads.ts"
       ],
       "outputs": ["test/Encoded.types.test.ts"]
     },
@@ -331,6 +333,7 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/FallowProjects.check.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Shapes.check.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/budget.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/generatedTestSources.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/lines.ts",
@@ -338,7 +341,8 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/identity.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/time.ts"
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/time.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/toolThreads.ts"
       ],
       "outputs": ["test/doc-examples/**"]
     },

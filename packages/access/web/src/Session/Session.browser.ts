@@ -57,7 +57,7 @@ const flagText = S.encodeOption(StoredFlag)
  *
  * @category predicates
  */
-export const wasSignedIn = (): boolean => O.contains(readFlag(sharedStorage.read(signedInKey)), true)
+export const wasSignedIn = (): boolean => sharedStorage.read(signedInKey).pipe(readFlag, O.contains(true))
 
 /**
  * Keeps whether someone is signed in, for the next page load. Private windows can refuse storage: the placeholder is
@@ -67,10 +67,13 @@ export const wasSignedIn = (): boolean => O.contains(readFlag(sharedStorage.read
  * @category programs
  */
 export const rememberSignedIn = (signedIn: boolean) =>
-  O.match(O.flatten(flagText(signedIn)), {
-    onNone: () => sharedStorage.remove(signedInKey),
-    onSome: (text) => sharedStorage.write(signedInKey, text)
-  })
+  flagText(signedIn).pipe(
+    O.flatten,
+    O.match({
+      onNone: () => sharedStorage.remove(signedInKey),
+      onSome: (text) => sharedStorage.write(signedInKey, text)
+    })
+  )
 
 /**
  * Whether the person signed out in this tab. Development signs a visitor in as the first test account on its own
@@ -78,14 +81,17 @@ export const rememberSignedIn = (signedIn: boolean) =>
  *
  * @category predicates
  */
-export const signedOutHere = (): boolean => O.contains(readFlag(tabStorage.read(signedOutKey)), true)
+export const signedOutHere = (): boolean => tabStorage.read(signedOutKey).pipe(readFlag, O.contains(true))
 
 // Without storage a sign-out in development is followed by the first test account again: nothing is lost.
 const rememberSignedOut = (signedOut: boolean) =>
-  O.match(O.flatten(flagText(signedOut)), {
-    onNone: () => tabStorage.remove(signedOutKey),
-    onSome: (text) => tabStorage.write(signedOutKey, text)
-  })
+  flagText(signedOut).pipe(
+    O.flatten,
+    O.match({
+      onNone: () => tabStorage.remove(signedOutKey),
+      onSome: (text) => tabStorage.write(signedOutKey, text)
+    })
+  )
 
 /**
  * Tells the other tabs of this browser that who is signed in may have changed. Outside this file, for
@@ -161,7 +167,12 @@ export const takeEnded = (who: O.Option<Member>): O.Option<string> => {
   return kept.pipe(
     O.flatMap(readEnded),
     // Kept for a member, and that member is `who`: an ending kept for nobody leads nowhere, whoever signs in.
-    O.filter(({ of }) => O.exists(keyOfMember(who), (mine) => O.contains(of, mine))),
+    O.filter(({ of }) =>
+      who.pipe(
+        keyOfMember,
+        O.exists((mine) => O.contains(of, mine))
+      )
+    ),
     O.flatMap(({ at }) => S.decodeOption(ReturnPath)(at))
   )
 }

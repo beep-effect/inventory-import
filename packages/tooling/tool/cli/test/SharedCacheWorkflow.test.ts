@@ -94,8 +94,14 @@ const cacheOf = (job: Job) => {
       A.findFirst(steps, (step) => isSharedCache(step) || runsTurbo(step)),
       isSharedCache
     ),
-    name: O.getOrUndefined(O.flatMap(cache, (step) => O.fromUndefinedOr(step.name))),
-    env: O.getOrUndefined(O.flatMap(cache, (step) => O.fromUndefinedOr(step.env)))
+    name: cache.pipe(
+      O.flatMap((step) => O.fromUndefinedOr(step.name)),
+      O.getOrUndefined
+    ),
+    env: cache.pipe(
+      O.flatMap((step) => O.fromUndefinedOr(step.env)),
+      O.getOrUndefined
+    )
   }
 }
 

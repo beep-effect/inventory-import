@@ -228,11 +228,20 @@ const passes: {
   // On a column of numbers each comparison reads the typed value as a number; on any other only eq and ne compare, as
   // text.
   const asNumbers = (compare: (n: number, wanted: number) => boolean): O.Option<boolean> =>
-    O.flatMap(number, (n) => O.map(O.flatMap(typed, asNumber), (wanted) => compare(n, wanted)))
+    O.flatMap(number, (n) =>
+      typed.pipe(
+        O.flatMap(asNumber),
+        O.map((wanted) => compare(n, wanted))
+      )
+    )
   const equal = (same: boolean): O.Option<boolean> =>
     O.match(number, {
       onNone: () => O.map(typed, (first) => (Str.toLowerCase(first) === text) === same),
-      onSome: (n) => O.map(O.flatMap(typed, asNumber), (wanted) => (n === wanted) === same)
+      onSome: (n) =>
+        typed.pipe(
+          O.flatMap(asNumber),
+          O.map((wanted) => (n === wanted) === same)
+        )
     })
   return FilterOperator.match(filter.operator, {
     isEmpty: () => O.some(!filled),

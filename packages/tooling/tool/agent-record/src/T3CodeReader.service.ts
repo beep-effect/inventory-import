@@ -152,9 +152,10 @@ export const makeT3CodeReader = (input: {
     )
     const id = t3ThreadOf(file)
     const whole = CaptureMethod.guards.Rewritten(source.capture)
-    const previous = O.getOrElse(
-      O.map(O.filter(after, Cursor.guards.Changes), (cursor) => cursor.through),
-      () => 0
+    const previous = after.pipe(
+      O.filter(Cursor.guards.Changes),
+      O.map((cursor) => cursor.through),
+      O.getOrElse(() => 0)
     )
     const result = yield* readOnly((db) => {
       db.exec("BEGIN")

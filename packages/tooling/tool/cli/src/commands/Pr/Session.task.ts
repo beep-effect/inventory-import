@@ -200,13 +200,13 @@ const claudePart = Effect.fn("Session.claudePart")(function* (
   return {
     found: {
       sessionId: key(id),
-      name: O.flatMap(
-        O.orElse(indexName, () => sidecar.found),
-        title
+      name: indexName.pipe(
+        O.orElse(() => sidecar.found),
+        O.flatMap(title)
       ),
-      entrypoint: O.flatMap(
-        O.orElse(variables.claudeEntrypoint, () => O.flatMap(index.found, (found) => found.entrypoint)),
-        slug
+      entrypoint: variables.claudeEntrypoint.pipe(
+        O.orElse(() => O.flatMap(index.found, (found) => found.entrypoint)),
+        O.flatMap(slug)
       ),
       model: O.flatMap(model.found, slug)
     },
@@ -245,23 +245,19 @@ const codexPart = Effect.fn("Session.codexPart")(function* (
   return {
     found: {
       sessionId: key(rootId),
-      name: O.flatMap(
-        O.orElse(named, () => indexed.found),
-        title
+      name: named.pipe(
+        O.orElse(() => indexed.found),
+        O.flatMap(title)
       ),
-      entrypoint: O.flatMap(
-        O.map(
-          O.filter(
-            O.flatMap(root.found, (row) => row.source),
-            S.is(CodexSource)
-          ),
-          codexEntrypoint
-        ),
-        slug
+      entrypoint: root.found.pipe(
+        O.flatMap((row) => row.source),
+        O.filter(S.is(CodexSource)),
+        O.map(codexEntrypoint),
+        O.flatMap(slug)
       ),
-      model: O.flatMap(
-        O.flatMap(root.found, (row) => row.model),
-        slug
+      model: root.found.pipe(
+        O.flatMap((row) => row.model),
+        O.flatMap(slug)
       )
     },
     notes: [...root.notes, ...indexed.notes]

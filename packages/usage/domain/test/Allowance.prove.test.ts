@@ -66,12 +66,12 @@ layer(NodeServices.layer)("Allowance", (it) => {
         A.map(report.commands, (command) => [command.command, standingOf(command.schema), command.accepted]),
         said
       ).toEqual([["TakeCall", "proved", true]])
-      // Past 4,096 paths the prover proves nothing: a rule or a check that adds paths shows here first. 35 since the
-      // role is asked before the organization, as the catalog asks them (31 when the organization came first).
+      // Past 4,096 paths the prover proves nothing: a rule or a check that adds paths shows here first. The inclusive daily range
+      // is one predicate, and the prover checks 34 paths against the implementation.
       expect(
         A.map(report.commands, (command) => command.paths),
         said
-      ).toEqual([35])
+      ).toEqual([34])
       // `CallTaken` is recorded by `TakeCall`, so no event is left to a decision.
       expect(report.outside).toEqual([])
       // Every check of every schema is one the prover reads, and the code did what it read.
