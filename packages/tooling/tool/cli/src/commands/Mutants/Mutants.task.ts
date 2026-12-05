@@ -1417,6 +1417,7 @@ export const mutants: {
    * **Example** (Reporting an unknown mutant key before starting tests)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import * as Duration from "effect/Duration"
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
@@ -1432,7 +1433,7 @@ export const mutants: {
    * }
    * const run = mutants(() => Effect.void)(flags).pipe(Effect.provide(Vitest.layer))
    * const findings = await Effect.runPromise(inTree(tree, run))
-   * findings.flatMap((finding) => finding._tag === "Unknown" ? finding.keys : []) // => ["wrong-total"]
+   * A.flatMap(findings, (finding) => finding._tag === "Unknown" ? finding.keys : []) // => ["wrong-total"]
    * ```
    */
   (say: Say): (flags: MutantsFlags) => Effect.Effect<ReadonlyArray<MutantsFinding>, RepoError, Repo | Vitest>
@@ -1442,6 +1443,7 @@ export const mutants: {
    * **Example** (Refusing two conflicting mutant selections)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import * as Duration from "effect/Duration"
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
@@ -1457,7 +1459,7 @@ export const mutants: {
    * }
    * const run = mutants(flags, () => Effect.void).pipe(Effect.provide(Vitest.layer))
    * const findings = await Effect.runPromise(inTree(tree, run))
-   * findings.map((finding) => finding._tag) // => ["Usage"]
+   * A.map(findings, (finding) => finding._tag) // => ["Usage"]
    * ```
    */
   (flags: MutantsFlags, say: Say): Effect.Effect<ReadonlyArray<MutantsFinding>, RepoError, Repo | Vitest>
