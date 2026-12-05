@@ -10,7 +10,10 @@ import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
 
 import * as React from "react"
 
@@ -19,13 +22,19 @@ import { allowedGroupings, allowedMetrics } from "../core/Aggregation/Aggregatio
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import type { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
 import { isValueOf } from "../core/Property/Property.behavior.ts"
+import type { Presence, PropertyType } from "../core/Property/Property.model.ts"
 import type { DecodedValue } from "../core/Value/Value.behavior.ts"
 import { isValue } from "../core/Value/Value.behavior.ts"
 import type { FormatRefusedReason } from "../core/ValueFormat/ValueFormat.behavior.ts"
 import type { ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
+import { classify, classifyStructFields } from "./Classify.rules.ts"
 import type { PropertyDescription } from "./Metadata.ts"
+import { CellProblem } from "./NamedCell.ts"
+import type { NamedCell } from "./NamedCell.ts"
 import type { FilterInputOf, Offers } from "./Offers.ts"
 import { filterInputsFor } from "./Offers.ts"
+import { CellName } from "./TableDefinition.ts"
+import type { UntypedField } from "./UntypedField.schema.ts"
 import type { OneDataType, ValueType } from "./ValueType.ts"
 import { ValueTypeProblem, ValueTypes } from "./ValueType.ts"
 
@@ -198,13 +207,19 @@ class ValueEntry {
   readonly problems: ReadonlyArray<ValueTypeProblem>
   /** The format rule its cell writes every value as; `None` when it says none, or when the floor draws it. */
   readonly writes: O.Option<ValueFormat>
+  /**
+   * The words its owner says a value in (a category's "raw-materials"), held behind the schema's guard: `None` for a
+   * value the value type does not admit. `None` when the entry says none, or when the floor draws it.
+   */
+  readonly words: O.Option<(value: unknown) => O.Option<string>>
   constructor(
     type: ValueType<unknown, PropertyTypeKind>,
     draw: (value: unknown, property: PropertyDescription, floor: DataTypeEntries) => Drawn,
     drawTotal: (value: unknown, property: PropertyDescription) => Drawn,
     offers: O.Option<Offers>,
     problems: ReadonlyArray<ValueTypeProblem>,
-    writes: O.Option<ValueFormat>
+    writes: O.Option<ValueFormat>,
+    words: O.Option<(value: unknown) => O.Option<string>>
   ) {
     this.type = type
     this.draw = draw
@@ -212,6 +227,7 @@ class ValueEntry {
     this.offers = offers
     this.problems = problems
     this.writes = writes
+    this.words = words
   }
 
   /** Whether a value is a `ValueEntry` made by {@link Kit.valueType}. */
@@ -221,32 +237,222 @@ class ValueEntry {
 export type { ValueEntry }
 
 /**
- * A kit: the floor, the value types' entries by identity, and the table of value types the adapter reads. A plain
- * value, composed and passed in; nothing is registered globally. The adapter is called with `kit.valueTypes`, so the
- * adapter and the kit can never disagree on which value types exist.
+ * One field of the row a named cell reads beside its value: its name and the property type its schema was classified
+ * as, which a definition's check compares with the row's own.
  *
  * @category models
  */
-export class Kit {
+export interface CellRead {
+  readonly field: string
+  readonly type: PropertyType
+  readonly presence: Presence
+}
+
+/**
+ * A named cell as the kit holds it, its value's type closed behind the registration's guard, as a value type's entry
+ * is. Made only by {@link Kit.withCells}: its schema, and each field it reads, were classified against the kit's own
+ * value types there.
+ */
+class CellEntry {
+  readonly #cellEntry = "CellEntry"
+  readonly name: CellName
+  /** The property type the cell's value schema was classified as: a column of another type cannot name it. */
+  readonly type: PropertyType
+  /** The value type its schema names, when the kit knows one. */
+  readonly valueType: O.Option<ValueTypeApiName>
+  /** The other fields of the row it reads, in the order they were declared. */
+  readonly reads: ReadonlyArray<CellRead>
+  /**
+   * Draws a present value: `Shown` only when the column's property type and the cell's own schema both admit it (and
+   * the row holds every field it reads), otherwise a `Mismatch`.
+   */
+  readonly draw: (value: unknown, property: PropertyDescription, row: unknown) => Drawn
+  /** Its words for a value, when it says one in words; `None` for a value its schema does not admit. */
+  readonly words: O.Option<(value: unknown) => O.Option<string>>
+  constructor(
+    name: CellName,
+    type: PropertyType,
+    valueType: O.Option<ValueTypeApiName>,
+    reads: ReadonlyArray<CellRead>,
+    draw: (value: unknown, property: PropertyDescription, row: unknown) => Drawn,
+    words: O.Option<(value: unknown) => O.Option<string>>
+  ) {
+    this.name = name
+    this.type = type
+    this.valueType = valueType
+    this.reads = reads
+    this.draw = draw
+    this.words = words
+  }
+
+  /** Whether a value is a `CellEntry` made by {@link Kit.withCells}. */
+  static readonly is = (input: unknown): input is CellEntry => P.isReadonlyObject(input) && #cellEntry in input
+}
+
+export type { CellEntry }
+
+/**
+ * What a kit could not take: a value type its table refused, an entry's offers outside its policy, or a cell.
+ *
+ * @category models
+ */
+export type KitProblem = ValueTypeProblem | CellProblem
+
+/**
+ * The shape of a kit's names: each registered cell's name, and the value it draws. Type only.
+ *
+ * @category type-level
+ */
+export type CellsShape = { readonly [name: string]: unknown }
+
+/**
+ * Cells given to a kit under their names.
+ *
+ * @category type-level
+ */
+export type NamedCells = { readonly [name: string]: NamedCell<unknown> }
+
+/**
+ * The value each named cell draws, by name.
+ *
+ * @category type-level
+ */
+export type NamedCellValues<Added extends NamedCells> = {
+  readonly [N in keyof Added]: Added[N] extends NamedCell<infer A> ? A : never
+}
+
+/**
+ * The names of a kit's cells that may draw a column whose present value is `V`: a name is offered only where every
+ * value the column holds is one its cell draws. `CommaList` (a list of texts) is not offered for a list of vendors,
+ * nor `Code` (a text) for a number.
+ *
+ * @category type-level
+ */
+export type CellFor<Cells, V> = {
+  readonly [N in Extract<keyof Cells, string>]: [V] extends [Cells[N]] ? N : never
+}[Extract<keyof Cells, string>]
+
+// One value type's entry, as `Kit.valueType` makes it.
+const valueEntryOf = <A, T extends PropertyTypeKind>(type: ValueType<A, T>, entry?: Entry<A, T>): ValueEntry => {
+  // Built once for the entry, never on a draw.
+  const is = S.is(type.schema)
+  const expected: string = O.getOrElse(type.identity, () => type.dataType)
+  if (entry === undefined) {
+    return new ValueEntry(
+      type,
+      (value, property, floor) =>
+        is(value) ? drawByDataType(floor, type.dataType, value, property) : Drawn.Mismatch({ expected }),
+      () => Drawn.Mismatch({ expected }),
+      O.none(),
+      [],
+      O.none(),
+      O.none()
+    )
+  }
+  const policy = withinPolicy(type.dataType, entry)
+  return new ValueEntry(
+    type,
+    (value, property) =>
+      is(value) && isValueOf(property.definition.dataType)(value)
+        ? Drawn.Shown({ element: element(entry.cell, value, property) })
+        : Drawn.Mismatch({ expected }),
+    (value, property) => totalOf(entry.total, type.dataType, value, property, expected),
+    O.some(policy.kept),
+    A.map(A.match(policy.dropped, { onEmpty: () => [], onNonEmpty: (offers) => [offers] }), (offers) =>
+      ValueTypeProblem.cases.OffersOutsidePolicy.make({ identity: type.identity, dataType: type.dataType, offers })
+    ),
+    O.fromUndefinedOr(entry.writes),
+    O.map(
+      O.fromUndefinedOr(entry.words),
+      (say) =>
+        (value: unknown): O.Option<string> =>
+          is(value) ? O.some(say(value)) : O.none()
+    )
+  )
+}
+
+// One named cell's registration: its schema and each field it reads classified against the kit's value types, or every
+// field the adapter refused, each path starting at the cell's name. The cell's draw is held to its column's property
+// type, then to its own schema, before it is called.
+const register = (
+  valueTypes: ValueTypes,
+  name: CellName,
+  cell: NamedCell<unknown>
+): Result.Result<CellEntry, A.NonEmptyReadonlyArray<UntypedField>> => {
+  const value = classify(cell.schema.ast, valueTypes, [name])
+  const reads = classifyStructFields(cell.reads, valueTypes, [name])
+  const refused = A.flatten(A.getFailures([value, reads]))
+  const identifier = O.fromNullishOr(SchemaAST.resolveIdentifier(SchemaAST.toType(cell.schema.ast)))
+  return A.match(refused, {
+    onNonEmpty: (fields) => Result.fail(fields),
+    onEmpty: () =>
+      Result.map(
+        Result.all({ value, reads }),
+        ({ value: classified, reads }) => {
+          const expected: string = O.getOrElse(identifier, () => classified.dataType.type)
+          return new CellEntry(
+            name,
+            classified.dataType,
+            classified.valueType,
+            A.map(reads, ({ apiName, dataType, presence }) => ({ field: apiName, type: dataType, presence })),
+            (drawn, property, row) =>
+              isValueOf(property.definition.dataType)(drawn)
+                ? O.match(cell.element(drawn, property, row), {
+                    onNone: () => Drawn.Mismatch({ expected }),
+                    onSome: (element) => Drawn.Shown({ element })
+                  })
+                : Drawn.Mismatch({ expected }),
+            cell.words
+          )
+        }
+      )
+  })
+}
+
+const decodeCellName = S.decodeOption(CellName)
+
+/**
+ * A kit: the floor, the value types' entries by identity, the table of value types the adapter reads, and the cells
+ * registered under names. A plain value, composed and passed in; nothing is registered globally. The adapter is
+ * called with `kit.valueTypes`, so the adapter and the kit can never disagree on which value types exist.
+ *
+ * **Details**
+ *
+ * `Cells` is the compile time's view of the named cells: each name and the value its cell draws. It is a type only
+ * (`"~cells"`, never set), covariant, so a kit with cells is still a `Kit`. The run time holds the same cells as
+ * erased entries in `cells`.
+ *
+ * @category models
+ */
+export class Kit<Cells extends CellsShape = {}> {
   readonly #kit = "Kit"
   readonly byDataType: DataTypeEntries
   readonly byValueType: HashMap.HashMap<ValueTypeApiName, ValueEntry>
   readonly valueTypes: ValueTypes
-  readonly #entryProblems: ReadonlyArray<ValueTypeProblem>
+  /** The named cells, each closed behind its registration's guard. */
+  readonly cells: HashMap.HashMap<CellName, CellEntry>
+  /** The compile time's names: each registered name and the value its cell draws. Never set: a type only. */
+  declare readonly "~cells": Cells
+  readonly #entryProblems: ReadonlyArray<KitProblem>
   private constructor(
     byDataType: DataTypeEntries,
     byValueType: HashMap.HashMap<ValueTypeApiName, ValueEntry>,
     valueTypes: ValueTypes,
-    entryProblems: ReadonlyArray<ValueTypeProblem>
+    cells: HashMap.HashMap<CellName, CellEntry>,
+    entryProblems: ReadonlyArray<KitProblem>
   ) {
     this.byDataType = byDataType
     this.byValueType = byValueType
     this.valueTypes = valueTypes
+    this.cells = cells
     this.#entryProblems = entryProblems
   }
 
-  /** What the kit's table of value types did not take, and the offers its entries had dropped. Every kit is tested to have none. */
-  get problems(): ReadonlyArray<ValueTypeProblem> {
+  /**
+   * What the kit's table of value types did not take, the offers its entries had dropped, and the cells it did not
+   * register. Every kit is tested to have none.
+   */
+  get problems(): ReadonlyArray<KitProblem> {
     return A.appendAll(this.valueTypes.problems, this.#entryProblems)
   }
 
@@ -275,7 +481,7 @@ export class Kit {
 
   /** The floor. A missing data type, a cell of the wrong value, or an offer outside the policy is a compile error. */
   static readonly byDataType = (entries: DataTypeEntries): Kit =>
-    new Kit(entries, HashMap.empty(), ValueTypes.empty, [])
+    new Kit(entries, HashMap.empty(), ValueTypes.empty, HashMap.empty(), [])
 
   /**
    * One value type's entry. Its cell receives the schema's decoded type, and its offers are bounded by the value
@@ -294,60 +500,94 @@ export class Kit {
       type: ValueType<A, T> & OneDataType<NoInfer<T>>,
       entry: Entry<NoInfer<A>, NoInfer<T>>
     ): ValueEntry
-  } = <A, T extends PropertyTypeKind>(type: ValueType<A, T>, entry?: Entry<A, T>): ValueEntry => {
-    // Built once for the entry, never on a draw.
-    const is = S.is(type.schema)
-    const expected: string = O.getOrElse(type.identity, () => type.dataType)
-    if (entry === undefined) {
-      return new ValueEntry(
-        type,
-        (value, property, floor) =>
-          is(value) ? drawByDataType(floor, type.dataType, value, property) : Drawn.Mismatch({ expected }),
-        () => Drawn.Mismatch({ expected }),
-        O.none(),
-        [],
-        O.none()
-      )
-    }
-    const policy = withinPolicy(type.dataType, entry)
-    return new ValueEntry(
-      type,
-      (value, property) =>
-        is(value) && isValueOf(property.definition.dataType)(value)
-          ? Drawn.Shown({ element: element(entry.cell, value, property) })
-          : Drawn.Mismatch({ expected }),
-      (value, property) => totalOf(entry.total, type.dataType, value, property, expected),
-      O.some(policy.kept),
-      A.map(A.match(policy.dropped, { onEmpty: () => [], onNonEmpty: (offers) => [offers] }), (offers) =>
-        ValueTypeProblem.cases.OffersOutsidePolicy.make({ identity: type.identity, dataType: type.dataType, offers })
-      ),
-      O.fromUndefinedOr(entry.writes)
-    )
-  }
+  } = valueEntryOf
 
   // This rests on `ValueTypes.add` in `table/ValueType.ts`, whose rule
   // explorations/data-table/decisions/2026-12-04-a-value-types-identity-is-checked-at-run-time.md settles: each
   // entry goes through the kit's own ValueTypes.add, so the first of an identity wins for the adapter and the kit
   // alike; a later one, or one with no identity, is a problem and changes nothing.
-  /** Refines a kit with value types' entries, in order. Returns a new kit. */
+  /** Refines a kit with value types' entries, in order. Returns a new kit, its named cells kept. */
   static readonly byValueType: {
-    (entries: ReadonlyArray<ValueEntry>): (kit: Kit) => Kit
-    (kit: Kit, entries: ReadonlyArray<ValueEntry>): Kit
+    (entries: ReadonlyArray<ValueEntry>): <Cells extends CellsShape>(kit: Kit<Cells>) => Kit<Cells>
+    <Cells extends CellsShape>(kit: Kit<Cells>, entries: ReadonlyArray<ValueEntry>): Kit<Cells>
   } = dual(
     2,
-    (kit: Kit, entries: ReadonlyArray<ValueEntry>): Kit =>
+    <Cells extends CellsShape>(kit: Kit<Cells>, entries: ReadonlyArray<ValueEntry>): Kit<Cells> =>
       A.reduce(entries, kit, (acc, entry) => {
         const added = ValueTypes.add(acc.valueTypes, entry.type)
         const byValueType = O.match(entry.type.identity, {
           onNone: () => acc.byValueType,
           onSome: (identity) => (added.taken ? HashMap.set(acc.byValueType, identity, entry) : acc.byValueType)
         })
-        return new Kit(
+        return new Kit<Cells>(
           acc.byDataType,
           byValueType,
           added.valueTypes,
+          acc.cells,
           added.taken ? A.appendAll(acc.#entryProblems, entry.problems) : acc.#entryProblems
         )
       })
+  )
+
+  /**
+   * Registers cells under their names, in order. Returns a new kit whose names say, at compile time, the value each
+   * cell draws.
+   *
+   * **Details**
+   *
+   * Each cell's schema, and each field it reads, is classified against the kit's own value types, so register cells
+   * after the value types they name. A schema the adapter cannot type is not registered (`CellShapeRefused`); a name
+   * already taken keeps its first cell (`CellNamedTwice`); a name that is not PascalCase is not registered
+   * (`NotACellName`). Each is listed in the kit's problems.
+   *
+   * @example Kit.withCells(kit, { Code: NamedCell.of(S.String, Cell.Code) })
+   */
+  static readonly withCells: {
+    <const Added extends NamedCells>(
+      added: Added
+    ): <Cells extends CellsShape>(kit: Kit<Cells>) => Kit<Cells & NamedCellValues<Added>>
+    <Cells extends CellsShape, const Added extends NamedCells>(
+      kit: Kit<Cells>,
+      added: Added
+    ): Kit<Cells & NamedCellValues<Added>>
+  } = dual(
+    2,
+    <Cells extends CellsShape, Added extends NamedCells>(
+      kit: Kit<Cells>,
+      added: Added
+    ): Kit<Cells & NamedCellValues<Added>> => {
+      const given: NamedCells = added
+      const registered = A.reduce(
+        R.toEntries(given),
+        { cells: kit.cells, problems: kit.#entryProblems },
+        (acc, [given, cell]) =>
+          O.match(decodeCellName(given), {
+            onNone: () => ({
+              cells: acc.cells,
+              problems: A.append(acc.problems, CellProblem.cases.NotACellName.make({ name: given }))
+            }),
+            onSome: (name) =>
+              HashMap.has(acc.cells, name)
+                ? {
+                    cells: acc.cells,
+                    problems: A.append(acc.problems, CellProblem.cases.CellNamedTwice.make({ cell: name }))
+                  }
+                : Result.match(register(kit.valueTypes, name, cell), {
+                    onFailure: (fields) => ({
+                      cells: acc.cells,
+                      problems: A.append(acc.problems, CellProblem.cases.CellShapeRefused.make({ cell: name, fields }))
+                    }),
+                    onSuccess: (entry) => ({ cells: HashMap.set(acc.cells, name, entry), problems: acc.problems })
+                  })
+          })
+      )
+      return new Kit<Cells & NamedCellValues<Added>>(
+        kit.byDataType,
+        kit.byValueType,
+        kit.valueTypes,
+        registered.cells,
+        registered.problems
+      )
+    }
   )
 }

@@ -254,6 +254,34 @@ export const symbolKey: {
     refused(A.append(path, String(key)), { _tag: "SymbolKey", description: O.fromUndefinedOr(key.description) })
 )
 
+type ClassifiedFields = Result.Result<ReadonlyArray<StructFieldType>, A.NonEmptyReadonlyArray<UntypedField>>
+
+/**
+ * Classifies a struct's declared fields, keeping each refusal at its path. Named cells use the same field rules
+ * for the siblings they read.
+ *
+ * @category projections
+ */
+export const classifyStructFields: {
+  (valueTypes: ValueTypes, path: ReadonlyArray<string>): (node: SchemaAST.Objects) => ClassifiedFields
+  (node: SchemaAST.Objects, valueTypes: ValueTypes, path: ReadonlyArray<string>): ClassifiedFields
+} = dual(3, (node: SchemaAST.Objects, valueTypes: ValueTypes, path: ReadonlyArray<string>): ClassifiedFields => {
+  if (A.isReadonlyArrayNonEmpty(node.indexSignatures)) {
+    return refused(path, { _tag: "IndexSignature" })
+  }
+  const results = A.flatMap(
+    node.propertySignatures,
+    (signature): Array<Result.Result<StructFieldType, A.NonEmptyReadonlyArray<UntypedField>>> =>
+      P.isString(signature.name)
+        ? [structField(signature.name, signature, valueTypes, path)]
+        : P.isSymbol(signature.name)
+          ? [symbolKey(signature.name, path)]
+          : []
+  )
+  const problems = A.flatten(A.getFailures(results))
+  return A.isReadonlyArrayNonEmpty(problems) ? Result.fail(problems) : Result.succeed(A.getSuccesses(results))
+})
+
 // A value inside a value that may be absent, or an element of a list, must itself be present: a cell cannot tell two
 // absences apart, and a list's empty slot has no column.
 const absentInside = (path: ReadonlyArray<string>) => (classified: Classified): Classify =>
@@ -349,24 +377,8 @@ const structural = (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyAr
             )
           : refuse(path, { _tag: "Tuple" })
       },
-      Objects: (node) => {
-        if (A.isReadonlyArrayNonEmpty(node.indexSignatures)) {
-          return refuse(path, { _tag: "IndexSignature" })
-        }
-        const results = A.flatMap(
-          node.propertySignatures,
-          (signature): Array<Result.Result<StructFieldType, A.NonEmptyReadonlyArray<UntypedField>>> =>
-          P.isString(signature.name)
-            ? [structField(signature.name, signature, valueTypes, path)]
-            : P.isSymbol(signature.name)
-              ? [symbolKey(signature.name, path)]
-              : []
-        )
-        const refused = A.flatten(A.getFailures(results))
-        return A.isReadonlyArrayNonEmpty(refused)
-          ? Result.fail(refused)
-          : Result.succeed(plain(StructType.make({ fields: A.getSuccesses(results) })))
-      },
+      Objects: (node) =>
+        Result.map(classifyStructFields(node, valueTypes, path), (fields) => plain(StructType.make({ fields }))),
       Suspend: () => refuse(path, { _tag: "Recursive" }),
       Null: noTableType(path),
       Undefined: noTableType(path),

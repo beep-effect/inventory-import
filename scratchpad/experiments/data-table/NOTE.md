@@ -1746,3 +1746,31 @@ Where it differs from the report, and why:
   either gives one a `part` or drops it.
 - **`TableDefinition.Encoded` and the rest** use the named encoded types (`PropertyApiName.Encoded`, ...) where the report
   writes `string`; the same types.
+
+### Step 2, named cells
+
+`Kit.withCells` registers `Code`, `CommaList`, `VendorNames` and `AddedBy` in the experiment kit. It classifies each
+cell's value and declared sibling fields with the kit's value types. The kit reports an invalid name, a duplicate
+name or an unsupported shape. The first registration of a name stays. `CellFor` gives the builder the names that
+accept every present value of a column. At draw time the cell's schema still guards the value. The test for a
+stock-code cell on a plain text column reaches `Mismatch` and renders "Not a valid sku".
+
+`AddedBy` receives a timestamp and a projection containing `createdBy`. The sibling must pass its decoded schema.
+The test draws the same timestamp with a missing or numeric author and gets `Mismatch` in both cases. The kit
+records each sibling's name, property type and presence for the definition check.
+
+Category and Dimensions draw from their catalog value types. The resolver looks for words on the inline override,
+then the named cell, the value type and the floor. The paired Items test uses the same 180 rows for both tables.
+It compares cell markup, labels, offers and search terms, and checks the category words shared by sort and facets.
+The Category group heading says the same words with a hover title supplied by the value type's cell.
+
+Step 4 must resolve the registered name and refuse an unknown cell, a cell for another property type, or a missing
+or incompatible sibling. Compare the whole property type, including list elements and struct fields, and account
+for the row field's presence. Step 5 must apply `CellFor` at the builder's named-cell option and switch Items to
+the definition. The paired test currently passes the registered entries to the test table through
+`Override.named`. The browser comparison of the Category group heading belongs to that switch. At graduation,
+move `dimensionsText` to a package the catalog kit can import.
+
+`bun run beep scratch test data-table` passed 925 tests in 68 files with one worker. `bun run beep scratch check`
+reported zero data-table diagnostics. The full scratch check exited 1 on two scratchpad config differences and
+diagnostics in documentation-site and ts-morph-probe. Browser evidence is pending step 5.

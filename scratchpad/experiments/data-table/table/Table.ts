@@ -53,7 +53,7 @@ export type TableProblem = Data.TaggedEnum<{
   NotAColumn: { readonly name: string }
   /** An override's format the column's data type does not admit, or whose sibling is missing or not text. */
   FormatRefused: { readonly name: string; readonly violation: FormatViolation }
-  /** An override that gives both a cell and a format: the cell draws, and the format is never used. */
+  /** An override that gives both a cell (written or named) and a format: the cell draws, and the format is never used. */
   CellAndFormat: { readonly name: string }
   /**
    * A column named as one of the address's own keys (`group`, `sort`): its filter would be read as the view or the
@@ -130,7 +130,7 @@ const formatProblems = <Row, A>(
     onNone: (): ReadonlyArray<TableProblem> => [],
     onSome: (rule) =>
       A.appendAll(
-        override.cell === undefined ? [] : [TableProblem.CellAndFormat({ name })],
+        override.cell === undefined && override.named === undefined ? [] : [TableProblem.CellAndFormat({ name })],
         O.match(
           A.findFirst(metadata.ordered, (reader) => reader.name === name),
           {

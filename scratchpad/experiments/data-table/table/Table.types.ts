@@ -2,8 +2,8 @@
  * What the compiler refuses: the judged sketch's usage and its three judges' attacks, on the real modules. Never run;
  * `bun run beep scratch check` type-checks it, and an `@ts-expect-error` whose error is gone fails that check (TS2578).
  *
- * 43 load-bearing `@ts-expect-error` lines: 35 attacks (V = soundness on values, T = on types, E = on effect, A = a
- * screen author, R = reach, F = a reviewer's finding) and 8 of the usage's refusals. A line marked OPEN compiles, and beside it is why it is
+ * 50 load-bearing `@ts-expect-error` lines: 42 attacks (V = soundness on values, T = on types, E = on effect, A = a
+ * screen author, R = reach, F = a reviewer's finding, N = a named cell) and 8 of the usage's refusals. A line marked OPEN compiles, and beside it is why it is
  * left open and what refuses it at run time (`Table.test.ts`). A line marked HOLDS is a control that compiles.
  *
  * @packageDocumentation
@@ -19,17 +19,21 @@ import * as S from "effect/Schema"
 
 import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import type { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
 import type { DecodedValue } from "../core/Value/Value.behavior.ts"
 import { isValue } from "../core/Value/Value.behavior.ts"
 import { catalogValueTypes } from "../kit/CatalogValueTypes.data.ts"
+import { experimentKit } from "../kit/ExperimentKit.data.ts"
 import type { CellValue } from "./CellValue.ts"
-import type { CellProps, Entry, ValueEntry } from "./Kit.ts"
+import type { CellFor, CellProps, Entry, ValueEntry } from "./Kit.ts"
 import { Drawn, Kit } from "./Kit.ts"
 import type { DynamicRow } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
+import type { CellReadingProps } from "./NamedCell.ts"
+import { NamedCell } from "./NamedCell.ts"
 import { Table } from "./Table.ts"
 import type { Cents, Sku as SkuValue } from "./Table.fixture.ts"
 import {
@@ -362,7 +366,58 @@ export const attacks = () => {
     .columns("bin", "counted", "countedOn")
     .column("countedOn", { cell: ({ value }) => value })
 
+  // --- Named cells -------------------------------------------------------------------------------------------------
+
+  // The experiment kit's names, as the compiler reads them: each name and the value its cell draws.
+  type ExperimentCells = (typeof experimentKit)["~cells"]
+
+  // HOLDS N0: a name is offered where every value its column holds is one its cell draws
+  const n0: ReadonlyArray<CellFor<ExperimentCells, string>> = ["Code"]
+  const n0b: CellFor<ExperimentCells, ReadonlyArray<Vendor>> = "VendorNames"
+  const n0c: CellFor<ExperimentCells, ReadonlyArray<string>> = "CommaList"
+
+  // @ts-expect-error N1: a name the kit has not registered
+  const n1: CellFor<ExperimentCells, string> = "Cod"
+
+  // @ts-expect-error N2: CommaList draws a list of texts, never Vendors' list of vendors
+  const n2: CellFor<ExperimentCells, ReadonlyArray<Vendor>> = "CommaList"
+
+  // @ts-expect-error N3: Code draws a text, never a number
+  const n3: CellFor<ExperimentCells, number> = "Code"
+
+  // @ts-expect-error N4: a kit with no cells offers no name
+  const n4: CellFor<(typeof catalogKit)["~cells"], string> = "Code"
+
+  // HOLDS N5: a kit with cells is still a Kit (its names are covariant), so a table takes it
+  const n5: Kit = experimentKit
+
+  // @ts-expect-error N6: a named cell's value type is checked against its cell where it is registered
+  const n6 = NamedCell.of(S.Finite, Text)
+
+  // @ts-expect-error N7: a reading cell receives the fields it declares, typed, and no other
+  const n7 = NamedCell.reading({ by: S.String }, S.String, (props: CellReadingProps<string, { readonly who: string }>) => props.fields.who)
+
+  // @ts-expect-error N8: a named cell cannot be written by hand (a #private brand), so its guard is always its schema's
+  const n8: NamedCell<string> = {
+    schema: S.String,
+    isValue: P.isString,
+    reads: S.Struct({}).ast,
+    element: () => O.none(),
+    words: O.none()
+  }
+
   return {
+    n0,
+    n0b,
+    n0c,
+    n1,
+    n2,
+    n3,
+    n4,
+    n5,
+    n6,
+    n7,
+    n8,
     missingTag,
     sumOfText,
     textFilterOnNumber,
