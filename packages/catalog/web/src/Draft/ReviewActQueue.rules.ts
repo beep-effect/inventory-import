@@ -8,10 +8,43 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { RequestId } from "@inventory/kernel/Ids"
 
+import { QueuedCommand } from "./values/QueuedCommand.value.ts"
+import { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
 import { ActSent, ActWaiting, ReviewActEntry } from "./values/ReviewActEntry.value.ts"
 import { ReviewActSend } from "./values/ReviewActSend.value.ts"
+
+const isRow = QueuedCommand.guards.DecideRow
+const targetsRow = QueuedCommand.isAnyOf(["DecideRow", "UndoRowStep"])
+const pending = ReviewActEntry.isAnyOf(["Waiting", "Sent"])
+
+/** Link a new row press to the pending press it follows on the same view of that row. */
+export const waitingReviewPress: {
+  (act: QueuedReviewAct): (queue: ReadonlyArray<ReviewActEntry>) => ActWaiting
+  (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct): ActWaiting
+} = dual(2, (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct): ActWaiting => {
+  const { command } = act
+  if (!isRow(command)) return ActWaiting.make({ act })
+  // A group command or an undo on this row breaks the sequence. Other rows can progress independently.
+  const prior = A.findLast(queue, ({ act: { command: other } }) =>
+    targetsRow(other) ? other.row === command.row : true
+  )
+  const follows = O.flatMap(prior, (entry) => {
+    const previous = entry.act.command
+    return pending(entry) &&
+      isRow(previous) &&
+      previous.opening === command.opening &&
+      previous.madeOn === command.madeOn &&
+      previous.saw === command.saw &&
+      previous.sawUndone === command.sawUndone &&
+      previous.sawGroup === command.sawGroup
+      ? O.some(entry.act.commandId)
+      : O.none()
+  })
+  return ActWaiting.make({ act, follows })
+})
 
 /** Claim the oldest waiting act only when this tab has no send in flight. */
 export const sendNextAct = (queue: ReadonlyArray<ReviewActEntry>): O.Option<ReviewActSend> => {
@@ -30,6 +63,31 @@ export const acknowledgeAct: {
   (queue: ReadonlyArray<ReviewActEntry>, commandId: RequestId): ReadonlyArray<ReviewActEntry>
 } = dual(2, (queue: ReadonlyArray<ReviewActEntry>, commandId: RequestId): ReadonlyArray<ReviewActEntry> =>
   A.filter(queue, (entry) => !ReviewActEntry.guards.Sent(entry) || entry.act.commandId !== commandId)
+)
+
+/** Persist the row change from this receipt with the next press that explicitly followed it. */
+export const applyReviewReceipt: {
+  (act: QueuedReviewAct, change: number): (queue: ReadonlyArray<ReviewActEntry>) => ReadonlyArray<ReviewActEntry>
+  (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct, change: number): ReadonlyArray<ReviewActEntry>
+} = dual(
+  3,
+  (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct, change: number): ReadonlyArray<ReviewActEntry> => {
+    const remaining = acknowledgeAct(queue, act.commandId)
+    if (!isRow(act.command)) return remaining
+    // A no-op records zero. It can still pass on the change an earlier press in this sequence recorded.
+    const saw = Math.max(change, act.command.saw)
+    return A.map(remaining, (entry) => {
+      if (!ReviewActEntry.guards.Waiting(entry) || !O.contains(entry.follows, act.commandId)) return entry
+      const { command } = entry.act
+      if (!isRow(command) || saw <= command.saw) return ActWaiting.make({ act: entry.act })
+      return ActWaiting.make({
+        act: QueuedReviewAct.make({
+          ...entry.act,
+          command: DecideRow.Command.make({ ...command, saw, covered: false, asItReads: false })
+        })
+      })
+    })
+  }
 )
 
 /** On reload any send can have landed. Requeue it in place with its unchanged command id. */

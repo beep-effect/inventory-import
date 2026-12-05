@@ -10,6 +10,8 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { RequestId } from "@inventory/kernel/Ids"
+
 import { $I } from "../../internal/identity.ts"
 import { QueuedActRefused } from "../SendQueuedReviewAct.rules.ts"
 import { QueuedReviewAct } from "./QueuedReviewAct.value.ts"
@@ -33,7 +35,15 @@ const refusalKey = QueuedActRefused.pipe(
 
 /** An act waiting its turn to be sent. */
 export class ActWaiting extends S.Opaque<ActWaiting, { readonly brand: unique symbol }>()(
-  S.Struct({ act: QueuedReviewAct, state: S.tag(ReviewActState.Enum.Waiting) }).pipe(
+  S.Struct({
+    act: QueuedReviewAct,
+    follows: RequestId.pipe(
+      S.annotateKey({ description: "The queued row press whose receipt supplies this press’s next row change" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    state: S.tag(ReviewActState.Enum.Waiting)
+  }).pipe(
     $I.annotate("ActWaiting", {
       description: "A review act waiting its turn to be sent"
     })
@@ -42,6 +52,7 @@ export class ActWaiting extends S.Opaque<ActWaiting, { readonly brand: unique sy
 export declare namespace ActWaiting {
   export interface Encoded {
     readonly act: QueuedReviewAct.Encoded
+    readonly follows?: RequestId.Encoded
     readonly state: "Waiting"
   }
 }
