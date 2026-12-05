@@ -14,7 +14,7 @@ import { schemaSha256 } from "../src/internal/rehearsalStorage.ts"
 import type { RehearsalStorageFixture } from "./fixtures/RehearsalStorageWorker.ts"
 
 // The RPC stub types a snapshot as unserializable because its KV values are `unknown`; the fixture returns one.
-const inspected = (read: () => Promise<RehearsalStorageSnapshot>) => Effect.promise(read)
+const inspected = (read: Parameters<typeof Effect.promise<RehearsalStorageSnapshot>>[0]) => Effect.promise(read)
 
 it.effect(
   "captures exact rows and structured KV, verifies retries, and atomically refuses a mismatch on native storage",

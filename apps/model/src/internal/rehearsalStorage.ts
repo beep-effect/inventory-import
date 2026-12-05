@@ -15,6 +15,8 @@ import * as Str from "effect/String"
 
 import type { DurableObjectStorage, SqlStorage, SqlStorageValue } from "@cloudflare/workers-types"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { $I } from "./identity.ts"
 import { encodeRehearsalSnapshot, rehearsalSnapshotByteLimit } from "./rehearsalEnvelope.ts"
 
@@ -25,7 +27,8 @@ const maxColumns = 64
 const kvPageSize = 8
 const utf8 = new TextEncoder()
 
-const Kind = S.Literals(["table", "index"])
+// literal-case: SQLite's own catalog words, as sqlite_master's type column holds them
+const Kind = LiteralKit(["table", "index"])
 const IntegerText = S.String.check(
   S.makeFilter(
     (value) => {
@@ -44,18 +47,25 @@ const TextHex = S.String.check(
   S.isPattern(/^(?:[0-9A-F]{2})*(?![\s\S])/, { description: "The uppercase hexadecimal bytes of a SQLite text value." })
 )
 const Cell = S.Union([
+  // literal-case: SQLite's typeof() word for a NULL
   S.Tuple([S.Literal("null"), S.Null]).annotateKey({ description: "A SQLite NULL." }),
+  // literal-case: SQLite's typeof() word for an INTEGER
   S.Tuple([S.Literal("integer"), IntegerText]).annotateKey({ description: "A full-width SQLite INTEGER." }),
+  // literal-case: SQLite's typeof() word for a REAL
   S.Tuple([S.Literal("real"), RealNumber]).annotateKey({ description: "A SQLite REAL." }),
+  // literal-case: SQLite's typeof() word for a TEXT
   S.Tuple([S.Literal("text"), TextHex]).annotateKey({ description: "The exact bytes of a SQLite TEXT value." }),
+  // literal-case: SQLite's typeof() word for a BLOB
   S.Tuple([S.Literal("blob"), S.instanceOf(ArrayBuffer)]).annotateKey({ description: "A SQLite BLOB." })
 ])
-const SqlRow = S.Struct({
-  rowid: IntegerText.annotateKey({ description: "The exact signed SQLite rowid as decimal text." }),
-  cells: S.Array(Cell.annotateKey({ description: "One SQLite cell in column order." })).annotateKey({
-    description: "The row's SQLite cells."
-  })
-})
+class SqlRow extends S.Opaque<SqlRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rowid: IntegerText.annotateKey({ description: "The exact signed SQLite rowid as decimal text." }),
+    cells: S.Array(Cell.annotateKey({ description: "One SQLite cell in column order." })).annotateKey({
+      description: "The row's SQLite cells."
+    })
+  }).pipe($I.annotate("SqlRow", { description: "One SQLite row with its original rowid." }))
+) {}
 const SqlIdentifier = S.NonEmptyString.check(
   S.makeFilter((value) => !Str.includes(value, "\0"), { description: "A SQLite identifier without NUL." })
 )
@@ -63,13 +73,15 @@ const Columns = S.Array(SqlIdentifier.annotateKey({ description: "One stored col
   S.isMinLength(1),
   S.isMaxLength(maxColumns)
 )
-const SqlTable = S.Struct({
-  name: SqlIdentifier.annotateKey({ description: "The table name." }),
-  columns: Columns.annotateKey({ description: "All stored column names in schema order." }),
-  rows: S.Array(SqlRow.annotateKey({ description: "One row including its original rowid." })).annotateKey({
-    description: "Rows in ascending signed rowid order."
-  })
-})
+class SqlTable extends S.Opaque<SqlTable, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: SqlIdentifier.annotateKey({ description: "The table name." }),
+    columns: Columns.annotateKey({ description: "All stored column names in schema order." }),
+    rows: S.Array(SqlRow.annotateKey({ description: "One row including its original rowid." })).annotateKey({
+      description: "Rows in ascending signed rowid order."
+    })
+  }).pipe($I.annotate("SqlTable", { description: "All portable data for one SQLite table." }))
+) {}
 const UserSqlIdentifier = SqlIdentifier.check(
   S.makeFilter((value) => !/^(?:sqlite_|_{1,2}cf_)/i.test(value), { description: "A user-owned SQLite identifier." })
 )
@@ -80,49 +92,98 @@ const PortableDdl = S.NonEmptyString.check(
     description: "A single supported CREATE statement without comments or unsupported objects."
   })
 )
-const SqlObject = S.Struct({
-  type: Kind.annotateKey({ description: "A rowid table or explicit index." }),
-  name: UserSqlIdentifier.annotateKey({ description: "The SQLite catalog object name." }),
-  table: UserSqlIdentifier.annotateKey({ description: "The table owning the object." }),
-  ddl: PortableDdl.annotateKey({ description: "The exact SQL stored in the SQLite catalog." })
-}).check(
-  S.makeFilter(
-    ({ type, name, table, ddl }) => (type === "table" ? name === table && tableDdl.test(ddl) : indexDdl.test(ddl)),
-    {
-      description: "A user table or explicit index with matching CREATE syntax."
-    }
-  )
-)
+class SqlObject extends S.Opaque<SqlObject, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: Kind.annotateKey({ description: "A rowid table or explicit index." }),
+    name: UserSqlIdentifier.annotateKey({ description: "The SQLite catalog object name." }),
+    table: UserSqlIdentifier.annotateKey({ description: "The table owning the object." }),
+    ddl: PortableDdl.annotateKey({ description: "The exact SQL stored in the SQLite catalog." })
+  })
+    .check(
+      S.makeFilter(
+        ({ type, name, table, ddl }) =>
+          Kind.is.table(type) ? name === table && tableDdl.test(ddl) : indexDdl.test(ddl),
+        {
+          description: "A user table or explicit index with matching CREATE syntax."
+        }
+      )
+    )
+    .pipe($I.annotate("SqlObject", { description: "One user table or explicit index of the SQLite catalog." }))
+) {}
 const isCell = S.is(Cell)
 const isIntegerText = S.is(IntegerText)
 const isSqlObject = S.is(SqlObject)
+const isColumns = S.is(Columns)
 const sameColumns = S.toEquivalence(Columns)
 const sameTableNames = S.toEquivalence(S.Array(S.String))
-const Snapshot = S.Struct({
-  bookmark: S.NonEmptyString.annotateKey({ description: "The shared bookmark around the source read." }),
-  nativeAlarmMs: S.NullOr(S.Int).annotateKey({ description: "The original native alarm time, kept as evidence." }),
-  kv: S.Array(
-    S.Tuple([
-      S.String.annotateKey({ description: "The exact Durable Object KV key." }),
-      S.Unknown.annotateKey({ description: "The structured Durable Object KV value." })
-    ]).annotateKey({ description: "One Durable Object KV entry." })
-  ).annotateKey({ description: "The structured KV entries in key order." }),
-  schema: S.Array(SqlObject.annotateKey({ description: "One user table or explicit index." })).annotateKey({
-    description: "The exact approved user SQL catalog."
-  }),
-  tables: S.Array(SqlTable.annotateKey({ description: "All portable data for one table." })).annotateKey({
-    description: "The user tables and their rows."
-  })
-}).pipe($I.annotate("RehearsalStorageSnapshot", { description: "The coherent storage of one source object." }))
 
 /**
  * A coherent, bounded snapshot of one source object's storage.
  *
  * @category models
  */
-export type RehearsalStorageSnapshot = typeof Snapshot.Type
+export class RehearsalStorageSnapshot extends S.Opaque<RehearsalStorageSnapshot, { readonly brand: unique symbol }>()(
+  S.Struct({
+    bookmark: S.NonEmptyString.annotateKey({ description: "The shared bookmark around the source read." }),
+    nativeAlarmMs: S.NullOr(S.Int).annotateKey({ description: "The original native alarm time, kept as evidence." }),
+    kv: S.Array(
+      S.Tuple([
+        S.String.annotateKey({ description: "The exact Durable Object KV key." }),
+        S.Unknown.annotateKey({ description: "The structured Durable Object KV value." })
+      ]).annotateKey({ description: "One Durable Object KV entry." })
+    ).annotateKey({ description: "The structured KV entries in key order." }),
+    schema: S.Array(SqlObject.annotateKey({ description: "One user table or explicit index." })).annotateKey({
+      description: "The exact approved user SQL catalog."
+    }),
+    tables: S.Array(SqlTable.annotateKey({ description: "All portable data for one table." })).annotateKey({
+      description: "The user tables and their rows."
+    })
+  }).pipe($I.annotate("RehearsalStorageSnapshot", { description: "The coherent storage of one source object." }))
+) {}
 
-class Refused extends S.TaggedError<Refused, { readonly brand: unique symbol }>($I.id("RehearsalStorageRefused"))(
+/**
+ * The encoded side of a storage snapshot.
+ *
+ * @category models
+ */
+export declare namespace RehearsalStorageSnapshot {
+  /**
+   * A storage snapshot as the transport encodes it.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly bookmark: string
+    readonly nativeAlarmMs: number | null
+    readonly kv: ReadonlyArray<readonly [string, unknown]>
+    readonly schema: ReadonlyArray<{
+      readonly type: "table" | "index"
+      readonly name: string
+      readonly table: string
+      readonly ddl: string
+    }>
+    readonly tables: ReadonlyArray<{
+      readonly name: string
+      readonly columns: ReadonlyArray<string>
+      readonly rows: ReadonlyArray<{
+        readonly rowid: string
+        readonly cells: ReadonlyArray<
+          | readonly ["null", null]
+          | readonly ["integer", string]
+          | readonly ["real", number]
+          | readonly ["text", string]
+          | readonly ["blob", ArrayBuffer]
+        >
+      }>
+    }>
+  }
+}
+
+const isSnapshot = S.is(RehearsalStorageSnapshot)
+
+class RehearsalStorageRefused extends S.TaggedError<RehearsalStorageRefused, { readonly brand: unique symbol }>(
+  $I.id("RehearsalStorageRefused")
+)(
   "RehearsalStorageRefused",
   { message: S.String.annotateKey({ description: "A refusal that contains no stored data." }) },
   { description: "Storage could not be copied faithfully and safely." }
@@ -130,7 +191,7 @@ class Refused extends S.TaggedError<Refused, { readonly brand: unique symbol }>(
 
 function refused(message: string): never {
   // Convert the typed refusal at the native callback boundary so transactionSync rolls back SQL and KV.
-  return Refused.make({ message }).pipe(
+  return RehearsalStorageRefused.make({ message }).pipe(
     Result.fail,
     Result.getOrThrowWith((failure) => failure)
   )
@@ -138,19 +199,20 @@ function refused(message: string): never {
 
 const encoded = (value: unknown): string =>
   Result.getOrThrowWith(encodeRehearsalSnapshot(value), () =>
-    Refused.make({ message: "Storage contains an unsupported value or exceeds the rehearsal size limit." })
+    RehearsalStorageRefused.make({
+      message: "Storage contains an unsupported value or exceeds the rehearsal size limit."
+    })
   )
 
-const bounded =
-  (remaining = rehearsalSnapshotByteLimit) =>
-  (value: unknown) => {
+const bounded = () => {
+  let remaining = rehearsalSnapshotByteLimit
+  return (value: unknown) => {
     remaining -= utf8.encode(encoded(value)).byteLength
     if (remaining < 0) refused("Object exceeds the rehearsal size limit.")
   }
+}
 
-type SqlTable = typeof SqlTable.Type
 type Cell = typeof Cell.Type
-type SqlObject = typeof SqlObject.Type
 type Content = Pick<RehearsalStorageSnapshot, "kv" | "schema" | "tables">
 // One object type, not a union of two, so a Durable Object RPC stub keeps one result type for it.
 type RestoreReceipt = {
@@ -161,11 +223,19 @@ type ContentStorage = Pick<DurableObjectStorage, "kv" | "sql">
 type CaptureStorage = ContentStorage & Pick<DurableObjectStorage, "getAlarm" | "getCurrentBookmark">
 
 const quote = (name: string) => `"${Str.replaceAll(name, '"', '""')}"`
-const rowidNames = ["rowid", "_rowid_", "oid"]
+// Each alias with the case-insensitive match SQLite applies to a column name.
+const rowidNames: ReadonlyArray<readonly [string, RegExp]> = [
+  ["rowid", /^rowid$/i],
+  ["_rowid_", /^_rowid_$/i],
+  ["oid", /^oid$/i]
+]
 const rowidAlias = (columns: ReadonlyArray<string>): string =>
   O.getOrThrowWith(
-    A.findFirst(rowidNames, (alias) => A.every(columns, (column) => Str.toLowerCase(column) !== alias)),
-    () => Refused.make({ message: "The table shadows all SQLite rowid aliases." })
+    O.map(
+      A.findFirst(rowidNames, ([, pattern]) => A.every(columns, (column) => !pattern.test(column))),
+      ([alias]) => alias
+    ),
+    () => RehearsalStorageRefused.make({ message: "The table shadows all SQLite rowid aliases." })
   )
 
 const validateSchema = (schema: ReadonlyArray<SqlObject>) => {
@@ -173,8 +243,9 @@ const validateSchema = (schema: ReadonlyArray<SqlObject>) => {
   if (!A.every(schema, (entry) => isSqlObject(entry))) refused("The object contains unsupported SQL schema.")
 }
 
+// The platform's own tables (KV and the alarm's metadata) are not user storage and are never copied.
 const schemaFrom = (sql: SqlStorage): ReadonlyArray<SqlObject> => {
-  const schema = []
+  const schema: Array<SqlObject> = []
   const entries = sql.exec<{
     readonly type: string
     readonly name: string
@@ -182,7 +253,7 @@ const schemaFrom = (sql: SqlStorage): ReadonlyArray<SqlObject> => {
     readonly ddl: string | null
   }>(
     `SELECT type, name, tbl_name AS "table", sql AS ddl FROM sqlite_master
-     WHERE NOT (type = 'table' AND lower(name) IN ('_cf_kv', '__cf_kv'))
+     WHERE NOT (type = 'table' AND lower(name) IN ('_cf_kv', '__cf_kv', '_cf_metadata'))
        AND NOT (type = 'index' AND sql IS NULL AND lower(substr(name, 1, 17)) = 'sqlite_autoindex_')
      ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END, name COLLATE BINARY
      LIMIT ?`,
@@ -196,7 +267,10 @@ const schemaFrom = (sql: SqlStorage): ReadonlyArray<SqlObject> => {
   return schema
 }
 
-const columnsFrom = (sql: SqlStorage, name: string): ReadonlyArray<string> => {
+const columnsFrom: {
+  (name: string): (sql: SqlStorage) => ReadonlyArray<string>
+  (sql: SqlStorage, name: string): ReadonlyArray<string>
+} = dual(2, (sql: SqlStorage, name: string): ReadonlyArray<string> => {
   const declared = A.map(
     sql
       .exec<{ readonly name: string }>(
@@ -208,21 +282,24 @@ const columnsFrom = (sql: SqlStorage, name: string): ReadonlyArray<string> => {
     (column) => column.name
   )
   const visible = sql.exec(`SELECT * FROM ${quote(name)} LIMIT 0`).columnNames
-  if (!S.is(Columns)(declared) || !sameColumns(declared, visible)) {
+  if (!isColumns(declared) || !sameColumns(declared, visible)) {
     refused("The object contains unsupported SQL columns.")
   }
   return declared
-}
+})
 
-const rowFrom = ([rowid, ...data]: ReadonlyArray<SqlStorageValue>): typeof SqlRow.Type => {
+const rowFrom = ([rowid, ...data]: ReadonlyArray<SqlStorageValue>): SqlRow => {
   if (!isIntegerText(rowid)) refused("A stored SQLite rowid could not be preserved.")
   const cells = A.map(A.chunksOf(data, 2), (cell) =>
     isCell(cell) ? cell : refused("A stored SQLite value could not be preserved.")
   )
-  return { rowid, cells }
+  return SqlRow.make({ rowid, cells })
 }
 
-const tableFrom = (sql: SqlStorage, name: string, countRow: () => void, spend: (value: unknown) => void): SqlTable => {
+const tableFrom: {
+  (name: string, countRow: () => void, spend: (value: unknown) => void): (sql: SqlStorage) => SqlTable
+  (sql: SqlStorage, name: string, countRow: () => void, spend: (value: unknown) => void): SqlTable
+} = dual(4, (sql: SqlStorage, name: string, countRow: () => void, spend: (value: unknown) => void): SqlTable => {
   const columns = columnsFrom(sql, name)
   spend(columns)
   const rowid = `captured.${quote(rowidAlias(columns))}`
@@ -235,39 +312,52 @@ const tableFrom = (sql: SqlStorage, name: string, countRow: () => void, spend: (
     `SELECT CAST(${rowid} AS TEXT), ${A.join(projections, ", ")} FROM ${quote(name)} AS captured ORDER BY ${rowid} LIMIT ?`,
     maxRows + 1
   )
-  const rows = []
+  const rows: Array<SqlRow> = []
   for (const raw of cursor.raw()) {
     countRow()
     const row = rowFrom(raw)
     spend(row)
     rows.push(row)
   }
-  return { name, columns, rows }
-}
+  return SqlTable.make({ name, columns, rows })
+})
 
 function* kvEntries(kv: ContentStorage["kv"]) {
-  let startAfter: string | undefined
+  let startAfter: O.Option<string> = O.none()
   for (;;) {
-    const page = Array.from(kv.list({ limit: kvPageSize, ...(startAfter === undefined ? {} : { startAfter }) }))
+    const page = A.fromIterable(
+      kv.list({
+        limit: kvPageSize,
+        ...O.match(startAfter, { onNone: () => ({}), onSome: (key) => ({ startAfter: key }) })
+      })
+    )
     yield* page
     if (page.length < kvPageSize) return
-    startAfter = page.at(-1)?.[0]
+    startAfter = O.map(A.last(page), ([key]) => key)
   }
 }
 
-const kvFrom = (store: ContentStorage["kv"], spend: (value: unknown) => void): Content["kv"] => {
+const kvFrom: {
+  (spend: (value: unknown) => void): (store: ContentStorage["kv"]) => Content["kv"]
+  (store: ContentStorage["kv"], spend: (value: unknown) => void): Content["kv"]
+} = dual(2, (store: ContentStorage["kv"], spend: (value: unknown) => void): Content["kv"] => {
   const kv: Array<Content["kv"][number]> = []
-  let previous: string | undefined
+  let previous: O.Option<string> = O.none()
   for (const entry of kvEntries(store)) {
     const [key, value] = entry
-    if (key === previous || value === undefined) refused("A stored key or value could not be preserved.")
+    if (O.exists(previous, (stored) => stored === key) || P.isUndefined(value)) {
+      refused("A stored key or value could not be preserved.")
+    }
     if (kv.length >= maxEntries) refused("Object has too many KV entries.")
     spend(entry)
     kv.push(entry)
-    previous = key
+    previous = O.some(key)
   }
   return kv
-}
+})
+
+const isTable = (entry: SqlObject): boolean => Kind.is.table(entry.type)
+const isIndex = (entry: SqlObject): boolean => Kind.is.index(entry.type)
 
 const contents = (storage: ContentStorage): Content => {
   const spend = bounded()
@@ -278,17 +368,14 @@ const contents = (storage: ContentStorage): Content => {
     rowCount += 1
     if (rowCount > maxRows) refused("Object has too many SQL rows.")
   }
-  const tables = A.map(
-    A.filter(schema, (entry) => entry.type === "table"),
-    ({ name }) => tableFrom(storage.sql, name, countRow, spend)
-  )
+  const tables = A.map(A.filter(schema, isTable), ({ name }) => tableFrom(storage.sql, name, countRow, spend))
   return { kv: kvFrom(storage.kv, spend), schema, tables }
 }
 
 /**
  * Read the source only. Refuse a read that straddles a storage change or exceeds the portable limits.
  *
- * @category helpers
+ * @category programs
  */
 export const capture = Effect.fn("Rehearsal.capture")(function* (
   storage: CaptureStorage
@@ -299,7 +386,7 @@ export const capture = Effect.fn("Rehearsal.capture")(function* (
   const finalAlarm = yield* Effect.promise(() => storage.getAlarm())
   const finalBookmark = yield* Effect.promise(() => storage.getCurrentBookmark())
   if (bookmark !== finalBookmark || nativeAlarmMs !== finalAlarm) refused("Source storage changed during capture.")
-  if (!S.is(Snapshot)(snapshot)) refused("Source storage could not be represented faithfully.")
+  if (!isSnapshot(snapshot)) refused("Source storage could not be represented faithfully.")
   encoded(snapshot)
   return snapshot
 })
@@ -307,7 +394,7 @@ export const capture = Effect.fn("Rehearsal.capture")(function* (
 /**
  * Hash the exact serialized SQL catalog for an independently provisioned operator approval.
  *
- * @category helpers
+ * @category converting
  */
 export const schemaSha256 = Effect.fn("Rehearsal.schemaSha256")(function* (
   schema: RehearsalStorageSnapshot["schema"]
@@ -324,7 +411,7 @@ export const schemaSha256 = Effect.fn("Rehearsal.schemaSha256")(function* (
 /**
  * Count entries, user tables and SQL rows without exposing their contents.
  *
- * @category helpers
+ * @category getters
  */
 export const storageCounts = (snapshot: Content) => ({
   kvEntries: snapshot.kv.length,
@@ -333,12 +420,9 @@ export const storageCounts = (snapshot: Content) => ({
 })
 
 const validateStorageMembership = ({ kv, schema, tables }: Content): void => {
-  const catalogNames = A.map(
-    A.filter(schema, ({ type }) => type === "table"),
-    ({ name }) => name
-  )
+  const catalogNames = A.map(A.filter(schema, isTable), ({ name }) => name)
   const tableNames = A.map(tables, ({ name }) => name)
-  if (!sameTableNames(catalogNames, tableNames) || A.some(kv, ([, value]) => value === undefined)) {
+  if (!sameTableNames(catalogNames, tableNames) || A.some(kv, ([, value]) => P.isUndefined(value))) {
     refused("The snapshot's storage does not match its schema.")
   }
   for (const { columns, rows } of tables) {
@@ -348,7 +432,7 @@ const validateStorageMembership = ({ kv, schema, tables }: Content): void => {
 }
 
 const validatedContent = (input: unknown): Content => {
-  if (!S.is(Snapshot)(input)) refused("Invalid rehearsal storage snapshot.")
+  if (!isSnapshot(input)) refused("Invalid rehearsal storage snapshot.")
   // The codec refuses unsupported structured values and bounds the complete encoding.
   encoded(input)
   const { kv, schema, tables } = input
@@ -376,7 +460,10 @@ const cellExpression: Record<Cell[0], string> = {
   null: "?"
 }
 
-const insertRows = (sql: SqlStorage, { name, columns, rows }: SqlTable) => {
+const insertRows: {
+  (table: SqlTable): (sql: SqlStorage) => void
+  (sql: SqlStorage, table: SqlTable): void
+} = dual(2, (sql: SqlStorage, { name, columns, rows }: SqlTable): void => {
   if (!sameColumns(columns, columnsFrom(sql, name))) refused("Approved DDL produced different columns.")
   const targets = A.join(A.map([rowidAlias(columns), ...columns], quote), ", ")
   for (const { rowid, cells } of rows) {
@@ -387,34 +474,37 @@ const insertRows = (sql: SqlStorage, { name, columns, rows }: SqlTable) => {
     )
     sql.exec(`INSERT INTO ${quote(name)} (${targets}) VALUES (CAST(? AS INTEGER), ${expressions})`, rowid, ...bindings)
   }
-}
+})
 
-const applyContent = (storage: DurableObjectStorage, content: Content): void => {
-  const tables = A.filter(content.schema, ({ type }) => type === "table")
-  const indexes = A.filter(content.schema, ({ type }) => type === "index")
+const applyContent: {
+  (content: Content): (storage: DurableObjectStorage) => void
+  (storage: DurableObjectStorage, content: Content): void
+} = dual(2, (storage: DurableObjectStorage, content: Content): void => {
+  const tables = A.filter(content.schema, isTable)
+  const indexes = A.filter(content.schema, isIndex)
   for (const { ddl } of tables) storage.sql.exec(ddl)
   for (const table of content.tables) insertRows(storage.sql, table)
   for (const { ddl } of indexes) storage.sql.exec(ddl)
   for (const [key, value] of content.kv) storage.kv.put(key, value)
-}
+})
 
 /**
  * Restore into an inert object. A nonempty object must already match in full. The captured alarm remains in the
  * snapshot even after restore, and the target's native alarm must be absent.
  *
- * @category helpers
+ * @category programs
  */
 export const restore: {
-  (input: unknown, approvedSchemaSha256: string): (storage: DurableObjectStorage) => Effect.Effect<RestoreReceipt>
-  (storage: DurableObjectStorage, input: unknown, approvedSchemaSha256: string): Effect.Effect<RestoreReceipt>
+  (snapshot: unknown, approvedSchemaSha256: string): (storage: DurableObjectStorage) => Effect.Effect<RestoreReceipt>
+  (storage: DurableObjectStorage, snapshot: unknown, approvedSchemaSha256: string): Effect.Effect<RestoreReceipt>
 } = dual(
   3,
   Effect.fn("Rehearsal.restore")(function* (
     storage: DurableObjectStorage,
-    input: unknown,
+    snapshot: unknown,
     approvedSchemaSha256: string
   ): Effect.fn.Return<RestoreReceipt> {
-    const expected = validatedContent(input)
+    const expected = validatedContent(snapshot)
     const expectedSchemaSha256 = yield* schemaSha256(expected.schema)
     if (expectedSchemaSha256 !== approvedSchemaSha256) refused("SQL catalog approval did not match.")
     const targetAlarm = yield* Effect.promise(() => storage.getAlarm())
@@ -425,7 +515,7 @@ export const restore: {
       if (encoded(existing) === expectedEncoding) {
         return { disposition: "already-restored" as const, counts: storageCounts(existing) }
       }
-      if (existing.kv.length !== 0 || existing.schema.length !== 0)
+      if (A.isReadonlyArrayNonEmpty(existing.kv) || A.isReadonlyArrayNonEmpty(existing.schema))
         refused("The rehearsal target has different storage.")
       applyContent(storage, expected)
       const restored = contents(storage)

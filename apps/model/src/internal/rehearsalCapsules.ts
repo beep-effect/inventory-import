@@ -16,7 +16,7 @@ import type { D1Database } from "@cloudflare/workers-types"
 
 import { $I } from "./identity.ts"
 
-class CapsuleRefused extends S.TaggedError<CapsuleRefused, { readonly brand: unique symbol }>(
+class RehearsalCapsuleRefused extends S.TaggedError<RehearsalCapsuleRefused, { readonly brand: unique symbol }>(
   $I.id("RehearsalCapsuleRefused")
 )(
   "RehearsalCapsuleRefused",
@@ -24,9 +24,9 @@ class CapsuleRefused extends S.TaggedError<CapsuleRefused, { readonly brand: uni
   { description: "The isolated transfer buffer refused or could not prove a capsule." }
 ) {}
 
-const refused = (message: string) => CapsuleRefused.make({ message })
+const refused = (message: string) => RehearsalCapsuleRefused.make({ message })
 
-class CapsuleStats extends S.Opaque<CapsuleStats, { readonly brand: unique symbol }>()(
+class RehearsalCapsuleStats extends S.Opaque<RehearsalCapsuleStats, { readonly brand: unique symbol }>()(
   S.Struct({
     parts: S.Int.annotateKey({ description: "The number of stored parts under the digest." }),
     bytes: S.OptionFromNullOr(S.Int).annotateKey({
@@ -35,7 +35,7 @@ class CapsuleStats extends S.Opaque<CapsuleStats, { readonly brand: unique symbo
   }).pipe($I.annotate("RehearsalCapsuleStats", { description: "The stored extent of one capsule." }))
 ) {}
 
-declare namespace CapsuleStats {
+declare namespace RehearsalCapsuleStats {
   /**
    * One aggregate row of the transfer buffer, as D1 returns it.
    *
@@ -46,7 +46,7 @@ declare namespace CapsuleStats {
     readonly bytes: number | null
   }
 }
-const decodeStats = S.decodeUnknownOption(CapsuleStats)
+const decodeStats = S.decodeUnknownOption(RehearsalCapsuleStats)
 
 // Ciphertext is ASCII. Keeping it outside Workflow input/output also covers objects larger
 // than the provider's 1 MiB event limit. These two buffers have no application bindings.
@@ -63,11 +63,11 @@ const hash = (value: string): Effect.Effect<string> =>
   )
 
 const partCount: {
-  (digest: string): (db: D1Database) => Effect.Effect<number, CapsuleRefused>
-  (db: D1Database, digest: string): Effect.Effect<number, CapsuleRefused>
+  (digest: string): (db: D1Database) => Effect.Effect<number, RehearsalCapsuleRefused>
+  (db: D1Database, digest: string): Effect.Effect<number, RehearsalCapsuleRefused>
 } = dual(
   2,
-  Effect.fnUntraced(function* (db: D1Database, digest: string): Effect.fn.Return<number, CapsuleRefused> {
+  Effect.fnUntraced(function* (db: D1Database, digest: string): Effect.fn.Return<number, RehearsalCapsuleRefused> {
     const row = yield* Effect.promise(() =>
       db
         .prepare("SELECT COUNT(*) AS parts, SUM(length(payload)) AS bytes FROM rehearsal_capsule WHERE digest = ?")
@@ -88,15 +88,15 @@ const partCount: {
 )
 
 const orderedParts: {
-  (digest: string, parts: number): (db: D1Database) => Effect.Effect<Array<string>, CapsuleRefused>
-  (db: D1Database, digest: string, parts: number): Effect.Effect<Array<string>, CapsuleRefused>
+  (digest: string, parts: number): (db: D1Database) => Effect.Effect<Array<string>, RehearsalCapsuleRefused>
+  (db: D1Database, digest: string, parts: number): Effect.Effect<Array<string>, RehearsalCapsuleRefused>
 } = dual(
   3,
   Effect.fnUntraced(function* (
     db: D1Database,
     digest: string,
     parts: number
-  ): Effect.fn.Return<Array<string>, CapsuleRefused> {
+  ): Effect.fn.Return<Array<string>, RehearsalCapsuleRefused> {
     const payload: Array<string> = []
     for (let start = 0; start < parts; start += 8) {
       const page = yield* Effect.promise(() =>
@@ -105,7 +105,7 @@ const orderedParts: {
             "SELECT part, payload FROM rehearsal_capsule WHERE digest = ? AND part >= ? AND part < ? ORDER BY part"
           )
           .bind(digest, start, start + 8)
-          .all<{ part: number; payload: string }>()
+          .all<{ readonly part: number; readonly payload: string }>()
       )
       for (const row of page.results) {
         if (row.part !== payload.length || row.payload.length > partSize) {
@@ -118,16 +118,20 @@ const orderedParts: {
   })
 )
 
-/** Check completeness and content integrity when loading an isolated transfer. */
+/**
+ * Check completeness and content integrity when loading an isolated transfer.
+ *
+ * @category programs
+ */
 export const readCapsule: {
-  (digest: string): (db: D1Database) => Effect.Effect<string, CapsuleRefused>
-  (db: D1Database, digest: string): Effect.Effect<string, CapsuleRefused>
+  (digest: string): (db: D1Database) => Effect.Effect<string, RehearsalCapsuleRefused>
+  (db: D1Database, digest: string): Effect.Effect<string, RehearsalCapsuleRefused>
 } = dual(
   2,
   Effect.fn("Rehearsal.readCapsule")(function* (
     db: D1Database,
     digest: string
-  ): Effect.fn.Return<string, CapsuleRefused> {
+  ): Effect.fn.Return<string, RehearsalCapsuleRefused> {
     if (!/^[a-f0-9]{64}$/.test(digest)) return yield* refused("Invalid capsule digest.")
     const parts = yield* partCount(db, digest)
     const payload = yield* orderedParts(db, digest, parts)
@@ -140,16 +144,27 @@ export const readCapsule: {
   })
 )
 
-/** Store encrypted parts under their content digest in the source transfer buffer. */
+/**
+ * Store encrypted parts under their content digest in the source transfer buffer.
+ *
+ * @category programs
+ */
 export const storeCapsule: {
-  (envelope: string): (db: D1Database) => Effect.Effect<{ capsuleSha256: string; parts: number }, CapsuleRefused>
-  (db: D1Database, envelope: string): Effect.Effect<{ capsuleSha256: string; parts: number }, CapsuleRefused>
+  (
+    envelope: string
+  ): (
+    db: D1Database
+  ) => Effect.Effect<{ readonly capsuleSha256: string; readonly parts: number }, RehearsalCapsuleRefused>
+  (
+    db: D1Database,
+    envelope: string
+  ): Effect.Effect<{ readonly capsuleSha256: string; readonly parts: number }, RehearsalCapsuleRefused>
 } = dual(
   2,
   Effect.fn("Rehearsal.storeCapsule")(function* (
     db: D1Database,
     envelope: string
-  ): Effect.fn.Return<{ capsuleSha256: string; parts: number }, CapsuleRefused> {
+  ): Effect.fn.Return<{ readonly capsuleSha256: string; readonly parts: number }, RehearsalCapsuleRefused> {
     if (Str.isEmpty(envelope) || envelope.length > maxCapsuleBytes) {
       return yield* refused("Capsule exceeds the transfer budget.")
     }

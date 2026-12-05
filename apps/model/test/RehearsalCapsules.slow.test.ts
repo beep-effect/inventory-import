@@ -3,7 +3,6 @@ import { URL, fileURLToPath } from "node:url"
 
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
@@ -39,7 +38,9 @@ it.effect(
       (harness) => Effect.promise(() => harness.close())
     )
     yield* Effect.promise(() => harness.listen())
-    const { BufferDB: db } = yield* Effect.promise(() => harness.getWorker<{ BufferDB: D1Database }>().getEnv())
+    const { BufferDB: db } = yield* Effect.promise(() =>
+      harness.getWorker<{ readonly BufferDB: D1Database }>().getEnv()
+    )
     yield* Effect.promise(() =>
       db.exec(
         "CREATE TABLE rehearsal_capsule(digest TEXT NOT NULL, part INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(digest,part))"
@@ -63,7 +64,7 @@ it.effect(
     const restored = yield* storeCapsule(db, value).pipe(Effect.flip, Effect.orDie)
     expect(restored.message).toContain("differs")
     yield* Effect.promise(() => db.exec("DELETE FROM rehearsal_capsule WHERE part=3"))
-    const missing = yield* Effect.exit(readCapsule(db, receipt.capsuleSha256))
-    expect(Exit.isFailure(missing)).toBe(true)
+    const missing = yield* readCapsule(db, receipt.capsuleSha256).pipe(Effect.flip, Effect.orDie)
+    expect(missing.message).toBeTypeOf("string")
   }, Effect.scoped)
 )

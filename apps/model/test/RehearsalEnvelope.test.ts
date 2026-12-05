@@ -1,9 +1,11 @@
 /** Exercises the one-object permit and authenticated snapshot transport with synthetic values. */
 
 import { expect, it } from "@effect/vitest"
+import { fail } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as HashMap from "effect/HashMap"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Base64Url from "effect/encoding/Base64Url"
@@ -39,7 +41,9 @@ const fixture = () => {
 
 /** Expects the effect to fail or die, as a refused permit or a rejected ciphertext does. */
 const refused = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<void> =>
-  Effect.exit(effect).pipe(Effect.map((exit) => expect(Exit.isFailure(exit)).toBe(true)))
+  Effect.exit(effect).pipe(
+    Effect.map(Exit.match({ onSuccess: () => fail("expected a refusal"), onFailure: () => undefined }))
+  )
 
 it.effect(
   "preserves SQLite blobs and structured KV values across different authorization keys",
@@ -140,8 +144,11 @@ it.effect(
     const circular: Array<unknown> = []
     circular.push(circular)
     const repeated = { x: 1 }
-    for (const value of [new Map([["x", 1]]), new Uint8Array([1]), new Array(1), circular, [repeated, repeated]]) {
-      expect(Result.isFailure(encodeRehearsalSnapshot(value))).toBe(true)
+    for (const value of [HashMap.make(["x", 1]), new Uint8Array([1]), new Array(1), circular, [repeated, repeated]]) {
+      Result.match(encodeRehearsalSnapshot(value), {
+        onSuccess: () => fail("expected the value to be refused"),
+        onFailure: (refusal) => expect(refusal.message).toContain("cannot preserve")
+      })
       const failure = yield* sealRehearsalSnapshot(source, scope, value).pipe(Effect.flip, Effect.orDie)
       expect(failure.message).toContain("cannot preserve")
     }

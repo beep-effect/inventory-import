@@ -19,15 +19,21 @@ export class RehearsalStorageFixture extends DurableObject {
       storage.kv.put("progress", { step: 1, completed: [true, false], value: new Uint8Array([0, 255]).buffer })
       for (let index = 0; index < 9; index += 1) storage.kv.put(`key-${index}`, index)
     })
-    return storage.setAlarm(alarmTime).then(() => storage.sync())
+    return Effect.runPromise(
+      Effect.gen(function* () {
+        yield* Effect.promise(() => storage.setAlarm(alarmTime))
+        yield* Effect.promise(() => storage.sync())
+      })
+    )
   }
 
   seedUnsupported(): Promise<void> {
-    this.ctx.storage.sql.exec("CREATE TABLE unsupported (id TEXT PRIMARY KEY) WITHOUT ROWID")
-    return this.ctx.storage.sync()
+    const storage = this.ctx.storage
+    storage.sql.exec("CREATE TABLE unsupported (id TEXT PRIMARY KEY) WITHOUT ROWID")
+    return Effect.runPromise(Effect.promise(() => storage.sync()))
   }
 
-  inspect(changingBookmark = false): Promise<RehearsalStorageSnapshot> {
+  inspect(changingBookmark?: boolean): Promise<RehearsalStorageSnapshot> {
     const storage = this.ctx.storage
     let reads = 0
     // Local workerd has no PITR service. Keep SQL, KV and alarm reads native and supply only the bookmark.
@@ -36,15 +42,18 @@ export class RehearsalStorageFixture extends DurableObject {
         kv: storage.kv,
         sql: storage.sql,
         getAlarm: () => storage.getAlarm(),
-        getCurrentBookmark: () => {
-          reads += 1
-          return Promise.resolve(changingBookmark ? `fixture-bookmark-${reads}` : "fixture-stable-bookmark")
-        }
+        getCurrentBookmark: () =>
+          Effect.runPromise(
+            Effect.sync(() => {
+              reads += 1
+              return changingBookmark === true ? `fixture-bookmark-${reads}` : "fixture-stable-bookmark"
+            })
+          )
       })
     )
   }
 
-  rehearse(snapshot: RehearsalStorageSnapshot, approvedSchemaSha256: string) {
+  rehearse(...[snapshot, approvedSchemaSha256]: readonly [unknown, string]) {
     return Effect.runPromise(restore(this.ctx.storage, snapshot, approvedSchemaSha256))
   }
 

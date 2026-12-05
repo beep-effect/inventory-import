@@ -2,6 +2,8 @@
 
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers"
 
+import * as Effect from "effect/Effect"
+
 import type { RehearsalBindings } from "../../src/internal/rehearsalEntrypoints.ts"
 
 class OriginalCatalogDomain extends DurableObject<RehearsalBindings> {
@@ -10,7 +12,7 @@ class OriginalCatalogDomain extends DurableObject<RehearsalBindings> {
     // Local workerd lacks PITR bookmarks. Keep identity and storage operations native in this fixture.
     const storage = new Proxy(ctx.storage, {
       get: (target, property) => {
-        if (property === "getCurrentBookmark") return () => Promise.resolve("fixture-bookmark")
+        if (property === "getCurrentBookmark") return () => Effect.runPromise(Effect.succeed("fixture-bookmark"))
         const member: unknown = Reflect.get(target, property)
         return typeof member === "function" ? member.bind(target) : member
       }
@@ -27,12 +29,16 @@ class OriginalCatalogDomain extends DurableObject<RehearsalBindings> {
   }
 
   seedFixture(alarmMs: number): Promise<string> {
-    this.ctx.storage.sql.exec("CREATE TABLE fixture (id INTEGER PRIMARY KEY, label TEXT)")
-    this.ctx.storage.sql.exec("INSERT INTO fixture VALUES (?, ?)", 1, "portable")
-    return this.ctx.storage
-      .put("fixture", "portable")
-      .then(() => this.ctx.storage.setAlarm(alarmMs))
-      .then(() => "ready")
+    const storage = this.ctx.storage
+    storage.sql.exec("CREATE TABLE fixture (id INTEGER PRIMARY KEY, label TEXT)")
+    storage.sql.exec("INSERT INTO fixture VALUES (?, ?)", 1, "portable")
+    return Effect.runPromise(
+      Effect.gen(function* () {
+        yield* Effect.promise(() => storage.put("fixture", "portable"))
+        yield* Effect.promise(() => storage.setAlarm(alarmMs))
+        return "ready"
+      })
+    )
   }
 
   override alarm(): void {}
