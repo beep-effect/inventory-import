@@ -10,8 +10,8 @@ description: The dependency repairs, verification and successive reviewer rounds
 | --- | --- | --- |
 | 1 | Repair the two dependency advisories and establish the checked baseline. | done |
 | 2 | Provision the isolated staging credential and verify its account boundary. | done |
-| 3 | Run all ten reviewer roles, fix each verified item and commit before the next review. | doing |
-| 4 | Verify the final round and publish the one pull request. | todo |
+| 3 | Run all ten reviewer roles, fix each verified item and commit before the next review. | done |
+| 4 | Verify the final round and publish the one pull request. | done |
 
 The first audit ran on `1ac8f3083`. This branch began at `c72e1e9aa`. The earlier pass found the affected ws and minimatch packages in the lockfile. It verified the shared preview and staging credential in source. Its sixteen security tests and three tenancy tests passed locally.
 
@@ -29,3 +29,7 @@ The [Domain span-name patch](../../packages/patches/alchemy-domain/10-bound-live
 The same maintainer owns the upstream handoff for the [live-read query composition patch](../../packages/patches/alchemy-domain/11-compose-live-read-query.patch) when this PR lands. Remove it when the pinned Domain socket transport adds its read parameter without discarding or corrupting an existing member query and passes the regression test unpatched.
 
 The dependency and goal baseline is `ad2027064`. Its tree passed all 684 tasks in both `bun run check:changed` and `bun run check`. Three slow application suites covering sign-in, staging passwords and tenant isolation passed all 25 tests on the staging repair.
+
+## Publication
+
+Round 11 returned zero findings and zero actionable enhancements on `f9a53fdb0`. Both repository checks passed 387 tasks. The publication hook verified that commit against `ac2d537a0`, including both slow-test groups, and GitHub received the packet and repairs in [pull request 1239](https://github.com/beep-effect/inventory-import/pull/1239). The repository evaluates formal goal completion after merge.

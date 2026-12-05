@@ -2,7 +2,7 @@
 type: Goal
 title: Security audit
 description: Repair verified security findings from the inventory-import audit and review each committed repair until reviewers identify no further issue or improvement.
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -27,8 +27,8 @@ Use the [review and fix loop](../../.agents/skills/quality-review-fix-loop/SKILL
 - [x] A frozen install and `bun audit` confirm that the dependency advisories have been addressed.
 - [x] The provisioned staging destination has its own account and deploy credential. The preview token's scoped account policies exclude this destination. Legacy staging remains in the preview account pending cutover.
 - [x] The security and tenancy Vitest suites and checks for each repaired boundary pass.
-- [ ] The review inventory names each round's commit and disposition. A fresh panel identifies zero findings and enhancements in scope.
-- [ ] `bun run check` and the publication preflight pass. The packet and repairs are published in one pull request.
+- [x] The review inventory names each round's commit and disposition. A fresh panel identifies zero findings and enhancements in scope.
+- [x] `bun run check` and the publication preflight pass. The packet and repairs are published in one pull request.
 
 ## Decisions
 
