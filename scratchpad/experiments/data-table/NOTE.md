@@ -1560,6 +1560,11 @@ settles what each assumes; each is one named place, so an answer is a small chan
 - How far past the view rows are drawn (`overscanLines`, `table/RowWindow.rules.ts`): ten lines each side. A tuning
   value, not asked; `virtualFrom` beside it is decided.
 
+- The quiet line under an edited row held in place when the sort moves it (`heldWords.reorders`,
+  `primitives/EditWords.data.ts`): "Its place in the order changes when you move on." The report gives the words for a
+  row that leaves the filter and one that changes group, not for a sort; these are new. For an item no longer stored,
+  the line under it reuses the decided gone words.
+
 Open too, with no marker in the code: R19, R20, R21, R29, the `aria-sort` rule and the range's two ends (see "Choices
 of slice 2"), a missing required value's words (see "Choices of slice 1"), and whether a number box reads "1,000"
 (one of the packet's open questions; no number box is built yet, so nothing carries it).
@@ -1912,9 +1917,10 @@ including phone cards, keyboard controls and the long list, is in the
 
 ## Editing a value in its cell
 
-Steps 1 to 8 of section 8 of
+Steps 1 to 11 of section 8 of
 [the editing report](../../../explorations/data-table/research/11-editing-in-a-cell.md#8-the-steps) are built,
-one commit each. Nothing on screen changes yet: no editor opens, and the screen is not given the write service.
+one commit each (step 9's list notice had a fix of its own). The Derived tab's Items table edits in its cells for an
+editor; with nothing edited it reads as before.
 
 ### What is built
 
@@ -1978,6 +1984,55 @@ one commit each. Nothing on screen changes yet: no editor opens, and the screen 
   section 3.2's table with Items' words; `read(show(v)) = v` for each kind; 1.005 read exactly; Items and Every type
   with no problems; both definition refusals; each of section 8's write tests; and the revision property over random
   sequences of saves, meddles and removals.
+
+### What steps 9 and 10 built
+
+- The editors (`primitives/CellEditor.component.tsx`), the DataGrid's carried over onto the installed components
+  (decision the-editors-are-the-datagrids-carried-over):
+  - a box over the cell (`InputGroup`, `InputGroupInput`) for Text, Whole, Exact and Day, its text selected as it
+    opens, with what the row says beside it: "$" before Unit cost, the row's unit after Qty on hand and Reorder point
+    (`itemAddons`, `DerivedTables.bindings.tsx`); a Day box has the calendar's button beside it (`Calendar` in a
+    `Popover`), read and written by the date filter's own `dateOfDay` and `dayOfDate`;
+  - a list in a popover anchored to the cell (`Command`) for Choice: the cell's value stays drawn under it, the value
+    the editor opened on is checked and highlighted, a pick saves at once, Tab leaves with nothing picked, Escape
+    abandons; under the list, the column's notice of the highlighted value (UoM: "Qty on hand will read 2,455 EA;
+    Reorder point 312 EA", `source/ItemNotices.rules.ts`);
+  - a box's refusal in words in a popover tied to the box (`aria-describedby`), in the destructive colour;
+  - the cell while it saves: a spinner and the value being saved, muted, `aria-busy`;
+  - a refusal for good (no longer allowed, gone) and a conflict, in a popover while focus is on the cell. The conflict
+    says "Someone saved this item meanwhile: Qty on hand is now 1,681." with two outline buttons, "Take 1,681" and
+    "Save 12"; neither is filled, since neither is the default.
+  Every part, portaled or not, is marked `data-cell-editor`. No raw button or input, theme tokens only, and no filled
+  button: the one filled primary of the surface stays the toolbar's.
+- The atoms (`primitives/CellEdit.atoms.ts`). `cellEditKit` makes a table's editing once: each cell's machine as an
+  atom keyed by table, row and property (`Atom.family`, kept alive, so a cell scrolled out of a long list keeps its
+  state); the log; the line; the last cell opened; and a cell waiting to open while its row has a save out, opened
+  once the save answers Saved. A Save intent runs `TableWrite.save` with `Effect.runFork`; its answer is turned into
+  a `SaveAnswer` (`answerOf`, which gives Gone its words) and sent as `Answered`. `access` is Editor, with the
+  definition's columns marked to edit, when the screen holds a write side, and Viewer otherwise.
+- The line under the toolbar (`EditLineBar`, `primitives/EditLine.ts`): the record, the column, the old value and
+  the new ("Brass Pallet Wrap · Qty on hand: 1,680 to 12 · Undo"), an undo's ("12 back to 1,680"), a refused value's
+  sentence, a conflict, and a refused undo's. It draws nothing, and takes no room, until the first.
+- The keys and the grid (`GridRegion.runtime.ts`). The handler reads `editKeyOf` and `editIntent`; a double-click is
+  `doubleClickIntent`, the same choice as F2. Tab and Shift+Tab after a box move to the next or previous column of the
+  row that edits (`tabTarget`), and stay on the cell at the row's last; Tab again leaves the grid.
+- The screen. `DataTable.atoms.ts` composes `itemsWriteLayer` over `scratchItemsLayer` with `Layer.provideMerge`, so
+  the write side shares the one store. `itemsWrite` reads `Effect.serviceOption(ItemsWrite)` for the harness's
+  Editor and gives none for its Viewer (`harnessRole`). `itemsMeddle` is the harness's hands. The harness row gains,
+  on the Derived tab, a Role group (Editor, Viewer) and a Someone else group ("Save as someone else", "Remove"), each
+  acting on the cell the last editor opened on; pressing one keeps focus where it is, so an open editor stays open.
+  `theirValue` (`primitives/CellEditor.rules.ts`) is what someone else saves: a whole number one more, a yes or no
+  turned over, the next of a list, a text with "(theirs)".
+- Held in place (`table/HoldInPlace.rules.ts`, decision an-edited-row-holds-its-place-while-focus-is-in-it). An editor
+  opened on a row records the row's place among the drawn lines (`TableBinding.hold`); `holdInPlace` draws the lines
+  with the row put back there, as the table holds it now. The counts, group counts and totals read what is stored at
+  once. A quiet line under the row says what it will do (`heldMove`): "No longer in this filter: it goes when you move
+  on.", "Now in supplies: it moves when you move on." (the group in its heading's words), that its place in the order
+  changes, or, for an item no longer stored, the gone words. Focus leaving the row lets it go (`GridEdit.focusLine`):
+  to a cell of another line, or out of the grid but not into an editor's own parts.
+- Tests: 1111 in 84 files, up from 1098 in 80: `theirValue`; the double-click and `tabTarget`; the line's sentences;
+  the UoM notice; `holdInPlace` and `heldMove` by example, and `holdInPlace`'s property (the held row drawn once, at
+  its place or last, the others in the query's order).
 
 ### Differences from the report
 
@@ -2044,7 +2099,19 @@ one commit each. Nothing on screen changes yet: no editor opens, and the screen 
 - `editorKeyOf` and `EditorKey` (Confirm, Keep, Abandon) are new. The report names the editor's keys in a table but no
   rule. With a list open, Tab is `Keep`: it leaves with the opened value, so the machine closes it and sends nothing.
 - A double-click is not a key and has no rule here; step 9 opens the editor on it with the same `Edit`/`Explain` choice.
-- The calendar's own keys (its button, arrows, Enter) are not tested: the calendar is not built until step 9.
+- The calendar's own keys (its button, arrows, Enter) are not tested, and the calendar was not opened on screen: no
+  Items column on the Derived tab at rest is a Day that edits.
+- A typed value refused is said in two places: by the box, in a popover tied to it, and on the line, naming the record.
+  The decision on the five sentences puts them on the line; the box's popover is the DataGrid's place for them. The
+  line keeps the refusal after Escape, until the next save.
+- A whole number on the line reads as the cell reads it ("1,680 to 12"), not as the box writes it ("1680"); other
+  kinds read as their box writes them, and a list's value in its owner's words.
+- The report's "Show" link to a held row (section 5) is not built.
+- The machine's Log intent is not used: `afterSent` writes the log on every answer.
+- The held row is recorded when its editor opens, not when its save answers, so its place is the one the person saw.
+  Its note for a sort that moves it, and for an item no longer stored, are not in the report (see "Still
+  provisional").
+- The harness row grows by two groups on the Derived tab. The table, its toolbar and its totals are as before.
 
 ### Seen on screen
 
@@ -2072,40 +2139,57 @@ On the Derived tab at rest at 1440 × 900, after the store change:
 
 390 × 844 and dark mode were not seen for this step.
 
-### For the next builder
+### Seen on screen, steps 9 to 11 (`.scratch/shots/edit-*`, in the primary clone's `.scratch`)
 
-Steps 9 to 11:
-- The atoms: one `CellEdit.state` machine per table, row and property, keyed, with `update` run on each message. A
-  `Save` intent runs `ItemsWrite.save`. Turn its row or `SaveRefused` into a `SaveAnswer`: the stored value of the
-  cell comes from the stored row, and Gone needs words ("This item is not there any more."). `table/EditLog.fixture.ts`
-  `answerOf` is the shape. Then send `Answered`.
-- Call `sending` before each save or undo, and `afterSent` after it, with the `SentEdit` that was sent. Show each
-  `LogNote` through its sentence. Ctrl+Z (`EditIntent.Undo`) runs `undoOf` over each row's revision as the table holds
-  it, and `forgetRow` on ChangedSince.
-- The handler: in `GridRegion.runtime.ts`, read `editKeyOf(event, getIsEditableTarget(target))` and
-  `editIntent(outline, at, key, access)` in place of `gridKeyOf` and `gridIntent`. Match `EditIntent.Grid` exactly as
-  the handler matches a `GridIntent` today. `access` is Viewer when `Effect.serviceOption(ItemsWrite)` is None, and
-  Editor with the definition's columns whose `access` is Edits otherwise. Then check the keys at 1440 × 900 as above.
-- The editors mark their root and every portaled part (the list, the calendar, the popovers) with `data-cell-editor`,
-  so the menus and the grid let their keys be, and so a blur counts as `Away` only when `relatedTarget` leaves all of
-  them. They read keys with `editorKeyOf(editorOf(definition), event)`. `Confirm` reads the draft through the
-  column's box (`readingOf`); turn a refusal's `error.message` into `DraftReading.Unread`, as `EditKeys.test.ts`'s
-  `confirmedOf` does. `Keep` confirms the opened value.
-- A double-click on a body cell takes the same choice as Enter: `Edit` where the column edits, `Explain` for an
-  editor where it does not, nothing for a viewer.
-- A row with a save out opens no other editor until it answers (decision a-row-with-a-save-out-opens-no-other-editor):
-  `EditLog.out` holds the rows.
-- The line after a save needs its saved sentence, "Brass Pallet Wrap · Qty on hand: 8 to 12 · Undo". It is not
-  written yet; put its words beside `logWords`.
-- Step 10's `holdInPlace` and step 11's notes are untouched.
+On a fresh page each time, after the totals row and 300 ms. Light at 1440 × 900 unless said.
+- Nothing edited: headings Name, SKU, Category, UoM, Unit cost, Qty on hand, Active, Vendors at set widths 200, 104,
+  136, 84, 104, 136, 98, 232 (their boxes 1.25 times that, as before); row 1 Brass Washer M6, AAT-7076, components,
+  BX, $26.99, 2,455 BX, Yes, Not set; totals "155 items" then seven "Calculate"; the same toolbar; one
+  `tabindex="0"` in the table; no line under the toolbar. The harness row adds "Role: Editor, Viewer" and "Someone
+  else: Save as someone else, Remove" (both off until an editor has opened).
+- Row 12 (Brass Pallet Wrap), Qty on hand, Enter: a box holding "1680", all selected, "BX" after it. Typed 12, Enter:
+  the cell reads "12 BX", focus stays on it, and the line reads "Brass Pallet Wrap · Qty on hand: 1680 to 12 · Undo"
+  (after the change to whole numbers, "1,680 to 12", seen in dark).
+- Enter, typed 21.5, Enter: the box stays, red, with "Quantity on hand is not a whole number. Write it as digits, for
+  example 120." under it and on the line after "Brass Pallet Wrap · ". Escape: the cell reads 12 BX again.
+- Enter, typed 99, Escape: the cell still reads 12 BX, the line unchanged. Escape never saved.
+- Category on row 12, Enter: the list raw-materials, components, finished-goods, packaging (checked and
+  highlighted), supplies. Down, Enter: the cell reads "supplies"; the line "Brass Pallet Wrap · Category: packaging to
+  supplies · Undo".
+- Ctrl+Z: Category back to packaging, the line "… Category: supplies back to packaging · Undo". Ctrl+Z again: Qty on
+  hand back to 1,680 BX, the line "… Qty on hand: 12 back to 1680", with no Undo left.
+- Viewer, then Enter on Qty on hand: the page's HTML length was the same before and after (848,816), no box, no line.
+- Editor again, a double-click on Unit cost: a box holding "0.57" with "$" before it.
+- Tab from that box: focus on Qty on hand's cell, no editor open, nothing saved. Enter, Tab: focus stays on Qty on
+  hand (the row's last column that edits). Tab again: focus left the grid (the page's body).
+- Seen on a row edited by hand (Save as someone else): Enter on Qty on hand, "Save as someone else" (the box stayed
+  open), typed 12, Enter: "Someone saved this item meanwhile: Qty on hand is now 1,681." with "Take 1,681" and
+  "Save 12"; the line said the same after "Brass Pallet Wrap · ". "Save 12": the cell reads 12 BX, the line "Qty on
+  hand: 1,681 to 12 · Undo".
+- Seen on a row edited by hand (Save as someone else): then "Save as someone else" (13) and Ctrl+Z: "Not undone:
+  someone changed Brass Pallet Wrap since." and the cell reads 13 BX.
+- Seen on a row edited by hand (Remove): under the packaging filter, Enter on Fiberglass Void Fill's Qty on hand,
+  Remove: the row stays, with "No longer in this filter: it goes when you move on." under it (since changed to the
+  gone words) and the count 26; typed 5, Enter: the popover and the line read "This item is not there any more: it
+  may have been taken back with its import."
+- Held under a filter (Category is packaging, 28 items): Fiberglass Crate's Category to supplies. The row stays third
+  with "No longer in this filter: it goes when you move on." under it; the count reads 27. Down: it is gone.
+- Held under a sort (Qty on hand ascending): Stainless Stool, third, 0 to 9,000. It stays third with "Its place in
+  the order changes when you move on." Up: it is gone from the top.
+- Held under a grouping (Category): Oak Hinge in components to supplies. It stays under components (whose heading
+  already reads 28 items) with "Now in supplies: it moves when you move on." Down: it is under "Category: supplies ·
+  38 items".
+- Dark at 1440 × 900: the UoM list on row 1 with "Qty on hand will read 2,455 EA" under it after Up to EA; the
+  refused box and its words; the line after a save. Readable, on the theme's colours.
+- 390 × 844, light and dark: the cards as before; a double-click and Enter on Brass Washer M6's card opened nothing,
+  no `data-cell-editor`, no line, no table; the document 390 px wide. A phone's card does not edit in place.
+- The console, on a fresh page through a save, an undo, a refused value and Escape: no error and no warning, only
+  React's DevTools note. The one error of the session was a module being replaced while it was being edited.
 
+### What is not done
+
+- The calendar was not opened on screen, and Every type does not edit (its binding has no edit).
+- A save on the long sample re-collects every page; its time was not measured.
 - A row of the long sample (ids `00000003-…`) is not in the store, so a save to it answers Gone.
-- `ItemsWrite` is not in the screen's runtime yet. Compose `itemsWriteLayer` with `Layer.provideMerge` over
-  `scratchItemsLayer`, so that it shares the one store, and read it with `Effect.serviceOption`. The harness's
-  meddling comes from `heldItemsWrite(table).meddle`, which needs `HeldItems`.
-- Each save collects all of the selected sample's pages again. The long list is collected only when
-  Long is selected, but a save then re-collects all of it. Watch the time a save takes on Long.
-- `save` answers `ItemRow` with Active and Discontinued derived again. The stored item keeps `stocking`, which no
-  cell edits.
-- `meddle.saveAsSomeoneElse` writes at the stored revision, so it always lands unless the value cannot be held.
-  `meddle.remove` answers Gone for a row that is already gone.
+- The report's "Show" link is not built.
+- The known limit of the chain (someone else storing the very value one revision on) stands.

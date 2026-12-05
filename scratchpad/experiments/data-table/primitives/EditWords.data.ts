@@ -114,7 +114,8 @@ export const editorWords = {
 } as const
 
 /**
- * What the quiet line under an edited row held in place says it will do when focus leaves the row.
+ * What the quiet line under an edited row held in place says it will do when focus leaves the row. The first two are
+ * the editing report's words. PROVISIONAL, not asked: `reorders`, for a row the sort moves, is new.
  *
  * @category data
  */

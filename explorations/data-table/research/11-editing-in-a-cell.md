@@ -967,7 +967,7 @@ too.
 Each step is small, leaves the scratch suite green and the Derived tab reading as today's with nothing edited (the
 handling build's bar), and is one commit. Slice 5's keyboard steps come first; this slice starts after them.
 
-Steps 1 to 8 are built (the experiment's NOTE.md, "Editing a value in its cell", says how and where they differ).
+Steps 1 to 11 are built (the experiment's NOTE.md, "Editing a value in its cell", says how and where they differ).
 
 1. The schemas: `table/Edit.ts` (`ColumnAccess`, `EditValue`, `RowKey`, `Revision`, `CellAt`, `CellEdit`,
    `SavedEdit`, `EditLog`, `EditProblem`), `table/TableWrite.ts` (`SaveRefused`, `TableWrite`), and `DecimalText`
@@ -1048,8 +1048,8 @@ the questions are kept below as they were put. Who edits (`the-editor-role-edits
 (`a-number-box-reads-plain-digits-only`); trimming (`typed-text-is-trimmed-only-where-its-column-says`); a phone's
 card (`nothing-edits-in-place-on-a-phones-card`). Two were read from decisions already answered and not asked: Tab
 does not open the next editor (`editing-a-cell-starts-with-enter-f2-or-a-double-click`), and a viewer sees no sign
-of editing (`the-editor-role-edits-a-cell`). One is still open: whether an edit is undone when its old value was not
-of its column's type.
+of editing (`the-editor-role-edits-a-cell`). The last, whether an edit is undone when its old value was not of its
+column's type, is answered: it is not (`decisions/2026-12-05-an-edit-over-a-value-its-column-cannot-hold-is-not-undone.md`).
 
 Most consequential first; four a round. Each answer is one named rule or one file, so a different answer is a small
 change, said under each option.
