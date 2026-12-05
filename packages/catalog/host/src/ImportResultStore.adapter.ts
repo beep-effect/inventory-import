@@ -28,7 +28,7 @@ import { and, count, desc, eq, inArray, sql } from "drizzle-orm"
 
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { outcomesPageOf, rowOutcomeOf } from "@inventory/catalog-domain/Draft/ImportResult.rules"
@@ -49,7 +49,7 @@ import { StoredOutcome } from "./ImportBatchStore.adapter.ts"
 import { importChangeRow } from "./ImportChangeRow.table.ts"
 import { importOutcomeRow } from "./ImportOutcomeRow.table.ts"
 import { $I } from "./internal/identity.ts"
-import { drizzleReads } from "./internal/reads.ts"
+import { outcomeRowsOf } from "./internal/outcomeRows.ts"
 import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
 
 class Asked extends S.Opaque<Asked, { readonly brand: unique symbol }>()(
@@ -121,24 +121,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client
     const findRows = SqlSchema.findAll({
       Request: Asked,
       Result: S.Unknown,
-      execute: ({ organizationId, importId }) =>
-        query((db) =>
-          db
-            .select({
-              importId: importOutcomeRow.importId,
-              rowNumber: importOutcomeRow.rowNumber,
-              part: importOutcomeRow.part,
-              sku: importOutcomeRow.sku,
-              name: importOutcomeRow.name,
-              outcome: importOutcomeRow.outcome,
-              reason: importOutcomeRow.reason,
-              reasonFormat: importOutcomeRow.reasonFormat,
-              decidedBy: importOutcomeRow.decidedBy
-            })
-            .from(importOutcomeRow)
-            .where(and(eq(importOutcomeRow.organizationId, organizationId), eq(importOutcomeRow.importId, importId)))
-            .orderBy(importOutcomeRow.rowNumber, importOutcomeRow.part)
-        )
+      execute: (asked) => query(outcomeRowsOf(asked))
     })
     const decodeOutcomes = decodeStoredRows({ row: StoredOutcome, step: "ImportResultStore.rowsOf" })
     // A value a rule wrote counts where its row was created or replaced: each row once, each value once, and only

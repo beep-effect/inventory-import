@@ -19,7 +19,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
 
-import type { SQL } from "drizzle-orm"
+import type { SQL, SQLWrapper } from "drizzle-orm"
 import { and, desc, eq, exists, inArray, isNull, notExists, notInArray, sql } from "drizzle-orm"
 
 import { NoRows } from "@beep/d1/D1"
@@ -98,6 +98,25 @@ const takenBackOutcome = {
   decidedBy: sql`NULL`,
   decidedByName: sql`NULL`
 }
+// The outcome rows of an import that read `outcome` and that the select `undone` finds a row for, marked as taken back.
+const outcomesTakenBack = (input: {
+  readonly db: DrizzleBuilders
+  readonly org: string
+  readonly id: string
+  readonly outcome: SQL
+  readonly undone: SQLWrapper
+}) =>
+  input.db
+    .update(importOutcome)
+    .set(takenBackOutcome)
+    .where(
+      and(
+        eq(importOutcome.organizationId, input.org),
+        eq(importOutcome.importId, input.id),
+        eq(importOutcome.outcome, input.outcome),
+        exists(input.undone)
+      )
+    )
 // Items the import created that changed since (`kept`: those an earlier take-back kept; otherwise those a take-back
 // now would keep), as the condition over `item`.
 const changedCreated = (input: {
@@ -296,62 +315,50 @@ export const takeBackOf = Effect.fnUntraced(function* (
     Request: TakeBackScope,
     Result: NoRows,
     build: ({ request: r, db }) =>
-      db
-        .update(importOutcome)
-        .set(takenBackOutcome)
-        .where(
-          and(
-            eq(importOutcome.organizationId, r.org),
-            eq(importOutcome.importId, r.id),
-            eq(importOutcome.outcome, sql`'Created'`),
-            exists(
-              db
-                .select({ one: sql`1` })
-                .from(item)
-                .where(
-                  and(
-                    eq(item.organizationId, r.org),
-                    eq(item.importId, r.id),
-                    eq(item.sourceRow, importOutcome.rowNumber),
-                    eq(item.sourcePart, importOutcome.part),
-                    eq(item.revision, sql`1`),
-                    inArray(item.batchId, ofTakeBack({ db, org: r.org, takeBack: r.takeBack }))
-                  )
-                )
+      outcomesTakenBack({
+        db,
+        org: r.org,
+        id: r.id,
+        outcome: sql`'Created'`,
+        undone: db
+          .select({ one: sql`1` })
+          .from(item)
+          .where(
+            and(
+              eq(item.organizationId, r.org),
+              eq(item.importId, r.id),
+              eq(item.sourceRow, importOutcome.rowNumber),
+              eq(item.sourcePart, importOutcome.part),
+              eq(item.revision, sql`1`),
+              inArray(item.batchId, ofTakeBack({ db, org: r.org, takeBack: r.takeBack }))
             )
           )
-        )
+      })
   })
   // The rows whose replace was undone, from the copies this take-back used.
   const markReplacedOutcomes = yield* Drizzle.statement({
     Request: TakeBackScope,
     Result: NoRows,
     build: ({ request: r, db }) =>
-      db
-        .update(importOutcome)
-        .set(takenBackOutcome)
-        .where(
-          and(
-            eq(importOutcome.organizationId, r.org),
-            eq(importOutcome.importId, r.id),
-            eq(importOutcome.outcome, sql`'Updated'`),
-            exists(
-              db
-                .select({ one: sql`1` })
-                .from(importReplaced)
-                .where(
-                  and(
-                    eq(importReplaced.organizationId, r.org),
-                    eq(importReplaced.importId, r.id),
-                    eq(importReplaced.sourceRow, importOutcome.rowNumber),
-                    eq(importReplaced.sourcePart, importOutcome.part),
-                    eq(importReplaced.restored, sql`1`),
-                    inArray(importReplaced.batchId, ofTakeBack({ db, org: r.org, takeBack: r.takeBack }))
-                  )
-                )
+      outcomesTakenBack({
+        db,
+        org: r.org,
+        id: r.id,
+        outcome: sql`'Updated'`,
+        undone: db
+          .select({ one: sql`1` })
+          .from(importReplaced)
+          .where(
+            and(
+              eq(importReplaced.organizationId, r.org),
+              eq(importReplaced.importId, r.id),
+              eq(importReplaced.sourceRow, importOutcome.rowNumber),
+              eq(importReplaced.sourcePart, importOutcome.part),
+              eq(importReplaced.restored, sql`1`),
+              inArray(importReplaced.batchId, ofTakeBack({ db, org: r.org, takeBack: r.takeBack }))
             )
           )
-        )
+      })
   })
   const removeItems = yield* Drizzle.statement({
     Request: TakeBackScope,
