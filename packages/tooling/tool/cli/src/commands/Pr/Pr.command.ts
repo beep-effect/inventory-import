@@ -41,6 +41,10 @@ export const prOpenCommand = Command.make(
     ),
     base,
     draft: Flag.Boolean("draft").pipe(Flag.withDescription("Open it as a draft"), Flag.withDefault(false)),
+    agentLoop: Flag.Boolean("agent-loop").pipe(
+      Flag.withDescription("Apply the agent-loop label to a new proposal opened by agents loop-proposal"),
+      Flag.withDefault(false)
+    ),
     sweep: Flag.Boolean("sweep").pipe(
       Flag.withDescription(
         "A sweep: labelled `sweep`, and refused while another sweep is open (docs/standards/sweeps.md)"
@@ -61,6 +65,7 @@ export const prOpenCommand = Command.make(
         bodyFile: args.bodyFile,
         base: args.base,
         draft: args.draft,
+        agentLoop: args.agentLoop,
         sweep: args.sweep,
         revert: args.revert
       })

@@ -62,6 +62,7 @@
     "@beep/schema": "workspace:*",
     "@better-auth/core": "catalog:",
     "@better-auth/drizzle-adapter": "catalog:",
+    "@better-auth/i18n": "catalog:",
     "@better-auth/scim": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@effect/sql-d1": "catalog:",
