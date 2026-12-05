@@ -44,7 +44,46 @@ const earlierSends: {
  * @category combinators
  */
 export const deciding: {
+  /**
+   * Data-first. Queueing an accepted field for the next save.
+   *
+   * **Example** (Queueing an accepted field for the next save)
+   *
+   * ```ts
+   * import { deciding } from "@inventory/catalog-web/Draft/DraftPresses.rules"
+   * import { type Book } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import * as O from "effect/Option"
+   *
+   * const book: Book = { unsent: {}, lines: {}, sentBefore: {} }
+   * const choice = O.some(decisionOf({ accepted: ["uom"] }))
+   *
+   * deciding(State.make({}), book, "row-1", choice)
+   * Object.keys(book.unsent) // => ["row-1"]
+   * ```
+   */
   (draft: State, book: Book, rowId: string, decision: O.Option<RowDecision>): void
+  /**
+   * Data-last. Dropping a pending change when the reviewer restores the server value.
+   *
+   * **Example** (Dropping a pending change when the reviewer restores the server value)
+   *
+   * ```ts
+   * import { deciding } from "@inventory/catalog-web/Draft/DraftPresses.rules"
+   * import { type Book } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import * as O from "effect/Option"
+   *
+   * const book: Book = { unsent: {}, lines: {}, sentBefore: {} }
+   * const choice = O.some(decisionOf({ accepted: ["uom"] }))
+   *
+   * deciding(book, "row-1", choice)(State.make({}))
+   * deciding(book, "row-1", O.none())(State.make({}))
+   * Object.keys(book.unsent) // => []
+   * ```
+   */
   (book: Book, rowId: string, decision: O.Option<RowDecision>): (draft: State) => void
 } = dual(4, (draft: State, book: Book, rowId: string, decision: O.Option<RowDecision>): void => {
   const at = heldAt(draft)
@@ -120,7 +159,55 @@ export const deciding: {
  * @category combinators
  */
 export const picking: {
+  /**
+   * Data-first. Removing a row history after choosing the saved decision.
+   *
+   * **Example** (Removing a row history after choosing the saved decision)
+   *
+   * ```ts
+   * import { picking } from "@inventory/catalog-web/Draft/DraftPresses.rules"
+   * import { type Book } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Line } from "@inventory/catalog-web/Draft/values/Line.value"
+   * import { Keep } from "@inventory/catalog-web/Draft/values/Keep.value"
+   * import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
+   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+   * import * as O from "effect/Option"
+   *
+   * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
+   * const book: Book = { unsent: {}, lines: {}, sentBefore: {} }
+   * book.lines["row-1"] = Line.make({ sides: [side], theirs: O.none() })
+   *
+   * const pick = LinePick.make({ rowId: "row-1", keep: Keep.cases.Theirs.make({}) })
+   * picking(State.make({}), book, pick)
+   * Object.keys(book.lines) // => []
+   * ```
+   */
   (draft: State, book: Book, pick: LinePick): void
+  /**
+   * Data-last. Settling a different row leaves this history in place.
+   *
+   * **Example** (Settling a different row leaves this history in place)
+   *
+   * ```ts
+   * import { picking } from "@inventory/catalog-web/Draft/DraftPresses.rules"
+   * import { type Book } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Line } from "@inventory/catalog-web/Draft/values/Line.value"
+   * import { Keep } from "@inventory/catalog-web/Draft/values/Keep.value"
+   * import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
+   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+   * import * as O from "effect/Option"
+   *
+   * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
+   * const book: Book = { unsent: {}, lines: {}, sentBefore: {} }
+   * book.lines["row-1"] = Line.make({ sides: [side], theirs: O.none() })
+   *
+   * const pick = LinePick.make({ rowId: "row-2", keep: Keep.cases.Theirs.make({}) })
+   * picking(book, pick)(State.make({}))
+   * Object.keys(book.lines) // => ["row-1"]
+   * ```
+   */
   (book: Book, pick: LinePick): (draft: State) => void
 } = dual(3, (draft: State, book: Book, { keep, rowId }: LinePick): void => {
   // This tab's decision of the row is on its way: its answer may change what the server holds, and a pick made now
@@ -212,7 +299,43 @@ const takingUp: {
  * @category combinators
  */
 export const takingUpAll: {
+  /**
+   * Data-first. Restoring this tab’s waiting row as a local decision.
+   *
+   * **Example** (Restoring this tab’s waiting row as a local decision)
+   *
+   * ```ts
+   * import { takingUpAll } from "@inventory/catalog-web/Draft/DraftPresses.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
+   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+   * import * as O from "effect/Option"
+   *
+   * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
+   * const kept = Waiting.make({ rows: { "row-1": side }, lines: {}, confirms: O.none(), leftOver: O.none() })
+   *
+   * takingUpAll(State.make({}), kept, true).state.unsent["row-1"]?.here // => true
+   * ```
+   */
   (draft: State, kept: Waiting, here: boolean): Stepped
+  /**
+   * Data-last. Marking a row taken over from a different tab.
+   *
+   * **Example** (Marking a row taken over from a different tab)
+   *
+   * ```ts
+   * import { takingUpAll } from "@inventory/catalog-web/Draft/DraftPresses.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
+   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+   * import * as O from "effect/Option"
+   *
+   * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
+   * const kept = Waiting.make({ rows: { "row-1": side }, lines: {}, confirms: O.none(), leftOver: O.none() })
+   *
+   * takingUpAll(kept, false)(State.make({})).state.unsent["row-1"]?.here // => false
+   * ```
+   */
   (kept: Waiting, here: boolean): (draft: State) => Stepped
 } = dual(3, (draft: State, kept: Waiting, here: boolean): Stepped => {
   const theirs = decisionsIn(kept)
