@@ -9,16 +9,16 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
-import type { PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
-import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import type { PropertyOrConstant, ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
-import { GroupLevel } from "./Group.ts"
+import type { PropertyMetricKind } from "@beep/table-schema/Aggregation.model"
+import type { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import type { PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat.model"
+import { GroupLevel } from "@beep/table-schema/Group"
 import { groups } from "./Group.rules.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 import { shownColumns } from "./TableView.rules.ts"
-import type { TableView } from "./TableView.ts"
-import type { Calculation } from "./Totals.ts"
-import { SummaryRequest, TotalRequest } from "./Totals.ts"
+import type { TableView } from "@beep/table-schema/TableView"
+import type { Calculation } from "@beep/table-schema/Totals"
+import { SummaryRequest, TotalRequest } from "@beep/table-schema/Totals"
 
 /**
  * What a column brings to the totals row: its property, its own format and the metrics its data type admits.

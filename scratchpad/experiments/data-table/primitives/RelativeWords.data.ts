@@ -3,7 +3,7 @@
  *
  * @packageDocumentation
  */
-import type { RelativeRange } from "../table/RelativeRange.ts"
+import type { RelativeRange } from "@beep/table-schema/RelativeRange"
 
 /**
  * Each relative range as the calendar filter names it, and the name of the row of choices.

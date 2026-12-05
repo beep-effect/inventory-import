@@ -8,22 +8,14 @@ import * as BigDecimal from "effect/BigDecimal"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import {
-  DateType,
-  DecimalType,
-  DoubleType,
-  FloatType,
-  IntegerType,
-  LongType,
-  StringType
-} from "../core/DataType/index.ts"
-import { StructFieldApiName } from "../core/Identifier/Identifier.model.ts"
-import { ArrayType, StructFieldType, StructType } from "../core/Property/Property.model.ts"
-import type { PropertyType } from "../core/Property/Property.model.ts"
-import { Day } from "../core/Value/Value.model.ts"
+import { DateType, DecimalType, DoubleType, FloatType, IntegerType, LongType, StringType } from "@beep/table-schema/DataType.model"
+import { StructFieldApiName } from "@beep/table-schema/Identifier.model"
+import { ArrayType, StructFieldType, StructType } from "@beep/table-schema/Property.model"
+import type { PropertyType } from "@beep/table-schema/Property.model"
+import { Day } from "@beep/table-schema/Value.model"
 import { calculate, coverageOf, likeWithLike } from "./Calculate.rules.ts"
 import type { TotalCell, TotalColumn } from "./Calculate.rules.ts"
-import { TotalValue } from "./Totals.ts"
+import { TotalValue } from "@beep/table-schema/Totals"
 
 const column = (type: PropertyType, readsUnit = false): TotalColumn => ({ type, readsUnit, locale: "en" })
 const cells = (values: ReadonlyArray<unknown>): ReadonlyArray<TotalCell> =>

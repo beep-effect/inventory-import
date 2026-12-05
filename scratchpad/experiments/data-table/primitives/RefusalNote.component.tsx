@@ -8,7 +8,7 @@ import * as A from "effect/Array"
 import type { NonEmptyReadonlyArray } from "effect/Array"
 
 import type { Metadata } from "../table/Metadata.ts"
-import type { Refusal } from "../table/QueryRefused.ts"
+import type { Refusal } from "@beep/table-schema/QueryRefused"
 import type { NamedColumn, SelectorLabel } from "./QueryWords.rules.ts"
 import { refusalSentence, selectorLabel } from "./QueryWords.rules.ts"
 import { queryWords } from "./QueryWords.data.ts"

@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger
 } from "@inventory/ui/components/dropdown-menu"
 
-import type { Calculation } from "../table/Totals.ts"
+import type { Calculation } from "@beep/table-schema/Totals"
 import { returnFocusInPlace } from "./FocusAfterDraw.runtime.ts"
 import { totalsWords } from "./TotalsWords.data.ts"
 

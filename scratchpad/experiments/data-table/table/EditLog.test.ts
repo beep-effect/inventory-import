@@ -11,10 +11,10 @@ import * as HashMap from "effect/HashMap"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
 import { SaveAnswer } from "../primitives/CellEdit.state.ts"
 import { sampleItemsLayer } from "../source/SampleItems.layer.ts"
-import { CellEdit, EditLog, EditValue, LogNote, RecordKey, SavedEdit, SentEdit, UndoRefused } from "./Edit.ts"
+import { CellEdit, EditLog, EditValue, LogNote, RecordKey, SavedEdit, SentEdit, UndoRefused } from "@beep/table-schema/Edit"
 import type { UndoSent } from "./EditLog.fixture.ts"
 import { visitOf, whole } from "./EditLog.fixture.ts"
 import {

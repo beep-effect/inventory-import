@@ -14,34 +14,35 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import * as Filter from "../core/Filter/index.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
-import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
-import { operandCodec, operandType } from "../core/Property/Property.behavior.ts"
-import type { PropertyDefinition } from "../core/Property/Property.model.ts"
-import { PropertySelector, PropertyType } from "../core/Property/Property.model.ts"
-import type { ScalarValue } from "../core/Value/Value.model.ts"
+import { PropertyTypeKind } from "@beep/table-schema/DataType.values"
+import * as FilterModel from "@beep/table-schema/Filter.model"
+import * as FilterBehavior from "@beep/table-schema/Filter.behavior"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { PropertyOrdering } from "@beep/table-schema/Ordering.model"
+import type { SortDirection } from "@beep/table-schema/Ordering.model"
+import { operandCodec, operandType } from "@beep/table-schema/Property.behavior"
+import type { PropertyDefinition } from "@beep/table-schema/Property.model"
+import { PropertySelector, PropertyType } from "@beep/table-schema/Property.model"
+import type { ScalarValue } from "@beep/table-schema/Value.model"
 import {
   Condition,
   NoValueOperator,
   OneValueOperator,
   SeveralValueOperator,
   TwoValueOperator
-} from "./Condition.ts"
-import type { ConditionKind, ConditionOperator, Join } from "./Condition.ts"
+} from "@beep/table-schema/Condition"
+import type { ConditionKind, ConditionOperator, Join } from "@beep/table-schema/Condition"
 import { daysOfInstantFilter, instantFilterOfDays } from "./DayOnInstant.rules.ts"
-import { FacetChoice } from "./Facet.ts"
+import { FacetChoice } from "@beep/table-schema/Facet"
 import type { PropertyDescription } from "./Metadata.ts"
-import type { FilterInput } from "./Offers.ts"
+import type { FilterInput } from "@beep/table-schema/Offers"
 import { sortable } from "./Order.rules.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
-import type { RelativeRange } from "./RelativeRange.ts"
-import { WithinRange } from "./RelativeRange.ts"
-import { TableQuery } from "./TableQuery.ts"
+import type { RelativeRange } from "@beep/table-schema/RelativeRange"
+import { WithinRange } from "@beep/table-schema/RelativeRange"
+import { TableQuery } from "@beep/table-schema/TableQuery"
 
-type ObjectFilter = Filter.ObjectFilter
+type ObjectFilter = FilterModel.ObjectFilter
 type PropertyTable = Readonly<Record<PropertyApiName, PropertyDefinition>>
 
 const withParts = (
@@ -65,28 +66,28 @@ const withParts = (
 // -----------------------------------------------------------------------------
 
 const between = (property: PropertyApiName, from: ScalarValue, to: ScalarValue): ObjectFilter =>
-  Filter.every([Filter.gte(property, from), Filter.lte(property, to)])
+  FilterBehavior.every([FilterBehavior.gte(property, from), FilterBehavior.lte(property, to)])
 
 const oneValue: {
   readonly [K in OneValueOperator]: (property: PropertyApiName, value: ScalarValue) => ObjectFilter
 } = {
-  Is: Filter.eq,
-  IsNot: Filter.ne,
-  Contains: Filter.containsText,
-  DoesNotContain: (property, value) => Filter.not(Filter.containsText(property, value)),
-  StartsWith: Filter.startsWith,
-  EndsWith: Filter.endsWith,
-  Lt: Filter.lt,
-  Lte: Filter.lte,
-  Gt: Filter.gt,
-  Gte: Filter.gte
+  Is: FilterBehavior.eq,
+  IsNot: FilterBehavior.ne,
+  Contains: FilterBehavior.containsText,
+  DoesNotContain: (property, value) => FilterBehavior.not(FilterBehavior.containsText(property, value)),
+  StartsWith: FilterBehavior.startsWith,
+  EndsWith: FilterBehavior.endsWith,
+  Lt: FilterBehavior.lt,
+  Lte: FilterBehavior.lte,
+  Gt: FilterBehavior.gt,
+  Gte: FilterBehavior.gte
 }
 
 // A list holds any of the values: one `Contains`, or an `Or` of them.
 const hasAny = (property: PropertyApiName, values: A.NonEmptyReadonlyArray<ScalarValue>): ObjectFilter =>
   values.length === 1
-    ? Filter.contains(property, A.headNonEmpty(values))
-    : Filter.some(A.map(values, (value) => Filter.contains(property, value)))
+    ? FilterBehavior.contains(property, A.headNonEmpty(values))
+    : FilterBehavior.some(A.map(values, (value) => FilterBehavior.contains(property, value)))
 
 /**
  * The port's filter a condition writes: "is" an `Eq`, "is not" a `Not` of one, "contains" a `ContainsText` and "does
@@ -101,29 +102,29 @@ const hasAny = (property: PropertyApiName, values: A.NonEmptyReadonlyArray<Scala
 export const toFilter: (condition: Condition) => ObjectFilter = Condition.match({
   None: ({ property, operator }) =>
     NoValueOperator.match(operator, {
-      IsNotSet: () => Filter.isNull(property),
-      IsSet: () => Filter.isNotNull(property)
+      IsNotSet: () => FilterBehavior.isNull(property),
+      IsSet: () => FilterBehavior.isNotNull(property)
     }),
   One: ({ property, operator, value }) => oneValue[operator](property, value),
   Two: ({ property, from, to }) => between(property, from, to),
   Several: ({ property, operator, values }) =>
     SeveralValueOperator.match(operator, {
-      IsAnyOf: () => Filter.oneOf(property, values),
-      IsNoneOf: () => Filter.not(Filter.oneOf(property, values)),
+      IsAnyOf: () => FilterBehavior.oneOf(property, values),
+      IsNoneOf: () => FilterBehavior.not(FilterBehavior.oneOf(property, values)),
       HasAnyOf: () => hasAny(property, values),
-      HasAllOf: () => Filter.every(A.map(values, (value) => Filter.contains(property, value))),
-      HasNoneOf: () => Filter.not(hasAny(property, values))
+      HasAllOf: () => FilterBehavior.every(A.map(values, (value) => FilterBehavior.contains(property, value))),
+      HasNoneOf: () => FilterBehavior.not(hasAny(property, values))
     })
 })
 
-const byName = (filter: Filter.PropertyFilter): O.Option<PropertyApiName> =>
+const byName = (filter: FilterModel.PropertyFilter): O.Option<PropertyApiName> =>
   PropertySelector.matchOrElse(filter.property, { Property: ({ apiName }) => O.some(apiName) }, () => O.none())
 
-const one = (filter: Filter.PropertyFilter, operator: OneValueOperator, value: ScalarValue): O.Option<Condition> =>
+const one = (filter: FilterModel.PropertyFilter, operator: OneValueOperator, value: ScalarValue): O.Option<Condition> =>
   O.map(byName(filter), (property) => Condition.cases.One.make({ property, operator, value }))
 
 const several = (
-  filter: Filter.PropertyFilter,
+  filter: FilterModel.PropertyFilter,
   operator: SeveralValueOperator,
   values: ReadonlyArray<ScalarValue>
 ): O.Option<Condition> =>
@@ -131,22 +132,22 @@ const several = (
     ? O.map(byName(filter), (property) => Condition.cases.Several.make({ property, operator, values }))
     : O.none()
 
-const isGte = Filter.ObjectFilter.guards.Gte
-const isLte = Filter.ObjectFilter.guards.Lte
-const isIn = Filter.ObjectFilter.guards.In
-const isEq = Filter.ObjectFilter.guards.Eq
-const isContainsText = Filter.ObjectFilter.guards.ContainsText
-const isContains = Filter.ObjectFilter.guards.Contains
+const isGte = FilterModel.ObjectFilter.guards.Gte
+const isLte = FilterModel.ObjectFilter.guards.Lte
+const isIn = FilterModel.ObjectFilter.guards.In
+const isEq = FilterModel.ObjectFilter.guards.Eq
+const isContainsText = FilterModel.ObjectFilter.guards.ContainsText
+const isContains = FilterModel.ObjectFilter.guards.Contains
 
 // A list's "has any of" as written: one `Contains`, or an `Or` of two or more on the same property; its first leaf
 // (for the property) and every value.
 const contained = (
   filter: ObjectFilter
-): O.Option<{ readonly leaf: Filter.PropertyFilter; readonly values: A.NonEmptyReadonlyArray<ScalarValue> }> => {
+): O.Option<{ readonly leaf: FilterModel.PropertyFilter; readonly values: A.NonEmptyReadonlyArray<ScalarValue> }> => {
   if (isContains(filter)) {
     return O.some({ leaf: filter, values: A.of(filter.value) })
   }
-  return Filter.ObjectFilter.guards.Or(filter) ? containsAll(filter.filters, 2) : O.none()
+  return FilterModel.ObjectFilter.guards.Or(filter) ? containsAll(filter.filters, 2) : O.none()
 }
 
 // At least `least` `Contains` leaves on one property, each naming it, and nothing else: an `Or` needs two (one value
@@ -155,7 +156,7 @@ const contained = (
 const containsAll = (
   filters: ReadonlyArray<ObjectFilter>,
   least: number
-): O.Option<{ readonly leaf: Filter.PropertyFilter; readonly values: A.NonEmptyReadonlyArray<ScalarValue> }> => {
+): O.Option<{ readonly leaf: FilterModel.PropertyFilter; readonly values: A.NonEmptyReadonlyArray<ScalarValue> }> => {
   const leaves = A.filter(filters, isContains)
   const named = A.flatMap(leaves, (leaf) => O.toArray(byName(leaf)))
   const names = A.dedupe(named)
@@ -178,7 +179,7 @@ export const fromFilter: {
   (properties: PropertyTable): (filter: ObjectFilter) => O.Option<Condition>
   (filter: ObjectFilter, properties: PropertyTable): O.Option<Condition>
 } = dual(2, (filter: ObjectFilter, _properties: PropertyTable): O.Option<Condition> =>
-  Filter.ObjectFilter.matchOrElse(
+  FilterModel.ObjectFilter.matchOrElse(
     filter,
     {
       ContainsText: (found) => one(found, "Contains", found.value),
@@ -215,8 +216,8 @@ export const fromFilter: {
 // The chips
 // -----------------------------------------------------------------------------
 
-const isAnd = Filter.ObjectFilter.guards.And
-const isOr = Filter.ObjectFilter.guards.Or
+const isAnd = FilterModel.ObjectFilter.guards.And
+const isOr = FilterModel.ObjectFilter.guards.Or
 
 /**
  * The chips of a query: the children of its top `And` or `Or`, or the one filter when it is neither, or none.
@@ -242,7 +243,7 @@ const withChips = (query: TableQuery, join: Join, chips: ReadonlyArray<ObjectFil
   withParts(query, {
     where: A.isReadonlyArrayEmpty(chips)
       ? O.none()
-      : O.some(join === "Or" ? Filter.some(chips) : Filter.every(chips))
+      : O.some(join === "Or" ? FilterBehavior.some(chips) : FilterBehavior.every(chips))
   })
 
 /**
@@ -335,7 +336,7 @@ export const clearAll = (query: TableQuery): TableQuery =>
 
 const nothingChosen = FacetChoice.make({ values: [], blank: false })
 
-const isOn = (property: PropertyApiName) => (filter: Filter.PropertyFilter): boolean =>
+const isOn = (property: PropertyApiName) => (filter: FilterModel.PropertyFilter): boolean =>
   O.contains(byName(filter), property)
 
 // The condition a quick facet writes, read back: an `In` of the values ticked, `IsNull` for "Not set" alone, or an
@@ -347,10 +348,10 @@ const facetChoiceOf =
     const leafChoice = (leaf: ObjectFilter): O.Option<FacetChoice> =>
       isIn(leaf) && on(leaf)
         ? O.some(FacetChoice.make({ values: leaf.value, blank: false }))
-        : Filter.ObjectFilter.guards.IsNull(leaf) && leaf.value && on(leaf)
+        : FilterModel.ObjectFilter.guards.IsNull(leaf) && leaf.value && on(leaf)
           ? O.some(FacetChoice.make({ values: [], blank: true }))
           : O.none()
-    return Filter.ObjectFilter.guards.Or(filter) && filter.filters.length === 2
+    return FilterModel.ObjectFilter.guards.Or(filter) && filter.filters.length === 2
       ? A.get(filter.filters, 0).pipe(O.flatMap(leafChoice), O.zipWith(O.flatMap(A.get(filter.filters, 1), leafChoice), (first, second) => FacetChoice.make({ values: A.appendAll(first.values, second.values), blank: first.blank || second.blank })), O.filter(choice => A.isReadonlyArrayNonEmpty(choice.values) && choice.blank))
       : leafChoice(filter)
   }
@@ -404,12 +405,12 @@ export const facetFilter: {
   (choice: FacetChoice): (property: PropertyApiName) => O.Option<ObjectFilter>
   (property: PropertyApiName, choice: FacetChoice): O.Option<ObjectFilter>
 } = dual(2, (property: PropertyApiName, choice: FacetChoice): O.Option<ObjectFilter> => {
-  const values = A.isReadonlyArrayNonEmpty(choice.values) ? O.some(Filter.oneOf(property, choice.values)) : O.none()
-  const blank = choice.blank ? O.some(Filter.isNull(property)) : O.none()
+  const values = A.isReadonlyArrayNonEmpty(choice.values) ? O.some(FilterBehavior.oneOf(property, choice.values)) : O.none()
+  const blank = choice.blank ? O.some(FilterBehavior.isNull(property)) : O.none()
   return O.match(values, {
     onNone: () => blank,
     onSome: (inValues) =>
-      O.match(blank, { onNone: () => O.some(inValues), onSome: (isNull) => O.some(Filter.some([inValues, isNull])) })
+      O.match(blank, { onNone: () => O.some(inValues), onSome: (isNull) => O.some(FilterBehavior.some([inValues, isNull])) })
   })
 })
 

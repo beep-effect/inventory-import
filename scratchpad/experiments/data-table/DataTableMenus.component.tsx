@@ -14,8 +14,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 
 import type { MenuBinding, MenuColumn } from "./DerivedTable.binding.ts"
-import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
-import type { ScalarValue } from "./core/Value/Value.model.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import type { ScalarValue } from "@beep/table-schema/Value.model"
 import { DataTableDateFilter } from "./primitives/DataTableDateFilter.component.tsx"
 import type { FilterMenuColumn } from "./primitives/DataTableFilterMenu.component.tsx"
 import { DataTableFilterMenu } from "./primitives/DataTableFilterMenu.component.tsx"
@@ -26,17 +26,17 @@ import { DataTableSortMenu } from "./primitives/DataTableSortMenu.component.tsx"
 import { FilterMenuScope } from "./primitives/FilterMenu.atoms.ts"
 import { operatorWord } from "./primitives/QueryWords.data.ts"
 import { relativeWords } from "./primitives/RelativeWords.data.ts"
-import { ConditionKind } from "./table/Condition.ts"
+import { ConditionKind } from "@beep/table-schema/Condition"
 import { holdsInstants } from "./table/DayOnInstant.rules.ts"
-import { Facet } from "./table/Facet.ts"
+import { Facet } from "@beep/table-schema/Facet"
 import { FilterMenuRow } from "./table/FilterMenu.ts"
 import type { RowDraft } from "./table/FilterMenu.ts"
 import { menuFields, replaceRow, rowFrom } from "./table/FilterMenu.rules.ts"
 import { groups } from "./table/Group.rules.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
 import { groupRowsBy } from "./table/TableView.rules.ts"
-import type { TableView } from "./table/TableView.ts"
-import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
+import type { TableView } from "@beep/table-schema/TableView"
+import { PropertyOrdering } from "@beep/table-schema/Ordering.model"
 import {
   chooseOrder,
   conditionKindOf,
@@ -52,7 +52,7 @@ import {
   setRangeOf,
   withinChosen
 } from "./table/QueryEdit.rules.ts"
-import { RelativeRange } from "./table/RelativeRange.ts"
+import { RelativeRange } from "@beep/table-schema/RelativeRange"
 
 const isRange = S.is(RelativeRange)
 

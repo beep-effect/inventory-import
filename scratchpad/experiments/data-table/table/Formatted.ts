@@ -16,17 +16,11 @@ import * as Str from "effect/String"
 
 import * as React from "react"
 
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import { Day } from "../core/Value/Value.model.ts"
-import type { FormatContext } from "../core/ValueFormat/index.ts"
-import {
-  FormatInput,
-  FormatRefused,
-  formatValue,
-  NumberFormat,
-  NumberFormatOptions,
-  ValueFormat
-} from "../core/ValueFormat/index.ts"
+import type { PropertyTypeKind } from "@beep/table-schema/DataType.values"
+import { Day } from "@beep/table-schema/Value.model"
+import type { FormatContext } from "@beep/table-schema/ValueFormat.behavior"
+import { FormatInput, FormatRefused, formatValue } from "@beep/table-schema/ValueFormat.behavior"
+import { NumberFormat, NumberFormatOptions, ValueFormat } from "@beep/table-schema/ValueFormat.model"
 import { shortestFloat } from "../primitives/CellFormat.rules.ts"
 import { Drawn } from "./Kit.ts"
 

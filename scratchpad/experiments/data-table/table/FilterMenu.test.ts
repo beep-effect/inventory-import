@@ -5,14 +5,14 @@ import * as Result from "effect/Result"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { itemsTable } from "../DataTable.data.tsx"
-import * as Filter from "../core/Filter/index.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { FacetChoice } from "./Facet.ts"
-import type { ConditionOperator } from "./Condition.ts"
+import * as Filter from "@beep/table-schema/Filter.behavior"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { FacetChoice } from "@beep/table-schema/Facet"
+import type { ConditionOperator } from "@beep/table-schema/Condition"
 import { FilterMenuRow, RowKey } from "./FilterMenu.ts"
 import { draftOf, menuFields, menuJoin, menuRows, queryOfRows, replaceRow, rowFrom, textsFor } from "./FilterMenu.rules.ts"
 import { conditionKindOf, conditionsOf, joinOf, setFacet } from "./QueryEdit.rules.ts"
-import { TableQuery } from "./TableQuery.ts"
+import { TableQuery } from "@beep/table-schema/TableQuery"
 
 const table = Result.getOrThrow(itemsTable)
 const name = (text: string) => PropertyApiName.make(text)

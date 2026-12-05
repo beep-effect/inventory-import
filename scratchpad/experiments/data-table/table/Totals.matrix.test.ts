@@ -11,14 +11,14 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
 import { everyTypeMetadata, everyTypeRows, everyTypeSearch, everyTypeTable, everyTypeWords } from "../EveryType.data.tsx"
-import { allowedMetrics } from "../core/Aggregation/Aggregation.policy.ts"
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { TableQuery } from "./TableQuery.ts"
+import { allowedMetrics } from "@beep/table-schema/Aggregation.policy"
+import type { PropertyTypeKind } from "@beep/table-schema/DataType.values"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { TableQuery } from "@beep/table-schema/TableQuery"
 import { TableSource } from "./TableSource.ts"
 import { calculationsOf, unitSiblingOf } from "./TotalChoice.rules.ts"
-import type { Calculation } from "./Totals.ts"
-import { SummaryRequest, TotalRequest, TotalValue } from "./Totals.ts"
+import type { Calculation } from "@beep/table-schema/Totals"
+import { SummaryRequest, TotalRequest, TotalValue } from "@beep/table-schema/Totals"
 
 const table = Result.getOrThrow(everyTypeTable)
 const source = TableSource.held(Result.getOrThrow(everyTypeRows), Result.getOrThrow(everyTypeMetadata), {

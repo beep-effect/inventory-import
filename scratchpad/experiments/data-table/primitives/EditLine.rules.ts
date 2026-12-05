@@ -10,7 +10,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import { CellAt, EditValue } from "../table/Edit.ts"
+import { CellAt, EditValue } from "@beep/table-schema/Edit"
 import { heldOf } from "../table/EditReading.rules.ts"
 import { printFormatted, readerSettings, rowContext } from "../table/Formatted.ts"
 import type { ResolvedColumn } from "../table/Resolve.ts"

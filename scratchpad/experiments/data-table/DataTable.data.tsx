@@ -27,7 +27,7 @@ import type { SearchColumn } from "./table/Search.rules.ts"
 import { searchColumnsOf } from "./table/Search.rules.ts"
 import { Table, withDefinition } from "./table/Table.ts"
 import { layoutOf } from "./table/TableOpening.rules.ts"
-import type { UntypedField } from "./table/UntypedField.schema.ts"
+import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
 
 export { headingArrowWidth, inUom } from "./source/ItemTableSettings.data.ts"
 

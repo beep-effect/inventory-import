@@ -15,7 +15,7 @@ import type * as React from "react"
 import type { BoxScope } from "@inventory/ui/TableSearch.atoms"
 
 import { setSearch } from "../table/QueryEdit.rules.ts"
-import type { TableQuery } from "../table/TableQuery.ts"
+import type { TableQuery } from "@beep/table-schema/TableQuery"
 
 /**
  * The part of a table the design system's search box works with, as its scope takes it.

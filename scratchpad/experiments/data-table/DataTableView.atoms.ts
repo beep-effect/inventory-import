@@ -21,7 +21,7 @@ import { groupableColumns } from "./table/Group.rules.ts"
 import { calculationsOf } from "./table/TotalChoice.rules.ts"
 import { initialView } from "./table/TableView.rules.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
-import type { ColumnLayout, TableView } from "./table/TableView.ts"
+import type { ColumnLayout, TableView } from "@beep/table-schema/TableView"
 import { layoutOf } from "./table/TableOpening.rules.ts"
 
 // Each column's format choices, by id, its calculations and the columns that may be grouped, which an address's

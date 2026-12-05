@@ -1,6 +1,7 @@
 /**
  * Every identifier the experiment's composer gives, read from the source: the table matches a value type by its
- * schema's identifier and the adapter knows the calendar day by it, so no two declarations may share one.
+ * schema's identifier, so no two declarations may share one. The port and the table's schemas moved to
+ * `@beep/table-schema`, whose own composer names them; what is read here is what the experiment still declares.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -40,7 +41,6 @@ const named = A.map(A.filter(calls, isLiteral), ({ argument }) => Str.slice(1, -
 // into an identifier annotation by hand, shows only on the schema itself.
 const modules: Record<string, Record<string, unknown>> = import.meta.glob(
   [
-    "../core/**/*.ts",
     "../table/**/*.ts",
     "../kit/**/*.ts",
     "../source/**/*.ts",
@@ -77,14 +77,12 @@ describe("the experiment's composer", () => {
   })
 
   it("reads every file that names something", () => {
-    expect(A.length(named)).toBeGreaterThan(150)
-    expect(named).toEqual(expect.arrayContaining(["ObjectType", "Day", "DateValue", "ValueTypeApiName"]))
+    expect(A.length(named)).toBeGreaterThan(50)
+    expect(named).toEqual(expect.arrayContaining(["ItemRow", "Sku", "ValueTypeProblem", "RowWindow"]))
   })
 
-  it("gives every name as a literal, but the page factory's, which passes its caller's", () => {
-    expect(A.filter(calls, (call) => !isLiteral(call))).toEqual([
-      { file: "../core/Page/Page.model.ts", argument: "identifier" }
-    ])
+  it("gives every name as a literal", () => {
+    expect(A.filter(calls, (call) => !isLiteral(call))).toEqual([])
   })
 
   it("keys every service through the composer, never by a string written by hand", () => {
@@ -112,7 +110,7 @@ describe("the experiment's composer", () => {
   })
 
   it("names every exported schema, and no two schemas share an identifier", () => {
-    expect(A.length(declared)).toBeGreaterThan(150)
+    expect(A.length(declared)).toBeGreaterThan(15)
     expect(
       pipe(
         A.filter(declared, ({ identifier }) => !Str.startsWith(`${$I.packageName}/`)(identifier)),

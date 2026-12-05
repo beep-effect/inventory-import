@@ -13,7 +13,7 @@ import * as O from "effect/Option"
 
 import type { PropertySpec, RowOf } from "./Metadata.ts"
 
-import type { DerivedProperty } from "./TableDefinition.ts"
+import type { DerivedProperty } from "@beep/table-schema/TableDefinition"
 
 /**
  * A table's derived properties over its stored row `Source`: each one's data type and presence, the stored fields it

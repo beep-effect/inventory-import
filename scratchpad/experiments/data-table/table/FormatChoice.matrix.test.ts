@@ -18,20 +18,14 @@ import { EveryTypeRow, everyTypeRows, everyTypeTable } from "../EveryType.data.t
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { ItemSample } from "../source/ScratchItems.query.ts"
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { DoubleType, FloatType, IntegerType, StringType } from "../core/DataType/index.ts"
-import { PropertyDefinition } from "../core/Property/Property.model.ts"
-import {
-  allowedDatetimePresets,
-  allowedFormats,
-  allowedNumberFormats,
-  NumberFormat,
-  NumberFormatKind,
-  PropertyOrConstant,
-  ValueFormat
-} from "../core/ValueFormat/index.ts"
-import { FormatParameters } from "./FormatChoice.ts"
+import type { PropertyTypeKind } from "@beep/table-schema/DataType.values"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { DoubleType, FloatType, IntegerType, StringType } from "@beep/table-schema/DataType.model"
+import { PropertyDefinition } from "@beep/table-schema/Property.model"
+import { allowedDatetimePresets, allowedFormats, allowedNumberFormats } from "@beep/table-schema/ValueFormat.policy"
+import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat.model"
+import { NumberFormatKind } from "@beep/table-schema/ValueFormat.values"
+import { FormatParameters } from "@beep/table-schema/FormatChoice"
 import { todayOf } from "./DayOnInstant.rules.ts"
 import { everyDigitOptions, formatChoicesFor, keptInItsUnit, withheldKinds } from "./FormatChoice.rules.ts"
 import { Drawn } from "./Kit.ts"

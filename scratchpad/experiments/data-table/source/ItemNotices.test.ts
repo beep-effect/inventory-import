@@ -5,7 +5,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
-import { EditValue } from "../table/Edit.ts"
+import { EditValue } from "@beep/table-schema/Edit"
 import { itemNoticeOf, uomNotice, uomNoticeSentence } from "./ItemNotices.rules.ts"
 import type { ItemRow } from "./ItemsSource.service.ts"
 

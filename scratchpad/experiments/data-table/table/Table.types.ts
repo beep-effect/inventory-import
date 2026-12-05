@@ -19,9 +19,9 @@ import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import type { DecodedValue } from "../core/Value/Value.behavior.ts"
-import { isValue } from "../core/Value/Value.behavior.ts"
+import type { PropertyTypeKind } from "@beep/table-schema/DataType.values"
+import type { DecodedValue } from "@beep/table-schema/Value.behavior"
+import { isValue } from "@beep/table-schema/Value.behavior"
 import { catalogValueTypes } from "../kit/CatalogValueTypes.data.ts"
 import { experimentKit } from "../kit/ExperimentKit.data.ts"
 import type { CellValue } from "./CellValue.ts"
@@ -34,8 +34,8 @@ import { NamedCell } from "./NamedCell.ts"
 import { Table } from "./Table.ts"
 import { asANumber } from "./FormatChoice.rules.ts"
 import { resolve } from "./Resolve.ts"
-import type { Day } from "../core/Value/Value.model.ts"
-import { Day as CalendarDay } from "../core/Value/Value.model.ts"
+import type { Day } from "@beep/table-schema/Value.model"
+import { Day as CalendarDay } from "@beep/table-schema/Value.model"
 import type { Cents, Sku as SkuValue } from "./Table.fixture.ts"
 import {
   catalogKit,

@@ -11,11 +11,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { GroupedValue } from "./Group.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { GroupedValue } from "@beep/table-schema/Group"
 import type { LevelReader } from "./Group.rules.ts"
 import { groupTree } from "./Group.rules.ts"
-import type { GroupNode } from "./Totals.ts"
+import type { GroupNode } from "@beep/table-schema/Totals"
 
 interface Row {
   readonly id: string

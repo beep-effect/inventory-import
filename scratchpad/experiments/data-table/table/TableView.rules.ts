@@ -14,13 +14,13 @@ import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import type { FormatChoiceId } from "./FormatChoice.ts"
-import type { GroupPath } from "./Group.ts"
-import type { ColumnLayout } from "./TableView.ts"
-import { ColumnPin, ColumnRun } from "./TableView.ts"
-import { ColumnView, TableView } from "./TableView.ts"
-import type { Calculation } from "./Totals.ts"
+import type { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import type { FormatChoiceId } from "@beep/table-schema/FormatChoice"
+import type { GroupPath } from "@beep/table-schema/Group"
+import type { ColumnLayout } from "@beep/table-schema/TableView"
+import { ColumnPin, ColumnRun } from "@beep/table-schema/TableView"
+import { ColumnView, TableView } from "@beep/table-schema/TableView"
+import type { Calculation } from "@beep/table-schema/Totals"
 
 /**
  * The least a column with no width gets when the others take the room: a sentence still shows a few words (today's

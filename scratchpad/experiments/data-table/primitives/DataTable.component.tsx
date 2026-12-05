@@ -38,7 +38,7 @@ import {
 
 import { WindowInput } from "../table/RowWindow.ts"
 import { heightOf, isWindowed, lineTops, overscanLines, rowWindow } from "../table/RowWindow.rules.ts"
-import { ColumnPin } from "../table/TableView.ts"
+import { ColumnPin } from "@beep/table-schema/TableView"
 import { resizeSentence, widthSentence } from "./ColumnWords.rules.ts"
 import { resizeKey } from "./ColumnResize.rules.ts"
 import { GridScope } from "./GridFocus.atoms.ts"

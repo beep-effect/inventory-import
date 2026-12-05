@@ -7,13 +7,14 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import * as Filter from "../core/Filter/index.ts"
-import { PropertyApiName, StructFieldApiName } from "../core/Identifier/Identifier.model.ts"
-import { StructFieldOfProperty } from "../core/Property/Property.model.ts"
-import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
+import * as FilterModel from "@beep/table-schema/Filter.model"
+import * as FilterBehavior from "@beep/table-schema/Filter.behavior"
+import { PropertyApiName, StructFieldApiName } from "@beep/table-schema/Identifier.model"
+import { StructFieldOfProperty } from "@beep/table-schema/Property.model"
+import { PropertyOrdering } from "@beep/table-schema/Ordering.model"
 import { itemsMetadata, itemsSearch, itemsTable } from "../DataTable.data.tsx"
 import { everyTypeRows, everyTypeTable } from "../EveryType.data.tsx"
-import type { ScalarValue } from "../core/Value/Value.model.ts"
+import type { ScalarValue } from "@beep/table-schema/Value.model"
 import {
   Condition,
   ConditionOperator,
@@ -21,8 +22,8 @@ import {
   OneValueOperator,
   SeveralValueOperator,
   TwoValueOperator
-} from "./Condition.ts"
-import { FacetChoice } from "./Facet.ts"
+} from "@beep/table-schema/Condition"
+import { FacetChoice } from "@beep/table-schema/Facet"
 import { queryOfRows, rowFrom } from "./FilterMenu.rules.ts"
 import { interpret } from "./Interpret.rules.ts"
 import {
@@ -66,7 +67,7 @@ import {
   replaceCondition,
   toFilter
 } from "./QueryEdit.rules.ts"
-import { TableQuery } from "./TableQuery.ts"
+import { TableQuery } from "@beep/table-schema/TableQuery"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 const table = Result.getOrThrow(itemsTable)
@@ -107,11 +108,11 @@ const everyOperator: ReadonlyArray<Condition> = [
   none("firstReceivedOn", "IsSet")
 ]
 
-const supplies = Filter.eq("category", "Supplies")
-const underFiveHundred = Filter.lte("quantityOnHand", 499)
-const lotTracked = Filter.eq("lotTracked", true)
+const supplies = FilterBehavior.eq("category", "Supplies")
+const underFiveHundred = FilterBehavior.lte("quantityOnHand", 499)
+const lotTracked = FilterBehavior.eq("lotTracked", true)
 
-const query = (where: Filter.ObjectFilter) => TableQuery.make({ where: O.some(where) })
+const query = (where: FilterModel.ObjectFilter) => TableQuery.make({ where: O.some(where) })
 
 describe("a condition and the port's tree", () => {
   it("covers every operator once, and each operator is in exactly one case", () => {
@@ -154,7 +155,7 @@ describe("a condition and the port's tree", () => {
       "IsNull",
       "IsNull"
     ])
-    expect(toFilter(several("tags", "HasAnyOf", ["hazmat"]))).toEqual(Filter.contains("tags", "hazmat"))
+    expect(toFilter(several("tags", "HasAnyOf", ["hazmat"]))).toEqual(FilterBehavior.contains("tags", "hazmat"))
   })
 
   it("reads back 'has all of' one value, which is an And of one Contains", () => {
@@ -186,19 +187,19 @@ describe("a condition and the port's tree", () => {
       propertyApiName: name("tags"),
       structFieldApiName: StructFieldApiName.make("unit")
     })
-    const mixed = [Filter.contains("tags", "fragile"), Filter.contains(field, "cm")]
+    const mixed = [FilterBehavior.contains("tags", "fragile"), FilterBehavior.contains(field, "cm")]
     expect([
-      fromFilter(Filter.some(mixed), properties),
-      fromFilter(Filter.every(mixed), properties),
-      fromFilter(Filter.not(Filter.some(mixed)), properties)
+      fromFilter(FilterBehavior.some(mixed), properties),
+      fromFilter(FilterBehavior.every(mixed), properties),
+      fromFilter(FilterBehavior.not(FilterBehavior.some(mixed)), properties)
     ]).toEqual([O.none(), O.none(), O.none()])
   })
 
   it("reads no condition from an Or of two properties, a range over two properties or a Not of a range", () => {
     expect([
-      fromFilter(Filter.some([supplies, lotTracked]), properties),
-      fromFilter(Filter.every([Filter.gte("quantityOnHand", 1), Filter.lte("unitCost", "2")]), properties),
-      fromFilter(Filter.not(Filter.every([Filter.gte("quantityOnHand", 1), Filter.lte("quantityOnHand", 2)])), properties)
+      fromFilter(FilterBehavior.some([supplies, lotTracked]), properties),
+      fromFilter(FilterBehavior.every([FilterBehavior.gte("quantityOnHand", 1), FilterBehavior.lte("unitCost", "2")]), properties),
+      fromFilter(FilterBehavior.not(FilterBehavior.every([FilterBehavior.gte("quantityOnHand", 1), FilterBehavior.lte("quantityOnHand", 2)])), properties)
     ]).toEqual([O.none(), O.none(), O.none()])
   })
 })
@@ -207,10 +208,10 @@ describe("the chips", () => {
   it("reads no chips from no filter, the children of the top join, or the one filter", () => {
     expect([
       conditionsOf(TableQuery.empty),
-      conditionsOf(query(Filter.every([supplies, lotTracked]))),
+      conditionsOf(query(FilterBehavior.every([supplies, lotTracked]))),
       conditionsOf(query(supplies))
     ]).toEqual([[], [supplies, lotTracked], [supplies]])
-    expect([joinOf(TableQuery.empty), joinOf(query(Filter.some([supplies, lotTracked])))]).toEqual([
+    expect([joinOf(TableQuery.empty), joinOf(query(FilterBehavior.some([supplies, lotTracked])))]).toEqual([
       "And",
       "Or"
     ])
@@ -221,7 +222,7 @@ describe("the chips", () => {
     const one = pipe(TableQuery.empty, addCondition(supplies), addCondition(lotTracked), setJoin("Or"), removeCondition(1))
     const many = pipe(TableQuery.empty, addCondition(supplies), setJoin("Or"), addCondition(lotTracked))
     expect([one.where, joinOf(many), conditionsOf(many)]).toEqual([
-      O.some(Filter.some([supplies])),
+      O.some(FilterBehavior.some([supplies])),
       "Or",
       [supplies, lotTracked]
     ])
@@ -235,10 +236,10 @@ describe("the chips", () => {
       addCondition(lotTracked),
       setJoin("Or")
     )
-    const replaced = replaceCondition(three, 1, Filter.gte("quantityOnHand", 10))
+    const replaced = replaceCondition(three, 1, FilterBehavior.gte("quantityOnHand", 10))
     const removed = removeCondition(three, 0)
     expect([conditionsOf(replaced), joinOf(replaced)]).toEqual([
-      [supplies, Filter.gte("quantityOnHand", 10), lotTracked],
+      [supplies, FilterBehavior.gte("quantityOnHand", 10), lotTracked],
       "Or"
     ])
     expect([conditionsOf(removed), joinOf(removed)]).toEqual([[underFiveHundred, lotTracked], "Or"])
@@ -247,7 +248,7 @@ describe("the chips", () => {
 
   it("flips the join with the same chips, and leaves no filter when the last chip or every chip goes", () => {
     const both = pipe(TableQuery.empty, addCondition(supplies), addCondition(underFiveHundred))
-    expect(setJoin(both, "Or").where).toEqual(O.some(Filter.some([supplies, underFiveHundred])))
+    expect(setJoin(both, "Or").where).toEqual(O.some(FilterBehavior.some([supplies, underFiveHundred])))
     expect(removeCondition(addCondition(TableQuery.empty, supplies), 0).where).toEqual(O.none())
     const sorted = sortFirst(both, name("name"), "Asc")
     const cleared = clearFilters(setSearch(sorted, "steel"))
@@ -402,9 +403,9 @@ describe("the quick facets", () => {
     const blank = setFacet(TableQuery.empty, category, FacetChoice.make({ values: [], blank: true }))
     const both = setFacet(TableQuery.empty, category, FacetChoice.make({ values: ["Supplies"], blank: true }))
     expect(A.map([values, blank, both], conditionsOf)).toEqual([
-      [Filter.oneOf("category", ["Supplies", "Packaging"])],
-      [Filter.isNull("category")],
-      [Filter.some([Filter.oneOf("category", ["Supplies"]), Filter.isNull("category")])]
+      [FilterBehavior.oneOf("category", ["Supplies", "Packaging"])],
+      [FilterBehavior.isNull("category")],
+      [FilterBehavior.some([FilterBehavior.oneOf("category", ["Supplies"]), FilterBehavior.isNull("category")])]
     ])
     expect(A.map([values, blank, both, TableQuery.empty], facetChosen(category))).toEqual([
       FacetChoice.make({ values: ["Supplies", "Packaging"], blank: false }),
@@ -419,7 +420,7 @@ describe("the quick facets", () => {
     const ticked = setFacet(start, category, FacetChoice.make({ values: ["Supplies"], blank: false }))
     const changed = setFacet(addCondition(ticked, lotTracked), category, FacetChoice.make({ values: ["Packaging"], blank: false }))
     expect([conditionsOf(changed), joinOf(changed)]).toEqual([
-      [underFiveHundred, Filter.oneOf("category", ["Packaging"]), lotTracked],
+      [underFiveHundred, FilterBehavior.oneOf("category", ["Packaging"]), lotTracked],
       "Or"
     ])
     expect(conditionsOf(setFacet(changed, category, FacetChoice.make({ values: [], blank: false })))).toEqual([underFiveHundred, lotTracked])
@@ -443,11 +444,11 @@ describe("the quick facets", () => {
   })
 
   it("leaves a condition on the property it did not write alone, and does not read it as ticked", () => {
-    const noneOf = addCondition(TableQuery.empty, Filter.not(Filter.oneOf("category", ["Supplies"])))
+    const noneOf = addCondition(TableQuery.empty, FilterBehavior.not(FilterBehavior.oneOf("category", ["Supplies"])))
     expect(facetChosen(noneOf, category)).toEqual(FacetChoice.make({ values: [], blank: false }))
     expect(conditionsOf(setFacet(noneOf, category, FacetChoice.make({ values: ["Packaging"], blank: false })))).toEqual([
-      Filter.not(Filter.oneOf("category", ["Supplies"])),
-      Filter.oneOf("category", ["Packaging"])
+      FilterBehavior.not(FilterBehavior.oneOf("category", ["Supplies"])),
+      FilterBehavior.oneOf("category", ["Packaging"])
     ])
   })
 
@@ -571,7 +572,7 @@ describe("the sort menu", () => {
   })
 
   it("keeps the filter and the search when the keys are set in a new order", () => {
-    const query = TableQuery.make({ where: O.some(Filter.eq("category", "Supplies")), search: "tape" })
+    const query = TableQuery.make({ where: O.some(FilterBehavior.eq("category", "Supplies")), search: "tape" })
     const next = setOrderBy(query, [key("unitCost", "Desc"), key("category", "Asc")])
     expect([next.where, next.search, next.orderBy]).toEqual([
       query.where,
@@ -583,10 +584,10 @@ describe("the sort menu", () => {
 
 describe("the filter menu's conditions", () => {
   it("writes the conditions under the join it is given, and none as no filter", () => {
-    const a = Filter.eq("category", "Supplies")
-    const b = Filter.lt("quantityOnHand", 500)
-    expect(withConditions(TableQuery.empty, "Or", [a, b]).where).toEqual(O.some(Filter.some([a, b])))
-    expect(withConditions(TableQuery.empty, "And", [a]).where).toEqual(O.some(Filter.every([a])))
+    const a = FilterBehavior.eq("category", "Supplies")
+    const b = FilterBehavior.lt("quantityOnHand", 500)
+    expect(withConditions(TableQuery.empty, "Or", [a, b]).where).toEqual(O.some(FilterBehavior.some([a, b])))
+    expect(withConditions(TableQuery.empty, "And", [a]).where).toEqual(O.some(FilterBehavior.every([a])))
     expect(O.isNone(withConditions(TableQuery.make({ where: O.some(a) }), "And", []).where)).toBe(true)
   })
 })

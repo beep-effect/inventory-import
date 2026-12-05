@@ -14,14 +14,14 @@ import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
-import type { PropertyType } from "../core/Property/Property.model.ts"
-import { PropertyDefinition } from "../core/Property/Property.model.ts"
-import { Day } from "../core/Value/Value.model.ts"
+import type { PropertyType } from "@beep/table-schema/Property.model"
+import { PropertyDefinition } from "@beep/table-schema/Property.model"
+import { Day } from "@beep/table-schema/Value.model"
 import { catalogValueTypes } from "../kit/CatalogValueTypes.data.ts"
 import { ScratchItems } from "../source/ScratchItems.query.ts"
 import type { DeriveOptions } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
-import type { UntypedField } from "./UntypedField.schema.ts"
+import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
 import { ValueType, ValueTypes } from "./ValueType.ts"
 
 // -----------------------------------------------------------------------------

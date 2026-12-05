@@ -38,8 +38,8 @@ import {
   widthLeast,
   widthMost
 } from "./TableView.rules.ts"
-import { ColumnPin, ColumnView } from "./TableView.ts"
-import type { TableView } from "./TableView.ts"
+import { ColumnPin, ColumnView } from "@beep/table-schema/TableView"
+import type { TableView } from "@beep/table-schema/TableView"
 
 const Gesture = S.Struct({
   kind: S.Literals(["Left", "Right", "Pin", "Unpin", "Hide", "Toggle", "Resize", "Reset", "Reorder", "Icons"]),

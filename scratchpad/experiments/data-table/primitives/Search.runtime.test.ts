@@ -3,7 +3,7 @@ import * as A from "effect/Array"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { TableQuery } from "../table/TableQuery.ts"
+import { TableQuery } from "@beep/table-schema/TableQuery"
 import { searchedOf } from "./Search.runtime.ts"
 
 describe("the search box's link to the query", () => {

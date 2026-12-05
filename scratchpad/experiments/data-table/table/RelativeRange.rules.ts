@@ -10,13 +10,14 @@ import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
-import * as Filter from "../core/Filter/index.ts"
-import { PropertyType } from "../core/Property/Property.model.ts"
+import * as FilterModel from "@beep/table-schema/Filter.model"
+import * as FilterBehavior from "@beep/table-schema/Filter.behavior"
+import { PropertyType } from "@beep/table-schema/Property.model"
 import { instantFilterOfDays } from "./DayOnInstant.rules.ts"
 import type { Metadata } from "./Metadata.ts"
-import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import type { RelativeRange, WithinRange } from "./RelativeRange.ts"
-import { TableQuery } from "./TableQuery.ts"
+import type { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import type { RelativeRange, WithinRange } from "@beep/table-schema/RelativeRange"
+import { TableQuery } from "@beep/table-schema/TableQuery"
 
 /**
  * The first and the last day of a range, both written year-month-day and both in it.
@@ -55,15 +56,15 @@ export const daysOf: {
 } = dual(2, (range: RelativeRange, today: string): RangeDays => rangeDays[range](dayAt(today)))
 
 // The filter of one column kept within its range today.
-const rangeFilter = <Row>(metadata: Metadata<Row>, today: string, { property, range }: WithinRange): Filter.ObjectFilter => {
+const rangeFilter = <Row>(metadata: Metadata<Row>, today: string, { property, range }: WithinRange): FilterModel.ObjectFilter => {
   const days = daysOf(range, today)
   const type = O.map(
     A.findFirst(metadata.ordered, (reader) => reader.name === property),
     (reader) => reader.definition.dataType
   )
-  return type.pipe(O.flatMap(found => PropertyType.guards.Timestamp(found) ? instantFilterOfDays(property, "Between", [days.from, days.to]) : PropertyType.guards.Date(found) ? O.some(Filter.every([Filter.gte(property, days.from), Filter.lte(property, days.to)])) : O.none()), O.getOrElse(
+  return type.pipe(O.flatMap(found => PropertyType.guards.Timestamp(found) ? instantFilterOfDays(property, "Between", [days.from, days.to]) : PropertyType.guards.Date(found) ? O.some(FilterBehavior.every([FilterBehavior.gte(property, days.from), FilterBehavior.lte(property, days.to)])) : O.none()), O.getOrElse(
 // Nothing is both before and after the same day: the range keeps no row.
-() => Filter.every([Filter.lt(property, days.from), Filter.gt(property, days.from)])))
+() => FilterBehavior.every([FilterBehavior.lt(property, days.from), FilterBehavior.gt(property, days.from)])))
 }
 
 /**
@@ -79,8 +80,8 @@ export const withinFilter: {
     metadata: Metadata<Row>,
     today: string,
     except: O.Option<PropertyApiName>
-  ): (query: TableQuery) => O.Option<Filter.ObjectFilter>
-  <Row>(query: TableQuery, metadata: Metadata<Row>, today: string, except: O.Option<PropertyApiName>): O.Option<Filter.ObjectFilter>
+  ): (query: TableQuery) => O.Option<FilterModel.ObjectFilter>
+  <Row>(query: TableQuery, metadata: Metadata<Row>, today: string, except: O.Option<PropertyApiName>): O.Option<FilterModel.ObjectFilter>
 } = dual(
   4,
   <Row>(
@@ -88,10 +89,10 @@ export const withinFilter: {
     metadata: Metadata<Row>,
     today: string,
     except: O.Option<PropertyApiName>
-  ): O.Option<Filter.ObjectFilter> => {
+  ): O.Option<FilterModel.ObjectFilter> => {
     const kept = A.filter(query.within, (found) => !O.contains(except, found.property))
     return A.isReadonlyArrayNonEmpty(kept)
-      ? O.some(Filter.every(A.map(kept, (found) => rangeFilter(metadata, today, found))))
+      ? O.some(FilterBehavior.every(A.map(kept, (found) => rangeFilter(metadata, today, found))))
       : O.none()
   }
 )
@@ -115,7 +116,7 @@ export const resolveWithin: {
     onSome: (ranges) =>
       TableQuery.make({
         ...query,
-        where: query.where.pipe(O.toArray, A.append(ranges), Filter.every, O.some),
+        where: query.where.pipe(O.toArray, A.append(ranges), FilterBehavior.every, O.some),
         within: []
       })
   }))

@@ -31,9 +31,9 @@ import { Popover, PopoverAnchor, PopoverContent } from "@inventory/ui/components
 import { Spinner } from "@inventory/ui/components/spinner"
 
 import { EditorKind } from "../table/Edit.policy.ts"
-import { CellAt, EditValue, RecordKey } from "../table/Edit.ts"
+import { CellAt, EditValue, RecordKey } from "@beep/table-schema/Edit"
 import type { ResolvedColumn } from "../table/Resolve.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
 import type { CellEditKit } from "./CellEdit.atoms.ts"
 import type { Intent, State } from "./CellEdit.state.ts"
 import { Intent as IntentOf, Message, State as StateOf } from "./CellEdit.state.ts"

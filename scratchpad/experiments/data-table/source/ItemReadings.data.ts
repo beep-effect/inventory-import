@@ -18,7 +18,7 @@ import { cellValue, isBlank } from "@inventory/catalog-domain/Review/CellRules.r
 import { catalogDayOf } from "../kit/CatalogValueTypes.data.ts"
 import type { ColumnReading, ReadColumn } from "../table/EditReading.rules.ts"
 import { belowZeroSentence, ownReading } from "../table/EditReading.rules.ts"
-import { EditValue } from "../table/Edit.ts"
+import { EditValue } from "@beep/table-schema/Edit"
 
 /**
  * The sentences Items' form says of a box it cannot read, as it says them.

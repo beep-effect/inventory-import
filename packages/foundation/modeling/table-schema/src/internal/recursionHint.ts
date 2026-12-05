@@ -1,0 +1,36 @@
+import * as S from "effect/Schema"
+
+/**
+ * Arbitrary-only size hint for arrays that sit on a recursive schema cycle.
+ *
+ * @packageDocumentation
+ * @since 0.0.0
+ */
+
+/**
+ * Caps derived arbitraries of a recursive child array at two elements without constraining decoding.
+ *
+ * **Details**
+ *
+ * The predicate always passes, so real documents of any size decode. Only
+ * `Arbitrary.schema` reads the constraint, which keeps generated trees finite.
+ *
+ * **Example** (Bound generation without bounding decoding)
+ *
+ * ```ts import.meta.vitest name="Bound generation without bounding decoding"
+ * import * as S from "effect/Schema"
+ * import { RecursiveArraySizeHint } from "./recursionHint.ts"
+ *
+ * const Children = S.Array(S.String).check(RecursiveArraySizeHint)
+ * const acceptsLongArrays = S.is(Children)(["a", "b", "c", "d"])
+ * acceptsLongArrays // => true
+ * ```
+ *
+ * @category constants
+ * @since 0.0.0
+ */
+export const RecursiveArraySizeHint = S.makeFilter<ReadonlyArray<unknown>>(() => true, {
+  title: "Recursive array size hint",
+  description: "Caps derived arbitrary child arrays at two elements without constraining decoded values.",
+  arbitraryConstraint: { maxLength: 2 }
+})

@@ -6,7 +6,7 @@ import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as O from "effect/Option"
 
-import { EditValue } from "../table/Edit.ts"
+import { EditValue } from "@beep/table-schema/Edit"
 import { theirValue } from "./CellEditor.rules.ts"
 
 describe("what the harness saves as someone else", () => {

@@ -6,8 +6,8 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { CellAt, CellEdit, EditProblem, EditValue, RecordKey, SavedEdit } from "../table/Edit.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { CellAt, CellEdit, EditProblem, EditValue, RecordKey, SavedEdit } from "@beep/table-schema/Edit"
 import type { Refusal } from "./CellEdit.state.ts"
 import { DraftReading, initial, Intent, Message, SaveAnswer, State, update } from "./CellEdit.state.ts"
 

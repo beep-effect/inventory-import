@@ -37,7 +37,7 @@ import {
   FacetedTrigger
 } from "@inventory/ui/components/faceted"
 
-import type { ColumnRun } from "../table/TableView.ts"
+import type { ColumnRun } from "@beep/table-schema/TableView"
 import { stepInList } from "../table/TableView.rules.ts"
 import { columnWords } from "./ColumnWords.data.ts"
 import { movingSentence, reorderSentence } from "./ColumnWords.rules.ts"

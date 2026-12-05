@@ -14,30 +14,25 @@ import * as ReactDOMServer from "react-dom/server"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
-import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
-import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
-import { StringType } from "../core/DataType/index.ts"
-import { ArrayType, PropertyDefinition } from "../core/Property/Property.model.ts"
-import type { NumberFormat as NumberFormatType } from "../core/ValueFormat/index.ts"
-import {
-  NumberFormat,
-  PropertyOrConstant,
-  SiblingMissing,
-  SiblingNotText,
-  ValueFormat
-} from "../core/ValueFormat/index.ts"
+import { ObjectTypeApiName, PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { ObjectType } from "@beep/table-schema/ObjectType.model"
+import { scalarPropertyType } from "@beep/table-schema/Property.behavior"
+import { StringType } from "@beep/table-schema/DataType.model"
+import { ArrayType, PropertyDefinition } from "@beep/table-schema/Property.model"
+import type { NumberFormat as NumberFormatType } from "@beep/table-schema/ValueFormat.model"
+import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat.model"
+import { SiblingMissing, SiblingNotText } from "@beep/table-schema/ValueFormat.policy"
 import { receivedDayType, unitCostType } from "../kit/CatalogValueTypes.data.ts"
 import { cellValue } from "./CellValue.ts"
 import type { CellProps, Drawn, Entry } from "./Kit.ts"
 import { Kit } from "./Kit.ts"
 import { Metadata } from "./Metadata.ts"
-import { filterInputsFor } from "./Offers.ts"
+import { filterInputsFor } from "@beep/table-schema/Offers"
 import type { ResolvedColumn } from "./Resolve.ts"
 import { Table } from "./Table.ts"
 import type { Sku } from "./Table.fixture.ts"
 import { catalogKit, CentsType, ItemRow, Money, SkuType, Text, testFloor } from "./Table.fixture.ts"
-import type { UntypedField } from "./UntypedField.schema.ts"
+import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
 import { ValueType, ValueTypes } from "./ValueType.ts"
 import { TablePreview } from "./TablePreview.fixture.ts"
 

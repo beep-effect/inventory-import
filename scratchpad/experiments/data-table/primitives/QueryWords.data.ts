@@ -7,7 +7,7 @@
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
-import type { ConditionKind, ConditionOperator } from "../table/Condition.ts"
+import type { ConditionKind, ConditionOperator } from "@beep/table-schema/Condition"
 import type { operatorOrder } from "../table/QueryEdit.rules.ts"
 
 const isEmpty = "Is empty"

@@ -21,8 +21,8 @@ import { day, when } from "@inventory/ui/Dates.rules"
 import * as ReactDOMServer from "react-dom/server"
 
 import { inUom, itemsMetadata, itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
-import { PropertyOrConstant } from "./core/ValueFormat/index.ts"
-import { FormatParameters } from "./table/FormatChoice.ts"
+import { PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
+import { FormatParameters } from "@beep/table-schema/FormatChoice"
 import * as Cell from "./primitives/Cell.component.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { experimentKit, floorKit } from "./kit/ExperimentKit.data.ts"
@@ -35,7 +35,7 @@ import { codeWordsOf } from "./table/Order.rules.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
 import { searchColumnsOf } from "./table/Search.rules.ts"
 import { TablePreview } from "./table/TablePreview.fixture.ts"
-import { CellName } from "./table/TableDefinition.ts"
+import { CellName } from "@beep/table-schema/TableDefinition"
 
 const markup = (drawn: Drawn): string =>
   Drawn.$match(drawn, {

@@ -23,14 +23,14 @@ import { ItemsSource } from "./source/ItemsSource.service.ts"
 import { ItemsWrite, itemsWriteLayer } from "./source/ItemsWrite.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
-import { TableKeep } from "./table/TableAddress.ts"
+import { TableKeep } from "@beep/table-schema/TableAddress"
 import { facetRequestsOf } from "./table/TableOpening.rules.ts"
 import { withOrderShown } from "./table/QueryEdit.rules.ts"
 import { keptQuery } from "./table/TableKeep.atoms.ts"
 import { TableSource } from "./table/TableSource.ts"
-import type { TableView } from "./table/TableView.ts"
+import type { TableView } from "@beep/table-schema/TableView"
 import { summaryRequestOf } from "./table/TotalChoice.rules.ts"
-import { SummaryRequest } from "./table/Totals.ts"
+import { SummaryRequest } from "@beep/table-schema/Totals"
 
 /** The sample the screen reads, initially the messy file. */
 export const selectedSample = Atom.make<ItemSample>(ItemSample.Enum.Messy)

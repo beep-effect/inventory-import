@@ -8,8 +8,8 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { operandCodec } from "../core/Property/Property.behavior.ts"
-import { GroupedValue } from "./Group.ts"
+import { operandCodec } from "@beep/table-schema/Property.behavior"
+import { GroupedValue } from "@beep/table-schema/Group"
 import { Drawn } from "./Kit.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 

@@ -5,8 +5,8 @@
  *
  * @packageDocumentation
  */
-import type { PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
-import type { Calculation } from "../table/Totals.ts"
+import type { PropertyMetricKind } from "@beep/table-schema/Aggregation.model"
+import type { Calculation } from "@beep/table-schema/Totals"
 
 /**
  * The totals row's words.

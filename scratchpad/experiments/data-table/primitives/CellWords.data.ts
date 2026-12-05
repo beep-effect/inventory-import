@@ -4,8 +4,8 @@
  *
  * @packageDocumentation
  */
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import type { FormatRefusedReason } from "../core/ValueFormat/ValueFormat.behavior.ts"
+import type { PropertyTypeKind } from "@beep/table-schema/DataType.values"
+import type { FormatRefusedReason } from "@beep/table-schema/ValueFormat.behavior"
 
 /**
  * The cells' words, each set once.

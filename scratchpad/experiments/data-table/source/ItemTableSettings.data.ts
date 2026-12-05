@@ -8,11 +8,11 @@ import * as O from "effect/Option"
 import type { ColumnId } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { quickFilters, widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { NumberFormat, PropertyOrConstant, ValueFormat } from "../core/ValueFormat/index.ts"
-import { FlagWords, FormatParameters } from "../table/FormatChoice.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat.model"
+import { FlagWords, FormatParameters } from "@beep/table-schema/FormatChoice"
 import { everyDigitOptions } from "../table/FormatChoice.rules.ts"
-import { TableKeep } from "../table/TableAddress.ts"
+import { TableKeep } from "@beep/table-schema/TableAddress"
 
 const uomText = PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make("uom") })
 

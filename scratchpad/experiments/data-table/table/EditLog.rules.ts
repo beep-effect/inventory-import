@@ -23,8 +23,8 @@ import * as Result from "effect/Result"
 
 import { SaveAnswer } from "../primitives/CellEdit.state.ts"
 import { cannotHoldWords, conflictWords, logWords } from "../primitives/EditWords.data.ts"
-import type { RecordKey, Revision } from "./Edit.ts"
-import { CellEdit, EditLog, EditValue, LogNote, SavedEdit, SentEdit, UndoRefused } from "./Edit.ts"
+import type { RecordKey, Revision } from "@beep/table-schema/Edit"
+import { CellEdit, EditLog, EditValue, LogNote, SavedEdit, SentEdit, UndoRefused } from "@beep/table-schema/Edit"
 
 /**
  * The log after an answer, and what its line says of it.

@@ -5,7 +5,7 @@ import * as O from "effect/Option"
 
 import { itemsAround, itemsLayout } from "../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout } from "../EveryType.data.tsx"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
 import {
   drawnEdge,
   groupByPin,
@@ -31,7 +31,7 @@ import {
   widthForEdge,
   widthRange
 } from "./TableView.rules.ts"
-import type { TableView } from "./TableView.ts"
+import type { TableView } from "@beep/table-schema/TableView"
 
 const name = PropertyApiName.make
 const wide = 1440

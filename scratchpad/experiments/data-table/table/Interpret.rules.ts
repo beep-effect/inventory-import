@@ -9,15 +9,15 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
-import { checkOrdering } from "../core/Ordering/Ordering.policy.ts"
+import { checkOrdering } from "@beep/table-schema/Ordering.policy"
 import { compileFilter } from "./Evaluate.rules.ts"
 import type { Metadata } from "./Metadata.ts"
 import { orderFor, sortRows } from "./Order.rules.ts"
-import { QueryRefused } from "./QueryRefused.ts"
+import { QueryRefused } from "@beep/table-schema/QueryRefused"
 import type { CodeWords } from "./Order.rules.ts"
 import type { SearchColumn } from "./Search.rules.ts"
 import { matchesSearch, wordsOf } from "./Search.rules.ts"
-import type { TableQuery } from "./TableQuery.ts"
+import type { TableQuery } from "@beep/table-schema/TableQuery"
 
 /**
  * The rows a query leaves, in its order, with how many matched and how many were held.

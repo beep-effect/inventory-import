@@ -10,7 +10,7 @@ import * as Result from "effect/Result"
 
 import { itemsTable } from "../DataTable.data.tsx"
 import { everyTypeTable } from "../EveryType.data.tsx"
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
+import type { PropertyTypeKind } from "@beep/table-schema/DataType.values"
 import type { EditorKind } from "./Edit.policy.ts"
 import { editorKind, editorOf } from "./Edit.policy.ts"
 

@@ -5,9 +5,9 @@ import * as Result from "effect/Result"
 
 import { itemsLayout, itemsTable } from "../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout, everyTypeTable } from "../EveryType.data.tsx"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
 import { readQuery, readView, writeView } from "./TableAddress.rules.ts"
-import { QueryKey, ViewKey } from "./TableAddress.ts"
+import { QueryKey, ViewKey } from "@beep/table-schema/TableAddress"
 import {
   initialView,
   moveColumn,
@@ -16,7 +16,7 @@ import {
   resizeColumn,
   unpinColumn
 } from "./TableView.rules.ts"
-import { ColumnView, TableView } from "./TableView.ts"
+import { ColumnView, TableView } from "@beep/table-schema/TableView"
 
 const name = PropertyApiName.make
 const base = itemsLayout.pipe(Result.getOrThrow, initialView(1440 - 255, 74))

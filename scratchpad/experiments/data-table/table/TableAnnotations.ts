@@ -1,133 +1,24 @@
 /**
- * A row's optional default table, written on its schema and read into the same definition as a builder's table.
+ * Reads a row's own default table, annotated on its schema, into the same definition as a builder's table.
  *
  * @packageDocumentation
  */
 import * as A from "effect/Array"
-import { dual, pipe } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
-import * as Struct from "effect/Struct"
 
-import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { $I } from "../internal/identity.ts"
-import { ColumnAccess } from "./Edit.ts"
-import type { ColumnName } from "./Metadata.ts"
-import type { TableKeep } from "./TableAddress.ts"
-import { ColumnDefinition, TableDefinition, TableOpening } from "./TableDefinition.ts"
-
-/** The default table's ordered columns, limited to the annotating row's fields. */
-export interface TableAnnotationOf<Row> {
-  readonly columns: A.NonEmptyReadonlyArray<ColumnName<Row>>
-  readonly opening: TableOpening
-}
-
-declare module "effect/Schema" {
-  namespace Annotations {
-    interface Key<T> {
-      readonly dataTableColumn?: ColumnAnnotation | undefined
-      readonly dataTable?: never
-    }
-    interface Bottom<T, TypeParameters extends ReadonlyArray<Constraint>> {
-      readonly dataTable?: { readonly columns: A.NonEmptyReadonlyArray<string>; readonly opening: TableOpening } | undefined
-      readonly dataTableColumn?: never
-    }
-  }
-}
-
-/**
- * Describes an optional column on both sides of the decoding boundary. Effect keeps an annotation attached before
- * OptionFromOptionalKey on the encoded key, while the definition reader uses the decoded field's annotations.
- *
- * @category constructors
- */
-export const annotateOptionalColumn = (
-  annotations: Pick<S.Annotations.Key<unknown>, "title" | "description" | "dataTableColumn">
-) => <Sch extends S.Top>(field: Sch) =>
-  S.OptionFromOptionalKey(field.annotateKey(annotations)).annotateKey(annotations)
-
-/**
- * A field's default column settings. The name is the field's and the label is its key title. A column read from an
- * annotation reads: whether a value may be changed in its cell is said by a table's definition, never by the row.
- *
- * @category models
- */
-export class ColumnAnnotation extends S.Opaque<ColumnAnnotation, { readonly brand: unique symbol }>()(
-  S.Struct(pipe(ColumnDefinition.fields, Struct.omit(["property", "label", "access"])))
-    .pipe($I.annotate("ColumnAnnotation", { description: "How a row's default table shows one field." }))
-) {}
-
-/** Encoded forms of {@link ColumnAnnotation}. */
-export declare namespace ColumnAnnotation {
-  /** Column settings with the row-supplied name and title omitted. */
-  export type Encoded = Omit<ColumnDefinition.Encoded, "property" | "label" | "access">
-}
-
-/**
- * The default table declared by a row, before the reader checks its names against that row.
- *
- * @category models
- */
-export class TableAnnotation extends S.Opaque<TableAnnotation, { readonly brand: unique symbol }>()(
-  S.Struct({
-    columns: S.NonEmptyArray(PropertyApiName.annotateKey({ description: "A field shown by this table." }))
-      .pipe(S.annotateKey({ description: "The fields shown, in column order." })),
-    opening: TableOpening.pipe(S.annotateKey({ description: "How the default table opens." }))
-  }).pipe($I.annotate("TableAnnotation", { description: "A row's default table." }))
-) {}
-
-/** Encoded forms of {@link TableAnnotation}. */
-export declare namespace TableAnnotation {
-  /** The written columns and opening of the default table. */
-  export interface Encoded {
-    readonly columns: A.NonEmptyReadonlyArray<PropertyApiName.Encoded>
-    readonly opening: TableOpening.Encoded
-  }
-}
-
-const field = S.String.annotateKey({ description: "The field named by the problem." })
-
-/** A reason an annotated row could not supply a default table. */
-export const AnnotationProblem = S.TaggedUnion({
-  TableAnnotationMissing: {},
-  TableAnnotationHidden: {},
-  TableAnnotationNotRead: {},
-  AnnotationNotRead: { field },
-  AnnotatedNotListed: { field },
-  ListedFieldMissing: { field },
-  DefinitionNotRead: {
-    issue: S.String.annotateKey({ description: "The schema issues in the assembled definition." })
-  }
-}).pipe($I.annotate("AnnotationProblem", { description: "A refusal to read a row's default table." }))
-
-/** The runtime type of {@link AnnotationProblem}. */
-export type AnnotationProblem = typeof AnnotationProblem.Type
-
-/** Encoded form of {@link AnnotationProblem}. */
-export declare namespace AnnotationProblem {
-  /** The problem as data. */
-  export type Encoded =
-    | { readonly _tag: "TableAnnotationMissing" }
-    | { readonly _tag: "TableAnnotationHidden" }
-    | { readonly _tag: "TableAnnotationNotRead" }
-    | { readonly _tag: "AnnotationNotRead"; readonly field: string }
-    | { readonly _tag: "AnnotatedNotListed"; readonly field: string }
-    | { readonly _tag: "ListedFieldMissing"; readonly field: string }
-    | { readonly _tag: "DefinitionNotRead"; readonly issue: string }
-}
+import { ColumnAccess } from "@beep/table-schema/Edit"
+import { ObjectTypeApiName } from "@beep/table-schema/Identifier.model"
+import type { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { AnnotationProblem, ColumnAnnotation, TableAnnotation } from "@beep/table-schema/TableAnnotations"
+import type { TableKeep } from "@beep/table-schema/TableAddress"
+import { ColumnDefinition, TableDefinition } from "@beep/table-schema/TableDefinition"
 
 type AnnotatedRow = S.Top & { readonly fields: S.Struct.Fields }
-/**
- * Holds the annotation's column names to the row. The augmentation itself uses the common annotation shape so
- * Effect codecs of different value types remain assignable to their existing generic constraints.
- *
- * @category constructors
- */
-export const tableAnnotationFor = <Sch extends AnnotatedRow>(_row: Sch) =>
-  (annotation: TableAnnotationOf<Sch["Type"]>): TableAnnotationOf<Sch["Type"]> => annotation
 
 type AnnotationResult = Result.Result<TableDefinition, A.NonEmptyReadonlyArray<AnnotationProblem>>
 

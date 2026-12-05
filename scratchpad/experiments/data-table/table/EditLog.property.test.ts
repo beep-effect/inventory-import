@@ -15,7 +15,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 
 import { initial, SaveAnswer, State, update } from "../primitives/CellEdit.state.ts"
 import { sampleItemsLayer } from "../source/SampleItems.layer.ts"
-import { EditValue, UndoRefused } from "./Edit.ts"
+import { EditValue, UndoRefused } from "@beep/table-schema/Edit"
 import type { StoreWrite, UndoSent } from "./EditLog.fixture.ts"
 import { quantityCell, visitOf, whole } from "./EditLog.fixture.ts"
 

@@ -2,18 +2,18 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import type { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
-import { checkFormat } from "../core/ValueFormat/index.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import type { ObjectType } from "@beep/table-schema/ObjectType.model"
+import { checkFormat } from "@beep/table-schema/ValueFormat.policy"
 import type { Kit } from "./Kit.ts"
 import type { ColumnName, DynamicRow, Present } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
-import { FormatParameters } from "./FormatChoice.ts"
+import { FormatParameters } from "@beep/table-schema/FormatChoice"
 import type { Override, ResolvedColumn } from "./Resolve.ts"
 import { resolve, resolveReader } from "./Resolve.ts"
 import { catalogued, TableProblem } from "./Table.ts"
 import type { Once, Table } from "./Table.ts"
-import { isAddressKey } from "./TableAddress.ts"
+import { isAddressKey } from "@beep/table-schema/TableAddress"
 
 interface Preview<Row, Names extends ReadonlyArray<ColumnName<Row>>> extends Table<Row, Names> {
   readonly column: <K extends Names[number]>(name: K, override: Override<Row, Present<Row[K]>>) => Preview<Row, Names>

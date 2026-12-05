@@ -17,7 +17,7 @@ import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/Un
 import { Category } from "@inventory/catalog-contract/values/Category.value"
 import { readDate, readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
 
-import { Day } from "../core/Value/Value.model.ts"
+import { Day } from "@beep/table-schema/Value.model"
 import { catalogUnreadWords } from "../primitives/EditWords.data.ts"
 import { ValueType, ValueTypes } from "../table/ValueType.ts"
 

@@ -22,9 +22,9 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { ColumnAccess, CellAt, CellEdit, EditLog, EditProblem, EditValue, LogNote, RecordKey, SentEdit, UndoRefused } from "../table/Edit.ts"
-import type { Revision } from "../table/Edit.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { ColumnAccess, CellAt, CellEdit, EditLog, EditProblem, EditValue, LogNote, RecordKey, SentEdit, UndoRefused } from "@beep/table-schema/Edit"
+import type { Revision } from "@beep/table-schema/Edit"
 import { EditorKind, editorOf } from "../table/Edit.policy.ts"
 import {
   afterSent,

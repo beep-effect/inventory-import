@@ -9,7 +9,7 @@ import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { CellAt, EditValue } from "../table/Edit.ts"
+import { CellAt, EditValue } from "@beep/table-schema/Edit"
 import type { Step } from "./CellEdit.state.ts"
 import { DraftReading, Intent, Message, SaveAnswer, State, update } from "./CellEdit.state.ts"
 

@@ -9,21 +9,22 @@ import * as Str from "effect/String"
 import * as Base64Url from "effect/encoding/Base64Url"
 
 import { itemsLayout, itemsTable } from "../DataTable.data.tsx"
-import * as Filter from "../core/Filter/index.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
-import type { OneValueOperator, SeveralValueOperator } from "./Condition.ts"
-import { Condition as ConditionSchema } from "./Condition.ts"
+import * as FilterModel from "@beep/table-schema/Filter.model"
+import * as FilterBehavior from "@beep/table-schema/Filter.behavior"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { PropertyOrdering } from "@beep/table-schema/Ordering.model"
+import type { OneValueOperator, SeveralValueOperator } from "@beep/table-schema/Condition"
+import { Condition as ConditionSchema } from "@beep/table-schema/Condition"
 import { toFilter } from "./QueryEdit.rules.ts"
-import type { AddressEntry } from "./TableAddress.ts"
-import { FormatChoiceId } from "./FormatChoice.ts"
+import type { AddressEntry } from "@beep/table-schema/TableAddress"
+import { FormatChoiceId } from "@beep/table-schema/FormatChoice"
 import { columnFormats } from "./FormatChoice.rules.ts"
 import { ownsViewKey, readQuery, readView, replaceOwned, writeQuery, writeView, ownsQueryKey } from "./TableAddress.rules.ts"
-import { TableQuery } from "./TableQuery.ts"
+import { TableQuery } from "@beep/table-schema/TableQuery"
 import { groupableColumns } from "./Group.rules.ts"
 import { chooseTotal, groupByPin, groupRowsBy, hideColumn, initialView, switchCoverage, switchTypeIcons, toggleGroup } from "./TableView.rules.ts"
 import { calculationsOf } from "./TotalChoice.rules.ts"
-import { ColumnView, TableView } from "./TableView.ts"
+import { ColumnView, TableView } from "@beep/table-schema/TableView"
 
 const columns = Result.match(itemsTable, { onFailure: () => [], onSuccess: (table) => table.columns })
 const page = { prefix: "", columns }
@@ -44,7 +45,7 @@ const noneOfUom = several("uom", "IsNoneOf", ["BX", "EA"])
 const isName = one("name", "Is", 'Crate, large "x"')
 
 // Conditions the filter menu writes on today's Items columns, one of each shape and kind of value.
-const pool: A.NonEmptyReadonlyArray<Filter.ObjectFilter> = [
+const pool: A.NonEmptyReadonlyArray<FilterModel.ObjectFilter> = [
   anyCategory,
   containsName,
   one("name", "DoesNotContain", "tape"),
@@ -65,14 +66,14 @@ const pool: A.NonEmptyReadonlyArray<Filter.ObjectFilter> = [
 const sortable = A.filter(columns, (column) => column.sortable)
 
 const query = (parts: {
-  readonly chips?: ReadonlyArray<Filter.ObjectFilter>
+  readonly chips?: ReadonlyArray<FilterModel.ObjectFilter>
   readonly or?: boolean
   readonly orderBy?: ReadonlyArray<PropertyOrdering>
   readonly search?: string
 }) =>
   TableQuery.make({
     where: A.isReadonlyArrayNonEmpty(parts.chips ?? [])
-      ? O.some(parts.or === true ? Filter.some(parts.chips ?? []) : Filter.every(parts.chips ?? []))
+      ? O.some(parts.or === true ? FilterBehavior.some(parts.chips ?? []) : FilterBehavior.every(parts.chips ?? []))
       : O.none(),
     orderBy: parts.orderBy ?? [],
     search: parts.search ?? ""
@@ -125,7 +126,7 @@ describe("a table's query in the address", () => {
 
   it("writes a tree the keys cannot say back exactly whole, in where", () => {
     // A quick facet's "supplies or not set" is no condition of the menu's.
-    const facet = Filter.some([Filter.oneOf("category", ["Supplies"]), Filter.isNull("category")])
+    const facet = FilterBehavior.some([FilterBehavior.oneOf("category", ["Supplies"]), FilterBehavior.isNull("category")])
     const written = writeQuery(query({ chips: [facet] }), page)
     expect(A.map(written, ([key]) => key)).toEqual(["where"])
     expect(sameQuery(readQuery(written, page).value, query({ chips: [facet] }))).toBe(true)

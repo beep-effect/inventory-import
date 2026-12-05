@@ -6,7 +6,7 @@
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as Atom from "effect/reactivity/Atom"
 
-import type { TableQuery } from "../table/TableQuery.ts"
+import type { TableQuery } from "@beep/table-schema/TableQuery"
 import { searchedOf } from "./Search.runtime.ts"
 
 /** One drawn search box's link to the table's query. */

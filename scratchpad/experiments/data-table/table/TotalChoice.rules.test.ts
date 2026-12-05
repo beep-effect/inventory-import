@@ -9,11 +9,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { itemsAround, itemsLayout, itemsTable } from "../DataTable.data.tsx"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
 import { chooseTotal, groupRowsBy, initialView, moveColumn, reorderColumns, switchCoverage } from "./TableView.rules.ts"
-import type { TableView } from "./TableView.ts"
+import type { TableView } from "@beep/table-schema/TableView"
 import { summaryRequestOf } from "./TotalChoice.rules.ts"
-import { SummaryRequest } from "./Totals.ts"
+import { SummaryRequest } from "@beep/table-schema/Totals"
 
 const name = PropertyApiName.make
 const columns = Result.getOrThrow(itemsTable).columns

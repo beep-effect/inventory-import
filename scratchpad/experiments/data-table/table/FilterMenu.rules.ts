@@ -11,10 +11,10 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import type { ObjectFilter } from "../core/Filter/Filter.model.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import type { ConditionKind, ConditionOperator, Join } from "./Condition.ts"
-import { NoValueOperator, SeveralValueOperator, TwoValueOperator, valuesOf } from "./Condition.ts"
+import type { ObjectFilter } from "@beep/table-schema/Filter.model"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import type { ConditionKind, ConditionOperator, Join } from "@beep/table-schema/Condition"
+import { NoValueOperator, SeveralValueOperator, TwoValueOperator, valuesOf } from "@beep/table-schema/Condition"
 import { FilterMenuRow } from "./FilterMenu.ts"
 import type { RowDraft, RowKey } from "./FilterMenu.ts"
 import type { PropertyDescription } from "./Metadata.ts"
@@ -29,7 +29,7 @@ import {
   toFilter,
   withConditions
 } from "./QueryEdit.rules.ts"
-import type { TableQuery } from "./TableQuery.ts"
+import type { TableQuery } from "@beep/table-schema/TableQuery"
 
 const isNoValue = S.is(NoValueOperator)
 const isSeveral = S.is(SeveralValueOperator)

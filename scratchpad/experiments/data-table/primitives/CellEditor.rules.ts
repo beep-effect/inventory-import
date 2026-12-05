@@ -8,7 +8,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
-import { EditValue } from "../table/Edit.ts"
+import { EditValue } from "@beep/table-schema/Edit"
 import { harnessWords } from "./EditWords.data.ts"
 
 /**

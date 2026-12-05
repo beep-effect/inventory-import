@@ -3,8 +3,8 @@ import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { ColumnLayout } from "./TableView.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { ColumnLayout } from "@beep/table-schema/TableView"
 import { hideColumn, initialView, shownColumns, shownLayout, shownWidths, steppedAside, toggleColumn } from "./TableView.rules.ts"
 
 const name = PropertyApiName.make

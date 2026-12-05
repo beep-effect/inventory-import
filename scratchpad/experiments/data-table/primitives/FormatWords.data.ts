@@ -3,7 +3,7 @@
  *
  * @packageDocumentation
  */
-import type { DatetimePreset, NumberRatio, NumberScale } from "../core/ValueFormat/index.ts"
+import type { DatetimePreset, NumberRatio, NumberScale } from "@beep/table-schema/ValueFormat.values"
 
 /**
  * The Format menu's words, each set once.

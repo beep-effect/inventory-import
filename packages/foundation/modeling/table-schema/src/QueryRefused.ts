@@ -1,0 +1,118 @@
+/**
+ * Why a table's query was refused: every reason, from the port's checks of the filter, the sort, each total's
+ * calculation and each grouping, and from reading each operand as the property's data type.
+ *
+ * @packageDocumentation
+ */
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { GroupingNotAllowed, MetricNotAllowed } from "./Aggregation.policy.ts"
+import {
+  EmptyCombinator,
+  OperandMismatch,
+  OperatorNotAllowed,
+  PropertyOperator,
+  UnknownProperty
+} from "./Filter.policy.ts"
+import { NotOrderable, UnknownSortProperty } from "./Ordering.policy.ts"
+import { PropertySelector } from "./Property.model.ts"
+import { ScalarValue } from "./Value.model.ts"
+import { $I } from "./internal/identity.ts"
+
+/**
+ * An operand of the right family that the property's data type still cannot read: 21.5 for a whole number, "4.5x"
+ * for a decimal, a day that never happened.
+ *
+ * @category models
+ */
+export class OperandUnreadable extends S.Opaque<OperandUnreadable, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("OperandUnreadable"),
+    property: PropertySelector.annotateKey({ description: "Selector of the tested property." }),
+    operator: PropertyOperator.annotateKey({ description: "Operator of the offending filter." }),
+    operand: ScalarValue.annotateKey({ description: "The operand as it was given." }),
+    message: S.String.annotateKey({ description: "What the property's codec said of it." })
+  }).pipe(
+    $I.annotate("OperandUnreadable", {
+      description: "An operand of the right family that the property's data type still cannot read."
+    })
+  )
+) {}
+
+/**
+ * Companion namespace for {@link OperandUnreadable}.
+ *
+ * @category type-level
+ */
+export declare namespace OperandUnreadable {
+  /**
+   * Encoded form of {@link OperandUnreadable}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly type: "OperandUnreadable"
+    readonly property: PropertySelector.Encoded
+    readonly operator: PropertyOperator.Encoded
+    readonly operand: ScalarValue.Encoded
+    readonly message: string
+  }
+}
+
+const RefusalKind = LiteralKit([
+  "UnknownProperty",
+  "OperatorNotAllowed",
+  "OperandMismatch",
+  "EmptyCombinator",
+  "UnknownSortProperty",
+  "NotOrderable",
+  "OperandUnreadable",
+  "MetricNotAllowed",
+  "GroupingNotAllowed"
+])
+
+/**
+ * One reason a query was refused: a violation of the port's filter, ordering, metrics or groupings policy, or an
+ * operand the property's data type cannot read.
+ *
+ * @category models
+ */
+export const Refusal = RefusalKind.mapMembers(() =>
+  Tuple.make(
+    UnknownProperty,
+    OperatorNotAllowed,
+    OperandMismatch,
+    EmptyCombinator,
+    UnknownSortProperty,
+    NotOrderable,
+    OperandUnreadable,
+    MetricNotAllowed,
+    GroupingNotAllowed
+  )
+).pipe(
+  S.toTaggedUnion("type"),
+  $I.annotate("Refusal", {
+    description: "One reason a query was refused: a policy violation, or an operand its data type cannot read."
+  })
+)
+
+/**
+ * Runtime type of {@link Refusal}.
+ *
+ * @category models
+ */
+export type Refusal = typeof Refusal.Type
+
+/**
+ * A table's query that was not run, with every reason; nothing of it is skipped silently.
+ *
+ * @category errors
+ */
+export class QueryRefused extends S.TaggedError<QueryRefused, { readonly brand: unique symbol }>($I.id("QueryRefused"))(
+  "QueryRefused",
+  { reasons: S.NonEmptyArray(Refusal) },
+  { description: "A table's query that was not run, with every reason." }
+) {}

@@ -19,7 +19,7 @@ import { Metadata } from "./Metadata.ts"
 import { NamedCell } from "./NamedCell.ts"
 import type { CellReadingProps } from "./NamedCell.ts"
 import { catalogKit, Cents, CentsType, Money, Sku, testFloor } from "./Table.fixture.ts"
-import { CellName } from "./TableDefinition.ts"
+import { CellName } from "@beep/table-schema/TableDefinition"
 import { TablePreview } from "./TablePreview.fixture.ts"
 
 const markup = (drawn: Drawn): string =>

@@ -10,9 +10,9 @@ import { itemsMetadata, itemsTable } from "../DataTable.data.tsx"
 import { everyTypeTable } from "../EveryType.data.tsx"
 import { experimentKit } from "../kit/ExperimentKit.data.ts"
 import { decodeDefinition } from "./Definition.rules.ts"
-import { ColumnAccess } from "./Edit.ts"
+import { ColumnAccess } from "@beep/table-schema/Edit"
 import { Table } from "./Table.ts"
-import { itemsDefinitionJson } from "./TableDefinition.fixture.ts"
+import { itemsDefinitionJson } from "../../../../packages/foundation/modeling/table-schema/test/TableDefinition.fixture.ts"
 
 const items = Result.getOrThrow(itemsTable)
 const metadata = Result.getOrThrow(itemsMetadata)

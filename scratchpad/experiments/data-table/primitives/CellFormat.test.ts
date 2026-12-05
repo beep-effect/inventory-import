@@ -9,9 +9,9 @@ import * as Str from "effect/String"
 
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
-import { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
-import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
-import { UntypedField, UntypedReason } from "../table/UntypedField.schema.ts"
+import { ValueTypeApiName } from "@beep/table-schema/Identifier.model"
+import { scalarPropertyType } from "@beep/table-schema/Property.behavior"
+import { UntypedField, UntypedReason } from "@beep/table-schema/UntypedField.schema"
 import { alignsRight, formatFloat, formatMoney, formatWhole, mismatchSentence } from "./CellFormat.rules.ts"
 import { leftOutSentence, untypedFieldSentence } from "./UntypedNote.rules.ts"
 

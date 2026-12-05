@@ -18,8 +18,8 @@ import * as React from "react"
 import { $I } from "../internal/identity.ts"
 import type { CellProps, Component } from "./Kit.ts"
 import type { PropertyDescription } from "./Metadata.ts"
-import { CellName } from "./TableDefinition.ts"
-import { UntypedField } from "./UntypedField.schema.ts"
+import { CellName } from "@beep/table-schema/TableDefinition"
+import { UntypedField } from "@beep/table-schema/UntypedField.schema"
 
 /**
  * What a named cell that reads other fields receives: its value, its property, and those fields of the row, typed by

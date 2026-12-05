@@ -12,12 +12,12 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 import type { ColumnId } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
-import { Day } from "../core/Value/Value.model.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { PropertyOrdering } from "@beep/table-schema/Ordering.model"
+import { Day } from "@beep/table-schema/Value.model"
 import { $I } from "../internal/identity.ts"
-import { annotateOptionalColumn, ColumnAnnotation, tableAnnotationFor } from "../table/TableAnnotations.ts"
-import { CellName, ColumnDrawing, ColumnOpening, TableOpening } from "../table/TableDefinition.ts"
+import { annotateOptionalColumn, ColumnAnnotation, tableAnnotationFor } from "@beep/table-schema/TableAnnotations"
+import { CellName, ColumnDrawing, ColumnOpening, TableOpening } from "@beep/table-schema/TableDefinition"
 import { inDollars, inItsUnit, inUom, itemsColumnOrder, itemsFlagParameters, itemsOpening, laidOut } from "./ItemTableSettings.data.ts"
 
 const itemColumn = (

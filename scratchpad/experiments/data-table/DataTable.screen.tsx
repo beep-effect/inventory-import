@@ -94,15 +94,15 @@ import { TodaysMenus } from "./reference/TodaysMenus.component.tsx"
 import { TodaysTable } from "./reference/TodaysTable.component.tsx"
 import { ThemeToggle } from "./reference/ThemeToggle.component.tsx"
 import { ItemSample } from "./source/ScratchItems.query.ts"
-import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
-import { Facet } from "./table/Facet.ts"
-import { FormatChoiceId } from "./table/FormatChoice.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { Facet } from "@beep/table-schema/Facet"
+import { FormatChoiceId } from "@beep/table-schema/FormatChoice"
 import { withFormat, withFormats } from "./table/FormatChoice.rules.ts"
-import type { GroupPath } from "./table/Group.ts"
+import type { GroupPath } from "@beep/table-schema/Group"
 import { groups, pathOf } from "./table/Group.rules.ts"
 import { heldMove, heldMoveSentence, holdInPlace } from "./table/HoldInPlace.rules.ts"
 import { drawKey } from "./table/GroupHeading.rules.ts"
-import { ColumnAccess } from "./table/Edit.ts"
+import { ColumnAccess } from "@beep/table-schema/Edit"
 import { Drawn } from "./table/Kit.ts"
 import {
   chooseOrder,
@@ -115,7 +115,7 @@ import {
   tickedChoice,
   withOrderShown
 } from "./table/QueryEdit.rules.ts"
-import { QueryRefused } from "./table/QueryRefused.ts"
+import { QueryRefused } from "@beep/table-schema/QueryRefused"
 import type { ResolvedColumn } from "./table/Resolve.ts"
 import {
   chooseFormat,
@@ -148,11 +148,11 @@ import {
   widthRange,
   widthStep
 } from "./table/TableView.rules.ts"
-import type { ColumnPin, TableView } from "./table/TableView.ts"
+import type { ColumnPin, TableView } from "@beep/table-schema/TableView"
 import { titleAt } from "./table/TitleColumn.rules.ts"
 import { calculationsOf, offers } from "./table/TotalChoice.rules.ts"
-import type { Calculation, GroupNode, TableSummary } from "./table/Totals.ts"
-import { TotalValue } from "./table/Totals.ts"
+import type { Calculation, GroupNode, TableSummary } from "@beep/table-schema/Totals"
+import { TotalValue } from "@beep/table-schema/Totals"
 
 const isRefused = S.is(QueryRefused)
 

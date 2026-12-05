@@ -14,12 +14,12 @@ import * as Atom from "effect/reactivity/Atom"
 import { location } from "@inventory/ui/Route.atoms"
 import { addressNow, navigate } from "@inventory/ui/Route.browser"
 
-import type { AddressEntry } from "./TableAddress.ts"
+import type { AddressEntry } from "@beep/table-schema/TableAddress"
 import type { AddressRead, ColumnCalculations, ColumnFormats, QueryAddressOptions } from "./TableAddress.rules.ts"
 import { ownsQueryKey, ownsViewKey, readQuery, readView, replaceOwned, writeQuery, writeView } from "./TableAddress.rules.ts"
-import { TableKeep } from "./TableAddress.ts"
-import { TableQuery } from "./TableQuery.ts"
-import type { TableView } from "./TableView.ts"
+import { TableKeep } from "@beep/table-schema/TableAddress"
+import { TableQuery } from "@beep/table-schema/TableQuery"
+import type { TableView } from "@beep/table-schema/TableView"
 
 /**
  * A table's query kept where its keep says, and what the address held that could not be read.

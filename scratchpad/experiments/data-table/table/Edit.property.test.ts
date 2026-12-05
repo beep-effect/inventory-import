@@ -5,7 +5,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
 import {
   CellAt,
   CellEdit,
@@ -16,7 +16,7 @@ import {
   RecordKey,
   Revision,
   SavedEdit
-} from "./Edit.ts"
+} from "@beep/table-schema/Edit"
 import { SaveRefused } from "./TableWrite.ts"
 
 const schemas = [

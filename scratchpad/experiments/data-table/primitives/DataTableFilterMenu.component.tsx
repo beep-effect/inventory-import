@@ -53,8 +53,8 @@ import {
   SortableOverlay
 } from "@inventory/ui/components/sortable"
 
-import type { ConditionKind, ConditionOperator, Join } from "../table/Condition.ts"
-import { NoValueOperator, SeveralValueOperator, TwoValueOperator } from "../table/Condition.ts"
+import type { ConditionKind, ConditionOperator, Join } from "@beep/table-schema/Condition"
+import { NoValueOperator, SeveralValueOperator, TwoValueOperator } from "@beep/table-schema/Condition"
 import type { FilterMenuRow } from "../table/FilterMenu.ts"
 import type { RowDraft } from "../table/FilterMenu.ts"
 import { draftOf, textsFor } from "../table/FilterMenu.rules.ts"

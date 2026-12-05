@@ -8,11 +8,11 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
 import { everyTypeRows, everyTypeTable } from "../EveryType.data.tsx"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
 import { FilterMenuRow } from "./FilterMenu.ts"
 import { rowFrom } from "./FilterMenu.rules.ts"
 import { interpret } from "./Interpret.rules.ts"
-import { TableQuery } from "./TableQuery.ts"
+import { TableQuery } from "@beep/table-schema/TableQuery"
 
 const table = Result.getOrThrow(everyTypeTable)
 const rows = Result.getOrThrow(everyTypeRows)

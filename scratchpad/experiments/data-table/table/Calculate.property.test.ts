@@ -8,9 +8,9 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { IntegerType } from "../core/DataType/index.ts"
+import { IntegerType } from "@beep/table-schema/DataType.model"
 import { calculate } from "./Calculate.rules.ts"
-import { TotalValue } from "./Totals.ts"
+import { TotalValue } from "@beep/table-schema/Totals"
 
 const small = S.Int.check(S.isGreaterThanOrEqualTo(-1000), S.isLessThanOrEqualTo(1000))
 const someValues = small.pipe(S.UndefinedOr, S.Array)

@@ -1,11 +1,11 @@
 /** The layout and facet requests read from a checked table's opening. */
 import * as A from "effect/Array"
 
-import { NumericKind } from "../core/DataType/DataType.values.ts"
-import { FacetRequest } from "./Facet.ts"
+import { NumericKind } from "@beep/table-schema/DataType.values"
+import { FacetRequest } from "@beep/table-schema/Facet"
 import type { DefinedTable } from "./Table.ts"
-import type { TableDefinition } from "./TableDefinition.ts"
-import { ColumnLayout } from "./TableView.ts"
+import type { TableDefinition } from "@beep/table-schema/TableDefinition"
+import { ColumnLayout } from "@beep/table-schema/TableView"
 
 /**
  * The definition's layout in display order, used to open and reset the view.

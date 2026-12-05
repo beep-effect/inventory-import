@@ -13,32 +13,22 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as React from "react"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import type { PropertyDefinition } from "../core/Property/Property.model.ts"
-import {
-  allowedDatetimePresets,
-  checkFormat,
-  DatetimeFormat,
-  DatetimeTimezone,
-  DurationFormatStyle,
-  FormatInput,
-  formatValue,
-  NumberFormat,
-  NumberFormatOptions,
-  NumberRatio,
-  NumberScale,
-  siblingsOf,
-  ValueFormat
-} from "../core/ValueFormat/index.ts"
-import type { DatetimePreset, PropertyOrConstant } from "../core/ValueFormat/index.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import type { PropertyDefinition } from "@beep/table-schema/Property.model"
+import { allowedDatetimePresets, checkFormat, siblingsOf } from "@beep/table-schema/ValueFormat.policy"
+import { DatetimeFormat, DatetimeTimezone, DurationFormatStyle, NumberFormat, NumberFormatOptions, ValueFormat } from "@beep/table-schema/ValueFormat.model"
+import { FormatInput, formatValue } from "@beep/table-schema/ValueFormat.behavior"
+import { NumberRatio, NumberScale } from "@beep/table-schema/ValueFormat.values"
+import type { DatetimePreset } from "@beep/table-schema/ValueFormat.values"
+import type { PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
 import { formatWords } from "../primitives/FormatWords.data.ts"
-import type { FormatParameters } from "./FormatChoice.ts"
-import { FormatChoice, FormatChoiceId } from "./FormatChoice.ts"
+import type { FormatParameters } from "@beep/table-schema/FormatChoice"
+import { FormatChoice, FormatChoiceId } from "@beep/table-schema/FormatChoice"
 import { readerSettings } from "./Formatted.ts"
 import { Drawn } from "./Kit.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
-import type { TableView } from "./TableView.ts"
+import type { TableView } from "@beep/table-schema/TableView"
 import { unitSiblingOf } from "./TotalChoice.rules.ts"
 
 const choice = (id: string, words: string, rule: ValueFormat): FormatChoice =>

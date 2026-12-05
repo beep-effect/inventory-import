@@ -8,10 +8,10 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import type * as P from "effect/Predicate"
 
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import type { PropertyDefinition } from "../core/Property/Property.model.ts"
-import type { DecodedValue } from "../core/Value/Value.behavior.ts"
-import { isValue } from "../core/Value/Value.behavior.ts"
+import type { PropertyTypeKind } from "@beep/table-schema/DataType.values"
+import type { PropertyDefinition } from "@beep/table-schema/Property.model"
+import type { DecodedValue } from "@beep/table-schema/Value.behavior"
+import { isValue } from "@beep/table-schema/Value.behavior"
 
 /**
  * One value tagged by its data type. The union is correlated: an `Integer` holds a number, never a string.

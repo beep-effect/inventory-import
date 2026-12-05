@@ -13,11 +13,11 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 
-import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
-import type { AdmittedValue } from "../core/Value/Value.behavior.ts"
-import { maximumDecimalScale } from "../core/Value/Value.model.ts"
-import type { ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
+import { PropertyTypeKind } from "@beep/table-schema/DataType.values"
+import { ValueTypeApiName } from "@beep/table-schema/Identifier.model"
+import type { AdmittedValue } from "@beep/table-schema/Value.behavior"
+import { maximumDecimalScale } from "@beep/table-schema/Value.model"
+import type { ValueFormat } from "@beep/table-schema/ValueFormat.model"
 import { $I } from "../internal/identity.ts"
 
 /**

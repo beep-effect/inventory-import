@@ -19,17 +19,17 @@ import * as ReactDOMServer from "react-dom/server"
 
 import { itemsMetadata, itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
-import * as Filter from "./core/Filter/index.ts"
-import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
+import * as Filter from "@beep/table-schema/Filter.behavior"
+import { PropertyApiName } from "@beep/table-schema/Identifier.model"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
 import { Drawn } from "./table/Kit.ts"
-import { TableQuery } from "./table/TableQuery.ts"
+import { TableQuery } from "@beep/table-schema/TableQuery"
 import { TableSource } from "./table/TableSource.ts"
-import { ColumnView, TableView } from "./table/TableView.ts"
+import { ColumnView, TableView } from "@beep/table-schema/TableView"
 import { summaryRequestOf } from "./table/TotalChoice.rules.ts"
-import type { Calculation } from "./table/Totals.ts"
-import { SummaryRequest, TotalRequest, TotalValue } from "./table/Totals.ts"
+import type { Calculation } from "@beep/table-schema/Totals"
+import { SummaryRequest, TotalRequest, TotalValue } from "@beep/table-schema/Totals"
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
 const textOf = (element: React.ReactElement): string =>

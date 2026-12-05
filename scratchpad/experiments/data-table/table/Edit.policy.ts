@@ -9,8 +9,8 @@ import * as O from "effect/Option"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import type { PropertyDefinition } from "../core/Property/Property.model.ts"
+import type { PropertyTypeKind } from "@beep/table-schema/DataType.values"
+import type { PropertyDefinition } from "@beep/table-schema/Property.model"
 import { $I } from "../internal/identity.ts"
 
 /**
