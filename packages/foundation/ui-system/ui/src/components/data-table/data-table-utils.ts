@@ -478,10 +478,34 @@ export function getIsPlainFilter(filter: ColumnFilterItem) {
  * @category constructors
  */
 export const createPlainFilter: {
+  /**
+   * Data-last. Ignoring an empty search.
+   *
+   * **Example** (Ignoring an empty search)
+   *
+   * ```ts
+   * import { createPlainFilter } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * createPlainFilter("text", "")("sku") // => null
+   * ```
+   */
   (
     variant: FilterVariant,
     value: unknown
   ): <TColumnId extends string>(id: TColumnId) => ColumnFilterItem<TColumnId> | null
+  /**
+   * Data-first. Matching the description text.
+   *
+   * **Example** (Matching the description text)
+   *
+   * ```ts
+   * import { createPlainFilter } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * const filter = createPlainFilter("description", "text", "bolts")
+   * filter?.operator // => "iLike"
+   * filter?.value // => "bolts"
+   * ```
+   */
   <TColumnId extends string>(id: TColumnId, variant: FilterVariant, value: unknown): ColumnFilterItem<TColumnId> | null
 } = dual(
   3,
@@ -519,7 +543,30 @@ export const createPlainFilter: {
  * @category converting
  */
 export const normalizeColumnFilter: {
+  /**
+   * Data-last. Identifying the basic filter for a column.
+   *
+   * **Example** (Identifying the basic filter for a column)
+   *
+   * ```ts
+   * import { normalizeColumnFilter } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * normalizeColumnFilter("text")({ id: "sku", value: "A1" }).filterId // => "sku-filter"
+   * ```
+   */
   (variant: FilterVariant): (filter: ColumnFilter) => ColumnFilterItem
+  /**
+   * Data-first. Retaining a named condition.
+   *
+   * **Example** (Retaining a named condition)
+   *
+   * ```ts
+   * import { normalizeColumnFilter } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * const filter = normalizeColumnFilter({ id: "sku", value: "A1", filterId: "warehouse-sku" }, "text")
+   * filter.filterId // => "warehouse-sku"
+   * ```
+   */
   (filter: ColumnFilter, variant: FilterVariant): ColumnFilterItem
 } = dual(2, (filter: ColumnFilter, variant: FilterVariant): ColumnFilterItem => {
   const filterId = filter.filterId ?? getPlainFilterId(filter.id)
@@ -596,7 +643,31 @@ const isFilterItem = (filter: ColumnFilter): filter is ColumnFilterItem => isFil
  * @category converting
  */
 export const asFilterItems: {
+  /**
+   * Data-last. Normalizing text filters in display order.
+   *
+   * **Example** (Normalizing text filters in display order)
+   *
+   * ```ts
+   * import { asFilterItems } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * const values = asFilterItems(() => "text")([{ id: "name", value: "washer" }, { id: "sku", value: "A1" }])
+   * values.map((item) => item.filterId) // => ["name-filter", "sku-filter"]
+   * ```
+   */
   (variantOf: (columnId: string) => FilterVariant): (filters: ColumnFilter[]) => ColumnFilterItem[]
+  /**
+   * Data-first. Choosing the comparison from the column variant.
+   *
+   * **Example** (Choosing the comparison from the column variant)
+   *
+   * ```ts
+   * import { asFilterItems } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * const items = asFilterItems([{ id: "name", value: "washer" }], () => "text")
+   * items[0]?.operator // => "iLike"
+   * ```
+   */
   (filters: ColumnFilter[], variantOf: (columnId: string) => FilterVariant): ColumnFilterItem[]
 } = dual(2, (filters: ColumnFilter[], variantOf: (columnId: string) => FilterVariant): ColumnFilterItem[] =>
   A.map(filters, (filter) => (isFilterItem(filter) ? filter : normalizeColumnFilter(filter, variantOf(filter.id))))
@@ -895,9 +966,45 @@ type ColumnPinningOptions = { readonly isPinned?: ColumnPinningPosition | undefi
  * @category getters
  */
 export const getColumnPinningStyle: {
+  /**
+   * Data-last. Keeping an unpinned column in normal table flow.
+   *
+   * **Example** (Keeping an unpinned column in normal table flow)
+   *
+   * ```ts
+   * import { getColumnPinningStyle } from "@inventory/ui/components/data-table/data-table-utils"
+   * import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import * as O from "effect/Option"
+   *
+   * const table = makeTable({ features: dataTableFeatures, data: [{ sku: "A1" }], columns: [{ id: "sku", accessorKey: "sku" }] })
+   * const column = O.getOrThrow(O.fromUndefinedOr(table.getColumn("sku")))
+   *
+   * getColumnPinningStyle({ isPinned: false })(column).position // => "relative"
+   * ```
+   */
   (
     options: ColumnPinningOptions
   ): <TData extends RowData>(column: Column<DataTableFeatures, TData>) => React.CSSProperties
+  /**
+   * Data-first. Raising a pinned column above scrolling cells.
+   *
+   * **Example** (Raising a pinned column above scrolling cells)
+   *
+   * ```ts
+   * import { getColumnPinningStyle } from "@inventory/ui/components/data-table/data-table-utils"
+   * import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import * as O from "effect/Option"
+   *
+   * const table = makeTable({ features: dataTableFeatures, data: [{ sku: "A1" }], columns: [{ id: "sku", accessorKey: "sku" }] })
+   * const column = O.getOrThrow(O.fromUndefinedOr(table.getColumn("sku")))
+   *
+   * const style = getColumnPinningStyle(column, { isPinned: "start" })
+   * style.position // => "sticky"
+   * style.zIndex // => 20
+   * ```
+   */
   <TData extends RowData>(column: Column<DataTableFeatures, TData>, options: ColumnPinningOptions): React.CSSProperties
 } = dual(
   2,
@@ -962,7 +1069,30 @@ export function getIsEditableTarget(target: EventTarget | null) {
  * @category predicates
  */
 export const getIsTableShortcutTarget: {
+  /**
+   * Data-last. Checking a shortcut before the table mounts.
+   *
+   * **Example** (Checking a shortcut before the table mounts)
+   *
+   * ```ts
+   * import { getIsTableShortcutTarget } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * const accepts = getIsTableShortcutTarget(new EventTarget())
+   * accepts(null) // => true
+   * ```
+   */
   (target: EventTarget | null): (element: Element | null) => boolean
+  /**
+   * Data-first. Accepting a shortcut without a mounted table or target.
+   *
+   * **Example** (Accepting a shortcut without a mounted table or target)
+   *
+   * ```ts
+   * import { getIsTableShortcutTarget } from "@inventory/ui/components/data-table/data-table-utils"
+   *
+   * getIsTableShortcutTarget(null, null) // => true
+   * ```
+   */
   (element: Element | null, target: EventTarget | null): boolean
 } = dual(2, (element: Element | null, target: EventTarget | null): boolean => {
   const root = element?.closest(DATA_TABLE_SELECTOR)
