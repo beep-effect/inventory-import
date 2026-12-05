@@ -210,3 +210,55 @@ describe("a heading's resize handle", () => {
     expect(plain).not.toContain("separator")
   })
 })
+
+describe("a long body", () => {
+  // A body of `count` item rows, drawn by the frame from its lines.
+  const body = (count: number) =>
+    ReactDOMServer.renderToStaticMarkup(
+      <DataTable
+        label="Items"
+        toolbar={null}
+        columns={[nameColumn, skuColumn]}
+        head={<DataTableHead column={nameColumn} sort={undefined}>Name</DataTableHead>}
+        foot={<DataTableCell column={nameColumn} refused={false}>total</DataTableCell>}
+        lines={{
+          count,
+          kindOf: () => "Item",
+          keyOf: (index) => `item:${index}`,
+          openOf: () => false,
+          draw: (index, rowIndex) => (
+            <DataTableRow key={index} line={`item:${index}`} rowIndex={rowIndex}>
+              <DataTableCell column={nameColumn} refused={false}>{`row ${index}`}</DataTableCell>
+            </DataTableRow>
+          )
+        }}
+      />
+    )
+  const count = (html: string, text: string) => Str.split(html, text).length - 1
+
+  it("draws every row of 500 or fewer, with no spacer, row count or row index", () => {
+    const html = body(155)
+    expect(count(html, 'data-grid-kind="Item"')).toBe(155)
+    expect(html).not.toContain("aria-rowcount")
+    expect(html).not.toContain("aria-rowindex")
+    expect(html).not.toContain('aria-hidden="true"')
+    expect(html).not.toContain("overflow-anchor")
+    expect(count(body(500), 'data-grid-kind="Item"')).toBe(500)
+  })
+
+  it("draws the rows near the top of 2,000 and a spacer for the rest, each row saying its place", () => {
+    const html = body(2_000)
+    // The view before it is measured: 1,200 pixels of 37-pixel rows (33 rows) and ten more.
+    expect(count(html, 'data-grid-kind="Item"')).toBe(43)
+    expect(html).toContain('aria-rowcount="2002"')
+    expect(html).toContain('aria-rowindex="1"')
+    expect(html).toContain('aria-rowindex="2"')
+    expect(html).toContain("row 42")
+    expect(html).not.toContain("row 43")
+    expect(html).toContain('aria-rowindex="2002"')
+    // One spacer below, as tall as the rows left out, hidden from a screen reader.
+    expect(count(html, 'aria-hidden="true"')).toBe(1)
+    expect(html).toContain(`height:${(2_000 - 43) * 37}px`)
+    expect(html).toContain("[overflow-anchor:none]")
+  })
+})

@@ -12,11 +12,13 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import type * as Atom from "effect/reactivity/Atom"
+import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type * as React from "react"
 
+import type { BodyLineKind } from "../table/RowWindow.ts"
 import type { GridCell, GridFocus, GridLine, GridOutline } from "./GridMove.ts"
 import { GridIntent, GridLine as Line, GridState } from "./GridMove.ts"
 import { gridIntent, gridKeyOf, pageLines, revealDelta, settle } from "./GridMove.rules.ts"
@@ -68,14 +70,48 @@ const heightOf = (element: Element | null): number => (element === null ? 0 : el
 const rows = (region: Element): ReadonlyArray<Element> => A.fromIterable(region.querySelectorAll(lineSelector))
 
 /**
- * The grid as drawn in `region`: its lines in order (the heading, the body's groups and rows, the totals), the
- * heading row's columns in order, and the lines one screen holds; none while no heading row is drawn.
+ * A body's lines as the screen holds them, drawn or not: how many, and each one's kind, line key and, for a group's
+ * row, whether it is open. A long body draws only a window of them, so the keys read its lines from here.
+ *
+ * @category models
+ */
+export interface BodyLines {
+  readonly count: number
+  readonly kindOf: (index: number) => BodyLineKind
+  readonly keyOf: (index: number) => string
+  readonly openOf: (index: number) => boolean
+}
+
+const bodyLine = (body: BodyLines, index: number): GridLine =>
+  body.kindOf(index) === "Group"
+    ? Line.cases.Group.make({ key: body.keyOf(index), open: body.openOf(index) })
+    : Line.cases.Item.make({ key: body.keyOf(index) })
+
+const isBodyRow = (row: Element): boolean => {
+  const kind = row.getAttribute(gridMarks.kind)
+  return kind === "Item" || kind === "Group"
+}
+
+/**
+ * The grid in `region`: its lines in order (the heading, the body's groups and rows, the totals), the heading row's
+ * columns in order, and the lines one screen holds; none while no heading row is drawn. The body's lines are the drawn
+ * rows, or, for a long body that draws a window of them, every line of `body`.
  *
  * @category effects
  */
-export const readOutline = (region: Element): O.Option<GridOutline> => {
+export const readOutline: {
+  (body: O.Option<BodyLines>): (region: Element) => O.Option<GridOutline>
+  (region: Element, body: O.Option<BodyLines>): O.Option<GridOutline>
+} = dual(2, (region: Element, body: O.Option<BodyLines>): O.Option<GridOutline> => {
   const drawn = rows(region)
-  const lines = A.getSomes(A.map(drawn, lineOf))
+  const lines = O.match(body, {
+    onNone: () => A.getSomes(A.map(drawn, lineOf)),
+    onSome: (all) => [
+      ...A.getSomes(A.map(A.filter(drawn, (row) => row.getAttribute(gridMarks.kind) === "Heading"), lineOf)),
+      ...(all.count > 0 ? A.makeBy(all.count, (index) => bodyLine(all, index)) : []),
+      ...A.getSomes(A.map(A.filter(drawn, (row) => row.getAttribute(gridMarks.kind) === "Totals"), lineOf))
+    ]
+  })
   const heading = A.findFirst(drawn, (row) => row.getAttribute(gridMarks.kind) === "Heading")
   const columns = O.getOrElse(
     O.map(heading, (row) =>
@@ -83,19 +119,16 @@ export const readOutline = (region: Element): O.Option<GridOutline> => {
     ),
     () => []
   )
-  const body = A.findFirst(drawn, (row) => {
-    const kind = row.getAttribute(gridMarks.kind)
-    return kind === "Item" || kind === "Group"
-  })
+  const first = A.findFirst(drawn, isBodyRow)
   const room = region.clientHeight - heightOf(region.querySelector("thead")) - heightOf(region.querySelector("tfoot"))
   const line = O.getOrElse(
-    O.filter(O.map(body, heightOf), (height) => height > 0),
+    O.filter(O.map(first, heightOf), (height) => height > 0),
     () => estimatedLine
   )
   return A.isReadonlyArrayNonEmpty(lines) && A.isReadonlyArrayNonEmpty(columns)
     ? O.some({ lines, columns, page: pageLines(room, line) })
     : O.none()
-}
+})
 
 const escape = (value: string): string => CSS.escape(value)
 
@@ -182,6 +215,13 @@ const focusCell = (region: HTMLElement, cell: GridCell): void =>
     }
   })
 
+// Focuses `cell` now when it is drawn; else after the next draw, which a long body's window makes with the cell's line
+// kept at its place (the grid's stop is set first), then scrolls to it.
+const focusDrawn = (region: HTMLElement, cell: GridCell): void => {
+  if (O.isSome(targetOf(region, cell))) focusCell(region, cell)
+  else requestAnimationFrame(() => focusCell(region, cell))
+}
+
 const sameFocus = (a: O.Option<GridFocus>, b: GridFocus): boolean =>
   O.exists(
     a,
@@ -201,8 +241,11 @@ const isLost = (): boolean => document.activeElement === null || document.active
  * @category models
  */
 export interface GridRegionKit {
+  /** The line key of the cell holding the tab stop: a long body keeps that line drawn wherever it scrolls. */
+  readonly stopLine: Atom.Atom<O.Option<string>>
   readonly ref: (region: HTMLDivElement | null) => (() => void) | undefined
-  readonly onKeyDownCapture: (event: React.KeyboardEvent<HTMLDivElement>) => void
+  /** The key listener; `body` is a long body's every line, which the window does not all draw. */
+  readonly onKeyDownCapture: (event: React.KeyboardEvent<HTMLDivElement>, body: O.Option<BodyLines>) => void
   readonly onFocus: (event: React.FocusEvent<HTMLDivElement>) => void
   readonly onBlur: (event: React.FocusEvent<HTMLDivElement>) => void
 }
@@ -239,7 +282,7 @@ export const gridRegion: {
       return target
     })
   const settleIn = (region: HTMLElement) =>
-    O.map(readOutline(region), (outline) => {
+    O.map(readOutline(region, O.none()), (outline) => {
       const now = registry.get(state)
       const next = settle(outline, now.stop)
       O.map(take(region, next), (target) => {
@@ -251,6 +294,9 @@ export const gridRegion: {
       if (!sameFocus(now.stop, next)) update((current) => GridState.make({ ...current, stop: O.some(next) }))
     })
   return {
+    stopLine: Atom.map(state, (now) => O.map(now.stop, (stop) => stop.cell.line)).pipe(
+      Atom.withEquality(O.makeEquivalence(Str.Equivalence))
+    ),
     ref: (region) => {
       if (region === null) return undefined
       settleIn(region)
@@ -258,12 +304,12 @@ export const gridRegion: {
       observer.observe(region, { childList: true, subtree: true })
       return () => observer.disconnect()
     },
-    onKeyDownCapture: (event) => {
+    onKeyDownCapture: (event, body) => {
       const region = event.currentTarget
       const target = event.target
       if (!(target instanceof HTMLElement) || !region.contains(target) || getIsEditableTarget(target)) return
       O.map(
-        O.all({ key: gridKeyOf(event), at: cellAt(region, target), outline: readOutline(region) }),
+        O.all({ key: gridKeyOf(event), at: cellAt(region, target), outline: readOutline(region, body) }),
         ({ key, at, outline }) => {
           const handle = target.matches(handleSelector)
           const control = target.hasAttribute(gridMarks.target)
@@ -277,7 +323,7 @@ export const gridRegion: {
               // The stop first, so focus on a group's button keeps the column the key came from.
               const next = settle(outline, O.some({ cell, line: 0, column: 0 }))
               update((now) => GridState.make({ ...now, stop: O.some(next) }))
-              focusCell(region, cell)
+              focusDrawn(region, cell)
             },
             Open: ({ line }) => {
               event.preventDefault()
@@ -296,7 +342,7 @@ export const gridRegion: {
       const target = event.target
       O.match(
         O.flatMap(target instanceof Element && region.contains(target) ? cellAt(region, target) : O.none(), (at) =>
-          O.map(readOutline(region), (outline) => settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 })))
+          O.map(readOutline(region, O.none()), (outline) => settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 })))
         ),
         {
           // Focus in a menu opened from a cell (drawn outside the region): the grid still holds it.

@@ -9,7 +9,9 @@
  * heading's trailing edge that sizes its column, drawn only while hovered, focused or dragged; and the table is one tab
  * stop that the arrow keys move through, cell by cell, over the headings, the groups, the rows and the totals
  * (`GridMove.rules.ts`), each row and cell marked with its line and column for it. The table keeps its table semantics:
- * no grid role is added.
+ * no grid role is added. A body of more than 500 lines draws only the lines near the view and the line the grid's
+ * focus is on, spacers holding the room of the rest (`RowWindow.rules.ts`), with the row count and each drawn row's
+ * place said to a screen reader; a body of 500 or fewer is drawn whole, as before.
  *
  * @packageDocumentation
  */
@@ -34,12 +36,16 @@ import {
   TableRow
 } from "@inventory/ui/components/table"
 
+import { WindowInput } from "../table/RowWindow.ts"
+import { heightOf, isWindowed, lineTops, overscanLines, rowWindow } from "../table/RowWindow.rules.ts"
 import { ColumnPin } from "../table/TableView.ts"
 import { resizeSentence, widthSentence } from "./ColumnWords.rules.ts"
 import { resizeKey } from "./ColumnResize.rules.ts"
 import { GridScope } from "./GridFocus.atoms.ts"
 import { headingLine, totalsLine } from "./GridMove.rules.ts"
+import type { BodyLines } from "./GridRegion.runtime.ts"
 import { gridMarks } from "./GridRegion.runtime.ts"
+import { RowWindowScope } from "./RowWindow.atoms.ts"
 
 /**
  * A shown column's place in the frame: its id, its width in pixels, where it is held and how far from that edge it
@@ -52,6 +58,17 @@ export interface FrameColumn {
   readonly width: number
   readonly pin: ColumnPin
   readonly offset: number
+}
+
+/**
+ * The body's lines, drawn or not: each one's kind, line key and, for a group's row, whether it is open, and how the
+ * screen draws the line at `index` (a {@link DataTableRow} or a {@link DataTableGroupRow}), given its place among the
+ * table's rows when the body draws only a window of them (`rowIndex`, for a screen reader), else none.
+ *
+ * @category models
+ */
+export interface DataTableLines extends BodyLines {
+  readonly draw: (index: number, rowIndex: number | undefined) => React.ReactNode
 }
 
 /**
@@ -68,8 +85,10 @@ export interface DataTableProps {
   readonly head: React.ReactNode
   /** A second heading row's cells, held under the headings with them: the coverage line ({@link DataTableSubhead}). */
   readonly subhead?: React.ReactNode
-  /** The rows, or {@link DataTableEmpty}. */
-  readonly children: React.ReactNode
+  /** The body's lines; a long body draws a window of them. */
+  readonly lines?: DataTableLines
+  /** What the body holds when it holds no lines: {@link DataTableEmpty}. */
+  readonly children?: React.ReactNode
   /** The totals row's cells, held at the foot of the scrolling region ({@link DataTableFootCell}). */
   readonly foot?: React.ReactNode
   readonly className?: string
@@ -126,16 +145,25 @@ export const scrollPadding = (columns: ReadonlyArray<FrameColumn>): React.CSSPro
 const cellFocus =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
 
-// The scrolling region: the grid's keys and focus are followed here, and each draw settles the tab stop.
-const GridRegion = (props: { readonly columns: ReadonlyArray<FrameColumn>; readonly children: React.ReactNode }) => {
+const regionClass =
+  "isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&:has(tfoot)]:scroll-pb-10 [&:has(tfoot_[data-lines=two])]:scroll-pb-14 [&>[data-slot=table-container]]:overflow-visible"
+
+// The scrolling region: the grid's keys and focus are followed here, and each draw settles the tab stop. While a long
+// body draws a window, the keys read its every line, and the browser does not move the scroll to keep a row in place
+// as the spacers change.
+const GridRegion = (props: {
+  readonly columns: ReadonlyArray<FrameColumn>
+  readonly body: O.Option<BodyLines>
+  readonly children: React.ReactNode
+}) => {
   const grid = useAtomValue(GridScope.use())
   return (
     <div
       ref={grid.ref}
-      onKeyDownCapture={grid.onKeyDownCapture}
+      onKeyDownCapture={(event) => grid.onKeyDownCapture(event, props.body)}
       onFocus={grid.onFocus}
       onBlur={grid.onBlur}
-      className="isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&:has(tfoot)]:scroll-pb-10 [&:has(tfoot_[data-lines=two])]:scroll-pb-14 [&>[data-slot=table-container]]:overflow-visible"
+      className={O.isSome(props.body) ? `${regionClass} [overflow-anchor:none]` : regionClass}
       style={scrollPadding(props.columns)}
     >
       {props.children}
@@ -148,30 +176,61 @@ const GridRegion = (props: { readonly columns: ReadonlyArray<FrameColumn>; reado
  *
  * @category components
  */
-export const DataTable = (props: DataTableProps) => (
+export const DataTable = (props: DataTableProps) => {
+  const lines = O.fromNullishOr(props.lines)
+  const windowed = O.filter(lines, (all) => isWindowed(all.count))
+  // While windowed, each row says its place among them all: the heading row first, the coverage line, the body, the
+  // totals.
+  const headRows = props.subhead === undefined ? 1 : 2
+  const count = O.getOrElse(O.map(lines, (all) => all.count), () => 0)
+  const rowIndex = (index: number): number | undefined => (O.isSome(windowed) ? index : undefined)
+  return (
   <div data-slot="data-table" dir={useDirection()} className={cn("flex w-full flex-col gap-2.5 overflow-auto", props.className)}>
     {props.toolbar}
     <GridScope.Provider>
-    <GridRegion columns={props.columns}>
+    <GridRegion columns={props.columns} body={windowed}>
       {/* PROVISIONAL (build 3's rule 3, the plan's hand-up): the table keeps its table semantics, no `role="grid"`, with
           the arrow keys added on top as one tab stop. Assumes the cells stay read-only, so a screen reader's table
           commands and browse mode serve better than a grid's forced focus mode; one attribute either way. */}
       <Table
         className="table-fixed"
         aria-label={props.label}
+        aria-rowcount={O.isSome(windowed) ? headRows + count + (props.foot === undefined ? 0 : 1) : undefined}
         style={{ minWidth: `${A.reduce(props.columns, 0, (sum, column) => Num.sum(sum, column.width))}px` }}
       >
         <TableHeader className="sticky top-0 z-30 bg-background [&_th]:shadow-[inset_0_-1px_0_var(--border)] [&_tr]:border-b-0">
-          <TableRow className="group/row" {...{ [gridMarks.line]: headingLine, [gridMarks.kind]: "Heading" }}>
+          <TableRow
+            className="group/row"
+            aria-rowindex={rowIndex(1)}
+            {...{ [gridMarks.line]: headingLine, [gridMarks.kind]: "Heading" }}
+          >
             {props.head}
           </TableRow>
-          {props.subhead === undefined ? null : <TableRow className="hover:bg-transparent">{props.subhead}</TableRow>}
+          {props.subhead === undefined ? null : (
+            <TableRow className="hover:bg-transparent" aria-rowindex={rowIndex(2)}>
+              {props.subhead}
+            </TableRow>
+          )}
         </TableHeader>
-        <TableBody>{props.children}</TableBody>
+        {O.match(lines, {
+          onNone: () => <TableBody>{props.children}</TableBody>,
+          onSome: (all) =>
+            O.isSome(windowed) ? (
+              <RowWindowScope.Provider>
+                <WindowedBody lines={all} columns={props.columns.length} before={headRows} />
+              </RowWindowScope.Provider>
+            ) : (
+              <TableBody>{all.count > 0 ? A.map(A.range(0, all.count - 1), (index) => all.draw(index, undefined)) : null}</TableBody>
+            )
+        })}
         {props.foot === undefined ? null : (
           // Held at the foot as the headings are at the top: a hairline above it, no colour of its own.
           <TableFooter className="sticky bottom-0 z-30 border-t-0 bg-background font-normal [&_td]:shadow-[inset_0_1px_0_var(--border)] [&>tr]:border-b-0">
-            <TableRow className="hover:bg-transparent" {...{ [gridMarks.line]: totalsLine, [gridMarks.kind]: "Totals" }}>
+            <TableRow
+              className="hover:bg-transparent"
+              aria-rowindex={rowIndex(headRows + count + 1)}
+              {...{ [gridMarks.line]: totalsLine, [gridMarks.kind]: "Totals" }}
+            >
               {props.foot}
             </TableRow>
           </TableFooter>
@@ -180,7 +239,52 @@ export const DataTable = (props: DataTableProps) => (
     </GridRegion>
     </GridScope.Provider>
   </div>
+  )
+}
+
+/**
+ * The room of lines a long body does not draw: one row across every column, hidden from a screen reader, as tall as
+ * the lines it stands for.
+ *
+ * @category components
+ */
+export const DataTableSpacer = (props: { readonly columns: number; readonly height: number }) => (
+  <TableRow aria-hidden className="border-0 hover:bg-transparent">
+    <TableCell colSpan={Num.max(props.columns, 1)} className="border-0 p-0" style={{ height: `${props.height}px` }} />
+  </TableRow>
 )
+
+// A long body: the lines near the view and the line holding the grid's tab stop, each run of them after a spacer as
+// tall as the lines it leaves out, and one after the last. It alone reads the view and the stop, so a scroll or a key
+// draws it again, never the heading, the toolbar or the totals. The spacers keep their keys (above, between, below)
+// and the rows theirs, so a row that stays drawn is never moved and keeps its focus.
+const WindowedBody = (props: { readonly lines: DataTableLines; readonly columns: number; readonly before: number }) => {
+  const kit = useAtomValue(RowWindowScope.use())
+  const band = useAtomValue(kit.band)
+  const pitch = useAtomValue(kit.pitch)
+  const stopLine = useAtomValue(useAtomValue(GridScope.use()).stopLine)
+  const lines = props.lines
+  const all = A.range(0, lines.count - 1)
+  const tops = lineTops(A.map(all, (index) => heightOf(pitch, lines.kindOf(index))))
+  const keep = O.flatMap(stopLine, (key) => A.findFirstIndex(all, (index) => lines.keyOf(index) === key))
+  const window = rowWindow(
+    tops,
+    WindowInput.make({ offset: band.offset, viewport: band.viewport, overscan: overscanLines, keep })
+  )
+  // One flat list of keyed rows: a row that stays drawn keeps its element whichever run it falls in.
+  const drawn = A.flatMap(window.segments, (segment, at) => [
+    ...(segment.spacer > 0
+      ? [<DataTableSpacer key={at === 0 ? "spacer:above" : "spacer:between"} columns={props.columns} height={segment.spacer} />]
+      : []),
+    ...A.map(A.range(segment.first, segment.last), (index) => lines.draw(index, props.before + index + 1))
+  ])
+  return (
+    <TableBody ref={kit.ref}>
+      {drawn}
+      {window.tail > 0 ? <DataTableSpacer key="spacer:below" columns={props.columns} height={window.tail} /> : null}
+    </TableBody>
+  )
+}
 
 /**
  * What a heading's resize handle does: the column's label and width now, the least and most it may take, and what a
@@ -326,6 +430,8 @@ export const DataTableHead = (props: DataTableHeadProps) => (
 export interface DataTableRowProps {
   /** The row's line key (`itemLine`), which the keys move by. */
   readonly line: string
+  /** Its place among the table's rows, said while a long body draws only some of them. */
+  readonly rowIndex?: number | undefined
   readonly children: React.ReactNode
 }
 
@@ -335,7 +441,11 @@ export interface DataTableRowProps {
  * @category components
  */
 export const DataTableRow = (props: DataTableRowProps) => (
-  <TableRow className="group/row" {...{ [gridMarks.line]: props.line, [gridMarks.kind]: "Item" }}>
+  <TableRow
+    className="group/row"
+    aria-rowindex={props.rowIndex}
+    {...{ [gridMarks.line]: props.line, [gridMarks.kind]: "Item" }}
+  >
     {props.children}
   </TableRow>
 )
@@ -493,6 +603,8 @@ export interface DataTableGroupRowProps {
   readonly line: string
   /** Whether the group is open: Left closes it and Right opens it. */
   readonly open: boolean
+  /** Its place among the table's rows, said while a long body draws only some of them. */
+  readonly rowIndex?: number | undefined
   readonly columns: ReadonlyArray<FrameColumn>
   /** How deep the group is: 0 outermost. */
   readonly depth: number
@@ -514,6 +626,7 @@ export const DataTableGroupRow = (props: DataTableGroupRowProps) => (
   // Tinted open or closed alike (the row's own tint marks only an open one, as it marks an open menu), held cells too.
   <TableRow
     className="group/row"
+    aria-rowindex={props.rowIndex}
     {...{ [gridMarks.line]: props.line, [gridMarks.kind]: "Group", [gridMarks.open]: String(props.open) }}
   >
     {A.map(props.columns, (column, index) => (

@@ -56,7 +56,7 @@ import {
 } from "./primitives/DataTable.component.tsx"
 import type { HeadingFormats } from "./primitives/DataTableColumnHeader.component.tsx"
 import { DataTableColumnHeader } from "./primitives/DataTableColumnHeader.component.tsx"
-import type { ColumnResize } from "./primitives/DataTable.component.tsx"
+import type { ColumnResize, DataTableLines } from "./primitives/DataTable.component.tsx"
 import type { DragStart } from "./primitives/ColumnResize.atoms.ts"
 import { resizeDraft } from "./primitives/ColumnResize.atoms.ts"
 import { resizable } from "./primitives/HeadingMenu.rules.ts"
@@ -868,6 +868,48 @@ const DerivedTable = <Row,>(props: {
           })
     )
   })
+  // The body's lines for the frame, which draws them all or, for a long list, those near the view.
+  const lineOf = (entry: Entry<Row>): string =>
+    entry.kind === "Group" ? groupLine(entry.path) : itemLine(binding.rowKey(entry.row))
+  const drawEntry = (entry: Entry<Row>, rowIndex: number | undefined): React.ReactNode =>
+    entry.kind === "Group" ? (
+      <DataTableGroupRow
+        key={lineOf(entry)}
+        line={lineOf(entry)}
+        open={entry.open}
+        rowIndex={rowIndex}
+        columns={A.map(slots, place)}
+        depth={entry.depth}
+        toggle={toggleOf(entry)}
+        cells={A.map(slots, (slot) => subtotalOf(entry.node, slot))}
+        end={A.map(slots, (slot) => slot.kind === "Property" && alignsRight(slot.column.property.definition.dataType))}
+      />
+    ) : (
+      <DataTableRow key={binding.rowKey(entry.row)} line={lineOf(entry)} rowIndex={rowIndex}>
+        {A.map(slots, (slot) => {
+          const row = entry.row
+          const refused =
+            slot.kind === "Property" &&
+            (Drawn.$is("Mismatch")(slot.column.draw(row)) ||
+              Drawn.$is("Missing")(slot.column.draw(row)) ||
+              Drawn.$is("Refused")(slot.column.draw(row)))
+          return (
+            <DataTableCell key={slot.id} column={place(slot)} refused={refused}>
+              {drawn(slot, row)}
+            </DataTableCell>
+          )
+        })}
+      </DataTableRow>
+    )
+  const entryAt = (index: number): O.Option<Entry<Row>> => A.get(entries, index)
+  const lines: DataTableLines = {
+    count: entries.length,
+    kindOf: (index) => (O.exists(entryAt(index), (entry) => entry.kind === "Group") ? "Group" : "Item"),
+    keyOf: (index) => O.match(entryAt(index), { onNone: () => "", onSome: lineOf }),
+    openOf: (index) => O.exists(entryAt(index), (entry) => entry.kind === "Group" && entry.open),
+    draw: (index, rowIndex) =>
+      O.match(entryAt(index), { onNone: () => null, onSome: (entry) => drawEntry(entry, rowIndex) })
+  }
   if (narrow)
     return (
       // As narrow as a phone: the rows as cards, the toolbar above them; the cards span the page's gutters.
@@ -895,42 +937,10 @@ const DerivedTable = <Row,>(props: {
       head={head}
       foot={foot}
       {...(subhead === undefined ? {} : { subhead })}
+      {...(A.isReadonlyArrayEmpty(props.rows) ? {} : { lines })}
       className="min-h-0 flex-1"
     >
-      {A.isReadonlyArrayEmpty(props.rows) ? (
-        <DataTableEmpty columns={slots.length}>{empty}</DataTableEmpty>
-      ) : (
-        A.map(entries, (entry) =>
-          entry.kind === "Group" ? (
-            <DataTableGroupRow
-              key={groupLine(entry.path)}
-              line={groupLine(entry.path)}
-              open={entry.open}
-              columns={A.map(slots, place)}
-              depth={entry.depth}
-              toggle={toggleOf(entry)}
-              cells={A.map(slots, (slot) => subtotalOf(entry.node, slot))}
-              end={A.map(slots, (slot) => slot.kind === "Property" && alignsRight(slot.column.property.definition.dataType))}
-            />
-          ) : (
-            <DataTableRow key={binding.rowKey(entry.row)} line={itemLine(binding.rowKey(entry.row))}>
-              {A.map(slots, (slot) => {
-                const row = entry.row
-                const refused =
-                  slot.kind === "Property" &&
-                  (Drawn.$is("Mismatch")(slot.column.draw(row)) ||
-                    Drawn.$is("Missing")(slot.column.draw(row)) ||
-                    Drawn.$is("Refused")(slot.column.draw(row)))
-                return (
-                  <DataTableCell key={slot.id} column={place(slot)} refused={refused}>
-                    {drawn(slot, row)}
-                  </DataTableCell>
-                )
-              })}
-            </DataTableRow>
-          )
-        )
-      )}
+      {A.isReadonlyArrayEmpty(props.rows) ? <DataTableEmpty columns={slots.length}>{empty}</DataTableEmpty> : null}
     </DataTable>
   )
 }
