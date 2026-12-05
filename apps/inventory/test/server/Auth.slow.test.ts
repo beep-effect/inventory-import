@@ -102,6 +102,36 @@ const begin = (fileName: string) => ({ key: `key-${fileName}`, head: head(fileNa
 // Starting workerd through the platform proxy took 8.8 to 10.2 s on a busy machine: past Vitest's 10 s hook default.
 layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Better Auth", (it) => {
   it.effect(
+    "claims a case-insensitive username on the same account and refuses another member the same name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const dana = browser("10.0.0.91")
+      const priya = browser("10.0.0.92")
+      const visitor = browser("10.0.0.93")
+      const path = "/api/auth/username/claim"
+      const post = (body: unknown) => ({ method: "POST", body: O.some(body), extra: {} }) as const
+      expect((yield* visitor.send(path, post({ username: "DANA.1" }))).status).toBe(401)
+      yield* dana.signIn("dana@example-works.test")
+      yield* priya.signIn("priya@example-works.test")
+      expect((yield* dana.send(path, post({ username: "Da" }))).status).toBe(400)
+      expect((yield* dana.send(path, post({ username: "Dana.1", name: "Other" }))).status).toBe(200)
+      expect((yield* dana.send(path, post({ username: "dana.1" }))).status).toBe(200)
+      expect((yield* priya.send(path, post({ username: "DANA.1" }))).status).toBe(409)
+      expect((yield* dana.send(path, post({ username: "changed" }))).status).toBe(409)
+      const signed = yield* visitor.send("/api/auth/sign-in/username", post({ username: "DANA.1", password }))
+      expect(signed.status).toBe(200)
+      expect(signed.json).toMatchObject({
+        user: { id: "usr_dana", name: "Dana Whitfield", email: "dana@example-works.test" }
+      })
+      expect(
+        (yield* visitor.send("/api/auth/get-session", { method: "GET", body: O.none(), extra: {} })).json
+      ).toMatchObject({
+        user: { id: "usr_dana", username: "dana.1" }
+      })
+      expect((yield* dana.signIn("dana@example-works.test")).status).toBe(200)
+    })
+  )
+
+  it.effect(
     "resolves browser, organization and personal language and keeps the raw session private",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const person = browser("10.0.0.81")
