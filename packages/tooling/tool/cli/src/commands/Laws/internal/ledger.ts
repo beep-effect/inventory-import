@@ -1378,7 +1378,39 @@ export const noBase = AtBase.cases.NoBase.make({})
  * @category programs
  */
 export const atBase: {
+  /**
+   * Data-last. Reading the committed allowance before a branch edit.
+   *
+   * **Example** (Reading the committed allowance before a branch edit)
+   *
+   * ```ts
+   * import { atBase } from "./ledger.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree, onMain } from "../../../../test/support/tree.ts"
+   *
+   * const task = Effect.gen(function* () {
+   *   yield* onMain()
+   *   return yield* atBase(["parts.ts"])("ledgers/calls.json")
+   * })
+   * const base = await Effect.runPromise(inTree({"ledgers/calls.json": '{"parts.ts":1}'}, task))
+   * base._tag // => "Found"
+   * ```
+   */
   (listed: ReadonlyArray<string>): (path: string) => Effect.Effect<AtBase, RepoError, Repo>
+  /**
+   * Data-first. Refusing a checkout without a main reference.
+   *
+   * **Example** (Refusing a checkout without a main reference)
+   *
+   * ```ts
+   * import { atBase } from "./ledger.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../../test/support/tree.ts"
+   *
+   * const base = await Effect.runPromise(inTree({}, atBase("ledgers/calls.json", [])))
+   * base._tag // => "Refused"
+   * ```
+   */
   (path: string, listed: ReadonlyArray<string>): Effect.Effect<AtBase, RepoError, Repo>
 } = dual(
   2,

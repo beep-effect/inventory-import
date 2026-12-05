@@ -48,8 +48,12 @@ export const nameMissing = "Give your name."
 export const emailMissing = "Give your email."
 
 /**
- * What it says of an email the browser's own check did not take: the sentence the app says when a server refuses an
- * email, as Add person's box says it (Benjamin, 2026-11-29, "what a malformed email says in Add person").
+ * The same email validation message appears on the sign-in form and in Add person, whether the browser or the
+ * server detects the malformed address.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-what-a-malformed-email-says-in-add-person
  *
  * @category constants
  */

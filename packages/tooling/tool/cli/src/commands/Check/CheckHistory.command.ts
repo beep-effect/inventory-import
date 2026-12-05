@@ -154,7 +154,7 @@ export const checkHistoryCommand = Command.make(
     since: Flag.Date("since").pipe(Flag.withDescription("Only runs started at or after this time"), Flag.optional),
     kind: Flag.Literals("kind", RunKinds.literals).pipe(
       Flag.withDescription(
-        "Only runs of this kind: Tier, Changed, Laws, Packages, Types, Proofs, Command, Push or PushStep"
+        "Only runs of this kind: Tier, Changed, Laws, Packages, Types, Proofs, Root, Command, Push or PushStep"
       ),
       Flag.optional
     ),
@@ -186,7 +186,7 @@ export const checkHistoryCommand = Command.make(
   ),
   Command.withDescription(
     "List the check runs this host recorded, newest first: when each started, what ran, in which worktree and commit, its time on the clock, the CPU seconds of its process and every descendant it reaped, the most memory the tree held at one sample, taken every 2 s, so a peak between two is missed (private, the number to use, and resident, an upper bound), the tasks turbo ran and replayed, the widths and where each came from, the most other check runs the host's budget counted beside it (not the checks a push runs, whose HOME is the clone's), how many recorded runs overlapped it, pushes included, the least memory the host had available, and how it ended. " +
-      "Every `bun run check`, `check:changed`, `check run`, `check laws`, `check packages`, `check types`, `check proofs`, `ci preflight` and pre-push hook (the push and each of its steps), on a workstation or on GitHub's runner, writes a record to `~/.cache/beep/check-records/<host>.ndjson` (under `XDG_CACHE_HOME` when it is set); `BEEP_CHECK_RECORD=0` turns it off and `BEEP_CHECK_LABEL` labels the runs. " +
+      "Every `bun run check`, `check:changed`, `check run`, `check laws`, `check packages`, `check types`, `check proofs`, `check tests`, `check lint`, `check build` (`bun run test`, `lint` and `build`), `ci preflight` and pre-push hook (the push and each of its steps), on a workstation or on GitHub's runner, writes a record to `~/.cache/beep/check-records/<host>.ndjson` (under `XDG_CACHE_HOME` when it is set); `BEEP_CHECK_RECORD=0` turns it off and `BEEP_CHECK_LABEL` labels the runs. " +
       'A number not measured says "not measured" and why. A run with no end is "going" while its process (its pid with its start time) lives, and "unended" once it is gone. The last line counts the lines that could not be read.'
   ),
   examples([

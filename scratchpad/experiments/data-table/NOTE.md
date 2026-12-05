@@ -9,8 +9,8 @@ libraries:
 
 Can a data table derive its columns and behavior from a real inventory row model? See the
 [exploration packet](../../../explorations/data-table/BRIEF.md). This note covers slice 1, "Derived", slice 2,
-"Asked", and the rework's step A, "The first look" (at the end). Slice 2's own controls named below were deleted in
-step A; its pure rules stay.
+"Asked", the rework, builds 2 and 3, and the answers that settled build 3 ("Decided, the fourth round", near the
+end). Slice 2's own controls named below were deleted in step A; its pure rules stay.
 
 ## How to run it
 
@@ -1020,10 +1020,432 @@ changed:
 
 The tab keeps saying in its note above the table that it is a held list, not the Items page.
 
+## Build 3 step A, "Move, pin and resize a column"
+
+### What was built
+
+- The view keeps its columns grouped by pin, start then none then end (`groupByPin`), so one array is the drawn order
+  of the headings, the View list and the cards. `table/TableView.rules.ts` adds `moveColumn`, `reorderColumns`,
+  `pinColumn`, `unpinColumn`, `resizeColumn`, `resetWidth`, `widthRange`, `widthForEdge`, `drawnEdge` and
+  `inViewOrder`. A move swaps a column with its nearest shown neighbour in its own pin group; Unpin puts a column back
+  in its defined place among the unpinned ones, so pin then unpin gives the view back.
+- The address gains `order=` (every column, only when the order is not what the definition and the pins give) and
+  `width=<column>.<px>` (only the columns sized apart from how they opened); `pin=` keeps its reading, a set read in the
+  definition's order, so columns pinned in another order also write `order=`. An address written before this step
+  reads as it did (held by a test against the values the reader at `9f4b6a91e` gave); an unknown column, a column
+  twice, a width outside 48 to 800, a second width and a key said twice are refused with why
+  (`table/TableAddress.rules.ts`).
+- A heading's menu lists Move left, Move right and Pin to start or Unpin after Group by, decided by `headingEntries`
+  over four new `HeadingFacts`. The Sort, Filter and Group menus and the View list read the columns in the view's
+  order (`inViewOrder`).
+- Each column of the view has a resize handle on its heading's trailing edge (`DataTableResizeHandle`): a 6 px strip,
+  transparent at rest, in the ring colour on hover, focus or drag. It is a separator named "Resize Unit cost" whose
+  value is "104 pixels". It is not a Tab stop: F2 on the heading's menu button reaches it, F2 or Escape leave it.
+  While a drag or an arrow key lasts, the width is a draft in an atom (`primitives/ColumnResize.atoms.ts`); the view
+  and the address take it once, when the gesture ends, and only if it changed.
+- In a table narrower than its frame, the browser stretches every column in proportion (`table-fixed`, `w-full`), so
+  while one column is dragged the others widen or narrow with it. That is the browser's stretch, not a fault. The
+  drag sets the width that puts the drawn edge under the pointer (`widthForEdge` solves the stretch back).
+- The View list gives each column a grip from the sort list's parts. The grip sits outside the item and is
+  transparent until the item is hovered, so the list reads as it did. The grips are no Tab stop: the list keeps
+  today's one stop, its search box, and Ctrl+Up or Ctrl+Down moves the highlighted column a place. Each run of the
+  list (held at the start, held nowhere, a column the definition holds) is its own sortable, so a drag never crosses
+  pinned columns (`runOf`, `stepInList`). A live region says each move by the column's label and its place among the
+  listed columns ("Unit cost moved to position 3 of 14 columns."), and a refused step says why.
+- The cards follow the table's order; their heading stays the title column.
+- Tests: `table/TableView.moves.test.ts`, `table/TableAddress.moves.test.ts`, `primitives/ColumnResize.test.ts`, and
+  `table/ViewGestures.property.test.ts`, which runs gesture sequences (moves, the View list's reorder, pins, hides,
+  widths) on both tables. A move never loses or repeats a column, the view stays grouped by pin, a definition-pinned
+  column keeps its place, and every width is whole and from 48 to 800. Pin then Unpin moves only its column, and the
+  address reads every view back. A drag sets the whole width that a layout model written in the test (each column
+  spread in proportion to its set width, display columns included, at any spread) draws nearest the pointer: within
+  1 px wherever the table is spread at most twice, else within half a step of the spread.
+
+### Seen on screen, 2026-12-05 (`.scratch/shots/build3-A-*`)
+
+- At rest, 1440x900 light: the headings, set widths (200, 104, 136, 84, 104, 136, 98, 232) and drawn widths, the first
+  row, the totals row, the View list's entries and the document's Tab order through the toolbar and the table were
+  the same as the record taken before the step. With every column shown, the set widths read 200, 104, 136, 84,
+  104, 136, 116, 98, 122, 150, 124, 124, 176, 232, 180. At 390 the first three cards read as before. Each heading
+  menu lists its old entries first: Name has Asc, Desc, Group by, Move right, Pin to start. Unit cost has Asc, Desc,
+  Hide, Format, Group by, Move left, Move right, Pin to start.
+- SKU's menu, Move right: the headings read Name, Category, SKU, UoM; the focus stayed on SKU's heading; the address
+  gained `order=`; a reload kept it; the View list read Category, SKU, UoM. Move left: Name, SKU, Category, and no
+  key.
+- Every column shown, Unit cost's menu, Pin to start: Unit cost first and sticky, `pin=unitCost.start`. With the
+  frame scrolled 600 px, Unit cost stayed at its start edge and Name was drawn at -495 px. Its menu then listed Asc,
+  Desc, Hide, Format, Group by, Unpin. Unpin put it back between UoM and Qty on hand and wrote no key.
+- Unit cost's handle: opacity 0 at rest, 1 on hover with a resize cursor. A drag of 40 px gave 144 px and
+  `width=unitCost.144`; a click on the handle with no movement wrote nothing and opened no menu; a double click gave
+  104 and no key. F2 on its heading's menu put the focus on "Resize Unit cost". Right three times read 128 px and
+  `width=unitCost.128`, Left 120, Enter 104 with no key, and Escape returned to the menu button. A click on the
+  heading's arrow of Unit cost, Qty on hand and Name still opened the menu (each arrow ends 2 px before the strip).
+- At the default view, which is stretched, a drag of Unit cost's edge by 30, 60 and -20 px kept the edge within
+  0.2 px of the pointer. At -45 px the width stopped at 48.
+- The View list, with Tags shown: its grip was transparent and showed on hover. On the grip: Space, then Up six times,
+  then Space put Tags after Category in the list and in the headings, with the list still open. A mouse drag below
+  Added put it last.
+- Every type: String (pinned by its definition) lists Asc, Desc, Group by and no Move or Pin; Boolean lists Move
+  right but no Move left; the end's Blanks has no handle.
+- 390x844: `?order=sku,name,uom,category` keeps "Brass Washer M6" as the card's heading, then SKU, UoM, Category.
+  `?pin=unitCost.start` puts the Unit cost line first under the same heading.
+- Dark: the menu's Move left, Move right and Pin to start line up with Hide, with their icons. The focused handle is
+  a ring-coloured line on Unit cost's trailing edge.
+
+### Differences left, each explained
+
+- The group's button and the totals' row count stay in the first drawn column, as before. With Active moved first
+  (122 px) and the rows grouped by Category, the group's name is cut to nothing and the row reads "· 29 items"; the
+  button's name still says "Category: components · 29 items". With Sum chosen under a pinned Unit cost, the count
+  "155 items" gives way to the sum, as it does under Name. Handed up, not changed. (Since decided and built: see
+  "Decided, the fourth round".)
+- Each heading holds a separator now, so a screen reader in browse mode meets "Resize <label>" in every heading.
+  It is not a Tab stop and not drawn, so the Tab order and the look at rest are unchanged.
+- The View list's grips were Tab stops inside the popover (14 more than today's list); since the review they are not
+  (see "The review of build 3").
+
+## Build 3 step B, "Keyboard movement through cells"
+
+### What was built
+
+- The grid's moves are data and one pure rule. `primitives/GridMove.ts` holds a line (the headings, a group's row, an
+  item's row, the totals), a cell named by its line's key and its column's id, the cell holding the tab stop with the
+  places it had, the keys the grid reads and what a key does (`Focus`, `Open`, `Close`, `Stay`, `Pass`).
+  `primitives/GridMove.rules.ts` decides: `gridKeyOf` (which key presses are the grid's), `gridIntent` (where a key
+  goes), `settle` (which cell holds the stop when its own is no longer drawn), `pageLines` and `revealDelta` (how far
+  the region scrolls so a focused cell clears the held heading, columns and totals).
+- The table is one tab stop. Up and Down move a line over the heading, the groups' rows, the rows and the totals; Left
+  and Right a cell; Home and End to a row's ends; Ctrl+Home to the heading's first cell and Ctrl+End to the totals'
+  last; Page Up and Page Down by the lines a screen holds, never past the first or the last body line. Enter or Space
+  on a heading or a total opens its menu (the button's own press). A group's row is one stop: Left closes it, Right
+  opens it, Enter or Space toggles it, and it keeps the column it was entered from, so Down goes on in that column.
+  Every key the grid reads and that moves nothing is kept from the browser and the control: Down on the totals opens
+  no menu, an arrow at an edge scrolls nothing, Space on a cell does not page the region. Tab leaves the grid, and
+  Shift+Tab comes back to the cell left. `/`, Ctrl+Shift+S, Ctrl+Shift+F, F2, Backspace and Delete are not the grid's.
+- The frame marks each row with its line (`data-grid-line`, `data-grid-kind`, `data-grid-open`) and each cell with its
+  column (`data-grid-column`); a heading's and a total's menu button and a group's button are their cell's focus
+  target (`data-grid-target`). Every cell and button is drawn with `tabindex="-1"`; `primitives/GridRegion.runtime.ts`
+  reads the lines and columns from the drawn table, asks the rules, and gives the one stop `tabindex="0"`. The stop
+  lives in the frame's atom (`primitives/GridFocus.atoms.ts`, one per drawn frame, never in the address).
+- Focus followed: a click on a cell or a heading, and a menu giving focus back, make that cell the stop. Each draw that
+  adds or removes rows or cells settles the stop again: a hidden column hands it to the column now in its place, a
+  filtered or closed-away row to the row now at its place, the heading only when no row is left. When the focused
+  cell itself went (Hide from its own menu), focus goes to the settled cell.
+- A focused cell shows the theme's focus ring (`ring-ring`, inset), as the menu buttons already did; a group's button
+  keeps the button's own ring.
+- The resize handle's keys stay its own (`resizeKey`): the grid reads no F2, and on the handle it passes Left, Right,
+  Enter and Escape to it and keeps every other key from moving off it.
+- A heading's or a total's menu now gives focus back to its button without scrolling (`returnFocusInPlace`). Before,
+  Escape from a totals menu scrolled the rows by 666 px; seen at build A's last commit and gone after.
+- Tests: `primitives/GridMove.test.ts` (each case of the ruling), `primitives/GridMove.property.test.ts` (over any
+  outline of groups, rows and columns: a key lands on a cell that exists, the stop names one, Down then Up and Right
+  then Left come back, the page keys stay in the body, Ctrl+Home and Ctrl+End are fixed points, a cell scrolled into
+  view lies in the room that shows rows), and markup tests on the frame (lines and columns marked, no `tabindex="0"`
+  in the markup, no role added).
+- Not built: entering a cell that holds controls with Enter and leaving it with Escape. No body cell holds a control
+  today (the cells, Every type's Blanks included, draw text), so there is nothing to enter; a future link in a cell
+  would need it, and no test yet stops one from adding a Tab stop.
+
+### Seen on screen, 2026-12-04 (1440x900, `.scratch/shots/build3-B-*`)
+
+- Tab from View: focus on Name's heading, the only element of the table with `tabindex="0"`. Down: row 1's Name,
+  "Brass Washer M6". Right three times: UoM, "BX". Up: UoM's heading. Enter: its menu, Asc, Desc, Hide, Group by,
+  Move left, Move right, Pin to start. Escape: back on UoM's heading. Down: "BX" again.
+- From a heading, End: Vendors' heading (a plain label, the cell itself focused). Home: Name's heading. Ctrl+End:
+  "Calculation under Vendors", the region unscrolled; Down there: still on it, no menu. Enter: None, Count, Filled,
+  Distinct; Escape: back on it with the region still at the top.
+- From the totals, Up: the last row, scrolled so its foot sits on the totals (0 px between). Page Up: 17 rows up,
+  its top on the heading's foot (0 px). Page Down twelve times: the last row, and no further. Ctrl+Home, Down twice:
+  "Oak Sanding Disc", the region back at the top. Tab: out of the table. Shift+Tab: back on "Oak Sanding Disc". `/`:
+  the search box. Ctrl+Shift+S from a cell: the Sort menu opened. Space on a cell: nothing moved or scrolled.
+- Rows under the heading: focus on row 4, the region scrolled 400 px, Up: row 3 drawn with its top on the heading's
+  foot (the region at 74 px).
+- A click on Unit cost's heading (its menu opened), Escape, Right: Qty on hand's heading. Unit cost's own menu, Hide:
+  focus on Qty on hand's heading, which now stands in its place.
+- `?group=category`: from Unit cost's heading, Down: the "components · 29 items" button; Down: row 1's Unit cost,
+  "$26.99"; Up, Up: Unit cost's heading. On the group's button, Left: `aria-expanded` false; Left again: unchanged;
+  Right: true; Enter and Space each toggled it.
+- F2 on Unit cost's heading: "Resize Unit cost", "104 pixels"; Right twice: 120 px; Up: still on the handle; Escape:
+  Unit cost's heading.
+- Every column shown with Unit cost pinned to the start: from row 1's Unit cost, End: Added, the region scrolled
+  720 px; Left twelve times: SKU, scrolled to 200 px so SKU starts at the pinned column's edge; Left: Name, scrolled
+  to 0; Left: Unit cost, nothing scrolled. Every type: Tab, End, Down, Left, Ctrl+End, Up all moved as on Items,
+  Blanks (the display-only end column) included.
+- The focus ring on a row's UoM cell, light and dark: a green ring inside the cell; on a group's button, the button's
+  own soft ring (`build3-B-focus-cell-light.png`, `build3-B-focus-group-light.png`, `build3-B-focus-cell-dark.png`).
+- At rest, against the record taken before the step: the headings, set and drawn widths, the first row, the totals
+  row, every heading menu's entries, the totals menu, the View list, every column's widths with all shown and the
+  first three cards at 390x844 read the same. What differs: the cells' markup carries the new attributes, and the
+  table holds one Tab stop where it held 15.
+
+### Differences left, each explained
+
+- Tab into the table while the rows are scrolled scrolls them when the stop is a heading or a total: Chrome scrolls a
+  held row's button "into view" before any listener runs (900 px became 567). Today's frame did the same with its 15
+  stops; the arrow keys never do it (they focus without scrolling and scroll by `revealDelta`). Not fixed.
+- Ctrl+Home and Ctrl+End reach the held heading and totals without scrolling the rows, since both are always in view.
+- The rows are read from the drawn table. Build C draws only some rows of a long list, so its window has to tell the
+  rules about the lines it does not draw (Page Down, Ctrl+End).
+
+## Build 3 step C, "Virtualised rows"
+
+### What was built
+
+- A long source. `source/LongSample.rules.ts` repeats the messy sample 97 times: 15,035 items. Copy 1 is the held
+  rows as they are; copy k of a row takes the name "<name> (k)", a SKU under a three-letter prefix no held SKU uses
+  (`freePrefixes`) and an id of its own, so every id, SKU and name across copies is distinct, and the names that
+  repeat inside the held sample repeat inside each copy exactly as there. The scratch source builds it once, on the
+  first read of "Long" (`Effect.cached`), never at load. It is the file switch's third choice,
+  "items_messy.csv × 97"; the first two stay the files they were (`fileSamples`). Held by `source/LongSample.test.ts`
+  (count, distinct ids and SKUs, every SKU valid, every row encodes and decodes, the quantity and unit-cost sums 97
+  times Messy's).
+- The window rule, pure: `table/RowWindow.ts` (a run of lines with the room above it, a window, its input, a line's
+  kind, the two pitches, the view in steps) and `table/RowWindow.rules.ts`. A body of more than `virtualFrom` (500)
+  lines draws `rowWindow`: every line the view meets, `overscanLines` (10) more each side, and the line the grid's
+  focus is on wherever it is, as a run of its own when it lies apart. Each run carries the room above it and the
+  window the room below, drawn as spacer rows, so the region scrolls as if every line were drawn. The view is rounded
+  to steps of four lines (`scrollBand`), so a scroll works the window out again every four lines, not every pixel.
+  The lines' heights are measured from the drawn rows, the median per kind (`measuredPitch`), 37 px until measured.
+  Held by `table/RowWindow.test.ts` (the cases of 15,035 lines at the top, the middle, past the end and with a kept
+  line) and `table/RowWindow.property.test.ts` (over any heights, view and kept line: the rooms and the drawn lines
+  add up to the body's height, the runs are in order and apart, every line the view meets is drawn, the kept line is
+  drawn, no more is drawn than the view, the overscan and the kept line need; a view in steps holds the view).
+- The frame. Only the body reads the window: `primitives/RowWindow.atoms.ts` holds one frame's view in steps and
+  pitches, `primitives/RowWindow.runtime.ts` follows the region's scroll (one read a frame) and size and re-measures
+  the rows when the drawn ones change, writing an atom only when its value changed. The heading, the totals row, the
+  toolbar and the count line are not drawn again by a scroll. The totals, the counts, the groups and their counts
+  are worked out over all rows, as before. Spacer rows are `aria-hidden`, borderless and keyed above, between and
+  below, so the kept row is never remounted. While windowed, and only then, the table carries `aria-rowcount` (the
+  lines plus the heading and the totals) and each drawn row its `aria-rowindex`, and the region drops scroll
+  anchoring (`overflow-anchor: none`). A body of 500 lines or fewer draws as before, markup for markup.
+- The keyboard and the window agree. The grid's outline for a windowed body comes from the screen's lines
+  (`BodyLines`: how many, each one's kind, key and openness), not from the drawn rows, so Page Down, Ctrl+End and the
+  arrows move over every line. A key that lands on a line not drawn sets the stop; the window keeps that line, and
+  the grid focuses it after the next draw and scrolls it clear of the heading and the totals. The focused line stays
+  drawn while the region is scrolled away from it, so focus is never lost to a scroll.
+- The screen draws each line's element once a screen draw (`drawnLines` in `DataTable.screen.tsx`), so a scroll
+  draws only the lines new to the window. Before that cache a fast scroll dropped frames (long tasks to 145 ms).
+- The totals and groups are worked out again only when what they are asked changes (`summaryOf` in
+  `DataTable.atoms.ts` compares the request by its schema): moving, pinning, sizing a column or opening a group no
+  longer reruns them (critique F19). Closing a group on Long went from 466 to 320 ms.
+- Markup tests on the frame (`primitives/DataTable.component.test.tsx`): 155 and 500 lines draw every row with no
+  row count, row index, spacer or anchoring class; 2,000 lines draw 43 rows, a spacer of the rest's height, row
+  count 2002 and row indexes 1, 2 and 2002.
+
+### Seen on screen, 2026-12-04 (1440x900 light, `.scratch/shots/build3-C-*`)
+
+- "items_messy.csv × 97": the count line and the totals read "15,035 items", the table `aria-rowcount` 15037, 34
+  rows drawn at the top. The switch took about 1.05 s (1.86 s grouped by Category). The region's scroll height was
+  556,367 px, 15,035 lines of 37 px and the heading and totals.
+- Scrolled to 278,000 px, 20 slow and 40 fast wheel steps, then to the end: the heading held at the top and the totals
+  at the bottom; the rows under the heading, in the middle and over the totals were item rows every time, never a
+  spacer. The last row carries `aria-rowindex` 15036. Measured pitch: 36.5 px for the first row and 37 px the rest.
+  A slow wheel: no long task, the longest frame 17 ms. A fast wheel (1,500 px a step): tasks of 50 to 55 ms, in the
+  development build.
+- Unit cost's Sum on Messy $20,580.0011, on Long $1,996,260.1067, 97 times it. Name Desc put "Zinc-Plated Workbench
+  (97)" first. Category = supplies (611 ms): "3,589 of 15,035 items" (97 × 37), Sum $94,805.86 (97 × $977.38).
+  Grouped by Category: components 2,813, finished-goods 2,522, packaging 2,716, raw-materials 3,395, supplies 3,589,
+  adding to 15,035; all five closed, five lines, drawn whole.
+- Keys: Tab from View, Name's heading; Down, row 2 (`aria-rowindex`), "Fiberglass Crate (2)"; Page Down, row 19,
+  again row 36; Ctrl+End, the totals' Vendors cell (15037); Up, row 15036, scrolled to the end with 0 px between it
+  and the totals; Page Up, row 15019; Ctrl+Home, Down three times, Right three times, row 4's UoM, "KG". Wheeled to the
+  end with that cell focused: the same element focused, still in the document, no blur. Down: row 5's UoM, "L", the
+  region scrolled back to 111 px. Tab out, wheel, Shift+Tab: back on row 5.
+- Grouped: Down from a heading, "Category: components · 2,813 items"; Left closed it (`aria-expanded` false, row count
+  12229); Right opened it; Ctrl+End then Up, row 15041.
+- Focus on row 3, search "Workbench": "582 of 15,035"; the stop settled on "Brass Workbench", one `tabindex="0"`.
+- Move right on SKU took 606 ms, the totals never blank; closing a group about 320 ms. Today's tab on Long: 157 ms,
+  50 rows, "Page 1 of 301".
+- 390x844 on Long: the first card after 6.2 s, all 15,035 cards drawn (not windowed); it scrolls.
+- At rest on Messy, against the record taken before the step (`rest-before-C.json`, at `76f664092`): the headings,
+  set and drawn widths, the first row, the totals row, every heading menu, the totals menu, the View list, the
+  document's Tab order, every column's widths and first row with all shown, the first three cards at 390x844, the
+  table's attributes, the region's classes, 155 body rows and the body's markup length (751,727) read the same. The
+  one difference: the file switch's third choice.
+
+### Differences left, each explained
+
+- The phone's cards are not windowed: Long draws 15,035 cards at 390 (6.2 s). Handed up (critique F16); since decided
+  as built, with this cost recorded here.
+- The window is our own pure rule, not `@tanstack/react-virtual`, which the decision on a core of our own names
+  ("Rendering uses `@tanstack/react-virtual` only"). Handed up; since decided as built, superseding that line.
+- The stop settles after a draw over the drawn rows (as build B did), so when a filter removes the focused row of a
+  windowed body, its fallback is the drawn row at its old place in the window, not in the whole list. Seen once
+  (search while on row 3) and right; not checked further.
+- Tab into a scrolled table still scrolls it when the stop is a heading or a total, as in build B.
+- Timings are of the development build, with the dev server's checks on; nothing was timed on a production build.
+
+## The review of build 3
+
+### What changed
+
+- `pin=` reads as a set again, in the definition's order (`?pin=sku.start,name.start` draws Name, then SKU, as the
+  reader at `9f4b6a91e` did). A person who pins Unit cost, then SKU, gets `order=` beside `pin=`, which keeps the
+  order they pinned in. `table/TableAddress.moves.test.ts` reads eight old addresses against values captured from
+  that commit's own reader (`placeHeld` over its view), out-of-order `pin=` and Every type's refused pin included.
+- A key the address holds twice (`?width=name.300&width=name.200`, `?sort=name.desc&sort=sku.asc`) reads the first
+  and says the second in the address note: `width: "name.200" is a second width key`.
+- The View list: the grips are no Tab stop (`tabIndex={-1}`), Ctrl+Up and Ctrl+Down move the highlighted column, each
+  run is its own sortable, and the drag's words name the column by its label among the 14 listed columns
+  (`movingSentence`, `primitives/ColumnWords.rules.ts`; the live region's text in `primitives/ViewList.atoms.ts`).
+- The columns held at the start draw a hairline on their trailing edge (the border token, as an inset shadow) while
+  the region is scrolled sideways (`data-scrolled`, set by the region's scroll listener); at rest nothing is added.
+- In a frame too narrow for its pins, `heldInRoom` draws the last pins a person made as not held and the screen says
+  so: "UoM and Name scroll with the other columns here: held at the start, they would leave no room to see the
+  rest." Not shown on the phone's cards, which hold nothing.
+- `resizable` decides from each heading's own facts (`headingFactsOf`, made once for the menu and the handle);
+  `rowWindow` and the phone's card list carried the PROVISIONAL markers this note listed for them until the fourth
+  round settled them; only `overscanLines` keeps one, as a tuning value that was not asked.
+- A key that lands on a line not yet drawn keeps its cell pending in the grid's state (`GridState.pending`, at most
+  3 s); the draw that adds it focuses it, and no draw moves the stop off it meanwhile. Before, one frame later the
+  grid gave up.
+- The drag's property test lays the table out with a model of its own over any spread.
+
+### Seen on screen, 2026-12-05 (1440x900 light unless said, `.scratch/shots/build3-fix-*`)
+
+- `?pin=sku.start,name.start`: the headings read Name, SKU, Category, UoM, Unit cost. Unit cost's menu, Pin to start,
+  then SKU's: the headings read Unit cost, SKU, Name and the address `pin=unitCost.start,sku.start&order=unitCost,sku,
+  name,...`; a reload kept it.
+- `?width=name.300&width=name.200`: Name drawn at 300 set width and the note "The address held what this table could
+  not read, so it was left out: width: "name.200" is a second width key." `?sort=name.desc&sort=sku.asc`: first row
+  "Zinc-Plated Workbench" and the note for the second sort key.
+- View, at 1440 and at 390: focus on "Search columns...", Tab four times, still on it (Today's does the same). The 14
+  grips have `tabindex="-1"` and opacity 0 at rest. With `?pin=unitCost.start,uom.start` and every column shown: on
+  SKU, Ctrl+Up said "SKU stays at position 3 of 14 columns: it moves only among the columns not pinned." and nothing
+  moved; Ctrl+Down said "SKU moved to position 4 of 14 columns." and the headings read UoM, Unit cost, Name, Category,
+  SKU; on Unit cost, Ctrl+Down: "stays ... only among the pinned columns", Ctrl+Up: moved to 1, Ctrl+Up again:
+  "Unit cost stays at position 1 of 14 columns." A focused grip, Space: "Unit cost picked up at position 4 of 14
+  columns. Up and Down move it, Space drops it, Escape puts it back."; Up: "over position 3"; Space: "dropped at
+  position 3". SKU's grip lifted and Up four times: the list never showed SKU above the pinned ones, and the drop said
+  "position 3". A mouse drag of Category's grip onto Unit cost: Category stopped at the top of its run.
+- UoM pinned, every column shown, scrolled 400 px: UoM's heading, body and totals cells carry a 1 px inset line in the
+  border colour on their trailing edge, light and dark; scrolled back to 0, the line is gone and the shadows read as
+  before.
+- 1024x768, `?pin=uom.start,name.start&width=uom.800`: the note names UoM and Name; neither is sticky; scrolled fully
+  right, SKU, Category, Unit cost and Qty on hand are in view. Widened to 1440: Name sticky, UoM scrolls, the note
+  names UoM alone. `?pin=unitCost.start` at 1440 and `?pin=uom.start&width=uom.300` at 1024: held, no note.
+- Every type: String and every view column has a handle, Blanks none; Items with every column shown: all 15 handles.
+- Long, the page made busy for 400 ms on each key: Ctrl+End, Up, Page Up, Ctrl+Home, Page Down twice; after each the
+  focused element and the one `tabindex="0"` were the same cell (rows 15037, 15036, 15019, the heading, 35). The late
+  draw itself was not seen to fail before the fix, so this shows the fix does no harm, not that it cured a seen fault.
+- At rest: the headings' set widths 200, 104, 136, 84, 104, 136, 98, 232 (all shown: 200, 104, 136, 84, 104, 136,
+  116, 98, 122, 150, 124, 124, 176, 232, 180), row 1 as before, no note, no `data-pin` on Items.
+
+## Decided, the fourth round (2026-12-04)
+
+Benjamin's fifteen answers on moving, pinning, sizing, the keys and long lists, each a decision file dated 2026-12-04
+(the product's under `decisions/`, two under `explorations/data-table/decisions/`). Twelve settle a rule built in build
+3 as it was built; the code's comments now say each rule as decided, by the decision's subject, and the entries left
+"Still provisional":
+
+| Answer | Rule | Where |
+| --- | --- | --- |
+| A long list is windowed by a rule of our own, not `@tanstack/react-virtual` | `rowWindow` | `table/RowWindow.rules.ts` |
+| A plain table with the arrow keys, no `role="grid"` | the `Table` | `primitives/DataTable.component.tsx` |
+| A card's heading stays the name; its lines follow the table's order | `titleAt`, the card builder | `table/TitleColumn.rules.ts`, `DataTable.screen.tsx` |
+| Pin to start is offered while the pins and the widest other column fit | `leavesRoom` | `table/TableView.rules.ts` |
+| Pins a narrower screen cannot hold scroll with the rest, stay in the link, and a note names them | `heldInRoom` | `table/TableView.rules.ts` |
+| Headings with a menu move and pin; every column of the view resizes | `movesWithItsMenu`, `resizable` | `primitives/HeadingMenu.rules.ts` |
+| F2 on a heading reaches its resize handle; a key press is 8 px | `resizeKey`, `widthStep` | `primitives/ColumnResize.rules.ts`, `table/TableView.rules.ts` |
+| An unpinned column returns to its defined place | `unpinColumn` | `table/TableView.rules.ts` |
+| A list of more than 500 rows draws only the rows near the view | `virtualFrom` | `table/RowWindow.rules.ts` |
+| A phone's cards are not windowed; the cost stays recorded here (15,035 cards on Long, the first after 6.2 s) | the card list | `DataTable.screen.tsx` |
+| Ctrl+Home and Ctrl+End move focus and leave the rows where they are | `gridIntent` | `primitives/GridMove.rules.ts` |
+| A key a link says twice reads the first; the note names the second | `secondKeys` | `table/TableAddress.rules.ts` |
+
+How many rows beyond the view are drawn (`overscanLines`, ten) was not asked: it stays a tuning value, marked so.
+
+### What was built
+
+- **A link cannot pin a column to the end.** `readView` refuses `pin=<column>.end` with a note naming the value
+  (`pin: "sku.end" pins to the end, which a link cannot`), as it refuses a width out of range; the address's other
+  keys still read. A column the table's definition holds at the end stays there whatever `pin=` names, and a
+  `<column>.end` naming it is not refused, since the writer repeats the definition's pins beside a person's. No
+  definition holds a view column at the end today (Every type's Blanks is a display column). Held by
+  `table/TableAddress.moves.test.ts`; the property that reads back every written view no longer makes end pins, which
+  no person can.
+- **A group's button and the totals' row count sit under the title column.** One rule, `titleAt`
+  (`table/TitleColumn.rules.ts`), names the title column's place among the drawn columns (the title property's, else
+  the first); the cards' heading, the group row's button and the totals' row count all read it. The cells before the
+  title column in a group row hold their subtotals, as the cells after it do. The totals row draws today: a
+  calculation chosen under a column replaces what the cell held with nothing chosen, so a calculation chosen under the
+  title column takes the count's place there, as it did when the title column was first; a calculation under a column
+  drawn first stays in that column's cell and the count stays under the title. The grid needs no change: a group's
+  row is one stop whose focus target is its button wherever it is, and a click on the button names the title's
+  column. Held by `table/TitleColumn.test.ts` (with a property) and `primitives/DataTableGroupRow.component.test.tsx`.
+- **View offers "Reset columns".** `laidOutApart` (`table/TableView.rules.ts`) says whether the order, a width or a
+  pin differs from the view the table opened with; `resetColumns` puts back the definition's order, widths and pins
+  and keeps which columns are shown, their formats and calculations, the coverage line and the grouping (sort, filter
+  and search are the query's, not the view's). The address then writes no `order=`, `width=` or `pin=`. The entry ends
+  the View list after its own separator, composed as `FacetedClear` draws Clear filters (a centred item in its own
+  group, no ticked state), since `FacetedClear` itself clears the list's selection. At rest the screen passes no
+  `onReset` and the list is as before. Held by `table/TableView.moves.test.ts` and a property in
+  `table/ViewGestures.property.test.ts` (reset of any gestures equals the definition's layout with the same shown
+  columns, is not apart, is its own reset, and writes no layout key; the entry is offered exactly while the layout
+  differs).
+- **Two held columns' edge** (a fix after the review, `2e9f467e4`): a second column held at the start draws its own
+  divider, so nothing scrolled underneath shows through between two held columns when the table is scrolled sideways.
+  Seen by its builder at 1440x900 with `?pin=sku.start,unitCost.start`, every column shown, scrolled 600 px.
+
+### Seen on screen, 2026-12-05 (1440x900 light unless said, `.scratch/shots/build3-answers-*`)
+
+- At rest, before and after the group and totals change, `?group=category`: the group rows', the totals row's, the
+  heading row's and the body's markup were the same string (compared by hash); the first group row read
+  "Category: components· 29 items" in Name (250 px) and nothing in the other seven cells; the totals "155 items" under
+  Name. Without grouping, the heading, body and totals markup were the same as well.
+- At rest, the View list's markup, its generated ids aside, was the same with the new component as with the one before
+  it (the old file put back for the measure, then restored): Name to Added, then Coverage, no Reset columns.
+- `?group=category`, Active's heading menu, Move left six times: the headings read Active, Name, SKU, ... and the
+  address held `order=isActive,name,...`. The first group row: Active's cell empty (122 px), Name's cell "Category:
+  components · 29 items", whole; the totals "155 items" under Name. Down from Active's heading: focus on that button,
+  inside Name's cell; Left: `aria-expanded` false (`closed=Components`); Right: true; Enter: false; Enter: true; Down:
+  row 1's Active cell, "Yes". The totals under Active, Filled: "Filled 155 of 155" under Active, "155 items" under
+  Name, and the group row "29 of 29" under Active beside the button
+  (`build3-answers-B-active-first.png`).
+- `?group=category&pin=unitCost.start`: Unit cost first and empty in the group row, the button under Name; the totals
+  "155 items" under Name.
+- `?pin=sku.end,unitCost.start&width=name.300`: Unit cost held at the start, Name sized, SKU not held; the note read
+  "The address held what this table could not read, so it was left out: pin: "sku.end" pins to the end, which a link
+  cannot." SKU's menu then listed Asc, Desc, Hide, Group by, Move left, Move right, Pin to start.
+- `?group=category&hide=uom`, typed "Washer" in the search, SKU's menu Move right, Unit cost's menu Pin to start, F2
+  and Right twice on SKU's heading (120 px), Escape: View listed Unit cost, Category, SKU, UoM (unticked), ... Added,
+  Coverage, then "Reset columns", centred under its own separator (`build3-answers-C-reset-offered.png`,
+  `build3-answers-C-reset-list-end.png`). The group row showed "components · 7 items" under Name, second after the
+  pinned Unit cost. Reset columns: the address went to `?search=Washer&hide=uom&group=category`; the headings read
+  Name 200, SKU 104, Category 136, Unit cost 104 (not held), Qty on hand 136, ...; UoM still hidden; the search still
+  "Washer" and the totals "7 items"; the list stayed open, focus in its search box, and the entry was gone.
+- 390x844: at rest the first three cards read "Brass Washer M6", "Oak Sanding Disc", "Nylon Rod 1/2in", each then SKU,
+  Category, UoM, Unit cost, as before; `?order=sku,name,uom,category` kept "Brass Washer M6" as the heading, then SKU,
+  UoM, Category.
+- Not seen: dark mode for A, B and C; Every type; the long sample; a screen reader.
+
+### After the check of these three
+
+- **Reset columns says so.** Choosing it empties the View list's search (an atom, `viewListSearch`, emptied whenever
+  the list opens or closes) and puts "Columns reset to the table's order, widths and pins." in the list's live region.
+- **A start pin on a column the definition holds at the end** is refused with a note
+  (`pin: "createdAt.start" pins a column this table holds at the end`), not dropped unsaid. No definition holds a
+  column at the end today.
+- **The drag's property** accepts the least or the most width where it is the whole width nearest the pointer; the
+  rule (`widthForEdge`) was right and the test's clamp check was not. The case it failed on is a fixed test.
+- **Two held columns' edge**, seen again by the orchestrating session before and after the fix: before, an
+  apostrophe-like sliver beside "AAT-7076" and no line between SKU and Unit cost; after, the hairline between them at
+  rest and scrolled 600 px, and the last held column's trailing line as before.
+- **Seen by the orchestrating session**, 1440x900 light: `?pin=uom.end&width=name.300` sized Name to 300, held
+  nothing and said the end pin in the note; Active ordered first with `?group=category` read "Category: components ·
+  29 items" whole under Name (250 px), Active's cell empty, the totals "Calculate" then "155 items"; from
+  `?search=Washer&hide=uom&order=name,category,sku&pin=unitCost.start&width=sku.160`, View ended "Coverage", "Reset
+  columns", and choosing it left `?search=Washer&hide=uom`, the live sentence above, "7 items", and no entry.
+- **Left as today's table has it:** after a search in the View list is emptied, the list keeps the order the search
+  sorted it into until it is opened again (cmdk's behaviour, the same with today's component). A reset reached by
+  typing "reset" therefore leaves the list in that order once.
+- **Not changed:** a second Reset columns in one opening of the list puts the same sentence in the live region, which
+  a screen reader may not read again.
+
 ## Still provisional
 
-Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04. No
-decision settles what each assumes; each is one named place, so an answer is a small change.
+Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04 and the
+fifteen that settled build 3. No decision settles what each assumes; each is one named place, so an answer is a small change.
 
 - R5, what a blank is (`isBlank`, `table/Order.rules.ts`): a missing key, null, `None`, an empty text or an empty list.
   Not asked. The decisions on blanks say what a blank does (sorts last, kept by "is not", skipped by a calculation);
@@ -1053,6 +1475,12 @@ decision settles what each assumes; each is one named place, so an answer is a s
   column problem says why), or as "not shown", until the cells' step. That the column is reported is decided
   (`explorations/data-table/decisions/2026-12-04-a-nested-value-keeps-its-identity-and-is-reported.md`); the drawing
   is not. Not asked yet: the decision leaves it to the cells' step.
+- A column the definition pins (`heldByDefinition`, `table/TableView.rules.ts`): stays as defined, offering no Pin,
+  Unpin or Move, and no column moves past it. Handed up by build 3 step A. That a definition may hold a column at the
+  end while a link may not is decided (`decisions/2026-12-04-a-link-cannot-pin-a-column-to-the-end.md`); that a person
+  cannot unpin or move it is not.
+- How far past the view rows are drawn (`overscanLines`, `table/RowWindow.rules.ts`): ten lines each side. A tuning
+  value, not asked; `virtualFrom` beside it is decided.
 
 Open too, with no marker in the code: R19, R20, R21, R29, the `aria-sort` rule and the range's two ends (see "Choices
 of slice 2"), a missing required value's words (see "Choices of slice 1"), and whether a number box reads "1,000"

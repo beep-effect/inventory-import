@@ -960,10 +960,46 @@ const machined: {
  * @category getters
  */
 export const readWhole: {
+  /**
+   * Data-last. Accepting the state namespace under its module name.
+   *
+   * **Example** (Accepting the state namespace under its module name)
+   *
+   * ```ts
+   * import { readWhole } from "./BlockFiles.check.ts"
+   * import * as O from "effect/Option"
+   * import { readModuleImports } from "./internal/stateFilesCode.ts"
+   *
+   * const file = "View.ts"
+   * const stateOf = (specifier: string) => specifier === "./Draft.state.ts" ? O.some("Draft.state.ts") : O.none()
+   *
+   * const source = "import * as DraftState from \"./Draft.state.ts\""
+   * const imports = O.getOrThrow(readModuleImports({ file, source }))
+   * readWhole(imports, stateOf)(file).length // => 0
+   * ```
+   */
   (
     imports: ReadonlyArray<ModuleImport>,
     stateOf: (specifier: string) => O.Option<string>
   ): (file: string) => ReadonlyArray<BlockFilesFinding>
+  /**
+   * Data-first. Reporting a named pick from a state module.
+   *
+   * **Example** (Reporting a named pick from a state module)
+   *
+   * ```ts
+   * import { readWhole } from "./BlockFiles.check.ts"
+   * import * as O from "effect/Option"
+   * import { readModuleImports } from "./internal/stateFilesCode.ts"
+   *
+   * const file = "View.ts"
+   * const stateOf = (specifier: string) => specifier === "./Draft.state.ts" ? O.some("Draft.state.ts") : O.none()
+   *
+   * const source = "import { initial } from \"./Draft.state.ts\""
+   * const imports = O.getOrThrow(readModuleImports({ file, source }))
+   * readWhole(file, imports, stateOf)[0]?._tag // => "Unshaped"
+   * ```
+   */
   (
     file: string,
     imports: ReadonlyArray<ModuleImport>,
@@ -1149,7 +1185,7 @@ interface RootRuntime {
  *
  * ```ts
  * import * as A from "effect/Array"
-import * as O from "effect/Option"
+ * import * as O from "effect/Option"
  * import { holdsIn } from "./BlockFiles.check.ts"
  *
  * const file = "packages/x/web/src/Items.rules.ts"
@@ -1563,10 +1599,34 @@ export const placesIn = (findings: ReadonlyArray<BlockFilesFinding>): Readonly<R
  * @category combinators
  */
 export const heldToLedger: {
+  /**
+   * Data-last. Leaving unread files to the ledger comparison.
+   *
+   * **Example** (Leaving unread files to the ledger comparison)
+   *
+   * ```ts
+   * import { heldToLedger } from "./BlockFiles.check.ts"
+   *
+   * heldToLedger({ ledger: { "other.ts": 1 }, read: ["parts.ts"] })([]).length // => 0
+   * ```
+   */
   (at: {
     readonly ledger: Ledger
     readonly read: ReadonlyArray<string>
   }): (findings: ReadonlyArray<BlockFilesFinding>) => ReadonlyArray<BlockFilesFinding>
+  /**
+   * Data-first. Identifying an allowance that can be removed.
+   *
+   * **Example** (Identifying an allowance that can be removed)
+   *
+   * ```ts
+   * import { heldToLedger } from "./BlockFiles.check.ts"
+   *
+   * const file = "parts.ts"
+   * const findings = heldToLedger([], { ledger: { [file]: 1 }, read: [file] })
+   * findings[0]?._tag // => "Standing"
+   * ```
+   */
   (
     findings: ReadonlyArray<BlockFilesFinding>,
     at: { readonly ledger: Ledger; readonly read: ReadonlyArray<string> }

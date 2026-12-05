@@ -302,7 +302,59 @@ export const proofFolder = ".scratch/patch-proof"
  * @category programs
  */
 export const withoutPatches: {
+  /**
+   * Data-last. Reporting a package missing from the install.
+   *
+   * **Example** (Reporting a package missing from the install)
+   *
+   * ```ts
+   * import { withoutPatches } from "./PatchesProve.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { patchInventory } from "./Patches.schema.ts"
+   *
+   * const set = patchInventory.set({ name: "sample", built: "change.patch", patches: [] })
+   * import * as O from "effect/Option"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const into = repo.join(repo.root, "restored")
+   *   const refused = yield* withoutPatches("sample", "1.0.0", into)(set)
+   *   return O.isSome(refused)
+   * })
+   * const result = await Effect.runPromise(inTree({}, task))
+   * result // => true
+   * ```
+   */
   (name: string, appliesTo: string, into: string): (set: PatchSet) => Effect.Effect<O.Option<string>, RepoError, Repo>
+  /**
+   * Data-first. Reading a package before its patches were applied.
+   *
+   * **Example** (Reading a package before its patches were applied)
+   *
+   * ```ts
+   * import { withoutPatches } from "./PatchesProve.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { patchInventory } from "./Patches.schema.ts"
+   *
+   * const set = patchInventory.set({ name: "sample", built: "change.patch", patches: [] })
+   * import * as O from "effect/Option"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const into = repo.join(repo.root, "restored")
+   *   yield* repo.run("tar", ["-czf", "sample.tgz", "package"], { cwd: repo.root })
+   *   const refused = yield* withoutPatches(set, "sample", "sample.tgz", into)
+   *   const contents = yield* repo.text(repo.join(into, "label.txt"))
+   *   return O.isNone(refused) && contents === "original"
+   * })
+   * const result = await Effect.runPromise(inTree({"package/label.txt":"original"}, task))
+   * result // => true
+   * ```
+   */
   (set: PatchSet, name: string, appliesTo: string, into: string): Effect.Effect<O.Option<string>, RepoError, Repo>
 } = dual(
   4,
@@ -359,12 +411,61 @@ import type { Without } from "./Patches.schema.ts"
  * @category programs
  */
 export const withoutSome: {
+  /**
+   * Data-last. Stopping before applying patches when the package is missing.
+   *
+   * **Example** (Stopping before applying patches when the package is missing)
+   *
+   * ```ts
+   * import { withoutSome } from "./PatchesProve.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { patchInventory } from "./Patches.schema.ts"
+   *
+   * const set = patchInventory.set({ name: "sample", built: "change.patch", patches: [] })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const into = repo.join(repo.root, "restored")
+   *   const result = yield* withoutSome("sample", "1.0.0", ["change.patch"], into)(set)
+   *   return result._tag
+   * })
+   * const result = await Effect.runPromise(inTree({}, task))
+   * result // => "Stopped"
+   * ```
+   */
   (
     name: string,
     appliesTo: string,
     out: ReadonlyArray<string>,
     into: string
   ): (set: PatchSet) => Effect.Effect<Without, RepoError, Repo>
+  /**
+   * Data-first. Preparing an unpatched archive with no changes selected.
+   *
+   * **Example** (Preparing an unpatched archive with no changes selected)
+   *
+   * ```ts
+   * import { withoutSome } from "./PatchesProve.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { patchInventory } from "./Patches.schema.ts"
+   *
+   * const set = patchInventory.set({ name: "sample", built: "change.patch", patches: [] })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const into = repo.join(repo.root, "restored")
+   *   yield* repo.run("tar", ["-czf", "sample.tgz", "package"], { cwd: repo.root })
+   *   const result = yield* withoutSome(set, "sample", "sample.tgz", [], into)
+   *   return result._tag
+   * })
+   * const result = await Effect.runPromise(inTree({"package/label.txt":"original"}, task))
+   * result // => "Attempted"
+   * ```
+   */
   (
     set: PatchSet,
     name: string,

@@ -46,10 +46,10 @@ const stored: ItemRow.Encoded = {
   revision: 2
 }
 
-/** The captured row as the codec reads it, written out field by field. */
 const dimensions = Dimensions.makeOption({ length: 69, width: 27.3, height: 45.4, unit: "cm" })
 assertTrue(O.isSome(dimensions), "the captured dimensions must satisfy the schema")
 
+/** The captured row as the codec reads it. Add newly required decoded fields here even when encoded rows may omit them. */
 const read = ItemRow.make({
   id: ItemId.make("bd396c6e-2445-4c71-a4da-fbf509369ee5"),
   sku: "AAT-7076",
@@ -70,7 +70,7 @@ const read = ItemRow.make({
   createdAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
   createdBy: "Dana Whitfield",
   revision: 2
-})
+} satisfies Omit<ItemRow, "brand">)
 
 const rows = new TestSchema.Asserts(ItemRow)
 // Two rows are the same when their values are, field by field, as the codec's own equivalence says: a cost by its

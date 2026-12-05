@@ -34,8 +34,7 @@ import base from "./vitest.config.ts"
  */
 const slowFirst = [
   "test/server/WriteLimits.slow.test.ts", // 160 to 297 s
-  "test/stack/Stack.slow.test.ts", // 169 to 183 s
-  "test/server/WaitedRows.slow.test.ts" // 61 to 105 s
+  "test/stack/Stack.slow.test.ts" // 169 to 183 s
 ] as const
 
 /**

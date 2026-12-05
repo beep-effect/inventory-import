@@ -151,6 +151,5 @@
   "packages/tooling/tool/cli/test/TurboCache.test.ts": 1,
   "packages/tooling/tool/cli/test/UiComponents.test.ts": 2,
   "packages/tooling/tool/cli/test/UiPackages.test.ts": 2,
-  "packages/tooling/tool/cli/test/Words.test.ts": 1,
-  "packages/tooling/tool/cli/test/support/rootSources.ts": 1
+  "packages/tooling/tool/cli/test/Words.test.ts": 1
 }

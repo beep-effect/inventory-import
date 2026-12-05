@@ -80,9 +80,59 @@ function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRunt
  *
  * @category programs
  */
-export const useSavedProgress = dual<
+export const useSavedProgress: {
+  /**
+   * Data-last. Showing no saved progress before the member is known.
+   *
+   * **Example** (Showing no saved progress before the member is known)
+   *
+   * ```ts
+   * import * as Layer from "effect/Layer"
+   * import * as ManagedRuntime from "effect/ManagedRuntime"
+   * import * as O from "effect/Option"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { useSavedProgress } from "@inventory/review/SavedProgress/SavedProgress.hook"
+   * import { readHook } from "../../test/support/RenderHook.ts"
+   *
+   * const registry = AtomRegistry.make()
+   * const runtime = ManagedRuntime.make(Layer.empty)
+   * const usePendingProgress = () => useSavedProgress(runtime)(O.none())
+   * const progress = readHook(registry)(usePendingProgress)
+   * O.isNone(progress.saved) // => true
+   * registry.dispose()
+   * await runtime.dispose()
+   * ```
+   */
   (
     browserRuntime: ManagedRuntime.ManagedRuntime<never, never>
-  ) => (scope: O.Option<ProgressScope>) => ReturnType<typeof useProgress>,
-  typeof useProgress
->(2, useProgress)
+  ): (scope: O.Option<ProgressScope>) => ReturnType<typeof useProgress>
+  /**
+   * Data-first. Reporting no file to resume before sign-in.
+   *
+   * **Example** (Reporting no file to resume before sign-in)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
+   * import * as ManagedRuntime from "effect/ManagedRuntime"
+   * import * as O from "effect/Option"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { useSavedProgress } from "@inventory/review/SavedProgress/SavedProgress.hook"
+   * import { readHook } from "../../test/support/RenderHook.ts"
+   *
+   * const registry = AtomRegistry.make()
+   * const runtime = ManagedRuntime.make(Layer.empty)
+   * const usePendingProgress = () => useSavedProgress(O.none(), runtime)
+   * const progress = readHook(registry)(usePendingProgress)
+   * const readFile = Effect.callback<O.Option<File>>((resume) => progress.file((value) => resume(Effect.succeed(value))))
+   * const file = await runtime.runPromise(readFile)
+   * O.isNone(file) // => true
+   * registry.dispose()
+   * await runtime.dispose()
+   * ```
+   */
+  (
+    scope: O.Option<ProgressScope>,
+    browserRuntime: ManagedRuntime.ManagedRuntime<never, never>
+  ): ReturnType<typeof useProgress>
+} = dual(2, useProgress)

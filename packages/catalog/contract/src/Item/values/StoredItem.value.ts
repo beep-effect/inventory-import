@@ -30,7 +30,7 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
     ...ItemFields.fields,
     createdAt: Instant.pipe(S.annotateKey({ description: "When the import created the item" })),
     createdBy: personName("Who confirmed the import that created the item"),
-    revision: S.Int.annotateKey({
+    revision: S.Int.check(S.isGreaterThanOrEqualTo(1)).annotateKey({
       description:
         "1 as the import created it, one more after each change. An edit names the revision it was made on, and a " +
         "take-back of the import removes only items still at 1",

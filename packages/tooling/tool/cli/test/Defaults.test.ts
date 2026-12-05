@@ -527,7 +527,11 @@ describe("the baseline", () => {
         true
       )
       strictEqual(
-        A.some(said, (line) => Str.startsWith(`err: ${held}  holds 3 fallback, and may hold 2`)(line)),
+        A.some(said, (line) =>
+          Str.startsWith(
+            `err: ${held}  holds 3 fallback, and may hold 2: Keep an existing Option through to the renderer`
+          )(line)
+        ),
         true
       )
     })

@@ -217,7 +217,64 @@ const canLeadLine = (line: Line): line is Extract<Line, { readonly type: "Group"
  * @category constructors
  */
 export const makeGrid: {
+  /**
+   * Data-last. Looking up the position of a row in the review grid.
+   *
+   * **Example** (Looking up the position of a row in the review grid)
+   *
+   * ```ts
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import * as O from "effect/Option"
+   * import { onTestFinished, vi } from "vitest"
+   * import { makeGrid } from "./ReviewGrid.runtime.ts"
+   * import { regionTable } from "@inventory/review/Region/RegionTable.atoms"
+   * import { reviewTableInput } from "../../test/support/ReviewTable.ts"
+   *
+   * vi.mock("sonner", () => ({ toast: vi.fn() }))
+   * vi.hoisted(() => {
+   *   vi.stubGlobal("document", { cookie: "", createElement: () => ({ getContext: () => null }) })
+   *   vi.stubGlobal("window", { innerWidth: 1280, addEventListener() {}, removeEventListener() {} })
+   * })
+   * onTestFinished(() => { vi.unstubAllGlobals() })
+   * const registry = AtomRegistry.make()
+   * const input = reviewTableInput({ registry, ids: ["brass", "steel"] })
+   * const table = registry.get(regionTable(input))
+   * const grid = registry.get(Atom.readable((ctx) => makeGrid(ctx)({ region: input.region, table })))
+   * O.getOrNull(grid.indexOf("steel")) // => 1
+   * registry.dispose()
+   * ```
+   */
   (ctx: Atom.AtomContext): (input: { readonly region: Region; readonly table: RegionTable }) => Grid
+  /**
+   * Data-first. Leaving an empty review grid with no indexed rows.
+   *
+   * **Example** (Leaving an empty review grid with no indexed rows)
+   *
+   * ```ts
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import * as O from "effect/Option"
+   * import { onTestFinished, vi } from "vitest"
+   * import { makeGrid } from "./ReviewGrid.runtime.ts"
+   * import { regionTable } from "@inventory/review/Region/RegionTable.atoms"
+   * import { reviewTableInput } from "../../test/support/ReviewTable.ts"
+   *
+   * vi.mock("sonner", () => ({ toast: vi.fn() }))
+   * vi.hoisted(() => {
+   *   vi.stubGlobal("document", { cookie: "", createElement: () => ({ getContext: () => null }) })
+   *   vi.stubGlobal("window", { innerWidth: 1280, addEventListener() {}, removeEventListener() {} })
+   * })
+   * onTestFinished(() => { vi.unstubAllGlobals() })
+   * const registry = AtomRegistry.make()
+   * const input = reviewTableInput({ registry, ids: [] })
+   * const table = registry.get(regionTable(input))
+   * const grid = registry.get(Atom.readable((ctx) => makeGrid({ region: input.region, table }, ctx)))
+   * O.isNone(grid.indexOf("steel")) // => true
+   * grid.list.options.count // => 0
+   * registry.dispose()
+   * ```
+   */
   (input: { readonly region: Region; readonly table: RegionTable }, ctx: Atom.AtomContext): Grid
 } = dual(2, (input: { readonly region: Region; readonly table: RegionTable }, ctx: Atom.AtomContext): Grid => {
   const { region, table } = input

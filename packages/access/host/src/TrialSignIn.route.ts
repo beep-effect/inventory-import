@@ -1,0 +1,171 @@
+/**
+ * Browser sign-in and directory requests on the dedicated authentication stage.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
+import { scim } from "@better-auth/scim"
+import type { D1Database } from "@cloudflare/workers-types"
+import type { Pool } from "pg"
+
+import type { BetterAuthShape, ResolvedAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
+import { BetterAuthError, BetterAuthOperation } from "@beep/better-auth/BetterAuthError"
+import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
+import { D1 } from "@beep/d1/D1"
+
+import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+
+import { AccessAdaptersD1 } from "./Access.host.ts"
+import { authSettings } from "./Auth.config.ts"
+import { authOptions, withSignInCodes } from "./AuthOptions.config.ts"
+import { applyDirectoryIntent, directoryRecords, linkedDirectory } from "./DirectoryHandoff.adapter.ts"
+import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./TrialPostgres.config.ts"
+
+/** Browser operations used by the existing-account trial. Access owns the product roster. */
+const browserPaths = HashSet.fromIterable([
+  "/api/auth/get-session",
+  "/api/auth/organization/set-active",
+  "/api/auth/sign-in/email",
+  "/api/auth/email-otp/send-verification-otp",
+  "/api/auth/sign-in/email-otp",
+  "/api/auth/list-sessions",
+  "/api/auth/revoke-session",
+  "/api/auth/revoke-sessions",
+  "/api/auth/sign-out"
+])
+
+/**
+ * Runs the installed SCIM plugin against the session view and applies acknowledged directory writes through
+ * D1 Access. A failed handoff returns a retryable error while both Workers withhold the pending grant.
+ *
+ * @category layers
+ */
+export const trialSignIn = (input: {
+  readonly connection: Effect.Effect<Pool, never, Scope.Scope>
+  readonly d1: D1Database
+  readonly credential: Redacted.Redacted<string>
+  readonly delivery: O.Option<SignInCodeDeliveryShape>
+  readonly production: boolean
+}) =>
+  Layer.effect(
+    BetterAuth,
+    Effect.gen(function* () {
+      const logContext = yield* Effect.context()
+      const settings = yield* authSettings({ production: input.production })
+      const keys = BetterAuthSettings.make({
+        secret: settings.secret,
+        publicUrl: settings.publicUrl,
+        production: input.production
+      })
+      const authority = Layer.merge(AccessAdaptersD1, SecureRandom.layerWebCrypto).pipe(
+        Layer.provideMerge(D1.layer({ db: input.d1 }))
+      )
+      const services = yield* Layer.build(authority)
+      const make = ({ pool, directory }: { readonly pool: Pool; readonly directory: boolean }) =>
+        BetterAuth.layer(keys, (resolved: ResolvedAuth) => {
+          const rules = authOptions({
+            database: directory
+              ? drizzleAdapter(trialDatabase(pool), directoryAdapterOptions)
+              : trialBrowserDatabase({ pool, binding: input.d1 }),
+            secret: resolved.secret,
+            baseURL: resolved.baseURL,
+            secureCookies: resolved.secureCookies,
+            rateLimit: true,
+            pwnedPasswordCheck: false,
+            mayCreateAccount: O.some(() => false),
+            passwordToVerify: O.none(),
+            backgroundTasks: O.none(),
+            logContext
+          })
+          if (!directory) {
+            return O.match(input.delivery, {
+              onNone: () => rules,
+              onSome: (delivery) => withSignInCodes(rules, delivery)
+            })
+          }
+          const plugin = scim({
+            ...linkedDirectory,
+            connections: [
+              {
+                id: "prairie-directory",
+                provisioningDomainId: "org_prairie",
+                credentials: [{ type: "bearer", id: "primary", token: Redacted.value(input.credential) }]
+              }
+            ]
+          })
+          const schema = Struct.omit(plugin.schema, [
+            "scimManagedConnection",
+            "scimManagedCredential",
+            "scimManagedConnectionEvent"
+          ])
+          return { ...rules, plugins: [...rules.plugins, { ...plugin, schema }, directoryRecords] }
+        })
+      const authFor = (target: Parameters<typeof make>[0]) =>
+        Layer.build(make(target)).pipe(
+          Effect.mapBoth({
+            onSuccess: (context) => Context.get(context, BetterAuth),
+            onFailure: () =>
+              BetterAuthError.make({
+                operation: BetterAuthOperation.Enum.Start,
+                cause: "Trial authentication could not start"
+              })
+          })
+        )
+      const session: BetterAuthShape["session"] = Effect.fn("Trial.session")(function* (
+        headers: Headers
+      ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError, Scope.Scope> {
+        const pool = yield* input.connection
+        const browser = yield* authFor({ pool, directory: false })
+        return yield* browser.session(headers)
+      }, Effect.scoped)
+      const handle: BetterAuthShape["handle"] = Effect.fn("Trial.handle")(function* (
+        request: Request
+      ): Effect.fn.Return<Response, BetterAuthError, Scope.Scope> {
+        const path = new URL(request.url).pathname
+        const directory = Str.startsWith("/api/auth/scim/v2/")(path)
+        if (!directory && !HashSet.has(browserPaths, path)) return new Response(null, { status: 404 })
+        const pool = yield* input.connection
+        const auth = yield* authFor({ pool, directory })
+        const response = yield* auth.handle(request)
+        if (!directory || !response.ok || request.method === "GET" || request.method === "HEAD") return response
+        const applied = yield* Effect.gen(function* () {
+          const pending = yield* Effect.promise(() =>
+            pool.query<{ readonly id: string }>(
+              `SELECT id FROM "directoryLink" WHERE "connectionId"=$1 AND "organizationId"=$2
+                  AND applied <> revision AND (NOT active OR "desiredRole"='viewer') ORDER BY id`,
+              ["prairie-directory", "org_prairie"]
+            )
+          )
+          const receipts = yield* Effect.forEach(
+            pending.rows,
+            ({ id }) => Effect.exit(applyDirectoryIntent({ pool, bindingId: id })),
+            {
+              concurrency: 1
+            }
+          )
+          return A.every(receipts, Exit.isSuccess)
+        }).pipe(Effect.provideContext(services), Effect.exit)
+        return Exit.isSuccess(applied) && applied.value
+          ? response
+          : new Response(null, { status: 503, headers: { "retry-after": "1" } })
+      }, Effect.scoped)
+      const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
+      return BetterAuth.of({ publicOrigin, handle, session })
+    })
+  )

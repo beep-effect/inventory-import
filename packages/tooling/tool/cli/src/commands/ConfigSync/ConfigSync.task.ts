@@ -984,10 +984,10 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       ),
       Order.String
     )
-    const dependencies = A.filter(taskNames, (task) => task === "doc-links:check" || isDocLedgerTask(task))
+    const dependencies = A.filter(taskNames, (task) => task === "doc-findings" || isDocLedgerTask(task))
     return mergePlans(
       A.map(dependencies, (task) => {
-        const links = task === "doc-links:check"
+        const links = task === "doc-findings"
         const script = links ? "docs:model" : "doc-findings"
         const expected = [
           links ? "docs:model" : `${lawPackage}#patches:installed`,
@@ -1139,9 +1139,42 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
  * @category programs
  */
 export const configSync: {
+  /**
+   * Data-last. Checking a syncpack file without a source list.
+   *
+   * **Example** (Checking a syncpack file without a source list)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Effect from "effect/Effect"
+   * import { configSync } from "./ConfigSync.task.ts"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   *
+   * const install = Effect.die("Changing syncpack's source list should not run an install")
+   * const findings = await Effect.runPromise(inTree({ ".syncpackrc.json": json({}) }, configSync(install)("Check")))
+   * A.some(findings, (finding) => finding._tag === "Unrepaired" && finding.file === ".syncpackrc.json") // => true
+   * ```
+   */
   (
     install: Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
   ): (mode: Mode) => Effect.Effect<ReadonlyArray<SyncFinding>, RepoError, Repo>
+  /**
+   * Data-first. Repairing a stale syncpack source list.
+   *
+   * **Example** (Repairing a stale syncpack source list)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Effect from "effect/Effect"
+   * import { configSync } from "./ConfigSync.task.ts"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   *
+   * const install = Effect.die("Changing syncpack's source list should not run an install")
+   * const tree = { ".syncpackrc.json": json({ source: ["gone/package.json"] }) }
+   * const findings = await Effect.runPromise(inTree(tree, configSync("Write", install)))
+   * A.some(findings, (finding) => finding._tag === "Written" && finding.file === ".syncpackrc.json") // => true
+   * ```
+   */
   (
     mode: Mode,
     install: Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>

@@ -11,8 +11,6 @@ options:
   - "Drop hers, name it"
 recommended: "Hold it, show both, ask"
 answer: "Hold it, show both, ask"
-governs:
-  - packages/catalog/contract/src/Import/Decision.payload.ts
 ---
 
 A tab resubmitting a waiting row sends the decisions it may have saved. A different stored decision requires a choice before that row can be written.
