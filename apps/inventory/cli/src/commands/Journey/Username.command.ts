@@ -10,6 +10,8 @@ import * as Command from "effect/cli/Command"
 
 import type { Page, Response } from "playwright-core"
 
+import { lastLoginMethodCookie } from "@beep/better-auth/ClientSchema"
+
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
 import { CommandFailed } from "../../Cli.errors.ts"
@@ -129,14 +131,28 @@ const play = Effect.gen(function* () {
   const page = yield* step("Could not open Chromium.")(() => browser.newPage())
   yield* step("Could not open the disposable Inventory site.")(() => page.goto(origin))
   yield* changeUsername({ page, username: "Dana.One", member: dana, result: saved })
+  // Start with no remembered method without disturbing the current account or the browser's other cookies.
+  yield* step("Could not start the journey without a remembered sign-in method.")(() =>
+    page.context().clearCookies({ name: lastLoginMethodCookie })
+  )
+  const passwordHint = page.getByText("You last signed in with a password on this browser.", { exact: true })
   yield* signOut({ page, member: dana })
+  yield* step("The signed-out form unexpectedly showed a previous password sign-in.")(() =>
+    passwordHint.waitFor({ state: "hidden" })
+  )
   yield* signIn({ page, identifier: "DANA.ONE" })
   yield* changeUsername({ page, username: "Dana_Two", member: dana, result: saved })
   yield* signOut({ page, member: dana })
+  yield* step("The username sign-in did not mark the password form as last used.")(() => passwordHint.waitFor())
   yield* signIn({ page, identifier: "dana.one" })
   yield* step("The form did not explain the refusal for the released username.")(() =>
     page.getByText("The username or password is wrong. Check both, then sign in again.", { exact: true }).waitFor()
   )
+  yield* step("The released username refusal cleared the last successful password sign-in.")(() =>
+    passwordHint.waitFor()
+  )
+  yield* step("The signed-out page could not be reopened after the refusal.")(() => page.reload())
+  yield* step("The remembered password sign-in did not survive reopening the page.")(() => passwordHint.waitFor())
   yield* signIn({ page, identifier: "DANA_TWO" })
   yield* signOut({ page, member: dana })
   yield* signIn({ page, identifier: "dana@example-works.test" })
@@ -156,7 +172,7 @@ const play = Effect.gen(function* () {
     page.getByRole("button", { name: dana }).waitFor()
   )
   yield* Console.log(
-    "Dana kept her replacement username and email sign-in. Marcus claimed the released name. A refused rename left him signed in as Marcus on his next sign-in, with only Example Works available."
+    "The password hint survived a refused username and reload. Dana kept her replacement username and email sign-in. Marcus claimed the released name. A refused rename left him signed in as Marcus on his next sign-in, with only Example Works available."
   )
 })
 

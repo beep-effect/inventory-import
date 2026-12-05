@@ -36,7 +36,7 @@ import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned"
 import { organization } from "better-auth/plugins/organization"
 import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
 
-import { lastLoginMethodCookie } from "@beep/better-auth/ClientSchema"
+import { LoginMethod, lastLoginMethodCookie } from "@beep/better-auth/ClientSchema"
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
 import { HookRefused, hook } from "@beep/better-auth/Hooks"
 import type { Translation } from "@beep/locale/Catalog"
@@ -611,7 +611,11 @@ export const authRules = (input: AuthRulesInput) => {
       // The way a person last signed in, in a cookie the sign-in page reads: written only by a request that opened a
       // session, so a refused sign-in leaves it as it was. It takes the session cookie's path, SameSite and Secure, is
       // readable by the page and lasts 30 days. Nothing is stored in the database.
-      lastLoginMethod({ cookieName: lastLoginMethodCookie }),
+      lastLoginMethod({
+        cookieName: lastLoginMethodCookie,
+        // Both identifiers open the same password form. All other routes use the plugin's own method resolution.
+        customResolveMethod: ({ path }) => (path === "/sign-in/username" ? LoginMethod.Enum.email : null)
+      }),
       // Better Auth's refusals in the reader's language: the code stays, and `message` is said in the language the app
       // would read the person in (`refusalLanguage`). Screens never show it; they say the app's sentence for the code.
       i18n({
