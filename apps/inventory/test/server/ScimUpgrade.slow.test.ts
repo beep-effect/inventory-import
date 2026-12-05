@@ -8,6 +8,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -139,7 +140,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
                 production: false,
                 backgroundTasks: O.none(),
                 signInCodes: O.none(),
-                rateLimit: false
+                rateLimit: false,
+                configureReference: identity
               })
             }).pipe(Layer.provide(settings))
           )
@@ -397,9 +399,9 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         }
       })
       expect(person.status).toBe(201)
-      const identity = yield* Effect.promise(() => db.select().from(schema.scimUser))
-      expect(identity).toMatchObject([{ userId: "usr_dana", provisioningDomainId: "org_prairie" }])
-      const [linked] = identity
+      const directoryUsers = yield* Effect.promise(() => db.select().from(schema.scimUser))
+      expect(directoryUsers).toMatchObject([{ userId: "usr_dana", provisioningDomainId: "org_prairie" }])
+      const [linked] = directoryUsers
       assert.isDefined(linked)
       const assignment = yield* send({
         site: newSite,

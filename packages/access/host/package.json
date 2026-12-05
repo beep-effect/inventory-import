@@ -23,6 +23,7 @@
     "./AccessTest": "./src/AccessTest.test-layer.ts",
     "./AuthDatabase": "./src/AuthDatabase.config.ts",
     "./AuthOptions": "./src/AuthOptions.config.ts",
+    "./AuthReference": "./src/AuthReference.config.ts",
     "./TestAccounts": "./src/TestAccounts.config.ts",
     "./Account.table": "./src/Account.table.ts",
     "./Activity.table": "./src/Activity.table.ts",
