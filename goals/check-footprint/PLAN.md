@@ -25,8 +25,8 @@ bound come before the steps that speed up, because a faster check that many agen
 | 8 | The document chain in fewer processes: the seven `doc-*:check` of a package in one start of the CLI, and a light entry for `docs model` that loads the `docs` group alone; the worktrees' folders out of every law's root-wide inputs, held by `TurboCache.test.ts` | about 250 starts of the CLI on a cold run, and the primary clone's two cached laws replay | nothing | todo |
 | 9 | The two exceptions reopened: `promises:check` cached on the installed manifests as `deprecated:check` is, and the laws that compare with main run in one process over one reading of the tree, each still printing under its own name and never cached | about a minute of every check for the first; 30 to 45 starts and parses of the whole tree for the second | [decided](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-which-uncached-laws-are-reopened.md) | todo |
 | 10 | The heavy tasks: `@inventory/catalog-host`'s nine slow files to `test:slow`, where its three sibling packages keep theirs (they still run in `check:full`, CI's slow job and the hook); the src-only type check as the decision says; the app's `build` checked once | nine workerd starts out of every `bun run check`; up to 28 of 76 type-check programs | [Benjamin](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-src-only-type-check.md) for the type check | todo |
-| 11 | CI: the merge queue builds as many groups at once as the decision says; a group run that the queue has replaced is cancelled, once a rebuild has been watched to show the old group is gone; ten runs after, beside the audit's table | the wait for a runner back to seconds; about 200 runner-minutes an hour of replaced groups | [Benjamin](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-how-many-merge-groups-build-at-once.md) and his deploy of the GitHub stack | todo |
-| 12 | Commands that list, and remove on request: dev stacks with the worktree and process that own them; worktrees that are merged, clean and unused; turbo's run records older than a week | the forgotten sidecar found before it holds 4.7 GiB of swap | nothing | todo |
+| 11 | CI: the merge queue builds as many groups at once as the decision says; a group run that the queue has replaced is cancelled, once a rebuild has been watched to show the old group is gone; ten runs after, beside the audit's table | the wait for a runner back to seconds; about 200 runner-minutes an hour of replaced groups | [Benjamin](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-how-many-merge-groups-build-at-once.md) and his deploy of the GitHub stack | doing [two at once](history/2026-12-05-merge-queue.md) |
+| 12 | Commands that list, and remove on request: dev stacks with the worktree and process that own them; worktrees that are merged, clean and unused; turbo's run records older than a week | the forgotten sidecar found before it holds 4.7 GiB of swap | nothing | doing [the leftovers commands](history/2026-12-05-the-leftovers-commands.md) |
 | 14 | Apply the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) to step 11. Once Benjamin decides merge-group concurrency, the step owner deploys the GitHub stack and collects the planned hosted evidence. | Step 11's deployment approval is released | Step 11's open architecture decision | done |
 | 13 | Measure again: the baseline's runs repeated, beside it; `docs/standards/engineering.md` says what a workstation check carries and what bounds it; the closing note | the acceptance boxes | the rest | todo |
 
@@ -48,7 +48,23 @@ them; the incident does.
 
 ## Baseline
 
-Step 1 writes it here: the table of runs, each with the host's load when it was taken.
+Taken on 2026-12-04 under the pinned Node, label `baseline-20261205-node22`;
+[the baseline](history/2026-12-05-the-baseline.md) says what each number rests on. Medians, with the range or the
+most seen; the load is the host's when the case started.
+
+| Case | Runs | Wall | CPU | Private memory | Host load |
+| --- | --- | --- | --- | --- | --- |
+| `check:changed`, one file changed | 10 | 2m 36s (2m 34s to 3m 52s) | 1,281 s | 9.4 GiB (most 9.8 GiB) | 3.4 |
+| `bun run check`, warm: ten alone, four at once | 14 | 1m 50s (1m 26s to 3m 19s) | 701 s | 6.4 GiB (most 8.1 GiB) | 4.8 alone, 13.7 at once |
+| `promises:check` alone | 3 | 56s | 264 s | 5 GiB (most 5.4 GiB) | 7.7 |
+| The tooling CLI's type check alone | 3 | 2s | 8.2 s | mostly unseen (most 1.4 GiB) | 8.3 |
+| The tooling CLI's tests alone | 3, one failed | 55s | 318 s | 1.8 GiB (most 1.9 GiB) | 10.8 |
+| A push of one Markdown file | 3 | 12m 9s (11m 35s to 12m 9s) | 2,542 s | 8.5 GiB (most 9.2 GiB) | 7.9 |
+| A push of a code change | none | not measured | | | |
+| Two pushes at once | none | not measured | | | |
+
+The two push cases without a number were not run before Benjamin released the goal's held pull requests on
+2026-12-05; step 13 measures them without a "before".
 
 ## Choices made along the way
 

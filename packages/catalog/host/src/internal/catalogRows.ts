@@ -15,7 +15,9 @@ import { SourceHash } from "@beep/locale/Entry"
 import { LocaleTag } from "@beep/locale/LocaleTag"
 
 import { Change, ChangeHow } from "@inventory/catalog-contract/Import/values/Change.value"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -27,6 +29,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ExpiringConfirmPlan } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.value"
+import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DraftStanding } from "@inventory/catalog-domain/Draft/values/DraftStanding.value"
 import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
@@ -36,15 +39,14 @@ import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
-import { StoredOutcome } from "../ImportBatchStore.adapter.ts"
 import { storedChange } from "./changeInsert.ts"
 import { PieceKind, piecePayloads } from "./confirmPlanPieces.ts"
 import { JournalEntry } from "./draftJournal.ts"
-import { copyFields, heldItemRows } from "./heldItemRows.ts"
 import { $I } from "./identity.ts"
 import { ListName, batchReadFields, listCodecs } from "./importKit.ts"
 import { currentOutcomeFields, earlierOutcomeFields } from "./importRows.ts"
-import { itemReadFields } from "./itemRow.ts"
+import { itemFamilyRows } from "./itemStorageRows.ts"
+import { storedFormat } from "./storedFormat.ts"
 import { suggestionRows } from "./storedSuggestion.ts"
 
 /** A row of `importUploadChunk` under its stored names. */
@@ -489,17 +491,6 @@ const ImportDraftFactStorageRow = S.Union([
   $I.annotate("ImportDraftFactStorageRow", { description: "The complete stored row of importDraftFact" })
 )
 
-/** All stored columns of `itemRowCopy`, including those omitted from the reader. */
-class ItemRowCopyStorageRow extends S.Opaque<ItemRowCopyStorageRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...copyFields,
-    organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" }),
-    stream: S.String.annotateKey({ description: "Journal stream that produced the row" }),
-    seq: S.Int.annotateKey({ description: "Sequence within the stream" }),
-    restored: S.BooleanFromBit.annotateKey({ description: "Whether this stored copy has been restored" })
-  }).pipe($I.annotate("ItemRowCopyStorageRow", { description: "The complete stored row of itemRowCopy" }))
-) {}
-
 /** All stored columns of `importOutcome`, including those omitted from the reader. */
 const ImportOutcomeStorageRow = S.Union([
   S.Struct({ ...currentOutcomeFields, ...scope }),
@@ -513,9 +504,11 @@ const ImportOutcomeStorageRow = S.Union([
 const batchOutcomeScope = {
   organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" })
 }
+// The outcome as `StoredOutcome` reads it, built from its parts here so this module imports no table.
+const outcomeColumns = { ...BatchOutcome.fields, decidedBy: S.fromJsonString(DecidedBy), ...batchOutcomeScope }
 const ImportOutcomeRowStorageRow = S.Union([
-  S.Struct({ ...StoredOutcome.members[0].fields, ...batchOutcomeScope }),
-  S.Struct({ ...StoredOutcome.members[1].fields, ...batchOutcomeScope })
+  S.Struct({ ...outcomeColumns, reasonFormat: storedFormat.current, reason: S.fromJsonString(OutcomeReason) }),
+  S.Struct({ ...outcomeColumns, reasonFormat: storedFormat.earlier, reason: S.String })
 ]).pipe(
   S.toTaggedUnion("reasonFormat"),
   $I.annotate("ImportOutcomeRowStorageRow", { description: "The complete stored row of importOutcomeRow" })
@@ -534,22 +527,6 @@ const ImportSuggestionStorageRow = S.Union([
   S.toTaggedUnion("basisFormat"),
   $I.annotate("ImportSuggestionStorageRow", { description: "The complete stored row of importSuggestion" })
 )
-
-/** All stored columns of `item`, including those omitted from the reader. */
-class ItemStorageRow extends S.Opaque<ItemStorageRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...itemReadFields,
-    ...scope,
-    skuKey: S.String.annotateKey({ description: "Normalized stock code used for lookup" }),
-    batchId: S.String.annotateKey({ description: "Confirm that produced the item" }),
-    sourceRow: S.Int.annotateKey({ description: "Row number in the imported file" }),
-    sourcePart: S.Int.annotateKey({ description: "Part of the source row" }),
-    createdById: MemberId.annotateKey({ description: "Member who created the item" }),
-    updatedById: nullableMember.annotateKey({ description: "Member who last updated the item" }),
-    updatedBy: S.OptionFromNullOr(S.String).annotateKey({ description: "Name recorded at the last item update" }),
-    updatedAt: S.OptionFromNullOr(D1Instant).annotateKey({ description: "When the row was last updated" })
-  }).pipe($I.annotate("ItemStorageRow", { description: "The complete stored row of item" }))
-) {}
 
 /** All stored columns of `importBatch`, including those omitted from the reader. */
 class ImportBatchStorageRow extends S.Opaque<ImportBatchStorageRow, { readonly brand: unique symbol }>()(
@@ -595,12 +572,12 @@ export const catalogRows = {
   importDraft: ImportDraftStorageRow,
   confirmPlan: ConfirmPlanStorageRow,
   importDraftFact: ImportDraftFactStorageRow,
-  itemRow: heldItemRows.created,
-  itemRowCopy: ItemRowCopyStorageRow,
+  itemRow: itemFamilyRows.itemRow,
+  itemRowCopy: itemFamilyRows.itemRowCopy,
   importOutcome: ImportOutcomeStorageRow,
   importOutcomeRow: ImportOutcomeRowStorageRow,
   importSuggestion: ImportSuggestionStorageRow,
-  item: ItemStorageRow,
+  item: itemFamilyRows.item,
   importBatch: ImportBatchStorageRow,
   importDecision: ImportDecisionStorageRow,
   importUploadChunk: ImportUploadChunkRecord,

@@ -9,34 +9,112 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import type * as Statement from "effect/sql/Statement"
 
-import { D1, NoRows } from "@beep/d1/D1"
+import type { SQL } from "drizzle-orm"
+import { and, eq, exists, or, sql } from "drizzle-orm"
+
+import { NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+import type { DrizzleBuilders } from "@beep/d1/Drizzle"
+import { Drizzle } from "@beep/d1/Drizzle"
 import * as Span from "@beep/observability/Span"
 
+import { activity } from "@inventory/access-host/Activity.table"
 import { CatalogStamp } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { importBatch } from "../ImportBatch.table.ts"
+import { importChange } from "../ImportChange.table.ts"
+import { importDecision } from "../ImportDecision.table.ts"
+import { importDraft } from "../ImportDraft.table.ts"
+import { importOutcome } from "../ImportOutcome.table.ts"
+import { importReplaced } from "../ImportReplaced.table.ts"
+import { item } from "../Item.table.ts"
 import { plannedChanges } from "./changeInsert.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportLists } from "./importLists.ts"
+import { guardOf, itemsAsRead } from "./importLists.ts"
 import { ItemInsert, ItemsPiece, OutcomeInsert, outcomeInsertOf } from "./importRows.ts"
 import { piece } from "./pieces.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
 
-/** The member that writes a confirm. */
-export const confirmOf = (
-  deps: ImportStoreKit & Pick<ImportLists, "dropLists" | "guardOf" | "putRead" | "itemsAsRead" | "openRevision">
-) => {
+// Each column read from its key in one JSON value of a piece (`of`), as a value to write.
+const fromJson = <Column extends string>(input: {
+  readonly of: string
+  readonly keys: Readonly<Record<Column, string>>
+}): Record<Column, SQL> => R.map(input.keys, (key) => sql`json_extract(${sql.raw(input.of)}, ${sql.raw(`'$.${key}'`)})`)
+// The same, as the fields of a select, each under its column's name.
+const fieldsFromJson = <Column extends string>(input: {
+  readonly of: string
+  readonly keys: Readonly<Record<Column, string>>
+}): Record<Column, SQL.Aliased> => R.map(fromJson(input), (value, column) => value.as(column))
+
+// An item's values as a piece carries them, each under its column's own name.
+const itemValues = {
+  name: "name",
+  description: "description",
+  category: "category",
+  uom: "uom",
+  unitCost: "unitCost",
+  quantityOnHand: "quantityOnHand",
+  reorderPoint: "reorderPoint",
+  isActive: "isActive",
+  lotTracked: "lotTracked",
+  tags: "tags",
+  firstReceivedOn: "firstReceivedOn",
+  discontinuedOn: "discontinuedOn",
+  dimensions: "dimensions",
+  vendors: "vendors"
+} as const
+
+// This confirm's own row is stored: every statement after it checks it.
+const thisConfirm = (input: { readonly db: DrizzleBuilders; readonly org: string; readonly batch: string }): SQL =>
+  exists(
+    input.db
+      .select({ one: sql`1` })
+      .from(importBatch)
+      .where(and(eq(importBatch.organizationId, input.org), eq(importBatch.id, input.batch)))
+  )
+// The revision the draft is at, as a value inside a statement.
+const draftRevision = (input: { readonly db: DrizzleBuilders; readonly org: string; readonly id: string }): SQL =>
+  sql`${input.db
+    .select({ revision: importDraft.revision })
+    .from(importDraft)
+    .where(and(eq(importDraft.organizationId, input.org), eq(importDraft.id, input.id)))}`
+// A row counts as created only if its item is really there: a ready row whose code someone else stored in the
+// meantime is reported as already there, never as created. A row an earlier confirm created is created still.
+const landed = (input: { readonly db: DrizzleBuilders; readonly org: string; readonly id: string }): SQL =>
+  exists(
+    input.db
+      .select({ one: sql`1` })
+      .from(item)
+      .where(
+        and(
+          eq(item.organizationId, input.org),
+          eq(item.importId, input.id),
+          eq(item.sourceRow, sql`json_extract(value, '$.rowNumber')`),
+          eq(item.sourcePart, sql`json_extract(value, '$.part')`)
+        )
+      )
+  )
+// A decision column the confirm writes only when the decision changed; the rest of the row is kept as it is.
+const whenChanged = (column: keyof typeof importDecision.$inferSelect): SQL =>
+  sql`CASE WHEN ${importDecision.decisionJson} IS NOT excluded.decisionJson THEN ${sql.raw(`excluded.${column}`)}
+    ELSE ${importDecision[column]} END`
+
+/** The member that writes a confirm, its statements resolved once. */
+export const confirmOf = Effect.fnUntraced(function* (
+  deps: ImportStoreKit & Pick<ImportLists, "dropLists" | "putRead" | "openRevision">
+): Effect.fn.Return<Pick<ImportStoreShape, "commit">, never, Drizzle> {
   const {
-    sql,
     batch,
     run,
     Ids,
@@ -51,9 +129,7 @@ export const confirmOf = (
     changePieces,
     decisionPieces,
     dropLists,
-    guardOf,
     putRead,
-    itemsAsRead,
     openRevision
   } = deps
 
@@ -64,207 +140,386 @@ export const confirmOf = (
   // second confirm (a double click, a retry, another tab) finds the import closed, and a confirm made on a draft
   // somebody has changed since finds another revision, and a confirm whose judgement read stored items that changed
   // since finds them otherwise: each writes no row of its own, and so nothing at all.
-  const insertBatch = D1.statement({
+  const insertBatch = yield* Drizzle.statement({
     Request: S.Struct({ ...CommitScope.fields, stamp: CatalogStamp, expected: S.Int, ...ItemsGuard.fields }),
     Result: Ids,
-    execute: (r) => sql`INSERT INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName,
-          confirmedAt, locale, catalogHash)
-        SELECT ${r.batch}, ${r.org}, ${r.id}, ${r.actor}, ${r.name}, ${r.at}, ${r.stamp.locale}, ${r.stamp.catalogHash}
-        WHERE EXISTS (SELECT 1 FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.id}
-          AND status = 'Open' AND revision = ${r.expected})
-          AND ${itemsAsRead(r.org, r.id, r)}
-        RETURNING id`
+    build: ({ request: r, db }) =>
+      db
+        .insert(importBatch)
+        .select(
+          db
+            .select({
+              id: sql`${r.batch}`.as("id"),
+              organizationId: sql`${r.org}`.as("organizationId"),
+              importId: sql`${r.id}`.as("importId"),
+              confirmedById: sql`${r.actor}`.as("confirmedById"),
+              confirmedByName: sql`${r.name}`.as("confirmedByName"),
+              confirmedAt: sql`${r.at}`.as("confirmedAt"),
+              locale: sql`${r.stamp.locale}`.as("locale"),
+              catalogHash: sql`${r.stamp.catalogHash}`.as("catalogHash")
+            })
+            .from(sql`(SELECT 1)`)
+            .where(
+              and(
+                exists(
+                  db
+                    .select({ one: sql`1` })
+                    .from(importDraft)
+                    .where(
+                      and(
+                        eq(importDraft.organizationId, r.org),
+                        eq(importDraft.id, r.id),
+                        eq(importDraft.status, sql`'Open'`),
+                        eq(importDraft.revision, r.expected)
+                      )
+                    )
+                ),
+                itemsAsRead({ db, org: r.org, id: r.id, guard: r })
+              )
+            )
+        )
+        .returning({ id: importBatch.id })
   })
-  const thisConfirm: {
-    (batchId: string): (org: string) => Statement.Fragment
-    (org: string, batchId: string): Statement.Fragment
-  } = dual(
-    2,
-    (org: string, batchId: string): Statement.Fragment =>
-      sql`EXISTS (SELECT 1 FROM importBatch WHERE organizationId = ${org} AND id = ${batchId})`
-  )
-  const closeDraft = D1.statement({
+  const closeDraft = yield* Drizzle.statement({
     Request: CommitScope,
     Result: Ids,
     // One revision on: a confirmed import is never taken for the open one of the same revision. What its matches
     // took back is let go: there is nothing left to name, and from this revision on it is kept again.
-    execute: (r) => sql`UPDATE importDraft SET status = 'Imported', revision = revision + 1,
-          importedBy = ${r.name}, importedAt = ${r.at}, takenBackJson = '[]', takenBackFrom = revision + 1
-        WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'Open' AND ${thisConfirm(r.org, r.batch)}
-        RETURNING id`
+    build: ({ request: r, db }) =>
+      db
+        .update(importDraft)
+        .set({
+          status: sql`'Imported'`,
+          revision: sql`${importDraft.revision} + 1`,
+          importedBy: r.name,
+          importedAt: r.at,
+          takenBackJson: sql`'[]'`,
+          takenBackFrom: sql`${importDraft.revision} + 1`
+        })
+        .where(
+          and(
+            eq(importDraft.organizationId, r.org),
+            eq(importDraft.id, r.id),
+            eq(importDraft.status, sql`'Open'`),
+            thisConfirm({ db, org: r.org, batch: r.batch })
+          )
+        )
+        .returning({ id: importDraft.id })
   })
   // The confirming person's own decisions not saved yet, under their name, in the confirm's own write: after the
   // confirm's row, so only the confirm that won writes them, and before the close.
-  const saveAtConfirm = D1.statement({
+  const saveAtConfirm = yield* Drizzle.statement({
     Request: S.Struct({ ...CommitScope.fields, entries: piece(DecisionEntry) }),
     Result: NoRows,
     // Saved at the revision the confirm moves the draft to when it closes it, after this.
     // Each row it names was last saved by the confirming person, on the revision the draft is at before the close,
     // changed or not; a changed one is theirs too.
-    execute: (r) => sql`INSERT INTO importDecision (importId, organizationId, rowId, decisionJson, decidedById,
-          decidedByName, updatedAt, savedRevision, lastSavedById, lastSavedRevision)
-        SELECT ${r.id}, ${r.org}, json_extract(value, '$.rowId'), json_extract(value, '$.json'), ${r.actor}, ${r.name},
-          ${r.at}, (SELECT d.revision + 1 FROM importDraft d WHERE d.organizationId = ${r.org} AND d.id = ${r.id}),
-          ${r.actor}, (SELECT d.revision FROM importDraft d WHERE d.organizationId = ${r.org} AND d.id = ${r.id})
-        FROM json_each(${r.entries}) WHERE ${thisConfirm(r.org, r.batch)}
-        ON CONFLICT (organizationId, importId, rowId) DO UPDATE SET
-          decidedById = CASE WHEN importDecision.decisionJson IS NOT excluded.decisionJson THEN excluded.decidedById
-            ELSE importDecision.decidedById END,
-          decidedByName = CASE WHEN importDecision.decisionJson IS NOT excluded.decisionJson THEN excluded.decidedByName
-            ELSE importDecision.decidedByName END,
-          updatedAt = CASE WHEN importDecision.decisionJson IS NOT excluded.decisionJson THEN excluded.updatedAt
-            ELSE importDecision.updatedAt END,
-          savedRevision = CASE WHEN importDecision.decisionJson IS NOT excluded.decisionJson THEN excluded.savedRevision
-            ELSE importDecision.savedRevision END,
-          decisionJson = excluded.decisionJson, lastSavedById = excluded.lastSavedById,
-          lastSavedRevision = excluded.lastSavedRevision`
+    build: ({ request: r, db }) =>
+      db
+        .insert(importDecision)
+        .select(
+          db
+            .select({
+              importId: sql`${r.id}`.as("importId"),
+              organizationId: sql`${r.org}`.as("organizationId"),
+              ...fieldsFromJson({ of: "value", keys: { rowId: "rowId", decisionJson: "json" } }),
+              decidedById: sql`${r.actor}`.as("decidedById"),
+              decidedByName: sql`${r.name}`.as("decidedByName"),
+              updatedAt: sql`${r.at}`.as("updatedAt"),
+              savedRevision: sql`${draftRevision({ db, org: r.org, id: r.id })} + 1`.as("savedRevision"),
+              lastSavedById: sql`${r.actor}`.as("lastSavedById"),
+              lastSavedRevision: sql`${draftRevision({ db, org: r.org, id: r.id })}`.as("lastSavedRevision")
+            })
+            .from(sql`json_each(${r.entries})`)
+            .where(thisConfirm({ db, org: r.org, batch: r.batch }))
+        )
+        .onConflictDoUpdate({
+          target: [importDecision.organizationId, importDecision.importId, importDecision.rowId],
+          set: {
+            decidedById: whenChanged("decidedById"),
+            decidedByName: whenChanged("decidedByName"),
+            updatedAt: whenChanged("updatedAt"),
+            savedRevision: whenChanged("savedRevision"),
+            decisionJson: sql`excluded.decisionJson`,
+            lastSavedById: sql`excluded.lastSavedById`,
+            lastSavedRevision: sql`excluded.lastSavedRevision`
+          }
+        })
   })
-  const clearAtConfirm = D1.statement({
+  const clearAtConfirm = yield* Drizzle.statement({
     Request: S.Struct({ ...CommitScope.fields, rowIds: piece(S.String) }),
     Result: NoRows,
-    execute: (r) => sql`DELETE FROM importDecision WHERE organizationId = ${r.org} AND importId = ${r.id}
-        AND rowId IN (SELECT value FROM json_each(${r.rowIds})) AND ${thisConfirm(r.org, r.batch)}`
+    build: ({ request: r, db }) =>
+      db
+        .delete(importDecision)
+        .where(
+          and(
+            eq(importDecision.organizationId, r.org),
+            eq(importDecision.importId, r.id),
+            sql`${importDecision.rowId} IN (SELECT value FROM json_each(${r.rowIds}))`,
+            thisConfirm({ db, org: r.org, batch: r.batch })
+          )
+        )
   })
   // One statement per 500 rows, the rows as one JSON value read with json_each: a handful of bound values a
   // statement however many rows it writes. A stored code is left as it is (ON CONFLICT DO NOTHING).
-  const insertItems = D1.statement({
+  const insertItems = yield* Drizzle.statement({
     Request: S.Struct({ ...CommitScope.fields, items: ItemsPiece }),
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO item (id, organizationId, sku, skuKey, name, description, category, uom,
-          unitCost, quantityOnHand, reorderPoint, isActive, lotTracked, tags, firstReceivedOn, discontinuedOn,
-          dimensions, vendors, importId, batchId, sourceRow, sourcePart, createdById, createdBy, createdAt)
-        SELECT json_extract(value, '$.id'), ${r.org}, json_extract(value, '$.sku'), json_extract(value, '$.skuKey'),
-          json_extract(value, '$.name'), json_extract(value, '$.description'), json_extract(value, '$.category'),
-          json_extract(value, '$.uom'), json_extract(value, '$.unitCost'), json_extract(value, '$.quantityOnHand'),
-          json_extract(value, '$.reorderPoint'), json_extract(value, '$.isActive'),
-          json_extract(value, '$.lotTracked'), json_extract(value, '$.tags'),
-          json_extract(value, '$.firstReceivedOn'), json_extract(value, '$.discontinuedOn'),
-          json_extract(value, '$.dimensions'), json_extract(value, '$.vendors'), ${r.id},
-          ${r.batch}, json_extract(value, '$.rowNumber'), json_extract(value, '$.part'), ${r.actor}, ${r.name}, ${r.at}
-        FROM json_each(${r.items}) WHERE ${thisConfirm(r.org, r.batch)}
-        ON CONFLICT (organizationId, skuKey) DO NOTHING`
+    build: ({ request: r, db }) =>
+      db
+        .insert(item)
+        .select(
+          db
+            .select({
+              ...fieldsFromJson({ of: "value", keys: { id: "id" } }),
+              organizationId: sql`${r.org}`.as("organizationId"),
+              ...fieldsFromJson({ of: "value", keys: { sku: "sku", skuKey: "skuKey", ...itemValues } }),
+              importId: sql`${r.id}`.as("importId"),
+              batchId: sql`${r.batch}`.as("batchId"),
+              ...fieldsFromJson({ of: "value", keys: { sourceRow: "rowNumber", sourcePart: "part" } }),
+              createdById: sql`${r.actor}`.as("createdById"),
+              createdBy: sql`${r.name}`.as("createdBy"),
+              createdAt: sql`${r.at}`.as("createdAt")
+            })
+            .from(sql`json_each(${r.items})`)
+            .where(thisConfirm({ db, org: r.org, batch: r.batch }))
+        )
+        .onConflictDoNothing({ target: [item.organizationId, item.skuKey] })
   })
   // Before a replace, in the same batch: the stored item as it is, so a take-back of this confirm can put it back.
   // revisionAfter is the revision the replace below gives it; one copy per item, however many rows name it. CROSS JOIN
   // keeps the order written: each row of the piece finds its item by the SKU's index. Left to choose, SQLite reads every
-  // item of the organization and scans the piece for each, which at 50,000 items takes minutes.
-  const keepReplaced = D1.statement({
+  // item of the organization and scans the piece for each, which at 50,000 items takes minutes. The item's columns are
+  // read as expressions: Drizzle refuses a bare column of a table the select's own source does not name.
+  const keepReplaced = yield* Drizzle.statement({
     Request: S.Struct({ ...CommitScope.fields, items: ItemsPiece }),
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO importReplaced (organizationId, importId, batchId, itemId, sourceRow,
-          sourcePart, name, description, category, uom, unitCost, quantityOnHand, reorderPoint, isActive, lotTracked,
-          tags, firstReceivedOn, discontinuedOn, dimensions, vendors, revision, updatedById, updatedBy, updatedAt,
-          revisionAfter)
-        SELECT ${r.org}, ${r.id}, ${r.batch}, i.id, json_extract(j.value, '$.rowNumber'),
-          json_extract(j.value, '$.part'), i.name, i.description, i.category, i.uom, i.unitCost, i.quantityOnHand,
-          i.reorderPoint, i.isActive, i.lotTracked, i.tags, i.firstReceivedOn, i.discontinuedOn, i.dimensions,
-          i.vendors, i.revision, i.updatedById, i.updatedBy, i.updatedAt, i.revision + 1
-        FROM json_each(${r.items}) AS j
-        CROSS JOIN item i ON i.organizationId = ${r.org} AND i.skuKey = json_extract(j.value, '$.skuKey')
-        WHERE ${thisConfirm(r.org, r.batch)}
-        ON CONFLICT (organizationId, batchId, itemId) DO NOTHING`
+    build: ({ request: r, db }) =>
+      db
+        .insert(importReplaced)
+        .select(
+          db
+            .select({
+              organizationId: sql`${r.org}`.as("organizationId"),
+              importId: sql`${r.id}`.as("importId"),
+              batchId: sql`${r.batch}`.as("batchId"),
+              itemId: sql`${item.id}`.as("itemId"),
+              ...fieldsFromJson({ of: "j.value", keys: { sourceRow: "rowNumber", sourcePart: "part" } }),
+              ...R.map(itemValues, (column) => sql`${item[column]}`.as(column)),
+              revision: sql`${item.revision}`.as("revision"),
+              updatedById: sql`${item.updatedById}`.as("updatedById"),
+              updatedBy: sql`${item.updatedBy}`.as("updatedBy"),
+              updatedAt: sql`${item.updatedAt}`.as("updatedAt"),
+              revisionAfter: sql`${item.revision} + 1`.as("revisionAfter")
+            })
+            .from(
+              sql`json_each(${r.items}) AS j
+                CROSS JOIN ${item} ON ${item.organizationId} = ${r.org} AND ${item.skuKey} = json_extract(j.value, '$.skuKey')`
+            )
+            .where(thisConfirm({ db, org: r.org, batch: r.batch }))
+        )
+        .onConflictDoNothing({ target: [importReplaced.organizationId, importReplaced.batchId, importReplaced.itemId] })
   })
   // A stored item the person chose to replace with the file's row: every value but its SKU and its origin is
   // written over, and its revision goes up, so the import that created it can no longer take it back. Found as the copy
   // above finds it (LIMIT -1 keeps the subquery whole), then written by its rowid.
-  const replaceItems = D1.statement({
+  const replaceItems = yield* Drizzle.statement({
     Request: S.Struct({ ...CommitScope.fields, items: ItemsPiece }),
     Result: NoRows,
-    execute: (r) => sql`UPDATE item SET name = json_extract(e.value, '$.name'),
-          description = json_extract(e.value, '$.description'), category = json_extract(e.value, '$.category'),
-          uom = json_extract(e.value, '$.uom'), unitCost = json_extract(e.value, '$.unitCost'),
-          quantityOnHand = json_extract(e.value, '$.quantityOnHand'),
-          reorderPoint = json_extract(e.value, '$.reorderPoint'),
-          isActive = json_extract(e.value, '$.isActive'),
-          lotTracked = json_extract(e.value, '$.lotTracked'), tags = json_extract(e.value, '$.tags'),
-          firstReceivedOn = json_extract(e.value, '$.firstReceivedOn'),
-          discontinuedOn = json_extract(e.value, '$.discontinuedOn'),
-          dimensions = json_extract(e.value, '$.dimensions'), vendors = json_extract(e.value, '$.vendors'),
-          revision = item.revision + 1, updatedById = ${r.actor}, updatedBy = ${r.name}, updatedAt = ${r.at}
-        FROM (SELECT found.rowid AS at, j.value AS value FROM json_each(${r.items}) AS j
-          CROSS JOIN item AS found ON found.organizationId = ${r.org} AND found.skuKey = json_extract(j.value, '$.skuKey')
-          LIMIT -1) AS e
-        WHERE item.rowid = e.at AND item.organizationId = ${r.org} AND ${thisConfirm(r.org, r.batch)}`
+    build: ({ request: r, db }) =>
+      db
+        .update(item)
+        .set({
+          ...fromJson({ of: "e.value", keys: itemValues }),
+          revision: sql`${item.revision} + 1`,
+          updatedById: r.actor,
+          updatedBy: r.name,
+          updatedAt: r.at
+        })
+        .from(
+          sql`(SELECT found.rowid AS at, j.value AS value FROM json_each(${r.items}) AS j
+            CROSS JOIN ${item} AS found ON found.organizationId = ${r.org} AND found.skuKey = json_extract(j.value, '$.skuKey')
+            LIMIT -1) AS e`
+        )
+        .where(
+          and(
+            sql`${item}.rowid = e.at`,
+            eq(item.organizationId, r.org),
+            thisConfirm({ db, org: r.org, batch: r.batch })
+          )
+        )
   })
-  // A row counts as created only if its item is really there: a ready row whose code someone else stored in the
-  // meantime is reported as already there, never as created. A row an earlier confirm created is created still.
-  const landed: {
-    (id: string): (org: string) => Statement.Fragment
-    (org: string, id: string): Statement.Fragment
-  } = dual(
-    2,
-    (org: string, id: string): Statement.Fragment => sql`EXISTS (SELECT 1 FROM item r WHERE r.organizationId = ${org}
-      AND r.importId = ${id} AND r.sourceRow = json_extract(value, '$.rowNumber')
-      AND r.sourcePart = json_extract(value, '$.part'))`
-  )
-  const insertOutcomes = D1.statement({
+  const insertOutcomes = yield* Drizzle.statement({
     Request: S.Struct({ ...CommitScope.fields, outcomes: piece(OutcomeInsert) }),
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO importOutcome (importId, organizationId, rowNumber, part, sku, name, outcome,
-          reason, reasonFormat, decidedBy, decidedByName)
-        SELECT ${r.id}, ${r.org}, json_extract(value, '$.rowNumber'), json_extract(value, '$.part'),
-          json_extract(value, '$.sku'),
-          json_extract(value, '$.name'),
-          CASE WHEN json_extract(value, '$.status') = 'Update' THEN 'Updated'
-            WHEN ${landed(r.org, r.id)} THEN 'Created'
-            WHEN json_extract(value, '$.status') = 'Ready' THEN 'Already'
-            ELSE json_extract(value, '$.status') END,
-          CASE WHEN json_extract(value, '$.status') = 'Update' OR ${landed(r.org, r.id)} THEN ''
-            WHEN json_extract(value, '$.status') = 'Ready'
-              THEN json_object('_tag', 'AlreadyStoredAtWrite')
-            ELSE json_extract(value, '$.reason') END,
-          CASE WHEN json_extract(value, '$.status') = 'Update' OR ${landed(r.org, r.id)} THEN NULL
-            WHEN json_extract(value, '$.status') = 'Ready' OR json_type(value, '$.reason') = 'object' THEN 'Case'
-            ELSE NULL END,
-          CASE WHEN json_extract(value, '$.status') = 'Update' OR ${landed(r.org, r.id)} THEN NULL
-            ELSE json_extract(value, '$.decidedBy') END,
-          CASE WHEN json_extract(value, '$.status') = 'Update' OR ${landed(r.org, r.id)} THEN NULL
-            ELSE json_extract(value, '$.decidedByName') END
-        FROM json_each(${r.outcomes}) WHERE ${thisConfirm(r.org, r.batch)}
-        ON CONFLICT (organizationId, importId, rowNumber, part) DO UPDATE SET sku = excluded.sku, name = excluded.name,
-          outcome = excluded.outcome, reason = excluded.reason, reasonFormat = excluded.reasonFormat, decidedBy = excluded.decidedBy,
-          decidedByName = excluded.decidedByName`
+    build: ({ request: r, db }) => {
+      const status = sql`json_extract(value, '$.status')`
+      const created = landed({ db, org: r.org, id: r.id })
+      const updatedOrCreated = sql`${status} = 'Update' OR ${created}`
+      return db
+        .insert(importOutcome)
+        .select(
+          db
+            .select({
+              importId: sql`${r.id}`.as("importId"),
+              organizationId: sql`${r.org}`.as("organizationId"),
+              ...fieldsFromJson({
+                of: "value",
+                keys: { rowNumber: "rowNumber", part: "part", sku: "sku", name: "name" }
+              }),
+              outcome: sql`CASE WHEN ${status} = 'Update' THEN 'Updated' WHEN ${created} THEN 'Created'
+                WHEN ${status} = 'Ready' THEN 'Already' ELSE ${status} END`.as("outcome"),
+              reason: sql`CASE WHEN ${updatedOrCreated} THEN ''
+                WHEN ${status} = 'Ready' THEN json_object('_tag', 'AlreadyStoredAtWrite')
+                ELSE json_extract(value, '$.reason') END`.as("reason"),
+              reasonFormat: sql`CASE WHEN ${updatedOrCreated} THEN NULL
+                WHEN ${status} = 'Ready' OR json_type(value, '$.reason') = 'object' THEN 'Case'
+                ELSE NULL END`.as("reasonFormat"),
+              decidedBy: sql`CASE WHEN ${updatedOrCreated} THEN NULL
+                ELSE json_extract(value, '$.decidedBy') END`.as("decidedBy"),
+              decidedByName: sql`CASE WHEN ${updatedOrCreated} THEN NULL
+                ELSE json_extract(value, '$.decidedByName') END`.as("decidedByName")
+            })
+            .from(sql`json_each(${r.outcomes})`)
+            .where(thisConfirm({ db, org: r.org, batch: r.batch }))
+        )
+        .onConflictDoUpdate({
+          target: [importOutcome.organizationId, importOutcome.importId, importOutcome.rowNumber, importOutcome.part],
+          set: {
+            sku: sql`excluded.sku`,
+            name: sql`excluded.name`,
+            outcome: sql`excluded.outcome`,
+            reason: sql`excluded.reason`,
+            reasonFormat: sql`excluded.reasonFormat`,
+            decidedBy: sql`excluded.decidedBy`,
+            decidedByName: sql`excluded.decidedByName`
+          }
+        })
+    }
   })
   // A changed value is recorded only for a row this confirm really created, and only once.
-  const insertChanges = D1.statement({
+  const insertChanges = yield* Drizzle.statement({
     Request: S.Struct({ ...CommitScope.fields, changes: piece(ChangeInsert) }),
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO importChange (importId, batchId, organizationId, rowNumber, part, sku, field,
-          fromValue, toValue, source, decidedBy, decidedByName, how, basis, basisFormat, confidence, createdAt)
-        SELECT ${r.id}, ${r.batch}, ${r.org}, json_extract(value, '$.rowNumber'), json_extract(value, '$.part'),
-          json_extract(value, '$.sku'),
-          json_extract(value, '$.field'), json_extract(value, '$.from'), json_extract(value, '$.to'),
-          json_extract(value, '$.source'), json_extract(value, '$.decidedBy'),
-          json_extract(value, '$.decidedByName'), json_extract(value, '$.how'), json_extract(value, '$.basis'), 'Case',
-          json_extract(value, '$.confidence'), ${r.at}
-        FROM json_each(${r.changes})
-        WHERE ${thisConfirm(r.org, r.batch)} AND (json_extract(value, '$.status') = 'Update'
-          OR EXISTS (SELECT 1 FROM item WHERE item.organizationId = ${r.org}
-            AND item.batchId = ${r.batch} AND item.sourceRow = json_extract(value, '$.rowNumber')
-            AND item.sourcePart = json_extract(value, '$.part')))
-        ON CONFLICT (organizationId, batchId, rowNumber, part, field) DO NOTHING`
+    build: ({ request: r, db }) =>
+      db
+        .insert(importChange)
+        .select(
+          db
+            .select({
+              importId: sql`${r.id}`.as("importId"),
+              batchId: sql`${r.batch}`.as("batchId"),
+              organizationId: sql`${r.org}`.as("organizationId"),
+              ...fieldsFromJson({
+                of: "value",
+                keys: {
+                  rowNumber: "rowNumber",
+                  part: "part",
+                  sku: "sku",
+                  field: "field",
+                  fromValue: "from",
+                  toValue: "to",
+                  source: "source",
+                  decidedBy: "decidedBy",
+                  decidedByName: "decidedByName",
+                  how: "how",
+                  basis: "basis"
+                }
+              }),
+              basisFormat: sql`'Case'`.as("basisFormat"),
+              ...fieldsFromJson({ of: "value", keys: { confidence: "confidence" } }),
+              createdAt: sql`${r.at}`.as("createdAt")
+            })
+            .from(sql`json_each(${r.changes})`)
+            .where(
+              and(
+                thisConfirm({ db, org: r.org, batch: r.batch }),
+                or(
+                  sql`json_extract(value, '$.status') = 'Update'`,
+                  exists(
+                    db
+                      .select({ one: sql`1` })
+                      .from(item)
+                      .where(
+                        and(
+                          eq(item.organizationId, r.org),
+                          eq(item.batchId, r.batch),
+                          eq(item.sourceRow, sql`json_extract(value, '$.rowNumber')`),
+                          eq(item.sourcePart, sql`json_extract(value, '$.part')`)
+                        )
+                      )
+                  )
+                )
+              )
+            )
+        )
+        .onConflictDoNothing({
+          target: [
+            importChange.organizationId,
+            importChange.batchId,
+            importChange.rowNumber,
+            importChange.part,
+            importChange.field
+          ]
+        })
   })
   // What the confirm did, counted from the rows it stored above, in the same batch.
-  const countBatch = D1.statement({
+  const countBatch = yield* Drizzle.statement({
     Request: CommitScope,
     Result: NoRows,
-    execute: (r) => sql`UPDATE importBatch SET
-          created = (SELECT COUNT(*) FROM item WHERE organizationId = ${r.org} AND batchId = ${r.batch}),
-          updated = (SELECT COUNT(*) FROM importOutcome
-            WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'Updated'),
-          already = (SELECT COUNT(*) FROM importOutcome
-            WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'Already'),
-          notImported = (SELECT COUNT(*) FROM importOutcome
-            WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'NotImported')
-        WHERE organizationId = ${r.org} AND id = ${r.batch}`
+    build: ({ request: r, db }) => {
+      const outcomes = (outcome: string): SQL =>
+        sql`${db
+          .select({ n: sql`COUNT(*)` })
+          .from(importOutcome)
+          .where(
+            and(
+              eq(importOutcome.organizationId, r.org),
+              eq(importOutcome.importId, r.id),
+              eq(importOutcome.outcome, sql.raw(`'${outcome}'`))
+            )
+          )}`
+      return db
+        .update(importBatch)
+        .set({
+          created: sql`${db
+            .select({ n: sql`COUNT(*)` })
+            .from(item)
+            .where(and(eq(item.organizationId, r.org), eq(item.batchId, r.batch)))}`,
+          updated: outcomes("Updated"),
+          already: outcomes("Already"),
+          notImported: outcomes("NotImported")
+        })
+        .where(and(eq(importBatch.organizationId, r.org), eq(importBatch.id, r.batch)))
+    }
   })
-  const importedLine = D1.statement({
+  const importedLine = yield* Drizzle.statement({
     Request: S.Struct({ ...CommitScope.fields, activity: S.String, fileName: S.String }),
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Imported', '', ${r.at},
-          json_object('_tag', 'Imported', 'created', created, 'updated', updated, 'fileName', ${r.fileName})
-        FROM importBatch WHERE organizationId = ${r.org} AND id = ${r.batch} AND ${thisConfirm(r.org, r.batch)}`
+    build: ({ request: r, db }) =>
+      db.insert(activity).select(
+        db
+          .select({
+            id: sql`${r.activity}`.as("id"),
+            organizationId: sql`${r.org}`.as("organizationId"),
+            actorId: sql`${r.actor}`.as("actorId"),
+            actorName: sql`${r.name}`.as("actorName"),
+            action: sql`'Imported'`.as("action"),
+            detail: sql`''`.as("detail"),
+            createdAt: sql`${r.at}`.as("createdAt"),
+            fact: sql`json_object('_tag', 'Imported', 'created', ${importBatch.created}, 'updated', ${importBatch.updated},
+              'fileName', ${r.fileName})`.as("fact")
+          })
+          .from(importBatch)
+          .where(
+            and(
+              eq(importBatch.organizationId, r.org),
+              eq(importBatch.id, r.batch),
+              thisConfirm({ db, org: r.org, batch: r.batch })
+            )
+          )
+      )
   })
 
   // What the span says: the import and the revision it was made on, the rows by what the write stores for each (they
@@ -340,12 +595,17 @@ export const confirmOf = (
       const outcomes = yield* outcomePieces(A.map(rows, outcomeInsertOf))
       const changes = yield* changePieces(A.flatMap(written, plannedChanges))
       const lists = { org: audit.organizationId, id: write.draft, write: write.confirm }
-      const reads = yield* putRead(lists, write.read)
+      const reads = yield* putRead({ ...lists, read: write.read })
       const unsaved = yield* decisionPieces(write.unsaved.set)
       const cleared = yield* textPieces(write.unsaved.clear)
       const answers = yield* batch([
         ...reads,
-        insertBatch({ ...scope, stamp: write.stamp, expected: write.expected, ...guardOf(write.confirm, write.read) }),
+        insertBatch({
+          ...scope,
+          stamp: write.stamp,
+          expected: write.expected,
+          ...guardOf({ write: write.confirm, read: write.read })
+        }),
         ...A.map(unsaved, (entries) => saveAtConfirm({ ...scope, entries })),
         ...A.map(cleared, (rowIds) => clearAtConfirm({ ...scope, rowIds })),
         closeDraft(scope),
@@ -375,4 +635,4 @@ export const confirmOf = (
   )
 
   return { commit }
-}
+})
