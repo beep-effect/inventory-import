@@ -8,7 +8,8 @@ description: How to check the proposed merge before publishing, read the result,
 
 Run `bun install --frozen-lockfile` in each checkout. Bun's prepare step applies the compiler patches, registers the documentation hooks, and installs the pinned Lefthook pre-push adapter. Use the Bun and Node versions in `.bun-version` and `.tool-versions`. Install ripgrep, Chromium or Chrome, and the Java version in the ontology's ROBOT lock for the checks that need them.
 
-Run `bun run check:changed` before a commit. Check the origin's push URL before choosing the command below.
+Run `bun run check:changed` before a commit. Checks need no slot. Push your feature branch and open its pull
+request without asking. Check the origin's push URL before choosing the command below.
 
 ### First push from a fresh HTTPS clone
 
@@ -24,6 +25,8 @@ The `-c` settings apply to this command only. For an SSH origin or an existing c
 for its origin, use `git push -u origin <branch>`. Write the Markdown body file before running `bun run beep pr open`.
 
 The hook covers the workstation `bun run check` tasks and the locally reproducible work selected by PR CI. It uses the commits and destination refs Git sends, including raw commit IDs, branches other than the one checked out, and pushes with several feature branches. It fetches `main` from the actual push destination. The pinned base applies to that push even if main advances during the run. The current-main check at merge still applies: `main`'s merge queue runs CI on the head merged with the `main` there is then, before it lands.
+
+A push over SSH opens its connection before the hook runs and holds it open and silent until the hook ends, so the connection needs a keepalive or it can be dropped after a passing hook. `bun install` sets one: `bun run beep conflicts install` writes `core.sshCommand` as `ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=6` in the clone's configuration, which its worktrees share. A `core.sshCommand` already set, in the clone or in the person's or the system's git configuration, is left as it is, and the install says what to add to it. `GIT_SSH_COMMAND` in the environment still wins over both; a `GIT_SSH` in the environment no longer applies once the install has written the value, since `core.sshCommand` outranks it.
 
 Run `bun run beep ci preflight HEAD` to diagnose a failed push, or supply the ref that failed. The command builds the prospective merge in a temporary clone with its own index, configuration and frozen install. A conflict, tool or install failure, unknown workflow revision, or failed check stops publication. The receipt names the head, base and tree. CI selection comes from `beep check profile` on that tree. Local Turbo replays appear in the task output and are scoped to that run. A later invocation builds a fresh receipt. The hook and preflight remove their temporary clones on exit.
 
@@ -52,4 +55,6 @@ Read the failed job's exact command, diagnostic and tested main. Reproduce the s
 
 For a documentation failure, run the documentation shard on the combined tree. Inspect package doc-task registration and every ledger that the job compares, including shared changes from main. #988, #989, #994 and #995 passed worktree checks while integration exposed documentation regressions addressed by #996. Repair the shared defect in its own PR when it reproduces on main. Keep each feature PR scoped to the work it owns.
 
-Hosted checks, branch rules and `bun run beep pr merge` still decide whether a PR can land. See [releasing](releasing.md) for the rest of the path.
+When your pull request is green, merge it with `bun run beep pr merge <n> --wait --head <sha>` and tell Benjamin
+after it lands. Remove your own clean, merged worktree and local branch. List worktrees with changes or unmerged
+branches for Benjamin. See [releasing](releasing.md) for the rest of the path.

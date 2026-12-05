@@ -8,67 +8,130 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import type * as Statement from "effect/sql/Statement"
 
-import { D1, NoRows } from "@beep/d1/D1"
+import type { SQL } from "drizzle-orm"
+import { and, eq, exists, isNull, notExists, sql } from "drizzle-orm"
+
+import { NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+import type { DrizzleBuilders } from "@beep/d1/Drizzle"
+import { Drizzle } from "@beep/d1/Drizzle"
 
+import { activity } from "@inventory/access-host/Activity.table"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import type { Member } from "@inventory/kernel/Member"
 
+import { importBatch } from "../ImportBatch.table.ts"
+import { importChange } from "../ImportChange.table.ts"
+import { importChunk } from "../ImportChunk.table.ts"
+import { importDecision } from "../ImportDecision.table.ts"
+import { importDraft } from "../ImportDraft.table.ts"
+import { importOutcome } from "../ImportOutcome.table.ts"
+import { importReplaced } from "../ImportReplaced.table.ts"
+import { importSuggestion } from "../ImportSuggestion.table.ts"
+import { item } from "../Item.table.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import { Acting } from "./importRows.ts"
 import { storageRefused } from "./storage.ts"
 
-/** The member that removes an import. */
-export const removingOf = (
-  deps: ImportStoreKit & {
-    readonly stillOpen: {
-      (id: string): (org: string) => Statement.Fragment
-      (org: string, id: string): Statement.Fragment
-    }
-  }
-) => {
-  const { sql, batch, random, now, Scope, Ids, RemoveRequest, stillOpen } = deps
+// An import may be removed while it is open and has no item in force: never confirmed, or every confirm taken back
+// with nothing kept. Its items, if any, would point at it (and the foreign key would refuse anyway). A replace still
+// in force keeps it too: its copy of the item as it was is what a take-back puts back.
+const removable = (input: {
+  readonly db: DrizzleBuilders
+  readonly org: string
+  readonly id: string
+}): SQL | undefined => {
+  const { db, org, id } = input
+  return and(
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(importDraft)
+        .where(and(eq(importDraft.organizationId, org), eq(importDraft.id, id), eq(importDraft.status, "Open")))
+    ),
+    notExists(
+      db
+        .select({ one: sql`1` })
+        .from(item)
+        .where(and(eq(item.organizationId, org), eq(item.importId, id)))
+    ),
+    notExists(
+      db
+        .select({ one: sql`1` })
+        .from(importReplaced)
+        .innerJoin(
+          importBatch,
+          and(eq(importBatch.organizationId, importReplaced.organizationId), eq(importBatch.id, importReplaced.batchId))
+        )
+        .where(
+          and(eq(importReplaced.organizationId, org), eq(importReplaced.importId, id), isNull(importBatch.takeBackId))
+        )
+    )
+  )
+}
+
+// The children in the order their foreign keys need, each under the same condition, the import last.
+const children = [
+  importSuggestion,
+  importDecision,
+  importChunk,
+  importChange,
+  importOutcome,
+  importReplaced,
+  importBatch
+] as const
+
+/** The member that removes an import, its statements resolved once. */
+export const removingOf = Effect.fnUntraced(function* (
+  deps: ImportStoreKit
+): Effect.fn.Return<Pick<ImportStoreShape, "remove">, never, Drizzle> {
+  const { batch, random, now, Scope, Ids, RemoveRequest } = deps
 
   // -- Removing an import nobody needs --------------------------------------------------------------------
 
-  // An import may be removed while it is open and has no item in force: never confirmed, or every confirm taken
-  // back with nothing kept. Its items, if any, would point at it (and the foreign key would refuse anyway).
-  // A replace still in force keeps it too: its copy of the item as it was is what a take-back puts back.
-  const removable: {
-    (id: string): (org: string) => Statement.Fragment
-    (org: string, id: string): Statement.Fragment
-  } = dual(
-    2,
-    (org: string, id: string): Statement.Fragment => sql`(${stillOpen(org, id)}
-      AND NOT EXISTS (SELECT 1 FROM item WHERE organizationId = ${org} AND importId = ${id})
-      AND NOT EXISTS (SELECT 1 FROM importReplaced p JOIN importBatch b
-          ON b.organizationId = p.organizationId AND b.id = p.batchId
-        WHERE p.organizationId = ${org} AND p.importId = ${id} AND b.takeBackId IS NULL))`
-  )
-  const removedLine = D1.statement({
+  const removedLine = yield* Drizzle.statement({
     Request: RemoveRequest,
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Removed', '', ${r.at}, ${r.fact}
-        WHERE ${removable(r.org, r.id)}`
+    build: ({ request: r, db }) =>
+      db.insert(activity).select(
+        db
+          .select({
+            id: sql`${r.activity}`.as("id"),
+            organizationId: sql`${r.org}`.as("organizationId"),
+            actorId: sql`${r.actor}`.as("actorId"),
+            actorName: sql`${r.name}`.as("actorName"),
+            action: sql`'Removed'`.as("action"),
+            detail: sql`''`.as("detail"),
+            createdAt: sql`${r.at}`.as("createdAt"),
+            fact: sql`${r.fact}`.as("fact")
+          })
+          .from(sql`(SELECT 1)`)
+          .where(removable({ db, org: r.org, id: r.id }))
+      )
   })
-  // The children in the order their foreign keys need, each under the same condition, the import last.
-  const removeFrom = (from: Statement.Fragment) =>
-    D1.statement({
+  const removeFrom = (from: (typeof children)[number]) =>
+    Drizzle.statement({
       Request: Scope,
       Result: NoRows,
-      execute: (r) => sql`DELETE FROM ${from} WHERE organizationId = ${r.org} AND importId = ${r.id}
-          AND ${removable(r.org, r.id)}`
+      build: ({ request: r, db }) =>
+        db
+          .delete(from)
+          .where(and(eq(from.organizationId, r.org), eq(from.importId, r.id), removable({ db, org: r.org, id: r.id })))
     })
-  const removeDraft = D1.statement({
+  const removeChildren = yield* Effect.forEach(children, removeFrom, { concurrency: 1 })
+  const removeDraft = yield* Drizzle.statement({
     Request: Scope,
     Result: Ids,
-    execute: (r) => sql`DELETE FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.id}
-        AND ${removable(r.org, r.id)} RETURNING id`
+    build: ({ request: r, db }) =>
+      db
+        .delete(importDraft)
+        .where(
+          and(eq(importDraft.organizationId, r.org), eq(importDraft.id, r.id), removable({ db, org: r.org, id: r.id }))
+        )
+        .returning({ id: importDraft.id })
   })
 
   const remove: ImportStoreShape["remove"] = dual(
@@ -94,21 +157,15 @@ export const removingOf = (
               at
             })
           ),
-          removeFrom(sql`importSuggestion`)(scope),
-          removeFrom(sql`importDecision`)(scope),
-          removeFrom(sql`importChunk`)(scope),
-          removeFrom(sql`importChange`)(scope),
-          removeFrom(sql`importOutcome`)(scope),
-          removeFrom(sql`importReplaced`)(scope),
-          removeFrom(sql`importBatch`)(scope),
+          ...A.map(removeChildren, (removeChild) => removeChild(scope)),
           removeDraft(scope)
         ])
         // The last statement returns the import's id only when this batch was the one that removed it.
-        return O.isSome(A.last(answers[8]))
+        return O.isSome(O.flatMap(A.last(answers), A.last))
       },
       storageRefused({ step: "Imports.remove", during: "Write" })
     )
   )
 
   return { remove }
-}
+})

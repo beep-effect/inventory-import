@@ -260,12 +260,12 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 Adding a check to a table that holds rows rebuilds it, and one breaking row fails the whole migration. So a command
 counts the rows that break each rule (`WHERE NOT (rule)`) on each stage, and a check ships only where the count is
 zero everywhere. A rule with rows against it comes to Benjamin as one question: the rule, its row count and one
-example. No stored row is changed. Production's count is Benjamin's to run
-([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-check-ships-where-no-stored-row-breaks-it.md)).
+example. No stored row is changed. For production, Benjamin approves the exact export and an agent runs the count
+([step 11](../../goals/drizzle/PLAN.md#benjamins-steps)).
 
 Run `bun run beep app db violations --database /path/to/inventory.sqlite` on a restored SQLite copy. The
 [local counts](../../explorations/ideal-architecture/research/2026-12-03-local-violations.md) cover two databases at migration 0016.
-Staging awaits a sanitized export with known provenance. Benjamin runs production in step 11.
+Staging awaits a sanitized export with known provenance.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
