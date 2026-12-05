@@ -57,7 +57,11 @@ export const parse: {
    * import { parse } from "@inventory/ui/Json.rules"
    * import * as Effect from "effect/Effect"
    *
-   * Effect.runSync(Effect.flip(parse({})("{")))._tag // => "SchemaError"
+   * const outcome = parse({})("{").pipe(
+   *   Effect.match({ onFailure: (error) => error._tag, onSuccess: () => "parsed" }),
+   *   Effect.runSync
+   * )
+   * outcome // => "SchemaError"
    * ```
    */
   (options?: SchemaAST.ParseOptions): (input: string) => Effect.Effect<unknown, S.SchemaError>
