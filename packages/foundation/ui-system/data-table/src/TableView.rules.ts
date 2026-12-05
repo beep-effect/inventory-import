@@ -953,7 +953,36 @@ const widestFree = (view: TableView): number =>
  * @category predicates
  */
 export const leavesRoom: {
+  /**
+   * Data-last: the room first, for a check asked of each view.
+   *
+   * **Example** (A view that holds no column)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { leavesRoom } from "@inventory/data-table/TableView.rules"
+   *
+   * const view = TableView.make({ columns: [ColumnView.make({ property: PropertyApiName.make("sku") })] })
+   * pipe(view, leavesRoom(100)) // => true
+   * ```
+   */
   (room: number): (view: TableView) => boolean
+  /**
+   * Data-first: the view and the room.
+   *
+   * **Example** (Nothing held leaves room even in none)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { leavesRoom } from "@inventory/data-table/TableView.rules"
+   *
+   * const view = TableView.make({ columns: [ColumnView.make({ property: PropertyApiName.make("sku") })] })
+   * leavesRoom(view, 0) // => true
+   * ```
+   */
   (view: TableView, room: number): boolean
 } = dual(
   2,
@@ -1028,7 +1057,42 @@ export const heldInRoom: {
  * @category combinators
  */
 export const pinColumn: {
+  /**
+   * Data-last: the definition's view, the column and the room first, for a pipe from the view.
+   *
+   * **Example** (A column held already is not pinned again)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { pinColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const base = TableView.make({ columns: [ColumnView.make({ property: sku })] })
+   * const held = TableView.make({ columns: [ColumnView.make({ property: sku, pin: "Start" })] })
+   * pipe(held, pinColumn(base, sku, 10000)) // => O.none()
+   * ```
+   */
   (base: TableView, property: PropertyApiName, room: number): (view: TableView) => O.Option<TableView>
+  /**
+   * Data-first: the view, the definition's view, the column and the room.
+   *
+   * **Example** (Pin a column with room to spare)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { pinColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * O.isSome(pinColumn(view, view, name, 10000)) // => true
+   * ```
+   */
   (view: TableView, base: TableView, property: PropertyApiName, room: number): O.Option<TableView>
 } = dual(4, (view: TableView, base: TableView, property: PropertyApiName, room: number): O.Option<TableView> =>
   A.findFirst(view.columns, (column) => column.property === property).pipe(
@@ -1058,7 +1122,45 @@ export const pinColumn: {
  * @category combinators
  */
 export const unpinColumn: {
+  /**
+   * Data-last: the definition's view and the column first, for a pipe from the view.
+   *
+   * **Example** (A column held nowhere has nothing to unpin)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { unpinColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku })] })
+   * pipe(view, unpinColumn(view, sku)) // => O.none()
+   * ```
+   */
   (base: TableView, property: PropertyApiName): (view: TableView) => O.Option<TableView>
+  /**
+   * Data-first: the view, the definition's view and the column.
+   *
+   * **Example** (A column the person pinned goes back to its place)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { unpinColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const base = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * const pinned = TableView.make({
+   *   columns: [ColumnView.make({ property: sku, pin: "Start" }), ColumnView.make({ property: name })]
+   * })
+   * O.map(unpinColumn(pinned, base, sku), (view) => A.map(view.columns, (column) => column.pin)) // => O.some(["None", "None"])
+   * ```
+   */
   (view: TableView, base: TableView, property: PropertyApiName): O.Option<TableView>
 } = dual(3, (view: TableView, base: TableView, property: PropertyApiName): O.Option<TableView> =>
   A.findFirst(view.columns, (column) => column.property === property).pipe(
