@@ -6,6 +6,7 @@
 
 import type * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 
 import { unanswered } from "./ApiResponse.rules.ts"
 import type { Served } from "./App.layer.ts"
@@ -31,10 +32,9 @@ export const makeFetch = <E>(build: Effect.Effect<Served["serve"], E>) => {
   )
   const start = (context?: Pick<ExecutionContext, "waitUntil">): Effect.Effect<Served["serve"], E> => {
     // The yield lets us publish the pending build before it can finish, including on immediate failure.
-    const pending = Effect.runPromiseExit(startup)
+    const ready = Fiber.join(Effect.runFork(startup))
     // A disconnected first caller must not strand every later request on its startup promise.
-    context?.waitUntil(pending)
-    const ready = Effect.promise(() => pending).pipe(Effect.flatten)
+    context?.waitUntil(Effect.runPromiseExit(ready))
     load = () => ready
     return ready
   }

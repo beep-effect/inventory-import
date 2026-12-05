@@ -57,7 +57,7 @@ const availablePort = BunSocketServer.make({ host: loopback, port: 0 }).pipe(
 type Service = (typeof viteKinds)[number] | (typeof stackKinds)[number]
 type LocalError = CommandFailed | ToolExited | ToolUnstarted | Config.ConfigError | PlatformError.PlatformError
 type StartInput = { readonly service: Service; readonly words: ReadonlyArray<string>; readonly publicUrl: string }
-type LocalProxy = Effect.Success<typeof localProxy>
+type RouteInput = StartInput & { readonly proxy: Effect.Success<typeof localProxy>; readonly lock: string }
 
 const listeningPort = Effect.fn("Local.listeningPort")(function* (
   service: Service
@@ -69,12 +69,17 @@ const listeningPort = Effect.fn("Local.listeningPort")(function* (
   return yield* A.contains(stackKinds, service) ? availablePort : Effect.succeed(0)
 })
 
-const stackTool = (
-  service: (typeof stackKinds)[number],
-  words: ReadonlyArray<string>,
-  env: ToolRun["env"],
-  port: number
-) => {
+const stackTool = ({
+  service,
+  words,
+  env,
+  port
+}: {
+  readonly service: (typeof stackKinds)[number]
+  readonly words: ReadonlyArray<string>
+  readonly env: ToolRun["env"]
+  readonly port: number
+}) => {
   if (A.isReadonlyArrayNonEmpty(words))
     return Effect.fail(
       CommandFailed.make({ message: "Set PORTLESS_APP_PORT to choose the Inventory stack’s upstream port." })
@@ -98,7 +103,7 @@ const launch = Effect.fn("Local.launch")(function* ({
     FORCE_COLOR: "0",
     NO_COLOR: "1"
   }
-  if (service === "inventory" || service === "inventory-preview") return yield* stackTool(service, words, env, port)
+  if (service === "inventory" || service === "inventory-preview") return yield* stackTool({ service, words, env, port })
   const portFlag = A.some(words, (word) => /^(?:--port|-p)(?:=|$)/.test(word))
   if (portFlag && port !== 0)
     return yield* CommandFailed.make({ message: "Give Vite --port or set PORTLESS_APP_PORT for the upstream port." })
@@ -110,8 +115,7 @@ const launch = Effect.fn("Local.launch")(function* ({
 })
 
 const holdRoute = Effect.fn("Local.holdRoute")(function* (
-  input: StartInput,
-  proxy: LocalProxy
+  input: RouteInput
 ): Effect.fn.Return<void, LocalError, App | Scope.Scope> {
   const app = yield* App
   const tool = yield* launch(input)
@@ -144,19 +148,15 @@ const holdRoute = Effect.fn("Local.holdRoute")(function* (
     })
   )
   if (O.isNone(upstream)) return yield* CommandFailed.make({ message: "The local app did not report a listener port." })
-  yield* proxy.lease(input.service, upstream.value)
+  yield* input.proxy.lease({ service: input.service, upstream: upstream.value })
   yield* Console.log(`Local app: ${input.publicUrl}`)
   const code = yield* child.exited
   if (code !== 0) return yield* ToolExited.make({ tool: "local app", code })
 })
 
-const underLock = Effect.fn("Local.underLock")(function* (
-  input: StartInput,
-  proxy: LocalProxy,
-  lock: string
-): Effect.fn.Return<void, LocalError, App> {
+const underLock = Effect.fn("Local.underLock")(function* (input: RouteInput): Effect.fn.Return<void, LocalError, App> {
   const app = yield* App
-  yield* proxy.start
+  yield* input.proxy.start
   const code = yield* app.attach({
     command: "flock",
     args: [
@@ -164,7 +164,7 @@ const underLock = Effect.fn("Local.underLock")(function* (
       "--nonblock",
       "--conflict-exit-code",
       "75",
-      lock,
+      input.lock,
       "bun",
       "cli/src/bin.main.ts",
       "dev",
@@ -173,7 +173,7 @@ const underLock = Effect.fn("Local.underLock")(function* (
       "--",
       ...input.words
     ],
-    env: { INVENTORY_LOCAL_LOCK: lock }
+    env: { INVENTORY_LOCAL_LOCK: input.lock }
   })
   if (code === 75) return yield* CommandFailed.make({ message: `A process is already starting ${input.publicUrl}.` })
   if (code !== 0) return yield* ToolExited.make({ tool: "local app", code })
@@ -189,9 +189,9 @@ const local = Effect.fn("Local.run")(function* ({
   const proxy = yield* localProxy
   const lock = proxy.lock(service)
   const held = yield* Config.option(Config.String("INVENTORY_LOCAL_LOCK"))
-  const input = { service, words, publicUrl: proxy.origin(service) }
+  const input = { service, words, proxy, lock, publicUrl: proxy.origin(service) }
   yield* proxy.free(service)
-  return yield* O.contains(held, lock) ? holdRoute(input, proxy) : underLock(input, proxy, lock)
+  return yield* O.contains(held, lock) ? holdRoute(input) : underLock(input)
 }, Effect.scoped)
 
 /**

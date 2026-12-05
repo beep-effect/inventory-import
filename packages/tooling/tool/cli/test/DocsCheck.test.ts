@@ -825,7 +825,7 @@ describe("docs check, whole", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
       const { passed, out, err } = yield* run({ "goals/h/NOTES.md": "---\ntitle: A goal's notes\n---\n" })
       expect(passed).toBe(false)
-      expect(A.some(out, Str.startsWith("docs:check OK  the frontmatter of 19 documents"))).toBe(true)
+      expect(A.some(out, Str.startsWith("docs:check OK  the frontmatter of 20 documents"))).toBe(true)
       expect(firstLines(err)).toEqual([
         "docs:check FAIL  goals/h/NOTES.md:1 has no `type`. Every document's frontmatter names its kind in words,"
       ])
@@ -841,7 +841,7 @@ describe("docs check, whole", () => {
           "---\ntype: Goal\ntitle: G\ndescription: A goal.\nstatus: active\nfrom: explorations/e\nowner: B\n---\n"
       })
       expect(passed).toBe(false)
-      expect(A.some(out, Str.startsWith("docs:check OK  19 documents held to OKF 0.3"))).toBe(true)
+      expect(A.some(out, Str.startsWith("docs:check OK  20 documents held to OKF 0.3"))).toBe(true)
       expect(firstLines(err)).toEqual([
         "docs:check FAIL  goals/g/SPEC.md:7 gives a Goal the key `owner`, which the type does not declare: a Goal carries",
         'docs:check FAIL  goals/h/NOTES.md:2 gives `type` "Notes", which no schema declares. A document\'s type is one of'

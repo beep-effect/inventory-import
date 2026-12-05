@@ -125,7 +125,7 @@ export const localProxy = Effect.gen(function* () {
         ? Effect.void
         : CommandFailed.make({ message: `A process already owns ${origin(service)}.` })
     )
-  const lease = (service: string, upstream: number) =>
+  const lease = ({ service, upstream }: { readonly service: string; readonly upstream: number }) =>
     Effect.acquireRelease(
       free(service).pipe(
         Effect.andThen(

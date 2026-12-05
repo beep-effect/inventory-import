@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
@@ -60,7 +61,10 @@ describe("private telemetry", () => {
         "127.0.0.1:54\n127.0.0.1:55"
       ]) {
         const parsed = yield* Effect.result(publishedPort(endpoint))
-        expect(Result.isFailure(parsed)).toBe(true)
+        assertFailure(
+          parsed,
+          CommandFailed.make({ message: "Docker did not report one published IPv4 loopback port." })
+        )
       }
       const port = yield* publishedPort("127.0.0.1:41532\n")
       expect(port).toBe(41532)
@@ -115,7 +119,7 @@ describe("private telemetry", () => {
           const curl = Effect.fnUntraced(function* (
             tool: ToolRun
           ): Effect.fn.Return<string, PlatformError.PlatformError> {
-            if (!Str.endsWith("/api/health")(tool.args.at(-1) ?? "")) return "1"
+            if (!Str.endsWith("/api/health")(A.last(tool.args).pipe(O.getOrElse(() => "")))) return "1"
             expect(tool.args).toContain("\n%{http_code} %header{x-portless}")
             yield* withdrawn
             const count = MutableRef.updateAndGet(routeProbes, (value) => value + 1)
@@ -127,16 +131,14 @@ describe("private telemetry", () => {
           const docker = Effect.fnUntraced(function* (
             tool: ToolRun
           ): Effect.fn.Return<string, PlatformError.PlatformError> {
-            const last = tool.args.at(-1)
+            const last = A.last(tool.args).pipe(O.getOrElse(() => ""))
             if (last === "-d" || last === "--volumes") {
               expect(MutableRef.get(routeProbes)).toBe(2)
               yield* withdrawn
               return ""
             }
             const ports: Readonly<Record<string, string>> = { "3000": "40001", "4318": "40002", "4317": "40003" }
-            const native = R.get(ports, last ?? "").pipe(
-              O.getOrElse(() => expect.unreachable("unknown container port"))
-            )
+            const native = R.get(ports, last).pipe(O.getOrElse(() => expect.unreachable("unknown container port")))
             return "127.0.0.1:" + native
           })
           const alias = (tool: ToolRun) =>

@@ -5,7 +5,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertDefined } from "@effect/vitest/utils"
+import { assertDefined, assertFailure } from "@effect/vitest/utils"
 import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
@@ -66,7 +66,10 @@ layer(dotEnv)("local Worker telemetry settings", (it) => {
     "rejects a port outside the TCP range",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, FileSystem.FileSystem | Path.Path> {
       const invalid = yield* Effect.result(configured("65536"))
-      expect(Result.isFailure(invalid)).toBe(true)
+      assertFailure(
+        Result.mapError(invalid, (error) => error._tag),
+        "ConfigError"
+      )
     })
   )
 })

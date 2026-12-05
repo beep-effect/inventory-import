@@ -5,16 +5,17 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 
 import { RouteStore } from "portless"
 
 import { App, type AppShape, type ToolAnswer } from "../src/App.service.ts"
+import { CommandFailed } from "../src/Cli.errors.ts"
 import { devCommand } from "../src/commands/Dev/Dev.command.ts"
 import { localProxy } from "../src/commands/Dev/LocalProxy.service.ts"
 import { cliOf, ranIn } from "./support/folder.ts"
@@ -39,23 +40,26 @@ describe("named local apps", () => {
             routes.addRoute("neighbor.localhost", 49004, process.pid)
             yield* Effect.scoped(
               Effect.gen(function* () {
-                yield* proxy.lease("taxonomy", 49006)
+                yield* proxy.lease({ service: "taxonomy", upstream: 49006 })
                 expect(routes.loadRoutes()).toContainEqual({
                   hostname: `${proxy.name("taxonomy")}.localhost`,
                   port: 49006,
                   pid: process.pid
                 })
                 const duplicate = yield* Effect.result(proxy.free("taxonomy"))
-                expect(Result.isFailure(duplicate)).toBe(true)
+                assertFailure(
+                  duplicate,
+                  CommandFailed.make({ message: `A process already owns ${proxy.origin("taxonomy")}.` })
+                )
               })
             )
             const free = yield* Effect.result(proxy.free("taxonomy"))
-            expect(Result.isSuccess(free)).toBe(true)
+            assertSuccess(free, undefined)
             expect(routes.loadRoutes()).toEqual([{ hostname: "neighbor.localhost", port: 49004, pid: process.pid }])
           })
         )
       })
-      expect(Result.isSuccess(check.result)).toBe(true)
+      assertSuccess(check.result, undefined)
     })
   )
 
@@ -87,7 +91,7 @@ describe("named local apps", () => {
           return { capture, attach, installed: () => Effect.succeed("portless") }
         })
       })
-      expect(Result.isSuccess(check.result)).toBe(true)
+      assertSuccess(check.result, undefined)
     })
   )
 
@@ -100,12 +104,17 @@ describe("named local apps", () => {
         tools: () =>
           Effect.succeed({
             installed: () => Effect.succeed("portless"),
-            attach: () => Effect.die("the app must wait until the proxy is verified"),
+            attach: () => expect.unreachable("the app must wait until the proxy is verified"),
             capture: ({ args }) =>
               Effect.succeed({ code: A.contains(args, "--cacert") ? 60 : 0, stdout: "1", stderr: "" })
           })
       })
-      expect(Result.isFailure(check.result)).toBe(true)
+      assertFailure(
+        check.result,
+        CommandFailed.make({
+          message: "Port 2443 does not answer with this repository’s Portless certificate and proxy marker."
+        })
+      )
     })
   )
 })
