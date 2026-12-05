@@ -137,7 +137,6 @@ Found by searching for imports of `@inventory/ui/components/data-table/*`, `@inv
 
 ## Benjamin's
 
-- The names of the two packages (see "Open" in the plan), before step 1.
 - Each question the brief's Deferred holds for a step is asked by dialog when that step is reached, and its answer is
   a decision file in the exploration's `decisions/`: where a column's label comes from and how it is said in Spanish
   (step 1); whether the table becomes an ARIA grid now that its cells edit, and whether the search box gets a

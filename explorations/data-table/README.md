@@ -162,12 +162,13 @@ Read from the port or from an answered decision, and not asked: a Timestamp has 
 is blank prints the value alone; the Date preset prints its weekday; "Relative to today" is listed wherever the
 type admits it; Count, Filled and Distinct read as plain whole counts.
 
+Answered on 2026-12-05: the brief matches; two packages, `@beep/table-schema` and `@inventory/data-table`; the first
+goal carries editing and its lists read only; the port's concept names are kept; the calendar day's brand moves into
+`@beep/schema`; no calculation is chosen before a person chooses one. Each is a file in `decisions/`.
+
 Deferred, each asked when its step is reached (the brief's "Deferred" gives the step):
 
 - How the Items page's SQL reaches the order of text in the person's language (its own goal).
-- Which calculation each column shows before a person chooses one.
-- Which packages and family the experiment graduates into, whether the port's concept names are kept, and whether
-  the calendar day's brand moves into `@beep/schema`.
 - Where a column's label comes from and how it is said in Spanish.
 - The day a list's page links stop opening a page, and the day Items' facet counts change.
 
