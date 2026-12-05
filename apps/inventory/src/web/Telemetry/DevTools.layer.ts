@@ -8,7 +8,7 @@
  * ws://localhost:34437. Set `VITE_EFFECT_DEVTOOLS_URL` for another address. Settings.config.ts reads both flags.
  *
  * - A production build has none of it: `import.meta.env.DEV` is the constant false there, so the bundler drops the
- *   layer and the `effect/devtools` module with it (checked by searching the built assets, `docs/kit.md`).
+ *   layer and the `effect/devtools` module with it.
  * - Silent unless asked for. The browser prints an error to the console for every refused WebSocket, and the client
  *   tries again every second, so connecting by default would print one a second whenever the listener is closed.
  *   Measured in headless Chrome: one refused connection is one console error.

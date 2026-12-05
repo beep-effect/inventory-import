@@ -1,20 +1,14 @@
 /**
- * An exported component takes its props as a type named `<Component>Props`, declared in its own file
- * (`docs/standards/building-screens.md`). A type alias or an interface, exported or not, generics allowed
- * (`ListTableProps<Row>`); a component with no parameter passes. An inline type literal, another type written in its
- * place, a type of another name and a `<Component>Props` another file declares are each refused, with what to write;
- * so is a default export with no name that takes props, which is asked for a name.
+ * Checks that each exported UI component taking props declares its own named props type in the same file.
+ * For example, a generic `ListTable` can take `ListTableProps<Row>` declared as a type alias or interface.
  *
  * **Details**
  *
- * What is read: every `.tsx` file of a UI package's `src/` and of an app's `src/web/` (`internal/uiPackages.ts`, the
- * one answer to which files are UI), `internal/` included; not a test (`isTest`), and not the kit's vendored folders.
- * Which components a file declares is the one finder's answer (`internal/uiComponentsCode.ts`); what one file breaks,
- * and what that reading does not see, is in `internal/propsTypesCode.ts`.
- *
- * `ledgers/props-types.json` in each package lists the files that broke the rule when the law came, each with how many
- * components, which only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not
- * listed is refused for its first place. A file's line comes off in the commit that names its props.
+ * A component without parameters needs no props declaration. A default export taking props needs a component
+ * name so the checker can match its props type. Inline, differently named and imported props types are refused.
+ * The check reads TSX in UI packages and the app's browser code, including internal components. Tests and
+ * vendored kit files are excluded. Each package's ledger counts outstanding components by file and permits
+ * that count to fall as components adopt their own props types.
  *
  * @packageDocumentation
  */

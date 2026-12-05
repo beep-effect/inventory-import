@@ -3,6 +3,9 @@ type: Decision
 title: "The catalog model's Worker failing on the import's commands is the records not reached"
 date: 2026-12-01
 state: answered
+governs:
+  - apps/inventory/test/server/WorkerFaults.slow.test.ts
+  - apps/inventory/src/server/Models.service.ts#workerFailed
 ---
 
 The catalog lane of step 6 of [reference-grade](../../../goals/reference-grade/PLAN.md) types the six places where the

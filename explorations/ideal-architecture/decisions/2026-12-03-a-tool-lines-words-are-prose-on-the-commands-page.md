@@ -4,6 +4,7 @@ title: "What a package.json line that runs a tool does is said in the commands p
 date: 2026-12-03
 state: answered
 governs:
+  - packages/tooling/tool/cli/src/commands/Docs/CommandsPage.data.ts
   - packages/tooling/tool/cli/src/commands/Docs/CommandsPage.schema.ts
 ---
 

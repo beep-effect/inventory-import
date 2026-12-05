@@ -1,13 +1,7 @@
 /**
- * The texts the repository CLI reads, each read once by its schema (goals/schema-and-unions, step 7: clusters C01,
- * C04, C09 and C29). The CLI's laws and commands split a tool's answer into its lines or its NUL-ended entries, trim
- * one line, collapse a quoted line, take a path apart, read JSON with comments, a file's frontmatter and a row of a
- * Markdown table. Each of those is a codec here, so a caller decodes and trusts the type after that line.
- *
- * **Details**
- *
- * The one thing not to break: each codec reads exactly what the hand code it replaces read (the same entries, the
- * same trimmed cells, the same ending), so a caller moved onto it says the same as before.
+ * Decodes the formats consumed by CLI commands and laws. The codecs distinguish line-delimited text from
+ * NUL-delimited entries, normalize individual lines and paths, and parse JSON with comments, frontmatter
+ * and Markdown table rows. Each caller gets the same entries, cell trimming and endings for a given input.
  *
  * @packageDocumentation
  */
@@ -357,7 +351,7 @@ export const readRepoPath = readerOf({ codec: RepoPath, name: "RepoPath" })
  * **Details**
  *
  * A folder from the repository's root, written with its closing slash, so it is used as a prefix of the paths in it:
- * `packages/review` reads as `packages/review/`, and `packages/review/` as itself.
+ * an existing trailing slash is preserved, and a missing one is added.
  *
  * @category models
  */
@@ -442,8 +436,9 @@ export declare namespace TypeScriptFile {
  * **Details**
  *
  * A test's file, as `RepoPath` reads `test`: in a `test`, `tests` or `__tests__` folder at any depth, or a `.test` or
- * `.spec` code file. Two laws read a test their own way and keep it
- * (explorations/ideal-architecture/decisions/2026-12-01-each-cli-law-keeps-its-own-reading-of-a-test-file.md).
+ * `.spec` code file. Two other laws retain narrower definitions for their own checks.
+ *
+ * decision: 2026-12-01-each-cli-law-keeps-its-own-reading-of-a-test-file
  *
  * @category models
  */

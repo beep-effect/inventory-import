@@ -4,8 +4,10 @@ title: "A storage failure is one refusal in the kernel, StorageUnavailable, and 
 date: 2026-12-01
 state: answered
 governs:
+  - apps/inventory/test/server/StorageRefused.slow.test.ts
   - packages/access/host/src/internal/storage.ts
   - packages/kernel/src/Storage.errors.ts#StorageUnavailable
+  - packages/catalog/host/src/internal/storage.ts
 ---
 
 Step 6 of [reference-grade](../../../goals/reference-grade/PLAN.md) makes a storage failure a typed failure the screen

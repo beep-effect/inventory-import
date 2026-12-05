@@ -1,7 +1,6 @@
 /**
- * What a screen draws from one read (`Catalog/Drawn.rules.ts`): the answer, the failure while nothing is asked again,
- * and, for a read its address names, the answer from before kept drawn behind a failed read but never after the server
- * said the thing is gone.
+ * Checks what a screen draws after a read succeeds or fails. An addressed read keeps its previous answer visible
+ * through a refresh failure and clears it when the server confirms the record is gone.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Cause from "effect/Cause"

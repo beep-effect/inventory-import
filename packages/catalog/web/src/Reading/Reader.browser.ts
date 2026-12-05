@@ -1,7 +1,6 @@
 /**
- * The reader worker, started from the page: `Reader.main.ts` beside this file, run as a module worker that the build
- * emits as a chunk of its own, and its messages read as a stream. The worker's address is the one expression Vite
- * reads, `new Worker(new URL("./Reader.main.ts", import.meta.url), …)`, so it must stay beside the entry it names.
+ * Starts the module worker for the upload screen and streams its replies. Vite uses the worker URL relative to
+ * this module to locate its entry point and emit a separate chunk.
  *
  * @packageDocumentation
  */

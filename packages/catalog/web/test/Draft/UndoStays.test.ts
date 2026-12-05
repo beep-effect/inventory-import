@@ -1,9 +1,6 @@
 /**
- * What the screen says once a group's undo has landed (explorations/alchemy-domain, "Group undo, changed row" and "A
- * warning before a group's undo"; decisions/2026-11-30-review-names-who-changed-a-row-on-the-row-and-after-a-group-undo):
- * each row of the group that another person changed after the group keeps that decision whole, and is named with the
- * name recorded at that person's press, "Row 14 was changed by Dana and stays", or without the name where none was
- * recorded, "Row 14 was changed and stays".
+ * Checks the notice after a group undo. A later change to row 14 reads “Row 14 was changed by Dana and stays”
+ * when the change records Dana's name, or “Row 14 was changed and stays” when the stored change has no name.
  *
  * @packageDocumentation
  */
@@ -79,7 +76,7 @@ describe("staysAfterUndo", () => {
   })
 
   it("says the sentence without the name for a row whose change has no recorded name", () => {
-    // A change saved before #407 carries no name (decisions/2026-11-30-an-undo-sentence-with-no-recorded-name-drops-only-the-name).
+    // Older changes can have no recorded name.
     expect(staysAfterUndo({ before, after: { ...after, namesByChange: {} }, undone: 5, me: ana })).toStrictEqual([
       "Row 14 was changed and stays"
     ])

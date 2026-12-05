@@ -1,7 +1,7 @@
 /**
  * `parity record csv` and `parity record xlsx`: the readers' snapshots recorded again with the current reader, for an
  * intentional change of what a reader gives. Review the diff against the historical reader's snapshots before
- * committing it (packages/catalog/web/test/Reading/csvDifferential.test.ts and xlsxParity.test.ts compare them).
+ * committing it. The CSV differential and workbook parity tests check the reader against those snapshots.
  *
  * The corpus modules read their files through a function they are given (`readFileSync` in the old scripts, vite's
  * inline data in the tests), so every file of the fixture folders is read first, and that function only looks it up.

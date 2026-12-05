@@ -1,6 +1,5 @@
 /**
- * The card a phone queue shows. Its identity is the one it had in `internal/ReviewQueue.tsx`,
- * `@beep/inventory/review/ReviewQueue/Card`.
+ * Describes the card shown in the phone review queue, including its empty starting state.
  *
  * @packageDocumentation
  */

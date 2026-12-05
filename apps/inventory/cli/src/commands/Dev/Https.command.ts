@@ -81,7 +81,7 @@ export const https = Effect.fn("dev.https")(function* (input: {
     onNone: () => made(madePair).pipe(Effect.as(madePair)),
     onSome: (own) => Effect.succeed(own)
   })
-  // Vite as `bun run dev` starts it, by its own `node_modules/.bin` entry: under bun's runtime the Cloudflare plugin's
+  // Vite as `bun run dev` starts it, through the installed Vite executable: under bun's runtime the Cloudflare plugin's
   // workerd cannot be reached ("ECONNREFUSED ... __vite_plugin_cloudflare_get_export_types__").
   const vite = yield* app.installed(".bin/vite")
   const read = (path: string) =>

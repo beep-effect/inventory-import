@@ -19,8 +19,7 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src/web", import.meta.url)) } },
   test: {
     environment: "node",
-    // Where vitest keeps what it knows of the lockfile, which no project sets: the app's own folder, not the
-    // repository's (../../vitest.shared.ts says why).
+    // Keep the app's lockfile cache separate from the repository-level test cache.
     fsModuleCachePath: "node_modules/.vitest-cache",
     projects: [
       {
@@ -33,10 +32,10 @@ export default defineConfig({
         }
       },
       // The slow tests' own limits: sign-in hashes passwords, a busy machine slows workerd down, and a save of
-      // 50,000 rows took 34 s on two cores (../../vitest.shared.ts).
+      // 50,000 rows took 34 s on two cores.
       { extends: true, test: { name: "slow", include: slow, ...slowLimits } },
       // The slow limits, with a module cache of its own: turbo starts `test:slow` and `test:live` side by side, and
-      // each would empty the other's folder (../../vitest.shared.ts says why).
+      // each would otherwise empty the other's cache.
       {
         extends: true,
         test: { name: "live", include: live, ...slowLimits, fsModuleCachePath: "node_modules/.vitest-cache/live" }

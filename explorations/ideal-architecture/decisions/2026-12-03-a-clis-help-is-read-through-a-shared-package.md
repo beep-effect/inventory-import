@@ -4,6 +4,7 @@ title: "A CLI's help is read as data through one shared package"
 date: 2026-12-03
 state: answered
 governs:
+  - packages/tooling/tool/cli/src/Door.data.ts
   - packages/foundation/primitive/cli-help/src/HelpTree.schema.ts
 ---
 

@@ -1,10 +1,9 @@
 #!/usr/bin/env bun
 /**
- * The entry of the app's CLI: `bun cli/src/bin.main.ts <group> <command>` from `apps/inventory`, which the app's
- * `package.json` lines run by their names (`bun run db:migrate`, `bun run dev:https`).
+ * The inventory CLI runs the app's package scripts, including `bun run db:migrate` and `bun run dev:https`.
  *
- * A command that could not do its work prints its one sentence and exits with 1. A tool it ran that ended badly has
- * said why itself, and its exit code becomes the CLI's. Anything else is a defect and is printed whole.
+ * A refused command prints its reason and exits with status 1. When a child tool fails, the CLI preserves its
+ * exit status and lets its diagnostic stand. Unexpected defects are printed in full.
  *
  * @packageDocumentation
  */

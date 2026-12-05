@@ -1,12 +1,11 @@
 /**
- * A design-system package's exact exports, held to account (decision "ui-packages brief", (b)). Run from the
- * package's folder. Every file under `src/components` and `src/hooks` has exactly one export entry, and every entry
- * names a file that exists, so a component the shadcn CLI adds cannot be forgotten and no entry points at nothing.
- * A key into the vendored folders is exact: no wildcard. The kit's house files export the other way, one pattern key
- * for each kind the kit opens (the kit's house files get pattern keys, the vendored files stay), held by
- * `laws pattern-keys`, so a wildcard whose target is outside the vendored folders is that law's and not refused here;
- * a domain and a contract are `laws boundaries`' (decision 25b). This law is run for
- * `packages/foundation/ui-system/ui` only.
+ * Checks the UI kit’s vendored components and hooks against its package exports. Each vendored file needs
+ * one exact entry, and every entry must point to an existing file. A wildcard cannot expose vendored files.
+ *
+ * **Details**
+ *
+ * Run this law from the kit package. Separate laws check pattern exports for the kit’s own files and
+ * the export boundaries of domain and contract packages.
  *
  * @packageDocumentation
  */
@@ -184,7 +183,7 @@ export const exportsSentence: (finding: ExportsFinding) => Line = ExportsFinding
   Unlisted: ({ file }) => err(`  ${file}: no export entry`)
 })
 
-/** Whether a target, from the package's folder, is in a vendored folder: `./src/components/button.tsx`. */
+/** Whether a package-relative export target belongs to a vendored folder. */
 const intoVendored = (target: string): boolean =>
   A.some(kitVendored, (folder) => Str.startsWith(`./${folder}/`)(target) || Str.startsWith(`${folder}/`)(target))
 

@@ -1,5 +1,5 @@
 /**
- * `FixSource`, as `internal/schema/vocabulary.ts` first wrote it.
+ * Identifies whether a rule or a model prepared a fix.
  *
  * @packageDocumentation
  */
