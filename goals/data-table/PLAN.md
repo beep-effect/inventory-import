@@ -26,6 +26,42 @@ each from `main` as it then is and naming `goals/data-table`. Status is `todo`, 
 - Nothing open before step 1. The packages are `@beep/table-schema` and `@inventory/data-table`
   ([decision](../../explorations/data-table/decisions/2026-12-05-the-packages-are-table-schema-and-data-table.md)).
 
+## Step 1: what moved and what stayed
+
+Moved into `@beep/table-schema`, one file a module under its own export key:
+
+- The pruned port, flat: `Aggregation`, `DataType`, `Filter`, `Identifier`, `ObjectType`, `Ordering`, `Page`,
+  `Property`, `Value`, `ValueFormat` and `ValueType`, each as its `.model`, `.behavior`, `.policy` and `.values`
+  files. Also `RecursionHint`, public because the recursive schemas name it.
+- The table's schemas: `TableDefinition` (with `DefinitionProblem`, `DefinitionNote` and the column and opening
+  schemas), `TableAnnotations` (`ColumnAnnotation`, `TableAnnotation`, `ColumnName`, `SymbolKeys` and the
+  `effect/Schema` augmentation), and the pure modules these read: `Condition`, `Edit`, `Facet`, `FormatChoice`,
+  `Group`, `HeldRepresentation`, `Offers`, `QueryRefused`, `RelativeRange`, `TableAddress`, `TableQuery`,
+  `TableView`, `Totals` and `UntypedField.schema`.
+- Their tests and the Items definition fixture, into the package's `test/`.
+- The experiment's `Day` stays in `Value.model.ts` until step 2 brands `CalendarDay`.
+
+Stayed in the experiment, for step 3:
+
+- `definitionFromAnnotations`, `Metadata`, `Classify`, the `ValueType` registries, `Resolve` (`ColumnProblem`),
+  `TableWrite` (`SaveRefused`), the kit, `NamedCell`, the primitives and the source. Each reads React, the kit or a
+  registry.
+- `ValueFormat.behavior.test`, `TableAnnotations.test` and `Edit.property.test`, because they import that code.
+  `DataTable.test`, `Definition.test` and `Edit.definition.test` read the package's fixture by a relative path
+  until they move.
+
+Laws the package still fails, each for a reason the move could not settle alone:
+
+- `schema-messages` (48) and `defaults` (26): a message annotation wants a catalogue that words each issue, and a
+  fallback wants its schema to settle absence. Both change what a person reads, so they wait for step 3's screens.
+- `tags` (13): the tests' wire inputs and expected encodings spell `_tag` as the wire does.
+- `schema-types` (4): `ObjectFilter`, `PropertyType`, `ValueTypeFieldType` and `ValueTypeConstraint` are
+  recursive, and `typeof X.Type` would be circular.
+- `dual` (5): `Page`'s generic builder, `bounded` and its `build.between`, and the two constraints' static
+  `between`.
+- `identity` (3): `Page` names the schema its caller gives, and a check is built from another check's annotations.
+- `locale-format` (4): the port's formatter calls `Intl` with the reader's locale, which is the formatter's job.
+
 ## Step 7's list
 
 Filled by step 7, one line for each rule or fault of the brief's Deferred: met by which list, and how it was settled.
