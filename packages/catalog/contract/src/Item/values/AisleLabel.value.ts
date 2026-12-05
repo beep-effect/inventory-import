@@ -35,5 +35,10 @@ export const AisleLabel = S.OptionFromNullOr(S.String).pipe(
 
 export type AisleLabel = typeof AisleLabel.Type
 export declare namespace AisleLabel {
+  /**
+   * The saved label on the wire, with null representing a blank label.
+   *
+   * @category models
+   */
   export type Encoded = string | null
 }
