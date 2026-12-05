@@ -30,6 +30,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
 
 import * as Alchemy from "alchemy"
 import type { StateService, StateStoreError } from "alchemy/State"
@@ -148,8 +149,13 @@ const devVars = Effect.gen(function* () {
  */
 const devVarsSecret = Effect.flatMap(devVars, (provider) => secretOf("BETTER_AUTH_SECRET").parse(provider))
 
-/** The other settings of `.dev.vars` the site's Worker reads (`localSettingNames`), each one that is set. */
-const devVarsSettings = Effect.flatMap(devVars, (provider) =>
+/**
+ * The local Workers’ optional settings. A managed endpoint takes precedence over the manually configured collector
+ * and omits its authorization header.
+ *
+ * @category configuration
+ */
+export const localWorkerSettings = Effect.flatMap(devVars, (provider) =>
   Effect.forEach(
     localSettingNames,
     (name) => Effect.map(secretOf(name).parse(provider), (value) => [name, value] as const),
@@ -157,10 +163,15 @@ const devVarsSettings = Effect.flatMap(devVars, (provider) =>
   )
 ).pipe(
   Effect.flatMap((settings) =>
-    Effect.map(Config.option(Config.Port("INVENTORY_MANAGED_OTLP_PORT")), (port) => ({
-      ...R.getSomes(R.fromEntries(settings)),
-      ...R.getSomes({ OTEL_EXPORTER_OTLP_ENDPOINT: O.map(port, (value) => Redacted.make(`http://127.0.0.1:${value}`)) })
-    }))
+    Effect.map(Config.schema(S.Port, "INVENTORY_MANAGED_OTLP_PORT").pipe(Config.withDefault(0)), (port) => {
+      const configured = R.getSomes(R.fromEntries(settings))
+      return port === 0
+        ? configured
+        : {
+            ...R.remove(configured, "OTEL_EXPORTER_OTLP_HEADERS"),
+            OTEL_EXPORTER_OTLP_ENDPOINT: Redacted.make(`http://127.0.0.1:${port}`)
+          }
+    })
   )
 )
 
@@ -193,7 +204,7 @@ export const localStack = (name: "inventory" | "inventory-preview") =>
       Effect.provideService(KeptAcrossRestarts, true),
       Effect.provideServiceEffect(GivenSignInSecret, devVarsSecret),
       Effect.provideServiceEffect(LinkedWorktree, linkedWorktree),
-      Effect.provideServiceEffect(GivenLocalSettings, devVarsSettings),
+      Effect.provideServiceEffect(GivenLocalSettings, localWorkerSettings),
       Effect.provideServiceEffect(InfraStage, InfraStage.personal),
       refusalsAsConfig
     )

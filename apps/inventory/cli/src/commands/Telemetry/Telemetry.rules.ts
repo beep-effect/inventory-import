@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-/** The stack's two ports, from GRAFANA_PORT and OTLP_HTTP_PORT. */
+/** The stack's three Docker-discovered loopback ports. */
 export interface TelemetryPorts {
   readonly grafana: number
   readonly grpc: number
