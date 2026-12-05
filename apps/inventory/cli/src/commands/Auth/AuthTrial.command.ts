@@ -306,26 +306,30 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
   return model.value.service
 })
 
-/** Compare the branch returned by Neon with the origin Hyperdrive actually uses. */
-const checkBranch = Effect.fn("auth.checkTrialBranch")(function* ({
-  accountId,
-  projectId,
-  branchId,
-  parentId,
-  orgId,
-  hyperdriveId
-}: {
-  readonly accountId: string
+type TrialBranch = {
   readonly projectId: string
+  readonly orgId: string
   readonly branchId: string
   readonly parentId: string
-  readonly orgId: string
-  readonly hyperdriveId: string
-}): Effect.fn.Return<
-  Redacted.Redacted<string>,
-  CommandFailed,
-  CfCredentials | NeonCredentials | HttpClient.HttpClient
-> {
+}
+
+const isSyntheticParent = (branch: Neon.Branch, ids: TrialBranch) =>
+  branch.id === ids.parentId &&
+  branch.project_id === ids.projectId &&
+  branch.default &&
+  branch.name === "synthetic-parent"
+
+const isTrialChild = (branch: Neon.Branch, ids: TrialBranch) =>
+  branch.id === ids.branchId &&
+  branch.project_id === ids.projectId &&
+  !branch.default &&
+  branch.parent_id === ids.parentId
+
+/** Check both branch identities under the organization-owned project before resolving a connection. */
+const verifyAncestry = Effect.fn("auth.verifyTrialAncestry")(function* (
+  ids: TrialBranch
+): Effect.fn.Return<void, CommandFailed, NeonCredentials | HttpClient.HttpClient> {
+  const { projectId, parentId, branchId } = ids
   const project = yield* Neon.getProject({ project_id: projectId }).pipe(read("Neon could not read the trial project."))
   const branch = yield* Neon.getProjectBranch({ project_id: projectId, branch_id: branchId }).pipe(
     read("Neon could not read the trial branch.")
@@ -333,18 +337,18 @@ const checkBranch = Effect.fn("auth.checkTrialBranch")(function* ({
   const parent = yield* Neon.getProjectBranch({ project_id: projectId, branch_id: parentId }).pipe(
     read("Neon could not read the synthetic parent.")
   )
-  if (project.project.id !== projectId || branch.branch.id !== branchId || parent.branch.id !== parentId)
-    return yield* failed("Neon returned different project or branch IDs from the deployment.")
-  if (branch.branch.project_id !== projectId || parent.branch.project_id !== projectId)
-    return yield* failed("The branches do not belong to the deployed project.")
-  if (
-    project.project.org_id !== orgId ||
-    !parent.branch.default ||
-    parent.branch.name !== "synthetic-parent" ||
-    branch.branch.default ||
-    branch.branch.parent_id !== parentId
-  )
-    return yield* failed("The observed Neon organization or branch ancestry differs from the trial.")
+  if (project.project.id !== projectId || project.project.org_id !== ids.orgId)
+    return yield* failed("The Neon project or organization differs from the deployment.")
+  if (!isSyntheticParent(parent.branch, ids) || !isTrialChild(branch.branch, ids))
+    return yield* failed("The observed Neon branch identities or ancestry differ from the trial.")
+})
+
+/** Compare the verified Neon branch with the endpoint configured in Hyperdrive. */
+const checkBranch = Effect.fn("auth.checkTrialBranch")(function* (
+  ids: TrialBranch & { readonly accountId: string; readonly hyperdriveId: string }
+): Effect.fn.Return<Redacted.Redacted<string>, CommandFailed, CfCredentials | NeonCredentials | HttpClient.HttpClient> {
+  yield* verifyAncestry(ids)
+  const { projectId, branchId, accountId, hyperdriveId } = ids
   const hd = yield* Hyperdrive.getConfig({ accountId, hyperdriveId }).pipe(
     read("Cloudflare could not read the Hyperdrive configuration.")
   )
@@ -394,6 +398,23 @@ const recordDeployment = Effect.fn("auth.recordDeployment")(function* (
   yield* Console.log(`removalRecord=${encoded}`)
 })
 
+/** Resolve the stage's website and mailbox according to its configured delivery mode. */
+const trialSite = Effect.fn("auth.trialSite")(function* (
+  accountId: string,
+  accessOnly: boolean
+): Effect.fn.Return<
+  { readonly target: TrialSite; readonly resendFrom: O.Option<Redacted.Redacted<string>> },
+  CommandFailed | Config.ConfigError,
+  CfCredentials | HttpClient.HttpClient
+> {
+  const resendFrom = yield* Config.schema(Email, "AUTH_INTEGRATION_RESEND_FROM").pipe(Config.option)
+  if (accessOnly && O.isSome(resendFrom)) return yield* failed("The access-only trial cannot use a Resend sender.")
+  const address = yield* accessOnly || O.isSome(resendFrom) ? accessSite(accountId) : emailSite(accountId)
+  const mailbox = O.isSome(resendFrom) ? yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX") : address.mailbox
+  const target = { ...address, mailbox }
+  return { target, resendFrom }
+})
+
 const trial = Effect.fn("auth.trial")(function* ({
   prepare: seed,
   recordRemoval,
@@ -414,11 +435,7 @@ const trial = Effect.fn("auth.trial")(function* ({
   const parentId = yield* Config.NonEmptyString("AUTH_INTEGRATION_PARENT_ID")
   const databaseId = yield* Config.NonEmptyString("AUTH_INTEGRATION_ROSTER_ID")
   const hyperdriveId = yield* Config.NonEmptyString("AUTH_INTEGRATION_HYPERDRIVE_ID")
-  const resendFrom = yield* Config.schema(Email, "AUTH_INTEGRATION_RESEND_FROM").pipe(Config.option)
-  if (accessOnly && O.isSome(resendFrom)) return yield* failed("The access-only trial cannot use a Resend sender.")
-  const address = yield* accessOnly || O.isSome(resendFrom) ? accessSite(accountId) : emailSite(accountId)
-  const mailbox = O.isSome(resendFrom) ? yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX") : address.mailbox
-  const target = { ...address, mailbox }
+  const { target, resendFrom } = yield* trialSite(accountId, accessOnly)
   const model = yield* checkWorkers({ ...target, accountId, databaseId, hyperdriveId, accessOnly, resendFrom })
   const connection = yield* checkBranch({ accountId, projectId, branchId, parentId, orgId, hyperdriveId })
   yield* Console.log(
