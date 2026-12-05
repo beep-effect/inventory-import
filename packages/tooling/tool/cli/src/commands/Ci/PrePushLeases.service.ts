@@ -478,8 +478,10 @@ const make = Effect.gen(function* () {
     const self = yield* Effect.option(table.self)
     const stats = yield* table.stats.pipe(Effect.orElseSucceed(() => []))
     const others = A.filter(stats, (stat) => !O.exists(self, (own) => own.pid === stat.pid))
-    const hooks = yield* Effect.filter(others, (stat) =>
-      Effect.map(table.commandLine(stat.pid), (line) => O.exists(line, isPushHook))
+    const hooks = yield* Effect.filter(
+      others,
+      (stat) => Effect.map(table.commandLine(stat.pid), (line) => O.exists(line, isPushHook)),
+      { concurrency: 16 }
     )
     return A.map(hooks, (stat) => stat.pid)
   })
@@ -568,7 +570,7 @@ const make = Effect.gen(function* () {
       found.baseRefs,
       Effect.fnUntraced(function* (ref: string): Effect.fn.Return<LegacyRef> {
         const name = Str.slice(refFolder.length)(ref)
-        const there = yield* Effect.filter(dirs, (dir) => isFolder(path.join(dir, name)))
+        const there = yield* Effect.filter(dirs, (dir) => isFolder(path.join(dir, name)), { concurrency: 1 })
         const loose = yield* modifiedAt(path.join(common, ref))
         return LegacyRef.make({
           ref,
