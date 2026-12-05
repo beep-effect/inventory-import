@@ -6,7 +6,7 @@
 
 import { expect, layer } from "@effect/vitest"
 import { assertDefined, assertFailure } from "@effect/vitest/utils"
-import type * as Config from "effect/Config"
+import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
