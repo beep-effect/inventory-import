@@ -25,7 +25,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { clockTicksPerSecond } from "../Check/CheckRecord.schema.ts"
-import { programOf, treeOf } from "../Check/ProcessTable.schema.ts"
+import { ProcStat, programOf, treeOf } from "../Check/ProcessTable.schema.ts"
 import { Leftover, LeftoverProcess, LeftoverTarget, LeftoverVerdict } from "./Leftover.schema.ts"
 import type { LeftoverSnapshot, SeenProcess, SeenRunRecord, SeenWorktree } from "./LeftoverSnapshot.schema.ts"
 
@@ -113,7 +113,7 @@ export const stackOf = (input: {
 }): ReadonlyArray<SeenProcess> => {
   const table = byPid(input.processes)
   return A.filterMap(
-    treeOf({ stats: A.map(input.processes, (process) => process.stat), root: input.root }),
+    treeOf({ stats: A.map(input.processes, (process) => ProcStat.make(process.stat)), root: input.root }),
     Filter.fromPredicateOption((stat) => HashMap.get(table, stat.pid))
   )
 }

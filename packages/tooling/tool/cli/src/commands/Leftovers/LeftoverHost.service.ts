@@ -278,7 +278,11 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
     if (A.isReadonlyArrayEmpty(there)) return []
     const leaderThere = A.some(there, (process) => process.pid === target.group)
     if (leaderThere) yield* signal({ to: -target.group, signal: "SIGTERM" })
-    else yield* Effect.forEach(there, (process) => signal({ to: process.pid, signal: "SIGTERM" }), { discard: true })
+    else
+      yield* Effect.forEach(there, (process) => signal({ to: process.pid, signal: "SIGTERM" }), {
+        concurrency: 1,
+        discard: true
+      })
     let left = there
     let waited = Duration.zero
     while (A.isReadonlyArrayNonEmpty(left) && Duration.isLessThan(waited, endGrace)) {
@@ -286,7 +290,10 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
       waited = Duration.sum(waited, endPoll)
       left = yield* thoseThere(left)
     }
-    yield* Effect.forEach(left, (process) => signal({ to: process.pid, signal: "SIGKILL" }), { discard: true })
+    yield* Effect.forEach(left, (process) => signal({ to: process.pid, signal: "SIGKILL" }), {
+      concurrency: 1,
+      discard: true
+    })
     return there
   })
 

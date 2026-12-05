@@ -73,7 +73,7 @@ const forwarded = (cli: "agents" | "app" | "ontology") => (call: Call) =>
 /**
  * The whole tree, with what the commands run with: the workstation's tools, vitest, GitHub, the merge gate's checks
  * and a session's sources (`pr`), the branch checked out in a folder, the library's registry, deflate and the refusing
- * proxy (`vendor alchemy`), the host a check runs on, and the repository.
+ * proxy (`vendor alchemy`), the host a check runs on, what the commands left on it (`leftovers`), and the repository.
  */
 const whole = (call: Call) =>
   Effect.all(
@@ -93,6 +93,7 @@ const whole = (call: Call) =>
       deflate: Effect.promise(() => import("./commands/Alchemy/Deflate.service.ts")),
       proxy: Effect.promise(() => import("./commands/Alchemy/RefusingProxy.service.ts")),
       fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient")),
+      leftoverHost: Effect.promise(() => import("./commands/Leftovers/LeftoverHost.service.ts")),
       recording
     },
     { concurrency: 1 }
@@ -110,6 +111,7 @@ const whole = (call: Call) =>
           loaded.registry.AlchemyRegistry.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
           loaded.deflate.Deflate.layer,
           loaded.proxy.RefusingProxy.layer,
+          loaded.leftoverHost.LeftoverHost.layer.pipe(Layer.provide(loaded.recording.table.ProcessTable.layer)),
           recorderLayer(loaded.recording)
         ).pipe(Layer.provideMerge(loaded.host.HostBudget.layer), Layer.provideMerge(loaded.repo.Repo.layer()))
       )(

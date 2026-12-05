@@ -21,6 +21,7 @@ import * as Path from "effect/Path"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 
+import { procStatOf } from "../src/commands/Check/ProcessTable.schema.ts"
 import type { Leftover } from "../src/commands/Leftovers/Leftover.schema.ts"
 import { LeftoverTarget, LeftoverVerdict, leftoverTable } from "../src/commands/Leftovers/Leftover.schema.ts"
 import { LeftoverHost } from "../src/commands/Leftovers/LeftoverHost.service.ts"
@@ -41,7 +42,7 @@ import {
 } from "../src/commands/Leftovers/Leftovers.rules.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import type { FixtureProcess } from "./support/proc.ts"
-import { procStatOf, statLine } from "./support/proc.ts"
+import { statLine } from "./support/proc.ts"
 
 /** When the fixture host is read. */
 const now = DateTime.makeUnsafe("2026-12-05T12:00:00Z")

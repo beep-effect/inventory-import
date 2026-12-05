@@ -219,7 +219,7 @@ const jsonFlag = Flag.Boolean("json").pipe(
 /**
  * `leftovers list`: every leftover of the host in one table.
  *
- * @category commands
+ * @category programs
  */
 export const leftoversListCommand = Command.make("list", { json: jsonFlag }, leftoversList).pipe(
   Command.withShortDescription("List the dev stacks, the merged worktrees and the old run records; remove nothing"),
@@ -238,7 +238,7 @@ const removeFlag = (what: string) => Flag.Boolean("remove").pipe(Flag.withDescri
 /**
  * `leftovers stacks`: the dev stacks, ended on request where their `alchemy dev` is gone.
  *
- * @category commands
+ * @category programs
  */
 export const leftoversStacksCommand = Command.make(
   "stacks",
@@ -262,7 +262,7 @@ export const leftoversStacksCommand = Command.make(
 /**
  * `leftovers worktrees`: the worktrees merged into `origin/main`, removed on request one by one.
  *
- * @category commands
+ * @category programs
  */
 export const leftoversWorktreesCommand = Command.make(
   "worktrees",
@@ -290,7 +290,7 @@ export const leftoversWorktreesCommand = Command.make(
 /**
  * `leftovers runs`: each worktree's turbo run records older than a week, deleted on request.
  *
- * @category commands
+ * @category programs
  */
 export const leftoversRunsCommand = Command.make(
   "runs",
@@ -313,7 +313,7 @@ export const leftoversRunsCommand = Command.make(
 /**
  * `beep leftovers <command>`.
  *
- * @category commands
+ * @category programs
  */
 export const leftoversCommand = Command.make("leftovers").pipe(
   Command.withShortDescription("List what the repository's commands left on this host; remove on request"),
