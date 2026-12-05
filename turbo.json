@@ -36,7 +36,7 @@
     // Config sync keeps the package dependencies in step.
     "@beep/repo-cli#doc-ledgers:check": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@beep/agent-record#doc-findings",
         "@beep/agent-record-ingest#doc-findings",
         "@beep/agent-record-model#doc-findings",
@@ -87,7 +87,7 @@
 
     // Hash the workspace source and config bytes once before the package compilers discover their own inputs.
     "@beep/repo-cli#doc-workspace-inputs": {
-      "dependsOn": ["@beep/repo-cli#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed"],
       "inputs": ["package.json"],
       "cache": false
     },
@@ -133,6 +133,13 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/*/host/src/**/*.table.ts"],
       "outputs": []
     },
+    // The UI's check runs a repository command after the type checker (`beep-cli laws exports`): the CLI's source,
+    // and the kit it is built on, reach its hash through the CLI's own `transit`. The root has no dependency on the
+    // CLI, which would put its source into every task's hash (goals/ci-speed).
+    "@inventory/ui#check": {
+      "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "examples:write"],
+      "outputs": []
+    },
     // The production build and its identity check. Cloudflare's Vite plugin copies a `.dev.vars` (and a `.env`) it
     // finds beside the app into `dist`, for `vite preview`; that file holds the workstation's secrets, so it is
     // never part of the result turbo stores and may share. `test/TurboCache.test.ts` of the CLI holds these lines.
@@ -146,16 +153,18 @@
       "outputs": ["dist/**", "!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
     },
     // Type-check with the Effect diagnostics.
-    // A package's check may run the repository's own commands (quality strict, laws exports). Their source, and the
-    // kit it is built on, reach the hash through the CLI's own `transit`, and nothing else does it: the root has no
-    // dependency on the CLI, which would put its source into every task's hash, a proof's included (goals/ci-speed).
+    // A package's check is the type checker over its own files and what it imports, which its `transit` brings. It
+    // reads none of the CLI's files: the CLI's source is in the hash only where a check script starts the CLI (the
+    // UI's, `beep-cli laws exports`, below), so an edit to a law no longer runs every package's check again
+    // (goals/check-footprint, step 6). The CLI files that write the generated tests reach it through `encoded:write`
+    // and `examples:write`, which name exactly those. `test/TurboCache.test.ts` of the CLI holds both sides.
     // It waits for the package's drift test of its written-out Encoded types (`encoded:write`, below), which git
     // ignores: the type-check of that file is the drift's one gate (goals/merge-conflicts, step 3).
     "check": {
-      "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "examples:write"],
+      "dependsOn": ["transit", "encoded:write", "examples:write"],
       "outputs": []
     },
-    "dev": { "dependsOn": ["@beep/repo-cli#patches:installed"], "cache": false, "persistent": true },
+    "dev": { "dependsOn": ["@inventory/patches#patches:installed"], "cache": false, "persistent": true },
     // Each package's findings of the seven documentation laws, in one start of the CLI (`beep-cli laws doc-findings`),
     // which the workspace then compares with the ledgers. It was seven tasks, each a start: its inputs are their
     // union, the package's package.json and the hashes of what it waits for, the package's own model and, for the
@@ -227,7 +236,7 @@
     },
 
     "docs:model": {
-      "dependsOn": ["doc-inputs", "@beep/repo-cli#patches:installed"],
+      "dependsOn": ["doc-inputs", "@inventory/patches#patches:installed"],
       "inputs": ["package.json", { "mode": "jit", "globs": [".data/docs/model.sha256"] }],
       "outputs": [".data/docs/model.json", ".data/docs/targets.json"]
     },
@@ -241,7 +250,7 @@
     // (runs 47092699397 and 47092671471). `TurboCache.test.ts` holds the list to the imports.
     "encoded:write": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@beep/cli-help#transit",
         "@beep/doc-model#transit",
         "@beep/identity#transit",
@@ -291,7 +300,7 @@
     // workspace packages they import, through their `transit`); `TurboCache.test.ts` holds the list to the imports.
     "examples:write": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@beep/cli-help#transit",
         "@beep/identity#transit",
         "@beep/schema#transit"
@@ -327,7 +336,7 @@
     // again, then thousands of walks on a seed taken from the day. Never cached: the same files are searched another
     // way each night. Only the nightly workflow runs it.
     "explore": {
-      "dependsOn": ["@beep/repo-cli#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed"],
       "cache": false,
       "passThroughEnv": ["EXPLORE_SEED"]
     },
@@ -342,19 +351,19 @@
     // oxlint, and the design-system lint in packages with screens. A package's own lint profile is in its files; the
     // root profiles they extend (the atoms rule, the design lints) are inputs too, so a change to one is not replayed.
     "lint": {
-      "dependsOn": ["@beep/repo-cli#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.oxlintrc*.json"],
       "outputs": []
     },
-    "mutants": { "dependsOn": ["@beep/repo-cli#patches:installed"], "outputs": [] },
+    "mutants": { "dependsOn": ["@inventory/patches#patches:installed"], "outputs": [] },
     // The mutants of a model: each one change to its code, which its proofs or its stories must notice. A package that
     // has them names their inputs in its own turbo.json. The sample is in `bun run check:full`; all of them run in
     // the nightly workflow.
-    "mutants:sample": { "dependsOn": ["@beep/repo-cli#patches:installed"], "outputs": [] },
+    "mutants:sample": { "dependsOn": ["@inventory/patches#patches:installed"], "outputs": [] },
     // The proofs of a model's rules (`*.prove.test.ts`, the "prove" project of a package's Vitest): minutes on a busy
     // machine, and part of `bun run check`. No `transit` edge: a proof reads the model's own files and the library, so
     // a package that has proofs names exactly those in its own turbo.json, and a proof is replayed until one changes.
-    "prove": { "dependsOn": ["@beep/repo-cli#patches:installed"], "outputs": [] },
+    "prove": { "dependsOn": ["@inventory/patches#patches:installed"], "outputs": [] },
     // The fast tests. Their limits are the root's (vitest.shared.ts), which every
     // package's vitest.config.ts imports. `PROPERTY_RUNS` gives the longest properties fewer runs on a pull request
     // (vitest.shared.ts), so it is in the hash: a result made at one count is never replayed at the other.
@@ -382,16 +391,16 @@
     // A task with no script anywhere: depending on `^transit` folds every workspace dependency's source into a
     // task's hash, so a cached check cannot survive a change in a package it imports. Packages export TypeScript
     // source and never build, so `check` has no `^build` edge to do this.
-    // It also waits for what is installed to hold every patch (`@beep/repo-cli#patches:installed`, a law of the
+    // It also waits for what is installed to hold every patch (`@inventory/patches#patches:installed`, a law of the
     // tooling package's turbo.json), and so does every task that depends on it: the type-check, the tests, the fold,
     // the slow tests and the build.
     "transit": {
-      "dependsOn": ["^transit", "@beep/repo-cli#patches:installed"],
+      "dependsOn": ["^transit", "@inventory/patches#patches:installed"],
       "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!test/**"]
     },
     // The search of a whole model under Verify (`*.verify.test.ts`, the "verify" project): every proof again, then
     // every short sequence of commands and the longer walks. Longer than the proofs, so only `bun run check:full`
     // runs it. Like `prove` it has no `transit` edge and names its own inputs, and is replayed until one changes.
-    "verify": { "dependsOn": ["@beep/repo-cli#patches:installed"], "outputs": [] }
+    "verify": { "dependsOn": ["@inventory/patches#patches:installed"], "outputs": [] }
   }
 }

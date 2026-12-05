@@ -140,7 +140,7 @@
   "packages/tooling/tool/cli/src/commands/Patches/Patches.command.ts": 1,
   "packages/tooling/tool/cli/src/commands/Patches/Patches.schema.ts": 1,
   "packages/tooling/tool/cli/src/commands/Patches/PatchesCarry.task.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Patches/PatchesCheck.check.ts": 2,
+  "packages/tooling/tool/cli/src/commands/Patches/PatchesCheck.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Patches/PatchesInstalled.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Patches/PatchesProve.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/Pr/GitHub.service.ts": 1,

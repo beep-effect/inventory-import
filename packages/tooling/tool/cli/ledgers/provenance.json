@@ -87,7 +87,6 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/wordsCode.ts": 2,
   "packages/tooling/tool/cli/src/commands/Mutants/Mutants.task.ts": 2,
   "packages/tooling/tool/cli/src/commands/Mutants/PatchMutants.task.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Patches/PatchesCheck.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Pr/Pr.command.ts": 3,
   "packages/tooling/tool/cli/src/commands/Pr/Pr.task.ts": 3,
   "packages/tooling/tool/cli/src/commands/Pr/PrHook.rules.ts": 1,
