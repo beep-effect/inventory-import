@@ -21,13 +21,15 @@ import type { DefinedRole, DefinedRoleGrant } from "@inventory/access-contract/P
 import { DefinedRoleGrant as DefinedRoleGrantSchema } from "@inventory/access-contract/People/values/DefinedRole.value"
 import type { Team } from "@inventory/access-contract/People/values/Team.value"
 import { Team as TeamSchema, TeamId } from "@inventory/access-contract/People/values/Team.value"
+import type { Activity } from "@inventory/kernel/Activity"
+import type { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName, Sentence } from "@inventory/kernel/Text"
 
-import { AccessMemoryRef, MemoryMembership } from "../AccessState.memory.ts"
+import { AccessMemoryRef, AccessMemoryState, MemoryMembership } from "../AccessState.memory.ts"
 import { $I } from "../internal/identity.ts"
-import { permissionsFitBase } from "./PluginPermission.rules.ts"
+import { grantBeforeBase, permissionsFitBase } from "./PluginPermission.rules.ts"
 
 const missing = (reason: string) => GroupNotFound.make({ reason: Sentence.make(reason) })
 const refused = (reason: string) => DefinedRoleRefused.make({ reason: Sentence.make(reason) })
@@ -45,25 +47,35 @@ export interface GroupStoreShape {
     readonly organization: OrganizationId
     readonly id: TeamId
     readonly name: DisplayName
+    readonly line: Activity
+    readonly fact: ActivityFact
   }) => Effect.Effect<Team, StorageUnavailable>
   readonly renameTeam: (input: {
     readonly organization: OrganizationId
     readonly id: TeamId
     readonly name: DisplayName
+    readonly line: Activity
+    readonly fact: ActivityFact
   }) => Effect.Effect<Team, GroupNotFound | StorageUnavailable>
   readonly deleteTeam: (input: {
     readonly organization: OrganizationId
     readonly id: TeamId
+    readonly line: Activity
+    readonly fact: ActivityFact
   }) => Effect.Effect<void, GroupNotFound | StorageUnavailable>
   readonly addMember: (input: {
     readonly organization: OrganizationId
     readonly id: TeamId
     readonly member: MemberId
+    readonly line: Activity
+    readonly fact: ActivityFact
   }) => Effect.Effect<Team, GroupNotFound | TeamMemberRefused | StorageUnavailable>
   readonly removeMember: (input: {
     readonly organization: OrganizationId
     readonly id: TeamId
     readonly member: MemberId
+    readonly line: Activity
+    readonly fact: ActivityFact
   }) => Effect.Effect<Team, GroupNotFound | StorageUnavailable>
   readonly listRoles: (organization: OrganizationId) => Effect.Effect<ReadonlyArray<DefinedRole>, StorageUnavailable>
   readonly defineRole: (input: {
@@ -78,10 +90,14 @@ export interface GroupStoreShape {
     readonly organization: OrganizationId
     readonly member: MemberId
     readonly name: DefinedRole["name"]
+    readonly line: Activity
+    readonly fact: ActivityFact
   }) => Effect.Effect<DefinedRoleGrant, GroupNotFound | DefinedRoleRefused | StorageUnavailable>
   readonly revoke: (input: {
     readonly organization: OrganizationId
     readonly member: MemberId
+    readonly line: Activity
+    readonly fact: ActivityFact
   }) => Effect.Effect<void, GroupNotFound | StorageUnavailable>
 }
 
@@ -125,14 +141,20 @@ export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($
       const findTeam = (rows: ReadonlyArray<StoredTeam>, organization: OrganizationId, id: TeamId) =>
         A.findFirst(rows, (row) => row.id === id && row.organizationId === organization)
 
+      const note = (line: Activity) =>
+        Ref.update(memberships, (state) => AccessMemoryState.make({ ...state, lines: A.append(state.lines, line) }))
+
       const listTeams: GroupStoreShape["listTeams"] = (organization) =>
         Effect.map(Ref.get(teams), (rows) => A.map(A.filter(rows, inOrganization(organization)), teamOf))
 
-      const createTeam: GroupStoreShape["createTeam"] = (input) =>
-        Ref.modify(teams, (rows) => {
+      const createTeam: GroupStoreShape["createTeam"] = Effect.fnUntraced(function* (input) {
+        const team = yield* Ref.modify(teams, (rows) => {
           const row: StoredTeam = { id: input.id, organizationId: input.organization, name: input.name, members: [] }
           return [teamOf(row), A.append(rows, row)] as const
         })
+        yield* note(input.line)
+        return team
+      })
 
       const renameTeam: GroupStoreShape["renameTeam"] = Effect.fnUntraced(function* (input) {
         const renamed = yield* Ref.modify(teams, (rows) => {
@@ -142,6 +164,7 @@ export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($
           return [O.some(teamOf({ ...found.value, name: input.name })), next] as const
         })
         if (O.isNone(renamed)) return yield* missing("That team is not in this organization.")
+        yield* note(input.line)
         return renamed.value
       })
 
@@ -152,6 +175,7 @@ export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($
           return [true, A.filter(rows, (row) => row.id !== input.id)] as const
         })
         if (!removed) return yield* missing("That team is not in this organization.")
+        yield* note(input.line)
       })
 
       const addMember: GroupStoreShape["addMember"] = Effect.fnUntraced(function* (input) {
@@ -176,6 +200,7 @@ export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($
           return [O.some(teamOf({ ...found.value, members })), next] as const
         })
         if (O.isNone(added)) return yield* missing("That team is not in this organization.")
+        yield* note(input.line)
         return added.value
       })
 
@@ -188,6 +213,7 @@ export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($
           return [O.some(teamOf({ ...found.value, members })), next] as const
         })
         if (O.isNone(removed)) return yield* missing("That team is not in this organization.")
+        yield* note(input.line)
         return removed.value
       })
 
@@ -234,7 +260,12 @@ export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($
         if (O.isNone(defined)) return yield* missing("That role is not in this organization.")
         if (member.value.member.role !== defined.value.role.base) {
           return yield* refused(
-            `${member.value.member.name} is a ${member.value.member.role}. ${defined.value.role.name} sits under ${defined.value.role.base}, so change their role first.`
+            grantBeforeBase({
+              person: member.value.member.name,
+              role: member.value.member.role,
+              defined: defined.value.role.name,
+              base: defined.value.role.base
+            })
           )
         }
         const grantRow: StoredGrant = { organizationId: input.organization, memberId: input.member, name: input.name }
@@ -244,6 +275,7 @@ export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($
             grantRow
           )
         )
+        yield* note(input.line)
         return DefinedRoleGrantSchema.make({ memberId: input.member, name: input.name })
       })
 
@@ -260,6 +292,7 @@ export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($
           ] as const
         })
         if (!removed) return yield* missing("That person does not hold a defined role.")
+        yield* note(input.line)
       })
 
       return GroupStore.of({

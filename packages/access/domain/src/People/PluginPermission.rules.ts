@@ -62,6 +62,18 @@ export const permissionsFitBase = (input: {
 }
 
 /**
+ * The refusal when a defined role's base is not the member's stored role.
+ *
+ * @category formatting
+ */
+export const grantBeforeBase = (input: {
+  readonly person: string
+  readonly role: string
+  readonly defined: string
+  readonly base: string
+}): string => `${input.person} is a ${input.role}. Change their role to ${input.base} before granting ${input.defined}.`
+
+/**
  * Whether this stored role, and its defined role when it has one, may do a team action.
  *
  * @category predicates

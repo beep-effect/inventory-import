@@ -28,11 +28,14 @@ import { DefinedRoleName, PluginPermissions } from "@inventory/access-contract/P
 import { Team, TeamId } from "@inventory/access-contract/People/values/Team.value"
 import type { GroupStoreShape } from "@inventory/access-domain/People/GroupStore.port"
 import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
-import { permissionsFitBase } from "@inventory/access-domain/People/PluginPermission.rules"
+import { grantBeforeBase, permissionsFitBase } from "@inventory/access-domain/People/PluginPermission.rules"
+import { Activity } from "@inventory/kernel/Activity"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 import { DisplayName, Sentence } from "@inventory/kernel/Text"
 
+import { activity } from "./Activity.table.ts"
 import { member } from "./Member.table.ts"
 import { organizationRole } from "./OrganizationRole.table.ts"
 import { team } from "./Team.table.ts"
@@ -77,6 +80,33 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
   Effect.gen(function* () {
     const query = yield* drizzleReads
     const { batch } = yield* D1
+    const note = yield* Drizzle.statement({
+      Request: S.Struct({
+        line: Activity,
+        fact: S.String
+      }),
+      Result: S.Array(S.Struct({ id: S.String })),
+      build: ({ request: { line, fact }, db }) =>
+        db
+          .insert(activity)
+          .values({
+            id: line.id,
+            organizationId: line.organizationId,
+            actorId: line.actorId,
+            actorName: line.actorName,
+            action: line.action,
+            detail: line.detail,
+            createdAt: line.createdAt,
+            fact
+          })
+          .returning({ id: activity.id })
+    })
+    const record = (input: { readonly line: Activity; readonly fact: ActivityFact }) =>
+      S.encodeEffect(S.fromJsonString(ActivityFact))(input.fact).pipe(
+        Effect.orDie,
+        Effect.flatMap((fact) => batch([note({ line: input.line, fact })])),
+        writeRefused("GroupStore.activity")
+      )
 
     const teamLines = SqlSchema.findAll({
       Request: OrganizationId,
@@ -141,6 +171,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
     const createTeam: GroupStoreShape["createTeam"] = Effect.fn("GroupStore.createTeam")(function* (input) {
       const at = yield* DateTime.now
       yield* batch([insertTeam({ ...input, at })]).pipe(writeRefused("GroupStore.createTeam"))
+      yield* record(input)
       return Team.make({ id: input.id, name: input.name, members: [] })
     })
 
@@ -159,6 +190,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
       const at = yield* DateTime.now
       const [rows] = yield* batch([rename({ ...input, at })]).pipe(writeRefused("GroupStore.renameTeam"))
       if (rows.length === 0) return yield* missing("That team is not in this organization.")
+      yield* record(input)
       return yield* listTeams(input.organization).pipe(
         Effect.flatMap((teams) =>
           Effect.fromOption(
@@ -182,6 +214,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
     const deleteTeam: GroupStoreShape["deleteTeam"] = Effect.fn("GroupStore.deleteTeam")(function* (input) {
       const [rows] = yield* batch([removeTeam(input)]).pipe(writeRefused("GroupStore.deleteTeam"))
       if (rows.length === 0) return yield* missing("That team is not in this organization.")
+      yield* record(input)
     })
 
     const findMember = SqlSchema.findOneOption({
@@ -240,6 +273,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
           at
         })
       ]).pipe(writeRefused("GroupStore.addMember"))
+      yield* record(input)
       return yield* listTeams(input.organization).pipe(
         Effect.flatMap((teams) =>
           Effect.fromOption(
@@ -268,6 +302,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
         yield* batch([deleteMember({ teamId: input.id, userId: found.value.userId.value })]).pipe(
           writeRefused("GroupStore.removeMember")
         )
+        yield* record(input)
       }
       return yield* listTeams(input.organization).pipe(
         Effect.flatMap((teams) =>
@@ -406,13 +441,19 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
       if (O.isNone(defined)) return yield* missing("That role is not in this organization.")
       if (found.value.role !== defined.value.base) {
         return yield* refused(
-          `${found.value.name} is a ${found.value.role}. ${defined.value.name} sits under ${defined.value.base}, so change their role first.`
+          grantBeforeBase({
+            person: found.value.name,
+            role: found.value.role,
+            defined: defined.value.name,
+            base: defined.value.base
+          })
         )
       }
       const [rows] = yield* batch([
         writeGrant({ organization: input.organization, member: input.member, name: input.name })
       ]).pipe(writeRefused("GroupStore.grant"))
       if (rows.length === 0) return yield* missing("That person is not in this organization.")
+      yield* record(input)
       return DefinedRoleGrant.make({ memberId: input.member, name: input.name })
     })
 
@@ -424,6 +465,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
       yield* batch([writeGrant({ organization: input.organization, member: input.member, name: null })]).pipe(
         writeRefused("GroupStore.revoke")
       )
+      yield* record(input)
     })
 
     return GroupStore.of({
