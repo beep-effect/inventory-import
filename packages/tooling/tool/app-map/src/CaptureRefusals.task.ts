@@ -46,9 +46,10 @@ export interface CaptureRefusals {
      * ```ts
      * import * as Effect from "effect/Effect"
      * import { pipe } from "effect/Function"
+     * import type { CaptureRefusals } from "./CaptureRefusals.task.ts"
      * import { captureRefusals } from "./CaptureRefusals.task.ts"
      *
-     * const refusals = Effect.runSync(captureRefusals())
+     * const refusals: CaptureRefusals = Effect.runSync(captureRefusals())
      * pipe("HTTP", refusals.onRefusal("Denied path"))
      * ```
      */
@@ -60,9 +61,10 @@ export interface CaptureRefusals {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     * import type { CaptureRefusals } from "./CaptureRefusals.task.ts"
      * import { captureRefusals } from "./CaptureRefusals.task.ts"
      *
-     * const refusals = Effect.runSync(captureRefusals())
+     * const refusals: CaptureRefusals = Effect.runSync(captureRefusals())
      * refusals.onRefusal("HTTP", "Denied path")
      * ```
      */

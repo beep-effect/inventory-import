@@ -36,12 +36,13 @@ export interface SessionPace {
      * import * as Effect from "effect/Effect"
      * import { pipe } from "effect/Function"
      * import { pass } from "./Guard.rules.ts"
+     * import type { SessionPace } from "./SessionPace.task.ts"
      * import { makeSessionPace } from "./SessionPace.task.ts"
      *
-     * const pace = Effect.runSync(
+     * const pace: SessionPace = Effect.runSync(
      *   makeSessionPace({ apiHost: "app.test", pace: { requestsPerMinute: 30, actionIntervalMs: 1000 } })
      * )
-     * pipe("https://app.test/api/items", pace.request(() => pass))
+     * Effect.runSync(pipe("https://app.test/api/items", pace.request(() => pass))) === pass // => true
      * ```
      */
     (decide: (apiRequestsLastMinute: number) => Decision): (url: string) => Effect.Effect<Decision>
@@ -53,12 +54,13 @@ export interface SessionPace {
      * ```ts
      * import * as Effect from "effect/Effect"
      * import { pass } from "./Guard.rules.ts"
+     * import type { SessionPace } from "./SessionPace.task.ts"
      * import { makeSessionPace } from "./SessionPace.task.ts"
      *
-     * const pace = Effect.runSync(
+     * const pace: SessionPace = Effect.runSync(
      *   makeSessionPace({ apiHost: "app.test", pace: { requestsPerMinute: 30, actionIntervalMs: 1000 } })
      * )
-     * pace.request("https://app.test/api/items", () => pass)
+     * Effect.runSync(pace.request("https://app.test/api/items", () => pass)) === pass // => true
      * ```
      */
     (url: string, decide: (apiRequestsLastMinute: number) => Decision): Effect.Effect<Decision>
