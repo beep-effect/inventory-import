@@ -152,3 +152,35 @@ it("strikes the name of a left-out row", () => {
   expect(markup).toContain("<del")
   expect(markup).toContain("Removed from this order.")
 })
+
+const missingUnit = ReviewRow.make({
+  id: "missing-unit",
+  line: 11,
+  cells: { name: "Hex bolt", unit: "" },
+  standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "unit", answer: { kind: "Type", column: "unit" } })))
+})
+
+it("offers the caller's other answer beside the primary editor on an editable problem row", () => {
+  const rowAction = vi.fn(() => O.some({ label: "Use the catalog unit", onSelect: noop }))
+  const props = { rowAction: O.some(rowAction), readOnly: false }
+  const markup = draw({ row: missingUnit, props })
+  expect(markup).toContain("Other answers")
+  expect(markup).toContain("data-first-action")
+  expect(rowAction).toHaveBeenCalledWith(missingUnit)
+})
+
+it("gives a grouped problem its inclusion checkbox without requesting a row action", () => {
+  const rowAction = vi.fn(() => O.some({ label: "Use the catalog unit", onSelect: noop }))
+  const props = { readOnly: false, banded: true, included: false, rowAction: O.some(rowAction) }
+  const markup = draw({ row: missingUnit, props })
+  expect(markup).toContain('aria-label="In this fix: Hex bolt"')
+  expect(markup).not.toContain("Other answers")
+  expect(rowAction).not.toHaveBeenCalled()
+})
+
+it("keeps the action cell empty for a read-only row that would otherwise ask for a value", () => {
+  const rowAction = vi.fn(() => O.some({ label: "Use the catalog unit", onSelect: noop }))
+  const markup = draw({ row: missingUnit, props: { rowAction: O.some(rowAction), readOnly: true } })
+  expect(markup).not.toContain("data-first-action")
+  expect(rowAction).not.toHaveBeenCalled()
+})
