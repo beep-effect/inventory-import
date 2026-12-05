@@ -14,7 +14,6 @@ import { useState } from "react"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { Button } from "@inventory/ui/components/button"
-import { Checkbox } from "@inventory/ui/components/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
@@ -52,8 +51,8 @@ function ConfirmSecret(props: {
         <Input
           id="authenticator-confirmation"
           name="confirmation"
-          type={props.password === true ? "password" : "text"}
-          autoComplete={props.password === true ? "current-password" : "one-time-code"}
+          type={props.password ? "password" : "text"}
+          autoComplete={props.password ? "current-password" : "one-time-code"}
           required
         />
       </Field>
@@ -187,14 +186,14 @@ export function AuthenticatorSignIn() {
     <main className="mx-auto grid w-full max-w-sm gap-4 p-6">
       <h1 className="text-xl font-semibold">Confirm your sign-in</h1>
       {recovery ? null : (
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="authenticator-trust-browser"
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
             checked={trustBrowser}
-            onCheckedChange={(checked) => setTrustBrowser(checked === true)}
+            onChange={(event) => setTrustBrowser(event.currentTarget.checked)}
           />
-          <FieldLabel htmlFor="authenticator-trust-browser">Trust this browser</FieldLabel>
-        </div>
+          Trust this browser
+        </label>
       )}
       <ConfirmSecret
         label={recovery ? "Recovery code" : "Code from your authenticator"}

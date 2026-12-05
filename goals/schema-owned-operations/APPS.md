@@ -229,15 +229,14 @@ findings against the migration diff produced these dispositions.
 
 | Finding | Disposition |
 | --- | --- |
-| Lighthouse decoded scores carried `null` into the summary | The migrated report codec now decodes the two nullable score fields with `S.OptionFromNullOr`. The existing command test covers an unscored category displaying zero and a weighted unscored audit staying out of the below-90 list. |
+| Lighthouse decoded scores carried `null` into the summary | The summary keeps the upstream nullable score representation and formatting. The migration moves the report and audit item decode operations to their schemas. |
 | Migration snapshot entity key reads a nullable field | `Migrations.service.ts` compares dynamic JSON DDL records from the Drizzle snapshot and declaration sources. The pre-existing `table ?? name` key is part of that DDL comparison. The migration moves only the snapshot codec operations and the error guard. |
 | Request log dispatch uses `Match.valueTags` | `Observability.layer.ts` dispatches over Effect's upstream `HttpServerErrorReason` union. Effect exports the type and its constituent errors without an owning matcher. |
 | Server and browser log exporters map and compact | The OTLP metrics aggregate loop in `Telemetry.layer.ts` and the browser logger's `exportablePart` collection in `Failures.layer.ts` use pre-existing collection patterns. The migration moved the trace decoder and field guards to their owners. |
 | Slow stack fixture temporal values | The relevant fixture keeps its interpreted time as `DateTime.Utc` and its elapsed wait as `Duration.Duration`. The changed schemas decode HTTP and persistence payloads and the changed guards inspect their result variants. |
 | Law test parses a named view beside its schema | `SchemaOperations.test.ts` embeds source that the checker must reject. The collection examples and patch witness controls intentionally retain raw expressions in fixture text, and the test verifies that adjacent ordinary calls fail. |
 
-The focused trait rerun on the Lighthouse code and test, the law's two implementation files, and its
-test returned no flagged chunks. The Lighthouse command suite and Inventory test typecheck passed.
+The Lighthouse command suite and Inventory test typecheck passed.
 
 ### Pure error translations
 

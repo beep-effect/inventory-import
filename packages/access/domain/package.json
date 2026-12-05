@@ -20,8 +20,10 @@
     "./internal/*": null,
     "./*.event": "./src/*.event.ts",
     "./*.command": "./src/*.command.ts",
+    "./*.decision": "./src/*.decision.ts",
     "./*.aggregate": "./src/*.aggregate.ts",
-    "./*.rejection": "./src/*.rejection.ts"
+    "./*.rejection": "./src/*.rejection.ts",
+    "./*.query": "./src/*.query.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",

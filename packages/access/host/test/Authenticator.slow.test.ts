@@ -5,14 +5,10 @@
  */
 
 import { assert, expect, it } from "@effect/vitest"
-import { assertDefined } from "@effect/vitest/utils"
-import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as Cookies from "effect/http/Cookies"
 
 import { base32 } from "@better-auth/utils/base32"
@@ -38,13 +34,6 @@ const verify = "/two-factor/verify-totp"
 const recovery = "/two-factor/verify-backup-code"
 const enrollment = { "x-inventory-authenticator": "enroll" }
 
-const epoch = () => DateTime.toDateUtc(DateTime.makeUnsafe(0))
-const TestRequestFields = S.Record(S.String, S.Union([S.String, S.Boolean])).pipe(
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) })))
-  }))
-)
-
 const browser = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) => {
   let jar = Cookies.empty
   return Effect.fnUntraced(function* (input: {
@@ -52,11 +41,10 @@ const browser = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) => {
     readonly body: Record<string, string | boolean>
     readonly headers?: Readonly<Record<string, string>>
   }): Effect.fn.Return<Response> {
-    const body = yield* TestRequestFields.FromJson.encodeEffect(input.body).pipe(Effect.orDie)
     const request = new Request(origin + "/api/auth" + input.path, {
       method: "POST",
       headers: { origin, cookie: Cookies.toCookieHeader(jar), "content-type": "application/json", ...input.headers },
-      body
+      body: JSON.stringify(input.body)
     })
     const answer = yield* Effect.promise(() => auth.handler(request))
     jar = Cookies.merge(jar, Cookies.fromSetCookie(answer.headers.getSetCookie()))
@@ -74,8 +62,8 @@ const fixture = () => {
         name: "Ana",
         emailVerified: true,
         twoFactorEnabled: false,
-        createdAt: epoch(),
-        updatedAt: epoch()
+        createdAt: new Date(0),
+        updatedAt: new Date(0)
       }
     ],
     account: [],
@@ -125,11 +113,6 @@ class TestAuthenticatorMaterial extends S.Opaque<TestAuthenticatorMaterial, { re
 }
 
 type TestApp = ReturnType<typeof fixture>
-const verificationRows = (app: TestApp) => {
-  const rows = app.db["verification"]
-  assertDefined(rows)
-  return rows
-}
 const enroll = Effect.fnUntraced(function* (app: TestApp): Effect.fn.Return<
   {
     readonly code: string
@@ -234,11 +217,11 @@ it.effect(
     yield* member({ path: confirm, body: { email, otp: app.code() } })
     yield* member({ ...request, headers: enrollment })
     yield* member({ path: confirm, body: { email, otp: app.code() }, headers: enrollment })
-    const proof = yield* A.findFirst(
-      verificationRows(app),
-      (row) => typeof row["identifier"] === "string" && Str.startsWith("authenticator-confirmed-")(row["identifier"])
-    ).pipe(Effect.fromOption, Effect.orDie)
-    proof["expiresAt"] = epoch()
+    const proof = app.db["verification"]?.find(
+      (row) => typeof row["identifier"] === "string" && row["identifier"].startsWith("authenticator-confirmed-")
+    )
+    assert.isDefined(proof)
+    proof["expiresAt"] = new Date(0)
     const expired = yield* member({ path: enable, body: {} })
     expect(expired.status).toBe(403)
     expect(app.db["twoFactor"]).toEqual([])
@@ -260,9 +243,8 @@ it.effect(
     }
 
     const trusted = () =>
-      A.filter(
-        verificationRows(app),
-        (row) => typeof row["identifier"] === "string" && Str.startsWith("trust-device-")(row["identifier"])
+      app.db["verification"]?.filter(
+        (row) => typeof row["identifier"] === "string" && row["identifier"].startsWith("trust-device-")
       )
     expect(trusted()).toHaveLength(2)
     const out = yield* shared({ path: "/sign-out", body: {} })

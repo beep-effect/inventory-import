@@ -27,11 +27,7 @@ const withdraw = Effect.fnUntraced(function* (ctx: GenericEndpointContext): Effe
     yield* Effect.promise(() => ctx.context.internalAdapter.deleteVerificationByIdentifier(identifier))
 })
 
-/**
- * Remove the server-side grant even if the last session on this browser has expired.
- *
- * @category programs
- */
+/** Remove the server-side grant even if the last session on this browser has expired. */
 export const forgetAuthenticatorTrust = createAuthMiddleware((ctx) =>
   withdraw(ctx).pipe(
     Effect.tap(() => Effect.sync(() => expireCookie(ctx, trustCookie(ctx)))),
@@ -39,11 +35,7 @@ export const forgetAuthenticatorTrust = createAuthMiddleware((ctx) =>
   )
 )
 
-/**
- * The native plugin uses a single cookie per browser and can clear it when a different account signs in.
- *
- * @category constants
- */
+/** The native plugin uses a single cookie per browser and can clear it when a different account signs in. */
 export const retiredAuthenticatorTrust = {
   matcher: (ctx: HookEndpointContext) => {
     const cookies = ctx.context.responseHeaders?.getSetCookie()

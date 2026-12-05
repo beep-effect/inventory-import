@@ -16,6 +16,7 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 
 const text = S.is(S.NonEmptyString)
+const origin = S.decodeUnknownOption(S.URLFromString)
 
 /**
  * Configure the plugin when both widget bindings are present. Partial bindings or a missing HTTPS origin refuse
@@ -37,7 +38,7 @@ export const trialTurnstile = ({
   const configured = O.all({
     sitekey: O.filter(publicKey, text),
     secret: O.filter(secret, flow(Redacted.value<string>, text)),
-    url: O.filter(S.decodeUnknownOption(S.URLFromString)(baseURL), (value) => value.protocol === "https:")
+    url: O.filter(origin(baseURL), (value) => value.protocol === "https:")
   })
   if (O.isNone(configured)) return Result.fail("The trial widget requires both keys and the deployed HTTPS origin.")
   const plugin = captcha({

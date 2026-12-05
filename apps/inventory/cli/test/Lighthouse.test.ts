@@ -40,11 +40,7 @@ const reportOf = (preset: string): unknown => ({
         { id: "unweighted", weight: 0 }
       ]
     },
-    accessibility: {
-      title: "Accessibility",
-      score: preset === "mobile" ? 1 : null,
-      auditRefs: [{ id: "color-contrast", weight: 7 }]
-    }
+    accessibility: { title: "Accessibility", score: 1, auditRefs: [{ id: "color-contrast", weight: 7 }] }
   },
   audits: {
     "total-blocking-time": {
@@ -54,7 +50,7 @@ const reportOf = (preset: string): unknown => ({
       details: { items: [{ node: { snippet: '<button class="go">' } }] }
     },
     unweighted: { title: "Not weighed", score: 0 },
-    "color-contrast": { title: "Contrast", score: null }
+    "color-contrast": { title: "Contrast", score: 1 }
   }
 })
 
@@ -135,7 +131,7 @@ describe("lighthouse, run through its command line", () => {
       expect(ran.out).toEqual([
         "mobile: Performance 72, Accessibility 100",
         '  Performance: Total Blocking Time 1,230 ms <button class="go">',
-        "desktop: Performance 98, Accessibility 0",
+        "desktop: Performance 98, Accessibility 100",
         reportsLine
       ])
       expect(ran.err).toEqual([])

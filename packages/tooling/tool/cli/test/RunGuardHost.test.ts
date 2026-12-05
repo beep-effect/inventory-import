@@ -18,7 +18,6 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Path from "effect/Path"
 import * as Schedule from "effect/Schedule"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -40,20 +39,6 @@ import { inGitTree, json } from "./support/tree.ts"
 
 const entry = Url.fileURLToPath(new URL("../src/bin.main.ts", import.meta.url))
 const guardEntry = Url.fileURLToPath(new URL("../src/commands/Guard/bin.main.ts", import.meta.url))
-
-/** Resolve the host interpreter while its tool manager can still read the host environment. */
-const hostPython = Effect.gen(function* () {
-  const paths = yield* Path.Path
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  return yield* spawner
-    .string(ChildProcess.make("python3", ["-c", "import sys; print(sys.executable)"], { stderr: "inherit" }))
-    .pipe(
-      Effect.map(Str.trim),
-      Effect.filterOrFail(paths.isAbsolute, () =>
-        RepoError.make({ path: "run guard host test", message: "Python did not report an absolute executable path." })
-      )
-    )
-})
 
 /**
  * The workload stays alive after reaping its intermediate tool. Both it and the orphan ignore the initial group stop.
@@ -166,9 +151,8 @@ it.live.runIf(Process.platform === "linux")(
         const repo = yield* Repo
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
         const hostPath = yield* Config.String("PATH")
-        const python = yield* hostPython
         const child = yield* spawner.spawn(
-          ChildProcess.make("bun", [entry, "check", "run", "--", python, "-c", "print('work:' + input())"], {
+          ChildProcess.make("bun", [entry, "check", "run", "--", "python3", "-c", "print('work:' + input())"], {
             cwd: repo.root,
             stdin: Stream.make("sample\n").pipe(Stream.encodeText),
             stdout: "pipe",
@@ -211,7 +195,6 @@ it.live.runIf(Process.platform === "linux")(
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
         const table = yield* Layer.build(ProcessTable.layer).pipe(Effect.map(Context.get(ProcessTable)))
         const hostPath = yield* Config.String("PATH")
-        const python = yield* hostPython
         const reported = (name: string) =>
           fs.readFileString(repo.join(repo.root, name)).pipe(
             Effect.map(procStatOf),
@@ -219,7 +202,7 @@ it.live.runIf(Process.platform === "linux")(
           )
 
         const sentinelHandle = yield* spawner.spawn(
-          ChildProcess.make(python, ["-c", "import signal; signal.alarm(150); signal.pause()"], {
+          ChildProcess.make("python3", ["-c", "import signal; signal.alarm(150); signal.pause()"], {
             detached: true,
             forceKillAfter: Duration.seconds(1),
             stdout: "ignore",
@@ -231,7 +214,7 @@ it.live.runIf(Process.platform === "linux")(
           read: table.stat(sentinelHandle.pid)
         }).pipe(Effect.map(ProcessIdentity.of))
         const launcherHandle = yield* spawner.spawn(
-          ChildProcess.make("bun", ["run", "beep", "check", "run", "--", python, "-c", workload, repo.root], {
+          ChildProcess.make("bun", ["run", "beep", "check", "run", "--", "python3", "-c", workload, repo.root], {
             cwd: repo.root,
             detached: true,
             forceKillAfter: Duration.seconds(1),

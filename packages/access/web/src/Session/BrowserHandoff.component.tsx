@@ -74,50 +74,48 @@ export function BrowserHandoffSignIn() {
   const submit = useAtomSet(redeemHandoff)
   const result = useAtomValue(redeemHandoff)
   return (
-    <div className="mt-4 border-t pt-4">
-      <Collapsible>
-        <CollapsibleTrigger asChild>
-          <Button type="button" variant="outline">
-            Use a handoff code
+    <Collapsible className="mt-4 border-t pt-4">
+      <CollapsibleTrigger asChild>
+        <Button type="button" variant="outline">
+          Use a handoff code
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <form
+          className="mt-3 grid gap-3"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const form = event.currentTarget
+            const code = new FormData(form).get("handoff")
+            if (P.isString(code)) {
+              form.reset()
+              submit(Redacted.make(code))
+            }
+          }}
+        >
+          <Field>
+            <FieldLabel htmlFor="received-handoff">Code from your signed-in browser</FieldLabel>
+            <Input
+              id="received-handoff"
+              name="handoff"
+              type="password"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              minLength={32}
+              maxLength={32}
+              required
+            />
+            <p className="text-sm text-muted-foreground">Use a code you created yourself on this Inventory site.</p>
+          </Field>
+          <Button type="submit" variant="outline" disabled={result.waiting}>
+            Sign in with handoff code
           </Button>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <form
-            className="mt-3 grid gap-3"
-            onSubmit={(event) => {
-              event.preventDefault()
-              const form = event.currentTarget
-              const code = new FormData(form).get("handoff")
-              if (P.isString(code)) {
-                form.reset()
-                submit(Redacted.make(code))
-              }
-            }}
-          >
-            <Field>
-              <FieldLabel htmlFor="received-handoff">Code from your signed-in browser</FieldLabel>
-              <Input
-                id="received-handoff"
-                name="handoff"
-                type="password"
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                minLength={32}
-                maxLength={32}
-                required
-              />
-              <p className="text-sm text-muted-foreground">Use a code you created yourself on this Inventory site.</p>
-            </Field>
-            <Button type="submit" variant="outline" disabled={result.waiting}>
-              Sign in with handoff code
-            </Button>
-            {AsyncResult.isFailure(result) ? (
-              <p role="alert">Could not sign in with that code. Create a new one in your signed-in browser.</p>
-            ) : null}
-          </form>
-        </CollapsibleContent>
-      </Collapsible>
-    </div>
+          {AsyncResult.isFailure(result) ? (
+            <p role="alert">Could not sign in with that code. Create a new one in your signed-in browser.</p>
+          ) : null}
+        </form>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }

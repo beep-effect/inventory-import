@@ -571,11 +571,10 @@ const importWaits = ({
 }
 
 /** The import button and confirmation share the caller's preflight, the current result and the focus return. */
-function importConfirmation({
+function useImportConfirmation({
   mode,
   main,
   needsConfirmation,
-  importButton,
   readResult,
   chooseFilter,
   setConfirmOpen,
@@ -584,12 +583,12 @@ function importConfirmation({
   readonly mode: RegionMode
   readonly main: Primary
   readonly needsConfirmation: boolean
-  readonly importButton: React.RefObject<HTMLButtonElement | null>
   readonly readResult: () => ImportResult
   readonly chooseFilter: (filter: FilterId) => void
   readonly setConfirmOpen: (open: boolean) => void
   readonly onShowMatching: ReviewRegionProps["onShowMatching"]
 }) {
+  const importButton = React.useRef<HTMLButtonElement>(null)
   // Only a region on its own page imports: inside another page the page's own button does.
   const onImport = (done: ImportResult): void =>
     RegionMode.$match(mode, {
@@ -631,7 +630,7 @@ function importConfirmation({
     if (!importBlocked()) onImport(readResult())
   }
 
-  return { pressMain, backToImport, lookAt, confirm }
+  return { importButton, pressMain, backToImport, lookAt, confirm }
 }
 
 /** The summary and import buttons change the review. A read-only grid also omits its column-matching callback. */
@@ -728,12 +727,10 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     setPicked(O.some("Needs"))
     setKind(O.some(kindId))
   }
-  const importButton = React.useRef<HTMLButtonElement>(null)
-  const { pressMain, backToImport, lookAt, confirm } = importConfirmation({
+  const { importButton, pressMain, backToImport, lookAt, confirm } = useImportConfirmation({
     mode: props.mode,
     main,
     needsConfirmation: counts.needs + counts.cannot + counts.out > 0,
-    importButton,
     readResult: () => result({ views, problemKinds, words }),
     chooseFilter,
     setConfirmOpen,

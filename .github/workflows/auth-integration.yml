@@ -60,7 +60,7 @@ jobs:
       AUTH_INTEGRATION_RESEND_FROM: ${{ secrets.AUTH_INTEGRATION_RESEND_FROM }}
       AUTH_INTEGRATION_MAILBOX: ${{ secrets.AUTH_INTEGRATION_MAILBOX }}
       AUTH_INTEGRATION_RESEND_SEND_KEY: ${{ secrets.AUTH_INTEGRATION_RESEND_SEND_KEY }}
-      NO_COLOR: "1"
+      NO_COLOR: '1'
     steps:
       - uses: actions/checkout@v4
         with:

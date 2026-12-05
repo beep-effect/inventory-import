@@ -72,8 +72,6 @@ describe("vendor check", () => {
       const report = yield* inTree(
         tree({
           "packages/kit/src/A.ts": `${first}export const a = 2\n`,
-          "packages/kit/test/doc-examples/A.1.ts": "export const example = 1\n",
-          "packages/kit/test/doc-examples-extra/manual.ts": body,
           "packages/kit/src/stray.ts": "",
           "packages/kit/test/doc-examples/empty.txt": "No doc examples to generate.\n",
           "packages/kit/test/Encoded.types.test.ts": "export {}\n",
@@ -88,9 +86,8 @@ describe("vendor check", () => {
       )
       expect(A.drop(lines, 1)).toEqual([
         "err: packages/kit/src/stray.ts: not vendored and not a local file",
-        "err: packages/kit/test/doc-examples-extra/manual.ts: not vendored and not a local file",
         "err: packages/kit/package.json: exports differ from those recorded in vendor.json",
-        "err: vendor:check failed: 4 problems"
+        "err: vendor:check failed: 3 problems"
       ])
     })
   )

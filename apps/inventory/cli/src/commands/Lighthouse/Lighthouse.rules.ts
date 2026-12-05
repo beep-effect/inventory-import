@@ -59,9 +59,7 @@ const Report = S.fromJsonString(
       S.String,
       S.Struct({
         title: S.String.pipe(S.annotateKey({ description: "The category's name: Performance, Accessibility, ..." })),
-        score: S.OptionFromNullOr(S.Finite).pipe(
-          S.annotateKey({ description: "From 0 to 1, or null when it was not scored" })
-        ),
+        score: S.NullOr(S.Finite).pipe(S.annotateKey({ description: "From 0 to 1, or null when it was not scored" })),
         auditRefs: S.Array(
           S.Struct({
             id: S.String.pipe(S.annotateKey({ description: "The audit's key in `audits`" })),
@@ -74,9 +72,7 @@ const Report = S.fromJsonString(
       S.String,
       S.Struct({
         title: S.String.pipe(S.annotateKey({ description: "What the audit checks" })),
-        score: S.OptionFromNullOr(S.Finite).pipe(
-          S.annotateKey({ description: "From 0 to 1, or null when it is not scored" })
-        ),
+        score: S.NullOr(S.Finite).pipe(S.annotateKey({ description: "From 0 to 1, or null when it is not scored" })),
         displayValue: S.OptionFromOptionalKey(S.String).pipe(
           S.annotateKey({ description: "The measured value, as shown" })
         ),
@@ -120,8 +116,8 @@ const elementOf = (items: O.Option<unknown>): string =>
   )
 
 /** Whether an audit weighs in its category and scored below 90. */
-const isBelow = (input: { readonly weight: number; readonly score: O.Option<number> }): boolean =>
-  input.weight !== 0 && O.exists(input.score, (score) => score < 0.9)
+const isBelow = (input: { readonly weight: number; readonly score: number | null }): boolean =>
+  input.weight !== 0 && input.score !== null && input.score < 0.9
 
 /** One audit below 90: its category, its title, the value it shows and the element it names. */
 const auditLine = (input: {
@@ -132,8 +128,8 @@ const auditLine = (input: {
 }): string =>
   `  ${input.category}: ${input.title} ${input.shown.pipe(O.getOrElse(() => ""))} ${input.items.pipe(elementOf, Str.slice(0, 120))}`
 
-/** Show the score as a whole number from 0 to 100. An unscored category displays 0. */
-const hundred = (score: O.Option<number>): number => Math.round(O.getOrElse(score, () => 0) * 100)
+/** A score from 0 to 1 as a whole number from 0 to 100, as `Math.round(score * 100)` reads one (null is 0). */
+const hundred = (score: number | null): number => Math.round((score === null ? 0 : score) * 100)
 
 /**
  * The summary's lines for one preset's report: its scores, then each weighted audit below 90.

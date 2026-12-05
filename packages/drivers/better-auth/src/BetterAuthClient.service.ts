@@ -156,7 +156,6 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import { makeBetterAuthClient } from "@beep/better-auth/Client"
-import { $I } from "./internal/identity.ts"
  *
  * const client = makeBetterAuthClient(Effect.fail("Client unavailable"))
  * const signOutFailure = Effect.flip(client.signOut)
