@@ -122,7 +122,8 @@ export const testCommand = Command.make(
     mcp: Flag.Boolean("mcp").pipe(
       Flag.withDescription(
         "Serve Playwright's test MCP server (the planner, generator and healer's tools) on standard input and output, under the same guard"
-      )
+      ),
+      Flag.withDefault(false)
     )
   },
   Effect.fn("Map.testCommand")(function* ({
