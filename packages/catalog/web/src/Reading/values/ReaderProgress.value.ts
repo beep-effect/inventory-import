@@ -13,8 +13,14 @@ import { RowEstimate, rowsOf } from "../../Upload/values/RowEstimate.value.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * Progress decoded at worker receipt: a natural count of rows read, and the total as nothing yet, an estimate or a
- * count. A count with no total, or a negative count, is refused here rather than folded into "unknown".
+ * Progress decoded from the reader worker
+ *
+ * **Details**
+ *
+ * The worker sends a null total while it is unknown. Both counts must be nonnegative.
+ * An exact update requires a total at least as large as the number of rows already read.
+ *
+ * @category models
  */
 export class ReaderProgress extends S.Opaque<ReaderProgress, { readonly brand: unique symbol }>()(
   // The wire as the worker posts it: a total of null while unknown, `exact` once it is counted, never beyond it.
@@ -51,6 +57,11 @@ export class ReaderProgress extends S.Opaque<ReaderProgress, { readonly brand: u
     )
 ) {}
 export declare namespace ReaderProgress {
+  /**
+   * The encoded form accepted by the `ReaderProgress` schema, with `rowsRead`, `rowsAbout`, `exact`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowsRead: number
     readonly rowsAbout: number | null

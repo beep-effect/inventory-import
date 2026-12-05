@@ -28,6 +28,8 @@ import { makeApp, toTracedServe } from "./App.layer.ts"
 import { Models, inMemoryHost } from "./Models.service.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { collector } from "./Telemetry.layer.ts"
+import { turnstileFrame } from "./TurnstileFrame.rules.ts"
+import { UsernameDirectoryMemory, usernameDirectoryOver } from "./UsernameDirectory.layer.ts"
 
 /**
  * Keeps the request alive until its post-response work settles.
@@ -69,6 +71,10 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
       ({ module, http }) => module.trialSite({ bindings: env, hyperdrive, http })
     )
   )
+  const usernameDirectory = O.match(O.fromUndefinedOr(env.MODEL), {
+    onSome: usernameDirectoryOver,
+    onNone: () => (import.meta.env.DEV ? UsernameDirectoryMemory : Layer.empty)
+  })
   const auth = O.match(trial, {
     onNone: () =>
       signIn({
@@ -93,7 +99,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     database: D1.layer({ db: env.DB }),
     // Sign-in: the actor comes from the session cookie (@inventory/access-host), and Better Auth answers /api/auth/*.
     identity: SessionIdentityLive,
-    auth,
+    auth: auth.pipe(Layer.provide(usernameDirectory)),
     production: import.meta.env.PROD,
     docs: import.meta.env.DEV,
     // The coarse limit in front of sign-in and the model, on the rate-limit binding (30 a minute for each address).
@@ -111,7 +117,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     sessions: SessionLookupLive
   }).pipe(Layer.provide(settings))
 
-  return toTracedServe({
+  const traced = toTracedServe({
     app,
     telemetry: RequestTelemetry.layer.pipe(
       Layer.provide(collector({ production: import.meta.env.PROD })),
@@ -121,4 +127,11 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     afterAnswer: (work) =>
       Effect.sync(() => afterAnswer(Effect.all([work, settled], { concurrency: 2, discard: true })))
   })
+  return {
+    ...traced,
+    serve: (request: Request) =>
+      new URL(request.url).pathname === "/api/sign-in-challenge"
+        ? Effect.sync(() => turnstileFrame(request, env.AUTH_TURNSTILE_SITE_KEY))
+        : traced.serve(request)
+  }
 }

@@ -10,7 +10,15 @@ import * as S from "effect/Schema"
 import { Commit } from "./Receipt.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-/** A receipt queued for the page's member. */
+/**
+ * A committed write kept for the reads that may need to wait for it
+ *
+ * **Details**
+ *
+ * A receipt queued for the page's member.
+ *
+ * @category models
+ */
 export class Owed extends S.Opaque<Owed, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.Finite.annotateKey({ description: "The queue entry's identity" }),
@@ -23,6 +31,11 @@ export class Owed extends S.Opaque<Owed, { readonly brand: unique symbol }>()(
 ) {}
 
 export declare namespace Owed {
+  /**
+   * The encoded form accepted by the `Owed` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: number
     readonly keys: ReadonlyArray<unknown> | Readonly<Record<string, ReadonlyArray<unknown>>>

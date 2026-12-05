@@ -13,8 +13,11 @@ import { flow } from "effect/Function"
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { betterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthClientNotLoaded, BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+import { ChallengeResponse } from "@beep/better-auth/ClientSchema"
 
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+
+import { takeChallenge } from "../SignIn/Turnstile.browser.ts"
 
 /** A step of the driver's client, failing with `ChunkNotLoaded` where its client could not be fetched. */
 const asChunk = <A>(
@@ -22,13 +25,23 @@ const asChunk = <A>(
 ): Effect.Effect<A, BetterAuthRefused | ChunkNotLoaded> =>
   Effect.catchTag(step, "BetterAuthClientNotLoaded", ({ cause }) => Effect.fail(ChunkNotLoaded.make({ cause })))
 
-/** The page's Better Auth client, for the access screens. */
+const protectedRequest = <A>(step: Effect.Effect<A, BetterAuthRefused | BetterAuthClientNotLoaded>) =>
+  asChunk(step).pipe(Effect.provideServiceEffect(ChallengeResponse, takeChallenge))
+
+/**
+ * The page's Better Auth client, for the access screens.
+ *
+ * @category constants
+ */
 export const auth: BetterAuthClient<ChunkNotLoaded> = {
   preload: betterAuthClient.preload,
-  signIn: flow(betterAuthClient.signIn, asChunk),
-  requestCode: flow(betterAuthClient.requestCode, asChunk),
-  redeemCode: flow(betterAuthClient.redeemCode, asChunk),
-  signUp: flow(betterAuthClient.signUp, asChunk),
+  signIn: flow(betterAuthClient.signIn, protectedRequest),
+  signInUsername: flow(betterAuthClient.signInUsername, protectedRequest),
+  currentUsername: asChunk(betterAuthClient.currentUsername),
+  claimUsername: flow(betterAuthClient.claimUsername, asChunk),
+  requestCode: flow(betterAuthClient.requestCode, protectedRequest),
+  redeemCode: flow(betterAuthClient.redeemCode, protectedRequest),
+  signUp: flow(betterAuthClient.signUp, protectedRequest),
   signOut: asChunk(betterAuthClient.signOut),
   createOrganization: flow(betterAuthClient.createOrganization, asChunk),
   setActiveOrganization: flow(betterAuthClient.setActiveOrganization, asChunk)

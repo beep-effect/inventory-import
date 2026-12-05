@@ -108,7 +108,11 @@ const olderLine = (input: {
   })
 }
 
-/** The draft's waiting rows from what this browser kept. */
+/**
+ * The draft's waiting rows from what this browser kept.
+ *
+ * @category converting
+ */
 export const toWaiting = (stored: StoredWaiting): O.Option<Waiting> =>
   O.map(stored, (entry): Waiting => {
     const confirms = O.flatten(entry.confirms)
@@ -156,12 +160,49 @@ export const toWaiting = (stored: StoredWaiting): O.Option<Waiting> =>
     })
   })
 
-/** The name of the import's file, as it was kept with the rows: none where an older page kept them. */
+/**
+ * The name of the import's file, as it was kept with the rows: none where an older page kept them.
+ *
+ * @category getters
+ */
 export const fileNameOf = (stored: StoredWaiting): O.Option<string> => O.flatMap(stored, (entry) => entry.fileName)
 
-/** The draft's waiting rows as this browser keeps them, with the name of the import's file. */
+/**
+ * The draft's waiting rows as this browser keeps them, with the name of the import's file.
+ *
+ * @category converting
+ */
 export const toStored: {
+  /**
+   * Data-last. Keeping storage empty when there is no pending draft.
+   *
+   * **Example** (Keeping storage empty when there is no pending draft)
+   *
+   * ```ts
+   * import { toStored } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
+   * import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
+   * import * as O from "effect/Option"
+   *
+   * const waits = O.none<Waiting>()
+   * const stored = toStored(O.some("rows.csv"))(waits)
+   * O.isNone(stored) // => true
+   * ```
+   */
   (fileName: O.Option<string>): (waits: O.Option<Waiting>) => StoredWaiting
+  /**
+   * Data-first. Saving a pending confirmation with its filename.
+   *
+   * **Example** (Saving a pending confirmation with its filename)
+   *
+   * ```ts
+   * import { toStored } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
+   * import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
+   * import * as O from "effect/Option"
+   *
+   * const waits = Waiting.make({ rows: {}, lines: {}, confirms: O.some(3), leftOver: O.none() })
+   * O.flatMap(toStored(O.some(waits), O.some("rows.csv")), (entry) => entry.fileName) // => O.some("rows.csv")
+   * ```
+   */
   (waits: O.Option<Waiting>, fileName: O.Option<string>): StoredWaiting
 } = dual(2, (waits: O.Option<Waiting>, fileName: O.Option<string>): StoredWaiting =>
   O.map(waits, (entry) =>
@@ -202,17 +243,34 @@ const encodeText = S.encodeOption(asText)
 /**
  * Waiting rows read from the text this browser keeps under their key: none where there is none or it cannot be read.
  * For a read that must see the browser's storage as it is now (another tab may have changed it since this page read).
+ *
+ * @category converting
  */
 export const waitingFromText = (text: O.Option<string>): O.Option<Waiting> => text.pipe(storedFromText, toWaiting)
 
-/** The entry itself read from that text, with the name of the import's file: none where it cannot be read. */
+/**
+ * The entry itself read from that text, with the name of the import's file: none where it cannot be read.
+ *
+ * @category converting
+ */
 export const storedFromText = (text: O.Option<string>): StoredWaiting =>
   O.flatMap(text, (text) => O.flatten(decodeText(text)))
 
 /**
  * The waiting rows as they come back after a reload: written as this browser keeps them, and read again.
  *
- * @example keptForm(waiting(draft)) // what `Opened` finds after the page is loaded again
+ * **Example** (Keeping an empty waiting queue empty after a reload)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { keptForm } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
+ *
+ * const form = keptForm(O.none())
+ * O.isNone(form)
+ * // => true
+ * ```
+ *
+ * @category getters
  */
 export const keptForm = (waits: O.Option<Waiting>): O.Option<Waiting> =>
   waits.pipe(

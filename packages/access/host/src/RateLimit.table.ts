@@ -15,7 +15,7 @@ import { authChecks } from "./internal/authChecks.ts"
 /**
  * `rateLimit`: the count of one key's requests.
  *
- * @category tables
+ * @category models
  */
 export const rateLimit = sqliteTable(
   "rateLimit",

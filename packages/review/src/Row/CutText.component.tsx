@@ -16,6 +16,11 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@inventory/ui/com
 
 import { CutScope } from "./CutText.atoms.ts"
 
+/**
+ * The full text to reveal and the content to display when space is limited.
+ *
+ * @category models
+ */
 export type CutTextProps = {
   /** The whole text, for the card. */
   readonly text: string
@@ -30,6 +35,8 @@ export type CutTextProps = {
  * Text in one line that may be cut short. Once it is cut (measured after it is drawn, again when its cell changes
  * width), the whole text is in a hover card: on hover, on keyboard focus (the cut text joins the tab order) and on a
  * tap, for a touch screen has no hover. Text that fits is plain, and not a tab stop.
+ *
+ * @category constructors
  */
 export function CutText(props: CutTextProps) {
   return (

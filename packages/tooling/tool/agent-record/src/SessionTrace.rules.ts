@@ -47,7 +47,11 @@ const attributesOf = (row: Event): Attributes => {
   }
 }
 
-/** Represent calls as point spans because Witness records their timestamp only. */
+/**
+ * Represent calls as point spans because Witness records their timestamp only.
+ *
+ * @category converting
+ */
 export const sessionTrace = (input: {
   readonly traceId: string
   readonly session: WitnessSession

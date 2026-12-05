@@ -42,6 +42,7 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
 
 interface ModelWorld {
+  readonly server: Context.Service.Shape<typeof CatalogServerApi.Client>
   readonly memberAs: (who: Member) => Effect.Effect<MemberClient, never, Scope.Scope>
   readonly registryAs: (who: Member) => Effect.Effect<AtomRegistry.AtomRegistry, never, Scope.Scope>
   /** A page of `who` whose requests go through `client`: a member client the test wraps, to see how it is asked. */
@@ -143,5 +144,5 @@ export const modelWorld = Effect.fn("ModelWorld.make")(function* (input: {
     })
     .pipe(Effect.orDie)
   yield* memory.control.drain
-  return { memberAs, registryAs, registryOver, drain: memory.control.drain }
+  return { server, memberAs, registryAs, registryOver, drain: memory.control.drain }
 })

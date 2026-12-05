@@ -13,6 +13,8 @@ import { CatalogColumn } from "./CatalogColumn.value.ts"
 /**
  * Each column is named once: with one id twice the assistant would read the first entry, so reordering the entries
  * would change what it allows for the same column.
+ *
+ * @category predicates
  */
 export const namesEachColumnOnce = S.makeFilter(
   (columns: ReadonlyArray<{ readonly id: string }>) =>
@@ -24,13 +26,24 @@ export const namesEachColumnOnce = S.makeFilter(
   }
 )
 
-/** Every column of one table the assistant may use. A second table adopts the assistant by giving its own. */
+/**
+ * Every column of the table the assistant may use
+ *
+ * **Details**
+ *
+ * Every column of one table the assistant may use. A second table adopts the assistant by giving its own.
+ *
+ * @category models
+ */
 export const ColumnCatalog = S.Array(CatalogColumn)
   .check(S.isMinLength(1), S.isMaxLength(40), namesEachColumnOnce)
   .pipe($I.annotate("ColumnCatalog", { description: "Every column of the table the assistant may use" }))
-/** The decoded value of `ColumnCatalog`. */
 export type ColumnCatalog = typeof ColumnCatalog.Type
-/** The encoded value of `ColumnCatalog`, written out. */
 export declare namespace ColumnCatalog {
+  /**
+   * The encoded value of `ColumnCatalog`, written out.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<CatalogColumn.Encoded>
 }

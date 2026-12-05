@@ -34,6 +34,8 @@ class Guarded extends S.Opaque<Guarded, { readonly brand: unique symbol }>()(
 /**
  * The statement that writes `line` from the member's row in its organization, when `guard` holds for that row (no
  * guard: whenever the row is there). Resolved once, where the store's Layer is built.
+ *
+ * @category constructors
  */
 export const auditLine = Effect.fnUntraced(function* ({
   guard,

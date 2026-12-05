@@ -19,6 +19,7 @@ import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 
 import type { ProcStat } from "../src/commands/Check/ProcessTable.schema.ts"
 import {
@@ -55,6 +56,7 @@ describe("a process's stat line", () => {
       O.some({
         pid: 4242,
         name: "bun (x) ) y",
+        zombie: false,
         ppid: 17,
         group: 4200,
         ownTicks: 345,
@@ -63,6 +65,24 @@ describe("a process's stat line", () => {
         startTicks: 987654
       })
     )
+  })
+
+  it("reads a zombie from field 3, and every other field as before", () => {
+    const line = statLine({ pid: 301, name: "vitest", ppid: 300, group: 300, start: 5200, state: "Z" })
+    expect(O.map(procStatOf(line), (s) => ({ ...s }))).toEqual(
+      O.some({
+        pid: 301,
+        name: "vitest",
+        zombie: true,
+        ppid: 300,
+        group: 300,
+        ownTicks: 0,
+        reapedTicks: 0,
+        threads: 1,
+        startTicks: 5200
+      })
+    )
+    expect(O.map(procStatOf(Str.replace(") Z ", ") X ")(line)), (s) => s.zombie)).toEqual(O.some(true))
   })
 
   it("is none for text that is not a stat line", () => {

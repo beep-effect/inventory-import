@@ -14,7 +14,7 @@ import { authChecks } from "./internal/authChecks.ts"
 /**
  * `session`: one signed-in browser, and the organization it acts in.
  *
- * @category tables
+ * @category models
  */
 export const session = sqliteTable(
   "session",

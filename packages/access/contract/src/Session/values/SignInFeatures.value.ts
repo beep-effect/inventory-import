@@ -15,33 +15,40 @@ import { $I } from "../../internal/identity.ts"
 import { TestAccountsOffer } from "./TestAccountsOffer.value.ts"
 
 /**
+ * Whether making an account is offered, and to whom
+ *
+ * **Details**
+ *
  * Whether the sign-in page offers making an account: to anyone, to the emails the owner named, or to nobody. Which
  * emails are named is never sent to the browser.
  *
- * @category schemas
+ * @category models
  */
 export const SignUpOffer = LiteralKit(["Open", "Invited", "Closed"]).pipe(
   $I.annotate("SignUpOffer", { description: "Whether making an account is offered, and to whom" })
 )
 
-/**
- * Runtime type of {@link SignUpOffer}.
- *
- * @category models
- */
 export type SignUpOffer = typeof SignUpOffer.Type
-/** The encoded value of `SignUpOffer`, written out. */
 export declare namespace SignUpOffer {
+  /**
+   * The sign-up mode offered by the current server.
+   *
+   * @category models
+   */
   export type Encoded = "Open" | "Invited" | "Closed"
 }
 
 const defaultSignUp = Effect.succeed(SignUpOffer.Enum.Closed)
 
 /**
+ * Sign-in features the settings turned on or off, as the browser needs to know them.
+ *
+ * **Details**
+ *
  * What the settings turned on that the sign-in page must know before anyone signs in. Everything here is public: the
  * test accounts' one password is in the README, and they exist only in a local database.
  *
- * @category schemas
+ * @category models
  */
 export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -49,6 +56,19 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
       nullAsNone({
         description: "TEST_ACCOUNTS: the accounts to offer and their password, or null when it is off."
       })
+    ),
+    widgetSiteKey: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The public site key for the sign-in form's Turnstile widget." }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    passkey: S.OptionFromOptionalKey(S.Boolean).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "The site's configured HTTPS origin accepts passkeys." })
+    ),
+    authenticator: S.OptionFromOptionalKey(S.Boolean).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "This site supports authenticator enrollment and verification." })
     ),
     emailCode: S.OptionFromOptionalKey(S.Boolean).pipe(
       S.withConstructorDefault(Effect.succeedNone),
@@ -72,10 +92,17 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
   )
 ) {}
 
-/** The encoded value of `SignInFeatures`, written out. */
 export declare namespace SignInFeatures {
+  /**
+   * The sign-in and registration features available on the current server.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly testAccounts: TestAccountsOffer.Encoded | null
+    readonly widgetSiteKey?: string
+    readonly passkey?: boolean
+    readonly authenticator?: boolean
     readonly emailCode?: boolean
     readonly pwnedPasswordCheck: boolean
     readonly signUp?: SignUpOffer.Encoded

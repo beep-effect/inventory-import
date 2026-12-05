@@ -4,6 +4,8 @@
  * are `Config.Redacted`: printed, logged or serialised they read "<redacted>", and only `Redacted.value` at the one
  * call that needs the key opens them. Each variable, with its valid values, is listed in `.dev.vars.example`.
  *
+ * **Details**
+ *
  * The browser never reads these. It sees only public `VITE_*` flags (src/web/Runtime/Api.runtime.ts).
  *
  * The logging settings (`LOG_LEVEL`, `LOG_FORMAT`) are `logSettings` of `@beep/observability/Logging`, which both
@@ -29,13 +31,19 @@ import { traceSamplingRate } from "@inventory/model-app/TraceSampling"
 import { OptionalUrl } from "../api/Settings.schema.ts"
 import { $I } from "../internal/identity.ts"
 
-/** An address setting: unset or empty is none, anything else must be a URL. */
+/**
+ * An address setting: unset or empty is none, anything else must be a URL.
+ *
+ * @category constructors
+ */
 export const optionalUrl = (name: string) => Config.schema(OptionalUrl, name).pipe(Config.withDefault(O.none<URL>()))
 
 /**
  * The Worker's Effect DevTools client (src/server/RequestTelemetry.service.ts): `EFFECT_DEVTOOLS_URL`, the DevTools server's
  * WebSocket address (`ws://localhost:34437`, where the editor extension listens). Unset, the default: off. Read by a
  * development build only; a production build has no DevTools client in the Worker at all.
+ *
+ * @category constants
  */
 export const devToolsSettings = optionalUrl("EFFECT_DEVTOOLS_URL")
 
@@ -68,11 +76,15 @@ const FallbackModels = S.String.pipe(
  * The model settings. AI is on only when a key is set and `AI_ENABLED` is not false; otherwise every feature uses
  * its non-AI path and `/api/v1/system/status` says why.
  *
+ * **Details**
+ *
  * - `AI_ENABLED`: `true` or `false` (also yes/no, on/off, 1/0). Default `true`. `false` turns AI off, with a key set or not.
  * - `AI_MODEL`: the vendor/model id asked first (wrangler.jsonc `vars`). Required.
  * - `AI_FALLBACK_MODELS`: comma-separated vendor/model ids OpenRouter tries, in order, when the first fails
  *   (OpenRouter's `models` list). Default: none.
  * - `OPENROUTER_API_KEY`: secret. An OpenRouter key; it also reports what a call cost.
+ *
+ * @category constants
  */
 export const aiSettings = Config.all({
   enabled: Config.Boolean("AI_ENABLED").pipe(Config.withDefault(true)),
@@ -106,6 +118,8 @@ const OtlpHeaders = S.String.pipe(
 /**
  * Telemetry to a collector (src/server/Telemetry.layer.ts; `bun run telemetry` starts one locally).
  *
+ * **Details**
+ *
  * - `OTEL_EXPORTER_OTLP_ENDPOINT`: the collector's OTLP over HTTP address (`http://localhost:4318` for the local
  *   stack). Unset, the default: off, and nothing is built or sent. Set, the Worker's and the browser's traces, metrics
  *   and logs go there; the browser's through the app's own /api/otlp.
@@ -114,6 +128,8 @@ const OtlpHeaders = S.String.pipe(
  *   them to the collector. The page never holds it.
  * - `TELEMETRY_TRACE_SAMPLING_RATE`: the stage's rate, also used by Cloudflare. Default 1.
  * - `OTEL_SERVICE_NAME`: the service name the Worker's carry. Default `inventory`; the browser's are `inventory-web`.
+ *
+ * @category constants
  */
 export const telemetrySettings = Config.all({
   endpoint: optionalUrl("OTEL_EXPORTER_OTLP_ENDPOINT"),

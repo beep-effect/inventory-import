@@ -35,12 +35,16 @@ import type { ReaderProgress } from "./values/ReaderProgress.value.ts"
 /**
  * How far a read has got: rows of the file read so far, and how many it has (`exact` once counted; an estimate from
  * how much text was read for a CSV; null while a workbook is still being opened).
+ *
+ * @category models
  */
 export type ReadProgress = ReaderProgress.Encoded
 
 /**
  * What the person chose, the sheet they picked in the chooser (absent the first time), and who to tell how far the
  * read has got. The upload screen reads in a worker and passes `onProgress`; tests call it without.
+ *
+ * @category models
  */
 export interface ReadSpreadsheetInput {
   readonly file: File
@@ -134,9 +138,33 @@ const readPlainTextHeading = S.decodeOption(PlainTextHeading)
 /**
  * The file's real format from its first bytes: text to read as CSV, a file that is plainly something else, or an
  * archive (a zip file or an older Office file), which the workbook reader looks inside.
+ *
+ * @category converting
  */
 export const sniff: {
+  /**
+   * Data-last. Refusing HTML saved with a spreadsheet extension.
+   *
+   * **Example** (Refusing HTML saved with a spreadsheet extension)
+   *
+   * ```ts
+   * import { sniff } from "@inventory/catalog-web/Reading/SpreadsheetReader.rules"
+   *
+   * sniff(new TextEncoder().encode("<html><table></table></html>"))("rows.xls")._tag // => "Refuse"
+   * ```
+   */
   (bytes: Uint8Array): (fileName: string) => Sniffed
+  /**
+   * Data-first. Recognizing an archive by its ZIP header.
+   *
+   * **Example** (Recognizing an archive by its ZIP header)
+   *
+   * ```ts
+   * import { sniff } from "@inventory/catalog-web/Reading/SpreadsheetReader.rules"
+   *
+   * sniff("rows.csv", Uint8Array.of(0x50, 0x4b, 3, 4))._tag // => "Archive"
+   * ```
+   */
   (fileName: string, bytes: Uint8Array): Sniffed
 } = dual(2, (fileName: string, bytes: Uint8Array): Sniffed => {
   if (startsWith(bytes, zip) || startsWith(bytes, ole)) return Sniffed.cases.Archive.make({})
@@ -254,6 +282,8 @@ class FileMetadata extends S.Opaque<FileMetadata, { readonly brand: unique symbo
  * says what is wrong with the file and what to do, `FileMoved` when the file changed on disk after it was chosen, or
  * `ChunkNotLoaded` when the reader for its format could not be fetched (a newer version is out). Format comes from the
  * bytes; a misleading extension gets a Note.
+ *
+ * @category programs
  */
 export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
   input: ReadSpreadsheetInput

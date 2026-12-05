@@ -43,10 +43,37 @@ import { TotalCells } from "./values/TotalCells.value.ts"
 /**
  * The word the region shows for a filter, from the words it was given.
  *
- * @example filterWord(defaultReviewWords, FilterId.Enum.Needs) // "Needs a decision"
+ * @category formatting
  */
 export const filterWord: {
+  /**
+   * Data-last: choose the state before supplying the screen’s words.
+   *
+   * **Example** (Reading the default filter label)
+   *
+   * ```ts
+   * import { filterWord } from "@inventory/review/Draft/DraftWords.rules"
+   * import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+   *
+   * filterWord("Needs")(defaultReviewWords)
+   * // => "Needs a decision"
+   * ```
+   */
   (filter: FilterId): (words: ReviewWords) => string
+  /**
+   * Data-first: read the state’s label from these screen words.
+   *
+   * **Example** (Showing the screen’s own filter label)
+   *
+   * ```ts
+   * import { filterWord } from "@inventory/review/Draft/DraftWords.rules"
+   * import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+   *
+   * const words = { ...defaultReviewWords, needs: "Review next" }
+   * filterWord(words, "Needs")
+   * // => "Review next"
+   * ```
+   */
   (words: ReviewWords, filter: FilterId): string
 } = dual(2, (words: ReviewWords, filter: FilterId): string =>
   FilterId.match(filter, {
@@ -63,10 +90,37 @@ export const filterWord: {
 /**
  * The word the region shows for how a ready row was decided, from the words it was given.
  *
- * @example decidedWord(defaultReviewWords, Decided.Enum.Kept) // "Kept"
+ * @category formatting
  */
 export const decidedWord: {
+  /**
+   * Data-last: choose the state before supplying the screen’s words.
+   *
+   * **Example** (Reading the default decided label)
+   *
+   * ```ts
+   * import { decidedWord } from "@inventory/review/Draft/DraftWords.rules"
+   * import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+   *
+   * decidedWord("Kept")(defaultReviewWords)
+   * // => "Kept"
+   * ```
+   */
   (decided: Decided): (words: ReviewWords) => string
+  /**
+   * Data-first: read the state’s label from these screen words.
+   *
+   * **Example** (Showing the screen’s own decided label)
+   *
+   * ```ts
+   * import { decidedWord } from "@inventory/review/Draft/DraftWords.rules"
+   * import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+   *
+   * const words = { ...defaultReviewWords, kept: "Retained" }
+   * decidedWord(words, "Kept")
+   * // => "Retained"
+   * ```
+   */
   (words: ReviewWords, decided: Decided): string
 } = dual(2, (words: ReviewWords, decided: Decided): string =>
   Decided.match(decided, {
@@ -87,17 +141,13 @@ export const importSummaryFor =
   (views: ReadonlyArray<RowView>): ReadonlyArray<{ readonly label: string; readonly count: number }> => {
     const say = reader.say(regionControls)
     const c = RegionControl.cases
-    const tally = { Accepted: 0, Kept: 0, Edited: 0, Auto: 0, Plain: 0 }
-    for (const view of views)
-      if (RowView.guards.Ready(view))
-        O.match(view.decided, {
-          onNone: () => {
-            tally.Plain += 1
-          },
-          onSome: (decided) => {
-            tally[decided] += 1
-          }
-        })
+    const tally = A.reduce(views, { Accepted: 0, Kept: 0, Edited: 0, Auto: 0, Plain: 0 }, (counts, view) => {
+      if (!RowView.guards.Ready(view)) return counts
+      return O.match(view.decided, {
+        onNone: () => ({ ...counts, Plain: counts.Plain + 1 }),
+        onSome: (kind) => ({ ...counts, [kind]: counts[kind] + 1 })
+      })
+    })
     return A.filter(
       [
         { label: say(c.AcceptedSummary.make({})), count: tally.Accepted },
@@ -110,10 +160,18 @@ export const importSummaryFor =
     )
   }
 
-/** The import summary when no reader was supplied. */
+/**
+ * The import summary when no reader was supplied.
+ *
+ * @category formatting
+ */
 export const importSummary = importSummaryFor(English.words)
 
-/** The caller's kinds by id. */
+/**
+ * The caller's kinds by id.
+ *
+ * @category getters
+ */
 export const kindsOf = (kinds: ReadonlyArray<ProblemKind>): HashMap.HashMap<string, ProblemKind> =>
   HashMap.fromIterable(A.map(kinds, (kind) => [kind.id, kind] as const))
 
@@ -121,6 +179,8 @@ export const kindsOf = (kinds: ReadonlyArray<ProblemKind>): HashMap.HashMap<stri
  * Why a row is where it is, in one sentence for the person: the caller's reason for a row with a problem (whatever
  * its kind, with a fix or none), else its fix's evidence, else the kind's `help`, else its label; the status word for
  * a row left out or already there; nothing for a ready row.
+ *
+ * @category getters
  */
 export const reasonOf = (input: {
   readonly view: RowView
@@ -181,6 +241,8 @@ export const readerReasonOf =
 /**
  * The lines of the file of rows that will not be imported: a header, then each such row with its reason and the
  * file's values. `heldCsv` (`./heldCsv.ts`) writes them out.
+ *
+ * @category formatting
  */
 export function heldLines(input: {
   readonly views: ReadonlyArray<RowView>
@@ -216,6 +278,8 @@ export function heldLines(input: {
 /**
  * A model's guess its guard rated low: never a row's one-press answer (`Fix.weakGuess`). The row asks the person to
  * type the value, and the guess is offered beside the box with its evidence.
+ *
+ * @category formatting
  */
 export const weakGuess = Fix.weakGuess
 
@@ -224,6 +288,8 @@ export const weakGuess = Fix.weakGuess
  * never applied in one press or for a group (Benjamin, 2026-11-26, as for a stored proposal with none). Its choices
  * are `to` and the alternatives. An alternative longer than a spreadsheet cell holds is never offered: picking it
  * would write a value no decision can hold (Benjamin, 2026-12-01).
+ *
+ * @category getters
  */
 export const choicesOf = (fix: {
   readonly to: string
@@ -235,42 +301,107 @@ export const choicesOf = (fix: {
     (fix) => [fix.to, ...A.filter(fix.why.alternatives, S.is(CellText))] as const
   )
 
-/** What a button that takes `value` says for it: the fix's own words for the value (`why.labels`), else the value. */
-export const valueText = dual<
+/**
+ * What a button that takes `value` says for it: the fix's own words for the value (`why.labels`), else the value.
+ *
+ * @category formatting
+ */
+export const valueText: {
+  /**
+   * Data-last. Using the original spelling for an unlisted choice.
+   *
+   * **Example** (Using the original spelling for an unlisted choice)
+   *
+   * ```ts
+   * import { valueText } from "@inventory/review/Draft/DraftWords.rules"
+   *
+   * const fix = { to: "EA", why: { alternatives: ["BOX"], labels: ["Each", "Box of units"] } }
+   *
+   * valueText("SET")(fix) // => "SET"
+   * ```
+   */
   (
     value: string
-  ) => (fix: {
+  ): (fix: {
     readonly to: string
     readonly why: { readonly alternatives: ReadonlyArray<string>; readonly labels: ReadonlyArray<string> }
-  }) => string,
+  }) => string
+  /**
+   * Data-first. Showing the alternative’s label.
+   *
+   * **Example** (Showing the alternative’s label)
+   *
+   * ```ts
+   * import { valueText } from "@inventory/review/Draft/DraftWords.rules"
+   *
+   * const fix = { to: "EA", why: { alternatives: ["BOX"], labels: ["Each", "Box of units"] } }
+   *
+   * valueText(fix, "BOX") // => "Box of units"
+   * ```
+   */
   (
     fix: {
       readonly to: string
       readonly why: { readonly alternatives: ReadonlyArray<string>; readonly labels: ReadonlyArray<string> }
     },
     value: string
-  ) => string
->(2, (fix, value) => {
-  const at = Why.choicePosition(fix, value)
-  return O.match(
-    O.flatMap(at, (at) => A.get(fix.why.labels, at)),
-    { onNone: () => value, onSome: (label) => label }
-  )
-})
+  ): string
+} = dual(
+  2,
+  (
+    fix: {
+      readonly to: string
+      readonly why: { readonly alternatives: ReadonlyArray<string>; readonly labels: ReadonlyArray<string> }
+    },
+    value: string
+  ): string => {
+    const at = Why.choicePosition(fix, value)
+    return O.match(
+      O.flatMap(at, (at) => A.get(fix.why.labels, at)),
+      { onNone: () => value, onSome: (label) => label }
+    )
+  }
+)
 
 /**
  * The column a pick of `value` writes: the fix's own column, or the one its `why.targets` names for that value.
  *
- * @example columnFor({ column: "isActive", to: "false", why: { alternatives: [""], targets: ["isActive", "discontinuedOn"] } }, "") // "discontinuedOn"
+ * @category getters
  */
-export const columnFor = dual<
+export const columnFor: {
+  /**
+   * Data-last. Keeping the original column for an unlisted choice.
+   *
+   * **Example** (Keeping the original column for an unlisted choice)
+   *
+   * ```ts
+   * import { columnFor } from "@inventory/review/Draft/DraftWords.rules"
+   *
+   * const fix = { column: "isActive", to: "false", why: { alternatives: [""], targets: ["isActive", "discontinuedOn"] } }
+   *
+   * columnFor("new")(fix) // => "isActive"
+   * ```
+   */
   (
     value: string
-  ) => (fix: {
+  ): (fix: {
     readonly column: string
     readonly to: string
     readonly why: { readonly alternatives: ReadonlyArray<string>; readonly targets: ReadonlyArray<string> }
-  }) => string,
+  }) => string
+  /**
+   * Data-first. Choosing the alternative column for a cleared value.
+   *
+   * **Example** (Choosing the alternative column for a cleared value)
+   *
+   * ```ts
+   * import { columnFor } from "@inventory/review/Draft/DraftWords.rules"
+   *
+   * const fix = { column: "isActive", to: "false", why: { alternatives: [""], targets: ["isActive", "discontinuedOn"] } }
+   *
+   * columnFor(fix, "") // => "discontinuedOn"
+   * ```
+   */
   (
     fix: {
       readonly column: string
@@ -278,14 +409,24 @@ export const columnFor = dual<
       readonly why: { readonly alternatives: ReadonlyArray<string>; readonly targets: ReadonlyArray<string> }
     },
     value: string
-  ) => string
->(2, (fix, value) => {
-  const at = Why.choicePosition(fix, value)
-  return O.match(
-    O.flatMap(at, (at) => A.get(fix.why.targets, at)),
-    { onNone: () => fix.column, onSome: (column) => column }
-  )
-})
+  ): string
+} = dual(
+  2,
+  (
+    fix: {
+      readonly column: string
+      readonly to: string
+      readonly why: { readonly alternatives: ReadonlyArray<string>; readonly targets: ReadonlyArray<string> }
+    },
+    value: string
+  ): string => {
+    const at = Why.choicePosition(fix, value)
+    return O.match(
+      O.flatMap(at, (at) => A.get(fix.why.targets, at)),
+      { onNone: () => fix.column, onSome: (column) => column }
+    )
+  }
+)
 
 /** A number as a cell writes it plainly: digits, thousands commas and a decimal part, with a minus before it. */
 const PlainNumber = S.String.check(
@@ -297,35 +438,78 @@ const isPlainNumber = S.is(PlainNumber)
  * A cell's text as its column draws it: through `display`, then with the row's unit after a plain number when the
  * column takes its unit from another (`unitFrom`). Empty stays empty.
  *
- * @example shownWith({ id: "quantityOnHand", label: "On hand", unitFrom: "uom" }, "120", { uom: "EA" }) // "120 EA"
+ * @category getters
  */
-export const shownWith = dual<
+export const shownWith: {
+  /**
+   * Data-last. Leaving an empty quantity empty.
+   *
+   * **Example** (Leaving an empty quantity empty)
+   *
+   * ```ts
+   * import { shownWith } from "@inventory/review/Draft/DraftWords.rules"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import * as O from "effect/Option"
+   *
+   * const cells = totalCells([], { uom: "EA" })
+   * const column = { display: (text: string) => text, unitFrom: O.some("uom") }
+   *
+   * shownWith("", cells)(column) // => ""
+   * ```
+   */
   (
     text: string,
     cells: TotalCells
-  ) => (column: { readonly display: ReviewColumn["display"]; readonly unitFrom: ReviewColumn["unitFrom"] }) => string,
+  ): (column: { readonly display: ReviewColumn["display"]; readonly unitFrom: ReviewColumn["unitFrom"] }) => string
+  /**
+   * Data-first. Displaying stock with the row’s unit.
+   *
+   * **Example** (Displaying stock with the row’s unit)
+   *
+   * ```ts
+   * import { shownWith } from "@inventory/review/Draft/DraftWords.rules"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import * as O from "effect/Option"
+   *
+   * const cells = totalCells([], { uom: "EA" })
+   * const column = { display: (text: string) => text, unitFrom: O.some("uom") }
+   *
+   * shownWith(column, "120", cells) // => "120 EA"
+   * ```
+   */
   (
     column: { readonly display: ReviewColumn["display"]; readonly unitFrom: ReviewColumn["unitFrom"] },
     text: string,
     cells: TotalCells
-  ) => string
->(3, (column, text, cells) => {
-  if (Str.isEmpty(text)) return text
-  const shown = column.display(text)
-  return O.match(column.unitFrom, {
-    onNone: () => shown,
-    onSome: (id) =>
-      O.match(TotalCells.text(cells, id), {
-        onNone: () => shown,
-        onSome: (text) => {
-          const unit = ReviewText.comparison(text)
-          return Str.isNonEmpty(unit) && isPlainNumber(ReviewText.comparison(shown)) ? `${shown} ${unit}` : shown
-        }
-      })
-  })
-})
+  ): string
+} = dual(
+  3,
+  (
+    column: { readonly display: ReviewColumn["display"]; readonly unitFrom: ReviewColumn["unitFrom"] },
+    text: string,
+    cells: TotalCells
+  ): string => {
+    if (Str.isEmpty(text)) return text
+    const shown = column.display(text)
+    return O.match(column.unitFrom, {
+      onNone: () => shown,
+      onSome: (id) =>
+        O.match(TotalCells.text(cells, id), {
+          onNone: () => shown,
+          onSome: (text) => {
+            const unit = ReviewText.comparison(text)
+            return Str.isNonEmpty(unit) && isPlainNumber(ReviewText.comparison(shown)) ? `${shown} ${unit}` : shown
+          }
+        })
+    })
+  }
+)
 
-/** Words in a "Why?" answer, heading excluded. The region's budget is 25. */
+/**
+ * Words in a "Why?" answer, heading excluded. The region's budget is 25.
+ *
+ * @category getters
+ */
 export const whyWordCount = (why: { readonly basis: Why["basis"]; readonly detail: Why["detail"] }): number => {
   const count = (text: string) => A.length(A.filter(Str.split(text, /\s+/), Str.isNonEmpty))
   return count(why.basis) + O.match(why.detail, { onNone: () => 0, onSome: count })
@@ -340,7 +524,20 @@ const wordsOf = (text: string): ReadonlyArray<string> => A.filter(Str.split(text
  * A "Why?" answer as the screen shows it: whole within 25 words, else cut there with an ellipsis. The cap is for the
  * eye only: a model's longer evidence never holds a row back (Benjamin, 2026-12-01).
  *
- * @example whyShown({ basis: "Seven rows use Washer.", detail: O.none() }) // { basis: "Seven rows use Washer.", detail: none }
+ * **Example** (Showing short evidence without adding detail)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { whyShown } from "@inventory/review/Draft/DraftWords.rules"
+ *
+ * const shown = whyShown({ basis: "Seven rows use Washer.", detail: O.none() })
+ * shown.basis
+ * // => "Seven rows use Washer."
+ * O.isNone(shown.detail)
+ * // => true
+ * ```
+ *
+ * @category formatting
  */
 export const whyShown = (why: {
   readonly basis: Why["basis"]
@@ -361,13 +558,25 @@ export const whyShown = (why: {
   })
 }
 
-/** "1 row", "5 rows". */
+/**
+ * "1 row", "5 rows".
+ *
+ * @category formatting
+ */
 export const rowsWord = (n: number): string => `${n} ${n === 1 ? "row" : "rows"}`
 
-/** A choice's words on its button: the label, its note after a comma, and "(suggested)" when the caller suggests it. */
+/**
+ * A choice's words on its button: the label, its note after a comma, and "(suggested)" when the caller suggests it.
+ *
+ * @category formatting
+ */
 export const choiceText = Choice.buttonText
 
-/** The choice the person picked on a row with `problem.choices`, while the row's value is one of them. */
+/**
+ * The choice the person picked on a row with `problem.choices`, while the row's value is one of them.
+ *
+ * @category getters
+ */
 export const pickedChoice = (view: RowView): O.Option<Choice> =>
   O.flatMap(
     O.filter(
@@ -386,6 +595,8 @@ export const pickedChoice = (view: RowView): O.Option<Choice> =>
 /**
  * A group heading's button: the change by its `label` (rows that end in different values) or by its value, for the
  * rows ticked under it or, where each row keeps its own answers (`rowAction`) and has no tick, for all of them.
+ *
+ * @category formatting
  */
 export const groupUse = (input: { readonly group: FixGroup; readonly n: number; readonly ticks: boolean }): string => {
   const { group } = input
@@ -397,7 +608,11 @@ export const groupUse = (input: { readonly group: FixGroup; readonly n: number; 
   return `${change} ${input.ticks ? `for the ${input.n} ticked` : `for all ${input.n}`}`
 }
 
-/** A column's name inside a sentence: lower case, except a name in capitals ("SKU") or one with a capital inside it. */
+/**
+ * A column's name inside a sentence: lower case, except a name in capitals ("SKU") or one with a capital inside it.
+ *
+ * @category formatting
+ */
 export const inSentence = (label: string): string =>
   label === ReviewText.capital(label) || /.[A-Z]/.test(label) ? label : ReviewText.word(label)
 
@@ -406,12 +621,24 @@ export const inSentence = (label: string): string =>
  * column's name, so no article has to be guessed ("a item #", "a why" were wrong, and "an SKU" or "a SKU" depends on
  * how it is said). The outcome is named, as every button here names its outcome.
  *
- * @example askFor("Item #") // "Set item #"
- * @example askFor("SKU") // "Set SKU"
+ * **Example** (Turning an item column into an edit prompt)
+ *
+ * ```ts
+ * import { askFor } from "@inventory/review/Draft/DraftWords.rules"
+ *
+ * askFor("Item #") // => "Set item #"
+ * askFor("SKU") // => "Set SKU"
+ * ```
+ *
+ * @category formatting
  */
 export const askFor = (label: string): string => `Set ${inSentence(ReviewText.comparison(label))}`
 
-/** How a sentence names a row after "row". */
+/**
+ * How a sentence names a row after "row".
+ *
+ * @category getters
+ */
 export const rowName = ReviewRow.nameOf
 
 /** The most of a value a step's label shows, so the label stays within `undoLabelMax` (200) with its words. */
@@ -421,7 +648,15 @@ const labelValueMax = 120
  * A value as a step's label names it: whole when short, else its first 119 characters and an ellipsis, so a group
  * choice of a long value never makes a label saved progress cannot keep (Benjamin, 2026-12-01).
  *
- * @example labelValue("40 L") // "40 L"
+ * **Example** (Keeping a measurement and its unit together)
+ *
+ * ```ts
+ * import { labelValue } from "@inventory/review/Draft/DraftWords.rules"
+ *
+ * labelValue("40 L") // => "40 L"
+ * ```
+ *
+ * @category formatting
  */
 export const labelValue = (value: string): string =>
   Str.length(value) > labelValueMax ? `${Str.takeLeft(value, labelValueMax - 1)}…` : value
@@ -429,10 +664,33 @@ export const labelValue = (value: string): string =>
 /**
  * A count and its noun, one or many: `plural(3, "row", "rows")` is "3 rows".
  *
- * @category words
- * @since 0.0.0
+ * @category formatting
  */
 export const plural: {
+  /**
+   * Data-last: choose both noun forms before counting.
+   *
+   * **Example** (Counting a single row)
+   *
+   * ```ts
+   * import { plural } from "@inventory/review/Draft/DraftWords.rules"
+   *
+   * plural("row", "rows")(1)
+   * // => "1 row"
+   * ```
+   */
   (one: string, many: string): (n: number) => string
+  /**
+   * Data-first: format the supplied count and noun.
+   *
+   * **Example** (Counting an empty selection)
+   *
+   * ```ts
+   * import { plural } from "@inventory/review/Draft/DraftWords.rules"
+   *
+   * plural(0, "row", "rows")
+   * // => "0 rows"
+   * ```
+   */
   (n: number, one: string, many: string): string
 } = dual(3, (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`)

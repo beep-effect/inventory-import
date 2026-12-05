@@ -18,9 +18,18 @@ const tones = {
   Outline: "border border-input bg-transparent text-foreground"
 } as const
 
+/**
+ * The visual treatment available for a status pill.
+ *
+ * @category models
+ */
 export type Tone = keyof typeof tones
 
-/** What `StatusPill` takes: its tone, an icon where it helps, and its words. */
+/**
+ * What `StatusPill` takes: its tone, an icon where it helps, and its words.
+ *
+ * @category models
+ */
 export type StatusPillProps = {
   readonly tone: Tone
   readonly icon?: React.ReactNode
@@ -28,7 +37,11 @@ export type StatusPillProps = {
   readonly className?: string
 }
 
-/** A small status label. Colour is never the only signal: always pass words, and an icon where it helps. */
+/**
+ * A small status label. Colour is never the only signal: always pass words, and an icon where it helps.
+ *
+ * @category constructors
+ */
 export function StatusPill(props: StatusPillProps) {
   return (
     <span

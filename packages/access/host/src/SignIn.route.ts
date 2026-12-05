@@ -1,10 +1,10 @@
 /**
- * SIGN-IN. Better Auth through @beep/better-auth, with this app's options (AuthOptions.config.ts) and settings (Auth.config.ts),
- * and its routes at /api/auth/* beside the HttpApi (never versioned: it is Better Auth's contract, and its browser
- * client's base path). Handlers never call it: they read `CurrentActor`, which SessionIdentity.adapter.ts resolves from the
- * session it looks up. A write another site asked the browser to send is refused here first, by the same rule as the
- * app's own API (`RequestSource.allows`), before Better Auth's own origin and CSRF checks: two locks, and the first one
- * is ours and tested.
+ * Serve Better Auth at `/api/auth/*` beside the app's HTTP API. The path belongs to Better Auth's browser contract.
+ *
+ * **Details**
+ *
+ * Handlers read `CurrentActor` from the session resolved by the identity adapter. The app's cross-site rule
+ * refuses writes from other origins before Better Auth checks origin and CSRF.
  *
  * @packageDocumentation
  */
@@ -32,6 +32,7 @@ import * as Span from "@beep/observability/Span"
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { mayCreateAccount } from "@inventory/access-domain/Session/SignUp.rules"
 import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
+import { UsernameDirectory } from "@inventory/access-domain/Username/UsernameDirectory.port"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
@@ -48,6 +49,8 @@ import { testAccountPassword } from "./TestAccounts.config.ts"
  * `BETTER_AUTH_SECRET` stops the Worker (`BetterAuthConfigError`): sessions signed with a guessable key can be forged.
  * In development `bun run dev` has written one into `.dev.vars`; without it a random one is made, and sessions then end
  * whenever the dev server restarts.
+ *
+ * @category layers
  */
 export const signIn = (options: {
   readonly database: D1Database
@@ -69,6 +72,7 @@ export const signIn = (options: {
 }) =>
   Layer.unwrap(
     Effect.gen(function* () {
+      const registry = yield* Effect.serviceOption(UsernameDirectory)
       const settings = yield* authSettings({ production: options.production })
       const context = yield* Effect.context()
       return BetterAuth.layer(
@@ -103,7 +107,12 @@ export const signIn = (options: {
           const composed = composeAuth({
             rules: built,
             store: AuthStore.Enum.D1,
-            declared: authPlugins({ signInCodes: options.signInCodes, directory: O.none() })
+            declared: authPlugins({
+              challenge: O.none(),
+              usernames: O.map(registry, ({ client }) => client),
+              signInCodes: options.signInCodes,
+              directory: O.none()
+            })
           })
           return options.configureReference(composed)
         }
@@ -121,7 +130,11 @@ const refused = HttpServerResponse.schemaJson(CrossSiteRequest)(CrossSiteRequest
   )
 )
 
-/** Better Auth's endpoints at /api/auth/*, served by the same router as the HttpApi, behind the cross-site rule. */
+/**
+ * Better Auth's endpoints at /api/auth/*, served by the same router as the HttpApi, behind the cross-site rule.
+ *
+ * @category layers
+ */
 export const SignInRoute = BetterAuth.route({
   basePath: "/api/auth",
   guard: dual(

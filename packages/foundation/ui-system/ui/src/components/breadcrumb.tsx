@@ -80,11 +80,46 @@ function BreadcrumbEllipsis({ className, ...props }: React.ComponentProps<"span"
 }
 
 export {
+  /**
+   * Find the current location within the navigation landmark for the breadcrumb trail.
+   *
+   * @category constructors
+   */
   Breadcrumb,
+  /**
+   * Follow the ordered steps from a parent location to the current page.
+   *
+   * @category constructors
+   */
   BreadcrumbList,
+  /**
+   * Present a single step within the ordered breadcrumb trail.
+   *
+   * @category constructors
+   */
   BreadcrumbItem,
+  /**
+   * Follow a parent location using an anchor or the router link supplied as its child.
+   *
+   * @category constructors
+   */
   BreadcrumbLink,
+  /**
+   * Identify the current page at the end of the trail with its accessible current-page marker.
+   *
+   * @category constructors
+   */
   BreadcrumbPage,
+  /**
+   * See a divider between locations without hearing it announced as another step.
+   *
+   * @category constructors
+   */
   BreadcrumbSeparator,
+  /**
+   * Recognize that intermediate locations in a long breadcrumb trail have been omitted.
+   *
+   * @category constructors
+   */
   BreadcrumbEllipsis
 }

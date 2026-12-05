@@ -23,6 +23,8 @@ import { StartedBeforeUpdate } from "./StartedBeforeUpdate.component.tsx"
  * will import. The rows and proposals come from the same pure review the server runs at the confirm. Working out a
  * review of 50,000 rows takes the browser most of a second in one go: the skeleton is drawn first (a deferred value),
  * so the person sees what is coming instead of the last screen standing still.
+ *
+ * @category models
  */
 export type ReviewStepProps = {
   readonly view: ImportView
@@ -30,6 +32,11 @@ export type ReviewStepProps = {
   readonly canImport: boolean
 }
 
+/**
+ * Render the review stage for the current import.
+ *
+ * @category constructors
+ */
 export function ReviewStep(props: ReviewStepProps) {
   const painted = React.useDeferredValue(true, false)
   const say = useAtomValue(readerWording).say(reviewScreen)

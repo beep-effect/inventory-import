@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -176,15 +177,17 @@ describe("progress", () => {
   it("follows a CSV whose first pieces are shorter than its last, without passing the total", () => {
     // Short rows first make the estimate too low; it rises with the rows read and ends at the count.
     const total = 4_000_000
-    let rows = 0
-    for (let chars = 250_000; chars <= total; chars += 250_000) {
-      rows += chars <= 1_000_000 ? 6_000 : 2_500
-      const about = rowsAbout({ rowsRead: rows, charsRead: chars, charsTotal: total })
+    const pieceSize = 250_000
+    const rows = Iterable.reduce(Iterable.range(1, total / pieceSize), 0, (rowsSoFar, piece) => {
+      const chars = piece * pieceSize
+      const rowsRead = rowsSoFar + (chars <= 1_000_000 ? 6_000 : 2_500)
+      const about = rowsAbout({ rowsRead, charsRead: chars, charsTotal: total })
       const { done, total: shown } = progressOf({
-        state: reading({ rowsRead: rows, rowsAbout: O.some(about), exact: false })
+        state: reading({ rowsRead, rowsAbout: O.some(about), exact: false })
       })
       expect(shown).toEqual(O.some(Math.max(done, about)))
-    }
+      return rowsRead
+    })
     expect(rowsAbout({ rowsRead: rows, charsRead: total, charsTotal: total })).toBe(rows)
   })
 

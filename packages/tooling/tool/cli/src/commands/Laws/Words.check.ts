@@ -8,6 +8,8 @@
  * package (`internal/uiPackages.ts`): each package's `src/`, the app's `src/web/`, never a test and never the kit's
  * vendored folders. What it reads in a file, and what that reading leaves out, is in `internal/wordsCode.ts`.
  *
+ * **Details**
+ *
  * `ledgers/words.json` (in each package) names the files that break the rule today, each with how many names, which only
  * falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
  * its first place. A file's line comes off in the commit that fixes it.
@@ -43,29 +45,40 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
-import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+import {
+  codeFiles,
+  ledgerFindingLines,
+  ledgerLawCases,
+  listedPlaces,
+  standingFindingFields,
+  unreadFindingCase
+} from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
 import { WordsKind, readWords } from "./internal/wordsCode.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const wordsLedger = ledgerShard("words")
 
 /** The rule's home, from the root: every sentence points to it. */
 const standard = "docs/ui.md"
 
 /**
+ * Every ...Words value is a table in a .data.ts and every ...Sentence function is in a .rules.ts, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws words` finds: nothing; a refusal and each place, with its name and kind; a listed file whose number
  * moved; what the ledger says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const WordsFinding = S.TaggedUnion({
-  Clean: {
-    listed: S.Int.pipe(
-      S.annotateKey({ description: "How many files the ledger still lists, each holding its number of places" })
-    )
-  },
+  Clean: listedPlaces,
   ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
@@ -77,11 +90,7 @@ export const WordsFinding = S.TaggedUnion({
       })
     )
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    ...standingFindingFields()
-  },
+  Standing: standingFindingFields(),
   Unread: unreadFindingCase()
 }).pipe(
   $I.annotate("WordsFinding", {
@@ -90,19 +99,14 @@ export const WordsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `WordsFinding`.
- *
- * @category models
- */
 export type WordsFinding = typeof WordsFinding.Type
 
-/**
- * The encoded value of `WordsFinding`, written out.
- *
- * @category models
- */
 export declare namespace WordsFinding {
+  /**
+   * The encoded form accepted by the `WordsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }
@@ -146,7 +150,7 @@ const notRead = `the UI packages' src/ and the app's src/web/ are read but tests
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const wordsSentence: (finding: WordsFinding) => Line = WordsFinding.match({
   // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
@@ -163,16 +167,24 @@ export const wordsSentence: (finding: WordsFinding) => Line = WordsFinding.match
   Unheld: () => err(`words:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: ({ kind, name, place, tables }) => err(`${place}  ${insteadOf({ kind, name, tables })}`),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
+  ...ledgerFindingLines
 })
 
 /**
  * Whether a file, from the root, is one the law reads: house source of a UI package, under its `src/` (the app's
  * `src/web/`), and no test.
  *
- * @example isWordsRead(packages)("packages/catalog/web/src/Notices/Notices.rules.ts") // true
+ * **Example** (Including a notices rule in the UI words check)
+ *
+ * ```ts
+ * import { UiPackage } from "./internal/uiPackages.ts"
+ * import { isWordsRead } from "./Words.check.ts"
+ *
+ * const ui = UiPackage.make({ dir: "packages/catalog/web/", layer: "web", folder: "packages/catalog/web/" })
+ * isWordsRead([ui])("packages/catalog/web/src/Notices/Notices.rules.ts") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const isWordsRead =
   (packages: ReadonlyArray<UiPackage>) =>
@@ -221,7 +233,17 @@ const againstLedger =
  * Whether a file's package may hold a table of words: its layer is one the registry's `data` kind names, so a
  * `.data.ts` there passes `laws block-files`. The client's is not.
  *
- * @example holdsTables(packages)("packages/client/src/SayError.rules.ts") // false
+ * **Example** (Keeping word tables out of the client package)
+ *
+ * ```ts
+ * import { UiPackage } from "./internal/uiPackages.ts"
+ * import { holdsTables } from "./Words.check.ts"
+ *
+ * const ui = UiPackage.make({ dir: "packages/client/", layer: "client", folder: "packages/client/" })
+ * holdsTables([ui])("packages/client/src/SayError.rules.ts") // => false
+ * ```
+ *
+ * @category predicates
  */
 export const holdsTables =
   (packages: ReadonlyArray<UiPackage>) =>
@@ -253,7 +275,7 @@ const placesIn = Effect.fn("Words.placesIn")(function* (at: {
  * Reads the house source of every UI package git would commit, from the repository's root, and holds what it finds to
  * the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const words = Effect.fn("Words.words")(function* (): Effect.fn.Return<
   ReadonlyArray<WordsFinding>,

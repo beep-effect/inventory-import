@@ -11,6 +11,10 @@ import { Trouble } from "./OpenRouter.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * No model could answer
+ *
+ * **Details**
+ *
  * No model could answer. `trouble` says which kind; `retryable` whether trying again later may help. The provider's
  * own text went to the log, never into this error.
  *
@@ -20,12 +24,12 @@ export class ModelUnavailable extends S.TaggedError<ModelUnavailable, { readonly
   $I.id("ModelUnavailable")
 )("ModelUnavailable", Trouble.fields, { description: "No model could answer" }) {}
 
-/**
- * `ModelUnavailable` on the wire.
- *
- * @category errors
- */
 export declare namespace ModelUnavailable {
+  /**
+   * The model refusal, with the kind of failure and whether it may be retried.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ModelUnavailable"
     readonly trouble: ModelTrouble.Encoded

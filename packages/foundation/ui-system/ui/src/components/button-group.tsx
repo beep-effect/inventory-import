@@ -73,4 +73,29 @@ function ButtonGroupSeparator({
   )
 }
 
-export { ButtonGroup, ButtonGroupSeparator, ButtonGroupText, buttonGroupVariants }
+export {
+  /**
+   * Use related buttons arranged as a single group of controls.
+   *
+   * @category constructors
+   */
+  ButtonGroup,
+  /**
+   * See a dividing rule between adjacent button-group actions.
+   *
+   * @category constructors
+   */
+  ButtonGroupSeparator,
+  /**
+   * Read a label alongside the buttons in a group.
+   *
+   * @category constructors
+   */
+  ButtonGroupText,
+  /**
+   * Choose CSS classes for the orientation of a button group.
+   *
+   * @category converting
+   */
+  buttonGroupVariants
+}

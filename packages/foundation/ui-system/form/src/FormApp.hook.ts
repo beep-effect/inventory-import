@@ -18,6 +18,11 @@ import {
 } from "./Form.component.tsx"
 import { fieldContext, formContext } from "./Form.hook.ts"
 
+/**
+ * Create a TanStack form while binding the design system's fields and submit controls.
+ *
+ * @category constructors
+ */
 export const { useAppForm } = createFormHook({
   fieldContext,
   formContext,

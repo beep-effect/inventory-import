@@ -28,8 +28,13 @@ export const AccessAdaptersD1 = Layer.mergeAll(MemberDirectoryD1, PeopleStoreD1,
  *
  * @category layers
  */
-export const accessServices = (build: { readonly production: boolean; readonly emailCode?: boolean }) =>
-  Sessions.layer(build).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
+export const accessServices = (build: {
+  readonly production: boolean
+  readonly passkey?: boolean
+  readonly authenticator?: boolean
+  readonly emailCode?: boolean
+  readonly widgetSiteKey?: string | undefined
+}) => Sessions.layer(build).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
 
 /**
  * The access context on D1 and Better Auth, for a build. The `Identity` middleware is not in it: the app chooses
@@ -38,5 +43,10 @@ export const accessServices = (build: { readonly production: boolean; readonly e
  *
  * @category layers
  */
-export const AccessLive = (build: { readonly production: boolean; readonly emailCode?: boolean }) =>
-  accessServices(build).pipe(Layer.provideMerge(AccessAdaptersD1))
+export const AccessLive = (build: {
+  readonly production: boolean
+  readonly passkey?: boolean
+  readonly authenticator?: boolean
+  readonly emailCode?: boolean
+  readonly widgetSiteKey?: string | undefined
+}) => accessServices(build).pipe(Layer.provideMerge(AccessAdaptersD1))

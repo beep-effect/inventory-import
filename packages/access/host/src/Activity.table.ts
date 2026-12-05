@@ -3,6 +3,8 @@
  * its organization and pointing at its member by `(organizationId, actorId)`. `reference` came after the rest, so it
  * is the last column.
  *
+ * **Details**
+ *
  * The check on `reference` is stored unnamed; it is declared here under the name a check takes, and the database is
  * not renamed until the checks ship.
  *
@@ -19,7 +21,7 @@ import { activityChecks } from "./internal/activityChecks.ts"
 /**
  * `activity`: one line of the audit trail.
  *
- * @category tables
+ * @category models
  */
 export const activity = sqliteTable(
   "activity",

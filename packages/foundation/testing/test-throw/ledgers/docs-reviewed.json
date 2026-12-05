@@ -1,6 +1,6 @@
 {
-  "base": "8e93159cc00358de489a71c5de1089f567e92f33",
+  "base": "0d781e7c2cc904266ed9e94dd2aed02e3409fb8e",
   "exports": {
-    "RootDeclaration:Value:@beep/test-throw/throwInTest.throwInTest": "2ccdd23281c19fd2877fd2e5b58b4c399aa78d31b20a216e3612127bb0065541:8ca3a53cbd29101d7c32b6009c7e62529943560aa69e3651f0374b7e29ffe063"
+    "RootDeclaration:Value:@beep/test-throw.throwInTest": "2ccdd23281c19fd2877fd2e5b58b4c399aa78d31b20a216e3612127bb0065541:3eb3ef1b4d7e5dd3baf8dada3353239d8ffe3147deb1799b467b935b95b3f344"
   }
 }

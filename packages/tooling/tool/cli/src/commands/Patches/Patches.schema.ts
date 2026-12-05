@@ -2,6 +2,8 @@
  * A patch to a dependency, as the repository keeps one (docs/patches.md): one file a defect, with a header that says
  * what it applies to, where the defect is reported, why the repository needs it and when it goes.
  *
+ * **Details**
+ *
  * bun reads one patch file a package, so the patches of a package are kept in one folder, a file each, and the file
  * bun reads is those files one after another, in the order of their names.
  *
@@ -54,6 +56,10 @@ export const headerFields = HeaderField.literals
 const HeaderText = S.Trim.check(S.isNonEmpty())
 
 /**
+ * What a patch applies to, where it is reported, why and until when
+ *
+ * **Details**
+ *
  * A patch's header: the lines above its first `diff --git`.
  *
  * `appliesTo` is the package's resolution as `bun.lock` writes it after the `@`: an exact version for a package from
@@ -61,7 +67,7 @@ const HeaderText = S.Trim.check(S.isNonEmpty())
  * name carries the commit). So a patch for a version that is no longer installed is one whose `appliesTo` the
  * lockfile no longer holds.
  *
- * @category schemas
+ * @category models
  */
 export class PatchHeader extends S.Class<PatchHeader, { readonly brand: unique symbol }>($I.id("PatchHeader"))(
   {
@@ -81,8 +87,12 @@ export class PatchHeader extends S.Class<PatchHeader, { readonly brand: unique s
   { description: "What a patch applies to, where it is reported, why and until when" }
 ) {}
 
-/** `PatchHeader` as it is written. */
 export declare namespace PatchHeader {
+  /**
+   * `PatchHeader` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly package: string
     readonly appliesTo: string
@@ -114,10 +124,18 @@ const PatchRead = S.TaggedUnion({
 
 type PatchRead = typeof PatchRead.Type
 
-/** Evidence cases for the header read from patch text. */
+/**
+ * Evidence cases for the header read from patch text.
+ *
+ * @category constants
+ */
 export const patchReadGuards = PatchRead.guards
 
-/** The header of a patch whose fields are all present. */
+/**
+ * The header of a patch whose fields are all present.
+ *
+ * @category getters
+ */
 export const patchHeader = (read: PatchRead): O.Option<PatchHeader> =>
   PatchRead.guards.Complete(read) ? O.some(read.header) : O.none()
 
@@ -137,9 +155,18 @@ const Without = S.TaggedUnion({
 }).pipe($I.annotate("Without", { description: "The result of preparing a package with patches left out" }))
 
 type Without = typeof Without.Type
+/**
+ * The result of preparing a package with patches left out
+ *
+ * @category models
+ */
 export type { Without }
 
-/** Constructors and guards for preparing a package with patches left out. */
+/**
+ * Constructors and guards for preparing a package with patches left out.
+ *
+ * @category constants
+ */
 export const patchPreparation = {
   ...Without.cases,
   isStopped: Without.guards.Stopped,
@@ -168,9 +195,46 @@ class Refused extends S.Opaque<Refused, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Refused", { description: "The first patch git could not apply" }))
 ) {}
 
-export type { PatchFile, PatchRead, PatchSet, Patches, Refused }
+/**
+ * A patch file and what its text names
+ *
+ * @category models
+ */
+export type { PatchFile }
 
-/** Constructs the records assembled while inventorying and applying patches. */
+/**
+ * The header and file paths read from patch text
+ *
+ * @category models
+ */
+export type { PatchRead }
+
+/**
+ * The ordered patches of one package
+ *
+ * @category models
+ */
+export type { PatchSet }
+
+/**
+ * The patch inventory read from the repository
+ *
+ * @category models
+ */
+export type { Patches }
+
+/**
+ * The first patch git could not apply
+ *
+ * @category models
+ */
+export type { Refused }
+
+/**
+ * Constructs the records assembled while inventorying and applying patches.
+ *
+ * @category constants
+ */
 export const patchInventory = {
   file: PatchFile.make,
   set: PatchSet.make,
@@ -226,9 +290,13 @@ const patchReadOf = (text: string): PatchRead => {
 }
 
 /**
+ * A patch file's text, read as its header and the paths it touches
+ *
+ * **Details**
+ *
  * A patch file's text read as its header and the paths it touches. Only read: a patch is written by hand.
  *
- * @category schemas
+ * @category models
  */
 export const PatchText = S.String.pipe(
   S.decodeTo(S.toType(PatchRead), {
@@ -238,11 +306,14 @@ export const PatchText = S.String.pipe(
   $I.annotate("PatchText", { description: "A patch file's text, read as its header and the paths it touches" })
 )
 
-/** The decoded value of `PatchText`. */
 export type PatchText = typeof PatchText.Type
 
-/** The encoded value of `PatchText`, written out. */
 export declare namespace PatchText {
+  /**
+   * The encoded value of `PatchText`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -250,18 +321,27 @@ export declare namespace PatchText {
  * Reads a patch file's text. A field is a line `Name: value`; a line that starts with a space continues the field
  * above it, so a reason can be more than one line.
  *
- * @example
- * yield* readPatch("Package: effect\nApplies-to: 4.1.5\nUpstream: not yet reported\nWhy: a\n  b\nRemove-when: c\nTest: test/x.test.ts\n\ndiff --git a/lib/a.js b/lib/a.js\n")
- * // { _tag: "Complete", header: { package: "effect", ..., why: "a b" }, touched: ["lib/a.js"] }
+ * **Example** (Joining a continued patch header and identifying the touched file)
  *
- * @category rules
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { readPatch } from "./Patches.schema.ts"
+ *
+ * const text = "Package: effect\nApplies-to: 4.1.5\nUpstream: not yet reported\nWhy: a\n  b\nRemove-when: c\nTest: test/x.test.ts\n\ndiff --git a/lib/a.js b/lib/a.js\n"
+ * const read = await Effect.runPromise(readPatch(text))
+ * read._tag // => "Complete"
+ * read._tag === "Complete" ? read.header.why : "" // => "a b"
+ * read.touched // => ["lib/a.js"]
+ * ```
+ *
+ * @category converting
  */
 export const readPatch = readerOf({ codec: PatchText, name: "PatchText" })
 
 /**
  * A patch's text with another `Applies-to`: the one line changed, every other byte as it was.
  *
- * @category rules
+ * @category combinators
  */
 export const withAppliesTo =
   (appliesTo: string) =>
@@ -269,10 +349,14 @@ export const withAppliesTo =
     Str.replace(/^Applies-to: ?.*$/m, `Applies-to: ${appliesTo}`)(text)
 
 /**
+ * The root package.json's patched and redirected dependencies
+ *
+ * **Details**
+ *
  * The parts of the root's `package.json` the patches are wired through: which file bun applies to which resolved
  * package, and which kept file a package is redirected to.
  *
- * @category schemas
+ * @category models
  */
 export class PatchedManifest extends S.Class<PatchedManifest, { readonly brand: unique symbol }>(
   $I.id("PatchedManifest")
@@ -291,9 +375,13 @@ export class PatchedManifest extends S.Class<PatchedManifest, { readonly brand: 
 ) {}
 
 /**
+ * The package and resolution a patchedDependencies key names
+ *
+ * **Details**
+ *
  * A key of `patchedDependencies`, taken apart: the package, and the resolution its patches apply to.
  *
- * @category schemas
+ * @category models
  */
 export class PatchTarget extends S.Opaque<PatchTarget, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -302,8 +390,12 @@ export class PatchTarget extends S.Opaque<PatchTarget, { readonly brand: unique 
   }).pipe($I.annotate("PatchTarget", { description: "The package and resolution a patchedDependencies key names" }))
 ) {}
 
-/** The encoded value of `PatchTarget`, written out. */
 export declare namespace PatchTarget {
+  /**
+   * The encoded value of `PatchTarget`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly package: string
     readonly appliesTo: string
@@ -313,17 +405,39 @@ export declare namespace PatchTarget {
 /**
  * A key of `patchedDependencies` as bun reads it: the package, `@`, and the resolution.
  *
- * @example patchKeyText({ package: "effect", appliesTo: "4.1.5" }) // "effect@4.1.5"
- * @category rules
+ * **Example** (Combining a package name and its patched version)
+ *
+ * ```ts
+ * import { patchKeyText } from "./Patches.schema.ts"
+ *
+ * patchKeyText({ package: "effect", appliesTo: "4.1.5" }) // => "effect@4.1.5"
+ * ```
+ *
+ * @category converting
  */
 export const patchKeyText = (target: PatchTarget.Encoded): string => `${target.package}@${target.appliesTo}`
 
 /**
+ * A patchedDependencies key, read into its package and resolution
+ *
+ * **Details**
+ *
  * A key of `patchedDependencies` read into its package and resolution: the package is what comes before the `@` that
  * starts the resolution, a scope's own `@` aside.
  *
- * @example S.decodeOption(PatchKey)("@alchemy.run/domain@vendor/a.tgz") // Some({ package: "@alchemy.run/domain", appliesTo: "vendor/a.tgz" })
- * @category schemas
+ * **Example** (Keeping the scope when reading a patch target)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { PatchKey } from "./Patches.schema.ts"
+ *
+ * const target = Result.getOrThrow(S.decodeResult(PatchKey)("@alchemy.run/domain@vendor/a.tgz"))
+ * target.package // => "@alchemy.run/domain"
+ * target.appliesTo // => "vendor/a.tgz"
+ * ```
+ *
+ * @category models
  */
 export const PatchKey = S.String.pipe(
   S.decodeTo(S.toType(PatchTarget), {
@@ -342,19 +456,35 @@ export const PatchKey = S.String.pipe(
   $I.annotate("PatchKey", { description: "A patchedDependencies key, read into its package and resolution" })
 )
 
-/** The decoded value of `PatchKey`. */
 export type PatchKey = typeof PatchKey.Type
 
-/** The encoded value of `PatchKey`, written out. */
 export declare namespace PatchKey {
+  /**
+   * The encoded value of `PatchKey`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * An override to a kept file, file:<path>, read for its path
+ *
+ * **Details**
+ *
  * An override that redirects a package to a kept file: `file:` and the file's path from the root, read for the path.
  *
- * @example S.decodeOption(FileSpec)("file:patches/kept/a-1.0.0.tgz") // Some("patches/kept/a-1.0.0.tgz")
- * @category schemas
+ * **Example** (Reading the local tarball from an override)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { FileSpec } from "./Patches.schema.ts"
+ *
+ * Result.getOrThrow(S.decodeResult(FileSpec)("file:patches/kept/a-1.0.0.tgz")) // => "patches/kept/a-1.0.0.tgz"
+ * ```
+ *
+ * @category models
  */
 export const FileSpec = S.String.check(S.isPattern(/^file:/, { expected: "a spec of the form file:<path>" })).pipe(
   S.decodeTo(S.String, {
@@ -364,16 +494,23 @@ export const FileSpec = S.String.check(S.isPattern(/^file:/, { expected: "a spec
   $I.annotate("FileSpec", { description: "An override to a kept file, file:<path>, read for its path" })
 )
 
-/** The decoded value of `FileSpec`. */
 export type FileSpec = typeof FileSpec.Type
 
-/** The encoded value of `FileSpec`, written out. */
 export declare namespace FileSpec {
+  /**
+   * The encoded value of `FileSpec`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** `PatchedManifest` as it is written. */
 export declare namespace PatchedManifest {
+  /**
+   * `PatchedManifest` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly patchedDependencies?: { readonly [x: string]: string }
     readonly overrides?: { readonly [x: string]: string }
@@ -381,9 +518,13 @@ export declare namespace PatchedManifest {
 }
 
 /**
+ * The counts of a vitest run, from its JSON report
+ *
+ * **Details**
+ *
  * What vitest's JSON reporter says of a run, as far as a proof reads it.
  *
- * @category schemas
+ * @category models
  */
 export class TestRun extends S.Class<TestRun, { readonly brand: unique symbol }>($I.id("TestRun"))(
   {
@@ -394,8 +535,12 @@ export class TestRun extends S.Class<TestRun, { readonly brand: unique symbol }>
   { description: "The counts of a vitest run, from its JSON report" }
 ) {}
 
-/** `TestRun` as it is written. */
 export declare namespace TestRun {
+  /**
+   * `TestRun` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly numTotalTests: number
     readonly numPassedTests: number

@@ -9,6 +9,7 @@
 import * as Effect from "effect/Effect"
 import { dual, flow, identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -18,13 +19,15 @@ import type { BetterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 import * as English from "@beep/locale/English"
+import { formIssueFormatterWith } from "@beep/locale/IssueWords"
 import type { WordsShape } from "@beep/locale/Words"
 import { Email } from "@beep/schema/Email"
 
+import { TypedUsername } from "@inventory/access-contract/Session/values/Username.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
 
-import { accessFormsFor } from "../Access/AccessForms.runtime.ts"
+import { accessFormsWith } from "../Access/AccessForms.runtime.ts"
 import { auth } from "../Access/Auth.browser.ts"
 import { authSentence } from "../Access/AuthWords.rules.ts"
 import { withPageContext } from "../Access/PageContext.runtime.ts"
@@ -33,28 +36,58 @@ import { refreshSession } from "../Session/Session.atoms.ts"
 import { $I } from "../internal/identity.ts"
 import { organizationSlug } from "./OrganizationSlug.browser.ts"
 
-/** What the name box says when it is empty. */
+/**
+ * What the name box says when it is empty.
+ *
+ * @category constants
+ */
 export const nameMissing = "Give your name."
 
-/** What the email box says when it is empty. */
+/**
+ * What the email box says when it is empty.
+ *
+ * @category constants
+ */
 export const emailMissing = "Give your email."
 
 /**
- * What it says of an email the browser's own check did not take: the sentence the app says when a server refuses an
- * email, as Add person's box says it (Benjamin, 2026-11-29, "what a malformed email says in Add person").
+ * The same email validation message appears on the sign-in form and in Add person, whether the browser or the
+ * server detects the malformed address.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-what-a-malformed-email-says-in-add-person
+ *
+ * @category constants
  */
 export const emailRefused = sayRequestIssue(["email"], { fields: {} })
 
-/** What the password box says when it is empty. */
+/**
+ * What the password box says when it is empty.
+ *
+ * @category constants
+ */
 export const passwordMissing = "Give your password."
 
-/** The fewest characters a new password may have: Better Auth's `minPasswordLength`, which the box said before. */
+/**
+ * The fewest characters a new password may have: Better Auth's `minPasswordLength`, which the box said before.
+ *
+ * @category constants
+ */
 export const shortestPassword = 12
 
-/** What the new password box says of one shorter than that. */
+/**
+ * What the new password box says of one shorter than that.
+ *
+ * @category constants
+ */
 export const passwordShort = `Use at least ${shortestPassword} characters.`
 
-/** What the organization box says when it is empty. */
+/**
+ * What the organization box says when it is empty.
+ *
+ * @category constants
+ */
 export const organizationMissing = "Give the organization a name."
 
 /**
@@ -88,6 +121,8 @@ const named = (missing: string) =>
  * **Details**
  *
  * Sign-up and the first-organization page both say "Give the organization a name." if the field is blank.
+ *
+ * @category models
  */
 export const OrganizationNameField = named(organizationMissing).pipe(
   $I.annotate("OrganizationNameField", {
@@ -110,6 +145,34 @@ const EmailField = BlankText.pipe(
   S.decodeTo(BrowserEmail, SchemaTransformation.transform({ decode: sanitized, encode: identity }))
 )
 
+/**
+ * The prompt for an empty password sign-in identifier.
+ *
+ * @category constants
+ */
+export const identifierMissing = "Give your email or username."
+
+/**
+ * The prompt for a password sign-in identifier that is neither an email nor a valid username.
+ *
+ * @category constants
+ */
+export const identifierRefused = "Enter an email address or a username of 3–30 letters, digits, periods or underscores."
+
+const identifierPresent = S.isNonEmpty().abort()
+const identifierAllowed = S.makeFilter(
+  (entry: string) => O.isSome(S.decodeOption(TypedUsername)(entry)) || O.isSome(S.decodeOption(Email)(entry))
+)
+
+const SignInIdentifier = BlankText.pipe(
+  S.decodeTo(
+    S.String.check(identifierPresent, identifierAllowed).pipe(
+      S.decodeTo(S.Union([Email, S.RedactedFromValue(TypedUsername)]))
+    ),
+    SchemaTransformation.transform({ decode: sanitized, encode: identity })
+  )
+)
+
 const PasswordField = S.RedactedFromValue(BlankText.check(S.isNonEmpty({ message: passwordMissing })))
 
 const NewPasswordField = S.RedactedFromValue(
@@ -119,28 +182,43 @@ const NewPasswordField = S.RedactedFromValue(
   )
 )
 
-/** The sign-in form's typed text decodes to an email and a redacted password. */
+/**
+ * The sign-in form's validated identifier and password
+ *
+ * **Details**
+ *
+ * The sign-in form's typed text decodes to either an email or a username, and to a redacted password.
+ *
+ * @category models
+ */
 export class SignInForm extends S.Opaque<SignInForm, { readonly brand: unique symbol }>()(
   S.Struct({
-    email: EmailField.pipe(S.annotateKey({ description: "The email, as typed" })),
+    email: SignInIdentifier.pipe(S.annotateKey({ description: "The email or username, as typed" })),
     password: PasswordField.pipe(S.annotateKey({ description: "The password, as typed" }))
-  }).pipe($I.annotate("SignInForm", { description: "The sign-in form's validated email and password" }))
-) {
-  /** The Better Auth credentials for this validated form. */
-  static toCredentials(fields: SignInForm): Credentials {
-    return Credentials.make({ email: fields.email, password: fields.password })
-  }
-}
+  }).pipe($I.annotate("SignInForm", { description: "The sign-in form's validated email or username and password" }))
+) {}
 
-/** What the sign-in form holds as typed. */
 export declare namespace SignInForm {
+  /**
+   * What the sign-in form holds as typed.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly email: string
     readonly password: string
   }
 }
 
-/** What the sign-up form's four boxes hold, each read on its own: the new account, and the organization it will run. */
+/**
+ * The sign-up form's four boxes, each read
+ *
+ * **Details**
+ *
+ * What the sign-up form's four boxes hold, each read on its own: the new account, and the organization it will run.
+ *
+ * @category models
+ */
 export class SignUpForm extends S.Opaque<SignUpForm, { readonly brand: unique symbol }>()(
   S.Struct({
     name: named(nameMissing).pipe(S.annotateKey({ description: "The person's name, as typed" })),
@@ -155,8 +233,12 @@ export class SignUpForm extends S.Opaque<SignUpForm, { readonly brand: unique sy
   }
 }
 
-/** What the sign-up form holds as typed. */
 export declare namespace SignUpForm {
+  /**
+   * What the sign-up form holds as typed.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly email: string
@@ -166,8 +248,14 @@ export declare namespace SignUpForm {
 }
 
 /**
+ * Better Auth refused a sign-in or a sign-up, in the person's sentence.
+ *
+ * **Details**
+ *
  * Better Auth did not sign the person in, make the account or make its organization. `reason` is the sentence the
  * person reads, the app's for the refusal's code (`authSentence`), said of the form.
+ *
+ * @category errors
  */
 export class SignInRefused extends S.TaggedError<SignInRefused, { readonly brand: unique symbol }>(
   $I.id("SignInRefused")
@@ -177,8 +265,12 @@ export class SignInRefused extends S.TaggedError<SignInRefused, { readonly brand
   { description: "Better Auth refused a sign-in or a sign-up, in the person's sentence." }
 ) {}
 
-/** `SignInRefused` encoded. */
 export declare namespace SignInRefused {
+  /**
+   * The refusal tag and the reason shown on the sign-in form.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SignInRefused"
     readonly reason: string
@@ -193,7 +285,15 @@ const FieldSentence = S.String.check(
   })
 ).pipe($I.annotate("FieldSentence", { description: "A provider sentence with its original spacing." }))
 
-/** Better Auth refused one box when making an account, in the app's sentence for its code. */
+/**
+ * Better Auth refused a sign-up email or password.
+ *
+ * **Details**
+ *
+ * Better Auth refused one box when making an account, in the app's sentence for its code.
+ *
+ * @category errors
+ */
 export class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { readonly brand: unique symbol }>(
   $I.id("SignUpFieldRefused")
 )(
@@ -208,8 +308,12 @@ export class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { read
   { description: "Better Auth refused a sign-up email or password." }
 ) {}
 
-/** The encoded refusal of a sign-up field. */
 export declare namespace SignUpFieldRefused {
+  /**
+   * The encoded refusal of a sign-up field.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SignUpFieldRefused"
     // literal-case: Better Auth field names.
@@ -218,7 +322,10 @@ export declare namespace SignUpFieldRefused {
   }
 }
 
-/** A refusal of Better Auth's, of the step asked, in the person's sentence. */
+/** A refusal of Better Auth's, of the step asked, in the person's sentence.
+ *
+ * @category converting
+ */
 export const refusedOf =
   (step: AuthStep) =>
   (refused: BetterAuthRefused): SignInRefused =>
@@ -230,6 +337,8 @@ export const refusedOf =
  * **Details**
  *
  * A duplicate account's two codes refuse the email. The Have I Been Pwned plugin refuses the password.
+ *
+ * @category models
  */
 // literal-case: Better Auth error codes and field names.
 export const RefusedBox = S.Literals([
@@ -242,11 +351,14 @@ export const RefusedBox = S.Literals([
     $I.annotate("RefusedBox", { description: "The Better Auth codes that refuse one sign-up box, read as that box." })
   )
 
-/** The sign-up box a refusal code names. */
 export type RefusedBox = typeof RefusedBox.Type
 
-/** The Better Auth codes that name a box. */
 export declare namespace RefusedBox {
+  /**
+   * The Better Auth codes that name a box.
+   *
+   * @category models
+   */
   // literal-case: Better Auth error codes.
   export type Encoded = "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" | "USER_ALREADY_EXISTS" | "PASSWORD_COMPROMISED"
 }
@@ -275,19 +387,33 @@ const askWhoIsSignedIn = Effect.fnUntraced(function* (): Effect.fn.Return<void, 
  * The two forms on a Better Auth client: the page's, or a test's stand-in. `signedIn` runs once Better Auth has done
  * what was asked, never after a refusal. Each box shows its problem on its button, then as it is typed in. A
  * duplicate email or breached password at sign-up is said on its box. Other refusals are said of the form.
+ *
+ * @category constructors
  */
 export const makeSignInForms = (options: {
   readonly auth: BetterAuthClient<ChunkNotLoaded>
   readonly words: WordsShape
   readonly signedIn: Effect.Effect<void, never, AtomRegistry.AtomRegistry>
 }) => {
-  const accessForms = accessFormsFor(options.words)
+  const accessForms = accessFormsWith(
+    formIssueFormatterWith({
+      words: options.words,
+      fieldCheck: ({ filter }) => {
+        if (filter === identifierPresent) return identifierMissing
+        if (filter === identifierAllowed) return identifierRefused
+        return undefined
+      }
+    })
+  )
   const signIn = Effect.fn("SignIn.signIn")(function* (
     fields: SignInForm
   ): Effect.fn.Return<void, SignInRefused | ChunkNotLoaded, AtomRegistry.AtomRegistry> {
-    yield* options.auth
-      .signIn(SignInForm.toCredentials(fields))
-      .pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("SignIn"), Effect.fail)))
+    const entered = Redacted.value<string>(fields.email)
+    const signIn = O.match(S.decodeOption(Email)(entered), {
+      onSome: (email) => options.auth.signIn(Credentials.make({ email, password: fields.password })),
+      onNone: () => options.auth.signInUsername({ username: fields.email, password: fields.password })
+    })
+    yield* signIn.pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("SignIn"), Effect.fail)))
     yield* options.signedIn
   })
 
@@ -327,7 +453,11 @@ export const makeSignInForms = (options: {
   }
 }
 
-/** The page's two forms, on the page's Better Auth client; a good sign-in or sign-up asks who is signed in again. */
+/**
+ * The page's two forms, on the page's Better Auth client; a good sign-in or sign-up asks who is signed in again.
+ *
+ * @category constants
+ */
 export const { signInForm, signUpForm } = makeSignInForms({ words: English.words, auth, signedIn: askWhoIsSignedIn() })
 
 /**

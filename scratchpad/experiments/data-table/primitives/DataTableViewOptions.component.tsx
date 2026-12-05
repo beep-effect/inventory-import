@@ -14,6 +14,7 @@
  */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 
 import { GripVertical, Settings2 } from "lucide-react"
@@ -170,15 +171,7 @@ const announcementsOf = (columns: ReadonlyArray<ViewColumn>) => ({
 
 // The listed columns cut into their runs, in order: each run is its own sortable, so a drag never leaves its run.
 const runsOf = (columns: ReadonlyArray<ViewColumn>): ReadonlyArray<ReadonlyArray<ViewColumn>> =>
-  A.reduce(columns, [] as ReadonlyArray<ReadonlyArray<ViewColumn>>, (runs, column) =>
-    O.match(A.last(runs), {
-      onNone: () => [[column]],
-      onSome: (last) =>
-        last[0]!.run === column.run && column.run !== "Held"
-          ? A.append(A.dropRight(runs, 1), A.append(last, column))
-          : A.append(runs, [column])
-    })
-  )
+  A.fromIterable(Iterable.groupWith(columns, (first, next) => first.run === next.run && next.run !== "Held"))
 
 // One run of columns with a grip each: dragged, or lifted with Space and moved with the arrows, a column moves in the
 // run and the list's new order is handed up; the grip is beside its item, so a click on it ticks nothing.

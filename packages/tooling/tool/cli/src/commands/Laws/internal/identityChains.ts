@@ -12,14 +12,13 @@ import * as Str from "effect/String"
 
 import type { DeclarationKind, Described, Naming } from "./identityModels.ts"
 import { keepsIdentifier } from "./identityModels.ts"
-import type { Imported, Node, bindingsOf } from "./identitySyntax.ts"
+import type { Imported, bindingsOf } from "./identitySyntax.ts"
 import {
   argumentAt,
   argumentsOf,
   bare,
   bareAt,
   chainRoot,
-  field,
   identifierOf,
   list,
   memberNames,
@@ -30,9 +29,14 @@ import {
   rootOf,
   textOf
 } from "./identitySyntax.ts"
-import { syntaxNodeTypes } from "./tryCode.ts"
+import type { Node } from "./tryCode.ts"
+import { child as field, syntaxNodeTypes } from "./tryCode.ts"
 
-/** Resolves the operation that follows a naming annotation to its defining module. */
+/**
+ * Resolves the operation that follows a naming annotation to its defining module.
+ *
+ * @category predicates
+ */
 export const preservesName = (at: {
   readonly node: Node
   readonly imports: HashMap.HashMap<string, Imported>
@@ -55,19 +59,51 @@ export const preservesName = (at: {
   )
 }
 
+/**
+ * The module specifier the identity checker recognizes for Effect schemas.
+ *
+ * @category constants
+ */
 export const schemaModule = "effect/Schema"
+/**
+ * The module specifier the identity checker recognizes for Effect services.
+ *
+ * @category constants
+ */
 export const contextModule = "effect/Context"
+/**
+ * The module specifier used to identify Effect schema model constructors.
+ *
+ * @category constants
+ */
 export const modelModule = "effect/schema/Model"
+/**
+ * The HTTP and RPC middleware modules whose constructors introduce identities.
+ *
+ * @category constants
+ */
 export const middlewareModules: ReadonlyArray<string> = [
   "effect/http-api/HttpApiMiddleware",
   "effect/rpc/RpcMiddleware"
 ]
+/**
+ * The Effect function module used to recognize imported composition helpers.
+ *
+ * @category constants
+ */
 export const functionModule = "effect/Function"
+/**
+ * The supported import spellings for the domain library’s block constructors.
+ *
+ * @category constants
+ */
 export const domainModules: ReadonlyArray<string> = ["@alchemy.run/domain", "@alchemy.run/domain/index"]
 
 /**
  * The library's block makers that take a name and a record (`blocksCode.ts`'s, less two): `Relation` takes neither (its
  * name is the key it is written under in a model's `relations`), and `RequestContext` takes a key, read as a service's.
+ *
+ * @category constants
  */
 export const blockMakers: ReadonlyArray<string> = [
   "View",
@@ -88,7 +124,11 @@ export const blockMakers: ReadonlyArray<string> = [
   "Rejection"
 ]
 
-/** The schema class makers whose first call takes the identifier, and where the second call keeps the record. */
+/**
+ * The schema class makers whose first call takes the identifier, and where the second call keeps the record.
+ *
+ * @category constants
+ */
 export const classMakers: Readonly<Record<string, { readonly kind: DeclarationKind; readonly record: number }>> = {
   Class: { kind: "Class", record: 1 },
   Error: { kind: "Error", record: 1 },
@@ -98,7 +138,11 @@ export const classMakers: Readonly<Record<string, { readonly kind: DeclarationKi
   TaggedErrorClass: { kind: "Error", record: 2 }
 }
 
-/** The checks that take an annotation record as their last argument. */
+/**
+ * The checks that take an annotation record as their last argument.
+ *
+ * @category getters
+ */
 export const checkRecordIndex = (name: string): number =>
   A.contains(
     [
@@ -130,33 +174,71 @@ export const checkRecordIndex = (name: string): number =>
       ? 2
       : 1
 
+/**
+ * Whether a constructor name follows the naming convention for schema checks.
+ *
+ * @category predicates
+ */
 export const checkMaker = (name: string): boolean => name === "makeFilter" || /^is[A-Z]/.test(name)
 
-/** The old composer: `$I` bound in the file, or a package's `$<Name>Id`. */
+/**
+ * The old composer: `$I` bound in the file, or a package's `$<Name>Id`.
+ *
+ * @category predicates
+ */
 export const isOldComposer = (name: string): boolean => name === "$I" || /^\$[A-Z][A-Za-z0-9]*Id$/.test(name)
 
-/** The old composer's verbs that give a name: the old composer's names. */
+/**
+ * The old composer's verbs that give a name: the old composer's names.
+ *
+ * @category constants
+ */
 export const oldVerbs: ReadonlyArray<string> = ["annoteSchema", "annote", "annoteError", "make"]
 
-/** Whether a module is the identity package's: by its name, or its module name. */
+/**
+ * Whether a module is the identity package's: by its name, or its module name.
+ *
+ * @category predicates
+ */
 export const isIdentityModule = (module: string): boolean => module === "@beep/identity/Identity"
 
-/** Whether an import names the package composer. */
+/**
+ * Whether an import names the package composer.
+ *
+ * @category predicates
+ */
 export const isIdentityFileImport = (module: string): boolean => /(^|\/)internal\/identity(\.ts)?$/.test(module)
 
-/** A path joined and normalised: `a/b/../c` is `a/c`. */
-export const normalised = (path: string): string =>
-  A.join(
-    A.reduce(Str.split(path, "/"), A.empty<string>(), (parts, part) =>
-      part === "." || Str.isEmpty(part) ? parts : part === ".." ? A.dropRight(parts, 1) : A.append(parts, part)
-    ),
-    "/"
-  )
+/**
+ * A path joined and normalised: `a/b/../c` is `a/c`.
+ *
+ * @category converting
+ */
+export const normalised = (path: string): string => {
+  function* retained() {
+    let parents = 0
+    for (const part of A.reverse(Str.split(path, "/"))) {
+      if (part === "." || Str.isEmpty(part)) continue
+      if (part === "..") parents += 1
+      else if (parents > 0) parents -= 1
+      else yield part
+    }
+  }
+  return A.join(A.reverse(A.fromIterable(retained())), "/")
+}
 
-/** The folder of a path from the root. */
+/**
+ * The folder of a path from the root.
+ *
+ * @category getters
+ */
 export const folderOf = (file: string): string => A.join(A.dropRight(Str.split(file, "/"), 1), "/")
 
-/** How one slot (an identifier argument, a key, a record, a step of a pipe) names what it is in. */
+/**
+ * How one slot (an identifier argument, a key, a record, a step of a pipe) names what it is in.
+ *
+ * @category models
+ */
 export interface Slot {
   readonly naming: Naming
   readonly given: O.Option<string>
@@ -167,6 +249,11 @@ export interface Slot {
   readonly described: Described
 }
 
+/**
+ * The empty identity slot used when a declaration supplies neither a name nor a description.
+ *
+ * @category constants
+ */
 export const unnamed: Slot = {
   naming: "None",
   given: O.none(),
@@ -175,11 +262,19 @@ export const unnamed: Slot = {
   described: "Missing"
 }
 
-/** The last segment of a hand-written identifier or key: `Answerer` of `@inventory/catalog-domain/Answer/Answerer`. */
+/**
+ * The last segment of a hand-written identifier or key: `Answerer` of `@inventory/catalog-domain/Answer/Answerer`.
+ *
+ * @category getters
+ */
 export const lastSegment = (text: string): string =>
   O.getOrElse(A.last(A.filter(Str.split(text, "/"), Str.isNonEmpty)), () => text)
 
-/** Whether a record says what it is. */
+/**
+ * Whether a record says what it is.
+ *
+ * @category getters
+ */
 export const describedIn = (record: O.Option<Node>): Described =>
   O.match(record, {
     onNone: () => "Missing",
@@ -196,7 +291,11 @@ export const describedIn = (record: O.Option<Node>): Described =>
     }
   })
 
-/** A record written by hand: named by its `identifier:` when it has one. */
+/**
+ * A record written by hand: named by its `identifier:` when it has one.
+ *
+ * @category getters
+ */
 export const recordSlot = (record: Node): Slot =>
   O.match(O.flatMap(O.flatMap(propertyIn(record, "identifier"), bareAt("value")), textOf), {
     onNone: () => ({ ...unnamed, described: describedIn(O.some(record)) }),
@@ -209,7 +308,11 @@ export const recordSlot = (record: Node): Slot =>
     })
   })
 
-/** The parts of the file a slot is read against: which names are the composer, the modules, the imports. */
+/**
+ * The parts of the file a slot is read against: which names are the composer, the modules, the imports.
+ *
+ * @category models
+ */
 export interface Context {
   readonly resolve: (node: Node) => Node
   readonly imports: HashMap.HashMap<string, Imported>
@@ -217,15 +320,101 @@ export interface Context {
   readonly composer: O.Option<string>
 }
 
+/**
+ * Look up the module specifier for a locally imported name.
+ *
+ * @category getters
+ */
 export const moduleOf: {
+  /**
+   * Data-last. Leaving a local binding unresolved.
+   *
+   * **Example** (Leaving a local binding unresolved)
+   *
+   * ```ts
+   * import { moduleOf } from "./identityChains.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   *
+   * O.isNone(moduleOf(context)("Local")) // => true
+   * ```
+   */
   (context: Context): (name: string) => O.Option<string>
+  /**
+   * Data-first. Resolving a schema import alias.
+   *
+   * **Example** (Resolving a schema import alias)
+   *
+   * ```ts
+   * import { moduleOf } from "./identityChains.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   *
+   * moduleOf("S", context) // => O.some("effect/Schema")
+   * ```
+   */
   (name: string, context: Context): O.Option<string>
 } = dual(2, (name: string, context: Context): O.Option<string> =>
   O.map(HashMap.get(context.imports, name), (imported) => imported.module)
 )
 
+/**
+ * Whether a name refers to a whole-module import from one of the supplied modules.
+ *
+ * @category predicates
+ */
 export const isModule: {
+  /**
+   * Data-last. Distinguishing modules with different specifiers.
+   *
+   * **Example** (Distinguishing modules with different specifiers)
+   *
+   * ```ts
+   * import { isModule } from "./identityChains.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   *
+   * isModule(["effect/Array"], context)("S") // => false
+   * ```
+   */
   (modules: ReadonlyArray<string>, context: Context): (name: string) => boolean
+  /**
+   * Data-first. Recognizing a whole schema import.
+   *
+   * **Example** (Recognizing a whole schema import)
+   *
+   * ```ts
+   * import { isModule } from "./identityChains.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   *
+   * isModule("S", ["effect/Schema"], context) // => true
+   * ```
+   */
   (name: string, modules: ReadonlyArray<string>, context: Context): boolean
 } = dual(3, (name: string, modules: ReadonlyArray<string>, context: Context): boolean =>
   O.exists(
@@ -234,15 +423,113 @@ export const isModule: {
   )
 )
 
-/** Whether a name is the new composer: imported from the package composer. */
+/**
+ * Whether a name is the new composer: imported from the package composer.
+ *
+ * @category predicates
+ */
 export const isComposer: {
+  /**
+   * Data-last. Distinguishing a schema import from the composer.
+   *
+   * **Example** (Distinguishing a schema import from the composer)
+   *
+   * ```ts
+   * import { isComposer } from "./identityChains.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   *
+   * isComposer(context)("S") // => false
+   * ```
+   */
   (context: Context): (name: string) => boolean
+  /**
+   * Data-first. Recognizing the package composer binding.
+   *
+   * **Example** (Recognizing the package composer binding)
+   *
+   * ```ts
+   * import { isComposer } from "./identityChains.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   *
+   * isComposer("$I", context) // => true
+   * ```
+   */
   (name: string, context: Context): boolean
 } = dual(2, (name: string, context: Context): boolean => O.contains(context.composer, name))
 
-/** A call of one of the composer's verbs: its verb, or none. */
+/**
+ * A call of one of the composer's verbs: its verb, or none.
+ *
+ * @category getters
+ */
 export const composerVerb: {
+  /**
+   * Data-last. Ignoring an unrelated receiver with the same method.
+   *
+   * **Example** (Ignoring an unrelated receiver with the same method)
+   *
+   * ```ts
+   * import { composerVerb } from "./identityChains.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import { list, field } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   * const expression = (source: string) => {
+   *   const program = O.getOrThrow(parseFile("example.ts", source).program)
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
+   *   return O.getOrThrow(field(statement, "expression"))
+   * }
+   *
+   * O.isNone(composerVerb(context)(expression('other.id("Item")'))) // => true
+   * ```
+   */
   (context: Context): (node: Node) => O.Option<string>
+  /**
+   * Data-first. Reading the naming verb from the package composer.
+   *
+   * **Example** (Reading the naming verb from the package composer)
+   *
+   * ```ts
+   * import { composerVerb } from "./identityChains.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import { list, field } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   * const expression = (source: string) => {
+   *   const program = O.getOrThrow(parseFile("example.ts", source).program)
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
+   *   return O.getOrThrow(field(statement, "expression"))
+   * }
+   *
+   * composerVerb(expression('$I.id("Item")'), context) // => O.some("id")
+   * ```
+   */
   (node: Node, context: Context): O.Option<string>
 } = dual(2, (node: Node, context: Context): O.Option<string> => {
   const call = bare(node)
@@ -252,9 +539,65 @@ export const composerVerb: {
   )
 })
 
-/** Where the name stands in a call of a verb: `annotate` takes it second when it takes the schema first. */
+/**
+ * Where the name stands in a call of a verb: `annotate` takes it second when it takes the schema first.
+ *
+ * @category getters
+ */
 export const namedApplication: {
+  /**
+   * Data-last. Skipping a naming call that has no outer application.
+   *
+   * **Example** (Skipping a naming call that has no outer application)
+   *
+   * ```ts
+   * import { namedApplication } from "./identityChains.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import { list, field } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   * const expression = (source: string) => {
+   *   const program = O.getOrThrow(parseFile("example.ts", source).program)
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
+   *   return O.getOrThrow(field(statement, "expression"))
+   * }
+   *
+   * O.isNone(namedApplication(context)(expression('$I.named("Row")'))) // => true
+   * ```
+   */
   (context: Context): (node: Node) => O.Option<Node>
+  /**
+   * Data-first. Recognizing a name applied to a prepared description.
+   *
+   * **Example** (Recognizing a name applied to a prepared description)
+   *
+   * ```ts
+   * import { namedApplication } from "./identityChains.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import { list, field } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   * const expression = (source: string) => {
+   *   const program = O.getOrThrow(parseFile("example.ts", source).program)
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
+   *   return O.getOrThrow(field(statement, "expression"))
+   * }
+   *
+   * O.isSome(namedApplication(expression('$I.named({ description: "A row" })("Row")'), context)) // => true
+   * ```
+   */
   (node: Node, context: Context): O.Option<Node>
 } = dual(2, (node: Node, context: Context): O.Option<Node> =>
   O.filter(
@@ -263,18 +606,83 @@ export const namedApplication: {
   )
 )
 
+/**
+ * Find the name argument of an identity call, accounting for the data-first annotation form.
+ *
+ * @category getters
+ */
 export const nameArgumentOf = (input: { readonly call: Node; readonly verb: string }): O.Option<Node> =>
   argumentAt(input.call, input.verb === "annotate" && A.length(argumentsOf(input.call)) >= 3 ? 1 : 0)
 
-/** The record a verb was given: the argument after the name. */
+/**
+ * The record a verb was given: the argument after the name.
+ *
+ * @category getters
+ */
 export const recordArgumentOf = (input: { readonly call: Node; readonly verb: string }): O.Option<Node> =>
   input.verb === "id"
     ? O.none()
     : argumentAt(input.call, input.verb === "annotate" && A.length(argumentsOf(input.call)) >= 3 ? 2 : 1)
 
-/** How a slot is named, read from its node. */
+/**
+ * How a slot is named, read from its node.
+ *
+ * @category getters
+ */
 export const slotOf: {
+  /**
+   * Data-last. Leaving an ordinary identifier unnamed.
+   *
+   * **Example** (Leaving an ordinary identifier unnamed)
+   *
+   * ```ts
+   * import { slotOf } from "./identityChains.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import { list, field } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   * const expression = (source: string) => {
+   *   const program = O.getOrThrow(parseFile("example.ts", source).program)
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
+   *   return O.getOrThrow(field(statement, "expression"))
+   * }
+   *
+   * slotOf(context)(expression("item")).naming // => "None"
+   * ```
+   */
   (context: Context): (node: Node) => Slot
+  /**
+   * Data-first. Reading a literal identity from the composer.
+   *
+   * **Example** (Reading a literal identity from the composer)
+   *
+   * ```ts
+   * import { slotOf } from "./identityChains.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import { list, field } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   * const expression = (source: string) => {
+   *   const program = O.getOrThrow(parseFile("example.ts", source).program)
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
+   *   return O.getOrThrow(field(statement, "expression"))
+   * }
+   *
+   * slotOf(expression('$I.id("Item")'), context).given // => O.some("Item")
+   * ```
+   */
   (node: Node, context: Context): Slot
 } = dual(2, (node: Node, context: Context): Slot => {
   const at = bare(node)
@@ -332,14 +740,22 @@ export const slotOf: {
 
 // The steps of a schema's chain
 
-/** One step of a schema's chain: its name, and how it names the schema when it does. */
+/**
+ * One step of a schema's chain: its name, and how it names the schema when it does.
+ *
+ * @category models
+ */
 export interface Step {
   readonly name: string
   readonly slot: Slot
   readonly node: Node
 }
 
-/** The name of a step's callee: `brand` of `S.brand("X")`, `withStatics` of `withStatics(...)`, `annoteSchema`. */
+/**
+ * The name of a step's callee: `brand` of `S.brand("X")`, `withStatics` of `withStatics(...)`, `annoteSchema`.
+ *
+ * @category getters
+ */
 export const stepName = (step: Node): string => {
   const at = bare(step)
   if (at.type !== "CallExpression") return at.type
@@ -366,14 +782,75 @@ const stepOf: {
   return { name, slot: unnamed, node: at }
 })
 
-/** The base of a chain and its steps in order, innermost first. */
+/**
+ * The base of a chain and its steps in order, innermost first.
+ *
+ * @category models
+ */
 export interface Chain {
   readonly base: Node
   readonly steps: ReadonlyArray<Step>
 }
 
+/**
+ * Read the base expression and ordered steps of an identity construction chain.
+ *
+ * @category getters
+ */
 export const chainOf: {
+  /**
+   * Data-last. Counting the operations in a pipe.
+   *
+   * **Example** (Counting the operations in a pipe)
+   *
+   * ```ts
+   * import { chainOf } from "./identityChains.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import { list, field } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   * const expression = (source: string) => {
+   *   const program = O.getOrThrow(parseFile("example.ts", source).program)
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
+   *   return O.getOrThrow(field(statement, "expression"))
+   * }
+   *
+   * chainOf(context)(expression("item.pipe(first, second)")).steps.length // => 2
+   * ```
+   */
   (context: Context): (node: Node) => Chain
+  /**
+   * Data-first. Keeping the receiver of a schema pipe.
+   *
+   * **Example** (Keeping the receiver of a schema pipe)
+   *
+   * ```ts
+   * import { chainOf } from "./identityChains.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import { list, field } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   * const expression = (source: string) => {
+   *   const program = O.getOrThrow(parseFile("example.ts", source).program)
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
+   *   return O.getOrThrow(field(statement, "expression"))
+   * }
+   *
+   * chainOf(expression("item.pipe(check)"), context).base.type // => "Identifier"
+   * ```
+   */
   (node: Node, context: Context): Chain
 } = dual(2, (node: Node, context: Context): Chain => {
   const at = bare(node)
@@ -435,9 +912,65 @@ export const chainOf: {
   }
 })
 
-/** Whether a value is a schema that is not a class: a chain from Effect's schema module, a `LiteralKit`, or named. */
+/**
+ * Whether a value is a schema that is not a class: a chain from Effect's schema module, a `LiteralKit`, or named.
+ *
+ * @category predicates
+ */
 export const isSchemaValue: {
+  /**
+   * Data-last. Excluding a string from schema declarations.
+   *
+   * **Example** (Excluding a string from schema declarations)
+   *
+   * ```ts
+   * import { isSchemaValue } from "./identityChains.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import { list, field } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   * const expression = (source: string) => {
+   *   const program = O.getOrThrow(parseFile("example.ts", source).program)
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
+   *   return O.getOrThrow(field(statement, "expression"))
+   * }
+   *
+   * isSchemaValue(context)(expression('"SKU"')) // => false
+   * ```
+   */
   (context: Context): (node: Node) => boolean
+  /**
+   * Data-first. Recognizing a constructor on the imported schema module.
+   *
+   * **Example** (Recognizing a constructor on the imported schema module)
+   *
+   * ```ts
+   * import { isSchemaValue } from "./identityChains.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import { list, field } from "./identitySyntax.ts"
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import type { Context } from "./identityChains.ts"
+   *
+   * const context: Context = {
+   *   composer: O.some("$I"), resolve: (node) => node,
+   *   imports: HashMap.make(["S", { namespace: true, module: "effect/Schema", imported: O.none<string>() }])
+   * }
+   * const expression = (source: string) => {
+   *   const program = O.getOrThrow(parseFile("example.ts", source).program)
+   *   const statement = O.getOrThrow(O.fromUndefinedOr(list(program, "body")[0]))
+   *   return O.getOrThrow(field(statement, "expression"))
+   * }
+   *
+   * isSchemaValue(expression("S.Struct({})"), context) // => true
+   * ```
+   */
   (node: Node, context: Context): boolean
 } = dual(2, (node: Node, context: Context): boolean => {
   const chain = chainOf(node, context)
@@ -480,7 +1013,11 @@ export const isSchemaValue: {
   )
 })
 
-/** The schema module's makers whose names start small: each gives a schema. */
+/**
+ * The schema module's makers whose names start small: each gives a schema.
+ *
+ * @category constants
+ */
 export const schemaMakers: ReadonlyArray<string> = [
   "instanceOf",
   "suspend",
@@ -492,6 +1029,11 @@ export const schemaMakers: ReadonlyArray<string> = [
   "flip"
 ]
 
+/**
+ * Schema methods recognized as steps when following a declaration’s construction.
+ *
+ * @category constants
+ */
 export const schemaMethods: ReadonlyArray<string> = [
   "annotate",
   "annotateKey",
@@ -503,7 +1045,11 @@ export const schemaMethods: ReadonlyArray<string> = [
   "toTaggedUnion"
 ]
 
-/** The naming of a chain: its outermost named step, and the steps after it. */
+/**
+ * The naming of a chain: its outermost named step, and the steps after it.
+ *
+ * @category getters
+ */
 export const namedIn = (chain: Chain): { readonly slot: Slot; readonly after: ReadonlyArray<Step> } => {
   const index = A.findLastIndex(chain.steps, (step) => step.slot.naming !== "None")
   return O.match(index, {
@@ -532,6 +1078,8 @@ const describedFromSteps = (steps: ReadonlyArray<Step>): Described =>
 /**
  * The relative path from a file to another, as IM-5 writes it inside a package: `./` or `../`, with the extension.
  *
+ *
+ * @category getters
  */
 export const relativePath = (at: { readonly from: string; readonly to: string }): string => {
   const from = A.filter(Str.split(normalised(folderOf(at.from)), "/"), Str.isNonEmpty)

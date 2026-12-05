@@ -110,7 +110,11 @@ const whenChanged = (column: keyof typeof importDecision.$inferSelect): SQL =>
   sql`CASE WHEN ${importDecision.decisionJson} IS NOT excluded.decisionJson THEN ${sql.raw(`excluded.${column}`)}
     ELSE ${importDecision[column]} END`
 
-/** The member that writes a confirm, its statements resolved once. */
+/**
+ * The member that writes a confirm, its statements resolved once.
+ *
+ * @category constructors
+ */
 export const confirmOf = Effect.fnUntraced(function* (
   deps: ImportStoreKit & Pick<ImportLists, "dropLists" | "putRead" | "openRevision">
 ): Effect.fn.Return<Pick<ImportStoreShape, "commit">, never, Drizzle> {
@@ -136,7 +140,7 @@ export const confirmOf = Effect.fnUntraced(function* (
   // -- The confirm ---------------------------------------------------------------------------------------
 
   // The confirm's own row is written first, and only while the import is open at the revision the confirm was
-  // made on; the import is closed next. Every statement after them checks that this confirm's row exists, so a
+  // made on; the import is closed after any unsaved decision changes are applied. Every statement after them checks that this confirm's row exists, so a
   // second confirm (a double click, a retry, another tab) finds the import closed, and a confirm made on a draft
   // somebody has changed since finds another revision, and a confirm whose judgement read stored items that changed
   // since finds them otherwise: each writes no row of its own, and so nothing at all.
@@ -522,7 +526,7 @@ export const confirmOf = Effect.fnUntraced(function* (
       )
   })
 
-  // What the span says: the import and the revision it was made on, the rows by what the write stores for each (they
+  // What the span says: the import and the revision it was made on, the row counts by status in the plan (they
   // add up to `import.rows`), how it ended, and `refused` for each answer that wrote nothing. Never the file's name.
   // The same is logged once, as one Info line: a Confirm that wrote nothing is then more than an HTTP status.
   const commitSpan: {

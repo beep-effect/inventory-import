@@ -2,8 +2,8 @@
  * The usage model's two Apis in process, on the memory host behind the test session (`session.ts`): the server's
  * sends `TakeCall` and reads nothing, a member's reads `AllowanceToday` and sends nothing. Who may read is the view's
  * `validate`: every member of the key's organization, a viewer included, while the member record still holds them, and
- * no one of another organization (Benjamin, 2026-11-26: "No screen yet; any member may read"). With no session, nothing is taken or read. The one thing not to
- * break: a story runs no middleware and Verify reads none, so only this test shows who is let in.
+ * no one from another organization. With no session, nothing is taken or read. This test exercises the middleware
+ * that the story runner and verifier skip.
  *
  * @packageDocumentation
  */

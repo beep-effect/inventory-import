@@ -20,7 +20,11 @@ import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { CheckFinding, FixLine, TurboLogLine, TurboRun } from "./CheckSummary.schema.ts"
 
-/** The newest turbo run names sort in creation order; only JSON run records count. */
+/**
+ * The newest turbo run names sort in creation order; only JSON run records count.
+ *
+ * @category programs
+ */
 export const checkRuns = Effect.fn("Check.runs")(function* (): Effect.fn.Return<ReadonlyArray<Entry>, RepoError, Repo> {
   const repo = yield* Repo
   const entries = yield* repo.entries(repo.join(repo.root, ".turbo/runs"))
@@ -83,7 +87,11 @@ const rank = Order.mapInput(Num.Order, (text: string): number =>
   })
 )
 
-/** Reads the newest record, or an explicitly selected fresh record, and gathers failures without reading passing logs. */
+/**
+ * Reads the newest record, or an explicitly selected fresh record, and gathers failures without reading passing logs.
+ *
+ * @category programs
+ */
 export const checkSummary = Effect.fn("Check.summary")(function* (
   run?: string
 ): Effect.fn.Return<ReadonlyArray<CheckFinding>, RepoError, Repo> {
@@ -167,13 +175,25 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
   )
 })
 
-// Preserve the compiler's diagnostic and location, then give the import used for Effect Option in this repository.
-const compilerMessage = (text: string): string =>
-  Str.endsWith("error TS2304: Cannot find name 'O'.")(text)
-    ? text + ' If O is Effect Option, add import * as O from "effect/Option".'
-    : text
+// Keep the original compiler diagnostic alongside the edit for a recognized failure.
+const compilerMessage = ({ file, text }: FixLine): string => {
+  if (Str.endsWith("error TS2304: Cannot find name 'O'.")(text)) {
+    return text + ' If O is Effect Option, add import * as O from "effect/Option".'
+  }
+  if (O.contains(file, "packages/catalog/host/test/support/catalogTables.ts")) {
+    return Str.replace(
+      /(error TS2741: Property '([^']+)' is missing in type .*)$/,
+      "$1 Add $2 to this table's entry in catalogFixtures. Write $2: null for an absent nullable field, or use its expected stored value."
+    )(text)
+  }
+  return text
+}
 
-/** Prints the final block with each task's diagnostic lines and the log holding the rest. */
+/**
+ * Prints the final block with each task's diagnostic lines and the log holding the rest.
+ *
+ * @category formatting
+ */
 export const checkSentence = CheckFinding.match({
   NoRun: ({ runs }) => err(`No turbo run summary in ${runs}; run turbo with --summarize`),
   TaskFailed: ({ task, exitCode, error, log, lines, shown }) =>
@@ -194,7 +214,7 @@ export const checkSentence = CheckFinding.match({
                   Str.startsWith(file)(line.text)
                     ? ""
                     : `${file}${O.match(line.line, { onNone: () => "", onSome: (n) => `:${n}` })}  `
-              })}${compilerMessage(line.text)}`
+              })}${compilerMessage(line)}`
           ),
           ...(shown > lines.length ? [`  and ${shown - lines.length} more in ${log}`] : []),
           `  log: ${log}`

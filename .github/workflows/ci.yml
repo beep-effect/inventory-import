@@ -141,6 +141,20 @@ jobs:
         run: bun run beep check packages -- ${{ matrix.filter }} --summarize --continue --concurrency=2 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
+      - name: Install Chromium for the static reference
+        if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
+        run: bun run --cwd apps/docs browser:install
+      - name: Read the static reference and load its graphs
+        if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
+        run: bun run --cwd apps/docs test:reference
+      - name: Keep the static reference screenshots
+        if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: docs-reference-screenshots
+          path: apps/docs/.scratch/reference-*.png
+          include-hidden-files: true
+          if-no-files-found: warn
       - name: Record Website startup CPU
         if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
         continue-on-error: true
@@ -466,6 +480,23 @@ jobs:
         run: |
           "$CHROME_PATH" --version
           bun run --cwd apps/inventory two-reviewers -- --expect chosen
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - name: Switch and sign out two accounts on one browser
+        if: ${{ steps.profile.outputs.run != 'false' }}
+        run: bun run beep app journey browser-accounts
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
+      - name: Change a sign-in username and verify both sign-in methods
+        if: ${{ steps.profile.outputs.run != 'false' }}
+        run: bun run beep app journey username
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
+      - name: Redeem a browser handoff and refuse its reuse
+        if: ${{ steps.profile.outputs.run != 'false' }}
+        run: bun run beep app journey browser-handoff
         env:
           CHROME_PATH: /usr/bin/google-chrome
 

@@ -23,6 +23,7 @@ import { docsCommand } from "./commands/Docs/Docs.command.ts"
 import { effectIdiomsCommand } from "./commands/EffectIdioms/EffectIdioms.command.ts"
 import { agentsCommand, appCommand, mapCommand, ontologyCommand } from "./commands/Forward/Forward.command.ts"
 import { goalsCommand } from "./commands/Goals/Goals.command.ts"
+import { guardCommand } from "./commands/Guard/Guard.command.ts"
 import { hookCommand } from "./commands/Hook/Hook.command.ts"
 import { i18nCommand } from "./commands/I18n/I18n.command.ts"
 import { infraCommand } from "./commands/Infra/Infra.command.ts"
@@ -46,7 +47,7 @@ import { versionSyncCommand } from "./commands/VersionSync/VersionSync.command.t
 /**
  * `beep <group> <command>`.
  *
- * @category commands
+ * @category programs
  */
 export const rootCommand = Command.make("beep").pipe(
   Command.withShortDescription("The repository's own rules, as commands"),
@@ -69,6 +70,7 @@ export const rootCommand = Command.make("beep").pipe(
     depsCommand,
     docsCommand(() => tree),
     goalsCommand,
+    guardCommand,
     hookCommand,
     i18nCommand,
     infraCommand,
