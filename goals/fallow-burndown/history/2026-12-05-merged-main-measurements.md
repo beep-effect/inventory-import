@@ -53,3 +53,5 @@ The CSV byte validator originally measured 20 / 29 at 100% coverage. The catalog
 `comparedValue` at 64.3% coverage and 9.2 CRAP before the stored-item regression case landed.
 The optimistic write originally measured 24 / 28 with 93.2% coverage and 24.2 CRAP.
 [CSV comparison](2026-12-05-csv-encoding.md) · [Catalog reader comparison](2026-12-05-catalog-readers.md) · [Optimistic write comparison](https://github.com/beep-effect/inventory-import/actions/runs/47508801711)
+
+The [workspace inventory](2026-12-05-workspace-inventory.md) records the scope and package ranking before this merged scan.

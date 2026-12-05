@@ -1,8 +1,5 @@
 /**
- * `decisions list [packet...]`, `decisions move` and `decisions supersede [file...]`: a decision is one file,
- * `decisions/<date>-<slug>.md`, and the logs that came before are frozen (goals/merge-conflicts, step 1); a decision is
- * frozen once answered, and a new one that supersedes it is answered on the old file by the command. `docs check`
- * holds all of it.
+ * Lists decisions, moves new entries out of frozen logs and records which decision supersedes an earlier answer.
  *
  * @packageDocumentation
  */

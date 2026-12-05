@@ -7,8 +7,8 @@
  *
  * **Details**
  *
- * The one thing not to break: when the counter itself fails, the request goes on (decision of 2026-11-26). A broken
- * binding must never lock everyone out of signing in.
+ * If the address counter fails, the request continues to the endpoint's own limits. An unavailable rate-limit
+ * binding must leave sign-in available.
  *
  * @packageDocumentation
  */

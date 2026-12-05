@@ -1,8 +1,7 @@
 /**
- * Every refusal the page can meet from a model's Api has its sentence (web-07): each refusal of the Api's commands and
- * of every view it serves, and its session's, reads in words, never the fallback "Something went wrong", with no tag,
- * status or "Internal server error" in it; except a refusal Benjamin decided reads the plain words for any failure.
- * A refusal added to the usage member Api fails the first check here until it is given words or named by his decision.
+ * Checks the text shown for each command, view and session refusal in the member API. The page must give
+ * the person a reason without exposing a status, error tag or internal server message. A new refusal needs
+ * its own wording or an explicit expectation that the generic failure message applies.
  *
  * @packageDocumentation
  */
@@ -42,8 +41,8 @@ describe("the usage model's member Api, as the page meets it", () => {
     expect(`${said.title} ${said.sentence}`).not.toMatch(/NotSignedIn|Internal server error|\b[45]\d\d\b/)
   })
 
-  it("says AllowanceNotFound in the words for any failure, as Benjamin decided", () => {
-    // Benjamin, 2026-11-27, "404, like the catalog" and "Same 404": the site's Worker names the member's own
+  it("says AllowanceNotFound with the generic failure message", () => {
+    // The Worker requests the allowance for the signed-in member's own
     // organization, so only a bug or a removed member meets it.
     expect(sayError(AllowanceNotFound.make({}), { fields: {} })).toEqual(fallback)
   })

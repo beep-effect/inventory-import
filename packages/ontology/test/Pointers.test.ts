@@ -1,28 +1,12 @@
 /**
- * Gate 5, record pointers on the AST (report 14 section 6.5): the committed `enrolment.json`, decoded strictly, the
- * schemas `src/Enrolled.data.ts` maps it to and the kernel's vocabulary give no finding of P1 to P15. The gate reads the
- * real records, never copies: the marks are read from their ASTs through `@beep/vocabulary/Pointer`'s reader.
+ * Checks record and field pointers against the enrolled schema ASTs and the vocabulary. The placement table uses
+ * the same helpers and reader as the enrolled records, so it exercises real annotations.
  *
- * P13's table states section 3's placements (3.3, 3.5, 3.6) as report 18 section 7 changes and adds to them, with
- * the failure reference of the observability packet: twenty-five rows over five records, each mark built with the
- * kernel's helper that writes it and turned into a reading by the same reader, so no annotation key
- * is written here by hand.
+ * **Details**
  *
- * Each negative hands the gate one planted input in place of a real one, and the table's rows for a planted field are
- * the plant's own marks, so the negative names its rule alone. The two the report specifies (the unmarked `name`,
- * and the swapped `Activity` properties) are kept as it writes them.
- *
- * The party slice's step 3 runs the gate on step 2's in-memory copy (`support/constructs.ts`) and on copies of it:
- * a category walk through `Party` (decision 12), and P14, a pointer at a retired term (report 05's V14, decision 33),
- * with a retired notation of a live scheme still passing P8 (V12). Its planted records point at the copy's terms
- * through helpers bound to the copy's own keys, so a misspelt name is a type error here too.
- *
- * Step 7 adds, on copies too: P4 for a class that stores no id (decision 135), `Run`, a class of this test's own; and
- * the enrolment kind `noTerm` (decision 21), on planted exports beside the real ones, with P2, P8, P9 and P15 on them. A
- * malformed mark is written by a helper given what its checker would refuse with the real vocabulary's names (a slice
- * with no name, a property with no prefix), since gate 7's rule 6 refuses a mark written by hand here. Step 11 enrols the
- * real `Membership` as `noTerm`, `AgentRun` and `OrganizationChoice` as records and `ModelCallPurpose` as a scheme, and
- * no mark is deferred to the party slice any more.
+ * Each negative case changes one input to isolate its rule. An unmarked name or a swapped Activity property
+ * changes the expected placement. A retired term fails P14 even when a retired notation of a live scheme can
+ * pass P8. The tests also cover classes with no stored ID and exports enrolled as standing for no term.
  *
  * @packageDocumentation
  */
@@ -531,8 +515,8 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  // From step 11 Member's and Person's name paths take a node step along membershipOf, so a record names it, and the
-  // plant moves to membershipStatus, which only CQ-P07's fixture states.
+  // Records already reference membershipOf through name paths. Only the CQ-P07 fixture supplies evidence for
+  // membershipStatus, so removing that evidence isolates P11.
   it.effect(
     "P11: membershipStatus, named by no record, without its fixture evidence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
@@ -675,7 +659,7 @@ describe("gate 5's negatives, one rule each", () => {
 })
 
 // ---------------------------------------------------------------------------------------------------------------
-// The party slice's constructs (PLAN, step 3)
+// Category parents and retired terms
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Step 2's copy with Activity's `action` live again, so the real records find nothing in it and a plant one rule. */
@@ -713,7 +697,7 @@ const partied = {
 
 /**
  * That copy with `scopeKind`, a retired relation of this test's own from a grant to a scheme, as `grantScope` is: a
- * path can fix a grant's scope through it and break P14 alone. Nothing in step 2's copy fits there, since its retired
+ * path can fix a grant's scope through it and break P14 alone. The existing retired relation in the fixture cannot serve here: that
  * relation ranges over a class and a fixed property must range over the concept's scheme (P7).
  */
 const retiring = {
@@ -1202,7 +1186,7 @@ describe("gate 5 on the party slice's constructs", () => {
 })
 
 // ---------------------------------------------------------------------------------------------------------------
-// Step 7: P4 for a class that stores no id (decision 135), and the enrolment kind `noTerm` (decision 21)
+// Classes without a stored ID and exports enrolled as standing for no term
 // ---------------------------------------------------------------------------------------------------------------
 
 const runFile = `${plantedFile}#Run`

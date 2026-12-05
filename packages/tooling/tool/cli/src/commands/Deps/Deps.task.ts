@@ -16,7 +16,7 @@
  *   published later than the others), none of them moves, and the command says which is behind.
  * - **What cannot be compared stays.** An address (`https://...tgz`), a file, a tag or a range of several parts is
  *   not a version the registry can be asked about, and is named as skipped.
- * - **A patched dependency stops the update.** A patch is made for one version (docs/patches.md). When a dependency
+ * - **A patched dependency stops the update.** A patch applies to a specific dependency version. When a dependency
  *   the repository patches has a newer version, nothing is moved, and the command names the patches to re-make for
  *   the new version or to drop: moved along with the rest, bun would install it unpatched with one warning line.
  *   A folder of patches whose headers do not say which package they are for stops it the same way: the package it

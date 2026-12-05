@@ -1,5 +1,5 @@
 /**
- * What a request does when its client leaves (src/server/WhenLeft.rules.ts), on the real store: a read of the audit
+ * What a request does when its client leaves, on the real store: a read of the audit
  * trail stops with its span ended as interrupted, and a Confirm of the messy sample still writes every row and
  * records its result. The client leaves as a named span starts, so no timing decides the case.
  * The one thing not to break: a write is never stopped between its review, its batch and its result.

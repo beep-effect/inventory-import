@@ -1,5 +1,5 @@
 /**
- * `Decided`, as `internal/schema/vocabulary.ts` first wrote it.
+ * Records whether a row became ready through a rule or through the person's answer.
  *
  * @packageDocumentation
  */

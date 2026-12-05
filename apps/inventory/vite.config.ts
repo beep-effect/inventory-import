@@ -17,8 +17,7 @@ import { defineConfig, loadEnv } from "vite"
 
 import { ReachableSources, Walk } from "./src/build/ReachableSources.service.ts"
 
-// One dev server: Vite serves the React app, and the Cloudflare plugin runs
-// src/server/worker.main.ts in workerd (the production runtime) for /api/*.
+// Vite serves the React app and the Cloudflare plugin runs the API Worker in workerd.
 
 /** A file's path from its `file:` URL, ".." resolved. Written this way, `bun run beep laws screens` reads the list below. */
 const fileURLToPath = (url: URL): string => decodeURIComponent(url.pathname)
@@ -44,21 +43,16 @@ const buildSettings = (mode: string): BuildSettings => {
     "INVENTORY_LOCAL_STATE"
   ])
   return {
-    // `bun run dev:https` (the app CLI's `dev https`, cli/src/commands/Dev/Https.command.ts) sets these to a local
-    // certificate and key (PEM text), so the dev server speaks HTTPS the way a deployed copy does. `bun run dev` leaves
-    // them unset and serves plain HTTP.
+    // The HTTPS command supplies the local certificate and key as PEM text. Plain HTTP needs neither.
     httpsCertificate: env["INVENTORY_HTTPS_CERT_PEM"],
     httpsKey: env["INVENTORY_HTTPS_KEY_PEM"],
     previewOrigin: env["INVENTORY_PREVIEW_ORIGIN"],
     previewCompression: env["PREVIEW_COMPRESSION"] !== "off",
     bundleReport: env["BUNDLE_REPORT"] === "1",
-    // `bun run beep infra dev` (the trial of `alchemy dev`, goals/alchemy-uptake) starts Vite itself and adds its own
-    // Cloudflare plugin, with the stack's bindings; it sets this before the file is read. Two Cloudflare plugins in
-    // one server each start the Worker, so ours stands down. Unset everywhere else.
+    // The Alchemy development stack injects a Cloudflare plugin with the stack bindings.
+    // Starting a second plugin here would start the same Worker twice.
     servedByAlchemy: env["ALCHEMY_CLOUDFLARE_VITE_INJECTED"] === "1",
-    // The folder the local database and the Worker's other state are kept in, in place of `.wrangler/state`.
-    // `bun run two-reviewers` (cli/src/commands/Journey/TwoReviewers.command.ts) gives each run a new one, so it starts on an empty database
-    // and leaves the developer's own alone; `db migrate` (cli/src/commands/Db/Migrate.command.ts) reads the same name. Unset everywhere else.
+    // The reviewer journey and its migration share an isolated state directory so each run starts empty.
     localState: env["INVENTORY_LOCAL_STATE"]
   }
 }
@@ -70,16 +64,15 @@ const buildSettings = (mode: string): BuildSettings => {
 const compressPreview = (settings: BuildSettings): Plugin => ({
   name: "inventory:compress-preview",
   configurePreviewServer(server) {
-    // Typed for Node's request and response by packages/patches/types-compression (its own typings name Express's).
+    // The patched compression types accept the Node request and response supplied by the preview server.
     if (settings.previewCompression) {
       server.middlewares.use(compression())
     }
   }
 })
 
-// `bun run build:report`: what each chunk of the browser's build is made of, as a treemap
-// (.scratch/bundle/client.html) and as data (.scratch/bundle/client.json), with gzip and brotli sizes. Read it
-// before moving code between chunks; do not guess. The Worker's build is left out: nobody downloads it.
+// The browser bundle report writes an interactive treemap and machine-readable chunk sizes, including gzip
+// and brotli estimates. The Worker bundle is excluded because it is never downloaded by the browser.
 const bundleReport = (settings: BuildSettings): Array<PluginOption> =>
   settings.bundleReport
     ? [
@@ -104,10 +97,8 @@ const bundleReport = (settings: BuildSettings): Array<PluginOption> =>
       ]
     : []
 
-// The production stylesheet holds the classes of the files the app can load, not of every component installed:
-// `@source "./"` in index.css (all of src/web, what development scans) becomes one `@source` per file reached from
-// the entry (src/build/ReachableSources.service.ts), the design-system packages' files it imports included, and the
-// packages' whole-folder `@source` lines are dropped. Runs before Tailwind reads the file.
+// Before Tailwind runs, replace whole-folder source directives with the files reachable from the browser
+// entry, including imported design-system components. Development keeps the broader source scan.
 const web = fileURLToPath(new URL("./src/web", import.meta.url))
 const screenPackages = {
   "@inventory/ui": fileURLToPath(new URL("../../packages/foundation/ui-system/ui", import.meta.url)),
@@ -150,9 +141,8 @@ const usedSourcesOnly = (): Plugin => ({
     // A stylesheet with nowhere to put the list stops the build: Rollup's own way for a plugin to fail, which names the
     // plugin and the file.
     if (!Str.includes('@source "./";')(code)) return this.error('index.css must name its sources with @source "./";')
-    // Vite calls this hook and awaits it, so the walk runs here, at the edge, as an Effect run as a Promise (decision
-    // 2026-11-29, explorations/ideal-architecture/decisions). A file the walk could not follow fails it with
-    // `SourcesUnreachable`, and the build stops on it.
+    // Vite awaits the transform. A SourcesUnreachable failure rejects it and stops the build.
+    // decision: 2026-11-29-commands-only-vite-config-is-a-promise-entry-point
     return Effect.runPromise(
       Effect.flatMap(ReachableSources, (walk) =>
         walk.reachable(

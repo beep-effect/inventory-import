@@ -1,21 +1,15 @@
 /**
- * Gates 1, 2 and 3 on the three generated files (report 14 sections 6.1 to 6.3).
+ * Checks the generated ontology, concept scheme and fixture graph against their committed representations.
  *
- * Gate 1: what the projector and the writer make now is, byte for byte, what is committed under `generated/`.
- * Gate 2: each committed text, read back with N3.js, holds exactly the triples the writer was given.
- * Gate 3: each committed text states only what its file may: its predicates, its types, the namespaces it may name,
- * and no blank node.
+ * **Details**
  *
- * Each gate has its planted mistake, and gates 2 and 3 the further negatives the report and SPEC name. The files
- * under `fixtures/negative/` are hand-written Turtle that exists to be refused here; nothing else reads them. A
- * refused IRI is named as a namespace of the registry followed by a local name, never as one text, so the source law
- * that scans code for forbidden constructs is silent on this file.
+ * The byte comparison catches writer changes. Parsing the output with N3.js checks that serialization preserves
+ * the projector’s triples. An independent gate checks the allowed predicates, types and namespaces and rejects
+ * blank nodes. Hand-written invalid Turtle fixtures exercise the rejection paths.
  *
- * The party slice's constructs (PLAN, step 2) are tried on an in-memory copy of the kernel's literal that holds each
- * of them (`support/constructs.ts`): what the projector writes for each, that the writer's text reads back, and what
- * gate 3 refuses. Since step 9 the kernel's module holds the constructs that step brings (category parents, the two
- * gist properties and their subPropertyOf links, boolean ranges), and the committed files carry them; the copy still
- * tries the ones the kernel lacks, such as the retirements and the planted attribute.
+ * The committed vocabulary covers category parents, gist properties and boolean ranges. An in-memory copy adds
+ * constructs absent from it, including retired terms, so these tests can exercise projection without changing the
+ * published vocabulary.
  *
  * @packageDocumentation
  */
@@ -1323,8 +1317,7 @@ describe("gate 3, for the party slice's constructs", () => {
       const attribute = `${copy.gist.namespace}plantedAttribute`
       const ranged = `<${attribute}> ${at("rdfs", "range")} ${at("xsd", "dateTime")} .\n`
       const domained = `<${attribute}> ${at("rdfs", "domain")} <${copy.gist.namespace}Content> .\n`
-      // Decision 16 copies a gist property's own gist parent, but the metamodel has no field for one yet, so the
-      // projector writes none and the gate refuses one until the step that builds the field (PLAN, step 2).
+      // decision: 2026-11-26-defer-gist-property-parent-triples
       const parented = `<${attribute}> ${at("rdfs", "subPropertyOf")} <${copy.gist.namespace}atDateTime> .\n`
       const range = yield* refusedIn("Owl", ranged, copy)
       const domain = yield* refusedIn("Owl", domained, copy)

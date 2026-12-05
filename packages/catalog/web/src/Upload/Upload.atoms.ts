@@ -110,7 +110,7 @@ type UploadError =
 /**
  * Sends one request of an upload as whoever started it, or not at all: held while who is signed in is being asked
  * (again), and never sent as anybody else. Asked of every try, a retry included. Each is sent with the page's
- * registry, so it names the member its page is for, as every other request does (Benjamin, 2026-11-29).
+ * registry, so it names the member its page is for, as every other request does.
  */
 const asStarter = (input: {
   readonly registry: AtomRegistry.AtomRegistry
