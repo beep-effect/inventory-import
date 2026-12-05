@@ -333,7 +333,9 @@ its database had no `item.aisleLabel` column. The [root laws](https://github.com
 flagged an empty-string fallback in `ItemColumns.rules.ts` and printed the new guidance to pass the `Option`
 through to the renderer. The first CI run ended red. The separate
 [Preview run](https://github.com/beep-effect/inventory-import/actions/runs/47459843427) reported a Worker startup
-CPU limit. The trial's final receipt and CI result are pending.
+CPU limit. The agent's next commit, `1186b82f`, passes the `Option` through the column accessor to the existing
+renderer, which displays `Not set` for `None`. The [second CI run](https://github.com/beep-effect/inventory-import/actions/runs/47460952801)
+and the trial's final receipt are pending.
 
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
 Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
