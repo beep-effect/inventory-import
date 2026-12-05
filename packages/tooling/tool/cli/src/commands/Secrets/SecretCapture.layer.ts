@@ -5,8 +5,6 @@
  * @packageDocumentation
  */
 
-import { sign } from "node:crypto"
-
 import type * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
@@ -17,6 +15,10 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import type * as CryptoError from "effect/crypto/CryptoError"
+import * as KeyFormat from "effect/crypto/KeyFormat"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Signature from "effect/crypto/Signature"
 import * as Base64Url from "effect/encoding/Base64Url"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -33,9 +35,11 @@ import { GitHubSecretProvider, SecretVault } from "./SecretCapture.service.ts"
 
 const OpId = S.String.check(S.isPattern(/^[a-z0-9]{26}$/))
 const CreatedItem = S.fromJsonString(S.Struct({ id: OpId, vault: S.Struct({ id: OpId }) }))
-const TokenAnswer = S.Struct({
-  token: S.RedactedFromValue(S.String.check(S.isPattern(/^ghs_[A-Za-z0-9_.-]+$/)))
-})
+const TokenAnswer = S.fromJsonString(
+  S.Struct({
+    token: S.RedactedFromValue(S.String.check(S.isPattern(/^ghs_[A-Za-z0-9_.-]+$/)))
+  })
+)
 const JwtClaims = S.fromJsonString(S.Struct({ iss: S.String, iat: S.Int, exp: S.Int }))
 const MintBody = S.fromJsonString(
   S.Struct({ repositories: S.Tuple([S.String]), permissions: S.Struct({ metadata: S.tag("read") }) })
@@ -137,16 +141,22 @@ export const gitHubSecretProvider = Layer.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<
     GitHubSecretProviderShape,
     never,
-    HttpClient.HttpClient | ChildProcessSpawner.ChildProcessSpawner
+    HttpClient.HttpClient | ChildProcessSpawner.ChildProcessSpawner | Signature.Signature
   > {
     const client = yield* HttpClient.HttpClient
+    const signature = yield* Signature.Signature
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     const mint: GitHubSecretProviderShape["mint"] = Effect.fnUntraced(
       function* (
         request: GitHubMint
       ): Effect.fn.Return<
         Redacted.Redacted<string>,
-        RepoError | Cause.TimeoutError | PlatformError.PlatformError | S.SchemaError | HttpClientError.HttpClientError
+        | RepoError
+        | Cause.TimeoutError
+        | PlatformError.PlatformError
+        | S.SchemaError
+        | HttpClientError.HttpClientError
+        | CryptoError.CryptoError
       > {
         const key = Redacted.make(
           yield* runOp(
@@ -156,11 +166,13 @@ export const gitHubSecretProvider = Layer.effect(
         const now = Math.floor((yield* Clock.currentTimeMillis) / 1000)
         const claims = yield* S.encodeEffect(JwtClaims)({ iss: request.appId, iat: now - 60, exp: now + 540 })
         const unsigned = `eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.${Base64Url.encode(claims)}`
-        const jwt = yield* Effect.sync(() =>
-          Redacted.make(
-            `${unsigned}.${Base64Url.encode(sign("RSA-SHA256", new TextEncoder().encode(unsigned), Redacted.value(key)))}`
-          )
-        )
+        const pem = Redacted.value(key)
+        const keyFormat = Str.startsWith("-----BEGIN RSA PRIVATE KEY-----")(Str.trim(pem))
+          ? KeyFormat.pkcs1
+          : KeyFormat.pkcs8
+        const signingKey = yield* KeyFormat.decodePrivate(KeyFormat.pem(keyFormat), Signature.rsaPkcs1v15Sha256, pem)
+        const signed = yield* signature.sign(signingKey, new TextEncoder().encode(unsigned))
+        const jwt = Redacted.make(`${unsigned}.${Base64Url.encode(signed)}`)
         const body = yield* S.encodeEffect(MintBody)({
           repositories: [request.repository],
           permissions: { metadata: "read" }
@@ -172,7 +184,7 @@ export const gitHubSecretProvider = Layer.effect(
         )
         if (response.status !== 201)
           return yield* RepoError.make({ path: "github", message: "GitHub refused the token request." })
-        const answer = yield* S.decodeUnknownEffect(TokenAnswer)(yield* response.json)
+        const answer = yield* S.decodeEffect(TokenAnswer)(yield* response.text)
         return answer.token
       },
       Effect.timeout("45 seconds"),
@@ -206,7 +218,11 @@ export const gitHubSecretProvider = Layer.effect(
 export const secretCaptureLive = Layer.merge(
   secretVaultLive,
   gitHubSecretProvider.pipe(
-    Layer.provide(FetchHttpClient.layer),
-    Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { redirect: "error" }))
+    Layer.provide(
+      Layer.merge(
+        FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { redirect: "error" }))),
+        Signature.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto))
+      )
+    )
   )
 )

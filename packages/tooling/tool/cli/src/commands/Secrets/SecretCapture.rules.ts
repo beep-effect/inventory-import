@@ -4,12 +4,11 @@
  * @packageDocumentation
  */
 
-import { createHash } from "node:crypto"
-
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { SecretReceipt } from "./SecretCapture.schema.ts"
@@ -35,12 +34,16 @@ export const secretFailure =
  */
 export const receiptOf =
   (reference: string) =>
-  (token: Redacted.Redacted<string>): SecretReceipt => {
+  (token: Redacted.Redacted<string>): Effect.Effect<SecretReceipt, never, Digest.Digest> => {
     const value = Redacted.value(token)
-    return SecretReceipt.make({
-      reference,
-      length: Str.length(value),
-      prefix: "ghs_",
-      hash: Str.takeLeft(8)(createHash("sha256").update(value).digest("hex"))
-    })
+    return Digest.Digest.use((digest) => digest.digestHex(Digest.sha256, new TextEncoder().encode(value))).pipe(
+      Effect.map((hash) =>
+        SecretReceipt.make({
+          reference,
+          length: Str.length(value),
+          prefix: "ghs_",
+          hash: Str.takeLeft(8)(hash)
+        })
+      )
+    )
   }

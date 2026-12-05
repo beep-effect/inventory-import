@@ -6,10 +6,10 @@
 
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
+import type * as Digest from "effect/crypto/Digest"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
@@ -27,8 +27,8 @@ const ReceiptJson = S.fromJsonString(SecretReceipt)
  */
 export const mintGitHub = Effect.fnUntraced(function* (
   input: GitHubMint.Encoded
-): Effect.fn.Return<void, RepoError, GitHubSecretProvider | SecretVault> {
-  const request = yield* S.decodeUnknownEffect(GitHubMint)(input).pipe(
+): Effect.fn.Return<void, RepoError, GitHubSecretProvider | SecretVault | Digest.Digest> {
+  const request = yield* S.decodeEffect(GitHubMint)(input).pipe(
     secretFailure({
       path: "secrets mint-github",
       message:
@@ -44,24 +44,24 @@ export const mintGitHub = Effect.fnUntraced(function* (
         "GitHub token minting failed. Check the App and installation IDs, repository access, and the 1Password key reference."
     })
   )
-  const store = Effect.suspend(() => vault.store({ destination: request, value: token })).pipe(
+  const reference = yield* Effect.suspend(() => vault.store({ destination: request, value: token })).pipe(
     secretFailure({
       path: "op",
       message:
         "1Password could not confirm the write and read-back. Run op-doctor and inspect the requested vault before retrying."
     }),
-    Effect.onExit((exit) => {
-      if (Exit.isSuccess(exit)) return Effect.void
-      return Effect.suspend(() => provider.revoke(token)).pipe(
+    Effect.onError(() =>
+      Effect.suspend(() => provider.revoke(token)).pipe(
         secretFailure({
           path: "github",
           message: "GitHub could not confirm revocation. The installation token expires automatically."
-        })
+        }),
+        Effect.catch((failure) => Console.error(failure.message))
       )
-    })
+    )
   )
-  const reference = yield* store
-  const document = yield* Effect.suspend(() => S.encodeEffect(ReceiptJson)(receiptOf(reference)(token))).pipe(
+  const document = yield* Effect.suspend(() => receiptOf(reference)(token)).pipe(
+    Effect.flatMap(S.encodeEffect(ReceiptJson)),
     secretFailure({
       path: "secrets mint-github",
       message:

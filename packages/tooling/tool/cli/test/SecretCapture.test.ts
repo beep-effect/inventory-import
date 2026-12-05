@@ -4,8 +4,6 @@
  * @packageDocumentation
  */
 
-import { createHash } from "node:crypto"
-
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
@@ -22,12 +20,19 @@ import * as S from "effect/Schema"
 import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
+import * as KeyFormat from "effect/crypto/KeyFormat"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Signature from "effect/crypto/Signature"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../src/Cli.errors.ts"
 import { sayEnding } from "../src/Ending.rules.ts"
-import { secretVaultLive } from "../src/commands/Secrets/SecretCapture.layer.ts"
+import { gitHubSecretProvider, secretVaultLive } from "../src/commands/Secrets/SecretCapture.layer.ts"
+import { GitHubMint } from "../src/commands/Secrets/SecretCapture.schema.ts"
 import { GitHubSecretProvider } from "../src/commands/Secrets/SecretCapture.service.ts"
 import { mintGitHub } from "../src/commands/Secrets/Secrets.command.ts"
 
@@ -129,22 +134,19 @@ const exercise = Effect.fnUntraced(function* ({
   const exit = yield* mintGitHub(input).pipe(
     Effect.tapCause(sayEnding),
     Effect.provideService(Console.Console, captureConsole),
-    Effect.provide(
+    Effect.provide([
+      Digest.layerWebCrypto,
       Logger.layer([
         Logger.make(({ message }) => {
           logs.push(String(message))
         })
-      ])
-    ),
-    Effect.provide(
-      secretVaultLive.pipe(Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner)))
-    ),
-    Effect.provide(
+      ]),
+      secretVaultLive.pipe(Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner))),
       Layer.succeed(GitHubSecretProvider, {
         mint: () => mint,
         revoke: (value) => Ref.update(revoked, (count) => count + (Redacted.value(value) === canary ? 1 : 0))
       })
-    ),
+    ]),
     Effect.exit
   )
   expect(A.some(stdout, Str.includes(canary))).toBe(false)
@@ -164,7 +166,7 @@ it.effect("prints only the receipt once op has consumed stdin and verified the r
     const run = yield* exercise({ mint: Effect.succeed(token), output: created, verifyCode: 0 })
     expect(Exit.isSuccess(run.exit)).toBe(true)
     expect(run.stdout).toEqual([
-      `{"reference":"${reference}","length":${canary.length},"prefix":"ghs_","hash":"${Str.takeLeft(8)(createHash("sha256").update(canary).digest("hex"))}"}`
+      `{"reference":"${reference}","length":${canary.length},"prefix":"ghs_","hash":"d1363cf8"}`
     ])
     expect(run.stderr).toEqual([])
     expect(run.logs).toEqual([])
@@ -217,4 +219,40 @@ it.effect.each([
     expect(run.calls).toHaveLength(calls)
     expect(run.revoked).toBe(1)
   })
+)
+
+it.effect("exchanges an in-memory RSA-signed JWT for a repository-scoped token", () =>
+  Effect.gen(function* () {
+    const signature = yield* Signature.Signature
+    const pair = yield* signature.generateKeyPair(Signature.rsaPkcs1v15Sha256)
+    const pem = yield* KeyFormat.encode(KeyFormat.pem(KeyFormat.pkcs8), pair.privateKey)
+    const spawner = ChildProcessSpawner.make((command) => {
+      if (!ChildProcess.isStandardCommand(command)) return Effect.die("Expected an op key read")
+      expect(command.command).toBe("op")
+      expect(command.args).toEqual(["read", input.keyRef])
+      return Effect.succeed(answer(pem)(0))
+    })
+    const http = HttpClient.make((request, url) => {
+      expect(request.method).toBe("POST")
+      expect(url.href).toBe("https://api.github.com/app/installations/456/access_tokens")
+      expect(
+        /^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(request.headers["authorization"] ?? "")
+      ).toBe(true)
+      if (request.body._tag !== "Uint8Array") return Effect.die("Expected a JSON request body")
+      expect(new TextDecoder().decode(request.body.body)).toBe(
+        '{"repositories":["inventory-import"],"permissions":{"metadata":"read"}}'
+      )
+      return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({ token: canary }, { status: 201 })))
+    })
+    const provider = gitHubSecretProvider.pipe(
+      Layer.provide([
+        Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        Layer.succeed(HttpClient.HttpClient, http)
+      ])
+    )
+    const value = yield* GitHubSecretProvider.use(({ mint }) => mint(GitHubMint.make(input))).pipe(
+      Effect.provide(provider)
+    )
+    expect(Redacted.value(value) === canary).toBe(true)
+  }).pipe(Effect.provide(Signature.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto))))
 )
