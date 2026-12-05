@@ -308,14 +308,16 @@ trial session exited successfully at 21:20:14 UTC.
 The trial used hosted validation only. Its D1 and form tests exercised saving and clearing the label. The trial
 agent did not see the change in a browser or apply the new migration to a deployed database.
 
-[Draft #1106](https://github.com/beep-effect/inventory-import/pull/1106) starts hosted validation for the
-fallback and column-order messages. The documentation-twin message will follow on that draft after
-[#1087](https://github.com/beep-effect/inventory-import/pull/1087) lands its edits to the same file.
+[Draft #1106](https://github.com/beep-effect/inventory-import/pull/1106) first addressed the fallback and
+column-order messages. The owner of [#1087](https://github.com/beep-effect/inventory-import/pull/1087) released the
+diagnostic section of the shared file, and #1106 added instructions to move useful wording to the schema value's
+JSDoc before removing its twin's block.
 GitHub briefly showed #1106 ready with auto-merge enabled while the follow-up was incomplete. The watch was
 removed, auto-merge was disabled, and the PR was returned to draft. GitHub confirmed no queue entry at readback.
-All 26 hosted checks passed at `0aa916f27e82a459220e5836f03c7a9963a4b908`, including the
-[root laws](https://github.com/beep-effect/inventory-import/actions/runs/47421795090/job/145351941567). That run
-covers the two changes on the draft. The documentation-twin change is still pending.
+The [first hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47421795090) passed at
+`0aa916f27e82a459220e5836f03c7a9963a4b908`. The [run covering all three changes](https://github.com/beep-effect/inventory-import/actions/runs/47454667471)
+passed both required checks at `4f8d7ee8fe9cdbbe640e760d6f887725720810f3`. The orchestrator received that SHA
+for normal queue submission. The item-field rerun waits for a passing promotion that contains the merge.
 
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
 Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
