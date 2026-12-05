@@ -294,14 +294,19 @@ const exercise = Effect.fnUntraced(function* ({
 
 const created = `{"id":"${itemId}","vault":{"id":"${vaultId}"},"fields":[{"value":"${canary}"}]}`
 
-it.effect(
+it.effect.each([
+  "file:///tmp/fixture.html",
+  canary,
+  `https://${canary}@example.com/`,
+  `https://:${canary}@example.com/`
+])(
   "refuses an unsupported browser source before starting any process",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (source: string): Effect.fn.Return<void> {
     const run = yield* exercise({
       mint: Effect.succeed(token),
       output: created,
       verifyCode: 0,
-      program: importLocalSecret({ ...input, source: "file:///tmp/fixture.html" })
+      program: importLocalSecret({ ...input, source })
     })
     const message =
       "Supply an HTTPS source page or a localhost HTTP fixture. Open it in the private browser before copying."

@@ -10,6 +10,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -24,19 +25,21 @@ const failure = {
 const readDisplay = (child: ChildProcessSpawner.ChildProcessHandle) =>
   child.stdout.pipe(Stream.decodeText(), Stream.splitLines, Stream.runHead, Effect.timeout("8 seconds"))
 
+const invalidSource = () =>
+  RepoError.make({
+    path: "secrets paste",
+    message: "Supply an HTTPS source page or a localhost HTTP fixture. Open it in the private browser before copying."
+  })
+
 const validateSource = (source: string) =>
-  Effect.try(() => new URL(source)).pipe(
+  Effect.try({ try: () => new URL(source), catch: invalidSource }).pipe(
     Effect.filterOrFail(
       (url) =>
-        !url.username &&
-        !url.password &&
+        Str.isEmpty(url.username) &&
+        Str.isEmpty(url.password) &&
         (url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost")),
-      () => RepoError.make(failure)
-    ),
-    secretFailure({
-      path: "secrets paste",
-      message: "Supply an HTTPS source page or a localhost HTTP fixture. Open it in the private browser before copying."
-    })
+      invalidSource
+    )
   )
 
 // Xauthority uses length-prefixed fields in network byte order. FamilyWild lets Xvfb select the display number.
