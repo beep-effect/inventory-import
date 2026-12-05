@@ -1,0 +1,26 @@
+/**
+ * Private commands and reads for Better Auth's account settings and password sign-in.
+ *
+ * @packageDocumentation
+ */
+
+import * as Domain from "@alchemy.run/domain"
+
+import { $I } from "../internal/identity.ts"
+import { Usernames } from "./Username.model.ts"
+
+/** The binding-only address used by the authentication service. */
+export const usernameServerPath = "/username/server"
+
+/** The site's authentication service can resolve accounts and change their sign-in names. */
+export class UsernameServerApi extends Domain.Api(
+  "UsernameServerApi",
+  {
+    model: Usernames,
+    commands: ["ClaimUsername", "ReplaceUsername"],
+    queries: ["CurrentUsername", "UsernameOwner"],
+    views: [],
+    streams: []
+  },
+  $I.named("UsernameServerApi", { description: "Private ownership lookups and sign-in name changes for Better Auth" })
+) {}
