@@ -19,6 +19,7 @@ export const user = pgTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   username: text("username").unique(),
+  twoFactorEnabled: boolean("twoFactorEnabled").default(false),
   email: text("email").notNull().unique(),
   emailVerified: boolean("emailVerified").default(false).notNull(),
   image: text("image"),
@@ -85,6 +86,28 @@ export const account = pgTable(
       .notNull()
   },
   (table) => [index("account_userId_idx").on(table.userId)]
+)
+
+/**
+ * A member’s encrypted authenticator secret, recovery codes and verification state.
+ *
+ * @category constants
+ */
+export const twoFactor = pgTable(
+  "twoFactor",
+  {
+    id: text("id").primaryKey(),
+    secret: text("secret").notNull(),
+    backupCodes: text("backupCodes").notNull(),
+    userId: text("userId")
+      .notNull()
+      .unique()
+      .references(() => user.id, { onDelete: "cascade" }),
+    verified: boolean("verified").default(true),
+    failedVerificationCount: integer("failedVerificationCount").default(0),
+    lockedUntil: timestamp("lockedUntil")
+  },
+  (table) => [index("twoFactor_secret_idx").on(table.secret)]
 )
 
 /**
@@ -395,6 +418,7 @@ export const authRelations = defineRelationsPart(
     user,
     session,
     account,
+    twoFactor,
     verification,
     organization,
     member,
@@ -414,6 +438,7 @@ export const authRelations = defineRelationsPart(
         from: r.user.id,
         to: r.session.userId
       }),
+      twoFactor: r.one.twoFactor({ from: r.user.id, to: r.twoFactor.userId }),
       accounts: r.many.account({
         from: r.user.id,
         to: r.account.userId
@@ -448,6 +473,9 @@ export const authRelations = defineRelationsPart(
         from: r.session.userId,
         to: r.user.id
       })
+    },
+    twoFactor: {
+      user: r.one.user({ from: r.twoFactor.userId, to: r.user.id })
     },
     account: {
       user: r.one.user({
