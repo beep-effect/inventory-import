@@ -160,7 +160,7 @@ describe("the file system of a folder", () => {
 
 describe("the hook's old folders", () => {
   const now = DateTime.makeUnsafe("2099-01-01T12:00:00Z")
-  const hoursAgo = (hours: number) => O.some(DateTime.subtract(now, { hours }))
+  const hoursAgo = (hours: number) => now.pipe(DateTime.subtract({ hours }), O.some)
   const clone = LegacyFolder.make({
     kind: "Clone",
     folder: "/work/tmp/beep-pre-push-AbC123",
