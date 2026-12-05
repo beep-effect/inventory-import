@@ -116,6 +116,8 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
     "the test's Playwright route handler, which Playwright calls and awaits",
   "packages/tooling/tool/app-map/test/WorkerGuard.slow.test.ts":
     "the test's Playwright route handler, which Playwright calls and awaits",
+  "packages/tooling/tool/app-map/test/fixtures/WarmChrome.fixture.ts":
+    "the slow project's global setup, which Vitest calls and awaits",
   "packages/catalog/web/test/support/webLocks.adapter.ts":
     "the test's Web Locks stand-in, whose request and query the app's Web Locks edge calls and awaits",
   "packages/client/src/Locks.browser.ts":
