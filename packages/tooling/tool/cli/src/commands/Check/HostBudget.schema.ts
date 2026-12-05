@@ -1075,11 +1075,11 @@ export const floorGibOf: (floor: MemoryFloor) => O.Option<number> = MemoryFloor.
  * The memory floor a check run waits above: `BEEP_MEMORY_FLOOR_GIB` when it is set (`0` turns it off), else none on
  * CI, else the workstation's (`memoryBudget.floor`).
  *
+ * **Details**
+ *
  * A push's step runs with `CI=true` and only the variables the push gives it, so it is told apart by the push's run
  * (`BEEP_HOST_RUN`): the workstation's floor holds it, with CI's limit on the wait. A floor its caller named does not
  * reach it.
- *
- * **Details**
  *
  * No floor holds a run whose host's memory could not be read, nor one whose floor is at or above all the host's
  * memory, which no wait could meet: a 16 GiB runner with the workstation's 24 GiB would otherwise wait forever.
