@@ -181,9 +181,10 @@ const longestFirst = Order.flip(Order.mapInput(Order.Number, (pattern: Pattern) 
  * the longest part before its `*` that matches, its target given the same `*` (`"./fixtures/*"` names
  * `@inventory/review/fixtures/jobs`). None when no key names it, or the key's target is not one path.
  *
- * @example
- * exportTarget({ exports: { "./fixtures/*": "./test/fixtures/*.ts" }, key: "./fixtures/jobs" })
- * // some("./test/fixtures/jobs.ts")
+ * **Details**
+ *
+ * For example, when the fixture wildcard maps to test sources with a TypeScript extension, the jobs subpath
+ * resolves to the jobs fixture with that extension.
  */
 const exportTarget = (input: {
   readonly exports: Readonly<Record<string, string>>

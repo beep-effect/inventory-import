@@ -11,7 +11,11 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-/** One problem of a form: the field it is in and a sentence that says what to change. */
+/**
+ * The field that needs attention and a sentence explaining what to change.
+ *
+ * @category models
+ */
 export type FieldProblem<F extends string> = { readonly field: F; readonly sentence: string }
 
 /**
@@ -26,6 +30,8 @@ export type FieldProblem<F extends string> = { readonly field: F; readonly sente
  * formProblems({ action: O.some("Say what was done."), detail: O.none() })
  * // => [{ field: "action", sentence: "Say what was done." }]
  * ```
+ *
+ * @category getters
  */
 export const formProblems = <F extends string>(checks: {
   readonly [K in F]: O.Option<string>
@@ -36,12 +42,13 @@ export const formProblems = <F extends string>(checks: {
   )
 
 /**
- * The sentence for one field, when it has a problem: what a field's `FieldError` shows. Data first or in a pipe.
-
+ * The sentence for one field, when it has a problem: what a field's `FieldError` shows.
+ *
+ * @category getters
  */
 export const problemOf: {
   /**
-   * Choose a field before supplying the problems.
+   * Data-last: choose a field before supplying the problems.
    *
    * **Example** (Reading a field from a list of problems)
    *
@@ -56,7 +63,7 @@ export const problemOf: {
    */
   <F extends string>(field: F): (problems: ReadonlyArray<FieldProblem<F>>) => O.Option<string>
   /**
-   * Read the sentence for a field from the supplied problems.
+   * Data-first: read the sentence for a field from the supplied problems.
    *
    * **Example** (Reading a field alongside its list)
    *

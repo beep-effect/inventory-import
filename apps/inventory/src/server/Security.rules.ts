@@ -124,7 +124,43 @@ const secure = (response: Response): Response => {
  * (`Effect.flatMap(withSecurityHeaders(request))`).
  */
 export const withSecurityHeaders: {
+  /**
+   * Data-last: choose the request before securing its response.
+   *
+   * **Example** (Preventing shared caching of a private response)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Digest from "effect/crypto/Digest"
+   * import { withSecurityHeaders } from "./Security.rules.ts"
+   *
+   * const request = new Request("https://example.org/api/items")
+   * const response = await Effect.runPromise(
+   *   withSecurityHeaders(request)(new Response("private")).pipe(Effect.provide(Digest.layerWebCrypto))
+   * )
+   * response.headers.get("Cache-Control")
+   * // => "no-store"
+   * ```
+   */
   (request: Request): (response: Response) => Effect.Effect<Response, UnreadablePage, Digest.Digest>
+  /**
+   * Data-first: secure the supplied response for its request.
+   *
+   * **Example** (Keeping other origins from framing an API answer)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Digest from "effect/crypto/Digest"
+   * import { withSecurityHeaders } from "./Security.rules.ts"
+   *
+   * const request = new Request("https://example.org/api/items")
+   * const response = await Effect.runPromise(
+   *   withSecurityHeaders(new Response("private"), request).pipe(Effect.provide(Digest.layerWebCrypto))
+   * )
+   * response.headers.get("X-Frame-Options")
+   * // => "DENY"
+   * ```
+   */
   (response: Response, request: Request): Effect.Effect<Response, UnreadablePage, Digest.Digest>
 } = dual(
   2,
@@ -206,9 +242,18 @@ export declare namespace SafeRedirectPath {
  * A place to send a person back to, if it is a path on this site; otherwise none. Use it for any `return to` or
  * `next` value before redirecting, so a link cannot send people to another site (an open redirect).
  *
- * @example
- * safeRedirectPath("/imports/42?tab=review") // O.some("/imports/42?tab=review")
- * safeRedirectPath("https://elsewhere.example/") // O.none()
- * safeRedirectPath("//elsewhere.example/") // O.none(): a scheme-relative address is another site
+ * **Example** (Returning to an import on the same site)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { safeRedirectPath } from "./Security.rules.ts"
+ *
+ * O.getOrNull(safeRedirectPath("/imports/42?tab=review"))
+ * // => "/imports/42?tab=review"
+ * O.isNone(safeRedirectPath("https://elsewhere.example/"))
+ * // => true
+ * O.isNone(safeRedirectPath("//elsewhere.example/"))
+ * // => true
+ * ```
  */
 export const safeRedirectPath = (target: string): O.Option<string> => S.decodeOption(SafeRedirectPath)(target)

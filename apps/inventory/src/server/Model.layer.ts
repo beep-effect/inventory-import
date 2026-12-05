@@ -1,5 +1,5 @@
 /**
- * THE MODEL. One structured answer at a time from OpenRouter, through @beep/openrouter: the key, the one retry policy
+ * THE MODEL. One structured answer at a time from OpenRouter, through the OpenRouter driver: the key, the one retry policy
  * and the five troubles are the driver's. This file is where the app meets it: the settings it is built from, and the
  * contract's words for what will answer (`AiStatus`). Asking, who answered and the rules' answer when no model could
  * are the catalog host's (`@inventory/catalog-host/Model`).
