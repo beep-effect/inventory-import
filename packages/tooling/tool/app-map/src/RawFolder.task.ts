@@ -49,7 +49,8 @@ export const makeRawFolder = Effect.fn("Map.makeRawFolder")(function* (input: {
   yield* outsideGit(root)
   let existing = root
   while (!(yield* fs.exists(existing))) existing = paths.dirname(existing)
-  const physical = paths.resolve(yield* fs.realPath(existing), paths.relative(existing, root))
+  const physicalParent = yield* fs.realPath(existing)
+  const physical = paths.resolve(physicalParent, paths.relative(existing, root))
   yield* outsideGit(physical)
   yield* fs.makeDirectory(physical, { recursive: true, mode: 0o700 })
   const resolved = yield* fs.realPath(physical)

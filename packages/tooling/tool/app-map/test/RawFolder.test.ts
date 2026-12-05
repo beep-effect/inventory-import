@@ -37,7 +37,8 @@ layer(NodeServices.layer)("raw capture folders", (it) => {
         const raw = paths.join(root, "new", "raw")
         const failure = yield* Effect.flip(makeRawFolder({ targetDirectory: fixture, raw }))
         expect(failure).toBe("Choose a raw capture folder outside every Git repository.")
-        expect(yield* fs.exists(paths.join(root, "new"))).toBe(false)
+        const created = yield* fs.exists(paths.join(root, "new"))
+        expect(created).toBe(false)
       }
     }, Effect.scoped)
   )

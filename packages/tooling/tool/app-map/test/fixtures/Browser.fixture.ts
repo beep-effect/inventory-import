@@ -22,7 +22,7 @@ import { makeRawFolder } from "../../src/RawFolder.task.ts"
 /** Close the trial browser before releasing its profile directory. */
 export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (): Effect.fn.Return<
   { readonly context: BrowserContext; readonly raw: string },
-  Error | string | ReadonlyArray<string> | PlatformError.PlatformError,
+  string | ReadonlyArray<string> | PlatformError.PlatformError,
   FileSystem.FileSystem | Path.Path | Scope.Scope
 > {
   const fs = yield* FileSystem.FileSystem
@@ -33,7 +33,7 @@ export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (): Effect.
   )
   const executablePath = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)))
   const context = yield* Effect.acquireRelease(
-    Effect.tryPromise(() =>
+    Effect.promise(() =>
       chromium.launchPersistentContext(paths.join(raw, "profile"), {
         headless: true,
         executablePath,

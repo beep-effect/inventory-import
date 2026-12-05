@@ -89,7 +89,9 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
       )
     }).pipe(S.annotateKey({ description: "Independent request and action limits" })),
     capture: S.Struct({
-      recordHosts: S.optionalKey(S.Array(text)).pipe(
+      recordHosts: text.pipe(
+        S.Array,
+        S.optionalKey,
         S.annotateKey({ description: "Allowed hosts whose network traffic may be recorded after sign-in" })
       ),
       denyRoutes: S.Array(path).pipe(S.annotateKey({ description: "Routes that may never be recorded" })),

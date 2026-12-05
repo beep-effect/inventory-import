@@ -4,37 +4,20 @@
  * @packageDocumentation
  */
 
-import type { RequestListener } from "node:http"
-import { createServer } from "node:http"
-
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
+import * as HttpServer from "effect/http/HttpServer"
+import type * as HttpServerError from "effect/http/HttpServerError"
+import type * as HttpServerRequest from "effect/http/HttpServerRequest"
+import type * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 /** Bind an ephemeral port and close its connections when the fixture exits. */
 export const originFor = Effect.fn("Loopback.originFor")(function* (
-  respond: RequestListener
-): Effect.fn.Return<string, Error, Scope.Scope> {
-  const server = createServer(respond)
-  yield* Effect.addFinalizer(() =>
-    Effect.promise(
-      () =>
-        new Promise<void>((resolve) => {
-          server.close(() => resolve())
-          server.closeAllConnections()
-        })
-    )
-  )
-  yield* Effect.tryPromise(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        server.once("error", reject)
-        server.listen(0, "127.0.0.1", () => {
-          server.removeListener("error", reject)
-          resolve()
-        })
-      })
-  )
-  const address = server.address()
-  if (address === null || typeof address === "string") return yield* Effect.fail(new Error("Missing fixture port"))
-  return "http://127.0.0.1:" + address.port
+  response: Effect.Effect<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest>
+): Effect.fn.Return<string, HttpServerError.ServeError, Scope.Scope> {
+  const server = yield* Layer.build(NodeHttpServer.layerTest)
+  yield* HttpServer.serveEffect()(response).pipe(Effect.provideContext(server))
+  return yield* HttpServer.addressFormattedWith(Effect.succeed).pipe(Effect.provideContext(server))
 })
