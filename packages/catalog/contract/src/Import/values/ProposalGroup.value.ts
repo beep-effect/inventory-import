@@ -85,18 +85,10 @@ const GroupParts = S.Tuple([S.String, Field, S.String]).pipe(
 const discontinued = "discontinued:ask:"
 const preferred = "vendors:preferred:"
 
-const readGroup = (key: string): ProposalGroup => {
-  if (key === "sku:capitals") return g.CapitalSku.make({})
-  if (key === "unitCost:decimal-comma") return g.DecimalComma.make({})
-  if (Str.startsWith(discontinued)(key)) return g.Discontinued.make({ row: Str.slice(discontinued.length)(key) })
-  if (Str.startsWith(preferred)(key)) return g.Preferred.make({ row: Str.slice(preferred.length)(key) })
-  const parts = O.flatMap(Str.match(/^([^:]+):(.*)$/s)(key), GroupParts.decodeUnknownOption)
-  if (O.isNone(parts)) return g.Legacy.make({ key })
-  const [, field, tail] = parts.value
-  if (tail === "form") return g.Form.make({ field })
-  if (tail === "thousands") return g.Thousands.make({ field })
-  if (tail === "day-first") return g.DayFirst.make({ field })
-  if (tail === "month-first") return g.MonthFirst.make({ field })
+type FieldGroupKey = { readonly key: string; readonly field: Field; readonly tail: string }
+
+/** Keys carrying a category, a question, a suggested row or a value with its own colons. */
+const readQualifiedGroup = ({ key, field, tail }: FieldGroupKey): ProposalGroup => {
   if (Field.is.category(field) && Str.endsWith(":near")(tail)) {
     return g.NearCategory.make({ value: Str.slice(0, -5)(tail) })
   }
@@ -104,6 +96,27 @@ const readGroup = (key: string): ProposalGroup => {
   if (Str.startsWith("suggested:")(tail)) return g.Suggested.make({ field, row: Str.slice(10)(tail) })
   if (Str.endsWith(":form")(tail)) return g.ValueForm.make({ field, value: Str.slice(0, -5)(tail) })
   return g.Legacy.make({ key })
+}
+
+const readFieldGroup = (parts: FieldGroupKey): ProposalGroup => {
+  const { field, tail } = parts
+  if (tail === "form") return g.Form.make({ field })
+  if (tail === "thousands") return g.Thousands.make({ field })
+  if (tail === "day-first") return g.DayFirst.make({ field })
+  if (tail === "month-first") return g.MonthFirst.make({ field })
+  return readQualifiedGroup(parts)
+}
+
+const readGroup = (key: string): ProposalGroup => {
+  if (key === "sku:capitals") return g.CapitalSku.make({})
+  if (key === "unitCost:decimal-comma") return g.DecimalComma.make({})
+  if (Str.startsWith(discontinued)(key)) return g.Discontinued.make({ row: Str.slice(discontinued.length)(key) })
+  if (Str.startsWith(preferred)(key)) return g.Preferred.make({ row: Str.slice(preferred.length)(key) })
+  const parts = O.flatMap(Str.match(/^([^:]+):(.*)$/s)(key), GroupParts.decodeUnknownOption)
+  return O.match(parts, {
+    onNone: () => g.Legacy.make({ key }),
+    onSome: ([, field, tail]) => readFieldGroup({ key, field, tail })
+  })
 }
 
 /**

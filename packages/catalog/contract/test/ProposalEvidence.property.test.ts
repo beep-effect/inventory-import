@@ -59,6 +59,11 @@ it.effect("group keys keep punctuation and older values", () => {
     ["name:suggested:row-9", group.Suggested.make({ field: "name", row: "row-9" })],
     ["discontinued:ask:row-9", group.Discontinued.make({ row: "row-9" })],
     ["vendors:preferred:row-9", group.Preferred.make({ row: "row-9" })],
+    ["category:ask:steel:near", group.NearCategory.make({ value: "ask:steel" })],
+    ["name:ask:steel:form", group.Ask.make({ field: "name", text: "steel:form" })],
+    ["name:suggested:steel:form", group.Suggested.make({ field: "name", row: "steel:form" })],
+    ["vendors:preferred:steel:form", group.Preferred.make({ row: "steel:form" })],
+    ["discontinued:ask:steel:form", group.Discontinued.make({ row: "steel:form" })],
     ["original", group.Legacy.make({ key: "original" })],
     ["unknown:form", group.Legacy.make({ key: "unknown:form" })],
     ["name:original", group.Legacy.make({ key: "name:original" })]

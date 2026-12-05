@@ -52,7 +52,7 @@ export class LookupFailed extends S.TaggedError<LookupFailed, { readonly brand: 
 ) {
   /** The first line of a source diagnosis. */
   static readonly reasonLine = (text: string): string =>
-    O.match(A.head(Str.split("\n")(Str.trim(text))), { onNone: () => "", onSome: (line) => line })
+    O.getOrElse(A.head(Str.split("\n")(Str.trim(text))), () => "")
 
   /** Name the lookup and retain the diagnosis in one line. */
   static readonly fromError =
