@@ -18,6 +18,7 @@ import * as Str from "effect/String"
 import * as React from "react"
 
 import * as Formatters from "@beep/locale/Formatters"
+import { readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
 import { CalendarDay } from "@beep/schema/LocalDate"
 import { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
@@ -83,10 +84,8 @@ export interface ReaderSettings {
   readonly now: DateTime.Utc
 }
 
-const readerZone = new Intl.DateTimeFormat("en-US").resolvedOptions().timeZone
-
 // The formatters of whoever reads the screen: English, as every cell of the app is written, in the browser's zone.
-const readerFormatters = Formatters.make(Reader.make({ tag: "en", zone: DateTime.zoneMakeNamedUnsafe(readerZone) }))
+const readerFormatters = Formatters.make(Reader.make({ tag: readerTags.english, zone: DateTime.zoneMakeLocal() }))
 
 /**
  * The settings of whoever reads the screen: English, as every cell of the app is written, the browser's zone, and the

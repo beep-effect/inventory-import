@@ -9,6 +9,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { readerTags } from "@beep/locale/LocaleTag"
 import { IntegerType } from "@beep/table-schema/DataType"
 import { TotalValue } from "@beep/table-schema/Totals"
 
@@ -16,7 +17,7 @@ import { calculate } from "@inventory/data-table/Calculate.rules"
 
 const small = S.Int.check(S.isGreaterThanOrEqualTo(-1000), S.isLessThanOrEqualTo(1000))
 const someValues = small.pipe(S.UndefinedOr, S.Array)
-const column = { type: IntegerType.make({}), readsUnit: false, locale: "en" }
+const column = { type: IntegerType.make({}), readsUnit: false, locale: readerTags.english }
 const cellsOf = (values: ReadonlyArray<number | undefined>) =>
   A.map(values, (value) => ({ value: O.fromUndefinedOr(value), unit: O.none<string>() }))
 const countOf = (result: TotalValue): number => (TotalValue.guards.Counted(result) ? result.count : -1)

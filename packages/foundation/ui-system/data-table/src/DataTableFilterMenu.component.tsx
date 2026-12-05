@@ -18,6 +18,7 @@ import { cn } from "cn"
 import { CalendarIcon, ChevronsUpDown, GripVertical, ListFilter, Trash2 } from "lucide-react"
 import * as React from "react"
 
+import * as English from "@beep/locale/English"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { ConditionOperator, Join } from "@beep/table-schema/Condition"
 import { ConditionKind, NoValueOperator, SeveralValueOperator, TwoValueOperator } from "@beep/table-schema/Condition"
@@ -716,7 +717,7 @@ function SelectFilterValue({
     <FacetedItem key={option.value} value={option.value}>
       <bdi className="flex-1 truncate">{option.label}</bdi>
       <FacetedItemIndicator>
-        {option.count === undefined ? undefined : option.count.toLocaleString()}
+        {option.count === undefined ? undefined : English.formatters.count(option.count)}
       </FacetedItemIndicator>
     </FacetedItem>
   ))

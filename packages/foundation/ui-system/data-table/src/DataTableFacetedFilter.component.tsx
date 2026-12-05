@@ -12,6 +12,8 @@ import * as Str from "effect/String"
 import { PlusCircle, XCircle } from "lucide-react"
 import type * as React from "react"
 
+import * as English from "@beep/locale/English"
+
 import { Button } from "@inventory/ui/components/button"
 import { useDirection } from "@inventory/ui/components/direction"
 import {
@@ -142,7 +144,7 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
                 <FacetedItemIndicator>
                   {option.count === undefined
                     ? undefined
-                    : (labels?.count(option.count) ?? option.count.toLocaleString())}
+                    : (labels?.count(option.count) ?? English.formatters.count(option.count))}
                 </FacetedItemIndicator>
               </FacetedItem>
             ))}

@@ -7,12 +7,16 @@
  */
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
+import * as BigDecimal from "effect/BigDecimal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { PlusCircle, XCircle } from "lucide-react"
 import * as React from "react"
+
+import * as English from "@beep/locale/English"
+import { NumberOptions } from "@beep/locale/Formatters"
 
 import { Button } from "@inventory/ui/components/button"
 import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
@@ -27,6 +31,9 @@ import { facetedRangeOf } from "./DataTableSliderFilter.atoms.ts"
 import { facetedRange, getRangeFilterBounds, getRangeStep, getValidRangeFilterBounds } from "./RangeFilter.rules.ts"
 
 const INVALID_RING_DELAY_MS = 500
+
+// A bound as the boxes show it: two decimals at most.
+const twoDecimals = NumberOptions.make({ maximumFractionDigits: O.some(2) })
 
 type RangeValue = readonly [number, number]
 
@@ -107,7 +114,10 @@ export const DataTableSliderFilter = ({
   }
 
   function formatValue(value: number) {
-    return value.toLocaleString(undefined, { maximumFractionDigits: 2 })
+    return BigDecimal.fromNumber(value).pipe(
+      O.flatMap((amount) => English.formatters.number(amount, twoDecimals)),
+      O.getOrElse(() => String(value))
+    )
   }
 
   function setRangeFilter([start = min, end = max]: readonly [number | undefined, number | undefined]) {

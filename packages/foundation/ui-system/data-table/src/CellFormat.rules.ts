@@ -9,52 +9,41 @@ import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import * as English from "@beep/locale/English"
+import { Currency, NumberOptions, NumberStyle } from "@beep/locale/Formatters"
 import { NumericKind, PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import type { PropertyType } from "@beep/table-schema/Property"
 
 import { cellWords } from "./CellWords.data.ts"
 import { defaultLabel } from "./Label.rules.ts"
 
-// Up to four decimals, as a unit cost has: nothing is rounded. A decimal string is formatted exactly (Intl's
-// NumberFormat v3 string support: Node 22 and current browsers).
-const money = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 4
+// Every cell of the app is written in English.
+const english = English.formatters
+
+// Up to four decimals, as a unit cost has: nothing is rounded.
+const money = NumberOptions.make({
+  style: NumberStyle.cases.Currency.make({ code: Currency.Enum.USD }),
+  minimumFractionDigits: O.some(2),
+  maximumFractionDigits: O.some(4)
 })
 
-// Twenty decimals at most: a whole number shows whole, and a float keeps the digits it has.
-const plain = new Intl.NumberFormat("en-US", { maximumFractionDigits: 20 })
+// Twenty decimals at most: a whole number shows whole, and a decimal keeps the digits it has.
+const plain = NumberOptions.make({ maximumFractionDigits: O.some(20) })
 
-const numericText = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i
-
-// What Intl formats exactly as written: a decimal's own digits.
-const isNumericText = (text: string): text is `${number}` => numericText.test(text)
-
-// A decimal's digits through a format, or the digits as they are when they are not plain decimal text.
-const throughDigits = (format: Intl.NumberFormat, value: BigDecimal.BigDecimal): string => {
-  const digits = BigDecimal.format(value)
-  return isNumericText(digits) ? format.format(digits) : digits
-}
-
-// Money with every decimal a total holds: a median between two costs keeps the fifth decimal its halving gave.
-const moneyTotal = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 20
-})
+// A decimal's digits through a format, read from its digits, or the digits as they are where the format refuses.
+const throughDigits = (options: NumberOptions, value: BigDecimal.BigDecimal): string =>
+  O.getOrElse(english.number(value, options), () => BigDecimal.format(value))
 
 /**
  * A total of money in US dollars, read from the decimal's digits with every decimal it holds: "$0.00015".
  *
  * @category formatting
  */
-export const formatMoneyTotal = (value: BigDecimal.BigDecimal): string => throughDigits(moneyTotal, value)
+export const formatMoneyTotal = (value: BigDecimal.BigDecimal): string => english.money(value, Currency.Enum.USD)
 
 /**
  * Money in US dollars, read from the decimal's digits: "$874.07", "$1.005", "$12.33".
@@ -68,7 +57,8 @@ export const formatMoney = (value: BigDecimal.BigDecimal): string => throughDigi
  *
  * @category formatting
  */
-export const formatWhole = (value: number | bigint): string => plain.format(value)
+export const formatWhole = (value: number | bigint): string =>
+  P.isBigInt(value) ? throughDigits(plain, BigDecimal.fromBigInt(value)) : english.count(value)
 
 /**
  * A calculation's count (Count, Filled, Distinct) as the totals row and a group's subtotal say it: "1,204".
@@ -99,7 +89,7 @@ export const shortestFloat = (value: number): number =>
  *
  * @category formatting
  */
-export const formatFloat = (value: number): string => plain.format(shortestFloat(value))
+export const formatFloat = (value: number): string => english.count(shortestFloat(value))
 
 /**
  * A decimal with thousands separators, read from its digits.

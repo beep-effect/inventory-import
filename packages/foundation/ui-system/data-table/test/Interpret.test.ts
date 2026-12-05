@@ -9,6 +9,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { readerTags } from "@beep/locale/LocaleTag"
 import * as DataType from "@beep/table-schema/DataType"
 import { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import * as FilterModel from "@beep/table-schema/Filter"
@@ -101,7 +102,7 @@ const leaf = (operator: FilterPolicy.PropertyOperator, property: string, operand
     value: operator === "In" ? [operand] : operator === "IsNull" ? true : operand
   })
 
-const options: HeldOptions<DynamicRow> = { locale: "en", search: [] }
+const options: HeldOptions<DynamicRow> = { locale: readerTags.english, search: [] }
 
 const where = (filter: FilterModel.ObjectFilter) => TableQuery.make({ where: O.some(filter) })
 
@@ -314,7 +315,7 @@ const itemOptions = (locale: string): HeldOptions<Item> => ({
   search: [searchColumn({ reader: items.properties.name }), searchColumn({ reader: items.properties.note })]
 })
 
-const run = (query: TableQuery, rows: ReadonlyArray<Item>, locale = "en"): ReadonlyArray<Item> =>
+const run = (query: TableQuery, rows: ReadonlyArray<Item>, locale: string = readerTags.english): ReadonlyArray<Item> =>
   Result.getOrThrow(interpret(query, rows, items, itemOptions(locale))).rows
 
 const names = (rows: ReadonlyArray<Item>) => A.map(rows, (row) => row.name)
@@ -341,7 +342,10 @@ describe("text in the person's language", () => {
 
   it("sorts ñ after n in Spanish, and as an n in English", () => {
     const rows = A.map(["ñandu", "nube", "oso"], (name) => item({ name }))
-    expect([names(run(sortedBy("name"), rows, "es")), names(run(sortedBy("name"), rows, "en"))]).toEqual([
+    expect([
+      names(run(sortedBy("name"), rows, readerTags.spanish)),
+      names(run(sortedBy("name"), rows, readerTags.english))
+    ]).toEqual([
       ["nube", "ñandu", "oso"],
       ["ñandu", "nube", "oso"]
     ])
@@ -378,8 +382,8 @@ describe("a column of codes", () => {
 
   it("sorts by the words shown, a code with no words by its stored value, compared as other text", () => {
     // anode (Zinc), drupe (Mango), Kiwi (no words), pome (Apple): the words and the bare code in one text order.
-    expect(sortNotes("Asc", withWords("en"))).toEqual(["Zinc", "Mango", "Kiwi", "Apple"])
-    expect(sortNotes("Desc", withWords("en"))).toEqual(["Apple", "Kiwi", "Mango", "Zinc"])
+    expect(sortNotes("Asc", withWords(readerTags.english))).toEqual(["Zinc", "Mango", "Kiwi", "Apple"])
+    expect(sortNotes("Desc", withWords(readerTags.english))).toEqual(["Apple", "Kiwi", "Mango", "Zinc"])
   })
 
   // A code is text: words given for a column of numbers ("two", "ten") never reorder it.
@@ -388,21 +392,21 @@ describe("a column of codes", () => {
     const sayNumber = (value: unknown) => O.fromUndefinedOr(numberWords[String(value)])
     const counts = A.map(["10", "2"], (count) => item({ name: count, big: BigInt(count) }))
     const sorted = interpret(sortedBy("big"), counts, items, {
-      ...itemOptions("en"),
+      ...itemOptions(readerTags.english),
       words: [{ property: "big", say: sayNumber }]
     })
     expect(names(Result.getOrThrow(sorted).rows)).toEqual(["2", "10"])
   })
 
   it("sorts by the stored code when the column gives no words", () => {
-    expect(sortNotes("Asc", itemOptions("en"))).toEqual(["Apple", "Kiwi", "Mango", "Zinc"])
+    expect(sortNotes("Asc", itemOptions(readerTags.english))).toEqual(["Apple", "Kiwi", "Mango", "Zinc"])
   })
 
   it("keeps a blank last both ways with words", () => {
     const withBlank = A.append(rows, item({ name: "none" }))
     const sorted = (direction: "Asc" | "Desc") =>
       A.map(
-        Result.getOrThrow(interpret(sortedBy("note", direction), withBlank, items, withWords("en"))).rows,
+        Result.getOrThrow(interpret(sortedBy("note", direction), withBlank, items, withWords(readerTags.english))).rows,
         (row) => row.name
       )
     expect([A.last(sorted("Asc")), A.last(sorted("Desc"))]).toEqual([O.some("none"), O.some("none")])
@@ -460,13 +464,14 @@ describe("instants and yes or no", () => {
 
   it("puts the Yes group before the No group, though its sort puts No first", () => {
     const type = DataType.BooleanType.make({})
-    const own = O.getOrThrow(valueOrder(type, "en"))
-    expect([A.sort([false, true], own), A.sort([false, true], groupOrder(own, "lot", type, { locale: "en" }))]).toEqual(
-      [
-        [false, true],
-        [true, false]
-      ]
-    )
+    const own = O.getOrThrow(valueOrder(type, readerTags.english))
+    expect([
+      A.sort([false, true], own),
+      A.sort([false, true], groupOrder(own, "lot", type, { locale: readerTags.english }))
+    ]).toEqual([
+      [false, true],
+      [true, false]
+    ])
   })
 })
 
@@ -562,12 +567,12 @@ describe("search", () => {
     expect(search("steel tube")).toEqual(["Steel Tube"])
     expect(search("  ARBOL ")).toEqual(["Steel Tube"])
     expect(search("   ")).toEqual(["Steel Tube", "Steel Box", "Tube Clamp"])
-    expect(wordsOf("  Größe  Árbol ", "en")).toEqual(["große", "arbol"])
+    expect(wordsOf("  Größe  Árbol ", readerTags.english)).toEqual(["große", "arbol"])
   })
 
   it("counts what matched against what was held", () => {
     const rows = [item({ name: "Steel" }), item({ name: "Brass" })]
-    const result = interpret(TableQuery.make({ search: "steel" }), rows, items, itemOptions("en"))
+    const result = interpret(TableQuery.make({ search: "steel" }), rows, items, itemOptions(readerTags.english))
     expect(Result.map(result, ({ matching, held }) => [matching, held])).toEqual(Result.succeed([1, 2]))
   })
 })

@@ -3,13 +3,15 @@ import * as O from "effect/Option"
 
 import * as ReactDOMServer from "react-dom/server"
 
+import { readerTags } from "@beep/locale/LocaleTag"
+
 import { DataTableDateFilter } from "@inventory/data-table/DataTableDateFilter.component"
 
 const filter = (chosen: O.Option<string>, days: O.Option<{ readonly from: string; readonly to: O.Option<string> }>) =>
   ReactDOMServer.renderToStaticMarkup(
     <DataTableDateFilter
       title="First received"
-      locale="en"
+      locale={readerTags.english}
       multiple
       value={days}
       onChange={() => undefined}

@@ -10,6 +10,7 @@ import * as BigDecimal from "effect/BigDecimal"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { readerTags } from "@beep/locale/LocaleTag"
 import { CalendarDay } from "@beep/schema/LocalDate"
 import {
   DateType,
@@ -28,7 +29,7 @@ import { TotalValue } from "@beep/table-schema/Totals"
 import type { TotalCell, TotalColumn } from "@inventory/data-table/Calculate.rules"
 import { calculate, coverageOf, likeWithLike } from "@inventory/data-table/Calculate.rules"
 
-const column = (type: PropertyType, readsUnit = false): TotalColumn => ({ type, readsUnit, locale: "en" })
+const column = (type: PropertyType, readsUnit = false): TotalColumn => ({ type, readsUnit, locale: readerTags.english })
 const cells = (values: ReadonlyArray<unknown>): ReadonlyArray<TotalCell> =>
   A.map(values, (value) => ({ value: O.fromUndefinedOr(value), unit: O.none() }))
 const inUnits = (pairs: ReadonlyArray<readonly [unknown, string | undefined]>): ReadonlyArray<TotalCell> =>
