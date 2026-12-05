@@ -326,6 +326,42 @@ export const pidNamespaceOf = (link: string): O.Option<number> =>
     (digits) => O.filter(decimal(digits), (inode) => inode >= 1)
   )
 
+/** The inode of the kernel's first PID namespace, the same on every Linux host: the only one that sees every pid. */
+const initialPidNamespace = 4026531836
+
+/**
+ * Whether a PID namespace (`pidNamespaceOf`) is the kernel's first, the one whose `/proc` lists every process on the
+ * host. Inside a container or a sandbox of its own namespace, a process outside it is never seen.
+ *
+ * @category predicates
+ */
+export const isInitialPidNamespace = (inode: number): boolean => inode === initialPidNamespace
+
+/** The values of `hidepid` that hide nothing. */
+const hidesNothing = ["0", "off"]
+
+/**
+ * Whether the text of `/proc/self/mountinfo` mounts a `proc` with `hidepid` set (`hidepid=2`, `invisible`, `ptraceable`
+ * and the like), in its mount options or its super options. There, a process of another user is missing from the
+ * listing of `/proc` while it runs, so its absence proves nothing.
+ *
+ * @category predicates
+ */
+export const processesHiddenOf = (text: string): boolean =>
+  A.some(A.filter(Str.split("\n")(text), Str.isNonEmpty), (line) => {
+    const fields = A.filter(Str.split(" ")(line), Str.isNonEmpty)
+    const dash = A.findFirstIndex(fields, (field) => field === "-")
+    const isProc = O.exists(dash, (at) => O.exists(A.get(fields, at + 1), (fileSystem) => fileSystem === "proc"))
+    const options = A.flatMap(
+      A.getSomes([A.get(fields, 5), O.flatMap(dash, (at) => A.get(fields, at + 3))]),
+      Str.split(",")
+    )
+    return (
+      isProc &&
+      A.some(options, (option) => Str.startsWith("hidepid=")(option) && !A.contains(hidesNothing, Str.slice(8)(option)))
+    )
+  })
+
 /** The hex digits whose lowest bit is set: a mask ending in one of them has bit 0, SIGHUP's, set. */
 const oddHexDigits = ["1", "3", "5", "7", "9", "b", "d", "f"]
 

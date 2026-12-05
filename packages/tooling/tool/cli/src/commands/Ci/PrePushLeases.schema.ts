@@ -639,9 +639,16 @@ export const legacyRefKeptFor = (input: {
   return tooRecent({ modified: input.ref.modified, now: input.now })
 }
 
+/** The commands of this CLI that run the hook's checks, each a group and the word after it. */
+const hookCommands: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
+  ["ci", ["pre-push", "preflight"]],
+  ["pr", ["ready"]]
+]
+
 /**
  * Whether a command line (`/proc/<pid>/cmdline`, its arguments ended by NUL) is a pre-push hook's: the hook Lefthook
- * starts (`…/pre-push/publication`) or `ci pre-push` and `ci preflight` of this CLI.
+ * starts (`…/pre-push/publication`), or `ci pre-push`, `ci preflight` and `pr ready` of this CLI, which all run the
+ * hook's checks in clones of their own.
  *
  * @category predicates
  */
@@ -649,9 +656,11 @@ export const isPushHook = (cmdline: string): boolean => {
   const words = A.filter(Str.split("\u0000")(cmdline), Str.isNonEmpty)
   return (
     A.some(words, Str.endsWith("pre-push/publication")) ||
-    O.exists(
-      A.findFirstIndex(words, (word) => word === "ci"),
-      (at) => O.exists(A.get(words, at + 1), (next) => next === "pre-push" || next === "preflight")
+    A.some(hookCommands, ([group, commands]) =>
+      O.exists(
+        A.findFirstIndex(words, (word) => word === group),
+        (at) => O.exists(A.get(words, at + 1), (next) => A.contains(commands, next))
+      )
     )
   )
 }

@@ -20,8 +20,8 @@ branch). Step 2 stays at doing: its kill test is a measurement on the host, and 
   `refs/beep/pre-push/<lease>`. The hook prints `LEASE <name> in <folder> (<file system>)`, and its TOOLS line names
   the lease folder.
 - **The lease's name is its owner.** `<boot>-<pid namespace>-<pid>-<start ticks>-<nonce>`: the first eight hex digits
-  of `/proc/sys/kernel/random/boot_id`, the inode of `/proc/self/ns/pid`, the pid, field 22 of its stat and six base-36
-  random digits. A name that does not decode is never taken for a lease.
+  of `/proc/sys/kernel/random/boot_id`, the inode of `/proc/self/ns/pid`, the pid, field 22 of its stat and one to seven
+  base-36 random digits. A name that does not decode is never taken for a lease.
 - **No lease on a tmpfs.** The file system of the nearest existing folder is read from `/proc/self/mountinfo` (a pure
   function: the longest mount point that holds the path on whole folder names); on a tmpfs or ramfs the hook stops
   before it makes the folder and says to set `XDG_CACHE_HOME` to a folder on disk.
@@ -33,19 +33,25 @@ branch). Step 2 stays at doing: its kill test is a measurement on the host, and 
   `CLEANED <n> leftovers of pushes whose process is gone: <f> folders, <r> refs`, then a `KEPT` line naming each lease
   it could not judge and each folder or ref it could not remove. A lease is dead when its folder is in this machine's
   lease home and it was made in an earlier boot, when its pid is not in `/proc`, or when the pid started at another
-  time. A lease of another PID namespace, a lease of another boot with no folder in this machine's home (another
-  machine's, sharing the repository or the home), or any lease when `/proc` cannot be read, is kept. The sweep and
+  time. A pid is proved missing only where `/proc` lists every user's processes: under `hidepid` another user's
+  process is missing while it runs, so no pid is proved gone there. A lease of another PID namespace, a lease of
+  another boot with no folder in this machine's home (another machine's, sharing the repository or the home), any
+  lease when `/proc` cannot be read, and any lease when `/proc`'s `self` names another pid than this process's (a
+  `/proc` of another namespace), is kept. The sweep and
   `ci leftovers` read a lease home on a tmpfs without refusing or making it; only a push refuses one.
 - **`bun run beep ci leftovers [--remove] [--legacy-in <dir>]…`.** It lists the leases (LIVE, DEAD, DOUBT), the
   entries that are no lease (STRAY, never removed), the folders the hook made before leases in `$TMPDIR`, `/tmp` and
   each `--legacy-in` folder (`beep-pre-push-*`, `beep-base-*`, `beep-baseline-*`: age, size, whether they are this
   repository's and whether a process works inside), the old `beep-base-*` refs and the pre-push hooks running. With
   `--remove` it sweeps the dead leases and deletes only the old folders and refs of this repository's hook that no
-  process has open and that were not touched for two hours, as
+  process has open and that were not touched for two hours: nothing inside the folder, walked whole with `find`,
+  changed in the last two hours, since a running check writes deep inside a clone without moving its top folders'
+  times. That is as
   [the decision](../../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-hooks-old-unmarked-leftovers.md)
   says. Nothing old is removed while any other pre-push hook runs: an old base folder stays empty all its hook's
-  life, and an old checkout is idle while its draft's baseline runs. Nothing is removed at all where the processes
-  cannot be read, since none is then proved out of use. A checkout is this repository's only when its own
+  life, and an old checkout is idle while its draft's baseline runs. `pr ready` counts as a hook, since it runs the
+  same checks. Nothing is removed at all where the processes cannot be read, or from inside a PID namespace of its
+  own (a container or a sandbox, whose `/proc` lists only its own processes), since none is then proved out of use. A checkout is this repository's only when its own
   alternates name this repository's objects; only a baseline may reach them through one more folder, and that folder
   must be one of the hook's checkouts.
 - **Signals.** `check run` starts turbo with `SIGINT` as its stop signal and sends `SIGKILL` to the group 20 seconds

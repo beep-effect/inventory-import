@@ -36,6 +36,7 @@ import {
   mountsOf,
   pidNamespaceOf,
   procMemoryOf,
+  processesHiddenOf,
   procStatOf
 } from "./ProcessTable.schema.ts"
 
@@ -89,11 +90,15 @@ export interface ProcessTableShape {
   readonly self: Effect.Effect<ProcStat, ProcUnreadable>
   /** The boot this process runs in; none where `/proc/sys/kernel/random/boot_id` cannot be read. */
   readonly boot: Effect.Effect<O.Option<BootTag>>
-  /** The PID namespace this process runs in, from `/proc/self/ns/pid`; none where it cannot be read. */
+  /**
+   * The PID namespace this process runs in, from `/proc/self/ns/pid`; none where it cannot be read, or where `/proc`'s
+   * `self` names another pid (a `/proc` of another namespace).
+   */
   readonly pidNamespace: Effect.Effect<O.Option<number>>
   /**
    * Whether `/proc` proves the process gone: it was listed and holds no folder for the pid. False whenever it cannot
-   * be listed, so an unreadable table never proves a process gone.
+   * be listed, or its mount table cannot be read or mounts it with `hidepid`, so an unreadable or partial table never
+   * proves a process gone.
    */
   readonly gone: (pid: number) => Effect.Effect<boolean>
   /** A process's working folder, the link `/proc/<pid>/cwd`; none when it is gone or not this user's to read. */
@@ -152,24 +157,46 @@ const tableAt = Effect.fnUntraced(function* (input: {
     return O.flatMap(O.all({ meminfo, loadavg }), (files) => hostSampleOf({ ...files, pressure }))
   })
 
-  const self: ProcessTableShape["self"] = Effect.flatMap(stat(input.self), (own) =>
-    O.match(own, {
-      onNone: () => unreadable(path.join(procRoot, `${input.self}`, "stat")),
-      onSome: Effect.succeed
-    })
+  // A /proc of another PID namespace names this process by another pid: its `self` link then names a number not ours,
+  // and nothing it says of this process can be trusted.
+  const ownView: Effect.Effect<boolean> = fs.readLink(path.join(procRoot, "self")).pipe(
+    Effect.map((link) => link === `${input.self}`),
+    Effect.orElseSucceed(() => true)
+  )
+
+  const self: ProcessTableShape["self"] = Effect.flatMap(ownView, (trusted) =>
+    trusted
+      ? Effect.flatMap(stat(input.self), (own) =>
+          O.match(own, {
+            onNone: () => unreadable(path.join(procRoot, `${input.self}`, "stat")),
+            onSome: Effect.succeed
+          })
+        )
+      : unreadable(`${path.join(procRoot, "self")} naming another pid than ${input.self}`)
   )
 
   const boot: ProcessTableShape["boot"] = Effect.map(read("sys", "kernel", "random", "boot_id"), O.flatMap(bootTagOf))
 
-  const pidNamespace: ProcessTableShape["pidNamespace"] = fs
-    .readLink(path.join(procRoot, "self", "ns", "pid"))
-    .pipe(Effect.option, Effect.map(O.flatMap(pidNamespaceOf)))
+  const pidNamespace: ProcessTableShape["pidNamespace"] = Effect.gen(function* () {
+    const trusted = yield* ownView
+    if (!trusted) return O.none<number>()
+    const link = yield* Effect.option(fs.readLink(path.join(procRoot, "self", "ns", "pid")))
+    return O.flatMap(link, pidNamespaceOf)
+  })
 
-  const gone: ProcessTableShape["gone"] = (pid) =>
-    fs.readDirectory(procRoot).pipe(
-      Effect.map((names) => !A.contains(names, `${pid}`)),
-      Effect.orElseSucceed(() => false)
-    )
+  // Under `hidepid` another user's process is missing from the listing while it runs; an unread mount table proves
+  // nothing either.
+  const listsEveryone: Effect.Effect<boolean> = Effect.map(
+    read("self", "mountinfo"),
+    O.exists((text: string) => !processesHiddenOf(text))
+  )
+
+  const gone: ProcessTableShape["gone"] = Effect.fnUntraced(function* (pid: number): Effect.fn.Return<boolean> {
+    const everyone = yield* listsEveryone
+    if (!everyone) return false
+    const names = yield* Effect.option(fs.readDirectory(procRoot))
+    return O.exists(names, (listed) => !A.contains(listed, `${pid}`))
+  })
 
   const workingFolder: ProcessTableShape["workingFolder"] = (pid) =>
     Effect.option(fs.readLink(path.join(procRoot, `${pid}`, "cwd")))

@@ -37,7 +37,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import type { ProcStat } from "../Check/ProcessTable.schema.ts"
-import { fileSystemAt, isMemoryFileSystem } from "../Check/ProcessTable.schema.ts"
+import { fileSystemAt, isInitialPidNamespace, isMemoryFileSystem } from "../Check/ProcessTable.schema.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
 import {
   HeldLease,
@@ -550,6 +550,35 @@ const make = Effect.fnUntraced(function* (input: {
       Effect.orElseSucceed(() => O.none<number>())
     )
 
+  /**
+   * Why `folder` is not proved untouched since `since`, none when nothing inside it changed since then: `find` walks
+   * all of it, links not followed, for the first file or folder changed later. A running check writes deep inside a
+   * clone (a package's build, turbo's cache) and none of that moves its top folders' times. A walk that fails proves
+   * nothing.
+   */
+  const changedInside = (walk: { readonly folder: string; readonly since: DateTime.Utc }) =>
+    prePushProcess({
+      cwd: path.dirname(walk.folder),
+      command: "find",
+      args: [
+        "-P",
+        walk.folder,
+        "-newermt",
+        `@${Math.floor(DateTime.toEpochMillis(walk.since) / 1000)}`,
+        "-print",
+        "-quit"
+      ]
+    }).pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      Effect.map((answer): O.Option<string> => {
+        if (answer.code !== 0)
+          return O.some("not every file inside it could be read, so it is not proved untouched for two hours")
+        const first = Str.trim(answer.stdout)
+        return Str.isEmpty(first) ? O.none() : O.some(`${first} changed within two hours`)
+      }),
+      Effect.orElseSucceed(() => O.some("its files could not be walked, so it is not proved untouched for two hours"))
+    )
+
   const leftovers: PrePushLeasesShape["leftovers"] = Effect.fnUntraced(function* (input: {
     readonly legacyIn: ReadonlyArray<string>
     readonly measure: boolean
@@ -560,11 +589,17 @@ const make = Effect.fnUntraced(function* (input: {
     const boot = yield* table.boot
     // No process proved gone or out of use without both the boot and the list of processes.
     const listed = yield* Effect.option(table.stats)
+    // Inside a PID namespace of its own, /proc lists only that namespace's processes: a hook outside it is unseen.
+    const namespace = yield* table.pidNamespace
     const blind = O.isNone(boot)
       ? O.some("/proc cannot be read here, so no owner can be proved gone and nothing is swept")
       : O.isNone(listed)
         ? O.some("the processes in /proc cannot be listed here, so no folder can be proved unused and nothing is swept")
-        : O.none<string>()
+        : !O.exists(namespace, isInitialPidNamespace)
+          ? O.some(
+              "this process runs in a PID namespace of its own, so it cannot see every process, and nothing is swept"
+            )
+          : O.none<string>()
     const stats = O.getOrElse(listed, A.empty<ProcStat>)
     const common = yield* commonDir
     const ours = yield* fs.realPath(path.join(common, "objects")).pipe(Effect.mapError(failed(common)))
@@ -666,6 +701,10 @@ const make = Effect.fnUntraced(function* (input: {
         const keptFor = legacyKeptFor({ entry, now, hooks: found.hooks, blind: found.blind })
         if (O.isSome(keptFor))
           return { folder: entry.folder, removed: false, kept: O.some(`${entry.folder}: ${keptFor.value}`) }
+        // Its top folders' times passed; the whole folder must have been left alone as long.
+        const changed = yield* changedInside({ folder: entry.folder, since: DateTime.subtract(now, { hours: 2 }) })
+        if (O.isSome(changed))
+          return { folder: entry.folder, removed: false, kept: O.some(`${entry.folder}: ${changed.value}`) }
         const notRemoved = yield* removeFolder({
           parent: path.dirname(entry.folder),
           name: path.basename(entry.folder)

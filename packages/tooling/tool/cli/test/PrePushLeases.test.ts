@@ -32,7 +32,14 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { Repo } from "../src/Repo.service.ts"
 import type { ProcStat } from "../src/commands/Check/ProcessTable.schema.ts"
-import { fileSystemAt, hangupIgnoredOf, mountsOf, procStatOf } from "../src/commands/Check/ProcessTable.schema.ts"
+import {
+  fileSystemAt,
+  hangupIgnoredOf,
+  isInitialPidNamespace,
+  mountsOf,
+  processesHiddenOf,
+  procStatOf
+} from "../src/commands/Check/ProcessTable.schema.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { passLine } from "../src/commands/Ci/PrePush.task.ts"
 import {
@@ -236,8 +243,30 @@ describe("the hook's old folders", () => {
       )
     expect(isPushHook(line(["bun", ".lefthook/pre-push/publication", "origin", "url"]))).toBe(true)
     expect(isPushHook(line(["bun", "src/bin.main.ts", "ci", "preflight", "HEAD"]))).toBe(true)
+    expect(isPushHook(line(["bun", "src/bin.main.ts", "pr", "ready", "812"]))).toBe(true)
+    expect(isPushHook(line(["bun", "src/bin.main.ts", "pr", "open", "--title", "ready"]))).toBe(false)
     expect(isPushHook(line(["bun", "src/bin.main.ts", "ci", "leftovers"]))).toBe(false)
     expect(isPushHook(line(["bun", "src/bin.main.ts", "check", "run", "--", "turbo", "run", "pre-push"]))).toBe(false)
+  })
+})
+
+describe("what /proc can prove", () => {
+  it("sees every process only from the kernel's first PID namespace", () => {
+    expect(isInitialPidNamespace(4026531836)).toBe(true)
+    expect(isInitialPidNamespace(4026532000)).toBe(false)
+  })
+
+  it("hides other users' processes where proc is mounted with hidepid", () => {
+    const disk = "22 1 8:1 / / rw,relatime shared:1 - ext4 /dev/sda1 rw\n"
+    const proc = (options: string) =>
+      `${disk}23 1 0:22 / /proc rw,nosuid,nodev,noexec shared:5 - proc proc ${options}\n`
+    expect(processesHiddenOf(proc("rw"))).toBe(false)
+    expect(processesHiddenOf(proc("rw,hidepid=0"))).toBe(false)
+    expect(processesHiddenOf(proc("rw,hidepid=off"))).toBe(false)
+    expect(processesHiddenOf(proc("rw,hidepid=2"))).toBe(true)
+    expect(processesHiddenOf(proc("rw,hidepid=invisible"))).toBe(true)
+    expect(processesHiddenOf(proc("rw,hidepid=ptraceable,gid=10"))).toBe(true)
+    expect(processesHiddenOf(disk)).toBe(false)
   })
 })
 
@@ -289,13 +318,15 @@ interface Fixture {
 }
 
 /**
- * Runs `body` in a git repository of its own with a fixture `/proc` (with no boot id when `blind`), a machine id, a
+ * Runs `body` in a git repository of its own with a fixture `/proc` (with no boot id when `blind`, in `namespace` when
+ * given), a machine id, a
  * cache in the fixture (on a tmpfs when `memoryCache`, on one disk with everything else otherwise), and the leases
  * over them; nothing of the host is read.
  */
 const withLeases = <A, E>(input: {
   readonly memoryCache: boolean
   readonly blind?: boolean
+  readonly namespace?: number
   readonly body: (fixture: Fixture) => Effect.Effect<A, E, Needs>
 }) =>
   inGitTree(
@@ -324,7 +355,7 @@ const withLeases = <A, E>(input: {
         )
       })
       yield* fs.makeDirectory(path.join(proc, "self", "ns"), { recursive: true })
-      yield* fs.symlink(`pid:[${namespace}]`, path.join(proc, "self", "ns", "pid"))
+      yield* fs.symlink(`pid:[${input.namespace ?? namespace}]`, path.join(proc, "self", "ns", "pid"))
       const git = (args: ReadonlyArray<string>) =>
         repo.run("git", args).pipe(Effect.map((answer) => Str.trim(answer.stdout)))
       const leases = PrePushLeases.layerAt({ machineId }).pipe(
@@ -516,7 +547,11 @@ const oldCheckout = Effect.fnUntraced(function* (input: {
   yield* fs.makeDirectory(path.join(folder, ".git", "objects", "info"), { recursive: true })
   yield* fs.writeFileString(path.join(folder, ".git", "objects", "info", "alternates"), `${objects}\n`)
   const midnight = DateTime.makeUnsafe("2020-01-01T00:00:00Z").pipe(DateTime.toEpochMillis) / 1000
-  yield* fs.utimes(path.join(folder, ".git"), midnight, midnight)
+  // Every file and folder inside it, deepest first: removal walks the whole folder for a later change.
+  const entries = ["objects/info/alternates", "objects/info", "objects", ""]
+  yield* Effect.forEach(entries, (entry) => fs.utimes(path.join(folder, ".git", entry), midnight, midnight), {
+    concurrency: 1
+  })
   yield* fs.utimes(folder, midnight, midnight)
   yield* DateTime.makeUnsafe("2020-01-01T03:00:00Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
   return temporary
@@ -531,6 +566,46 @@ describe("the removal of the hook's old folders", () => {
         const temporary = yield* oldCheckout({ root })
         const report = yield* leases.removeLegacy({ legacyIn: [temporary] })
         expect([report.folders, report.kept]).toEqual([1, []])
+      })
+    })
+  )
+
+  it.effect("keeps an old checkout where a file deep inside changed within two hours", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ root }: Fixture): Effect.fn.Return<void, unknown, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const temporary = yield* oldCheckout({ root })
+        const folder = path.join(temporary, "beep-pre-push-Old111")
+        // A check's build writes deep inside; the top folders' times stay at midnight.
+        const built = path.join(folder, "packages", "a", "dist")
+        yield* fs.makeDirectory(built, { recursive: true })
+        yield* fs.writeFileString(path.join(built, "index.js"), "export {}\n")
+        const midnight = DateTime.makeUnsafe("2020-01-01T00:00:00Z").pipe(DateTime.toEpochMillis) / 1000
+        yield* fs.utimes(folder, midnight, midnight)
+        const report = yield* leases.removeLegacy({ legacyIn: [temporary] })
+        const left = yield* fs.exists(folder)
+        expect([report.folders, left]).toEqual([0, true])
+        expect(A.join(report.kept, " ")).toContain("changed within two hours")
+      })
+    })
+  )
+
+  it.effect("removes nothing from inside a PID namespace of its own, and says why", () =>
+    withLeases({
+      memoryCache: false,
+      namespace: 4026532000,
+      body: Effect.fnUntraced(function* ({ root }: Fixture): Effect.fn.Return<void, unknown, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const temporary = yield* oldCheckout({ root })
+        const report = yield* leases.removeLegacy({ legacyIn: [temporary] })
+        const left = yield* fs.exists(path.join(temporary, "beep-pre-push-Old111"))
+        expect([report.folders, left]).toEqual([0, true])
+        expect(A.join(report.kept, " ")).toContain("PID namespace of its own")
       })
     })
   )
