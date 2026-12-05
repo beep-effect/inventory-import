@@ -28,6 +28,7 @@ import { LastLoginHint } from "./LastLoginHint.component.tsx"
 import { accountPressed, formPressed, preloadAuth, readerSignInForms, shownForm } from "./SignIn.atoms.ts"
 import { shortestPassword } from "./SignIn.form.ts"
 import { membershipsOf, reloadOffered } from "./SignIn.rules.ts"
+import { TurnstileChallenge } from "./TurnstileChallenge.component.tsx"
 import { ShownForm } from "./values/ShownForm.value.ts"
 
 /**
@@ -137,6 +138,7 @@ export function SignIn(props: SignInProps) {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <TurnstileChallenge features={props.features} />
           <form
             noValidate
             onSubmit={(event) => {

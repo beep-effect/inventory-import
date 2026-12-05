@@ -93,7 +93,11 @@ export interface SessionsShape {
  */
 export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("Sessions")) {
   /** `Sessions` for a build: `production` picks the sign-in defaults. */
-  static readonly layer = (build: { readonly production: boolean; readonly emailCode?: boolean }) =>
+  static readonly layer = (build: {
+    readonly production: boolean
+    readonly emailCode?: boolean
+    readonly widgetSiteKey?: string | undefined
+  }) =>
     Layer.effect(
       Sessions,
       Effect.gen(function* () {
@@ -110,6 +114,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
             ? directory.testAccounts(userIds).pipe(Effect.asSome)
             : Effect.succeedNone
           const features = SignInFeatures.make({
+            widgetSiteKey: O.fromUndefinedOr(build.widgetSiteKey),
             emailCode: build.emailCode === true ? O.some(true) : O.none(),
             testAccounts: O.map(accounts, (offered) =>
               TestAccountsOffer.make({ password: testAccountPassword, accounts: offered })

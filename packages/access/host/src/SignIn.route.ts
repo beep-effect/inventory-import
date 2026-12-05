@@ -105,7 +105,7 @@ export const signIn = (options: {
           const composed = composeAuth({
             rules: built,
             store: AuthStore.Enum.D1,
-            declared: authPlugins({ signInCodes: options.signInCodes, directory: O.none() })
+            declared: authPlugins({ challenge: O.none(), signInCodes: options.signInCodes, directory: O.none() })
           })
           return options.configureReference(composed)
         }

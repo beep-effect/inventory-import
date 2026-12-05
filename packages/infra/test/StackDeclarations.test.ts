@@ -286,7 +286,7 @@ layer(
         conditions: { include: ["~DEFAULT_BRANCH"] },
         bypassActors: adminBypass,
         pullRequest: { requiredApprovingReviewCount: 0 },
-        mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 2, groupingStrategy: "ALLGREEN" },
+        mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 5, groupingStrategy: "ALLGREEN" },
         requiredStatusChecks: { checks: [{ context: checkName }, { context: proofsName }, { context: holdName }] },
         deletion: true,
         nonFastForward: true

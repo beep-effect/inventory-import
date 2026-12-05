@@ -57,6 +57,11 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
         description: "TEST_ACCOUNTS: the accounts to offer and their password, or null when it is off."
       })
     ),
+    widgetSiteKey: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The public site key for the sign-in form's Turnstile widget." }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     emailCode: S.OptionFromOptionalKey(S.Boolean).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "The site offers sign-in by email code." })
@@ -87,6 +92,7 @@ export declare namespace SignInFeatures {
    */
   export interface Encoded {
     readonly testAccounts: TestAccountsOffer.Encoded | null
+    readonly widgetSiteKey?: string
     readonly emailCode?: boolean
     readonly pwnedPasswordCheck: boolean
     readonly signUp?: SignUpOffer.Encoded
