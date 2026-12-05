@@ -25,6 +25,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -71,10 +72,12 @@ const unguardedLine = (input: { readonly command: string; readonly why: string }
   `the guard of ${input.command} ${input.why}: a kill -9 of this run now leaves it running`
 
 /** Why a guard that ended on its own stopped early, or none when it ended well (status 0). */
-const endedEarlyOf = (status: ChildProcessSpawner.ExitStatus): O.Option<string> => {
-  if (status._tag === "Signaled") return O.some(`ended early (signal ${status.signal})`)
-  return status.code === 0 ? O.none() : O.some(`ended early (status ${status.code})`)
-}
+const endedEarlyOf = (status: ChildProcessSpawner.ExitStatus): O.Option<string> =>
+  Match.value(status).pipe(
+    Match.tag("Signaled", ({ signal }) => O.some(`ended early (signal ${signal})`)),
+    Match.tag("Exited", ({ code }) => (code === 0 ? O.none<string>() : O.some(`ended early (status ${code})`))),
+    Match.exhaustive
+  )
 
 /** Ends a guard that still runs; one that has exited is never signalled, since its pid may already be another's. */
 const endGuard = (handle: ChildProcessSpawner.ChildProcessHandle): Effect.Effect<void> =>
