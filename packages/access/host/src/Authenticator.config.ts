@@ -182,7 +182,8 @@ export const authenticator: AuthPluginDeclaration = {
         after: [
           ...A.map(native.hooks.after, (challenge) => ({
             ...challenge,
-            matcher: (ctx: HookEndpointContext) => ctx.path === signInWithCode || challenge.matcher(ctx)
+            matcher: (ctx: HookEndpointContext) =>
+              ctx.path === signInWithCode || ctx.path === "/passkey/verify-authentication" || challenge.matcher(ctx)
           })),
           { matcher: (ctx) => ctx.path === sendCode && enrollmentRequested(ctx), handler: rememberRequest },
           { matcher: (ctx) => ctx.path === signInWithCode && enrollmentRequested(ctx), handler: rememberConfirmation }
