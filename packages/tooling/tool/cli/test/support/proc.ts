@@ -1,11 +1,14 @@
 /**
  * A fixture `/proc` for a test of the process table and the meter: the text the kernel writes for one process's stat,
- * status and command line, and for the host's memory and load, and a folder of them written where a test says.
+ * status and command line, and for the host's memory and load, and a folder of them written where a test says. For a
+ * test of a guard: a table held in memory over a list of processes a test changes, a sender of signals that only
+ * records them, and a spawner whose one child is a guard that never runs.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -14,11 +17,17 @@ import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
+import * as Sink from "effect/Sink"
+import * as Stream from "effect/Stream"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import type { ProcessSignalsShape } from "../../src/commands/Check/ProcessSignals.service.ts"
+import { ProcessSignals } from "../../src/commands/Check/ProcessSignals.service.ts"
 import type { ProcMemory, ProcStat } from "../../src/commands/Check/ProcessTable.schema.ts"
 import { procMemoryOf, procStatOf } from "../../src/commands/Check/ProcessTable.schema.ts"
 import type { ProcessTableShape } from "../../src/commands/Check/ProcessTable.service.ts"
-import { ProcessTable } from "../../src/commands/Check/ProcessTable.service.ts"
+import { ProcUnreadable, ProcessTable } from "../../src/commands/Check/ProcessTable.service.ts"
 
 /** One fixture process: what its stat, status and command line say. */
 export interface FixtureProcess {
@@ -32,6 +41,8 @@ export interface FixtureProcess {
   readonly cstime?: number
   readonly threads?: number
   readonly start?: number
+  /** Field 3: S, sleeping, by default; Z for a zombie, ended with only its exit status left. */
+  readonly state?: "S" | "Z"
   /** KiB; none writes a status with no Rss lines, as a kernel thread's. */
   readonly memory?: { readonly anon: number; readonly resident: number; readonly peak: number }
   readonly cmdline?: ReadonlyArray<string>
@@ -41,7 +52,7 @@ export interface FixtureProcess {
 export const statLine = (process: FixtureProcess): string =>
   A.join(
     [
-      `${process.pid} (${process.name}) S`,
+      `${process.pid} (${process.name}) ${process.state ?? "S"}`,
       `${process.ppid} ${process.group ?? process.pid}`,
       "0 0 -1 4194304 10 0 0 0",
       `${process.utime ?? 0} ${process.stime ?? 0} ${process.cutime ?? 0} ${process.cstime ?? 0}`,
@@ -211,3 +222,126 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
       hangupIgnored
     })
   })
+
+/** The stat of each fixture process, as the kernel's line reads. */
+const statsOf = (processes: ReadonlyArray<FixtureProcess>): ReadonlyArray<ProcStat> =>
+  A.getSomes(A.map(processes, (process) => procStatOf(statLine(process))))
+
+/**
+ * A process table held in memory over `processes`, which a test changes between two polls: every read is a read of
+ * the list now, a pid not in it is proved gone (a `/proc` that lists everyone), and `self` is the process of that pid.
+ * Nothing touches the disk, so the test clock alone drives a guard over it.
+ */
+export const tableOver = (input: {
+  readonly processes: Ref.Ref<ReadonlyArray<FixtureProcess>>
+  readonly self: number
+}): Layer.Layer<ProcessTable> =>
+  Layer.sync(ProcessTable, () => {
+    const now = Effect.map(Ref.get(input.processes), statsOf)
+    const stats: ProcessTableShape["stats"] = now
+    const stat: ProcessTableShape["stat"] = Effect.fn("ProcessTable.stat")(function* (
+      pid: number
+    ): Effect.fn.Return<O.Option<ProcStat>> {
+      const rows = yield* now
+      return A.findFirst(rows, (row) => row.pid === pid)
+    })
+    const memory: ProcessTableShape["memory"] = Effect.fn("ProcessTable.memory")(function* (
+      _pid: number
+    ): Effect.fn.Return<O.Option<ProcMemory>> {
+      return yield* Effect.succeedNone
+    })
+    const commandLine: ProcessTableShape["commandLine"] = Effect.fn("ProcessTable.commandLine")(function* (
+      _pid: number
+    ): Effect.fn.Return<O.Option<string>> {
+      return yield* Effect.succeedNone
+    })
+    const cwd: ProcessTableShape["cwd"] = Effect.fn("ProcessTable.cwd")(function* (
+      _pid: number
+    ): Effect.fn.Return<O.Option<string>> {
+      return yield* Effect.succeedNone
+    })
+    const uptime: ProcessTableShape["uptime"] = Effect.succeedNone
+    const host: ProcessTableShape["host"] = Effect.succeedNone
+    const self: ProcessTableShape["self"] = Effect.flatMap(stat(input.self), (own) =>
+      O.match(own, {
+        onNone: () => Effect.fail(ProcUnreadable.make({ reason: `${input.self}/stat could not be read` })),
+        onSome: Effect.succeed
+      })
+    )
+    const boot: ProcessTableShape["boot"] = Effect.succeedNone
+    const pidNamespace: ProcessTableShape["pidNamespace"] = Effect.succeedNone
+    const gone: ProcessTableShape["gone"] = Effect.fn("ProcessTable.gone")(function* (
+      pid: number
+    ): Effect.fn.Return<boolean> {
+      const rows = yield* Ref.get(input.processes)
+      return !A.some(rows, (row) => row.pid === pid)
+    })
+    const mounts: ProcessTableShape["mounts"] = Effect.succeedNone
+    const hangupIgnored: ProcessTableShape["hangupIgnored"] = Effect.succeed(false)
+    return ProcessTable.of({
+      stats,
+      stat,
+      memory,
+      commandLine,
+      cwd,
+      uptime,
+      host,
+      self,
+      boot,
+      pidNamespace,
+      gone,
+      mounts,
+      hangupIgnored
+    })
+  })
+
+/**
+ * A sender of signals that sends nothing: each call is written to `sent` as one line, `SIGINT group 200` for a group
+ * and `SIGKILL 301` for one process, and answered as taken.
+ */
+export const signalsRecorded = (sent: Ref.Ref<ReadonlyArray<string>>): Layer.Layer<ProcessSignals> =>
+  Layer.sync(ProcessSignals, () => {
+    const toProcess: ProcessSignalsShape["toProcess"] = (input) =>
+      Effect.as(Ref.update(sent, A.append(`${input.signal} ${input.pid}`)), true)
+    const toGroup: ProcessSignalsShape["toGroup"] = (input) =>
+      Effect.as(Ref.update(sent, A.append(`${input.signal} group ${input.group}`)), true)
+    return ProcessSignals.of({ toProcess, toGroup })
+  })
+
+/**
+ * A spawner whose children never run: each command spawned is written to `commands`, and `spawn`, `unref` and each
+ * `kill` (with its signal) to `events` in the order they came. The child exits with the code `exit` is given, and runs
+ * until then.
+ */
+export const guardSpawner = (input: {
+  readonly commands: Ref.Ref<ReadonlyArray<ChildProcess.StandardCommand>>
+  readonly events: Ref.Ref<ReadonlyArray<string>>
+  readonly exit: Deferred.Deferred<number>
+}): Layer.Layer<ChildProcessSpawner.ChildProcessSpawner> =>
+  Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(
+    ChildProcessSpawner.make(
+      Effect.fnUntraced(function* (command): Effect.fn.Return<
+        ChildProcessSpawner.ChildProcessHandle,
+        PlatformError,
+        never
+      > {
+        if (ChildProcess.isStandardCommand(command)) yield* Ref.update(input.commands, A.append(command))
+        yield* Ref.update(input.events, A.append("spawn"))
+        const exitCode = Effect.map(Deferred.await(input.exit), ChildProcessSpawner.ExitCode)
+        return ChildProcessSpawner.makeHandle({
+          pid: ChildProcessSpawner.ProcessId(900),
+          exitCode,
+          exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited" as const, code })),
+          isRunning: Effect.map(Deferred.isDone(input.exit), (done) => !done),
+          kill: (options) => Ref.update(input.events, A.append(`kill ${options?.killSignal ?? "SIGTERM"}`)),
+          stdin: Sink.drain,
+          stdout: Stream.empty,
+          stderr: Stream.empty,
+          all: Stream.empty,
+          getInputFd: () => Sink.drain,
+          getOutputFd: () => Stream.empty,
+          unref: Effect.as(Ref.update(input.events, A.append("unref")), Effect.void)
+        })
+      })
+    )
+  )
