@@ -39,7 +39,6 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/wordsCode.ts": 2,
   "packages/tooling/tool/cli/src/commands/Mutants/Mutants.task.ts": 2,
   "packages/tooling/tool/cli/src/commands/Mutants/PatchMutants.task.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Patches/PatchesCheck.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Pr/Pr.command.ts": 3,
   "packages/tooling/tool/cli/src/commands/Pr/Pr.task.ts": 3,
   "packages/tooling/tool/cli/src/commands/Pr/PrHook.rules.ts": 1,
@@ -101,6 +100,5 @@
   "packages/tooling/tool/cli/test/TurboCache.test.ts": 1,
   "packages/tooling/tool/cli/test/UiComponents.test.ts": 2,
   "packages/tooling/tool/cli/test/UiPackages.test.ts": 2,
-  "packages/tooling/tool/cli/test/Words.test.ts": 1,
-  "packages/tooling/tool/cli/test/support/rootSources.ts": 1
+  "packages/tooling/tool/cli/test/Words.test.ts": 1
 }

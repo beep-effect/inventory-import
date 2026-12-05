@@ -1,5 +1,5 @@
 /**
- * Defines the shared change-classification rules for `check changed`, `check affects` and `check profile`.
+ * Defines the shared rules that classify changes for `check changed`, `check affects` and `check profile`.
  * The rules identify documents and always-run paths and describe which changes reach each job.
  *
  * @packageDocumentation

@@ -56,6 +56,7 @@ it.effect(
         rules,
         store: AuthStore.Enum.Postgres,
         declared: authPlugins({
+          passkeySite: O.none(),
           usernames: O.some(
             Invariant.make({ message: "A missing challenge must stop username lookup." }).pipe(Effect.die)
           ),

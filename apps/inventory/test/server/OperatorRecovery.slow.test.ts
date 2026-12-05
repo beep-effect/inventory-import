@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -52,29 +53,32 @@ const createAccountOn = (pool: Pool) => {
 
 const trialBrowser = (auth: BetterAuthShape) => {
   const jar = new Headers({ origin: testOrigin, "content-type": "application/json" })
-  const send = (path: string, init: RequestInit) =>
+  const send = (request: { readonly path: string; readonly init: RequestInit }) =>
     auth
-      .handle(new Request(testOrigin + "/api/auth/" + path, { ...init, headers: jar }))
+      .handle(new Request(testOrigin + "/api/auth/" + request.path, { ...request.init, headers: jar }))
       .pipe(Effect.tap((response) => Effect.sync(() => applySetCookies(jar, response.headers.getSetCookie()))))
-  const post = (path: string, body: S.Json) =>
-    jsonText(body).pipe(Effect.flatMap((text) => send(path, { method: "POST", body: text })))
+  const post = (request: { readonly path: string; readonly body: S.Json }) =>
+    jsonText(request.body).pipe(
+      Effect.flatMap((text) => send({ path: request.path, init: { method: "POST", body: text } }))
+    )
   const signIn = (email: string) =>
-    post("sign-in/email", { email, password }).pipe(
+    post({ path: "sign-in/email", body: { email, password } }).pipe(
       Effect.map((response) => {
         expect(response.status).toBe(200)
         const cookie = jar.get("cookie")
-        return cookie === null ? assert.fail("signing in set no session cookie") : cookie
+        assert.isNotNull(cookie, "signing in set no session cookie")
+        return cookie
       })
     )
   const list = () =>
-    send("browser-accounts/list", { method: "GET" }).pipe(
+    send({ path: "browser-accounts/list", init: { method: "GET" } }).pipe(
       Effect.tap((response) => Effect.sync(() => expect(response.status).toBe(200))),
       Effect.flatMap((response) =>
         Effect.promise(() => response.text()).pipe(Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Json))))
       )
     )
   const select = (input: { readonly current: string; readonly account: string }) =>
-    post("browser-accounts/select", input)
+    post({ path: "browser-accounts/select", body: input })
   return { signIn, list, select }
 }
 
@@ -124,7 +128,34 @@ const requests = (auth: BetterAuthShape) => ({
     )
 })
 
-const fixtureFor = Effect.fn("fixtureFor")(function* (operatorEmails: string) {
+type TrialBrowser = ReturnType<typeof trialBrowser>
+type Requests = ReturnType<typeof requests>
+
+/** Three accounts, each enrolled and trusted, with their sessions and the requests that read and reset them. */
+interface Fixture extends Requests {
+  readonly pool: Pool
+  readonly shared: TrialBrowser
+  readonly freshBrowser: () => TrialBrowser
+  readonly operator: string
+  readonly member: string
+  readonly other: string
+  readonly first: string
+  readonly second: string
+  readonly otherCookie: string
+  readonly operatorCookie: string
+}
+
+const fixtureFor = Effect.fn("fixtureFor")(function* (
+  operatorEmails: string
+): Effect.fn.Return<
+  Fixture,
+  | Effect.Error<typeof temporaryPostgres>
+  | PlatformError.PlatformError
+  | S.SchemaError
+  | Layer.Error<ReturnType<typeof trialSignIn>>
+  | Effect.Error<ReturnType<BetterAuthShape["handle"]>>,
+  D1Binding | FileSystem.FileSystem | Scope.Scope
+> {
   const d1 = yield* D1Binding
   const pool = yield* temporaryPostgres
   yield* applyTrialMigrations(pool)
@@ -201,7 +232,13 @@ const fixture = fixtureFor(operatorEmail)
 
 const securityState = (input: { readonly pool: Pool; readonly target: string }) =>
   Effect.promise(() =>
-    input.pool.query<{ enabled: boolean; factor: boolean; trust: boolean; sessions: boolean; challenges: number }>(
+    input.pool.query<{
+      readonly enabled: boolean
+      readonly factor: boolean
+      readonly trust: boolean
+      readonly sessions: boolean
+      readonly challenges: number
+    }>(
       `SELECT u."twoFactorEnabled" AS enabled,
          EXISTS(SELECT 1 FROM "twoFactor" t WHERE t."userId"=u.id) AS factor,
          EXISTS(SELECT 1 FROM verification v WHERE v.value=u.id AND v.identifier='trust-device-'||u.id) AS trust,

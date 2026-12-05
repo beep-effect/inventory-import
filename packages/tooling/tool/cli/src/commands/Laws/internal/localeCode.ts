@@ -407,7 +407,7 @@ export const formatOffsets: {
    * const file = "src/price.ts"
    * const { program, comments } = parseFile(file, source)
    * const read = { file, source, comments }
-   * program.pipe(O.getOrThrow, formatOffsets(read)).length // => 1
+   * formatOffsets(O.getOrThrow(program), read).length // => 1
    * ```
    */
   (program: Node, read: ListedSource): ReadonlyArray<number>
@@ -528,7 +528,7 @@ export const pluralOffsets: {
    * const file = "src/price.ts"
    * const { program, comments } = parseFile(file, source)
    * const read = { file, source, comments }
-   * program.pipe(O.getOrThrow, pluralOffsets(read)).length // => 1
+   * pluralOffsets(O.getOrThrow(program), read).length // => 1
    * ```
    */
   (program: Node, read: ListedSource): ReadonlyArray<number>
@@ -670,7 +670,7 @@ export const messageOffsets: {
    * const file = "src/price.ts"
    * const { program, comments } = parseFile(file, source)
    * const read = { file, source, comments }
-   * program.pipe(O.getOrThrow, messageOffsets(read)).length // => 1
+   * messageOffsets(O.getOrThrow(program), read).length // => 1
    * ```
    */
   (program: Node, read: ListedSource): ReadonlyArray<number>
@@ -789,7 +789,7 @@ export const directionOffsets: {
    * const file = "src/price.ts"
    * const { program, comments } = parseFile(file, source)
    * const read = { file, source, comments }
-   * program.pipe(O.getOrThrow, directionOffsets(read)).length // => 1
+   * directionOffsets(O.getOrThrow(program), read).length // => 1
    * ```
    */
   (program: Node, read: ListedSource): ReadonlyArray<number>

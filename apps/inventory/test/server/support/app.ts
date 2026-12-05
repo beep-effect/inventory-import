@@ -139,27 +139,27 @@ export const authStart = { rateLimit: false, production: false }
  * Better Auth on the test database, as the Worker builds it: no `waitUntil`, rate limits off unless asked for, and a
  * development build unless `production` says otherwise.
  */
-const authOn = (
-  options: { readonly rateLimit: boolean; readonly production: boolean },
-  database: typeof TestDatabase
-) =>
+const authOn = (input: {
+  readonly options: { readonly rateLimit: boolean; readonly production: boolean }
+  readonly database: typeof TestDatabase
+}) =>
   Layer.unwrap(
     Effect.gen(function* () {
       return signIn({
         backgroundTasks: O.none(),
         database: yield* D1Binding,
-        production: options.production,
-        rateLimit: options.rateLimit,
+        production: input.options.production,
+        rateLimit: input.options.rateLimit,
         signInCodes: O.none(),
         // Served where a development build serves it: Better Auth's document beside the reference page.
-        configureReference: options.production ? identity : withAuthReference
+        configureReference: input.options.production ? identity : withAuthReference
       })
     })
-  ).pipe(Layer.provide(UsernameDirectoryMemory), Layer.provide(database))
+  ).pipe(Layer.provide(UsernameDirectoryMemory), Layer.provide(input.database))
 
 /** Better Auth on the shared test database. */
 export const TestAuth = (options: { readonly rateLimit: boolean; readonly production: boolean }) =>
-  authOn(options, TestDatabase)
+  authOn({ options, database: TestDatabase })
 
 /**
  * The network as a test sees it: every request the app sends (to the collector) is answered by `answer`, in Effect, and
@@ -714,7 +714,7 @@ export const signInApp = (options: {
             access: AccessLive,
             database,
             identity: SessionIdentityLive,
-            auth: authOn({ ...authStart, rateLimit: true, production: options.production }, database),
+            auth: authOn({ options: { ...authStart, rateLimit: true, production: options.production }, database }),
             production: options.production,
             docs: options.docs,
             http: noNetwork,

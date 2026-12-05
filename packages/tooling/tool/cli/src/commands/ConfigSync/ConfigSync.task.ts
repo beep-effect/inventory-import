@@ -691,8 +691,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       const dir = repo.dirname(at.absolute)
       if (yield* repo.exists(repo.resolve(dir, found.value))) return agreed
       const fromRoot = repo.join(repo.root, anchorless(found.value))
-      // Only a path that climbs (`../`) or names an installed file can have the wrong depth; `./x` names the folder
-      // the file is in, so when nothing is there, the file was moved or renamed, and the root's file of that name is
+      // Only a path that climbs to a parent folder or names an installed file can have the wrong depth; a path from
+      // the file's own folder names that folder, so when nothing is there, the file was moved or renamed, and the root's file of that name is
       // another file.
       const climbs = Str.startsWith("../")(found.value) || Str.startsWith("node_modules/")(found.value)
       if (!climbs || !(yield* repo.exists(fromRoot))) {

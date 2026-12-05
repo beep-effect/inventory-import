@@ -90,7 +90,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         rules: trialOptions({ database: pool, secret, baseURL: O.some(testOrigin), directory }),
         store: AuthStore.Enum.Postgres,
         declared: authPlugins({
-          passkeySite: new URL(testOrigin),
+          passkeySite: O.some(new URL(testOrigin)),
           challenge: O.none(),
           usernames: O.none(),
           signInCodes: O.none(),

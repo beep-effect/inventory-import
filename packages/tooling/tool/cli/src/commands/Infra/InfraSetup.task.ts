@@ -23,8 +23,8 @@
  *   each profile's own account is read and compared with the one named before anything is made with it; and every
  *   question that makes something names the account, by id, that it is about.
  * - A run again changes nothing it was not asked to: production's sign-up list and the emails that may open a
- *   preview are 1Password items the stacks ask for themselves (Benjamin, 2026-11-26), never a default, and a run
- *   without their references stops before step 1.
+ *   preview are 1Password items the stacks ask for themselves, never a default, and a run without their references
+ *   stops before its first step.
  * - Preview, staging and production use separate Cloudflare accounts. The repository stack checks their account
  *   IDs before writing any GitHub environment.
  *

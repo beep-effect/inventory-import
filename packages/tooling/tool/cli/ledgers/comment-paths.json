@@ -61,7 +61,7 @@
   "packages/tooling/tool/cli/src/commands/Patches/Patches.command.ts": 1,
   "packages/tooling/tool/cli/src/commands/Patches/Patches.schema.ts": 1,
   "packages/tooling/tool/cli/src/commands/Patches/PatchesCarry.task.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Patches/PatchesCheck.check.ts": 2,
+  "packages/tooling/tool/cli/src/commands/Patches/PatchesCheck.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Patches/PatchesInstalled.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Patches/PatchesProve.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/Pr/GitHub.service.ts": 1,
@@ -132,7 +132,6 @@
   "packages/tooling/tool/cli/test/UiPackages.test.ts": 4,
   "packages/tooling/tool/cli/test/VendorSync.test.ts": 1,
   "packages/tooling/tool/cli/test/Vitest.test.ts": 1,
-  "packages/tooling/tool/cli/test/support/rootSources.ts": 1,
   "packages/tooling/tool/cli/vitest.config.ts": 1,
   "packages/tooling/tool/cli/vitest.slow.config.ts": 1
 }

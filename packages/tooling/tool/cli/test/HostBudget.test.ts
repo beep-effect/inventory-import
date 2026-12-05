@@ -750,14 +750,14 @@ describe("the check runner's cache token", () => {
 describe("the check runner's widths", () => {
   it.effect(
     "adds the worker share only to oxlint commands without their own thread flag",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const width = ConfigProvider.fromUnknown({ RAYON_NUM_THREADS: "2" })
-      const argsFor = (tool: string, args: ReadonlyArray<string>) =>
-        toolThreadArgs({ tool, args }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, width))
-      const shared = yield* argsFor("oxlint", ["src"])
-      const ownSpaced = yield* argsFor("oxlint", ["--threads", "1", "src"])
-      const ownJoined = yield* argsFor("oxlint", ["--threads=1", "src"])
-      const formatter = yield* argsFor("oxfmt", ["src"])
+      const argsFor = (command: { readonly tool: string; readonly args: ReadonlyArray<string> }) =>
+        toolThreadArgs(command).pipe(Effect.provideService(ConfigProvider.ConfigProvider, width))
+      const shared = yield* argsFor({ tool: "oxlint", args: ["src"] })
+      const ownSpaced = yield* argsFor({ tool: "oxlint", args: ["--threads", "1", "src"] })
+      const ownJoined = yield* argsFor({ tool: "oxlint", args: ["--threads=1", "src"] })
+      const formatter = yield* argsFor({ tool: "oxfmt", args: ["src"] })
       expect(shared).toEqual(["--threads=2", "src"])
       expect(ownSpaced).toEqual(["--threads", "1", "src"])
       expect(ownJoined).toEqual(["--threads=1", "src"])

@@ -37,6 +37,9 @@ const issuingRequest = ({
   )
 
 /** Include the issuing origin in the lookup even when two hostnames reach the same database. */
+/** The new session keeps the source's organization; the stored row says none as NULL. */
+const storedOrganization = S.encodeSync(S.OptionFromNullOr(S.String))
+
 const tokensAt = (origin: string) =>
   oneTimeToken({
     disableClientRequest: true,
@@ -121,10 +124,7 @@ export const browserHandoff: AuthPluginDeclaration = {
                       token: newHandoffToken(source.expiresAt),
                       expiresAt: source.expiresAt,
                       createdAt: source.createdAt,
-                      activeOrganizationId: scope.pipe(
-                        O.map((value) => value.activeOrganizationId),
-                        O.getOrNull
-                      )
+                      activeOrganizationId: storedOrganization(O.map(scope, (value) => value.activeOrganizationId))
                     },
                     true
                   ),

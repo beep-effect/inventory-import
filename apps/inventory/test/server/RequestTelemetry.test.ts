@@ -381,7 +381,7 @@ it.live(
 )
 
 // The scope a request's exporters live in is opened by hand, since it is closed after the request's fiber has ended
-// (src/server/RequestTelemetry.service.ts). So each way a request can end without an answer is checked to close it.
+// (`RequestTelemetry`). So each way a request can end without an answer is checked to close it.
 
 it.live("a request whose exporters cannot be built closes the scope they were being built into", () =>
   Effect.scoped(

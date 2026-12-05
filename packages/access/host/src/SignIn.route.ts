@@ -108,6 +108,7 @@ export const signIn = (options: {
             rules: built,
             store: AuthStore.Enum.D1,
             declared: authPlugins({
+              passkeySite: O.none(),
               challenge: O.none(),
               usernames: O.map(registry, ({ client }) => client),
               signInCodes: options.signInCodes,

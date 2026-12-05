@@ -62,7 +62,7 @@ export const put: {
    *
    *
    * const before = rows.pipe(Meter.read(labels), Effect.runSync)
-   * rows.pipe(Meter.put(labels, 155), Effect.runSync)
+   * Effect.runSync(Meter.put(rows, labels, 155))
    * const after = rows.pipe(Meter.read(labels), Effect.runSync)
    *
    * after.count - before.count
@@ -124,9 +124,9 @@ export const read: {
    *
    *
    * const leftOut = { "import.row.outcome": "left_out" } as const
-   * const before = rows.pipe(Meter.read(leftOut), Effect.runSync)
+   * const before = Effect.runSync(Meter.read(rows, leftOut))
    * rows.pipe(Meter.put(labels, 155), Effect.runSync)
-   * const after = rows.pipe(Meter.read(leftOut), Effect.runSync)
+   * const after = Effect.runSync(Meter.read(rows, leftOut))
    *
    * after.count - before.count
    * // => 0

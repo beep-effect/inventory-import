@@ -78,7 +78,7 @@ export const stagingPasswordName = "STAGING_TEST_ACCOUNT_PASSWORD"
 
 /**
  * What a token must be allowed in the previews' account for a deploy there: the same list the repository's stack
- * gives the token it makes (`account` in `packages/infra/src/GitHub.stack.ts`, itself unverified until a first
+ * gives the token it makes (`account` in the GitHub stack of `@beep/infra`, itself unverified until a first
  * apply). Kept in step by hand: nothing in the tooling may import the stack.
  *
  * @category constants

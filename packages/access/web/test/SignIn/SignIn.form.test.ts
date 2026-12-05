@@ -62,6 +62,7 @@ import { organizationSlugCodecs, slugFor } from "@inventory/access-web/SignIn/Or
 import { createOrganization } from "@inventory/access-web/SignIn/SignIn.atoms"
 import { readerSignInForms } from "@inventory/access-web/SignIn/SignIn.atoms"
 import { SignIn } from "@inventory/access-web/SignIn/SignIn.screen"
+import { SignInForms } from "@inventory/access-web/SignIn/SignInForms.component"
 import { OrganizationNameRefused } from "@inventory/access-web/SignIn/values/OrganizationNameRefused.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { plainSentence } from "@inventory/form/Form.rules"
@@ -976,7 +977,8 @@ it.effect(
     providerPreload.mockReturnValue(Deferred.succeed(preloaded, undefined).pipe(Effect.asVoid))
     const capture = vi.fn<() => void>()
     const Screen = () => {
-      const screen = SignIn({ features: O.none() })
+      // The page draws its forms in `SignInForms`, whose outer element carries the preload.
+      const screen = SignInForms({ features: O.none() })
       assert(React.isValidElement<Pick<React.ComponentProps<"div">, "onPointerEnter">>(screen))
       const enter = screen.props.onPointerEnter
       assertDefined(enter)

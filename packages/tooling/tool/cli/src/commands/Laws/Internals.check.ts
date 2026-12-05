@@ -1,5 +1,5 @@
 /**
- * Checks workspace exports and imports against public-surface rules PS-1 through PS-14. It reads package
+ * Checks workspace exports and imports against the public surface rules PS-1 through PS-14. It reads package
  * source and tests, including an app’s CLI, and reports the rule, package, file and line for each finding.
  * Findings in owned code fail the command. Findings in vendored code go into the upstream report.
  *
