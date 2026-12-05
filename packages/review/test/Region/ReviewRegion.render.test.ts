@@ -14,8 +14,10 @@ import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.valu
 import type { ReviewRegionProps } from "@inventory/review/Region/ReviewRegion.component"
 import { ReviewRegion } from "@inventory/review/Region/ReviewRegion.component"
 import { LoadState, RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
+import { Activity } from "@inventory/review/Region/values/Activity.value"
 import { ColumnMatch } from "@inventory/review/Region/values/ColumnMatch.value"
 import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { windowWidth } from "@inventory/ui/ContentWidth.atoms"
 import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
@@ -37,7 +39,16 @@ const draw = (
   input: Partial<
     Pick<
       ReviewRegionProps,
-      "explain" | "history" | "load" | "mode" | "onShowMatching" | "readOnly" | "summary" | "summaryAction"
+      | "activity"
+      | "rows"
+      | "explain"
+      | "history"
+      | "load"
+      | "mode"
+      | "onShowMatching"
+      | "readOnly"
+      | "summary"
+      | "summaryAction"
     >
   > & { readonly columns: ReadonlyArray<ReviewColumn> },
   width = 1600
@@ -152,4 +163,23 @@ it("draws the phone queue under its labelled review section and replaces it when
   expect(failed).toContain("No lines available.")
   expect(failed).toContain("Try again")
   expect(failed).not.toContain('data-queue=""')
+})
+
+it("keeps activity available during phone loading while flag explanations wait for rows", () => {
+  const activity = Activity.make({ allowed: [], steps: [], facts: [] })
+  const input = { columns: [], activity, explain: vi.fn() }
+  const ready = draw(input, 390)
+  expect(ready).toContain('aria-label="Activity"')
+  expect(ready).toContain('aria-label="Why flagged?"')
+  const loading = draw({ ...input, load: LoadState.Loading() }, 390)
+  expect(loading).toContain('aria-label="Activity"')
+  expect(loading).not.toContain('aria-label="Why flagged?"')
+})
+
+it("offers the import action for a ready standalone row and hides it in read-only or embedded review", () => {
+  const rows = Atom.make([ReviewRow.make({ id: "r1", line: 2, cells: { name: "Nut" } })])
+  const input = { columns: [], rows, mode: RegionMode.Standalone({ onImport: vi.fn() }) }
+  expect(draw(input, 390)).toContain("data-import-button")
+  expect(draw({ ...input, readOnly: Atom.make(true) }, 390)).not.toContain("data-import-button")
+  expect(draw({ ...input, mode: RegionMode.Embedded() }, 390)).not.toContain("data-import-button")
 })
