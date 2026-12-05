@@ -11,6 +11,7 @@ import * as Url from "node:url"
 import { expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Config from "effect/Config"
+import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -31,6 +32,7 @@ import {
 } from "../src/commands/Check/ProcessTable.schema.ts"
 import type { ProcessTableShape } from "../src/commands/Check/ProcessTable.service.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
+import { stopwatch } from "../src/internal/time.ts"
 import { inGitTree, json } from "./support/tree.ts"
 
 const entry = Url.fileURLToPath(new URL("../src/bin.main.ts", import.meta.url))
@@ -247,23 +249,29 @@ it.live.runIf(Process.platform === "linux")(
         yield* Effect.forEach(
           [sentinel, workIdentity, orphanIdentity],
           (identity) => living({ table, identity }).pipe(Effect.map(assertTrue)),
-          { discard: true }
+          { concurrency: 1, discard: true }
         )
 
+        const elapsed = yield* stopwatch
         const killedLauncher = yield* signal({ table, identity: launcher, signal: "SIGKILL" })
         assertTrue(killedLauncher)
         yield* awaitDeath({ table, identity: launcher, name: "outer launcher" })
         yield* Effect.forEach(
           [cliIdentity, workIdentity, orphanIdentity],
           (identity) => living({ table, identity }).pipe(Effect.map(assertTrue)),
-          { discard: true }
+          { concurrency: 1, discard: true }
         )
         const resumed = yield* signal({ table, identity: supervisor, signal: "SIGCONT" })
         assertTrue(resumed)
         yield* awaitDeath({ table, identity: orphanIdentity, name: "orphan", timeout: "60 seconds" })
+        const cleanupTime = yield* elapsed
+        assertTrue(Duration.isLessThanOrEqualTo(cleanupTime, Duration.seconds(60)))
         yield* awaitDeath({ table, identity: workIdentity, name: "main workload" })
         const sentinelSurvived = yield* living({ table, identity: sentinel })
         assertTrue(sentinelSurvived)
+        yield* Console.log(
+          `Linux group cleanup: observed orphan exit ${Duration.toMillis(cleanupTime)} ms after signaling the launcher; unrelated sentinel alive.`
+        )
       })
     ),
   { timeout: 120_000 }
