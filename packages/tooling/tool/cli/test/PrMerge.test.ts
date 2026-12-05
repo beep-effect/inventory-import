@@ -64,7 +64,8 @@ const greenMain = MainRun.cases.Found.make({ runId: 1, head: MAIN_A, jobs: requi
  * A scripted GitHub and workstation: each list is answered in order, its last answer repeated. `main` takes merges
  * directly unless `landing` says it has a merge queue, and GitHub merges at `MERGE_COMMIT` unless `submissions` says
  * otherwise. Where it has a queue, the pull request stands at its head out of the queue unless `standings` says
- * otherwise, and GitHub enqueues it at place 2 unless `enqueueRefusal` gives the words it refuses with.
+ * otherwise, and GitHub enqueues it at place 2 unless `enqueueRefusal` gives the words it refuses with. Reading where
+ * it stands fails from the read `standingFailsFrom` names (0 being the first) on, when it names one.
  */
 interface World {
   readonly target: MergeTarget
@@ -76,6 +77,7 @@ interface World {
   readonly submissions?: ReadonlyArray<MergeSubmission>
   readonly standings?: ReadonlyArray<QueueStanding>
   readonly enqueueRefusal?: string
+  readonly standingFailsFrom?: number
 }
 
 const merged = MergeSubmission.cases.Merged.make({ commit: MERGE_COMMIT })
@@ -85,6 +87,7 @@ const outOfQueue = (head: string) => QueueStanding.make({ head, position: O.none
 const inQueueAt = (position: number) => QueueStanding.make({ head: HEAD, position: O.some(position) })
 
 const ENQUEUE_REFUSAL = "Adding #452 to the merge queue at dddddddd failed (gh exited 1): the merge queue is paused"
+const STANDING_FAILURE = "Reading where #452 stands failed (gh exited 1): the connection was reset"
 const IN_QUEUE_AT_TWO =
   "pr merge: #452 is in the merge queue at place 2, at head dddddddd: the queue checks it merged with main before it lands. Check the merge queue for the result."
 
@@ -135,12 +138,18 @@ const gate = Effect.fn("gate")(function* (run: {
         ),
         watch: Effect.fn("watch")(() => Ref.update(watched, (n) => n + 1)),
         standing: Effect.fn("standing")(() =>
-          nth({
-            list: O.getOrElse(O.fromUndefinedOr(world.standings), (): ReadonlyArray<QueueStanding> => [
-              outOfQueue(world.target.head)
-            ]),
-            counter: stood
-          })
+          Ref.get(stood).pipe(
+            Effect.flatMap((n): Effect.Effect<QueueStanding, RepoError> =>
+              O.exists(O.fromUndefinedOr(world.standingFailsFrom), (from) => n >= from)
+                ? Effect.fail(RepoError.make({ path: "gh", message: STANDING_FAILURE }))
+                : nth({
+                    list: O.getOrElse(O.fromUndefinedOr(world.standings), (): ReadonlyArray<QueueStanding> => [
+                      outOfQueue(world.target.head)
+                    ]),
+                    counter: stood
+                  })
+            )
+          )
         ),
         enqueue: Effect.fn("enqueue")(({ number, id, head }) =>
           Ref.update(enqueues, A.append(`#${number} at ${head} as ${id}`)).pipe(
@@ -593,6 +602,30 @@ describe("the merge gate, where main has a merge queue", () => {
           enqueueRefusal: ENQUEUE_REFUSAL
         },
         wait: true,
+        head: O.none()
+      })
+      expect(seen.accepted).toBe(false)
+      expect(seen.said).toBe(ENQUEUE_REFUSAL)
+      expect(seen.enqueues).toEqual([`#452 at ${HEAD} as ${NODE_ID}`])
+      expect(seen.merges).toEqual([])
+    })
+  )
+
+  it.effect(
+    "says GitHub's words for a refused enqueue when reading where the pull request stands then fails",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const seen = yield* gate({
+        world: {
+          target: target(),
+          mains: [MAIN_A],
+          mainRun: greenMain,
+          runs: [passedOn(MAIN_A)],
+          recheck: passed,
+          landing: "Queue",
+          enqueueRefusal: ENQUEUE_REFUSAL,
+          standingFailsFrom: 1
+        },
+        wait: false,
         head: O.none()
       })
       expect(seen.accepted).toBe(false)

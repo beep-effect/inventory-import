@@ -56,9 +56,9 @@ const enqueued = Effect.fn("Pr.merge.enqueue")(function* (
   const asked = yield* Effect.result(github.enqueue({ number: target.number, id: target.id, head: target.head }))
   if (Result.isSuccess(asked)) return MergeSubmission.cases.Queued.make({ position: O.some(asked.success) })
   // GitHub documents no words for the enqueue's refusals: where the pull request stands now tells a push or a queueing
-  // since from any other refusal, which is said in GitHub's words.
-  const after = yield* github.standing(target.number)
-  const since = settledByStanding({ standing: after, head: target.head })
+  // since from any other refusal, which is said in GitHub's words, also when that second read fails.
+  const after = yield* Effect.option(github.standing(target.number))
+  const since = O.flatMap(after, (standing) => settledByStanding({ standing, head: target.head }))
   if (O.isSome(since)) return since.value
   return yield* asked.failure
 })

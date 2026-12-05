@@ -159,17 +159,6 @@ class StandingOnWire extends S.Opaque<StandingOnWire, { readonly brand: unique s
 const STANDING_QUERY =
   "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid mergeQueueEntry { position } } } }"
 
-/** The entry `enqueuePullRequest` answers. */
-const EnqueuedEntryOnWire = S.Struct({
-  position: queuePlace.pipe(S.annotateKey({ description: "Its place in the merge queue" })),
-  state: S.String.pipe(S.annotateKey({ description: "QUEUED, AWAITING_CHECKS, MERGEABLE, UNMERGEABLE or LOCKED" }))
-}).pipe($I.annotate("EnqueuedEntryOnWire", { description: "The merge queue entry the enqueue answers" }))
-
-/** One of GraphQL's errors. */
-const GraphQlErrorOnWire = S.Struct({
-  message: S.String.pipe(S.annotateKey({ description: "GitHub's words" }))
-}).pipe($I.annotate("GraphQlErrorOnWire", { description: "One error GraphQL answers" }))
-
 /**
  * GitHub's answer to `enqueuePullRequest`, as `gh api graphql` prints it on standard output: the entry, or null with
  * GraphQL's `errors` beside it (gh then exits 1). A refusal before the mutation ran leaves `data` out.
@@ -180,9 +169,14 @@ class EnqueueOnWire extends S.Opaque<EnqueueOnWire, { readonly brand: unique sym
       S.Struct({
         enqueuePullRequest: S.OptionFromNullOr(
           S.Struct({
-            mergeQueueEntry: S.OptionFromNullOr(EnqueuedEntryOnWire).pipe(
-              S.annotateKey({ description: "The entry, null when none was made" })
-            )
+            mergeQueueEntry: S.OptionFromNullOr(
+              S.Struct({
+                position: queuePlace.pipe(S.annotateKey({ description: "Its place in the merge queue" })),
+                state: S.String.pipe(
+                  S.annotateKey({ description: "QUEUED, AWAITING_CHECKS, MERGEABLE, UNMERGEABLE or LOCKED" })
+                )
+              }).pipe(S.annotateKey({ description: "The merge queue entry the enqueue answers" }))
+            ).pipe(S.annotateKey({ description: "The entry, null when none was made" }))
           }).pipe(S.annotateKey({ description: "The mutation's payload" }))
         ).pipe(S.annotateKey({ description: "The mutation's payload, null when it was refused" }))
       }).pipe(S.annotateKey({ description: "GraphQL's data" }))
@@ -190,7 +184,11 @@ class EnqueueOnWire extends S.Opaque<EnqueueOnWire, { readonly brand: unique sym
       S.annotateKey({ description: "GraphQL's data, null or left out when nothing ran" }),
       S.withDecodingDefaultKey(Effect.succeed(null))
     ),
-    errors: S.Array(GraphQlErrorOnWire).pipe(
+    errors: S.Array(
+      S.Struct({
+        message: S.String.pipe(S.annotateKey({ description: "GitHub's words" }))
+      }).pipe(S.annotateKey({ description: "One error GraphQL answers" }))
+    ).pipe(
       S.annotateKey({ description: "GraphQL's errors, left out when there are none" }),
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )

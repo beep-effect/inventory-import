@@ -461,7 +461,7 @@ const place = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(1)).
 /**
  * Where a pull request stands as GitHub has it now: its head, and its place in the merge queue when it is in it.
  *
- * @category schemas
+ * @category models
  */
 export class QueueStanding extends S.Opaque<QueueStanding, { readonly brand: unique symbol }>()(
   S.Struct({

@@ -71,7 +71,7 @@ export const mendsOf = (body: string): ReadonlyArray<string> =>
  * whoever queued it, and neither settles nothing, so the gate asks, or says GitHub's refusal. GitHub documents the
  * pull request's `mergeQueueEntry`, not the words of the enqueue's refusals, so the standing decides, never a sentence.
  *
- * @category rules
+ * @category converting
  */
 export const settledByStanding = (read: {
   readonly standing: QueueStanding
