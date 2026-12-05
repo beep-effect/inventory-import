@@ -10,7 +10,6 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
@@ -22,7 +21,17 @@ import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCo
 const signInText = (code: Redacted.Redacted<string>) =>
   A.join(["Your Inventory sign-in code is ", Redacted.value(code), ". It expires in five minutes."], "")
 
-const resendDelivery = (from: string, recipient: string, key: Redacted.Redacted<string>): SignInCodeDeliveryShape => ({
+const resendDelivery = ({
+  from,
+  recipient,
+  key,
+  http
+}: {
+  readonly from: string
+  readonly recipient: string
+  readonly key: Redacted.Redacted<string>
+  readonly http: HttpClient.HttpClient
+}): SignInCodeDeliveryShape => ({
   deliver: Effect.fn("Resend.deliver")((message: Parameters<SignInCodeDeliveryShape["deliver"]>[0]) => {
     const refused = () => SignInCodeUndelivered.make({ provider: "Resend" })
     if (Redacted.value(message.to) !== recipient) return Effect.fail(refused())
@@ -35,12 +44,7 @@ const resendDelivery = (from: string, recipient: string, key: Redacted.Redacted<
         text: signInText(message.code)
       })
     )
-    return HttpClient.HttpClient.pipe(
-      Effect.flatMap((http) => HttpClient.filterStatusOk(http).execute(request)),
-      Effect.asVoid,
-      Effect.mapError(refused),
-      Effect.provide(FetchHttpClient.layer)
-    )
+    return HttpClient.filterStatusOk(http).execute(request).pipe(Effect.asVoid, Effect.mapError(refused))
   })
 })
 
@@ -83,19 +87,26 @@ export const trialMail = ({
   binding,
   from,
   resendKey,
-  recipient
+  recipient,
+  http
 }: {
   readonly accessOnly: boolean
   readonly binding: SendEmail | undefined
   readonly from: string | undefined
   readonly resendKey?: string | undefined
   readonly recipient?: string | undefined
+  readonly http?: HttpClient.HttpClient | undefined
 }) => {
   if (resendKey !== undefined || recipient !== undefined) {
     const hasText = S.is(S.NonEmptyString)
     const delivery =
-      !accessOnly && binding === undefined && hasText(resendKey) && hasText(recipient) && hasText(from)
-        ? O.some(resendDelivery(from, recipient, Redacted.make(resendKey)))
+      !accessOnly &&
+      http !== undefined &&
+      binding === undefined &&
+      hasText(resendKey) &&
+      hasText(recipient) &&
+      hasText(from)
+        ? O.some(resendDelivery({ from, recipient, key: Redacted.make(resendKey), http }))
         : O.none<SignInCodeDeliveryShape>()
     return { ready: O.isSome(delivery), delivery }
   }

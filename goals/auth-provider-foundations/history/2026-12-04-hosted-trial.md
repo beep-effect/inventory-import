@@ -20,6 +20,16 @@ Benjamin chose [access before email](../../../explorations/better-auth/decisions
 4. Sign Dana in by password as `dana@inventory-trial.invalid` in two browser profiles. Use Prairie in one and Northline in the other. Sign in the reviewer as `reviewer@inventory-trial.invalid` in a third. Exercise the directory, both open sessions, the draft and the live update using the procedure below, substituting the observed Worker origin for the custom hostname. Record all outcomes, timings and actual resource disposition.
 5. Keep inbox delivery pending. The custom-domain and sender checks below apply to the separate `auth-integration` stage. Review the two stages’ receipts together before the broader adoption decision.
 
+## Run the inbox trial with the existing Resend domain
+
+Benjamin chose [Resend for this trial](../../../explorations/better-auth/decisions/2026-12-04-resend-for-hosted-inbox.md) and [one metered deployment](../../../explorations/better-auth/decisions/2026-12-04-allow-metered-inbox-trial.md). Use the `auth-integration` stage in `inventory-preview`. Resend must report a verified domain with sending and receiving enabled. Reserve one unique synthetic address under it. Read the incoming message through the receiving API using the operator credential.
+
+Use a separate Resend key restricted to `sending_access` and the verified domain ID. Store the issued credential in 1Password and pass it privately as `AUTH_INTEGRATION_RESEND_SEND_KEY`. Set `AUTH_INTEGRATION_RESEND_FROM` to the sender and `AUTH_INTEGRATION_MAILBOX` to that one recipient. Use the usual Neon organization, scoped SCIM credential and reviewer password. The operator's management credential stays outside both Workers.
+
+Plan and deploy the stage with Alchemy. In this mode the site uses its public `workers.dev` origin. The site receives the sender, recipient restriction and sending credential. The model has only its private service route and database bindings. Read the first and second apply outputs. Supply `AUTH_INTEGRATION_SITE_WORKER` from `authSiteWorker` and the project, branches, Hyperdrive and D1 IDs below. Run `bun run beep app auth trial` and then `bun run beep app auth trial --prepare` with the same Resend settings. Use the email and browser procedure below. Count delivery only when the message is readable in the controlled inbox.
+
+Destroy the dedicated stage after collecting the observations and revoke the trial's scoped Resend key. Check that the shared verified Resend domain still has sending and receiving enabled. Native Cloudflare Email has its own procedure below.
+
 ## Deploy and verify
 
 The [state-store upgrade](https://github.com/beep-effect/inventory-import/pull/1046) landed on main as `8e1fb7b0b`. The trial branch integrated it in `ecb32cd3a`. Use the commit whose own hosted Preview succeeds in [the trial PR](https://github.com/beep-effect/inventory-import/pull/1042).

@@ -140,10 +140,13 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         ),
         (site) => site.dispose
       )
-      const signInAs = Effect.fnUntraced(function* (
-        email: string,
-        site: typeof oldSite = oldSite
-      ): Effect.fn.Return<string, S.SchemaError> {
+      const signInAs = Effect.fnUntraced(function* ({
+        email,
+        site
+      }: {
+        readonly email: string
+        readonly site: typeof oldSite
+      }): Effect.fn.Return<string, S.SchemaError> {
         const signed = yield* site.serve(
           new Request(testOrigin + "/api/auth/sign-in/email", {
             method: "POST",
@@ -160,10 +163,16 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           "; "
         )
       })
-      const cookie = yield* signInAs("dana@example-works.test")
-      const northlineCookie = yield* signInAs("dana@example-works.test")
-      const editorCookie = yield* signInAs("marcus@example-works.test")
-      const selectNorthline = (site: typeof oldSite, sessionCookie: string) =>
+      const cookie = yield* signInAs({ email: "dana@example-works.test", site: oldSite })
+      const northlineCookie = yield* signInAs({ email: "dana@example-works.test", site: oldSite })
+      const editorCookie = yield* signInAs({ email: "marcus@example-works.test", site: oldSite })
+      const selectNorthline = ({
+        site,
+        sessionCookie
+      }: {
+        readonly site: typeof oldSite
+        readonly sessionCookie: string
+      }) =>
         site.serve(
           new Request(testOrigin + "/api/auth/organization/set-active", {
             method: "POST",
@@ -176,7 +185,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
             body: '{"organizationId":"org_northline"}'
           })
         )
-      const switched = yield* selectNorthline(oldSite, northlineCookie)
+      const switched = yield* selectNorthline({ site: oldSite, sessionCookie: northlineCookie })
       expect(switched.status).toBe(200)
       const get = (route: string) => new Request(testOrigin + route, { headers: { cookie } })
       const before = yield* oldSite.serve(get("/api/v1/identity/me"))
@@ -340,16 +349,14 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           ),
           (site) => site.dispose
         )
-      const send = Effect.fnUntraced(function* (
-        input: {
-          readonly method: "POST" | "PATCH"
-          readonly path: string
-          readonly resource: unknown
-        },
-        site = newSite
-      ): Effect.fn.Return<Response, S.SchemaError> {
+      const send = Effect.fnUntraced(function* (input: {
+        readonly method: "POST" | "PATCH"
+        readonly path: string
+        readonly resource: unknown
+        readonly site: typeof newSite
+      }): Effect.fn.Return<Response, S.SchemaError> {
         const body = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(input.resource)
-        return yield* site.serve(
+        return yield* input.site.serve(
           new Request(testOrigin + "/api/auth/scim/v2/" + input.path, {
             method: input.method,
             headers: { "content-type": "application/scim+json", authorization: "Bearer " + credential },
@@ -358,6 +365,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         )
       })
       const unbound = yield* send({
+        site: newSite,
         method: "POST",
         path: "Users",
         resource: {
@@ -369,6 +377,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       })
       expect(unbound.status).toBe(403)
       const person = yield* send({
+        site: newSite,
         method: "POST",
         path: "Users",
         resource: {
@@ -384,6 +393,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const [linked] = identity
       assert.isDefined(linked)
       const assignment = yield* send({
+        site: newSite,
         method: "POST",
         path: "Groups",
         resource: {
@@ -439,18 +449,16 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(modelAfter).toEqual(initialModel)
       // Northline has an independent D1 membership and keeps its pre-existing browser session.
       expect((yield* newSite.serve(northlineRequest())).status).toBe(200)
-      const deactivate = (site = newSite) =>
-        send(
-          {
-            method: "PATCH",
-            path: "Users/" + linked.id,
-            resource: {
-              schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
-              Operations: [{ op: "replace", path: "active", value: false }]
-            }
-          },
-          site
-        )
+      const deactivate = (site: typeof newSite) =>
+        send({
+          site,
+          method: "PATCH",
+          path: "Users/" + linked.id,
+          resource: {
+            schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+            Operations: [{ op: "replace", path: "active", value: false }]
+          }
+        })
       const review = yield* openReview({ http: newTransport, cookie, editor: editorCookie, importId: draftId })
       const draftPath = "/api/v1/imports/" + draftId
       const displayed = yield* newSite.serve(get(draftPath))
@@ -466,7 +474,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         clear: []
       })
       const beforeRemoval = yield* productRows(source)
-      const directoryResponse = yield* deactivate()
+      const directoryResponse = yield* deactivate(newSite)
       expect(directoryResponse.status).toBe(200)
       const deactivated = yield* Effect.promise(() => directoryResponse.json())
       expect(deactivated).toMatchObject({ id: linked.id, active: false })
@@ -561,8 +569,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           FROM member WHERE id='mem_marcus'`)
           .run()
       )
-      const otherEditorCookie = yield* signInAs("marcus@example-works.test", recoveredSite)
-      expect((yield* selectNorthline(recoveredSite, otherEditorCookie)).status).toBe(200)
+      const otherEditorCookie = yield* signInAs({ email: "marcus@example-works.test", site: recoveredSite })
+      expect((yield* selectNorthline({ site: recoveredSite, sessionCookie: otherEditorCookie })).status).toBe(200)
       const who = (sessionCookie: string) =>
         recoveredSite.serve(new Request(testOrigin + "/api/v1/identity/me", { headers: { cookie: sessionCookie } }))
       const prairieEditor = yield* who(editorCookie)

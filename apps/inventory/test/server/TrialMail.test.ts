@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as O from "effect/Option"
+import * as HttpClient from "effect/http/HttpClient"
 
 import { throwInTest } from "@beep/test-throw"
 
@@ -18,6 +19,7 @@ describe("the trial's mail bindings", () => {
       binding: undefined,
       from: sender,
       resendKey: "synthetic",
+      http: HttpClient.make(() => throwInTest(new Error("Reading trial bindings must not send mail."))),
       recipient: "operator@example.test"
     }
     expect(trialMail(inbox).ready).toBe(true)

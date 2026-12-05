@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import type * as HttpClient from "effect/http/HttpClient"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 
@@ -31,7 +32,8 @@ const hasText = S.is(S.NonEmptyString)
  */
 export const trialSite = ({
   bindings,
-  hyperdrive
+  hyperdrive,
+  http
 }: {
   readonly bindings: Pick<
     Env,
@@ -43,6 +45,7 @@ export const trialSite = ({
     | "AUTH_SCIM_TOKEN"
     | "AUTH_TRIAL_ACCESS_ONLY"
   >
+  readonly http: HttpClient.HttpClient
   readonly hyperdrive: Hyperdrive
 }) => {
   const connection = trialConnection(Effect.sync(() => hyperdrive.connectionString))
@@ -51,7 +54,8 @@ export const trialSite = ({
     binding: bindings.AUTH_EMAIL,
     from: bindings.AUTH_EMAIL_FROM,
     resendKey: bindings.AUTH_RESEND_KEY,
-    recipient: bindings.AUTH_RESEND_TO
+    recipient: bindings.AUTH_RESEND_TO,
+    http
   })
   const auth =
     ready && hasText(bindings.AUTH_SCIM_TOKEN)

@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
 
 import { D1 } from "@beep/d1/D1"
 
@@ -58,10 +59,11 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
   })
 
   const trial = O.map(O.fromUndefinedOr(env.AUTH_DATABASE), (hyperdrive) =>
-    Effect.map(
-      Effect.promise(() => import("./AuthTrial.layer.ts")),
-      ({ trialSite }) => trialSite({ bindings: env, hyperdrive })
-    )
+    Effect.gen(function* () {
+      const { trialSite } = yield* Effect.promise(() => import("./AuthTrial.layer.ts"))
+      const http = yield* HttpClient.HttpClient
+      return trialSite({ bindings: env, hyperdrive, http })
+    })
   )
   const auth = O.match(trial, {
     onNone: () =>
@@ -72,14 +74,15 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
         rateLimit: true,
         signInCodes: O.none()
       }),
-    onSome: (site) => Layer.unwrap(Effect.map(site, ({ auth }) => auth))
+    onSome: (site) => Layer.unwrap(Effect.map(site, ({ auth }) => auth)).pipe(Layer.provide(FetchHttpClient.layer))
   })
 
   const app = makeApp({
     access: (build) =>
       O.match(trial, {
         onNone: () => AccessLive(build),
-        onSome: (site) => Layer.unwrap(Effect.map(site, ({ access }) => access(build)))
+        onSome: (site) =>
+          Layer.unwrap(Effect.map(site, ({ access }) => access(build))).pipe(Layer.provide(FetchHttpClient.layer))
       }),
     database: D1.layer({ db: env.DB }),
     // Sign-in: the actor comes from the session cookie (@inventory/access-host), and Better Auth answers /api/auth/*.
