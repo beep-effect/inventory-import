@@ -258,7 +258,9 @@ const make = Effect.fnUntraced(function* (input: {
     const { folder, fileSystem } = found
     if (O.exists(fileSystem, isMemoryFileSystem))
       return yield* RepoError.make({
-        path: folder,
+        // `path` names the setting to change, not the folder: `RepoError.make` rewrites a path outside the repository
+        // relative to it, and the person types this folder absolute.
+        path: "XDG_CACHE_HOME",
         message: `${folder} is on a ${O.getOrElse(fileSystem, () => "tmpfs")}, where a checkout is held in memory. Set XDG_CACHE_HOME to a folder on disk.`
       })
     yield* fs.makeDirectory(folder, { recursive: true }).pipe(Effect.mapError(failed(folder)))
