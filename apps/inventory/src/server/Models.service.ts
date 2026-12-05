@@ -396,9 +396,9 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
 }
 
 /** The carried headers of the request being answered, or none outside a request; read again at each yield. */
-const carriedNow: Effect.Effect<Headers.Headers> = Effect.map(
-  Effect.serviceOption(HttpServerRequest.HttpServerRequest),
-  O.match({ onNone: () => Headers.empty, onSome: (one) => carriedOf(one.headers) })
+const carriedNow: Effect.Effect<Headers.Headers> = HttpServerRequest.HttpServerRequest.pipe(
+  Effect.serviceOption,
+  Effect.map(O.match({ onNone: () => Headers.empty, onSome: (one) => carriedOf(one.headers) }))
 )
 
 /**
@@ -438,7 +438,7 @@ export const inMemoryHost = () => {
   const made = InMemoryPlatform.make()
   const settled: Effect.Effect<void> = Effect.suspend(function wait(): Effect.Effect<void> {
     return Effect.flatMap(made.control.idle, (idle) =>
-      idle ? Effect.void : Effect.andThen(Effect.sleep(settleTick), wait)
+      idle ? Effect.void : settleTick.pipe(Effect.sleep, Effect.andThen(wait))
     )
   }).pipe(Effect.timeoutOption(settleLimit), Effect.asVoid)
   return { models: Models.inMemoryOn({ platform: made.layer, catalogStores: CatalogStoresD1 }), settled }
@@ -859,7 +859,10 @@ export const ImportCommandsOverCatalog = Layer.effect(
         // decision: 2026-11-30-of-two-confirms-at-once-only-the-model-s-press-is-written
         Effect.catchTag("NotOpen", (refused) =>
           Effect.flatMap(heldNow({ importId, headers }), (held) => {
-            const standing = O.flatMap(O.filter(held, ImportState.guards.Imported), (state) => state.confirmedPlan)
+            const standing = held.pipe(
+              O.filter(ImportState.guards.Imported),
+              O.flatMap((state) => state.confirmedPlan)
+            )
             if (O.contains(standing, commandId)) return Effect.succeedNone
             if (O.isNone(standing)) return Effect.fail(refused)
             return Effect.flatMap(

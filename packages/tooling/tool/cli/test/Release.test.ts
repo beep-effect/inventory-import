@@ -1043,20 +1043,17 @@ describe("release verify, the production deploy's guard", () => {
           yield* repo.write(repo.join(repo.root, file), text)
         })
       )
-      const asReleaseWrites = yield* cutByHand(
-        Effect.andThen(wrote("apps/inventory/package.json", appFile("0.7.0")), wrote("bun.lock", lockAt("0.7.0", "1")))
+      const asReleaseWrites = yield* wrote("apps/inventory/package.json", appFile("0.7.0")).pipe(
+        Effect.andThen(wrote("bun.lock", lockAt("0.7.0", "1"))),
+        cutByHand
       )
-      const script = yield* cutByHand(
-        Effect.andThen(
-          wrote(
-            "apps/inventory/package.json",
-            json({ name: "@inventory/app", version: "0.7.0", private: true, scripts: { postinstall: "anything" } })
-          ),
-          wrote("bun.lock", lockAt("0.7.0", "1"))
-        )
-      )
-      const resolution = yield* cutByHand(
-        Effect.andThen(wrote("apps/inventory/package.json", appFile("0.7.0")), wrote("bun.lock", lockAt("0.7.0", "2")))
+      const script = yield* wrote(
+        "apps/inventory/package.json",
+        json({ name: "@inventory/app", version: "0.7.0", private: true, scripts: { postinstall: "anything" } })
+      ).pipe(Effect.andThen(wrote("bun.lock", lockAt("0.7.0", "1"))), cutByHand)
+      const resolution = yield* wrote("apps/inventory/package.json", appFile("0.7.0")).pipe(
+        Effect.andThen(wrote("bun.lock", lockAt("0.7.0", "2"))),
+        cutByHand
       )
       const renamed = yield* cutByHand(
         Effect.gen(function* () {

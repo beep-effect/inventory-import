@@ -30,7 +30,10 @@ const config = {
 }
 const fix = (write: boolean) => fixDocRecords({ kind: "leads", asked: O.some("@fixture/sample"), write })
 const withExtractor = <Value, Error, Services>(test: Effect.Effect<Value, Error, Services>) =>
-  Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(test, extractor))
+  DocExtractorLive.pipe(
+    Layer.build,
+    Effect.flatMap((extractor) => Effect.provideContext(test, extractor))
+  )
 const reading = ({ doc, lead }: { readonly doc: string; readonly lead: string }) =>
   A.join(
     [

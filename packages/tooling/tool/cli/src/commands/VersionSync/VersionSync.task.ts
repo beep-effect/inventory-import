@@ -590,9 +590,9 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
   // `.tool-versions` (turbo hashes that file into every task, so a result is never replayed under another Node);
   // its major is the major `engines.node` names.
   const nodePlan = Effect.fn("VersionSync.node")(function* (): Effect.fn.Return<Plan, RepoError> {
-    const major = O.flatMap(
-      O.flatMap(rootPackage.decoded.engines, (engines) => engines.node),
-      (range) => O.map(Str.match(/^\d+/)(range.version), (found) => found[0])
+    const major = rootPackage.decoded.engines.pipe(
+      O.flatMap((engines) => engines.node),
+      O.flatMap((range) => O.map(Str.match(/^\d+/)(range.version), (found) => found[0]))
     )
     if (O.isNone(major)) return nothing
     const pinned = yield* readIfThere(repo.join(repo.root, ".tool-versions"))

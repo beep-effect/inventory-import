@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Duration from "effect/Duration"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -24,7 +25,7 @@ export const groupedCount = (whole: number): string => Str.replace(/\B(?=(\d{3})
  */
 export const cpuSecondsText = (time: Duration.Duration): string => {
   const seconds = Duration.toSeconds(time)
-  return seconds < 10 ? `${Math.round(seconds * 10) / 10} s` : `${groupedCount(seconds)} s`
+  return seconds < 10 ? `${Num.round(seconds, 1)} s` : `${groupedCount(seconds)} s`
 }
 
 /**
@@ -40,10 +41,11 @@ export const byteSizeText = (size: ByteSize.ByteSize): string => ByteSize.format
  * @category formatting
  */
 export const alignedRows = (rows: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<string> => {
-  const widths = A.map(
-    O.getOrElse(A.head(rows), () => A.empty<string>()),
-    (_, column) =>
+  const widths = A.head(rows).pipe(
+    O.getOrElse(() => A.empty<string>()),
+    A.map((_, column) =>
       A.reduce(rows, 0, (most, row) => Math.max(most, A.get(row, column).pipe(O.getOrElse(() => "")).length))
+    )
   )
   return A.map(rows, (row) =>
     Str.trimEnd(

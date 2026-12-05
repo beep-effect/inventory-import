@@ -183,16 +183,16 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
       return scanned.joined
     })
   )
-  const standaloneEdits = HashMap.fromIterable(
+  const standaloneEdits = standalone.pipe(
     Iterable.filterMap(
-      standalone,
       Filter.fromPredicateOption((key) =>
-        O.map(
-          HashMap.get(snapshot.objects, key),
-          (entry) => [key, EraseEdit.make({ key, before: entry.digest })] as const
+        snapshot.objects.pipe(
+          HashMap.get(key),
+          O.map((entry) => [key, EraseEdit.make({ key, before: entry.digest })] as const)
         )
       )
-    )
+    ),
+    HashMap.fromIterable
   )
   const edits = yield* Effect.reduce(
     snapshot.captures,

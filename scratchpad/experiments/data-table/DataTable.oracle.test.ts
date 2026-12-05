@@ -177,7 +177,7 @@ const oracle: ReadonlyArray<readonly [string, TableQuery, Expected]> = [
 ]
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
-  Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy })), A.map(itemsDerived.row))
+  api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }).pipe(Stream.runCollect, Effect.map(A.map(itemsDerived.row)))
 )
 
 layer(scratchItemsLayer)("the interpreter against the messy sample's oracle", (it) => {

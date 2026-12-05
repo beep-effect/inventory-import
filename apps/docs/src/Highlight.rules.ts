@@ -43,7 +43,11 @@ const styles: Readonly<Record<string, string>> = {
 }
 
 const syntaxStyle = (color: string | undefined): string =>
-  A.join(O.toArray(O.flatMap(O.fromNullishOr(color), (color) => R.get(styles, color))), "")
+  O.fromNullishOr(color).pipe(
+    O.flatMap((color) => R.get(styles, color)),
+    O.toArray,
+    A.join("")
+  )
 
 /**
  * Highlights one block with the installed grammar while retaining its source text.

@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import { useAtom, useAtomValue } from "@effect/atom-react"
+import * as Num from "effect/Number"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -152,5 +153,6 @@ export const DataTableRangeFilter = ({
 }
 
 function getInputValue(value: string) {
-  return Str.isEmpty(value) || Number.isNaN(Number(value)) ? "" : value
+  if (Str.isEmpty(Str.trim(value))) return value
+  return Num.parse(value).pipe(O.filter((number) => !Number.isNaN(number)), O.isSome) ? value : ""
 }

@@ -58,7 +58,10 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
     const prefix = match?.[1]
     const name = match?.[2]
     if (prefix === undefined || name === undefined) return []
-    return O.toArray(O.map(BriefingSubject.makeOption({ kind: "Skill", name }), (subject) => ({ subject, prefix })))
+    return BriefingSubject.makeOption({ kind: "Skill", name }).pipe(
+      O.map((subject) => ({ subject, prefix })),
+      O.toArray
+    )
   })
   const entries = [...A.getSomes(inventory), ...skills]
   const subjects = A.dedupeWith(
@@ -142,7 +145,10 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
           const file = /^\| `([^:`]+):\d+` \|/.exec(text)?.[1]
           const line = index + 1
           const commit = R.get(byLine, `${line}`)
-          return O.toArray(O.map(O.all({ file: O.fromUndefinedOr(file), commit }), (row) => ({ ...row, line })))
+          return O.all({ file: O.fromUndefinedOr(file), commit }).pipe(
+            O.map((row) => ({ ...row, line })),
+            O.toArray
+          )
         })
         const dates = yield* Effect.forEach(
           A.dedupe(A.map(rows, (row) => row.commit)),

@@ -159,10 +159,7 @@ export const facetValues: {
     onSome: (reader) => {
       const type = reader.definition.dataType
       const isList = PropertyType.guards.Array(type)
-      const own = O.getOrElse(
-        O.map(sortable(operandType(type), options.locale), (scalar) => scalar),
-        () => ({ is: (_: unknown) => false, order: Order.make<unknown>(() => 0), equals: () => false })
-      )
+      const own = sortable(operandType(type), options.locale).pipe(O.map(scalar => scalar), O.getOrElse(() => ({ is: (_: unknown) => false, order: Order.make<unknown>(() => 0), equals: () => false })))
       const blankOf = isBlankFor(own.is)
       const found = A.flatMap(rows, (row) =>
         O.match(reader.value(row), {
@@ -233,7 +230,7 @@ export const facetBounds: {
         Or: () => O.none<ObjectFilter>(),
         And: () => (A.isReadonlyArrayEmpty(others) ? O.none<ObjectFilter>() : O.some(Filter.every(others)))
       })
-      const scope = within === undefined ? chips : O.some(O.match(chips, { onNone: () => within, onSome: (found) => keptWithin(found, within) }))
+      const scope = within === undefined ? chips : chips.pipe(O.match({ onNone: () => within, onSome: found => keptWithin(found, within) }), O.some)
       const searched = matchesSearch(wordsOf(query.search, options.locale), options.search, options.locale)
       const keep = O.match(scope, {
         onNone: () => Result.succeed((_: Row): boolean => true),

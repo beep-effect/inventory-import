@@ -63,12 +63,12 @@ const correctAddress: {
   const next = new URLSearchParams(window.location.search)
   const before = next.toString()
   if (!A.some(itemPageSizes, (size) => size === asked.perPage)) next.delete("perPage")
-  O.map(
-    O.filter(pageCount, (pageCount) => asked.page > Math.max(1, pageCount)),
-    (pageCount) => {
+  pageCount.pipe(
+    O.filter((pageCount) => asked.page > Math.max(1, pageCount)),
+    O.map((pageCount) => {
       if (pageCount <= 1) next.delete("page")
       else next.set("page", `${pageCount}`)
-    }
+    })
   )
   const after = next.toString()
   if (after !== before)
@@ -87,7 +87,12 @@ export const itemsPage = shown(
     (api, get) => {
       const asked = get(itemsQuestion).query
       // A search or a filter longer than the server takes is never asked: the page says the limit instead.
-      if (O.isSome(O.orElse(searchTooLongSentence(asked.globalFilter), () => filterTooLongSentence(asked.filters))))
+      if (
+        searchTooLongSentence(asked.globalFilter).pipe(
+          O.orElse(() => filterTooLongSentence(asked.filters)),
+          O.isSome
+        )
+      )
         return Effect.never
       return Effect.sync(() => correctAddress(asked, O.none())).pipe(
         Effect.andThen(

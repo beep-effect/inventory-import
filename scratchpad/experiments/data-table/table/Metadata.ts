@@ -213,13 +213,7 @@ const present = (raw: unknown): O.Option<unknown> => (O.isOption(raw) ? raw : P.
 const readingOf =
   (valueTypes: ValueTypes) =>
   (definition: PropertyDefinition): O.Option<(held: unknown) => unknown> =>
-    O.map(
-      O.flatMap(
-        O.flatMap(definition.valueTypeApiName, (name) => HashMap.get(valueTypes.known, name)),
-        (type) => type.read
-      ),
-      (read) => (held: unknown) => O.getOrElse(read(held), () => held)
-    )
+    definition.valueTypeApiName.pipe(O.flatMap(name => HashMap.get(valueTypes.known, name)), O.flatMap(type => type.read), O.map(read => (held: unknown) => O.getOrElse(read(held), () => held)))
 
 /**
  * Table metadata: the port's `ObjectType` (data), and beside it the same properties typed by the row, so a column
@@ -431,10 +425,7 @@ export class Metadata<Row> {
     const fields = A.getSuccesses(results)
     const properties = R.fromEntries(A.map(fields, ([name, definition]) => [name, definition] as const))
     const held = R.fromEntries(A.map(fields, ([name, , representation]) => [name, representation] as const))
-    const apiName = O.getOrElse(
-      O.flatMap(O.fromUndefinedOr(SchemaAST.resolveIdentifier(ast)), decodeObjectName),
-      () => ObjectTypeApiName.make("Row")
-    )
+    const apiName = O.fromUndefinedOr(SchemaAST.resolveIdentifier(ast)).pipe(O.flatMap(decodeObjectName), O.getOrElse(() => ObjectTypeApiName.make("Row")))
     return pipe(
       O.all({
         primaryKey: O.filter(decodePropertyName(options.primaryKey), (name) => R.has(properties, name)),

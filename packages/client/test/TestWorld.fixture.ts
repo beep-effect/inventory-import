@@ -73,8 +73,8 @@ import { apiRuntime, provideApi } from "@inventory/client/Api.runtime"
 /** The test's clock and scheduler, as a layer for a runtime: the two `it.effect` gives the test's own fiber. */
 export const testTime: Effect.Effect<Layer.Layer<never>> = Effect.map(Effect.context<never>(), (services) =>
   Layer.mergeAll(
-    Layer.succeed(Clock.Clock, Context.get(services, Clock.Clock)),
-    Layer.succeed(Scheduler.Scheduler, Context.get(services, Scheduler.Scheduler))
+    services.pipe(Context.get(Clock.Clock), Layer.succeed(Clock.Clock)),
+    services.pipe(Context.get(Scheduler.Scheduler), Layer.succeed(Scheduler.Scheduler))
   )
 )
 
@@ -94,17 +94,20 @@ export const registryOnTestClock = <R>(options: {
   readonly initialValues: ReadonlyArray<readonly [Atom.Atom<unknown>, unknown]>
   readonly idleTTL: O.Option<number>
 }): Effect.Effect<AtomRegistry.AtomRegistry, never, Scope.Scope> =>
-  Effect.flatMap(onTestClock(options.api), (api) =>
-    Effect.acquireRelease(
-      Effect.sync(() => {
-        const registry = AtomRegistry.make({
-          initialValues: [provideApi(api), ...options.initialValues],
-          ...R.getSomes({ defaultIdleTTL: options.idleTTL })
-        })
-        registry.mount(apiRuntime)
-        return registry
-      }),
-      (registry) => Effect.sync(() => registry.dispose())
+  options.api.pipe(
+    onTestClock,
+    Effect.flatMap((api) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const registry = AtomRegistry.make({
+            initialValues: [provideApi(api), ...options.initialValues],
+            ...R.getSomes({ defaultIdleTTL: options.idleTTL })
+          })
+          registry.mount(apiRuntime)
+          return registry
+        }),
+        (registry) => Effect.sync(() => registry.dispose())
+      )
     )
   )
 

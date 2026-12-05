@@ -17,10 +17,10 @@ import * as Str from "effect/String"
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { FormatChoiceId } from "./FormatChoice.ts"
 import type { GroupPath } from "./Group.ts"
-import type { Calculation } from "./Totals.ts"
 import type { ColumnLayout } from "./TableView.ts"
 import { ColumnPin, ColumnRun } from "./TableView.ts"
 import { ColumnView, TableView } from "./TableView.ts"
+import type { Calculation } from "./Totals.ts"
 
 /**
  * The least a column with no width gets when the others take the room: a sentence still shows a few words (today's
@@ -251,11 +251,17 @@ export const shownWidths: {
 } = dual(3, (view: TableView, room: number, around: number): ReadonlyArray<readonly [PropertyApiName, number]> => {
   const shown = shownColumns(view)
   const added = iconRoom(view)
-  const fixed = A.reduce(shown, 0, (sum, column) =>
-    sum + O.match(column.width, { onNone: () => 0, onSome: (width) => width + added }))
+  const fixed = A.reduce(
+    shown,
+    0,
+    (sum, column) => sum + O.match(column.width, { onNone: () => 0, onSome: (width) => width + added })
+  )
   const flexible = Num.max(leastFlexible + added, room - around - fixed)
-  return A.map(shown, (column) =>
-    [column.property, O.match(column.width, { onNone: () => flexible, onSome: (width) => width + added })] as const)
+  return A.map(
+    shown,
+    (column) =>
+      [column.property, O.match(column.width, { onNone: () => flexible, onSome: (width) => width + added })] as const
+  )
 })
 
 /**
@@ -375,7 +381,6 @@ export const heldByDefinition: {
 const indexOf = (view: TableView, property: PropertyApiName): O.Option<number> =>
   A.findFirstIndex(view.columns, (column) => column.property === property)
 
-
 /**
  * Where a column goes in a gesture: towards the start of the row (`Left`, the menu's "Move left") or its end.
  *
@@ -448,10 +453,17 @@ export const reorderColumns: {
   )
   if (slots.length !== order.length || A.dedupe(order).length !== order.length) return O.none()
   const placed = A.map(view.columns, (column, index) =>
-    O.match(A.findFirstIndex(slots, (slot) => slot === index), {
-      onNone: () => column,
-      onSome: (n) => O.getOrElse(A.findFirst(view.columns, (found) => found.property === order[n]), () => column)
-    })
+    O.match(
+      A.findFirstIndex(slots, (slot) => slot === index),
+      {
+        onNone: () => column,
+        onSome: (n) =>
+          O.getOrElse(
+            A.findFirst(view.columns, (found) => found.property === order[n]),
+            () => column
+          )
+      }
+    )
   )
   const moved = A.some(placed, (column, index) => column.property !== view.columns[index]!.property)
   const keepsGroups = A.every(placed, (column, index) => column.pin === view.columns[index]!.pin)
@@ -474,12 +486,9 @@ export const runOf: {
 } = dual(3, (view: TableView, base: TableView, property: PropertyApiName): ColumnRun =>
   heldByDefinition(base, property)
     ? "Held"
-    : O.getOrElse(
-        O.map(
-          A.findFirst(view.columns, (column) => column.property === property),
-          (column): ColumnRun => column.pin
-        ),
-        (): ColumnRun => "None"
+    : A.findFirst(view.columns, (column) => column.property === property).pipe(
+        O.map((column): ColumnRun => column.pin),
+        O.getOrElse((): ColumnRun => "None")
       )
 )
 
@@ -500,16 +509,16 @@ export const stepInList: {
   (id: string, by: -1 | 1): (listed: ReadonlyArray<ListedColumn>) => O.Option<ReadonlyArray<string>>
   (listed: ReadonlyArray<ListedColumn>, id: string, by: -1 | 1): O.Option<ReadonlyArray<string>>
 } = dual(3, (listed: ReadonlyArray<ListedColumn>, id: string, by: -1 | 1): O.Option<ReadonlyArray<string>> =>
-  O.flatMap(A.findFirstIndex(listed, (column) => column.id === id), (at) =>
-    O.flatMap(O.all([A.get(listed, at), A.get(listed, at + by)]), ([column, neighbour]) =>
-      ColumnRun.is.Held(column.run) || column.run !== neighbour.run
-        ? O.none()
-        : O.some(
-            A.map(listed, (entry, index) =>
-              index === at ? neighbour.id : index === at + by ? column.id : entry.id
+  O.flatMap(
+    A.findFirstIndex(listed, (column) => column.id === id),
+    (at) =>
+      O.flatMap(O.all([A.get(listed, at), A.get(listed, at + by)]), ([column, neighbour]) =>
+        ColumnRun.is.Held(column.run) || column.run !== neighbour.run
+          ? O.none()
+          : O.some(
+              A.map(listed, (entry, index) => (index === at ? neighbour.id : index === at + by ? column.id : entry.id))
             )
-          )
-    )
+      )
   )
 )
 
@@ -545,8 +554,10 @@ const widestFree = (view: TableView): number =>
 export const leavesRoom: {
   (room: number): (view: TableView) => boolean
   (view: TableView, room: number): boolean
-} = dual(2, (view: TableView, room: number): boolean =>
-  A.every(view.columns, (column) => ColumnPin.is.None(column.pin)) || heldTotal(view) + widestFree(view) <= room
+} = dual(
+  2,
+  (view: TableView, room: number): boolean =>
+    A.every(view.columns, (column) => ColumnPin.is.None(column.pin)) || heldTotal(view) + widestFree(view) <= room
 )
 
 /**
@@ -567,11 +578,18 @@ export const leavesRoom: {
  * @category rules
  */
 export const heldInRoom: {
-  (base: TableView, room: number): (view: TableView) => {
+  (
+    base: TableView,
+    room: number
+  ): (view: TableView) => {
     readonly view: TableView
     readonly released: ReadonlyArray<PropertyApiName>
   }
-  (view: TableView, base: TableView, room: number): {
+  (
+    view: TableView,
+    base: TableView,
+    room: number
+  ): {
     readonly view: TableView
     readonly released: ReadonlyArray<PropertyApiName>
   }
@@ -592,11 +610,10 @@ export const heldInRoom: {
       return [{ view: next, property }, next] as const
     })
   })
-  const drawn = Iterable.reduce(
-    releases,
-    { view, released: Chunk.empty<PropertyApiName>() },
-    (state, next) => ({ view: next.view, released: Chunk.append(state.released, next.property) })
-  )
+  const drawn = Iterable.reduce(releases, { view, released: Chunk.empty<PropertyApiName>() }, (state, next) => ({
+    view: next.view,
+    released: Chunk.append(state.released, next.property)
+  }))
   return { view: drawn.view, released: A.fromIterable(drawn.released) }
 })
 
@@ -611,12 +628,9 @@ export const pinColumn: {
   (base: TableView, property: PropertyApiName, room: number): (view: TableView) => O.Option<TableView>
   (view: TableView, base: TableView, property: PropertyApiName, room: number): O.Option<TableView>
 } = dual(4, (view: TableView, base: TableView, property: PropertyApiName, room: number): O.Option<TableView> =>
-  O.flatMap(
-    O.filter(
-      A.findFirst(view.columns, (column) => column.property === property),
-      (column) => !column.hidden && ColumnPin.is.None(column.pin) && !heldByDefinition(base, property)
-    ),
-    (column) => {
+  A.findFirst(view.columns, (column) => column.property === property).pipe(
+    O.filter((column) => !column.hidden && ColumnPin.is.None(column.pin) && !heldByDefinition(base, property)),
+    O.flatMap((column) => {
       const others = A.filter(view.columns, (other) => other.property !== property)
       const starts = A.filter(others, (other) => ColumnPin.is.Start(other.pin))
       const rest = A.filter(others, (other) => !ColumnPin.is.Start(other.pin))
@@ -625,7 +639,7 @@ export const pinColumn: {
         A.appendAll(A.append(starts, ColumnView.make({ ...column, pin: "Start" })), rest)
       )
       return leavesRoom(pinned, room) ? O.some(pinned) : O.none()
-    }
+    })
   )
 )
 
@@ -642,14 +656,10 @@ export const unpinColumn: {
   (base: TableView, property: PropertyApiName): (view: TableView) => O.Option<TableView>
   (view: TableView, base: TableView, property: PropertyApiName): O.Option<TableView>
 } = dual(3, (view: TableView, base: TableView, property: PropertyApiName): O.Option<TableView> =>
-  O.map(
-    O.filter(
-      A.findFirst(view.columns, (column) => column.property === property),
-      (column) => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, property)
-    ),
-    (column) => {
-      const placeOf = (name: PropertyApiName) =>
-        O.getOrElse(indexOf(base, name), () => base.columns.length)
+  A.findFirst(view.columns, (column) => column.property === property).pipe(
+    O.filter((column) => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, property)),
+    O.map((column) => {
+      const placeOf = (name: PropertyApiName) => O.getOrElse(indexOf(base, name), () => base.columns.length)
       const own = placeOf(property)
       const others = A.filter(view.columns, (other) => other.property !== property)
       const before = O.getOrElse(
@@ -665,7 +675,7 @@ export const unpinColumn: {
         view,
         O.getOrElse(A.insertAt(others, before, unpinned), () => A.append(others, unpinned))
       )
-    }
+    })
   )
 )
 
@@ -692,10 +702,10 @@ export const widthRange: {
   // The room the column may take: what the others need beside it, held or not, taken off the frame; the column's own
   // width is that room less its icon room, which is drawn beside it.
   const added = iconRoom(view)
-  const others = pinned
-    ? heldTotal(without) - (widthLeast + added) + widestFree(without)
-    : heldTotal(without)
-  const most = held ? Num.min(widthMost, Num.max(widthLeast, Math.floor(room - others) - added)) : widthMost
+  const others = pinned ? heldTotal(without) - (widthLeast + added) + widestFree(without) : heldTotal(without)
+  const most = held
+    ? Num.clamp(Math.floor(room - others) - added, { minimum: widthLeast, maximum: widthMost })
+    : widthMost
   return [widthLeast, most] as const
 })
 
@@ -805,10 +815,13 @@ export const resetColumns: {
     ...view,
     columns: A.appendAll(
       A.map(base.columns, (defined) =>
-        O.match(A.findFirst(view.columns, (column) => column.property === defined.property), {
-          onNone: () => defined,
-          onSome: (column) => ColumnView.make({ ...column, pin: defined.pin, width: defined.width })
-        })
+        O.match(
+          A.findFirst(view.columns, (column) => column.property === defined.property),
+          {
+            onNone: () => defined,
+            onSome: (column) => ColumnView.make({ ...column, pin: defined.pin, width: defined.width })
+          }
+        )
       ),
       A.filter(view.columns, (column) => !A.some(base.columns, (defined) => defined.property === column.property))
     )

@@ -115,8 +115,10 @@ export const changeRole =
  */
 export const peopleRows = Atom.readable((get): ReadonlyArray<PersonRow> => {
   const saving = get(savingRoles)
-  return A.map(O.match(AsyncResult.value(get(people)), { onNone: A.empty<Person>, onSome: identity }), (person) =>
-    PersonRow.make({ person, saving: HashSet.has(saving, person.memberId) })
+  return get(people).pipe(
+    AsyncResult.value,
+    O.match({ onNone: A.empty<Person>, onSome: identity }),
+    A.map((person) => PersonRow.make({ person, saving: HashSet.has(saving, person.memberId) }))
   )
 })
 
