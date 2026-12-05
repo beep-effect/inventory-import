@@ -9,6 +9,7 @@ import * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -203,7 +204,13 @@ const isRow = QueuedCommand.guards.DecideRow
 
 /** A settlement keeps its alternatives on disk until the receipt releases those exact command ids. */
 const settlingIds = (queue: Queue) =>
-  HashSet.fromIterable(A.flatMap(queue, ({ act }) => O.getOrElse(act.settles, () => A.empty<RequestId>())))
+  pipe(
+    queue,
+    A.map(({ act }) => act.settles),
+    A.getSomes,
+    A.flatten,
+    HashSet.fromIterable
+  )
 
 /** A refused row stays visible with the saved decision and the tab's own side. */
 export const liveReviewLinesOf = perKey((id: ImportId) =>
