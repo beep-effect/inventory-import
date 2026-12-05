@@ -209,6 +209,15 @@ const forget: {
 })
 
 /**
+ * A confirm made ends the review's kept progress for the person signed in: its undo history and the file kept beside
+ * it do not come back on the next visit.
+ *
+ * @category combinators
+ */
+export const forgetReview = (input: { readonly registry: AtomRegistry.AtomRegistry; readonly id: ImportId }): void =>
+  forget(input.registry, input.id)
+
+/**
  * When the server last answered a write of each import's draft from this tab (a save or a confirm, made or not): what
  * a read must have left after to include it. Counted from the answer, not from when the write left: a read that left
  * after the write may still be served before the write commits, and a write sent again after a failure leaves later
