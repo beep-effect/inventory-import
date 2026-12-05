@@ -113,7 +113,7 @@ it.effect(
     const capture = yield* Effect.promise(() => sourceObject.captureRehearsal({ scope, token: captureToken }))
     expect(capture.nativeAlarmMs).toBe(alarmMs)
     expect(capture.counts).toEqual({ kvEntries: 1, sqlRows: 1, sqlTables: 1 })
-    expect(capture.bookmark).toMatch(/\S/)
+    expect(capture.bookmark).toBe("fixture-bookmark")
     expect(capture.envelope).not.toContain("portable")
     const { envelope, schemaSha256 } = capture
     const restorePermit = {

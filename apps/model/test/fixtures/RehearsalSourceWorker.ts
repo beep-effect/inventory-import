@@ -7,6 +7,17 @@ import { type RehearsalBindings, withRehearsalCapture } from "../../src/internal
 class OriginalCatalogDomain extends DurableObject<RehearsalBindings> {
   constructor(ctx: DurableObjectState, env: RehearsalBindings) {
     super(ctx, env)
+    // Local workerd lacks PITR bookmarks. Keep identity and storage operations native in this fixture.
+    const storage = new Proxy(ctx.storage, {
+      get: (target, property) => {
+        if (property === "getCurrentBookmark") return () => Promise.resolve("fixture-bookmark")
+        const member: unknown = Reflect.get(target, property)
+        return typeof member === "function" ? member.bind(target) : member
+      }
+    })
+    this.ctx = new Proxy(ctx, {
+      get: (target, property) => (property === "storage" ? storage : Reflect.get(target, property))
+    })
     return new Proxy(this, {
       get: (target, property) => {
         const member: unknown = Reflect.get(target, property)
