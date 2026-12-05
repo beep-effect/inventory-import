@@ -9,7 +9,6 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
-import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -117,7 +116,7 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
     })
   )
   it.effect(
-    "matches every stored table and its unnamed check conditions",
+    "matches every stored table and its named check conditions",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error | S.SchemaError, SqlClient.SqlClient> {
       for (const table of R.values(tables)) {
         const declared = yield* declaredShape(table)
@@ -129,10 +128,9 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
           ...stored,
           checks: A.map(stored.checks, (c) => c.sql)
         })
-        expect(
-          A.filter(stored.checks, (c) => O.isSome(c.name)),
-          declared.table
-        ).toEqual([])
+        expect(A.sort(A.getSomes(A.map(stored.checks, (c) => c.name)), Str.Order), declared.table).toEqual(
+          A.sort(A.getSomes(A.map(declared.checks, (c) => c.name)), Str.Order)
+        )
       }
     })
   )

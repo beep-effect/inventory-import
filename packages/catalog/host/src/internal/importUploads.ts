@@ -14,14 +14,19 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
-import type * as Statement from "effect/sql/Statement"
 
-import { D1, NoRows } from "@beep/d1/D1"
+import type { SQL } from "drizzle-orm"
+import { and, eq, exists, inArray, lt, sql } from "drizzle-orm"
+
+import { NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
+import type { DrizzleBuilders } from "@beep/d1/Drizzle"
+import { Drizzle } from "@beep/d1/Drizzle"
 import * as Meter from "@beep/observability/Meter"
 import * as Span from "@beep/observability/Span"
 
+import { activity } from "@inventory/access-host/Activity.table"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
@@ -37,6 +42,10 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { importChunk } from "../ImportChunk.table.ts"
+import { importDraft } from "../ImportDraft.table.ts"
+import { importUpload } from "../ImportUpload.table.ts"
+import { importUploadChunk } from "../ImportUploadChunk.table.ts"
 import { uploadPieceChars, uploadPieceDuration } from "../Upload.metrics.ts"
 import { $I } from "./identity.ts"
 import type { ImportStoreKit } from "./importKit.ts"
@@ -60,60 +69,100 @@ const OneValue = S.String.check(
   })
 ).pipe($I.annotate("OneValue", { description: "A JSON text that fits one D1 value" }))
 
-/** The guards a batch's writes share, and the upload's members. */
-export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadChunks">) => {
-  const { sql, batch, run, random, now, RowsJson, Ids, Scope, UploadScope, findUploadChunks } = deps
+// The upload is still there and still its member's: the guard each write of a finish shares, so a finish or a discard
+// that landed first leaves nothing for the next to write.
+const stillUploading = (input: {
+  readonly db: DrizzleBuilders
+  readonly org: string
+  readonly actor: string
+  readonly id: string
+}): SQL =>
+  exists(
+    input.db
+      .select({ one: sql`1` })
+      .from(importUpload)
+      .where(
+        and(
+          eq(importUpload.organizationId, input.org),
+          eq(importUpload.id, input.id),
+          eq(importUpload.actorId, input.actor)
+        )
+      )
+  )
+
+/** The upload's members, its statements resolved once. */
+export const uploadsOf = Effect.fnUntraced(function* (
+  deps: ImportStoreKit & Pick<ImportReads, "findUploadChunks">
+): Effect.fn.Return<
+  Pick<ImportStoreShape, "beginUpload" | "putChunk" | "uploadChunks" | "finishUpload" | "discardUpload">,
+  never,
+  Drizzle
+> {
+  const { batch, run, random, now, RowsJson, Ids, Scope, UploadScope, findUploadChunks } = deps
 
   const fitsOneValue = S.is(OneValue)
 
-  // -- Guards every write of a batch shares ----------------------------------------------------------------
-
-  const stillOpen: {
-    (id: string): (org: string) => Statement.Fragment
-    (org: string, id: string): Statement.Fragment
-  } = dual(
-    2,
-    (org: string, id: string): Statement.Fragment => sql`EXISTS (SELECT 1 FROM importDraft
-      WHERE organizationId = ${org} AND id = ${id} AND status = 'Open')`
-  )
-  const stillUploading: {
-    (actor: string, id: string): (org: string) => Statement.Fragment
-    (org: string, actor: string, id: string): Statement.Fragment
-  } = dual(
-    3,
-    (org: string, actor: string, id: string): Statement.Fragment => sql`EXISTS (SELECT 1 FROM importUpload
-      WHERE organizationId = ${org} AND id = ${id} AND actorId = ${actor})`
-  )
-
   // -- Uploads ---------------------------------------------------------------------------------------------
 
-  const dropAbandonedChunks = D1.statement({
+  const dropAbandonedChunks = yield* Drizzle.statement({
     Request: AbandonedBefore,
     Result: NoRows,
-    execute: (r) => sql`DELETE FROM importUploadChunk WHERE organizationId = ${r.org}
-        AND uploadId IN (SELECT id FROM importUpload WHERE organizationId = ${r.org} AND createdAt < ${r.before})`
+    build: ({ request: r, db }) =>
+      db.delete(importUploadChunk).where(
+        and(
+          eq(importUploadChunk.organizationId, r.org),
+          inArray(
+            importUploadChunk.uploadId,
+            db
+              .select({ id: importUpload.id })
+              .from(importUpload)
+              .where(and(eq(importUpload.organizationId, r.org), lt(importUpload.createdAt, r.before)))
+          )
+        )
+      )
   })
-  const dropAbandonedUploads = D1.statement({
+  const dropAbandonedUploads = yield* Drizzle.statement({
     Request: AbandonedBefore,
     Result: NoRows,
-    execute: (r) => sql`DELETE FROM importUpload WHERE organizationId = ${r.org} AND createdAt < ${r.before}`
+    build: ({ request: r, db }) =>
+      db.delete(importUpload).where(and(eq(importUpload.organizationId, r.org), lt(importUpload.createdAt, r.before)))
   })
-  const insertUpload = D1.statement({
+  const insertUpload = yield* Drizzle.statement({
     Request: S.Struct({ ...UploadInsert.fields, headJson: OneValue }),
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO importUpload (id, organizationId, actorId, actorName, requestKey, fileName,
-          headJson, rowCount, chunkCount, createdAt)
-        VALUES (${r.id}, ${r.org}, ${r.actor}, ${r.name}, ${r.key}, ${r.fileName}, ${r.headJson}, ${r.rowCount},
-          ${r.chunkCount}, ${r.at})
-        ON CONFLICT (organizationId, actorId, requestKey) DO NOTHING`
+    build: ({ request: r, db }) =>
+      db
+        .insert(importUpload)
+        .values({
+          id: r.id,
+          organizationId: r.org,
+          actorId: r.actor,
+          actorName: r.name,
+          requestKey: r.key,
+          fileName: r.fileName,
+          headJson: r.headJson,
+          rowCount: r.rowCount,
+          chunkCount: r.chunkCount,
+          createdAt: r.at
+        })
+        .onConflictDoNothing({ target: [importUpload.organizationId, importUpload.actorId, importUpload.requestKey] })
   })
   // In the begin's own batch: the upload its key names once the insert has run, the one just written or the one an
   // earlier begin with the same key wrote. Read anywhere later, a finish or a discard could have taken it first.
-  const startedUpload = D1.statement({
+  const startedUpload = yield* Drizzle.statement({
     Request: S.Struct({ org: S.String, actor: S.String, key: S.String }),
     Result: Ids,
-    execute: (r) => sql`SELECT id FROM importUpload
-        WHERE organizationId = ${r.org} AND actorId = ${r.actor} AND requestKey = ${r.key}`
+    build: ({ request: r, db }) =>
+      db
+        .select({ id: importUpload.id })
+        .from(importUpload)
+        .where(
+          and(
+            eq(importUpload.organizationId, r.org),
+            eq(importUpload.actorId, r.actor),
+            eq(importUpload.requestKey, r.key)
+          )
+        )
   })
 
   // What the span says: the sizes the browser announced, the upload's id once there is one, and `refused` for a file
@@ -248,7 +297,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
     }, beginSpan)
   )
 
-  const insertChunk = D1.statement({
+  const insertChunk = yield* Drizzle.statement({
     Request: S.Struct({
       ...UploadScope.fields,
       seq: S.Int,
@@ -258,10 +307,24 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
     Result: NoRows,
     // The first copy of a piece stays: a retry carries the same rows, and a different second copy would be a
     // client mistake that must not replace rows already counted.
-    execute: (r) => sql`INSERT INTO importUploadChunk (uploadId, organizationId, seq, rowCount, rowsJson)
-        SELECT ${r.id}, ${r.org}, ${r.seq}, ${r.rowCount}, ${r.rows}
-        WHERE ${stillUploading(r.org, r.actor, r.id)}
-        ON CONFLICT (organizationId, uploadId, seq) DO NOTHING`
+    build: ({ request: r, db }) =>
+      db
+        .insert(importUploadChunk)
+        .select(
+          db
+            .select({
+              uploadId: sql`${r.id}`.as("uploadId"),
+              organizationId: sql`${r.org}`.as("organizationId"),
+              seq: sql`${r.seq}`.as("seq"),
+              rowCount: sql`${r.rowCount}`.as("rowCount"),
+              rowsJson: sql`${r.rows}`.as("rowsJson")
+            })
+            .from(sql`(SELECT 1)`)
+            .where(stillUploading({ db, org: r.org, actor: r.actor, id: r.id }))
+        )
+        .onConflictDoNothing({
+          target: [importUploadChunk.organizationId, importUploadChunk.uploadId, importUploadChunk.seq]
+        })
   })
 
   const putChunk: ImportStoreShape["putChunk"] = dual(
@@ -301,7 +364,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
         actor: Member
       ): Effect.fn.Return<
         ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>,
-        S.SchemaError | SqlError.SqlError
+        S.SchemaError | SqlError.SqlError | D1Error
       > {
         return yield* findUploadChunks(Scope.make({ org: actor.organizationId, id: upload.id }))
       },
@@ -309,22 +372,53 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
     )
   )
 
-  const draftFromUpload = D1.statement({
+  const draftFromUpload = yield* Drizzle.statement({
     Request: S.Struct({ ...UploadScope.fields, at: D1Instant, needsAtStart: S.Int }),
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson,
-          rowCount, status, createdAt, needsAtStart)
-        SELECT id, organizationId, actorId, actorName, fileName, headJson, rowCount, 'Open', ${r.at}, ${r.needsAtStart}
-        FROM importUpload WHERE organizationId = ${r.org} AND id = ${r.id} AND actorId = ${r.actor}`
+    build: ({ request: r, db }) =>
+      db.insert(importDraft).select(
+        db
+          .select({
+            id: importUpload.id,
+            organizationId: importUpload.organizationId,
+            actorId: importUpload.actorId,
+            actorName: importUpload.actorName,
+            fileName: importUpload.fileName,
+            headJson: importUpload.headJson,
+            rowCount: importUpload.rowCount,
+            status: sql`'Open'`.as("status"),
+            createdAt: sql`${r.at}`.as("createdAt"),
+            needsAtStart: sql`${r.needsAtStart}`.as("needsAtStart")
+          })
+          .from(importUpload)
+          .where(
+            and(eq(importUpload.organizationId, r.org), eq(importUpload.id, r.id), eq(importUpload.actorId, r.actor))
+          )
+      )
   })
-  const chunksFromUpload = D1.statement({
+  const chunksFromUpload = yield* Drizzle.statement({
     Request: UploadScope,
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO importChunk (importId, organizationId, seq, rowsJson)
-        SELECT uploadId, organizationId, seq, rowsJson FROM importUploadChunk
-        WHERE organizationId = ${r.org} AND uploadId = ${r.id} AND ${stillUploading(r.org, r.actor, r.id)}`
+    build: ({ request: r, db }) =>
+      db.insert(importChunk).select(
+        db
+          .select({
+            importId: importUploadChunk.uploadId,
+            organizationId: importUploadChunk.organizationId,
+            seq: importUploadChunk.seq,
+            rowsJson: importUploadChunk.rowsJson
+          })
+          .from(importUploadChunk)
+          .where(
+            and(
+              eq(importUploadChunk.organizationId, r.org),
+              eq(importUploadChunk.uploadId, r.id),
+              stillUploading({ db, org: r.org, actor: r.actor, id: r.id })
+            )
+          )
+      )
   })
-  const uploadedLine = D1.statement({
+  const uploadedLine = yield* Drizzle.statement({
     Request: S.Struct({
       ...Acting.fields,
       upload: S.String,
@@ -333,21 +427,47 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
       at: D1Instant
     }),
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Uploaded', '', ${r.at}, ${r.fact}
-        WHERE ${stillUploading(r.org, r.actor, r.upload)}`
+    build: ({ request: r, db }) =>
+      db.insert(activity).select(
+        db
+          .select({
+            id: sql`${r.activity}`.as("id"),
+            organizationId: sql`${r.org}`.as("organizationId"),
+            actorId: sql`${r.actor}`.as("actorId"),
+            actorName: sql`${r.name}`.as("actorName"),
+            action: sql`'Uploaded'`.as("action"),
+            detail: sql`''`.as("detail"),
+            createdAt: sql`${r.at}`.as("createdAt"),
+            fact: sql`${r.fact}`.as("fact")
+          })
+          .from(sql`(SELECT 1)`)
+          .where(stillUploading({ db, org: r.org, actor: r.actor, id: r.upload }))
+      )
   })
-  const dropUploadChunks = D1.statement({
+  const dropUploadChunks = yield* Drizzle.statement({
     Request: UploadScope,
     Result: NoRows,
-    execute: (r) => sql`DELETE FROM importUploadChunk WHERE organizationId = ${r.org} AND uploadId = ${r.id}
-        AND ${stillUploading(r.org, r.actor, r.id)}`
+    build: ({ request: r, db }) =>
+      db
+        .delete(importUploadChunk)
+        .where(
+          and(
+            eq(importUploadChunk.organizationId, r.org),
+            eq(importUploadChunk.uploadId, r.id),
+            stillUploading({ db, org: r.org, actor: r.actor, id: r.id })
+          )
+        )
   })
-  const dropUpload = D1.statement({
+  const dropUpload = yield* Drizzle.statement({
     Request: UploadScope,
     Result: Ids,
-    execute: (r) => sql`DELETE FROM importUpload
-        WHERE organizationId = ${r.org} AND id = ${r.id} AND actorId = ${r.actor} RETURNING id`
+    build: ({ request: r, db }) =>
+      db
+        .delete(importUpload)
+        .where(
+          and(eq(importUpload.organizationId, r.org), eq(importUpload.id, r.id), eq(importUpload.actorId, r.actor))
+        )
+        .returning({ id: importUpload.id })
   })
 
   const finishUpload: ImportStoreShape["finishUpload"] = dual(
@@ -392,5 +512,5 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
     })
   )
 
-  return { stillOpen, beginUpload, putChunk, uploadChunks, finishUpload, discardUpload }
-}
+  return { beginUpload, putChunk, uploadChunks, finishUpload, discardUpload }
+})

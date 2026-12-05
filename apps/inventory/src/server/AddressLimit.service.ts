@@ -69,7 +69,7 @@ export interface AddressLimitShape {
 /** The coarse limit's counter: whether one more request from `key` is within the minute's limit. */
 export class AddressLimit extends Context.Service<AddressLimit, AddressLimitShape>()($I.id("AddressLimit")) {
   /**
-   * On a count that can fail (the Worker's rate-limit binding, which worker.main.ts hands in): a failure lets the request
+   * On a count that can fail (the Worker's rate-limit binding, which WorkerApp.layer.ts hands in): a failure lets the request
    * on, and is logged.
    */
   static readonly counting = (count: (key: string) => Effect.Effect<boolean, CounterFailed>) =>

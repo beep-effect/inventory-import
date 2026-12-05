@@ -7,7 +7,6 @@
  */
 
 import type * as D1Client from "@effect/sql-d1/D1Client"
-import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -38,6 +37,7 @@ import { Api, docsPath, openApiPath } from "../api/v1/Api.contract.ts"
 import { sessionCookieScheme } from "../api/v1/Document.rules.ts"
 import type { AddressLimit } from "./AddressLimit.service.ts"
 import { LimitedByAddress } from "./AddressLimit.service.ts"
+import { unanswered, unsecuredAnswer } from "./ApiResponse.rules.ts"
 import { Handlers } from "./App.handlers.ts"
 import { ModelLive } from "./Model.layer.ts"
 import { ModelRoute } from "./Model.route.ts"
@@ -46,7 +46,7 @@ import { ImportCommandsOverCatalog, ModelAllowanceOverUsage, StageUploadOverCata
 import * as Observability from "./Observability.layer.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { SameOriginLive } from "./SameOrigin.layer.ts"
-import { unsecuredAnswer, withSecurityHeaders } from "./Security.rules.ts"
+import { withSecurityHeaders } from "./Security.rules.ts"
 import { HttpTracing, OtlpProxyRoute, RequestMetrics, RequestReference } from "./Telemetry.layer.ts"
 
 /**
@@ -213,16 +213,6 @@ const secured = (request: Request) => (response: Response) =>
   )
 
 /**
- * What a request is answered with when the app could not answer it at all: its layer failed to build (a missing
- * binding, a setting that does not decode, a model Worker that is not bound), so every request rejects, and the
- * reporter that would have said why lived in that layer. The answer is a 500 that still carries the security headers,
- * with no body, and the whole cause is one log line on the runtime the entry runs (the edge's, not the app's), with
- * every reason and its stack. Nothing of it reaches the response.
- */
-const unanswered = (cause: Cause.Cause<unknown>): Effect.Effect<Response> =>
-  Effect.logError("The app could not answer", cause).pipe(Effect.as(unsecuredAnswer()))
-
-/**
  * `answer` served in the services of `edge` (the hashing the headers need, and whatever `answer` asks for), each
  * response secured; `dispose` closes the router's layer and `edge`. A request the app could not answer at all is
  * `unanswered`: never a rejection, which the platform would answer with its own page and no headers.
@@ -277,9 +267,9 @@ export const toTracedServe = <E, TE>(options: {
   readonly app: Layer.Layer<never, E, HttpRouter.HttpRouter>
   readonly telemetry: Layer.Layer<RequestTelemetry, TE>
   readonly afterAnswer: (work: Effect.Effect<void>) => Effect.Effect<void>
-}): Served => {
+}): Served & { readonly ready: Effect.Effect<void, TE> } => {
   const memoMap = Layer.makeMemoMapUnsafe()
-  const { dispose, handler } = HttpRouter.toWebHandler(options.app, { memoMap })
+  const { dispose, handler, ready } = HttpRouter.toWebHandler(options.app, { memoMap })
   const edge = ManagedRuntime.make(Layer.merge(options.telemetry, Digest.layerWebCrypto), { memoMap })
   const answer = Effect.fnUntraced(function* (request: Request): Effect.fn.Return<Response, never, RequestTelemetry> {
     const telemetry = yield* RequestTelemetry
@@ -292,9 +282,12 @@ export const toTracedServe = <E, TE>(options: {
       (scope) => options.afterAnswer(scope.done)
     )
   })
-  return servedIn(
-    edge,
-    answer,
-    Effect.promise(() => dispose())
-  )
+  return {
+    ...servedIn(
+      edge,
+      answer,
+      Effect.promise(() => dispose())
+    ),
+    ready: Effect.all([Effect.promise(() => ready()), edge.contextEffect], { concurrency: 1, discard: true })
+  }
 }

@@ -135,7 +135,7 @@ const separateWebsiteRuntime = (): Plugin => ({
         file.type === "chunk" &&
         file.isDynamicEntry &&
         file.facadeModuleId !== null &&
-        Str.endsWith("/src/server/Website.runtime.ts")(file.facadeModuleId)
+        Str.endsWith("/src/server/WorkerApp.layer.ts")(file.facadeModuleId)
     )
     if (!separate) this.error("The website runtime must be a separate dynamically imported Worker module.")
   }

@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
@@ -361,7 +362,7 @@ export const as =
     )
 
 /** What a stand-in store may build on: the real store, or the test database itself (a store of its own on it). */
-type StoreNeeds = ImportStore | D1 | SqlClient.SqlClient
+type StoreNeeds = ImportStore | D1 | D1Client.D1Client | SqlClient.SqlClient
 
 /** What the handlers are built with: the model service, a stand-in around the import store, and the app's models. */
 interface HandlersOptions<E, R, ME, MR> {

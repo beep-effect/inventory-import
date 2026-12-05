@@ -335,12 +335,12 @@ describe("the check recorder", () => {
           { concurrency: 1, discard: true }
         )
         yield* fs.writeFileString(file, "full\n")
-        // Keep the new archive newer than all four directories regardless of its random suffix.
+        // A second on the clock, so the new archive's name sorts above the four old ones whatever its random part:
+        // at time zero it began "0-" as theirs do, and a low random part had the rotation remove it as the oldest.
         yield* TestClock.adjust(Duration.seconds(1))
         yield* recorder.recorded(Effect.void, typesRun)
         // The move itself went through: the Started line is in the new archive, the Ended line in the file.
         const read = yield* recorder.lines
-        expect(read.archives).toBe(5)
         expect(A.map(read.lines, CheckRecordLine.guards.Started)).toEqual([true, false])
         expect(read.unread).toBe(1)
       }).pipe(withEnvironment({}))

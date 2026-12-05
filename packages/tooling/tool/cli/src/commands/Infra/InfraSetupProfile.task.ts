@@ -16,6 +16,7 @@ import { readLine } from "../../Text.schema.ts"
 import {
   accountIn,
   connected,
+  diagnoseOp,
   has,
   localEnvFile,
   onePasswordFailed,
@@ -26,8 +27,7 @@ import {
   referencesRefused,
   refusedWords,
   stateStoreFailed,
-  stop,
-  theApp
+  stop
 } from "./InfraSetup.rules.ts"
 import type { Account, Found, SetupOptions, SetupStopped, Step } from "./InfraSetup.schema.ts"
 import { PreviewAccount, Provider, Role, roleWords, updateFound } from "./InfraSetup.schema.ts"
@@ -59,8 +59,7 @@ const providerPick: (picked: { readonly account: string; readonly role: Role }) 
   Provider.match({
     Cloudflare: () => `, and if Alchemy asks which account, pick${account} (the ${roleWords(role)} account)`,
     GitHub: () => "; for GitHub pick gh-cli",
-    "1Password": () =>
-      '; for 1Password pick the desktop app and your account (in the app, Settings, Developer, "Integrate with other apps" must be on)'
+    "1Password": () => ". For Alchemy’s 1Password provider, choose the configured service account"
   })
 const profileConnected: {
   (
@@ -119,7 +118,7 @@ const profileConnected: {
       yield* workstation.say(
         `Alchemy: connecting profile "${name}" to the previews' account with the token and id ${localEnvFile} names. 1Password fills them for that one command; Alchemy then keeps the token in its profile store on this machine.`
       )
-      const stored = yield* workstation.hand("op-human", [
+      const stored = yield* workstation.hand("op", [
         "run",
         "--env-file",
         localEnvFile,
@@ -141,10 +140,10 @@ const profileConnected: {
       ])
       if (stored !== 0) {
         return yield* stop(
-          `Connecting profile "${name}" did not finish; what it said is above. If those are 1Password's lines ("[ERROR] …"), Alchemy was never started. When they say op never reached the app ("error initializing client"), that it is locked or not signed in, or that a prompt was dismissed or timed out, ${theApp}. When they say ${A.join(
+          `Connecting profile "${name}" did not finish; what it said is above. If those are 1Password's lines ("[ERROR] …"), Alchemy was never started. ${diagnoseOp} When the error says ${A.join(
             A.map(refusedWords, (word) => `"${word}"`),
             ", "
-          )}, 1Password refused a reference: check ${referencesRefused}. Any other line of 1Password's may be either: try both, then run this again.`
+          )}, 1Password refused a reference: check ${referencesRefused}. Use the reported 1Password error to guide the retry.`
         )
       }
       const now = yield* listed
@@ -220,7 +219,7 @@ const profileAccountChecked: {
     const tokenAccountIs = Effect.fn("InfraSetup.tokenAccountIs")(function* (
       id: string
     ): Effect.fn.Return<boolean, SetupStopped | RepoError> {
-      const same = yield* workstation.ask("op-human", [
+      const same = yield* workstation.ask("op", [
         "run",
         "--env-file",
         localEnvFile,

@@ -105,6 +105,24 @@ const make = Effect.gen(function* () {
           )
         MutableHashSet.add(names, column.name)
       }
+      // The checks law: each check is named <table>_<column>_<rule> after a column of its table, and every column has
+      // one, derived from the table's row or written by hand with a property test as its twin.
+      const checks = A.map(config.checks, (declared) => declared.name)
+      for (const name of checks) {
+        const named = A.some(config.columns, (column) =>
+          new RegExp(`^${config.name}_${column.name}_[A-Za-z][A-Za-z0-9]*$`).test(name)
+        )
+        if (!named)
+          return yield* fail(
+            `Name the check ${name} of ${config.name} <table>_<column>_<rule>, after one of its columns.`
+          )
+      }
+      for (const column of config.columns) {
+        if (!A.some(checks, Str.startsWith(`${config.name}_${column.name}_`)))
+          return yield* fail(
+            `Give ${config.name}.${column.name} a named check, ${config.name}_${column.name}_<rule>: derive it from the table's row, or write it by hand with a property test as its twin.`
+          )
+      }
     }
     const kit = yield* kitSdk
     const validated = yield* Effect.tryPromise({
@@ -272,10 +290,15 @@ const make = Effect.gen(function* () {
         for (const field of R.keys(declared)) {
           const expected = field === "checks" ? A.map(declared.checks, (c) => c.sql) : declared[field]
           const found = field === "checks" ? A.map(actual.checks, (c) => c.sql) : actual[field]
-          if (!isDeepStrictEqual(expected, found))
+          if (!isDeepStrictEqual(expected, found)) {
+            const columnOrder =
+              field === "columns"
+                ? " For ALTER TABLE ADD COLUMN, put the new column last in the table declaration, then regenerate your new migration and its snapshot."
+                : ""
             return yield* fail(
-              `Reconcile ${declared.table}.${field} with the migrations. Stored ${Formatter.format(found)}. Declared ${Formatter.format(expected)}.`
+              `Reconcile ${declared.table}.${field} with the migrations. Stored ${Formatter.format(found)}. Declared ${Formatter.format(expected)}.${columnOrder}`
             )
+          }
         }
       }
       for (const name of names)

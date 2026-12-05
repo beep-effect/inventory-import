@@ -42,6 +42,7 @@ const fixture = Effect.gen(function* () {
   for (const file of [
     ...sources,
     "packages/access/host/src/internal",
+    "packages/catalog/host/src/internal",
     ...A.map(
       ["cli/src", "src/build", "src/internal/identity.ts", "package.json", "migrations", "drizzle.config.ts"],
       (f) => path.join(inventory, f)
@@ -145,9 +146,9 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
           expect(result.code).toBe(1)
         }
         yield* fs.writeFileString(file, original)
-        const fkFile = app.file("migrations", name, "migration.sql")
+        const fkFile = app.file("migrations", "20261205011753_rest_checks", "migration.sql")
         const fk = yield* fs.readFileString(fkFile)
-        yield* fs.writeFileString(fkFile, Str.replace("DEFERRABLE INITIALLY DEFERRED", "")(fk))
+        yield* fs.writeFileString(fkFile, Str.replace("CASCADE DEFERRABLE INITIALLY DEFERRED", "CASCADE")(fk))
         expect((yield* run("make-migrations", "--check")).stderr).toContain("DEFERRABLE INITIALLY DEFERRED")
         yield* fs.writeFileString(fkFile, fk)
         const snapshot = app.file("migrations", name, "snapshot.json")
@@ -174,7 +175,12 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
           extra,
           'import {sqliteTable,text} from "drizzle-orm/sqlite-core"; export const probe = sqliteTable("probe",{id:text("id")})'
         )
-        expect((yield* run("make-migrations", "--check")).stderr).toContain("probe")
+        expect((yield* run("make-migrations", "--check")).stderr).toContain("Give probe.id a named check")
+        yield* fs.writeFileString(
+          extra,
+          'import {sql} from "drizzle-orm"; import {check,sqliteTable,text} from "drizzle-orm/sqlite-core"; export const probe = sqliteTable("probe",{id:text("id")},()=>[check("probe_id",sql`id IS NOT NULL`)])'
+        )
+        expect((yield* run("make-migrations", "--check")).stderr).toContain("Name the check probe_id of probe")
         yield* fs.remove(extra)
         const user = path.join(root, "packages/access/host/src/User.table.ts")
         const source = yield* fs.readFileString(user)
