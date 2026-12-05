@@ -49,18 +49,14 @@ import {
 } from "./identityChains.ts"
 import type { Declaration, Given, IdentityFinding, IdentityRead, IdentityRule, PackageOf } from "./identityModels.ts"
 import { DeclarationKind, declarationLabel } from "./identityModels.ts"
-import type { Node } from "./identitySyntax.ts"
 import {
   argumentAt,
   argumentsOf,
   bare,
   bareAt,
   bindingsOf,
-  children,
-  field,
   identifierOf,
   importsOf,
-  isNode,
   linesOf,
   list,
   localNamedExports,
@@ -71,7 +67,8 @@ import {
   textOf,
   wrappers
 } from "./identitySyntax.ts"
-import { syntaxNodeTypes } from "./tryCode.ts"
+import type { Node } from "./tryCode.ts"
+import { child as field, children, isNode, syntaxNodeTypes } from "./tryCode.ts"
 
 export const quoted = (name: string): string => `"${name}"`
 

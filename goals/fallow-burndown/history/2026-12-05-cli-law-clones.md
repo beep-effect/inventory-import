@@ -22,3 +22,7 @@ case names, fields and annotations. The ledger traversal group `dup:aeddcbab` re
 The [paired hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47504523135) compares
 `986afdcc7` and `28657ebd7` using the same Fallow configuration. On each source revision it requests the full
 clone report, a complexity scan at 7/10 and the fourteen CLI test files for the affected syntax and ledger rules.
+
+Both revisions passed all 200 tests. Fallow reported 254 clone groups, 612 instances and 6,009 duplicated lines on the base. The changed revision had 240 groups, 543 instances and 5,667 duplicated lines. All seven traced fingerprints above disappeared. The separate ledger traversal still had three instances. [Base report](https://github.com/beep-effect/inventory-import/actions/runs/47504523135/artifacts/15925709195) and [changed report](https://github.com/beep-effect/inventory-import/actions/runs/47504523135/artifacts/15926482093).
+
+The [dead-code report](https://github.com/beep-effect/inventory-import/actions/runs/47504147634/artifacts/15926710901) also paired the identity syntax reader's `Node`, `isNode` and `children` exports with those in the try-statement reader. The node bounds, type guard and child iteration, including exclusion of the parent backlink, were identical. Both identity laws now use the existing definitions, and the keyed field and list readers use the same node validation.

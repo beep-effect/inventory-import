@@ -37,18 +37,14 @@ import {
 } from "./identityChains.ts"
 import { readIdentityFile } from "./identityCode.ts"
 import type { PackageOf } from "./identityModels.ts"
-import type { Node } from "./identitySyntax.ts"
 import {
   argumentsOf,
   bare,
   bareAt,
   bindingsOf,
   chainRoot,
-  children,
-  field,
   identifierOf,
   importsOf,
-  isNode,
   list,
   localNamedExports,
   memberNames,
@@ -59,7 +55,8 @@ import {
   textOf,
   wrappers
 } from "./identitySyntax.ts"
-import { syntaxNodeTypes } from "./tryCode.ts"
+import type { Node } from "./tryCode.ts"
+import { child as field, children, isNode, syntaxNodeTypes } from "./tryCode.ts"
 
 export interface FixInput {
   readonly conflicts?: HashMap.HashMap<string, string>

@@ -12,38 +12,15 @@ import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import { syntaxNodeTypes } from "./tryCode.ts"
-
-/** A node of oxc's tree. */
-export type Node = Readonly<Record<string, unknown>> & {
-  readonly type: string
-  readonly start: number
-  readonly end: number
-}
-
-export const isNode = (value: unknown): value is Node =>
-  P.isObject(value) && P.isString(value["type"]) && P.isNumber(value["start"]) && P.isNumber(value["end"])
-
-export const field: {
-  (key: string): (node: Node) => O.Option<Node>
-  (node: Node, key: string): O.Option<Node>
-} = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
+import type { Node } from "./tryCode.ts"
+import { child as field, children, nodes, syntaxNodeTypes } from "./tryCode.ts"
 
 export const list: {
   (key: string): (node: Node) => ReadonlyArray<Node>
   (node: Node, key: string): ReadonlyArray<Node>
-} = dual(2, (node: Node, key: string): ReadonlyArray<Node> => {
-  const value = node[key]
-  return A.isArray(value) ? A.filter(value, isNode) : []
-})
-
-export const children = (node: Node): ReadonlyArray<Node> =>
-  A.flatMap(R.toEntries(node), ([key, value]) =>
-    key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
-  )
+} = dual(2, (node: Node, key: string): ReadonlyArray<Node> => nodes(node[key]))
 
 export const wrappers: ReadonlyArray<string> = [
   "ParenthesizedExpression",
