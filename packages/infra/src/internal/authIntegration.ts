@@ -81,13 +81,12 @@ const TrialWidgetHostname = Hostname.check(
 export const trialTurnstile = Effect.gen(function* () {
   const hostname = yield* Config.schema(TrialWidgetHostname, "AUTH_INTEGRATION_TURNSTILE_HOST").pipe(Config.option)
   if (O.isNone(hostname)) return O.none()
-  return O.some(
-    yield* Cloudflare.Turnstile.Widget("AuthTurnstile", {
-      domains: [hostname.value],
-      mode: "managed",
-      clearanceLevel: "no_clearance"
-    })
-  )
+  const widget = yield* Cloudflare.Turnstile.Widget("AuthTurnstile", {
+    domains: [hostname.value],
+    mode: "managed",
+    clearanceLevel: "no_clearance"
+  })
+  return O.some(widget)
 })
 
 /**

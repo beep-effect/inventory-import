@@ -36,6 +36,7 @@ import { Email } from "@beep/schema/Email"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { trialMailProblem } from "./TrialMailBindings.rules.ts"
+import { matchesTrialWidget, trialWidgetBindingProblem } from "./TrialWidget.rules.ts"
 
 const failed = (message: string) => CommandFailed.make({ message })
 
@@ -220,9 +221,6 @@ const hasTrialStores = ({
 
 type TrialBindings = Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList
 
-const isWidgetBinding = (binding: TrialBindings[number]) =>
-  binding.name === "AUTH_TURNSTILE_SECRET" || binding.name === "AUTH_TURNSTILE_SITE_KEY"
-
 /** Compare the two site bindings and the provider's allowlist with the deployed Worker route. */
 const checkWidget = Effect.fn("auth.checkTrialWidget")(function* ({
   accountId,
@@ -235,31 +233,19 @@ const checkWidget = Effect.fn("auth.checkTrialWidget")(function* ({
   readonly siteBindings: TrialBindings
   readonly modelBindings: TrialBindings
 }): Effect.fn.Return<void, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> {
-  if (A.some(modelBindings, isWidgetBinding)) return yield* failed("The private model has a Turnstile binding.")
   const expected = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_HOST").pipe(Config.option)
-  if (O.isNone(expected)) {
-    if (A.some(siteBindings, isWidgetBinding)) return yield* failed("The site has an unexpected Turnstile binding.")
-    return
-  }
-  if (expected.value !== hostname) return yield* failed("The Turnstile hostname differs from the deployed site.")
-  const sitekey = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_SITE_KEY")
-  const keyBound = A.some(
-    siteBindings,
-    (b) => b.name === "AUTH_TURNSTILE_SITE_KEY" && b.type === "plain_text" && b.text === sitekey
-  )
-  const secretBound = A.some(siteBindings, (b) => b.name === "AUTH_TURNSTILE_SECRET" && b.type === "secret_text")
-  if (!keyBound || !secretBound)
-    return yield* failed("The site requires the stage widget's public key and secret binding.")
+  const key = O.isSome(expected)
+    ? yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_SITE_KEY").pipe(Config.map(O.some))
+    : O.none()
+  const problem = trialWidgetBindingProblem({ siteBindings, modelBindings, sitekey: key })
+  if (O.isSome(problem)) return yield* failed(problem.value)
+  if (O.isNone(key)) return
+  if (!O.contains(expected, hostname)) return yield* failed("The Turnstile hostname differs from the deployed site.")
+  const sitekey = key.value
   const widget = yield* Turnstile.getWidget({ accountId, sitekey }).pipe(
     read("Cloudflare could not read the trial widget.")
   )
-  if (
-    widget.sitekey !== sitekey ||
-    widget.mode !== "managed" ||
-    widget.clearanceLevel !== "no_clearance" ||
-    widget.domains.length !== 1 ||
-    widget.domains[0] !== hostname
-  )
+  if (!matchesTrialWidget({ widget, sitekey, hostname }))
     return yield* failed(
       "The trial widget must use managed challenges on the deployed hostname with pre-clearance disabled."
     )
