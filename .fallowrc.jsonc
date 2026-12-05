@@ -190,13 +190,14 @@
     "policy-violation": "off",
     // Decision 9: off until its warnings are triaged.
     "private-type-leaks": "off",
-    // The Fallow burndown gates newly introduced functions above either per-function limit.
-    // CRAP needs measured coverage, and clone groups need a review of their shared behavior.
+    // The Fallow burndown gates newly introduced functions above either per-function limit, and a clone group a pull
+    // request introduces fails its audit, as `laws clones` fails any clone group in the repository. CRAP stays
+    // advisory: it needs measured coverage.
     "complexity-cyclomatic": "error",
     "complexity-cognitive": "error",
     "complexity-crap": "warn",
     "complexity-file-lines": "warn",
-    "introduced-clone-group": "warn"
+    "introduced-clone-group": "error"
   },
   // The four kit packages are vendored from beep-effect whole file by file (vendor.json; never edited here but by a
   // recorded patch), so a class's members are beep-effect's API, used there: LocalDate's toString and toDateTime have
