@@ -710,7 +710,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
           .then(() => context.pages()[0]!.goto("about:blank"))
       )
       expect(back).toContain("refused: The guard installs before any page or worker")
-      expect(back).toContain("page about:blank")
+      expect(back).toContain("page about:blank that navigated")
       // A second page beside the named one.
       const second = yield* attempt((context) => context.newPage())
       expect(second).toContain("refused: The guard installs before any page or worker")

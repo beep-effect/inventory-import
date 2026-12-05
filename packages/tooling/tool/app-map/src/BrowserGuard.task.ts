@@ -325,27 +325,27 @@ export const nameStartupPage = (input: { readonly context: BrowserContext; reado
 // Whether a page has only ever been `about:blank`: one history entry, at that address. Read over a session the guard
 // attaches for the question and detaches after.
 const neverNavigated = Effect.fnUntraced(function* ({
-  root,
+  session,
   targetId
 }: {
-  readonly root: object
+  readonly session: object
   readonly targetId: string
 }): Effect.fn.Return<boolean, string> {
   const attached = yield* send({
-    session: root,
+    session,
     method: "Target.attachToTarget",
     params: { targetId, flatten: true }
   }).pipe(
     Effect.flatMap(S.decodeUnknownEffect(BrowserSession)),
     Effect.mapError(() => "Could not attach to the startup page")
   )
-  const page = call({ session: root, method: "createChildSession", args: [attached.sessionId, () => undefined] })
+  const page = call({ session, method: "createChildSession", args: [attached.sessionId, () => undefined] })
   if (!isCdpSession(page)) return false
   const history = yield* send({ session: page, method: "Page.getNavigationHistory" }).pipe(
     Effect.flatMap(S.decodeUnknownEffect(NavigationHistory)),
     Effect.mapError(() => "Could not read the startup page's history")
   )
-  yield* send({ session: root, method: "Target.detachFromTarget", params: { sessionId: attached.sessionId } }).pipe(
+  yield* send({ session, method: "Target.detachFromTarget", params: { sessionId: attached.sessionId } }).pipe(
     Effect.ignore({ log: "Debug", message: "The startup page's session was already detached" })
   )
   return history.entries.length === 1 && A.every(history.entries, (entry) => entry.url === "about:blank")
@@ -416,11 +416,9 @@ export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
       (info) => info.targetId === entry.targetId && isPage(info.type) && info.url === "about:blank"
     )
   )
-  const startup = O.isNone(candidate)
-    ? O.none<AttachedTarget>()
-    : (yield* neverNavigated({ root, targetId: candidate.value.targetId }))
-      ? candidate
-      : O.none<AttachedTarget>()
+  // Its history is read over the guard's own session once it exists: one attached from Playwright's root session
+  // would reach Playwright as a second page of the same target.
+  const startup = candidate
   const early = A.filter(
     running.targetInfos,
     (info) =>
@@ -572,6 +570,14 @@ export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
   const created = call({ session: root, method: "createChildSession", args: [sessionId, listen(() => session)] })
   if (!isCdpSession(created)) return yield* Effect.fail("Could not open the browser-wide session")
   session = created
+  if (O.isSome(startup) && !(yield* neverNavigated({ session: created, targetId: startup.value.targetId }))) {
+    yield* closeBrowser
+    return yield* Effect.fail(
+      "The guard installs before any page or worker, and the browser already has page " +
+        startup.value.url +
+        " that navigated; it was not installed, and the browser was closed"
+    )
+  }
   // The guard's session ending would leave the browser unguarded: the browser goes with it.
   listenTo({
     session: root,
