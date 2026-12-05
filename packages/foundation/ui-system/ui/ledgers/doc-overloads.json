@@ -5,7 +5,7 @@
   "packages/foundation/ui-system/ui/src/TableSearch.runtime.ts": 2,
   "packages/foundation/ui-system/ui/src/TextWidth.browser.ts": 2,
   "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-state.ts": 4,
-  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-utils.ts": 46,
+  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-utils.ts": 16,
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-config.ts": 9,
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-filters.ts": 3,
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-parsers.ts": 12,
