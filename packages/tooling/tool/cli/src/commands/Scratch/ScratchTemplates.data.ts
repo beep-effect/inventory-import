@@ -335,6 +335,11 @@ const screen = (slug: string): ReadonlyArray<TemplateFile> => {
  * word wherever it stands in a file, a string included, and would turn the diagnostic off in this file.
  */
 const diagnosticsWord = "diagnostics"
+/**
+ * The Effect diagnostic directive prefix inserted into generated scratch sources.
+ *
+ * @category constants
+ */
 export const diagnosticDirective = `@effect-${diagnosticsWord}`
 
 const verify = (slug: string): ReadonlyArray<TemplateFile> => {

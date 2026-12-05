@@ -61,6 +61,11 @@ import {
 } from "./identitySyntax.ts"
 import { syntaxNodeTypes } from "./tryCode.ts"
 
+/**
+ * The source, package identity and conflict information used to plan identity repairs for one file.
+ *
+ * @category models
+ */
 export interface FixInput {
   readonly conflicts?: HashMap.HashMap<string, string>
   readonly tests?: boolean

@@ -8,7 +8,17 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+/**
+ * The history entry recording how the origin command was introduced.
+ *
+ * @category constants
+ */
 export const commandHistory = "goals/documents-graph/history/2026-12-03-step-6-origin-command.md"
+/**
+ * The history entry recording the migration of goal origins.
+ *
+ * @category constants
+ */
 export const sweepHistory = "goals/documents-graph/history/2026-12-03-step-6-origin-sweep.md"
 
 /** The only frozen file whose origin migration was ruled. */

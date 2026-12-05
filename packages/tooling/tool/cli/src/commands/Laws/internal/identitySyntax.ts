@@ -28,14 +28,29 @@ export type Node = Readonly<Record<string, unknown>> & {
   readonly end: number
 }
 
+/**
+ * Whether a parser value has a syntax kind and numeric source bounds.
+ *
+ * @category predicates
+ */
 export const isNode = (value: unknown): value is Node =>
   P.isObject(value) && P.isString(value["type"]) && P.isNumber(value["start"]) && P.isNumber(value["end"])
 
+/**
+ * Read one syntax-node property when its value is itself a node.
+ *
+ * @category getters
+ */
 export const field: {
   (key: string): (node: Node) => O.Option<Node>
   (node: Node, key: string): O.Option<Node>
 } = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
 
+/**
+ * Read the child nodes in an array-valued property, ignoring non-node elements.
+ *
+ * @category getters
+ */
 export const list: {
   (key: string): (node: Node) => ReadonlyArray<Node>
   (node: Node, key: string): ReadonlyArray<Node>
@@ -44,11 +59,21 @@ export const list: {
   return A.isArray(value) ? A.filter(value, isNode) : []
 })
 
+/**
+ * Enumerate immediate child nodes while skipping the link back to the parent.
+ *
+ * @category getters
+ */
 export const children = (node: Node): ReadonlyArray<Node> =>
   A.flatMap(R.toEntries(node), ([key, value]) =>
     key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
   )
 
+/**
+ * Expression kinds that can be peeled away when following an identity through TypeScript syntax.
+ *
+ * @category constants
+ */
 export const wrappers: ReadonlyArray<string> = [
   "ParenthesizedExpression",
   "TSNonNullExpression",
@@ -63,18 +88,38 @@ export const wrappers: ReadonlyArray<string> = [
 export const bare = (node: Node): Node =>
   A.contains(wrappers, node.type) ? O.match(field(node, "expression"), { onNone: () => node, onSome: bare }) : node
 
+/**
+ * Read a named child expression and unwrap its parentheses and type assertions.
+ *
+ * @category getters
+ */
 export const bareAt: {
   (key: string): (node: Node) => O.Option<Node>
   (node: Node, key: string): O.Option<Node>
 } = dual(2, (node: Node, key: string): O.Option<Node> => O.map(field(node, key), bare))
 
+/**
+ * Read the arguments of a call with their expression wrappers removed.
+ *
+ * @category getters
+ */
 export const argumentsOf = (call: Node): ReadonlyArray<Node> => A.map(list(call, "arguments"), bare)
 
+/**
+ * Look up a call argument by position after removing its expression wrappers.
+ *
+ * @category getters
+ */
 export const argumentAt: {
   (index: number): (call: Node) => O.Option<Node>
   (call: Node, index: number): O.Option<Node>
 } = dual(2, (call: Node, index: number): O.Option<Node> => A.get(argumentsOf(call), index))
 
+/**
+ * Read the name of an identifier node when it has a string spelling.
+ *
+ * @category getters
+ */
 export const identifierOf = (node: Node): O.Option<string> =>
   (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") && P.isString(node["name"])
     ? O.some(node["name"])
@@ -164,6 +209,11 @@ export const linesOf = (source: string): ((offset: number) => number) => {
 
 // The file's imports
 
+/**
+ * The source module and imported name bound to a local identifier.
+ *
+ * @category models
+ */
 export interface Imported {
   readonly namespace: boolean
   readonly module: string
@@ -171,6 +221,11 @@ export interface Imported {
   readonly imported: O.Option<string>
 }
 
+/**
+ * Index value imports by local name so identity checks can resolve aliases.
+ *
+ * @category getters
+ */
 export const importsOf = (program: Node): HashMap.HashMap<string, Imported> =>
   HashMap.fromIterable(
     A.flatMap(list(program, "body"), (statement): ReadonlyArray<readonly [string, Imported]> => {

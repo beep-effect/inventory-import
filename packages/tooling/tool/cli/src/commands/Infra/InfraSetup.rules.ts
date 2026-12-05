@@ -164,13 +164,28 @@ export const productionZone = "beep-effect.com"
  */
 export const previewPasswordItem = "inventory-import PREVIEW_TEST_ACCOUNT_PASSWORD"
 
+/**
+ * Stop setup with a message explaining what the operator needs to resolve.
+ *
+ * @category programs
+ */
 export const stop = (message: string) => Effect.fail(SetupStopped.make({ message }))
 
+/**
+ * Whether the requested setup sizes include the given size.
+ *
+ * @category predicates
+ */
 export const has: {
   (size: SetupSize): (sizes: ReadonlyArray<SetupSize>) => boolean
   (sizes: ReadonlyArray<SetupSize>, size: SetupSize): boolean
 } = dual(2, (sizes: ReadonlyArray<SetupSize>, size: SetupSize) => A.contains(sizes, size))
 
+/**
+ * Split command output into lines and trim each line before matching it.
+ *
+ * @category getters
+ */
 export const linesOf = (text: string) => A.map(Str.split("\n")(text), Str.trim)
 
 /**
@@ -182,6 +197,11 @@ const OpReference = S.Union([
   S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+"$/))
 ])
 
+/**
+ * Whether a value is a valid 1Password secret reference.
+ *
+ * @category predicates
+ */
 export const isReference = S.is(OpReference)
 
 /**
@@ -320,6 +340,11 @@ export const onePasswordSaid = (stderr: string): boolean =>
       Str.startsWith("op: no usable agent backend credential")(line)
   )
 
+/**
+ * Use the command’s error output as its refusal reason, falling back to standard output and then a generic message.
+ *
+ * @category formatting
+ */
 export const reasonOf = (answer: { readonly stdout: string; readonly stderr: string }) => {
   const said = Str.isEmpty(Str.trim(answer.stderr)) ? Str.trim(answer.stdout) : Str.trim(answer.stderr)
   return Str.isEmpty(said) ? "no reason given" : said
@@ -353,6 +378,11 @@ const heldWords = ["not signed in", "not currently signed in", "is locked", "pro
 // op's words for a reference it read and could not fill: no such vault, item or field.
 // Both lists are matched outside the names op quotes ("Cloudflare timeout token", 'op://v/i/f'): a vault, item or
 // field may be named with any of these words, and its name says nothing about why op failed.
+/**
+ * Phrases that identify a secret reference the credential client could not resolve.
+ *
+ * @category constants
+ */
 export const refusedWords = [
   "isn't a vault",
   "isn't an item",
@@ -526,6 +556,11 @@ export const profilesOf = (
     )
   )
 
+/**
+ * Whether the requested provider appears among the connected providers.
+ *
+ * @category predicates
+ */
 export const connected: {
   (provider: string): (providers: ReadonlyArray<string>) => boolean
   (providers: ReadonlyArray<string>, provider: string): boolean

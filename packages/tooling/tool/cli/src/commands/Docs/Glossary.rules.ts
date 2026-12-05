@@ -15,12 +15,22 @@ import { stringify } from "yaml"
 
 import type { TermFrontmatter } from "./DocumentType.schema.ts"
 
+/**
+ * A glossary term with the slug used for its link and the description shown beside it.
+ *
+ * @category models
+ */
 export interface GlossaryEntry {
   readonly slug: string
   readonly description: string
   readonly term: TermFrontmatter.Encoded
 }
 
+/**
+ * The frontmatter and introduction shared by generated inventory glossaries.
+ *
+ * @category constants
+ */
 export const glossaryHeader = A.join(
   [
     "---",
@@ -37,6 +47,11 @@ export const glossaryHeader = A.join(
   "\n"
 )
 
+/**
+ * The marker that identifies a glossary assembled from individual term files.
+ *
+ * @category constants
+ */
 export const generatedGlossary = "<!-- Generated from the term files. -->"
 
 const slugOf = (title: string) =>

@@ -55,14 +55,44 @@ export const preservesName = (at: {
   )
 }
 
+/**
+ * The module specifier the identity checker recognizes for Effect schemas.
+ *
+ * @category constants
+ */
 export const schemaModule = "effect/Schema"
+/**
+ * The module specifier the identity checker recognizes for Effect services.
+ *
+ * @category constants
+ */
 export const contextModule = "effect/Context"
+/**
+ * The module specifier used to identify Effect schema model constructors.
+ *
+ * @category constants
+ */
 export const modelModule = "effect/schema/Model"
+/**
+ * The HTTP and RPC middleware modules whose constructors introduce identities.
+ *
+ * @category constants
+ */
 export const middlewareModules: ReadonlyArray<string> = [
   "effect/http-api/HttpApiMiddleware",
   "effect/rpc/RpcMiddleware"
 ]
+/**
+ * The Effect function module used to recognize imported composition helpers.
+ *
+ * @category constants
+ */
 export const functionModule = "effect/Function"
+/**
+ * The supported import spellings for the domain library’s block constructors.
+ *
+ * @category constants
+ */
 export const domainModules: ReadonlyArray<string> = ["@alchemy.run/domain", "@alchemy.run/domain/index"]
 
 /**
@@ -130,6 +160,11 @@ export const checkRecordIndex = (name: string): number =>
       ? 2
       : 1
 
+/**
+ * Whether a constructor name follows the naming convention for schema checks.
+ *
+ * @category predicates
+ */
 export const checkMaker = (name: string): boolean => name === "makeFilter" || /^is[A-Z]/.test(name)
 
 /**
@@ -183,6 +218,11 @@ export interface Slot {
   readonly described: Described
 }
 
+/**
+ * The empty identity slot used when a declaration supplies neither a name nor a description.
+ *
+ * @category constants
+ */
 export const unnamed: Slot = {
   naming: "None",
   given: O.none(),
@@ -237,6 +277,11 @@ export interface Context {
   readonly composer: O.Option<string>
 }
 
+/**
+ * Look up the module specifier for a locally imported name.
+ *
+ * @category getters
+ */
 export const moduleOf: {
   (context: Context): (name: string) => O.Option<string>
   (name: string, context: Context): O.Option<string>
@@ -244,6 +289,11 @@ export const moduleOf: {
   O.map(HashMap.get(context.imports, name), (imported) => imported.module)
 )
 
+/**
+ * Whether a name refers to a whole-module import from one of the supplied modules.
+ *
+ * @category predicates
+ */
 export const isModule: {
   (modules: ReadonlyArray<string>, context: Context): (name: string) => boolean
   (name: string, modules: ReadonlyArray<string>, context: Context): boolean
@@ -283,6 +333,11 @@ export const namedApplication: {
   )
 )
 
+/**
+ * Find the name argument of an identity call, accounting for the data-first annotation form.
+ *
+ * @category getters
+ */
 export const nameArgumentOf = (input: { readonly call: Node; readonly verb: string }): O.Option<Node> =>
   argumentAt(input.call, input.verb === "annotate" && A.length(argumentsOf(input.call)) >= 3 ? 1 : 0)
 
@@ -400,6 +455,11 @@ export interface Chain {
   readonly steps: ReadonlyArray<Step>
 }
 
+/**
+ * Read the base expression and ordered steps of an identity construction chain.
+ *
+ * @category getters
+ */
 export const chainOf: {
   (context: Context): (node: Node) => Chain
   (node: Node, context: Context): Chain
@@ -520,6 +580,11 @@ export const schemaMakers: ReadonlyArray<string> = [
   "flip"
 ]
 
+/**
+ * Schema methods recognized as steps when following a declaration’s construction.
+ *
+ * @category constants
+ */
 export const schemaMethods: ReadonlyArray<string> = [
   "annotate",
   "annotateKey",

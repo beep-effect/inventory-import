@@ -61,18 +61,109 @@ import { Template, filesOf, needsProver, servesPage, templates } from "./Scratch
 import type { Install, Listing, RunTests } from "./ScratchTools.task.ts"
 
 // What the tests and the other commands import from this path, which keeps serving them.
-export {
-  commentsOf,
-  diagnosticLines,
-  expectError,
-  ignore,
-  ignoredLines,
-  leakingComments,
-  leakingLines,
-  noCheck,
-  uncheckedLines
-} from "./ScratchDirectives.rules.ts"
-export { bunFiles, bunInstall, bunTypes, type Install, type Listing, programFiles } from "./ScratchTools.task.ts"
+/**
+ * Read TypeScript comments in source order while excluding comment-like text inside strings.
+ *
+ * @category getters
+ */
+export { commentsOf } from "./ScratchDirectives.rules.ts"
+
+/**
+ * Locate comments that disable an Effect diagnostic.
+ *
+ * @category getters
+ */
+export { diagnosticLines } from "./ScratchDirectives.rules.ts"
+
+/**
+ * The directive that requires the following line to have a type error.
+ *
+ * @category constants
+ */
+export { expectError } from "./ScratchDirectives.rules.ts"
+
+/**
+ * The directive that hides a type error on the next line.
+ *
+ * @category constants
+ */
+export { ignore } from "./ScratchDirectives.rules.ts"
+
+/**
+ * Locate comments that suppress type errors on the following line.
+ *
+ * @category getters
+ */
+export { ignoredLines } from "./ScratchDirectives.rules.ts"
+
+/**
+ * The diagnostic directives that permit a service to escape its scope.
+ *
+ * @category constants
+ */
+export { leakingComments } from "./ScratchDirectives.rules.ts"
+
+/**
+ * Find lines containing service-leak directives in actual comments.
+ *
+ * @category getters
+ */
+export { leakingLines } from "./ScratchDirectives.rules.ts"
+
+/**
+ * The directive that suppresses type checking for the whole file.
+ *
+ * @category constants
+ */
+export { noCheck } from "./ScratchDirectives.rules.ts"
+
+/**
+ * Locate whole-file type-check suppressions regardless of capitalization.
+ *
+ * @category getters
+ */
+export { uncheckedLines } from "./ScratchDirectives.rules.ts"
+/**
+ * Ask the compiler which files it includes when checking the scratchpad.
+ *
+ * @category programs
+ */
+export { bunFiles } from "./ScratchTools.task.ts"
+
+/**
+ * Install dependencies with the scratchpad’s own lockfile.
+ *
+ * @category programs
+ */
+export { bunInstall } from "./ScratchTools.task.ts"
+
+/**
+ * Type-check the experiments selected by the scratchpad configuration.
+ *
+ * @category programs
+ */
+export { bunTypes } from "./ScratchTools.task.ts"
+
+/**
+ * A scratchpad installation run with its output and exit status.
+ *
+ * @category models
+ */
+export { type Install } from "./ScratchTools.task.ts"
+
+/**
+ * A program that lists the absolute paths included by the scratchpad compiler.
+ *
+ * @category models
+ */
+export { type Listing } from "./ScratchTools.task.ts"
+
+/**
+ * Extract TypeScript filenames from the compiler’s file listing.
+ *
+ * @category converting
+ */
+export { programFiles } from "./ScratchTools.task.ts"
 
 const scratchpad = scratchpadFolder
 /** An experiment older than this many days is named when the experiments are listed. */

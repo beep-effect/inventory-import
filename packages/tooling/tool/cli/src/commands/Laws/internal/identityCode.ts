@@ -73,6 +73,11 @@ import {
 } from "./identitySyntax.ts"
 import { syntaxNodeTypes } from "./tryCode.ts"
 
+/**
+ * Surround a name with double quotes for use in a suggested source edit.
+ *
+ * @category formatting
+ */
 export const quoted = (name: string): string => `"${name}"`
 
 /** What a check const's name gives: `isEven` is `Even`, `notNegative` is `NotNegative`. */
@@ -127,6 +132,11 @@ export interface Scope {
   readonly top: boolean
 }
 
+/**
+ * Syntax kinds treated as function or class-member boundaries by the identity reader.
+ *
+ * @category constants
+ */
 export const functionTypes: ReadonlyArray<string> = [
   "FunctionDeclaration",
   "FunctionExpression",

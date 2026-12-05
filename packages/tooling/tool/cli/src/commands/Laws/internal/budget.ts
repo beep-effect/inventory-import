@@ -25,6 +25,11 @@ import { $I } from "../../../internal/identity.ts"
  * @category constants
  */
 export const refsStepsPerCharacter = 32
+/**
+ * Number of tag-analysis steps budgeted per input character.
+ *
+ * @category constants
+ */
 export const tagsStepsPerCharacter = 46
 
 /** Steps a law may take on any file, however short. */

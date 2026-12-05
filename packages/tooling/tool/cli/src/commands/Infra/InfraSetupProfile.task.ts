@@ -327,6 +327,11 @@ const profileAccountChecked: {
   })
 )
 
+/**
+ * Prepare the deployment profile for this setup step and retain the account information it discovers.
+ *
+ * @category programs
+ */
 export const profile: {
   (
     options: SetupOptions,
@@ -345,6 +350,11 @@ export const profile: {
   })
 )
 
+/**
+ * Prepare the state store using the deployment profile for the selected role.
+ *
+ * @category programs
+ */
 export const stateStore: {
   (options: SetupOptions, found: Found): (role: Role) => Effect.Effect<Found, SetupStopped | RepoError, Workstation>
   (role: Role, options: SetupOptions, found: Found): Effect.Effect<Found, SetupStopped | RepoError, Workstation>

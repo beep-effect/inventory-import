@@ -321,6 +321,11 @@ const entrypointOf = (found: {
 }): O.Option<NamedSlug> =>
   O.isSome(found.threadId) && (O.isNone(found.said) || Harness.is.Codex(found.harness)) ? O.some("t3-code") : found.said
 
+/**
+ * Resolve the active agent session from the available workstation session sources.
+ *
+ * @category programs
+ */
 export const detectSession: Effect.Effect<Detected, never, SessionSources> = Effect.gen(function* () {
   const sources = yield* SessionSources
   const read = yield* variables

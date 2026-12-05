@@ -20,7 +20,17 @@ import { resolveIdentifier } from "./FieldLinks.rules.ts"
 import { GoalStatus } from "./FrontmatterValue.schema.ts"
 import { readBody, visibleLines } from "./Markdown.rules.ts"
 
+/**
+ * The history entry for the command that derives a packet’s goal list.
+ *
+ * @category constants
+ */
 export const packetCommandHistory = "goals/documents-graph/history/2026-12-03-step-7-packet-command.md"
+/**
+ * The history entry for the migration to generated packet goal lists.
+ *
+ * @category constants
+ */
 export const packetSweepHistory = "goals/documents-graph/history/2026-12-03-step-7-packet-sweep.md"
 
 /** The stable inverse, computed solely from resolved forward links. */
@@ -70,6 +80,11 @@ export const goalsSentence = (packet: string): string =>
 const cells = (line: string): ReadonlyArray<string> =>
   A.map(Str.split(Str.replace(/^\s*\||\|\s*$/g, "")(line), "|"), Str.trim)
 
+/**
+ * A goal table with its parsed cells and the source interval to replace when rendering it.
+ *
+ * @category models
+ */
 export interface GoalTable {
   readonly first: number
   readonly end: number

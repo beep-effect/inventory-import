@@ -67,7 +67,26 @@ import {
 } from "./ReleaseVersion.rules.ts"
 
 // What the test and the command import from this path, which keeps serving them.
-export { comparedOf, notesOf, versionOf } from "./ReleaseVersion.rules.ts"
+/**
+ * Decode a Git cherry comparison or identify the first unrecognized line.
+ *
+ * @category converting
+ */
+export { comparedOf } from "./ReleaseVersion.rules.ts"
+
+/**
+ * Group the release’s commit subjects into release notes.
+ *
+ * @category formatting
+ */
+export { notesOf } from "./ReleaseVersion.rules.ts"
+
+/**
+ * Parse a version with or without the leading tag prefix.
+ *
+ * @category converting
+ */
+export { versionOf } from "./ReleaseVersion.rules.ts"
 
 /**
  * A commit's full hash

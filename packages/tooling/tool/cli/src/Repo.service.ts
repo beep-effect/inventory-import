@@ -104,6 +104,11 @@ interface RunOptionsInput {
  */
 export type { Entry }
 
+/**
+ * Options accepted by the repository service when starting a tool process.
+ *
+ * @category models
+ */
 export type { RunOptionsInput as RunOptions }
 
 /**

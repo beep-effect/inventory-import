@@ -142,6 +142,11 @@ export const runMap = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<string> =
 
 const alchemy = (...args: ReadonlyArray<string>): Call => toolCall({ command: "bunx", args: ["alchemy", ...args] })
 
+/**
+ * Select the preview or production profile for a setup role.
+ *
+ * @category getters
+ */
 export const profileOf: {
   (role: Role): (options: SetupOptions) => string
   (options: SetupOptions, role: Role): string
@@ -179,6 +184,11 @@ export const deployCall: {
   })
 })
 
+/**
+ * Render a planned command and its arguments for the operator.
+ *
+ * @category formatting
+ */
 export const shown = (call: Pick<Call, "command" | "args">) => A.join([call.command, ...call.args], " ")
 
 /** The question that names production's account: the one zone of that name that is active, in any account cf sees. */
@@ -187,6 +197,11 @@ export const zoneCall = toolCall({
   args: ["zones", "list", "--name", productionZone, "--status", "active"]
 })
 
+/**
+ * Select the discovered production account or the chosen preview account for a role.
+ *
+ * @category getters
+ */
 export const accountOf: {
   (role: Role): (found: Found) => O.Option<Account>
   (found: Found, role: Role): O.Option<Account>

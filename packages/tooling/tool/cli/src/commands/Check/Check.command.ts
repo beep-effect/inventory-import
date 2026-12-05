@@ -30,6 +30,11 @@ import { checkRun } from "./CheckRunner.task.ts"
 import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
 import { CheckTier, proofsTasks } from "./CheckTier.schema.ts"
 
+/**
+ * Run a command as a tracked check, retaining its exit status even if its summary cannot be read.
+ *
+ * @category programs
+ */
 export { checkRun } from "./CheckRunner.task.ts"
 
 /** What a check command's recording starts from: what it runs and the words it was given, in this worktree. */

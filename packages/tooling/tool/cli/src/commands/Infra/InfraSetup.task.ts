@@ -153,26 +153,165 @@ export { type SetupSize } from "./InfraSetup.schema.ts"
  * @category models
  */
 export { Step } from "./InfraSetup.schema.ts"
-export {
-  accountIn,
-  envFilesFor,
-  localEnvFile,
-  onePasswordFailure,
-  onePasswordSaid,
-  onePasswordUnreachable,
-  opEnvFile,
-  outranking,
-  previewPasswordItem,
-  previewTokenNeeds,
-  profilesOf,
-  referenceGiven,
-  referenceState,
-  shellQuoted,
-  stateStoreFailed,
-  strayLines,
-  withReference
-} from "./InfraSetup.rules.ts"
-export { dryRun, filesStop, runMap, stepsFor, stepTitle, subdomainCall } from "./InfraSetupSteps.rules.ts"
+/**
+ * Extract the Cloudflare account ID from a deployment profile’s output.
+ *
+ * @category getters
+ */
+export { accountIn } from "./InfraSetup.rules.ts"
+
+/**
+ * List the environment files Bun loads for the requested mode in precedence order.
+ *
+ * @category getters
+ */
+export { envFilesFor } from "./InfraSetup.rules.ts"
+
+/**
+ * The ignored environment file containing workstation-specific secret references.
+ *
+ * @category constants
+ */
+export { localEnvFile } from "./InfraSetup.rules.ts"
+
+/**
+ * Classify a credential-client failure from its diagnostic output.
+ *
+ * @category converting
+ */
+export { onePasswordFailure } from "./InfraSetup.rules.ts"
+
+/**
+ * Whether the diagnostic came from the credential client itself.
+ *
+ * @category predicates
+ */
+export { onePasswordSaid } from "./InfraSetup.rules.ts"
+
+/**
+ * Whether the credential client failed to reach the desktop application.
+ *
+ * @category predicates
+ */
+export { onePasswordUnreachable } from "./InfraSetup.rules.ts"
+
+/**
+ * The repository’s shared environment file for 1Password references.
+ *
+ * @category constants
+ */
+export { opEnvFile } from "./InfraSetup.rules.ts"
+
+/**
+ * Find environment settings that take precedence over the credentials setup is about to check.
+ *
+ * @category getters
+ */
+export { outranking } from "./InfraSetup.rules.ts"
+
+/**
+ * The name used for the preview password item in the vault.
+ *
+ * @category constants
+ */
+export { previewPasswordItem } from "./InfraSetup.rules.ts"
+
+/**
+ * The account permissions needed by the preview deployment token.
+ *
+ * @category constants
+ */
+export { previewTokenNeeds } from "./InfraSetup.rules.ts"
+
+/**
+ * Read each deployment profile and its connected providers from the profile listing.
+ *
+ * @category converting
+ */
+export { profilesOf } from "./InfraSetup.rules.ts"
+
+/**
+ * Find the effective reference for a variable across shared and local settings.
+ *
+ * @category getters
+ */
+export { referenceGiven } from "./InfraSetup.rules.ts"
+
+/**
+ * Distinguish a usable reference from a missing or unfinished template entry.
+ *
+ * @category getters
+ */
+export { referenceState } from "./InfraSetup.rules.ts"
+
+/**
+ * Quote an argument so a POSIX shell reads it as one value.
+ *
+ * @category formatting
+ */
+export { shellQuoted } from "./InfraSetup.rules.ts"
+
+/**
+ * Explain a failed state bootstrap and how to check the account’s worker subdomain.
+ *
+ * @category formatting
+ */
+export { stateStoreFailed } from "./InfraSetup.rules.ts"
+
+/**
+ * List the line numbers of entries that do not belong in a secret-reference file.
+ *
+ * @category getters
+ */
+export { strayLines } from "./InfraSetup.rules.ts"
+
+/**
+ * Replace a variable’s reference in the environment template or append it when absent.
+ *
+ * @category combinators
+ */
+export { withReference } from "./InfraSetup.rules.ts"
+/**
+ * Describe the planned setup steps without starting them.
+ *
+ * @category formatting
+ */
+export { dryRun } from "./InfraSetupSteps.rules.ts"
+
+/**
+ * Find the configuration problem that would stop setup before the first step.
+ *
+ * @category getters
+ */
+export { filesStop } from "./InfraSetupSteps.rules.ts"
+
+/**
+ * Render a numbered setup plan for the selected deployment targets.
+ *
+ * @category formatting
+ */
+export { runMap } from "./InfraSetupSteps.rules.ts"
+
+/**
+ * Select the ordered setup steps needed for the requested deployment targets.
+ *
+ * @category getters
+ */
+export { stepsFor } from "./InfraSetupSteps.rules.ts"
+
+/**
+ * Name a setup step and the account it operates on.
+ *
+ * @category formatting
+ */
+export { stepTitle } from "./InfraSetupSteps.rules.ts"
+
+/**
+ * Build the request for the preview account’s worker subdomain.
+ *
+ * @category constructors
+ */
+export { subdomainCall } from "./InfraSetupSteps.rules.ts"
 
 /** Whether cf is logged in, and the accounts it then sees. */
 const CfLogin = S.TaggedUnion({ LoggedIn: { accounts: S.Array(Account) }, LoggedOut: {} })

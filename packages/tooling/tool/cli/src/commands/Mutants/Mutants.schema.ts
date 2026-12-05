@@ -773,6 +773,11 @@ export const classOf: (trial: Trial) => TrialClass = Trial.match({
   ...passThroughTrial
 })
 
+/**
+ * Read the reasons recorded by a rule or proof trial.
+ *
+ * @category getters
+ */
 export const whyOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
   Rule: (r) => r.why,
   Proof: (r) => r.why,
@@ -783,6 +788,11 @@ export const whyOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
   NoResult: () => []
 })
 
+/**
+ * List the stories that detected the mutant in this trial.
+ *
+ * @category getters
+ */
 export const storiesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
   Rule: (r) => r.stories,
   Proof: (r) => r.stories,
@@ -800,6 +810,11 @@ export const noteOf = (trial: Trial): string =>
 /** The duration of a trial, zero when the mutation could not be applied. */
 export const tookOf = (trial: Trial): Duration.Duration => (Trial.guards.NotApplied(trial) ? Duration.zero : trial.took)
 
+/**
+ * List the rules that detected the mutant in a rule trial.
+ *
+ * @category getters
+ */
 export const rulesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
   Rule: (r) => r.rules,
   Proof: () => [],
