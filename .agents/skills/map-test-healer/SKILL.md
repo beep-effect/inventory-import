@@ -27,6 +27,9 @@ changed.
   `browser_network_state_set`, `browser_run_code_unsafe`, cookie or storage setter, and no import of `test` from
   anywhere but `@beep/app-map/playwright`. A refused request the scenario needs is a finding: say which request and
   the guard's reason, and leave the spec failing or mark it `test.fixme()` with a comment saying so.
+- A fix uses only what a spec may use (`map-test-generator`, "What a spec may use"): `map test` refuses any other
+  construct before the spec loads, naming its file and line. A refusal from the spec check is fixed by writing the
+  step with the page's own methods, never by reaching past the list.
 - Never wait for `networkidle`, never `page.waitForTimeout`, and no deprecated API.
 - When the spec is right and the app is not, mark it `test.fixme()` with a comment before the failing step that says
   what happens instead of what was expected.

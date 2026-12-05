@@ -31,7 +31,8 @@ The spec folder is `specs/` beside the target file. For an outside target that f
 ## 2. Explore
 
 - Call `planner_setup_page` once, with the folder's seed spec (`seedFile`), before any other tool. A seed is one test
-  that opens the first page and imports `test` from `@beep/app-map/playwright`.
+  that opens the first page and imports `test` from `@beep/app-map/playwright`, and uses only what a spec may use
+  (`map-test-generator`, "What a spec may use"): `map test` refuses it otherwise.
 - Read the page with `browser_snapshot`; screenshots only when a snapshot cannot say it.
 - Walk the interface with the `browser_*` tools: its forms, its navigation, what each control does.
 - Check `browser_network_requests` after each step. A request the guard refused fails as `ERR_BLOCKED_BY_CLIENT`;

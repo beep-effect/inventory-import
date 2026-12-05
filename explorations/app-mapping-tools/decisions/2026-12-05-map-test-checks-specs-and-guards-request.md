@@ -2,7 +2,7 @@
 type: Decision
 title: "map test checks specs and guards request"
 date: 2026-12-05
-state: answered
+state: superseded
 decides: goals/app-mapping-tools#24
 chose: benjamin
 asked: dialog
@@ -12,6 +12,8 @@ options:
   - "Specs are trusted code"
 recommended: "Check specs, guard request"
 answer: "Check specs, guard request"
+superseded_by:
+  - "explorations/app-mapping-tools/decisions/2026-12-05-map-test-specs-use-an-allow-list"
 ---
 
 # map test checks specs and guards request

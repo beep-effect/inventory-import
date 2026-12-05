@@ -32,12 +32,34 @@ run `init-agents` into `.scratch/` again and port what changed.
 - A module header (`/** ... @packageDocumentation */`) that names the plan and the seed, and the repository's format
   (double quotes, no semicolons) when the folder is this package's own.
 
+## What a spec may use
+
+`map test` checks every spec against an allow-list before Playwright loads it, and again as each worker loads it
+(`checkSpec`, the lists in `packages/tooling/tool/app-map/src/SpecCheck.schema.ts`). A spec that uses anything else
+is refused whole, each construct named with its file and line. A spec may use:
+
+- `test` and `expect`, imported from `@beep/app-map/playwright` and from nowhere else.
+- The `page` fixture, and no other: not `context`, `request`, `browser` or `playwright`.
+- Its own `const` and `let`, arrow functions, literals, untagged templates, objects, arrays, `await`, `if`,
+  `for … of` and `return`, and the globals `console`, `JSON` and `undefined`.
+- The members on the list, by name: `test.describe`, `step`, `beforeEach`, `skip`, `fixme`; the page's `goto`,
+  `reload`, `goBack`, `url`, `keyboard` and `mouse`; `getByRole`, `getByText`, `getByLabel`, `getByPlaceholder`,
+  `getByTestId`, `locator`, `filter`, `first`, `nth`; a locator's `click`, `fill`, `press`, `check`, `selectOption`,
+  `hover`, its readings (`textContent`, `inputValue`, `isVisible`, `count`); and the expect matchers (`toBeVisible`,
+  `toHaveText`, `toHaveValue`, `toHaveURL`, `toHaveCount`, `not`, …).
+
+Refused: a computed member (`page["goto"]`), any `_`-prefixed name, `new`, a tagged template, a `function` or a class,
+`this`, `var`, an assignment to anything but a local name, any other import, and every name or member not on a list
+(`fetch`, `process`, `String.fromCharCode`, `page.request`, `page.route`, `page.on`, `page.waitForEvent`,
+`setInputFiles`). A step that needs one of them is a finding for the plan, not a spec to write around the check.
+
 ## From a recording
 
 `bun run beep map record --target <target.json> --url <start>` opens the guarded browser headed and paused in
 Playwright's inspector; its Record button writes the flow as code while the guard judges every request. Copy that code
 into a spec in the folder, change its import to `@beep/app-map/playwright` (the recorder writes `@playwright/test`),
-and give it the module header and step comments above. The run's folder it prints keeps the trace and the refusals.
+and give it the module header and step comments above. Recorded code that waits on an event (`page.once("dialog")`,
+`page.waitForEvent("popup")`) is off the list: the check refuses it. The run's folder it prints keeps the trace and the refusals.
 
 ## Replay it
 
