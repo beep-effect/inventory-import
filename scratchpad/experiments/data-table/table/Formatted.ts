@@ -13,6 +13,7 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import * as React from "react"
 
@@ -183,15 +184,14 @@ const decimalsOf = (input: FormatInput): number =>
 const widened = (options: NumberFormatOptions, digits: number, least: number): NumberFormatOptions =>
   O.isSome(options.maximumFractionDigits) || O.isSome(options.maximumSignificantDigits)
     ? options
-    : NumberFormatOptions.make({
-        ...options,
+    : NumberFormatOptions.make(Struct.assign(options, {
         maximumFractionDigits: options.minimumFractionDigits.pipe(
           O.getOrElse(() => least),
           (minimum) => Math.max(digits, minimum),
           (digitsToShow) => Math.min(100, digitsToShow),
           O.some
         )
-      })
+      }))
 
 /**
  * A number rule that shows every digit a total holds: Standard, Currency, a unit and an affix print with as many
@@ -211,26 +211,25 @@ export const everyDigit: {
   switch (number.type) {
     case "Standard":
       return remade(
-        NumberFormat.cases.Standard.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 0) })
+        NumberFormat.cases.Standard.make(Struct.assign(number, { baseFormatOptions: widened(number.baseFormatOptions, digits, 0) }))
       )
     case "Currency":
       return remade(
-        NumberFormat.cases.Currency.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 2) })
+        NumberFormat.cases.Currency.make(Struct.assign(number, { baseFormatOptions: widened(number.baseFormatOptions, digits, 2) }))
       )
     case "StandardUnit":
       return remade(
-        NumberFormat.cases.StandardUnit.make({
-          ...number,
+        NumberFormat.cases.StandardUnit.make(Struct.assign(number, {
           baseFormatOptions: widened(number.baseFormatOptions, digits, 0)
-        })
+        }))
       )
     case "CustomUnit":
       return remade(
-        NumberFormat.cases.CustomUnit.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 0) })
+        NumberFormat.cases.CustomUnit.make(Struct.assign(number, { baseFormatOptions: widened(number.baseFormatOptions, digits, 0) }))
       )
     case "Affix":
       return remade(
-        NumberFormat.cases.Affix.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 0) })
+        NumberFormat.cases.Affix.make(Struct.assign(number, { baseFormatOptions: widened(number.baseFormatOptions, digits, 0) }))
       )
     default:
       return rule

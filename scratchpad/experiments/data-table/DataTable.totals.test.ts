@@ -14,6 +14,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
@@ -185,7 +186,7 @@ layer(scratchItemsLayer)("the totals against the oracle", (it) => {
     Effect.fnUntraced(function* () {
       const rows = yield* messyRows
       const source = TableSource.held(rows, metadata, options)
-      const view = TableView.make({ ...everyColumnWith("Count"), coverage: true })
+      const view = TableView.make(Struct.assign(everyColumnWith("Count"), { coverage: true }))
       const summary = yield* source.summary(TableQuery.make({}), summaryRequestOf(view, table.columns))
       const coverage = R.fromEntries(A.map(summary.coverage, (found) => [found.property, `${found.filled} of 155`] as const))
       expect(summary.rows).toBe(155)

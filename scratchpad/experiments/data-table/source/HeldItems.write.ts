@@ -12,6 +12,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -153,11 +154,10 @@ export const heldItemsWrite = Effect.fnUntraced(function* (table: DefinedTable<I
     })
     const value = heldValue(column, edit.after)
     if (O.isNone(value)) return yield* Effect.fail(cannotHold)
-    const stored = yield* checkItem({
-      ...found.item,
+    const stored = yield* checkItem(Struct.assign(found.item, {
       [column.property.name]: value.value,
       revision: found.item.revision + 1
-    }).pipe(Effect.mapError(() => cannotHold))
+    })).pipe(Effect.mapError(() => cannotHold))
     return [itemsDerived.row(stored), O.some(replaced(held, found, stored))] as const
   })
 

@@ -17,6 +17,7 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Base64Url from "effect/encoding/Base64Url"
 
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
@@ -769,18 +770,16 @@ const namesIn = (columns: ReadonlyArray<ColumnView>): ReadonlyArray<string> =>
 const orderFromPins = (view: TableView, base: TableView): ReadonlyArray<string> =>
   namesIn(
     groupByPin(
-      TableView.make({
-        ...base,
+      TableView.make(Struct.assign(base, {
         columns: A.map(base.columns, (column) =>
-          ColumnView.make({
-            ...column,
+          ColumnView.make(Struct.assign(column, {
             pin: A.findFirst(view.columns, (found) => found.property === column.property).pipe(
               O.map((found) => found.pin),
               O.getOrElse(() => column.pin)
             )
-          })
+          }))
         )
-      })
+      }))
     ).columns
   )
 
@@ -1053,8 +1052,7 @@ export const readView: {
   )
   const sized = O.map(sizes, A.getSuccesses)
   const laidOut = A.map(ordered, (column) =>
-    ColumnView.make({
-      ...column,
+    ColumnView.make(Struct.assign(column, {
       width: O.match(sized, {
         onNone: () => column.width,
         onSome: (found) =>
@@ -1063,7 +1061,7 @@ export const readView: {
             O.orElse(() => column.width)
           )
       })
-    })
+    }))
   )
   return {
     // Grouped by where the columns are held: in the `order` key's order where there is one, else in the definition's
@@ -1071,8 +1069,7 @@ export const readView: {
     value: groupByPin(
       TableView.make({
         columns: A.map(laidOut, (column) =>
-          ColumnView.make({
-            ...column,
+          ColumnView.make(Struct.assign(column, {
             hidden: O.match(hidden, {
               onNone: () => column.hidden,
               onSome: (names) => A.contains(names, column.property)
@@ -1104,7 +1101,7 @@ export const readView: {
                   ([, calculation]) => calculation
                 )
             })
-          })
+          }))
         ),
         coverage: coverage.pipe(
           O.flatMap(O.getSuccess),

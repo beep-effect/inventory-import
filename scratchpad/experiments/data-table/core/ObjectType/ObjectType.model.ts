@@ -5,6 +5,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Struct from "effect/Struct"
 
 /** Object type metadata and its declared property lookups. */
 
@@ -131,7 +132,7 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
               R.set(record.titleProperty, titleDefinition),
               R.set(
                 record.primaryKey,
-                PropertyDefinition.make({ ...primaryKeyDefinition, dataType: primaryKeyType(primaryKeyKind) })
+                PropertyDefinition.make(Struct.assign(primaryKeyDefinition, { dataType: primaryKeyType(primaryKeyKind) }))
               )
             )
           })

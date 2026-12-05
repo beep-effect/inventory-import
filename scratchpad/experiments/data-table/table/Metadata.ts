@@ -14,6 +14,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
@@ -375,7 +376,7 @@ export class Metadata<Row> {
       )
     )
     return Metadata.unsafeOf<Row & RowOf<Properties>>(
-      ObjectType.make({ ...metadata.objectType, properties: { ...metadata.objectType.properties, ...added } }),
+      ObjectType.make(Struct.assign(metadata.objectType, { properties: { ...metadata.objectType.properties, ...added } })),
       metadata.valueTypes,
       A.appendAll(metadata.derived, derived.entries),
       {

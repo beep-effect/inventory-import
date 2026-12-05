@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 
@@ -186,8 +187,7 @@ const FilterMenuRows = (props: { readonly table: MenuBinding }) => {
         O.match(A.head(columns), {
           onNone: () => undefined,
           onSome: (column) =>
-            setState((now) => ({
-              ...now,
+            setState((now) => Struct.assign(now, {
               made: now.made + 1,
               rows: A.append(
                 now.rows,
@@ -200,11 +200,11 @@ const FilterMenuRows = (props: { readonly table: MenuBinding }) => {
             }))
         })
       }
-      onChange={(key, draft) => setState((now) => ({ ...now, rows: replaceRow(now.rows, rowOf(key, draft)) }))}
-      onRemove={(key) => setState((now) => ({ ...now, rows: A.filter(now.rows, (row) => row.key !== key) }))}
-      onReorder={(rows) => setState((now) => ({ ...now, rows }))}
-      onJoin={(join) => setState((now) => ({ ...now, join }))}
-      onReset={() => setState((now) => ({ ...now, rows: [] }))}
+      onChange={(key, draft) => setState((now) => Struct.assign(now, { rows: replaceRow(now.rows, rowOf(key, draft)) }))}
+      onRemove={(key) => setState((now) => Struct.assign(now, { rows: A.filter(now.rows, (row) => row.key !== key) }))}
+      onReorder={(rows) => setState((now) => Struct.assign(now, { rows }))}
+      onJoin={(join) => setState((now) => Struct.assign(now, { join }))}
+      onReset={() => setState((now) => Struct.assign(now, { rows: [] }))}
     />
   )
 }

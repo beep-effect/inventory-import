@@ -143,7 +143,7 @@ const readColumn = (fields: S.Struct.Fields, name: PropertyApiName): Result.Resu
     onSome: (field) => {
       const annotation = S.resolveAnnotationsKey(field)?.dataTableColumn
       return annotation === undefined || isColumnAnnotation(annotation)
-        ? Result.succeed(ColumnDefinition.make({ ...annotation, property: name, access: ColumnAccess.Enum.Reads }))
+        ? Result.succeed(ColumnDefinition.make(Struct.assign(annotation ?? {}, { property: name, access: ColumnAccess.Enum.Reads })))
         : Result.fail(problem.AnnotationNotRead.make({ field: name }))
     }
   })

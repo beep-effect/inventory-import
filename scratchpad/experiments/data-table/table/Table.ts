@@ -11,6 +11,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import type { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
 import type { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
@@ -178,15 +179,14 @@ const definitionBuilder = <Row, Names extends ReadonlyArray<ColumnName<Row>>, Ce
             ? { _tag: "Cell", name: cell, ...(rule !== undefined ? { rule } : {}) }
             : rule !== undefined ? { _tag: "Format", rule } : byType,
           parameters: options.parameters ?? noParameters,
-          without: { ...defaultRemovals, ...options.without },
-          opening: { ...defaultOpening, ...options.opening }
+          without: Struct.assign(defaultRemovals, { ...options.without }),
+          opening: Struct.assign(defaultOpening, { ...options.opening })
         }
       }),
-      opening: {
-        ...TableOpening.make({}),
+      opening: Struct.assign(TableOpening.make({}), {
         ...opening,
         order: A.map(opening.order ?? [], ({ property, direction }) => ({ property, direction: O.fromUndefinedOr(direction) }))
-      }
+      })
     }
     return decodeBuilder(input).pipe(
       Result.mapError((error) => A.of(DefinitionProblem.cases.NotADefinition.make({ issue: error.message }))),

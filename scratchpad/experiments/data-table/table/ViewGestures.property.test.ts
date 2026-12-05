@@ -13,6 +13,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { itemsAround, itemsLayout } from "../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout } from "../EveryType.data.tsx"
@@ -207,10 +208,10 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
       A.forEach(view.columns, (column, index) => {
         const shown = drawn.view.columns[index]!
         expect(shown).toEqual(
-          A.contains(drawn.released, column.property) ? ColumnView.make({ ...column, pin: "None" }) : column
+          A.contains(drawn.released, column.property) ? ColumnView.make(Struct.assign(column, { pin: "None" } as const)) : column
         )
       })
-      expect({ ...drawn.view, columns: [] }).toEqual({ ...view, columns: [] })
+      expect(Struct.assign(drawn.view, { columns: [] })).toEqual(Struct.assign(view, { columns: [] }))
       // A person's pins go before the definition's.
       const firstDefined = A.findFirstIndex(drawn.released, (property) => heldByDefinition(base, property))
       O.map(firstDefined, (at) =>

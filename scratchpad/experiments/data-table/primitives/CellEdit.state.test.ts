@@ -5,6 +5,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { CellAt, CellEdit, EditProblem, EditValue, RecordKey, SavedEdit } from "../table/Edit.ts"
@@ -21,7 +22,7 @@ const problem = EditProblem.make({
   words: "Qty on hand is not a whole number. Write it as digits, for example 120."
 })
 
-const edit = CellEdit.make({ ...cell, before: whole(8), after: whole(12), revision: 1 })
+const edit = CellEdit.make(Struct.assign(cell, { before: whole(8), after: whole(12), revision: 1 }))
 const editing = State.cases.Editing.make({ draft: "12", problem: O.none(), before: whole(8), revision: 1 })
 const saving = State.cases.Saving.make({ draft: "12", edit })
 const refused = (refusal: Refusal) => State.cases.Refused.make({ draft: "12", edit, refusal, problem })
@@ -97,7 +98,7 @@ describe("each change the table names", () => {
   it("(d) Saved: reading, and the stored edit logged", () => {
     expect(step(saving, answered)).toEqual({
       state: initial,
-      intents: [Intent.cases.Log.make({ saved: SavedEdit.make({ ...edit, saved: 2 }) })]
+      intents: [Intent.cases.Log.make({ saved: SavedEdit.make(Struct.assign(edit, { saved: 2 })) })]
     })
   })
 
@@ -149,7 +150,7 @@ describe("each change the table names", () => {
   })
 
   it("(g) KeptMine: the person's value sent with the stored value as its before, at the stored revision", () => {
-    const mine = CellEdit.make({ ...cell, before: whole(10), after: whole(12), revision: 2 })
+    const mine = CellEdit.make(Struct.assign(cell, { before: whole(10), after: whole(12), revision: 2 }))
     expect(step(conflicted, keptMine)).toEqual({
       state: State.cases.Saving.make({ draft: "12", edit: mine }),
       intents: [Intent.cases.Save.make({ edit: mine })]

@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 /**
  * Behavior of aggregations: the metric-name convention, the regrouped view of a result row, and constructors.
@@ -189,18 +190,17 @@ const metricsOf = (lookup: MetricLookup, property: PropertyApiName): PropertyMet
 
 const placeMetric = (lookup: MetricLookup, name: MetricName, value: S.Json): MetricLookup =>
   O.match(decodeMetricKey(name), {
-    onNone: () => MetricLookup.make({ ...lookup, aliased: R.set(lookup.aliased, name, value) }),
+    onNone: () => MetricLookup.make(Struct.assign(lookup, { aliased: R.set(lookup.aliased, name, value) })),
     onSome: MetricKey.match({
-      Count: () => MetricLookup.make({ ...lookup, count: O.some(value) }),
+      Count: () => MetricLookup.make(Struct.assign(lookup, { count: O.some(value) })),
       Property: ({ property, metric }) =>
-        MetricLookup.make({
-          ...lookup,
+        MetricLookup.make(Struct.assign(lookup, {
           properties: R.set(
             lookup.properties,
             property,
-            PropertyMetricValues.make({ ...metricsOf(lookup, property), [metric]: O.some(value) })
+            PropertyMetricValues.make(Struct.assign(metricsOf(lookup, property), { [metric]: O.some(value) }))
           )
-        })
+        }))
     })
   })
 
@@ -321,8 +321,7 @@ const toSelector = (property: PropertySelector | PropertyApiName): PropertySelec
 
 // Every constructor names its metric by the convention when the convention has a spelling for it, which is
 // what makes the response's flat list regroup into a lookup without the caller keeping a side table.
-const conventionallyNamed = <Metric extends Aggregation>(aggregation: Metric): Metric => ({
-  ...aggregation,
+const conventionallyNamed = <Metric extends Aggregation>(aggregation: Metric): Metric => Object.assign({}, aggregation, {
   name: O.map(metricKeyOf(aggregation), conventionalName)
 })
 
@@ -473,8 +472,7 @@ export const median = (property: PropertySelector | PropertyApiName): Percentile
 export const named: {
   (name: MetricName): <Metric extends Aggregation>(aggregation: Metric) => Metric
   <Metric extends Aggregation>(aggregation: Metric, name: MetricName): Metric
-} = dual(2, <Metric extends Aggregation>(aggregation: Metric, name: MetricName): Metric => ({
-  ...aggregation,
+} = dual(2, <Metric extends Aggregation>(aggregation: Metric, name: MetricName): Metric => Object.assign({}, aggregation, {
   name: O.some(name)
 }))
 
@@ -493,8 +491,7 @@ export const named: {
 export const ordered: {
   (direction: OrderDirection): <Metric extends Aggregation>(aggregation: Metric) => Metric
   <Metric extends Aggregation>(aggregation: Metric, direction: OrderDirection): Metric
-} = dual(2, <Metric extends Aggregation>(aggregation: Metric, direction: OrderDirection): Metric => ({
-  ...aggregation,
+} = dual(2, <Metric extends Aggregation>(aggregation: Metric, direction: OrderDirection): Metric => Object.assign({}, aggregation, {
   direction: O.some(direction)
 }))
 
