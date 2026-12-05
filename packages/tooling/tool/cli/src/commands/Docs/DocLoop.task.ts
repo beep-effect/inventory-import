@@ -271,6 +271,31 @@ const sourceChunksForTargets = ({
   return chunksById
 }
 
+const staleTarget = Effect.fn("Docs.staleReviewTarget")(function* (
+  candidate: FingerprintSource,
+  sources: Readonly<Record<string, SourceReview>>
+): Effect.fn.Return<DocReviewTarget, RepoError> {
+  const module = R.get(sources, candidate.file)
+  if (O.isNone(module) || O.isNone(candidate.block))
+    return yield* refused({ path: candidate.file, message: "The stale export has no reviewable source block" })
+  const [start, end] = candidate.block.value.range
+  const comment = A.findFirst(
+    module.value.comments,
+    (comment) => comment.kind === "DocBlock" && comment.start === start && comment.end === end
+  )
+  if (O.isNone(comment))
+    return yield* refused({ path: candidate.file, message: "The stale export's doc block changed before review" })
+  const id = `${candidate.file}:${comment.value.start}`
+  return {
+    id,
+    file: candidate.file,
+    line: comment.value.line,
+    kind: comment.value.kind,
+    text: comment.value.text,
+    code: ""
+  }
+})
+
 const staleTargets = Effect.fn("Docs.staleReviewTargets")(function* (input: {
   readonly pkg: DocPackage
   readonly sources: Readonly<Record<string, SourceReview>>
@@ -279,26 +304,8 @@ const staleTargets = Effect.fn("Docs.staleReviewTargets")(function* (input: {
   const { pkg, sources, candidates } = input
   const docsById = MutableHashMap.empty<string, DocReviewTarget>()
   for (const candidate of candidates) {
-    const module = R.get(sources, candidate.file)
-    if (O.isNone(module) || O.isNone(candidate.block))
-      return yield* refused({ path: candidate.file, message: "The stale export has no reviewable source block" })
-    const [start, end] = candidate.block.value.range
-    const comment = A.findFirst(
-      module.value.comments,
-      (comment) => comment.kind === "DocBlock" && comment.start === start && comment.end === end
-    )
-    if (O.isNone(comment))
-      return yield* refused({ path: candidate.file, message: "The stale export's doc block changed before review" })
-    const id = `${candidate.file}:${comment.value.start}`
-    if (!MutableHashMap.has(docsById, id))
-      MutableHashMap.set(docsById, id, {
-        id,
-        file: candidate.file,
-        line: comment.value.line,
-        kind: comment.value.kind,
-        text: comment.value.text,
-        code: ""
-      })
+    const target = yield* staleTarget(candidate, sources)
+    if (!MutableHashMap.has(docsById, target.id)) MutableHashMap.set(docsById, target.id, target)
   }
   if (A.isReadonlyArrayEmpty(candidates)) return docsById
   const extractor = yield* DocExtractor
@@ -348,6 +355,32 @@ const addCategoryTargets = Effect.fn("Docs.addCategoryTargets")(function* (input
   return { targets: categoryTargets, missing: categories.missing }
 })
 
+const readProseLedger = Effect.fn("Docs.readProseLedger")(function* (
+  proseFile: string
+): Effect.fn.Return<{ existed: boolean; originalLedger: string; already: ReadonlyArray<string> }, RepoError, Repo> {
+  const repo = yield* Repo
+  const prosePath = repo.join(repo.root, proseFile)
+  const existed = yield* repo.exists(prosePath)
+  const originalLedger = existed ? yield* repo.text(prosePath) : ""
+  const already = existed
+    ? yield* S.decodeEffect(proseLedger)(originalLedger).pipe(
+        Effect.mapError((error) => refused({ path: proseFile, message: error.message }))
+      )
+    : A.empty<string>()
+  return { existed, originalLedger, already }
+})
+
+const proseLedgerEdits = (
+  file: string,
+  existed: boolean,
+  original: string,
+  content: string,
+  hashes: ReadonlyArray<string>
+) =>
+  content !== original && (existed || A.isReadonlyArrayNonEmpty(hashes))
+    ? [{ file, before: existed ? original : null, content }]
+    : []
+
 /**
  * Runs one workstation review of a package's documentation and opens its pull request when the tree changes.
  *
@@ -383,14 +416,7 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
     })
 
   const ledgerBefore = yield* repo.text(repo.join(repo.root, codeFile))
-  const prosePath = repo.join(repo.root, proseFile)
-  const existed = yield* repo.exists(prosePath)
-  const originalLedger = existed ? yield* repo.text(prosePath) : ""
-  const already = existed
-    ? yield* S.decodeEffect(proseLedger)(originalLedger).pipe(
-        Effect.mapError((error) => refused({ path: proseFile, message: error.message }))
-      )
-    : A.empty<string>()
+  const { existed, originalLedger, already } = yield* readProseLedger(proseFile)
   const modules = yield* Effect.forEach(pkg.files, sourceReview, { concurrency: 8 })
   const sources = R.fromEntries(A.map(modules, (module) => [module.file, module] as const))
   const proseByFile = yield* Effect.forEach(modules, proseTargets, { concurrency: 4 })
@@ -451,7 +477,6 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
     Effect.mapError((error) => refused({ path: proseFile, message: error.message }))
   )
   const newLedger = `${encoded}\n`
-  const writeProse = newLedger !== originalLedger && (existed || A.isReadonlyArrayNonEmpty(hashes))
   yield* Effect.forEach(
     modules,
     Effect.fnUntraced(function* ({ file, source }): Effect.fn.Return<void, RepoError, Repo> {
@@ -475,10 +500,7 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
     base,
     reviewed: A.map(stale.candidates, (candidate) => candidate.id),
     ledgerBefore,
-    edits: [
-      ...sourceEdits,
-      ...(writeProse ? [{ file: proseFile, before: existed ? originalLedger : null, content: newLedger }] : [])
-    ],
+    edits: [...sourceEdits, ...proseLedgerEdits(proseFile, existed, originalLedger, newLedger, hashes)],
     title: `docs: review ${pkg.name}`,
     body: pullRequestBody({
       pkg: pkg.name,

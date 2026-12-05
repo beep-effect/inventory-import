@@ -563,6 +563,20 @@ export const pluralOffsets: {
   })
 )
 
+const messageNamespaces = (program: Node) => {
+  const schemas = MutableHashSet.empty<string>()
+  const identities = MutableHashSet.empty<string>()
+  for (const stmt of nodes(program["body"])) {
+    const path = O.match(child(stmt, "source"), { onNone: () => "", onSome: textOf })
+    for (const spec of nodes(stmt["specifiers"])) {
+      const name = specifierName(child(spec, "local"))
+      if (path === "effect/Schema" || /\.(?:value|schema)(?:\.ts)?$/.test(path)) MutableHashSet.add(schemas, name)
+      if (/\/identity(?:\.ts)?$/.test(path)) MutableHashSet.add(identities, name)
+    }
+  }
+  return { schemas, identities }
+}
+
 /** Schema namespace calls and receivers rooted in a schema or the project's identity factory.
  * Receivers imported from arbitrary modules and computed options need type information.
  *
@@ -608,16 +622,7 @@ export const messageOffsets: {
   (program: Node, read: ListedSource): ReadonlyArray<number>
 } = dual(2, (program: Node, read: ListedSource) => {
   if (!/message/.test(read.source)) return []
-  const schemas = MutableHashSet.empty<string>()
-  const identities = MutableHashSet.empty<string>()
-  for (const stmt of nodes(program["body"])) {
-    const path = O.match(child(stmt, "source"), { onNone: () => "", onSome: textOf })
-    for (const spec of nodes(stmt["specifiers"])) {
-      const name = specifierName(child(spec, "local"))
-      if (path === "effect/Schema" || /\.(?:value|schema)(?:\.ts)?$/.test(path)) MutableHashSet.add(schemas, name)
-      if (/\/identity(?:\.ts)?$/.test(path)) MutableHashSet.add(identities, name)
-    }
-  }
+  const { schemas, identities } = messageNamespaces(program)
   const resolve = localValues(constants(program))
   const rootOf = (expr: Node): string => {
     let owner = unwrapped(expr)
