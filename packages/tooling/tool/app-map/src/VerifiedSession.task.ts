@@ -8,6 +8,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -17,8 +18,9 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import type { BrowserContext } from "playwright-core"
 
 import { serveCleanup } from "./CleanupControl.task.ts"
+import type { DriverEndpoint } from "./DriverEndpoint.schema.ts"
 import { cleanupHttpRecords } from "./HttpCleanup.task.ts"
-import { openOwnedBrowser } from "./OwnedBrowser.task.ts"
+import { driverEndpoint, openOwnedBrowser } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
 import type { RecordJournalError, RecordJournalShape } from "./RecordJournal.service.ts"
 import { RecordJournal } from "./RecordJournal.service.ts"
@@ -47,6 +49,8 @@ interface JournaledSession extends BrowserSession {
 interface RecordingSession extends JournaledSession {
   /** The run's raw directory, which already holds the session check receipt. */
   readonly directory: string
+  /** Where a driver attaches to the recording browser, when the caller asked for it. */
+  readonly driverEndpoint: O.Option<DriverEndpoint>
 }
 
 interface Landing {
@@ -66,6 +70,8 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   readonly target: Target
   readonly targetDirectory: string
   readonly headless: boolean
+  /** Open a loopback debugging port on the recording launch only; the sign-in launch never has one. */
+  readonly driverEndpoint?: boolean
   readonly onDirectory?: (directory: string) => void
   readonly installGuard: (session: JournaledSession) => Effect.Effect<void, E, R>
   readonly signIn: (session: BrowserSession) => Effect.Effect<void, E, R>
@@ -82,8 +88,15 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   input.onDirectory?.(directory)
   const pace = yield* makeSessionPace(input.target)
   const lease = yield* sessionLock({ lock: input.target.folders.lock, targetDirectory: input.targetDirectory })
-  const open = Effect.gen(function* () {
+  const open = Effect.fnUntraced(function* (
+    recording: boolean
+  ): Effect.fn.Return<
+    JournaledSession,
+    E | string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError,
+    FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope | R
+  > {
     const context = yield* openOwnedBrowser({
+      driverEndpoint: recording && input.driverEndpoint === true,
       raw: directory,
       targetDirectory: input.targetDirectory,
       lease,
@@ -103,15 +116,15 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
       try: () => context.setOffline(false),
       catch: () => "Could not enable the guarded browser."
     })
-    return { context, journal }
+    return { context, pace, journal }
   })
-  yield* open.pipe(
+  yield* open(false).pipe(
     Effect.flatMap(({ context }) => input.signIn({ context, pace })),
     Effect.scoped
   )
   return yield* Effect.scoped(
     Effect.gen(function* () {
-      const { context, journal } = yield* open
+      const { context, journal } = yield* open(true)
       const landing = yield* input.inspect({ context, pace })
       const now = yield* DateTime.now
       const encoded = yield* S.encodeEffect(sessionCheck)({
@@ -132,7 +145,9 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
           )
         })
       }
-      const result = yield* input.record({ context, directory, pace, journal })
+      const endpoint =
+        input.driverEndpoint === true ? yield* driverEndpoint(directory).pipe(Effect.asSome) : O.none<DriverEndpoint>()
+      const result = yield* input.record({ context, directory, pace, journal, driverEndpoint: endpoint })
       return { receipt, result }
     })
   )
