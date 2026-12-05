@@ -14,7 +14,8 @@ import * as O from "effect/Option"
 
 import { RouteStore } from "portless"
 
-import { App, type AppShape, type ToolAnswer } from "../src/App.service.ts"
+import type { AppShape, ToolAnswer } from "../src/App.service.ts"
+import { App } from "../src/App.service.ts"
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { devCommand } from "../src/commands/Dev/Dev.command.ts"
 import { localProxy } from "../src/commands/Dev/LocalProxy.service.ts"

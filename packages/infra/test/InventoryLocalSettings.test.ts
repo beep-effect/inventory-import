@@ -67,8 +67,8 @@ layer(dotEnv)("local Worker telemetry settings", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, FileSystem.FileSystem | Path.Path> {
       const invalid = yield* Effect.result(configured("65536"))
       assertFailure(
-        Result.mapError(invalid, (error) => error._tag),
-        "ConfigError"
+        Result.mapError(invalid, (error) => error instanceof Config.ConfigError),
+        true
       )
     })
   )

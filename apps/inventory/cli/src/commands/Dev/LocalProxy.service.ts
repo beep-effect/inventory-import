@@ -17,7 +17,8 @@ import * as Str from "effect/String"
 import { RouteStore } from "portless"
 
 import { App } from "../../App.service.ts"
-import { CommandFailed, type ToolUnstarted } from "../../Cli.errors.ts"
+import type { ToolUnstarted } from "../../Cli.errors.ts"
+import { CommandFailed } from "../../Cli.errors.ts"
 
 /** The checkout label and a path fingerprint together distinguish equally named or detached worktrees. */
 export const localProxy = Effect.gen(function* () {

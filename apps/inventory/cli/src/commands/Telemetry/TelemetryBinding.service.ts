@@ -15,7 +15,8 @@ import * as Str from "effect/String"
 
 import { $I } from "../../../../src/internal/identity.ts"
 import { App } from "../../App.service.ts"
-import { CommandFailed, type ToolUnstarted } from "../../Cli.errors.ts"
+import type { ToolUnstarted } from "../../Cli.errors.ts"
+import { CommandFailed } from "../../Cli.errors.ts"
 
 const PublishedPort = S.String.pipe(
   S.check(S.isPattern(/^[1-9][0-9]{0,4}$/)),
