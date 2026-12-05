@@ -11,7 +11,9 @@ import { Separator } from "@inventory/ui/components/separator"
 import { BrowserHandoffSignIn } from "../Session/BrowserHandoff.component.tsx"
 import { PasskeySignIn } from "../Session/Passkey.component.tsx"
 import { EmailCodeSignIn } from "./EmailCodeSignIn.screen.tsx"
+import { ResetPassword } from "./ResetPassword.screen.tsx"
 import type { SignInProps } from "./SignIn.screen.tsx"
+import { VerifyAddress } from "./VerifyAddress.screen.tsx"
 
 type OtherSignInMethodsProps = SignInProps
 
@@ -28,6 +30,8 @@ export function OtherSignInMethods({ features }: OtherSignInMethodsProps) {
       <Separator className="my-4" />
       <BrowserHandoffSignIn />
       {emailCode ? <EmailCodeSignIn /> : null}
+      {emailCode ? <VerifyAddress /> : null}
+      {emailCode ? <ResetPassword /> : null}
     </>
   )
 }

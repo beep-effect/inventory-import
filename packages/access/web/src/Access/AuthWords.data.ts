@@ -35,6 +35,44 @@ export const signUpClosed =
 export const signInAsRefused = "That account could not be signed in. Try again, or sign out and sign in with its email."
 
 const alreadyAnAccount = "An account with this email already exists. Sign in instead, or use another email."
+
+/**
+ * Said when an address change names an address another account already uses.
+ *
+ * @category constants
+ */
+export const addressTaken = "That address is already an account. Choose another address."
+
+/**
+ * The sentences on the email-code screens.
+ *
+ * @category constants
+ */
+export const emailCodeWords = {
+  refusedTitle: "That did not go through",
+  verifyStatus: "If this address can be verified, check its inbox for a six-digit code.",
+  verifyEmail: "Email to verify",
+  verifyCode: "Verification code",
+  verifySend: "Email me a code",
+  verifySubmit: "Verify this address",
+  verifyAgain: "Request another code",
+  verifyDone: "This address is verified.",
+  resetStatus: "If this address can reset its password, check its inbox for a six-digit code.",
+  resetEmail: "Email for the account",
+  resetCode: "Reset code",
+  resetPassword: "New password",
+  resetSend: "Email me a reset code",
+  resetSubmit: "Set the new password",
+  resetAgain: "Request another code",
+  resetDone: "The password is updated. Sign in with it.",
+  changeStatus: "If this address is free, check its inbox for a six-digit code.",
+  changeEmail: "New email",
+  changeCode: "Code for the new email",
+  changeSend: "Email a code to this address",
+  changeSubmit: "Change the email",
+  changeAgain: "Request another code",
+  changeDone: "The email is updated."
+} as const
 const nameTaken = "An organization with this name already exists. Choose another name."
 const reloadToSee = "Reload to see the organizations you belong to."
 
@@ -52,6 +90,9 @@ export const byCode: Readonly<Record<string, string>> = {
   USER_ALREADY_EXISTS: alreadyAnAccount,
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: alreadyAnAccount,
   PASSWORD_COMPROMISED: "This password has appeared in a data breach. Choose another one.",
+  INVALID_OTP: "That code is wrong. Try again, or request another code.",
+  OTP_EXPIRED: "That code has expired. Request another code.",
+  TOO_MANY_ATTEMPTS: "Too many attempts. Request another code.",
   PASSWORD_TOO_SHORT: "This password is too short. Choose a longer one.",
   PASSWORD_TOO_LONG: "This password is too long. Choose a shorter one.",
   ORGANIZATION_ALREADY_EXISTS: nameTaken,

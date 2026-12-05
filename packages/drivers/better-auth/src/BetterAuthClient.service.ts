@@ -72,8 +72,15 @@ export interface BrowserClient {
   }
   readonly emailOtp: {
     readonly sendVerificationOtp: (
-      body: { readonly email: string; readonly type: "sign-in" } & WithChallenge
+      body: { readonly email: string; readonly type: "sign-in" | "email-verification" } & WithChallenge
     ) => ClientReply
+    readonly verifyEmail: (body: { readonly email: string; readonly otp: string } & WithChallenge) => ClientReply
+    readonly requestPasswordReset: (body: { readonly email: string } & WithChallenge) => ClientReply
+    readonly resetPassword: (
+      body: { readonly email: string; readonly otp: string; readonly password: string } & WithChallenge
+    ) => ClientReply
+    readonly requestEmailChange: (body: { readonly newEmail: string } & WithChallenge) => ClientReply
+    readonly changeEmail: (body: { readonly newEmail: string; readonly otp: string } & WithChallenge) => ClientReply
   }
   readonly signIn: {
     readonly username: (body: { readonly username: string; readonly password: string } & WithChallenge) => ClientReply
@@ -133,6 +140,30 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
   readonly requestCode: (email: Redacted.Redacted<string>) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Exchanges the code for a browser session. */
   readonly redeemCode: (input: {
+    readonly email: Redacted.Redacted<string>
+    readonly code: Redacted.Redacted<string>
+  }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Asks for a code that marks the address verified. */
+  readonly requestVerification: (email: Redacted.Redacted<string>) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Marks the address verified when the code matches. */
+  readonly verifyEmail: (input: {
+    readonly email: Redacted.Redacted<string>
+    readonly code: Redacted.Redacted<string>
+  }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Asks for a code that can set a new password. */
+  readonly requestPasswordReset: (
+    email: Redacted.Redacted<string>
+  ) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Sets a new password when the code matches. */
+  readonly resetPassword: (input: {
+    readonly email: Redacted.Redacted<string>
+    readonly code: Redacted.Redacted<string>
+    readonly password: Redacted.Redacted<string>
+  }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Asks for a code at the new address. The person is already signed in. */
+  readonly requestEmailChange: (email: Redacted.Redacted<string>) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Changes the signed-in account's address when the code matches. */
+  readonly changeEmail: (input: {
     readonly email: Redacted.Redacted<string>
     readonly code: Redacted.Redacted<string>
   }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
@@ -239,6 +270,68 @@ export const makeBetterAuthClient = <NotLoaded>(
     const options = yield* challengeOptions
     return yield* asked(() =>
       client.signIn.emailOtp({ email: Redacted.value(email), otp: Redacted.value(code), ...options })
+    )
+  }),
+  requestVerification: Effect.fn("BetterAuthClient.requestVerification")(function* (email): Effect.fn.Return<
+    void,
+    BetterAuthRefused | NotLoaded
+  > {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() =>
+      client.emailOtp.sendVerificationOtp({ email: Redacted.value(email), type: "email-verification", ...options })
+    )
+  }),
+  verifyEmail: Effect.fn("BetterAuthClient.verifyEmail")(function* ({
+    email,
+    code
+  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() =>
+      client.emailOtp.verifyEmail({ email: Redacted.value(email), otp: Redacted.value(code), ...options })
+    )
+  }),
+  requestPasswordReset: Effect.fn("BetterAuthClient.requestPasswordReset")(function* (email): Effect.fn.Return<
+    void,
+    BetterAuthRefused | NotLoaded
+  > {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() => client.emailOtp.requestPasswordReset({ email: Redacted.value(email), ...options }))
+  }),
+  resetPassword: Effect.fn("BetterAuthClient.resetPassword")(function* ({
+    email,
+    code,
+    password
+  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() =>
+      client.emailOtp.resetPassword({
+        email: Redacted.value(email),
+        otp: Redacted.value(code),
+        password: Redacted.value(password),
+        ...options
+      })
+    )
+  }),
+  requestEmailChange: Effect.fn("BetterAuthClient.requestEmailChange")(function* (email): Effect.fn.Return<
+    void,
+    BetterAuthRefused | NotLoaded
+  > {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() => client.emailOtp.requestEmailChange({ newEmail: Redacted.value(email), ...options }))
+  }),
+  changeEmail: Effect.fn("BetterAuthClient.changeEmail")(function* ({
+    email,
+    code
+  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() =>
+      client.emailOtp.changeEmail({ newEmail: Redacted.value(email), otp: Redacted.value(code), ...options })
     )
   }),
   signUp: Effect.fn("BetterAuthClient.signUp")(function* ({
