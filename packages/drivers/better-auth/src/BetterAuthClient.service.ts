@@ -267,6 +267,33 @@ export const makeBetterAuthClient = <NotLoaded>(
   )
 })
 
+const browserModule = Effect.tryPromise({
+  try: () => import("./internal/browserClient.ts"),
+  catch: (cause) => BetterAuthClientNotLoaded.make({ cause })
+})
+
+const decodePasskeys = S.decodeUnknownEffect(
+  S.Struct({
+    data: S.Array(S.Struct({ id: S.NonEmptyString, name: S.OptionFromOptionalNullOr(S.NonEmptyString) }))
+  })
+)
+
+/**
+ * Add, list and remove the current member's passkeys, or initiate a WebAuthn sign-in on this origin.
+ *
+ * @category instances
+ */
+export const memberPasskeys = {
+  add: (name: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.add(name)))),
+  signIn: browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(passkeys.signIn))),
+  remove: (id: string) => browserModule.pipe(Effect.flatMap(({ passkeys }) => asked(() => passkeys.remove(id)))),
+  list: browserModule.pipe(
+    Effect.flatMap(({ passkeys }) => Effect.tryPromise({ try: passkeys.list, catch: unanswered })),
+    Effect.flatMap((answer) => decodePasskeys(answer).pipe(Effect.mapError(unanswered))),
+    Effect.map(({ data }) => data)
+  )
+}
+
 /**
  * Better Auth for the page: at /api/auth on its own origin, its client fetched the first time it is needed. The
  * module system keeps the one copy, so asking again costs nothing.
@@ -274,8 +301,5 @@ export const makeBetterAuthClient = <NotLoaded>(
  * @category instances
  */
 export const betterAuthClient: BetterAuthClient = makeBetterAuthClient(
-  Effect.tryPromise({
-    try: () => import("./internal/browserClient.ts"),
-    catch: (cause) => BetterAuthClientNotLoaded.make({ cause })
-  }).pipe(Effect.map((module) => module.browserClient))
+  browserModule.pipe(Effect.map((module) => module.browserClient))
 )
