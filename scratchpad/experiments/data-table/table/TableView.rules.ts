@@ -323,7 +323,8 @@ export const groupByPin = (view: TableView): TableView =>
 
 /**
  * Whether the table's definition holds a column (its pin in the view the table opened with is not None): it stays as
- * defined, offering no Pin to start, no Unpin and no Move, and no column moves past it.
+ * defined in the view, offering no Pin to start, no Unpin and no Move, and no column moves past it. A frame too narrow
+ * to hold it draws it scrolling with the rest ({@link heldInRoom}), which changes only the drawing, never the view.
  *
  * PROVISIONAL (build 3's rule 2): a column the definition pins is part of the table's design, as the end's row actions
  * are, so a person neither unpins nor moves it. Assumes a definition pins only what must stay (Every type's String).
@@ -515,15 +516,19 @@ export const leavesRoom: {
 )
 
 /**
- * The view as a frame of `room` pixels draws it: the columns a person held at the start, let go from the last one
- * back until {@link leavesRoom} holds, and the ones let go, in the order they were let go. The view itself (and so the
- * address) keeps them held; only the drawing scrolls them with the rest, and the screen says which.
+ * The view as a frame of `room` pixels draws it: its held columns let go one at a time until {@link leavesRoom} holds,
+ * first the ones a person held at the start, from the last one back, then the ones the definition holds, the last
+ * drawn first (one held at the end before those at the start); and the ones let go, in the order they were let go. The
+ * view itself (and so the address) keeps them held; only the drawing scrolls them with the rest, and the screen says
+ * which. With every column let go nothing is held, so the view drawn always leaves room.
  *
- * Decided (pins a narrower screen cannot hold scroll with the rest): a view held where it was made can open in a
- * narrower frame (a shared link, a phone turned, a window made smaller), where its held columns would cover every other
- * one. No value is ever covered and nothing the person chose is changed or dropped: the pins the frame cannot keep are
- * drawn as not held, stay in the link, are said by name, and come back once the frame is wide enough again. A column
- * the definition holds is never let go.
+ * Decided (pins a narrower screen cannot hold scroll with the rest; a column the definition pins scrolls too where a
+ * screen cannot hold it): a view held where it was made can open in a narrower frame (a shared link, a phone turned, a
+ * window made smaller), and a column can be sized wider than a narrower frame holds, where its held columns would cover
+ * every other one. No value is ever covered and nothing the person chose is changed or dropped: the pins the frame
+ * cannot keep are drawn as not held, stay in the view and the link, are said by name, and hold again once the frame is
+ * wide enough. A column the definition holds still offers no Pin, Unpin or Move while it is drawn as not held: the view
+ * has not changed, only its drawing.
  *
  * @category rules
  */
@@ -544,9 +549,12 @@ export const heldInRoom: {
     leavesRoom(drawn, room)
       ? { view: drawn, released }
       : O.match(
-          A.findLast(
-            drawn.columns,
-            (column) => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, column.property)
+          O.orElse(
+            A.findLast(
+              drawn.columns,
+              (column) => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, column.property)
+            ),
+            () => A.findLast(drawn.columns, (column) => !ColumnPin.is.None(column.pin))
           ),
           {
             onNone: () => ({ view: drawn, released }),

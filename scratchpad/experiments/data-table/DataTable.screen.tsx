@@ -360,8 +360,8 @@ type Entry<Row> =
 const useSlots = <Row,>(binding: TableBinding<Row>) => {
   const room = useAtomValue(contentWidth)
   const displayWidth = A.reduce(binding.display, 0, (sum, display) => sum + display.width)
-  // The held columns this frame can keep: in a narrower frame than the view was made in, the last ones a person held
-  // scroll with the rest (`heldInRoom`, said by `HeldLetGo`).
+  // The held columns this frame can keep: in a frame too narrow for them, the last ones a person held scroll with the
+  // rest, then the definition's (`heldInRoom`, said by `HeldLetGo`).
   const view = heldInRoom(useAtomValue(binding.view), useAtomValue(binding.opened), room - binding.around - displayWidth).view
   // A column being sized is drawn at its width now; the view takes it when the gesture ends.
   const draft = useAtomValue(resizeDraft(binding.id))
@@ -987,8 +987,8 @@ const AddressRefused = (props: { readonly refused: Atom.Atom<ReadonlyArray<strin
   )
 }
 
-// The columns a person held at the start that this frame is too narrow to keep held: said by name, so a link opened
-// on a narrower screen never hides a column without a word.
+// The held columns this frame is too narrow to keep held, a person's or the definition's: said by name, so a link
+// opened on a narrower screen, or a column sized wider than the frame, never hides a column without a word.
 const HeldLetGo = <Row,>(props: { readonly binding: TableBinding<Row> }) => {
   const binding = props.binding
   const room =

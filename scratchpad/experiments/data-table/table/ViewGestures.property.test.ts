@@ -8,7 +8,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { itemsAround, itemsLayout } from "../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout } from "../EveryType.data.tsx"
@@ -16,9 +18,11 @@ import { readView, writeView } from "./TableAddress.rules.ts"
 import {
   groupByPin,
   heldByDefinition,
+  heldInRoom,
   hideColumn,
   initialView,
   laidOutApart,
+  leavesRoom,
   moveColumn,
   pinColumn,
   reorderColumns,
@@ -31,6 +35,7 @@ import {
   widthLeast,
   widthMost
 } from "./TableView.rules.ts"
+import { ColumnPin, ColumnView } from "./TableView.ts"
 import type { TableView } from "./TableView.ts"
 
 const Gesture = S.Struct({
@@ -168,6 +173,38 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
       expect(laidOutApart(view, base)).toBe(!same)
       const keys = A.map(writeView(reset, { prefix: "", base }), ([key]) => key)
       A.forEach(["order", "width", "pin"], (key) => expect(keys).not.toContain(key))
+    },
+    { arbitrary: { runs: 80 } }
+  )
+
+  it.prop(
+    "drawn in any room, leave room or hold nothing, and let go exactly the held columns drawn as not held, a person's first",
+    [Gestures, S.Int.check(S.isBetween({ minimum: 0, maximum: 2600 }))],
+    ([gestures, room]) => {
+      const view = A.reduce(gestures, base, apply(base))
+      const drawn = heldInRoom(view, base, room)
+      const held = (column: TableView["columns"][number]) => !ColumnPin.is.None(column.pin)
+      expect(leavesRoom(drawn.view, room) || !A.some(drawn.view.columns, held)).toBe(true)
+      // Released: exactly the columns the view holds that are drawn as not held, each once.
+      const letGo = A.filterMap(view.columns, (column, index) =>
+        held(column) && !held(drawn.view.columns[index]!) ? Result.succeed(column.property) : Result.failVoid
+      )
+      expect(A.dedupe(drawn.released)).toEqual(drawn.released)
+      expect(A.sort(drawn.released, Str.Order)).toEqual(A.sort(letGo, Str.Order))
+      // The view drawn differs from the one given only in those pins.
+      expect(drawn.view.columns.length).toBe(view.columns.length)
+      A.forEach(view.columns, (column, index) => {
+        const shown = drawn.view.columns[index]!
+        expect(shown).toEqual(
+          A.contains(drawn.released, column.property) ? ColumnView.make({ ...column, pin: "None" }) : column
+        )
+      })
+      expect({ ...drawn.view, columns: [] }).toEqual({ ...view, columns: [] })
+      // A person's pins go before the definition's.
+      const firstDefined = A.findFirstIndex(drawn.released, (property) => heldByDefinition(base, property))
+      O.map(firstDefined, (at) =>
+        A.forEach(A.drop(drawn.released, at), (property) => expect(heldByDefinition(base, property)).toBe(true))
+      )
     },
     { arbitrary: { runs: 80 } }
   )

@@ -1473,6 +1473,49 @@ Three claims of an automated review, each checked against the code before anythi
   property, which still states that the width set is the whole one drawn nearest the pointer, at the ends of the
   range too.
 
+### A column the definition holds, sized wider than the frame
+
+**What was wrong.** `heldInRoom` let go only the pins a person made, never a column the definition holds, so Every
+type's String, sized to 800 px on a wide frame, stayed held on a narrower one and covered every other column. Seen on
+screen before the fix (1440x900, light): String dragged to 800 (its handle read 800 of 800), then the window narrowed.
+At 1440 the frame was 1,368 px and every other column could be scrolled clear of String and Blanks. At 1100 (frame
+1,028) and 1024 (frame 952) String stayed sticky at 800 beside the 88 px Blanks held at the end, leaving 140 and 64
+px: at 1024 none of the twelve other columns could be scrolled into view whole, at 1100 nothing wider than 140 (Long,
+Timestamp) ever could, and no note said why. Below 1024 the experiment's frame turns to the phone's cards (the page's
+area is the window less the 256 px a sidebar would take, and cards start under 768), so 1024 is the narrowest table.
+
+**Decided** (`decisions/2026-12-04-a-column-the-definition-pins-scrolls-too-where-a-screen-cannot-hold-it.md`,
+extending the rule that pins a narrower screen cannot hold scroll with the rest): once no person's pin is left to let
+go and the room is still not left, `heldInRoom` lets the definition's held columns go too, the last drawn first, and
+names each in the released list, so the same sentence says it. A column the definition holds at the end is let go the
+same way, after a person's pins and before the ones at the start (it is drawn last): the decision says "one rule for
+every pin, and no value is ever covered", and a person can size such a column too, so held it could cover a value. No
+table holds a view's column at the end today (Blanks, a display column, is outside the view and is taken off the room
+before the rule runs), so that branch is not seen on screen, and the sentence's words "held at the start" would not
+fit it.
+
+**What holds now.** The view and the address keep the definition's pin; only the drawing changes. The heading's menu,
+`runOf`, `moveColumn`, `pinColumn`, `unpinColumn` and `reorderColumns` all read the view and the opened view, never the
+drawing, so a definition's column drawn as not held still offers no Pin, Unpin or Move. The edge line, the sticky
+offsets and the scroll padding read the drawn slot's pin, so they follow it. With every held column let go nothing is
+held, so the view drawn always leaves room (`leavesRoom`). Tests: the finding's case and a person's pin let go before
+the definition's (`table/TableView.moves.test.ts`), and a property over any gestures and any room from 0 to 2,600
+(`table/ViewGestures.property.test.ts`): the drawn view leaves room or holds nothing, the released columns are exactly
+the held ones drawn as not held, each once, a person's before the definition's, and the drawn view differs from the
+given one only in those pins.
+
+**Seen on screen after the fix** (`.scratch/shots/build3-defpin-*`). The same steps: at 1440, String sticky at 800 and
+no note; at 1100 and 1024, String drawn at 800 and scrolling (not sticky, no `data-pin`, scroll padding 0 at the start
+and 88 at the end for Blanks), the note "String scrolls with the other columns here: held at the start, it would leave
+no room to see the rest.", and String and eleven of the other twelve columns scrolled whole into view, clear of
+Blanks. Struct, the last, was missed only by the probe's 5 px scroll steps, which never reach the scroll's very end;
+read there at 1440 it spans 1,175 to 1,315 px, String ending at 837 and Blanks starting at 1,315 (at 1024 it was not
+read at the end). Back at 1440, String sticky
+again and the note gone. String's heading menu read Asc, Desc, Group by at 1024 and at 1440: no Pin, Unpin or Move
+either way. The bar after a reload: "Derived" at 1440x900 set widths 200, 104, 136, 84, 104, 136, 98, 232 (handles'
+values) for Name, SKU, Category, UoM, Unit cost, Qty on hand, Active, Vendors, totals "155 items" then seven
+"Calculate"; "Every type" at rest String first, 140 px, sticky with `data-pin=start`, no note.
+
 ## Still provisional
 
 Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04 and the
