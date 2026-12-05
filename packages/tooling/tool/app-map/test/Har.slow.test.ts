@@ -45,9 +45,7 @@ const step =
     )
 
 layer(NodeServices.layer)("post-sign-in recording", (it) => {
-  // Skipped: on the hosted runner this test hangs past its own step timeouts until the hook times out, so it never
-  // fails with a step name. It comes back when that hang is found and fixed.
-  it.effect.skip(
+  it.effect(
     "keeps the ordinary read and excludes each side of the sign-in exchange",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
