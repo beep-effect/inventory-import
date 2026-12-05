@@ -29,7 +29,7 @@ jobs:
       - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
       - working-directory: packages/tooling/tool/cli
-        run: bun run test test/Steps.test.ts test/Steps.slow.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Laws/internal/budget.ts --coverage.reportsDirectory="$RUNNER_TEMP/budget"
+        run: bun x vitest run test/Steps.test.ts test/Steps.slow.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Laws/internal/budget.ts --coverage.reportsDirectory="$RUNNER_TEMP/budget"
       - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/budget" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
