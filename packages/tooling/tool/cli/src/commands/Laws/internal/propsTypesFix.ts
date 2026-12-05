@@ -138,7 +138,7 @@ const touching =
 const startsLine =
   (source: string) =>
   (comment: SourceComment): boolean =>
-    /(?:^﻿?|\n)[ \t]*$/.test(Str.slice(0, comment.start)(source))
+    /(?:^\u{FEFF}?|\n)[ \t]*$/u.test(Str.slice(0, comment.start)(source))
 
 /** The last comment that ends at or before `at`. */
 const commentBefore =
@@ -295,6 +295,8 @@ export const propsTypesRewrites = (input: {
   readonly read: ListedSource
 }): ReadonlyArray<RewriteDraft> => {
   const source = input.read.source
+  const found = propsTypesIn({ program: input.program, source })
+  if (A.isReadonlyArrayEmpty(found)) return A.empty()
   const facts: Facts = {
     source,
     comments: commentsOf(input.read),
@@ -302,5 +304,5 @@ export const propsTypesRewrites = (input: {
     body: nodes(input.program["body"]),
     eol: Str.includes("\r\n")(source) ? "\r\n" : "\n"
   }
-  return A.filterMap(propsTypesIn({ program: input.program, source }), Filter.fromPredicateOption(draftFor(facts)))
+  return A.filterMap(found, Filter.fromPredicateOption(draftFor(facts)))
 }

@@ -1,8 +1,9 @@
 /**
  * The safe fix of `props-types`: each refused component it gives its own `<Component>Props`, to its exact text, at its
  * fixed point and with the law silent after; each shape it leaves, unchanged and still refused; a name the file
- * already carries; a comment or doc block on the declaration; several components in one file; a `.tsx` with JSX
- * around the place; a file the law does not read; and the fix run through `SafeFixes` with the laws the registry lists.
+ * already carries; a comment or doc block on the declaration; CRLF, text outside ASCII, `"use client"` and a leading
+ * `|`; several components in one file; a `.tsx` with JSX around the place; a malformed manifest and a file that asks
+ * for no UI roots; a file the law does not read; and the fix run through `SafeFixes` with the laws the registry lists.
  *
  * @packageDocumentation
  */
@@ -11,6 +12,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import type { FixOutcome, RewriteDraft } from "../src/commands/Fix/Fix.schema.ts"
@@ -137,6 +139,21 @@ describe("the props-types fix", () => {
       "the line break of a file written with CRLF",
       "export function Card(props: { readonly a: number }) {\r\n  return <b />\r\n}\r\n",
       "type CardProps = { readonly a: number }\r\n\r\nexport function Card(props: CardProps) {\r\n  return <b />\r\n}\r\n"
+    ],
+    [
+      "the alias after text outside ASCII, at the component itself",
+      `export const label = "Zo${String.fromCodePoint(0xeb)} ${String.fromCodePoint(0x1f6a7)}"\nexport function Card(props: { readonly a: number }) { return <b>{label}</b> }\n`,
+      `export const label = "Zo${String.fromCodePoint(0xeb)} ${String.fromCodePoint(0x1f6a7)}"\ntype CardProps = { readonly a: number }\n\nexport function Card(props: CardProps) { return <b>{label}</b> }\n`
+    ],
+    [
+      "the alias under a use client directive",
+      `"use client"\nexport function Card(props: { readonly a: number }) { return <b /> }\n`,
+      `"use client"\ntype CardProps = { readonly a: number }\n\nexport function Card(props: CardProps) { return <b /> }\n`
+    ],
+    [
+      "a union written with a leading bar, the bar copied with it",
+      "export function Choice(props: | { readonly a: 1 } | { readonly b: 2 }) { return <i /> }\n",
+      "type ChoiceProps = | { readonly a: 1 } | { readonly b: 2 }\n\nexport function Choice(props: ChoiceProps) { return <i /> }\n"
     ],
     [
       "a component among JSX that draws another",
@@ -318,6 +335,57 @@ describe("SafeFixes with the registry's laws, props-types among them", () => {
       )
       expect(host.text).toBe(source)
       expect(host.applied).toEqual([])
+    })
+  )
+
+  it.effect(
+    "goes on with every other law when a manifest cannot be read: the hazard is written, the props type left",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const source =
+        "export function Card(props: { readonly a: number }) {\n  // HAZARD - the cache is shared\n  return <b />\n}\n"
+      const broken: Tree = { ...packages, "packages/broken/package.json": "{ not json" }
+      const outcome = yield* inTree(broken, fixedAt({ file: webFile, source }).pipe(Effect.provide(SafeFixes.layer)))
+      expect(outcome.text).toBe(
+        "export function Card(props: { readonly a: number }) {\n  // hazard: the cache is shared\n  return <b />\n}\n"
+      )
+      expect(A.map(outcome.applied, (written) => written.rewrite.law)).toEqual(["hazards:check"])
+      expect(outcome.end).toEqual(FixEnd.cases.Settled.make({}))
+    })
+  )
+
+  it.effect(
+    "reads the UI packages' roots once, at the first file props-types could read, and never for a .ts file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const reads = yield* Ref.make(0)
+      const uiRoots = Ref.update(reads, (count) => count + 1).pipe(Effect.as(A.of("packages/stock/web/src/")))
+      const layer = SafeFixes.layerWith({ specs: safeFixSpecs, uiRoots })
+      const component = "export function Card(props: { readonly a: number }) { return <b /> }\n"
+      const counted = Effect.fnUntraced(function* (input: {
+        readonly file: string
+        readonly source: string
+      }): Effect.fn.Return<readonly [FixOutcome, number], never, SafeFixes> {
+        const outcome = yield* fixedAt(input)
+        const count = yield* Ref.get(reads)
+        return [outcome, count] as const
+      })
+      const [code, afterCode] = yield* inTree(
+        {},
+        counted({ file: "packages/stock/web/src/Panel.rules.ts", source: "export const a = 1\n" }).pipe(
+          Effect.provide(layer)
+        )
+      )
+      expect(code.applied).toEqual([])
+      expect(afterCode).toBe(0)
+      const results = yield* inTree(
+        {},
+        Effect.all([counted({ file: webFile, source: component }), counted({ file: webFile, source: component })]).pipe(
+          Effect.provide(layer)
+        )
+      )
+      expect(A.map(results, ([outcome, count]) => [outcome.text, count])).toEqual([
+        ["type CardProps = { readonly a: number }\n\nexport function Card(props: CardProps) { return <b /> }\n", 1],
+        ["type CardProps = { readonly a: number }\n\nexport function Card(props: CardProps) { return <b /> }\n", 1]
+      ])
     })
   )
 })

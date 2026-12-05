@@ -47,33 +47,61 @@ export interface SafeFixesShape {
 const kitOf = (specs: ReadonlyArray<ListedSpec>): Effect.Effect<ReadonlyArray<string>, RepoError, Repo> =>
   A.some(specs, (spec) => spec.leavesHashedKit) ? hashedKitFiles() : Effect.succeed(A.empty<string>())
 
-/** The source roots of the UI packages, read only when the UI packages decide the files of a law of `specs`. */
-const uiSourcesOf = (specs: ReadonlyArray<ListedSpec>): Effect.Effect<ReadonlyArray<string>, RepoError, Repo> =>
-  A.some(specs, (spec) => spec.readsUi !== undefined)
-    ? uiPackages().pipe(Effect.map(A.map(sourceRootOf)))
-    : Effect.succeed(A.empty<string>())
+/** The UI packages' source roots, as `uiPackages` lists them from the workspaces' manifests. */
+const uiPackageRoots: Effect.Effect<ReadonlyArray<string>, RepoError, Repo> = uiPackages().pipe(
+  Effect.map(A.map(sourceRootOf))
+)
+
+/**
+ * Whether a law the UI packages scope could read a file: its `readsUi` reads the file when the file's own path is
+ * taken as a root, so a file it can never read (a `.ts` for props-types) asks for no roots.
+ */
+const mayReadUi =
+  (specs: ReadonlyArray<ListedSpec>) =>
+  (file: string): boolean =>
+    A.some(specs, (spec) => spec.readsUi !== undefined && spec.readsUi([file])(file))
 
 /** Whether a path taken from the repository's root climbs out of it. */
 const outsideRoot = (fromRoot: string): boolean => fromRoot === ".." || Str.startsWith("../")(fromRoot)
 
+/** What the members of `SafeFixes` are made from: the laws, in order, and how the UI packages' roots are read. */
+interface SafeFixesInput {
+  readonly specs: ReadonlyArray<ListedSpec>
+  readonly uiRoots: Effect.Effect<ReadonlyArray<string>, unknown, Repo>
+}
+
 /**
- * The members of `SafeFixes` over `specs`: the files of the kit held by their hashes and the UI packages' source roots
- * read once, each when a law asks for it, and every file inside the repository fixed to its fixed point.
+ * The members of `SafeFixes` over `input.specs`: the files of the kit held by their hashes read once, when a law
+ * leaves the kit out; the UI packages' roots read once, at the first file a law they scope could read, and none when
+ * that read fails, so such a law reads no file while every other law goes on; and every file inside the repository
+ * fixed to its fixed point.
  */
 const safeFixesOf = Effect.fn("SafeFixes.safeFixesOf")(function* (
-  specs: ReadonlyArray<ListedSpec>
+  input: SafeFixesInput
 ): Effect.fn.Return<SafeFixesShape, RepoError, Repo> {
   const repo = yield* Repo
-  const hashedKit = yield* kitOf(specs)
-  const sources = yield* uiSourcesOf(specs)
-  const scoped = A.map(specs, scopedToUi(sources))
-  const fixFile: SafeFixesShape["fixFile"] = (input) =>
-    Effect.sync(() => {
-      const file = repo.relative(repo.resolve(repo.cwd, input.file), repo.root)
-      return outsideRoot(file)
-        ? leftAsIs(input.source)
-        : fixedPoint(FixSubject.make({ file, source: input.source, hashedKit }), scoped)
-    })
+  const hashedKit = yield* kitOf(input.specs)
+  const roots = yield* Effect.cached(
+    input.uiRoots.pipe(
+      Effect.provideService(Repo, repo),
+      Effect.catchCause(() => Effect.succeed(A.empty<string>()))
+    )
+  )
+  const mayRead = mayReadUi(input.specs)
+  const rootsFor = (file: string): Effect.Effect<ReadonlyArray<string>> =>
+    mayRead(file) ? roots : Effect.succeed(A.empty<string>())
+  const fixFile: SafeFixesShape["fixFile"] = Effect.fnUntraced(function* (given: {
+    readonly file: string
+    readonly source: string
+  }): Effect.fn.Return<FixOutcome> {
+    const file = repo.relative(repo.resolve(repo.cwd, given.file), repo.root)
+    if (outsideRoot(file)) return leftAsIs(given.source)
+    const sources = yield* rootsFor(file)
+    return fixedPoint(
+      FixSubject.make({ file, source: given.source, hashedKit }),
+      A.map(input.specs, scopedToUi(sources))
+    )
+  })
   return { fixFile }
 })
 
@@ -84,15 +112,24 @@ const safeFixesOf = Effect.fn("SafeFixes.safeFixesOf")(function* (
  */
 export class SafeFixes extends Context.Service<SafeFixes, SafeFixesShape>()($I.id("SafeFixes")) {
   /**
+   * The fixes of `input.specs`, in that order, with the UI packages' roots read by `input.uiRoots`: for a test that
+   * stands in for that read.
+   *
+   * @category layers
+   */
+  static readonly layerWith = (input: SafeFixesInput): Layer.Layer<SafeFixes, RepoError, Repo> =>
+    safeFixesOf(input).pipe(Effect.map(SafeFixes.of), Layer.effect(SafeFixes))
+
+  /**
    * The fixes of `specs`, in that order: for a test, a list of laws of its own.
    *
    * @category layers
    */
   static readonly layerOf = (specs: ReadonlyArray<ListedSpec>): Layer.Layer<SafeFixes, RepoError, Repo> =>
-    safeFixesOf(specs).pipe(Effect.map(SafeFixes.of), Layer.effect(SafeFixes))
+    SafeFixes.layerWith({ specs, uiRoots: uiPackageRoots })
 
   /**
-   * The fixes of every law listed in `safeFixSpecs`, over the repository's kit.
+   * The fixes of every law listed in `safeFixSpecs`, over the repository's kit and its UI packages.
    *
    * @category layers
    */
