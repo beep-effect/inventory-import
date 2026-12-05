@@ -654,6 +654,8 @@ Sign-in's tables
 | --- | --- |
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
+| `bun run beep app auth trial-available` | Verify that the authentication trial can reserve its own Alchemy stage |
+| `bun run beep app auth trial-challenge` | Check that the hosted trial refuses sign-in requests without a Turnstile response |
 | `bun run beep app auth trial-inbox` | Verify the controlled inbox domain and record Resend account usage. |
 | `bun run beep app auth trial-outputs` | Read the authentication trial's identifiers from the deployed Alchemy stage |
 | `bun run beep app auth trial-providers` | Check the configured preview Cloudflare account and free Neon organization. |
