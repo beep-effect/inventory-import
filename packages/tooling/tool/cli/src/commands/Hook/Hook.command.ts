@@ -5,7 +5,7 @@
  * **Details**
  *
  * The Bash hook checks pull request provenance, reserved pushes and obsolete root scripts. It loads the guard
- * only for commands that could match. The ask hook refuses a question to Benjamin whose first option is not the one
+ * only for commands that could match. The ask hook refuses a question whose first option is not the one
  * marked "(Recommended)". The edit hooks check defaults, shapes, unions, idioms and failures against
  * the edited file’s checkout. Match suggestions and schema-idiom hints are advisory.
  *

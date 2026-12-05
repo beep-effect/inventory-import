@@ -1,5 +1,5 @@
 /**
- * `hook ask`'s rule: a question to Benjamin has exactly one option whose label ends "(Recommended)", and it is first.
+ * `hook ask`'s rule: a question has exactly one option whose label ends "(Recommended)", and it is first.
  *
  * @packageDocumentation
  */

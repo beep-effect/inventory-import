@@ -236,9 +236,10 @@ export const lintFixStaged = Effect.fn("Lint.fixStaged")(
     const present = yield* Effect.filter(A.difference(staged, unstaged), (file) =>
       repo.exists(repo.join(repo.root, file))
     )
-    const links = A.isReadonlyArrayEmpty(present)
+    const listed = A.isReadonlyArrayEmpty(present)
       ? A.empty<string>()
-      : linksIn(yield* gitPaths(["ls-files", "--stage", "-z", "--", ...present]))
+      : yield* gitPaths(["ls-files", "--stage", "-z", "--", ...present])
+    const links = linksIn(listed)
     const whole = A.difference(present, links)
     yield* Effect.forEach(
       partial,
@@ -248,7 +249,8 @@ export const lintFixStaged = Effect.fn("Lint.fixStaged")(
     if (A.isReadonlyArrayEmpty(whole)) return yield* Console.log("lint:fix --staged: no wholly staged file to fix")
     const failed = yield* runFixers(LintFixInput.make({ files: whole, scope: "staged" }))
     // Only a path of the selection is added again, whatever git lists.
-    const fixed = A.intersection(yield* gitPaths(["diff", "--name-only", "-z", "--", ...whole]), whole)
+    const changed = yield* gitPaths(["diff", "--name-only", "-z", "--", ...whole])
+    const fixed = A.intersection(changed, whole)
     yield* Effect.forEach(A.chunksOf(fixed, addBatch), (batch) => gitPaths(["add", "--", ...batch]), {
       concurrency: 1,
       discard: true

@@ -1,7 +1,8 @@
 /**
- * What `hook ask` refuses: a question to Benjamin whose first option is not the one recommended. Every question put
- * through Claude Code's `AskUserQuestion` carries exactly one option whose label ends "(Recommended)", and it is the
- * first (CLAUDE.md, "Decisions by dialog"; the `grilling` skill).
+ * What `hook ask` refuses: a question whose first option is not the one recommended. Every question put through
+ * Claude Code's `AskUserQuestion` carries exactly one option whose label ends "(Recommended)", and it is the first.
+ *
+ * decision: 2026-12-05-a-hook-refuses-a-question-without-a-recommendation
  *
  * @packageDocumentation
  */
@@ -15,7 +16,7 @@ import * as Str from "effect/String"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * One option of a question, by the label Benjamin reads
+ * One option of a question, by the label the person reads
  *
  * **Details**
  *
@@ -26,7 +27,7 @@ import { $I } from "../../internal/identity.ts"
 export class AskOption extends S.Opaque<AskOption, { readonly brand: unique symbol }>()(
   S.Struct({
     label: S.String.pipe(S.annotateKey({ description: "The words of the option" }))
-  }).pipe($I.annotate("AskOption", { description: "One option of a question, by the label Benjamin reads" }))
+  }).pipe($I.annotate("AskOption", { description: "One option of a question, by the label the person reads" }))
 ) {}
 export declare namespace AskOption {
   /**
@@ -44,7 +45,7 @@ export declare namespace AskOption {
  *
  * **Details**
  *
- * The question's words and its options, in the order Benjamin sees them.
+ * The question's words and its options, in the order the person sees them.
  *
  * @category models
  */

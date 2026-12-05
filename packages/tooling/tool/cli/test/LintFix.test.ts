@@ -126,8 +126,8 @@ describe("lint:fix", () => {
           yield* repo.write(repo.join(repo.root, "src/partial.ts"), "export const p = 2\n")
           yield* repo.run("git", ["add", "src/whole.ts", "src/partial.ts"])
           yield* repo.write(repo.join(repo.root, "src/partial.ts"), "export const p = 3\n")
-          const exit = yield* Effect.exit(lintFixStaged())
-          expect(Exit.isSuccess(exit)).toBe(true)
+          // It never fails, so any failure here fails the test.
+          yield* lintFixStaged()
           const written = yield* repo.text(repo.join(repo.root, "calls.txt"))
           const calls = A.filter(Str.split("\n")(written), Str.isNonEmpty)
           expect(A.every(calls, (call) => Str.endsWith(" src/whole.ts")(call))).toBe(true)
