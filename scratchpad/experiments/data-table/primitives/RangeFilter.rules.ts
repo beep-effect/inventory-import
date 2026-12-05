@@ -134,7 +134,9 @@ export const dayOfDate = (date: Date): string => {
 }
 
 // A day in words, printed at its midnight in UTC so it reads as itself in every zone (as `formatValue` prints a day),
-// with the parts today's Items button shows: "Jan 3, 2024" in English. Text that is not a day reads as written.
+// month short, day and year: "Jan 3, 2024" in English, as the decision words it. Today's Items button writes the
+// month in full ("January 3, 2024"), so the two differ in the month; which one stands is not decided. Text that is not
+// a day reads as written.
 const dayInWords = (day: string, locale: string): string =>
   O.match(
     O.flatMap(dateOfDay(day), () => DateTime.make(`${day}T00:00:00.000Z`)),
@@ -146,7 +148,8 @@ const dayInWords = (day: string, locale: string): string =>
 
 /**
  * How a chosen day or range reads on a filter's button: in words, in the reader's language (decision
- * a-picked-day-reads-in-words-on-its-filter), "Jan 3, 2024" in English as today's and "3 ene 2024" in Spanish; a range
+ * a-picked-day-reads-in-words-on-its-filter), "Jan 3, 2024" in English (today's writes "January 3, 2024") and
+ * "3 ene 2024" in Spanish; a range
  * is its first and last day joined by " - ", one day when both are the same, as today's. The cells still read a day as
  * written (decision a-day-in-a-table-reads-as-written). Text that is not a day reads as written.
  *

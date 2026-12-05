@@ -1481,7 +1481,7 @@ rule as decided and names the decision.
 | Rule | Was | Now | Decision |
 | --- | --- | --- | --- |
 | R11, `booleanOrder` and the groups' order (`table/Order.rules.ts`, `groupOrder`; `table/Group.rules.ts`) | No before Yes everywhere, groups too | A sort puts No first ascending and Yes first descending; grouped by a yes or no, the Yes group comes first (new rule `groupOrder`, which `levelReader` reads); Not set stays last | `decisions/2026-12-04-a-yes-group-comes-first-and-a-sort-puts-no-first.md` |
-| `daysLabel` (`primitives/RangeFilter.rules.ts`) | Year-month-day, as the cells | In words in the reader's language, each end of a range: "Jan 3, 2024 - Feb 1, 2024" in English, "3 ene 2024 - 1 feb 2024" in Spanish; the cells still read year-month-day | `decisions/2026-12-04-a-picked-day-reads-in-words-on-its-filter.md` (with `a-day-in-a-table-reads-as-written`) |
+| `daysLabel` (`primitives/RangeFilter.rules.ts`) | Year-month-day, as the cells | In words in the reader's language, each end of a range: "Jan 3, 2024 - Feb 1, 2024" in English, "3 ene 2024 - 1 feb 2024" in Spanish; the cells still read year-month-day. Today's button writes the month in full ("January 3, 2024"): which month stands is handed up | `decisions/2026-12-04-a-picked-day-reads-in-words-on-its-filter.md` (with `a-day-in-a-table-reads-as-written`) |
 | The zone a picked day is read in (`localInstant`, `todayOf`, `table/DayOnInstant.rules.ts`) | The browser's zone, assumed | The same, decided; comment only | `decisions/2026-12-04-a-picked-day-is-read-in-the-readers-zone.md` |
 | R5, `isBlank` (`table/Order.rules.ts`) | Missing, empty text or an empty list, assumed | The same, decided; text of only spaces is not blank; comment only | `decisions/2026-12-04-a-blank-is-missing-empty-text-or-an-empty-list.md` |
 | R30, `isBlankFor` (`table/Order.rules.ts`) | Said in its cell, blank to the interpreter, assumed | The same, decided; comment only | `decisions/2026-12-04-a-value-not-its-columns-own-is-said-in-its-cell-and-read-as-blank.md` |
@@ -1520,7 +1520,8 @@ overscan.
   `DataTable.groups.test.ts` (grouped by Active "true 141, false 14" whichever way the rows sort; grouped by Category
   and sorted by Active, each group's rows read No first ascending and Yes first descending).
 - **A picked day in words.** `daysLabel(from, to, locale)` prints each end at its UTC midnight with `Intl` through
-  `DateTime.formatUtc` (month short, day, year, as today's button), so the day cannot slip in a zone west of
+  `DateTime.formatUtc` (month short, day, year, as the decision words it: "Jan 3, 2024"; today's button writes the
+  month in full, "January 3, 2024", so the two differ there, handed up), so the day cannot slip in a zone west of
   Greenwich; text that is not a day reads as written. The calendar filter's button and the filter menu's value read
   the reader's locale from one atom, `readerLocale`, moved to `primitives/ReaderLocale.atoms.ts` (the screen's atoms
   import it from there). Held by `primitives/RangeFilter.test.ts` with fixed locales ("en", "es", "en-GB") and
@@ -1570,3 +1571,11 @@ overscan.
   `tabindex="0"`. With the icons on at 1440 the table's least width is 1270 px (1094 and 22 for each of eight); Unit
   cost's handle read 126 (least 70, most 822), one step right read 134 and the address `width=unitCost.112`. Held by
   `table/TableView.moves.test.ts`.
+- **A picked day's month.** Not changed, handed up. Today's Items button writes a picked day with the month in full
+  (`formatDate` in `packages/foundation/ui-system/ui/src/components/data-table/format.ts`: en-US, month "long"), so
+  Feb 27, 2024 reads "February 27, 2024" there and "Feb 27, 2024" here (checked with `Intl` in the browser, the same
+  options each side). The decision says both "Jan 3, 2024" and "exactly as today's", which cannot both hold; the
+  claims in `daysLabel`'s comment and above that the short month is today's were false and now say so.
+- **Every type's view is not in the address.** Not a defect: Every type keeps its view in its own atoms, as recorded
+  above, so with `?icons=on` its switch reads off and toggling it changes no address, as Coverage does there.
+  Nothing changed.
