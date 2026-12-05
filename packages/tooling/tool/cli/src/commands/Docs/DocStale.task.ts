@@ -202,13 +202,11 @@ const historicalBaseline = (input: {
   let staged = O.none<MutableHashMap.MutableHashMap<string, string>>()
   const fileAtHead = Effect.fn("Docs.fileAtHead")(function* (file: string): Effect.fn.Return<string, RepoError> {
     if (O.isNone(staged)) {
-      const renames = yield* movesOf(["diff", "--cached", "--find-renames", "--name-status", "-z", head, "--", pkg.dir])
-      staged = O.some(renames)
+      staged = O.some(
+        yield* movesOf(["diff", "--cached", "--find-renames", "--name-status", "-z", head, "--", pkg.dir])
+      )
     }
-    return O.getOrElse(
-      O.flatMap(staged, (paths) => MutableHashMap.get(paths, file)),
-      () => file
-    )
+    return O.getOrElse(O.flatMap(staged, (paths) => MutableHashMap.get(paths, file)), () => file)
   })
   // File-limited history ends at a rename. Continue from its old path in the parent tree.
   const beforeRename = Effect.fn("Docs.beforeRename")(function* (tip: {

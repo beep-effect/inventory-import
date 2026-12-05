@@ -34,7 +34,7 @@ import {
   shapeOf
 } from "./effectImportsJudge.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, stringField as text, typeIs } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, typeIs, stringField as text } from "./tryCode.ts"
 
 /**
  * Every node under one, each with its parent, the node first.
