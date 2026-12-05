@@ -297,6 +297,14 @@ export const hostSampleOf = (input: {
   })
 
 /**
+ * The host's uptime in seconds from its `/proc/uptime` text, the first of its two numbers; none for text that is not
+ * one. A process's age is this less its start (`ProcStat.startTicks`) in seconds.
+ *
+ * @category converting
+ */
+export const uptimeOf = (text: string): O.Option<number> => O.flatMap(A.head(Str.split(" ")(Str.trim(text))), fraction)
+
+/**
  * `root` and every process descended from it by parent, root first and each generation after the one before; nothing
  * else, so a sibling, the parent and an orphan taken in by pid 1 are left out. None of `stats` being `root` gives an
  * empty tree.

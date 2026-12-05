@@ -361,7 +361,6 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const decisions: ImportStoreShape["decisions"] = drafts.decisions
     const decide: ImportStoreShape["decide"] = drafts.decide
     const choices: ImportStoreShape["choices"] = drafts.choices
-    const matchColumn: ImportStoreShape["matchColumn"] = drafts.matchColumn
     const createdRows: ImportStoreShape["createdRows"] = confirms.createdRows
     const reopen: ImportStoreShape["reopen"] = drafts.reopen
     const changes: ImportStoreShape["changes"] = confirms.changes
@@ -431,7 +430,6 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
       decisions,
       decide,
       choices,
-      matchColumn,
       createdRows,
       reopen,
       changes,

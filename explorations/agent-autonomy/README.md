@@ -38,3 +38,5 @@ Run `bun run beep docs links explorations/agent-autonomy` for the goal specifica
 - 2026-12-04. Benjamin answered twelve decisions.
 - 2026-12-04. The brief recorded the wording and first slice of each goal.
 - 2026-12-04. The packet graduated into five goals.
+- 2026-12-04. The two rewrites landed in this repository, beep-effect, DankStation Ops, dankserver and the AI hub; `bun run beep push` was added; six more decisions were answered.
+- 2026-12-04. The [closing search](research/04-closing-search.md) listed what still names the old route.
