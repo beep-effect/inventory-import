@@ -211,6 +211,52 @@ export declare namespace HostSample {
   }
 }
 
+/**
+ * The host's memory as a check run reads it before it starts
+ *
+ * **Details**
+ *
+ * Three lines of `/proc/meminfo`: `MemTotal`, `MemAvailable` (the kernel's estimate of what can be given without
+ * swapping) and `SwapFree`. A check run waits on `MemAvailable` alone and says `SwapFree` beside it.
+ *
+ * @category models
+ */
+export class HostMemory extends S.Opaque<HostMemory, { readonly brand: unique symbol }>()(
+  S.Struct({
+    totalKib: Count0.pipe(S.annotateKey({ description: "MemTotal, in KiB" })),
+    availableKib: Count0.pipe(S.annotateKey({ description: "MemAvailable, in KiB" })),
+    swapFreeKib: Count0.pipe(S.annotateKey({ description: "SwapFree, in KiB" }))
+  }).pipe($I.annotate("HostMemory", { description: "The host's memory as a check run reads it before it starts" }))
+) {}
+
+export declare namespace HostMemory {
+  /**
+   * `HostMemory` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly totalKib: number
+    readonly availableKib: number
+    readonly swapFreeKib: number
+  }
+}
+
+/**
+ * The host's memory from the text of `/proc/meminfo`, or none when a line it reads is missing.
+ *
+ * @category converting
+ */
+export const hostMemoryOf = (meminfo: string): O.Option<HostMemory> =>
+  O.gen(function* () {
+    const kib = (key: string) => keyedNumber({ text: meminfo, key })
+    return yield* S.decodeOption(HostMemory)({
+      totalKib: yield* kib("MemTotal"),
+      availableKib: yield* kib("MemAvailable"),
+      swapFreeKib: yield* kib("SwapFree")
+    })
+  })
+
 /** A decimal number with a fraction, as `/proc/loadavg` and `/proc/pressure/memory` write one. */
 const fraction = S.decodeOption(
   S.String.check(S.isPattern(/^[0-9]+(\.[0-9]+)?$/)).pipe(S.decodeTo(S.Finite, SchemaTransformation.numberFromString))

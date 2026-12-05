@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Duration from "effect/Duration"
@@ -27,9 +28,24 @@ import { TurboNote, TurboRunCounts, noteWords, recordWidthOf } from "./CheckReco
 import { CurrentRecording } from "./CheckRecorder.service.ts"
 import { CheckFinding, CheckRunFailed, TurboRun } from "./CheckSummary.schema.ts"
 import { checkRuns, checkSentence, checkSummary } from "./CheckSummary.task.ts"
-import type { HostRun } from "./HostBudget.schema.ts"
-import { runWidths, turboWidthArgs, uncountedRun, vitestWidthEnv, widthsSentence } from "./HostBudget.schema.ts"
+import type { HostReadings, HostRun } from "./HostBudget.schema.ts"
+import {
+  MemoryAtStart,
+  ciMemoryWaitLimit,
+  floorGibOf,
+  memoryFloorOf,
+  memoryPollEvery,
+  memoryShort,
+  memoryStartSentence,
+  memoryWaitingSentence,
+  runWidths,
+  turboWidthArgs,
+  uncountedRun,
+  vitestWidthEnv,
+  widthsSentence
+} from "./HostBudget.schema.ts"
 import { HostBudget } from "./HostBudget.service.ts"
+import type { HostMemory } from "./ProcessTable.schema.ts"
 
 /**
  * Where a run's log goes: a file of this run's own, which it removes after; the file `--log-file` names; or, for a
@@ -165,6 +181,59 @@ export const turboWords = (input: {
 }
 
 /**
+ * Waits while the host's available memory is under the floor, then gives what it read and how long it waited.
+ *
+ * **Details**
+ *
+ * The floor is `memoryFloorOf`'s: `BEEP_MEMORY_FLOOR_GIB`, else none on CI, else the workstation's. Above it the run
+ * starts at once; under it, it prints one line saying it waits, with the floor and the reading, reads the memory again
+ * every `memoryPollEvery`, and starts when available memory is back at the floor, printing one line more. A run on CI
+ * waits at most `ciMemoryWaitLimit`, then starts and says so. A run whose host's memory cannot be read starts at once,
+ * held by no floor, and its memory is none. Only memory is waited for: CPUs are shared and never waited for.
+ *
+ * @category programs
+ */
+export const memoryGate = Effect.fn("Check.memoryGate")(function* (
+  host: HostReadings
+): Effect.fn.Return<
+  { readonly start: O.Option<MemoryAtStart>; readonly waited: Duration.Duration },
+  never,
+  HostBudget
+> {
+  const budget = yield* HostBudget
+  const first = yield* budget.memory
+  if (O.isNone(first)) return { start: O.none(), waited: Duration.zero }
+  const floor = memoryFloorOf({ host, memory: first })
+  const startOf = (memory: HostMemory) => O.some(MemoryAtStart.make({ memory, floor }))
+  if (!memoryShort({ memory: first.value, floor })) {
+    yield* Console.log(memoryStartSentence({ memory: first.value, floor, waited: Duration.zero, gaveUp: false }))
+    return { start: startOf(first.value), waited: Duration.zero }
+  }
+  const limit = host.ci ? O.some(ciMemoryWaitLimit) : O.none<Duration.Duration>()
+  yield* Console.log(memoryWaitingSentence({ memory: first.value, floor, limit }))
+  const since = yield* Clock.currentTimeMillis
+  while (true) {
+    yield* Effect.sleep(memoryPollEvery)
+    const waited = Duration.millis((yield* Clock.currentTimeMillis) - since)
+    const next = yield* budget.memory
+    // Memory that can no longer be read holds the run to nothing, as at the start: it starts with no memory cap.
+    if (O.isNone(next)) {
+      yield* Console.log(
+        `Memory could not be read after ${Duration.format(waited)} of waiting, so it starts, held by no floor.`
+      )
+      return { start: O.none<MemoryAtStart>(), waited }
+    }
+    const reading = next.value
+    const back = !memoryShort({ memory: reading, floor })
+    const gaveUp = !back && O.exists(limit, (most) => Duration.isGreaterThanOrEqualTo(waited, most))
+    if (back || gaveUp) {
+      yield* Console.log(memoryStartSentence({ memory: reading, floor, waited, gaveUp }))
+      return { start: startOf(reading), waited }
+    }
+  }
+})
+
+/**
  * Runs a check command in its place among the host's check runs, retaining exactly its exit code even when the
  * summary cannot be read.
  *
@@ -176,12 +245,18 @@ export const turboWords = (input: {
  * unless its caller already did and says so with `run`: `check laws` joins once and gives each of its turbo runs that
  * run and how many turbo runs (`lanes`) split its part.
  *
+ * Before it joins, a turbo run waits while the host's available memory is under the floor (`memoryGate`), so a run
+ * that waits takes no part of the others' widths; once it starts, turbo starts no more tasks at once than the memory
+ * above the floor carries. A caller that already waited (`check laws`, once for its lanes) gives what it read as
+ * `memory`.
+ *
  * @category programs
  */
 export const checkRunIn = Effect.fn("Check.run")(function* (input: {
   readonly args: ReadonlyArray<string>
   readonly run?: HostRun
   readonly lanes?: number
+  readonly memory?: { readonly start: O.Option<MemoryAtStart>; readonly waited: Duration.Duration }
 }): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed,
@@ -195,11 +270,21 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
   // Only turbo is given widths: any other command (`check run -- <command>`) runs as it is written.
   const budget = yield* HostBudget
   const host = command.value === "turbo" ? yield* Effect.asSome(budget.readings) : O.none()
+  // A run waits while memory is under the floor, before it is counted, unless its caller already waited for it.
+  const gate = O.isSome(host)
+    ? (input.memory ?? (yield* memoryGate(host.value)))
+    : { start: O.none<MemoryAtStart>(), waited: Duration.zero }
   // This run is counted among the host's until it ends, unless its caller counted it, and takes its part of the
   // widths when it is not alone.
   const run = O.isSome(host) ? (input.run ?? (yield* budget.joined)) : uncountedRun
   const widths = O.map(host, (readings) =>
-    runWidths({ args: A.drop(args, 1), host: readings, run, lanes: input.lanes ?? 1 })
+    runWidths({
+      args: A.drop(args, 1),
+      host: readings,
+      run,
+      lanes: input.lanes ?? 1,
+      ...O.match(gate.start, { onNone: () => ({}), onSome: (memory) => ({ memory }) })
+    })
   )
   if (O.isSome(widths)) yield* Console.log(widthsSentence({ widths: widths.value, run }))
   // A log of this run's own: two checks at once in one worktree never write, nor remove, each other's.
@@ -305,7 +390,9 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
         turbo: O.map(widths, (chosen) => recordWidthOf(chosen.turbo)),
         vitest: O.map(widths, (chosen) => recordWidthOf(chosen.vitest)),
         runs: O.map(host, () => run.runs),
-        counts
+        counts,
+        waited: O.map(host, () => gate.waited),
+        floorGib: O.flatMap(gate.start, (start) => floorGibOf(start.floor))
       })
     )
   }

@@ -47,6 +47,7 @@ import {
   testedMainStep
 } from "./Ci.task.ts"
 import { CiGitHubLive } from "./CiGitHub.service.ts"
+import { ciNotHeldCommand } from "./Hold.command.ts"
 import { prePush, preflight } from "./PrePush.task.ts"
 import { PrePushLeases, ciLeftovers } from "./PrePushLeases.service.ts"
 import { RunnerLive } from "./Runner.service.ts"
@@ -277,6 +278,7 @@ const ciLeftoversCommand = Command.make(
 export const ciSteps = A.make(
   ciLedgerBaseCommand,
   ciMaskDeployEmailsCommand,
+  ciNotHeldCommand,
   ciTestedMainCommand,
   ciSharedCacheCommand,
   ciRobotPinCommand,

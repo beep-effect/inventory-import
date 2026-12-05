@@ -368,6 +368,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     ]
   ]
   yield* Console.log("HOSTED ONLY: Actions runner image, check aggregation, artifacts, and remote cache replay")
+  yield* Console.log("HOSTED ONLY: Not held reads the live labels of the pull request or merge queue entry")
   if (selected.slow.run) yield* Console.log("HOSTED ONLY: live Have I Been Pwned request in test:live")
   if (selected.fallow.run) yield* Console.log("HOSTED ONLY: Fallow annotations and PR comments")
   if (selected.preview.run)

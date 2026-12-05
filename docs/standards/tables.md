@@ -161,10 +161,12 @@ Every rule the table definition can express is on the table: not-null, unique, f
 Schema is the first layer, the table the second. A check is never stricter than its schema
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-tables-carry-every-invariant-a-check-can-hold.md)).
 
-Not built yet: step 15's checks law holds that every constrained column has a named check or a ledgered
-reason, and the ledger falls to empty.
+Every column of every declared table has a named check, `<table>_<column>_<rule>`, and every check is named after a
+column of its table. A derived check comes from the table's row (`catalogChecks`, `authChecks`, `activityChecks`); a
+hand-written one has a property test as its twin (TB-8). The law holds every table, so it keeps no ledger.
+`apps/inventory/test/server/MigrationCommands.slow.test.ts` tests both of its refusals.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run db:make-migrations -- --check`
 
 ### TB-8. A finite rule is derived; any other has a property test as its twin
 
@@ -204,8 +206,11 @@ rest (a length over ASCII text; over text of any code points, every text its sch
 `D1CheckRefused` with the helper's name. The property on the nullable integer with no upper end (`order`) draws no
 whole number beyond the safe integers; a test of its own writes 2^53, 2^53 + 2 and 2^62 there and sees each taken, and
 2^63 and 10^300 refused. Another writes a list of 1e21, -2^63, 2^62 and 2 on an INTEGER and a NUMERIC column, and a
-range from 2^62, and sees each take exactly what its schema takes. Not built: step 15's law (TB-7); the property twin
-of a hand-written rule is each table's own (step 12).
+range from 2^62, and sees each take exactly what its schema takes. The twins of the hand-written rules: the auth
+tables' in `apps/inventory/test/server/AuthChecks.slow.test.ts`; the item's SKU, key and cost, and the replaced copy's
+cost, in `apps/inventory/test/server/ItemChecks.slow.test.ts`; `importBatch`'s, `importBatchRow`'s and the
+discontinued item's rules across columns in `packages/catalog/host/test/HandWrittenChecks.slow.test.ts`; and
+`activity_reference_trace` in `packages/access/host/test/ActivityChecks.slow.test.ts`.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
@@ -324,10 +329,14 @@ inside a transaction, not yet on D1)
 A rebuild of `confirmPlan` makes its trigger `confirmPlanGeneration` (migration 0013) again, as a rebuild of `item`
 makes the three search triggers again.
 
-Not built yet: step 12 adds the law refusing `PRAGMA foreign_keys` and the test that all four triggers (the
-three search triggers and `confirmPlanGeneration`) exist after migrating.
+A rebuild that drizzle-kit cannot declare in full is written as the earlier migration wrote it: the
+`confirmPlanPiece` reference stays `DEFERRABLE INITIALLY DEFERRED`.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+The migration check refuses a migration with `PRAGMA foreign_keys`, and
+`apps/inventory/test/server/ItemSearch.slow.test.ts` reads the four triggers a migrated database holds (the three
+search triggers and `confirmPlanGeneration`).
+
+Check: `bun run db:make-migrations -- --check`, `bun run test`
 
 ### TB-15. Our queries use Drizzle's core builders; writes run in our batch
 
@@ -453,7 +462,9 @@ Check: `bun run test`
 ### TB-18. What stays hand-written SQL is listed here, with its reason
 
 Drizzle cannot declare everything we store, and some statements it cannot build. Each one stays hand-written and is
-listed below with its reason. Step 14 adds what each store keeps raw.
+listed below with its reason: what a migration writes by hand, and the parts of a store's Drizzle-built statements
+written as SQL text that are a statement or a source of their own. An expression inside a Drizzle-built statement
+(a comparison, a `CASE`, a JSON function on a column) is Drizzle's `sql` template, not a statement, and is not listed.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), and at step 16 of goals/drizzle a reader who did not build it
 
@@ -469,6 +480,11 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), and at step 16 of goals/dri
 | `d1_migrations`, `__alchemy_migrations`, `__drizzle_migrations` | Migration tools | Wrangler, Alchemy and drizzle-kit own their respective ledgers. Generating a migration never creates a ledger. |
 | `modelCall` | Usage | Unused and scheduled for removal by the Alchemy uptake goal. Accounted for by name until the migration that removes it lands ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-migration-check-accounts-for-modelcall-by-name.md)). |
 | Every table rebuild | a `--custom` migration | TB-14 |
+| A one-row source, `(SELECT 1)`, under an `INSERT … SELECT` that writes only when its `WHERE` holds | `ConfirmPlanStore`, `DraftStore`, `ImportBatchStore` and `ItemRowStore`; `importConfirm`, `importLists`, `importRemoving`, `importTakeBack` and `importUploads` in `catalog-host`'s `internal/` | Drizzle builds a select only from a source (`from`), and a guarded write must write nothing in the same statement when its guard fails |
+| A one-row source carrying a bound value, `(SELECT ? AS actor) AS a`, beside a list's pieces | `importLists` | The same: the value is read inside the select that writes the rows |
+| `json_each(?)` as a source: a list's rows or keys bound as one JSON value | `ImportBatchStore`, `ItemStore`; `importConfirm`, `importLists` (with `importRows` and `pieces`, which make the value) | Drizzle has no table-valued function, and one bound value keeps a long list under D1's 100 bound values a statement (`D1BoundValuesLimit`) |
+| `IN (SELECT value FROM json_each(?))` and its `NOT IN` | `ItemRowStore`, `ItemStore`; `importConfirm`, `importFailed`, `importReads` and `importTakeBack` | `inArray` binds one value a member, and D1 takes 100 bound values a statement |
+| `MATCH` against `itemSearch`, as a `rowid IN (…)` filter and as an `EXISTS` for each phrase | `ItemStore` | Drizzle has neither the FTS5 table nor `MATCH` |
 
 ## The steps that build the checks
 

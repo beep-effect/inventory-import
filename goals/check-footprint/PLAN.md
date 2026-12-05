@@ -19,7 +19,7 @@ bound come before the steps that speed up, because a faster check that many agen
 | 2 | The hook cleans up after itself: at its start it removes the clones, base folders and refs whose process is gone; its clones go to a folder on disk and never to a tmpfs; the runner and the hook end turbo's whole process group, with a second signal after a limit; a killed run is shown to leave nothing. A push whose hook passed lands: the connection to the remote is kept alive or made again after the hook. A law in `bun run check` refuses a workflow file whose fingerprint in the hook's plan is stale, so the pull request that edits a workflow fails and not every later push | about 3 GiB of disk a night, the refs, no orphaned turbo, no passed push lost and no hour of refused pushes | step 1 for the kill test | doing [the hook cleans up](history/2026-12-05-the-hook-cleans-up.md) |
 | 3 | The hook joins the host's budget: its steps write their run where every other run looks, and their widths are ceilings that the sharing divides, with CI's own widths untouched | two pushes at once no longer twelve laws each at once beside every check | nothing | doing [the hook joins the budget](history/2026-12-04-the-hook-joins-the-budget.md) |
 | 4 | Every way in is bounded: a default worker count for Vitest in `vitest.shared.ts` that `VITEST_MAX_WORKERS` still overrides; the root's `test`, `lint` and `build` through the runner; a thread count from the run's share for `oxlint` and for the type checker where step 1 shows each takes one | a bare `vitest run` from 47 to 63 workers to the budget's four | step 1 for the tools' threads | doing [the app's build compiler](history/2026-12-04-the-app-build-compiler.md) |
-| 5 | Memory in the budget: the runner reads available memory and swap before it starts turbo, sizes its widths by what step 1 measured a task holds, and waits, saying so, while memory is under the floor | the bound the incident lacked | [decided](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-may-a-check-wait-for-memory.md); step 1 | todo |
+| 5 | Memory in the budget: the runner reads available memory and swap before it starts turbo, sizes its widths by what step 1 measured a task holds, and waits, saying so, while memory is under the floor | the bound the incident lacked | [decided](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-may-a-check-wait-for-memory.md); step 1 | doing [memory in the budget](history/2026-12-05-memory-in-the-budget.md) |
 | 6 | What every task hangs from: for a week of main's merges, count which upstream each moved (`patches:installed`, the CLI's `transit`, `@beep/cli-help`, `@beep/identity`, `@beep/schema`, `bun.lock`) and how many hashes changed; then name the files each dependent task reads of them in place of the whole package, each proved by the hash experiment both ways and held by a test | the largest: replays where today there are none, on the workstation, in the hook and on CI | nothing | todo |
 | 7 | The hook reads the workstation's shared cache and writes nothing to it, and says in its receipt how many tasks it replayed; `docs/publication.md` says so | up to a third of a push's task-seconds today, more after step 6 | [decided](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-what-the-pre-push-hook-may-replay.md) | todo |
 | 8 | The document chain in fewer processes: the seven `doc-*:check` of a package in one start of the CLI, and a light entry for `docs model` that loads the `docs` group alone; the worktrees' folders out of every law's root-wide inputs, held by `TurboCache.test.ts` | about 250 starts of the CLI on a cold run, and the primary clone's two cached laws replay | nothing | todo |
@@ -48,7 +48,23 @@ them; the incident does.
 
 ## Baseline
 
-Step 1 writes it here: the table of runs, each with the host's load when it was taken.
+Taken on 2026-12-04 under the pinned Node, label `baseline-20261205-node22`;
+[the baseline](history/2026-12-05-the-baseline.md) says what each number rests on. Medians, with the range or the
+most seen; the load is the host's when the case started.
+
+| Case | Runs | Wall | CPU | Private memory | Host load |
+| --- | --- | --- | --- | --- | --- |
+| `check:changed`, one file changed | 10 | 2m 36s (2m 34s to 3m 52s) | 1,281 s | 9.4 GiB (most 9.8 GiB) | 3.4 |
+| `bun run check`, warm: ten alone, four at once | 14 | 1m 50s (1m 26s to 3m 19s) | 701 s | 6.4 GiB (most 8.1 GiB) | 4.8 alone, 13.7 at once |
+| `promises:check` alone | 3 | 56s | 264 s | 5 GiB (most 5.4 GiB) | 7.7 |
+| The tooling CLI's type check alone | 3 | 2s | 8.2 s | mostly unseen (most 1.4 GiB) | 8.3 |
+| The tooling CLI's tests alone | 3, one failed | 55s | 318 s | 1.8 GiB (most 1.9 GiB) | 10.8 |
+| A push of one Markdown file | 3 | 12m 9s (11m 35s to 12m 9s) | 2,542 s | 8.5 GiB (most 9.2 GiB) | 7.9 |
+| A push of a code change | none | not measured | | | |
+| Two pushes at once | none | not measured | | | |
+
+The two push cases without a number were not run before Benjamin released the goal's held pull requests on
+2026-12-05; step 13 measures them without a "before".
 
 ## Choices made along the way
 
