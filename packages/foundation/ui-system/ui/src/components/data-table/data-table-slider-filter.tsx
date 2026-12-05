@@ -57,6 +57,11 @@ interface DataTableSliderFilterProps<TData extends RowData> {
   title?: string
 }
 
+/**
+ * Adjust the numeric filter bounds using a slider.
+ *
+ * @category constructors
+ */
 export function DataTableSliderFilter<TData extends RowData>({ column, ...props }: DataTableSliderFilterProps<TData>) {
   return (
     <Subscribe source={column.table.atoms.columnFilters} selector={() => column.getFilterValue()}>
@@ -319,4 +324,9 @@ function parseRangeBound(value: unknown) {
   return Number.isNaN(number) ? null : number
 }
 // Local change: the toolbar loads this module directly with React.lazy.
+/**
+ * Adjust the numeric filter bounds using a slider.
+ *
+ * @category constructors
+ */
 export default DataTableSliderFilter

@@ -72,6 +72,11 @@ type ConfigQuery<TColumns extends DataTableColumnConfigs> = DataTableQuery<
 
 type ColumnFilterParser<TColumnId extends string> = ReturnType<typeof getColumnFilterParser<TColumnId>>
 
+/**
+ * Column settings and query defaults used to configure a table.
+ *
+ * @category models
+ */
 export interface DataTableConfigOptions<TColumns extends DataTableColumnConfigs> {
   // Local change: `| undefined`, so a config built by `createDataTableConfig` (whose `id` is `string | undefined`)
   // can be handed to `useDataTable` under this repo's exact optional property types.
@@ -84,6 +89,11 @@ export interface DataTableConfigOptions<TColumns extends DataTableColumnConfigs>
   enableGlobalFilter?: boolean
 }
 
+/**
+ * The configured column metadata and query parser shared by table consumers.
+ *
+ * @category models
+ */
 export interface DataTableConfig<TColumns extends DataTableColumnConfigs = DataTableColumnConfigs> {
   readonly id: string | undefined
   readonly columns: TColumns
@@ -99,10 +109,25 @@ export interface DataTableConfig<TColumns extends DataTableColumnConfigs = DataT
   parse(search: LoaderInput): ConfigQuery<TColumns>
 }
 
+/**
+ * Table configuration options supplied independently of the column definitions.
+ *
+ * @category models
+ */
 export type DataTableConfigInput = Omit<DataTableConfigOptions<DataTableColumnConfigs>, "columns">
 
+/**
+ * The query type produced by a particular table configuration’s parser.
+ *
+ * @category models
+ */
 export type InferDataTableQuery<TConfig extends { parse: (search: never) => unknown }> = ReturnType<TConfig["parse"]>
 
+/**
+ * Build column-aware query parsers and defaults for a records table.
+ *
+ * @category constructors
+ */
 export function createDataTableConfig<const TColumns extends DataTableColumnConfigs>({
   id,
   columns,
@@ -168,12 +193,22 @@ export function createDataTableConfig<const TColumns extends DataTableColumnConf
   })
 }
 
+/**
+ * Recognize a prepared table configuration.
+ *
+ * @category predicates
+ */
 export function getIsDataTableConfig(
   config: DataTableConfigInput | undefined
 ): config is DataTableConfigInput & Omit<DataTableConfig, "parse"> {
   return config !== undefined && "stateParsers" in config
 }
 
+/**
+ * Apply the configured sorting and filter settings to a column definition.
+ *
+ * @category combinators
+ */
 export const applyColumnConfig: {
   (
     configs: DataTableColumnConfigs
@@ -211,6 +246,11 @@ export const applyColumnConfig: {
   }
 )
 
+/**
+ * Read the table settings represented by its column definitions.
+ *
+ * @category getters
+ */
 export function getColumnConfigs<TData extends RowData>(columns: readonly ColumnDef<DataTableFeatures, TData>[]) {
   const configs: DataTableColumnConfigs = {}
 
@@ -223,6 +263,11 @@ export function getColumnConfigs<TData extends RowData>(columns: readonly Column
   return configs
 }
 
+/**
+ * Encode table options and column settings in a reusable configuration key.
+ *
+ * @category converting
+ */
 export const getConfigInputKey: {
   (
     config: DataTableConfigInput
@@ -261,6 +306,11 @@ class ConfigInputKey extends S.Opaque<ConfigInputKey, { readonly brand: unique s
 
 const decodeConfigInputKey = S.decodeResult(S.fromJsonString(ConfigInputKey))
 
+/**
+ * Reconstruct a table configuration from its encoded key.
+ *
+ * @category converting
+ */
 export function createConfigFromInputKey(key: string) {
   // The key is only ever written by `getConfigInputKey`; one it did not write throws, as `JSON.parse` threw.
   const options: DataTableConfigOptions<DataTableColumnConfigs> = Result.getOrThrowWith(
@@ -270,6 +320,11 @@ export function createConfigFromInputKey(key: string) {
   return createDataTableConfig(options)
 }
 
+/**
+ * Find configured column identifiers without a corresponding column.
+ *
+ * @category getters
+ */
 export const getUnmatchedConfigIds: {
   <TData extends RowData>(
     columns: readonly ColumnDef<DataTableFeatures, TData>[]

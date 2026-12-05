@@ -1993,4 +1993,17 @@ function toastClipboardNotice({ variant, message }: ClipboardNotice) {
   else toast.success(message)
 }
 
-export { useDataGrid, type UseDataGridProps }
+export {
+  /**
+   * Create the table and interaction state consumed by the editable grid.
+   *
+   * @category constructors
+   */
+  useDataGrid,
+  /**
+   * The row data, column definitions and interaction settings supplied to the grid hook.
+   *
+   * @category models
+   */
+  type UseDataGridProps
+}

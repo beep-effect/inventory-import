@@ -124,6 +124,11 @@ interface DataTableFilterMenuProps<TData extends RowData> extends React.Componen
   disabled?: boolean
 }
 
+/**
+ * Create and manage the conditions used to filter the table.
+ *
+ * @category constructors
+ */
 export function DataTableFilterMenu<TData extends RowData>({ table, ...props }: DataTableFilterMenuProps<TData>) {
   return (
     <table.Subscribe

@@ -60,6 +60,11 @@ interface DataGridColumnHeaderProps<TData extends RowData, TValue> extends React
   header: Header<DataGridFeatures, TData, TValue>
 }
 
+/**
+ * Identify a column and open its available header controls.
+ *
+ * @category constructors
+ */
 export function DataGridColumnHeader<TData extends RowData, TValue>(props: DataGridColumnHeaderProps<TData, TValue>) {
   return (
     <Subscribe source={props.table.atoms.columnResizing} selector={(columnResizing) => columnResizing.isResizingColumn}>

@@ -38,6 +38,11 @@ interface DataTableRangeFilterProps<TData extends RowData> extends React.Compone
   }
 }
 
+/**
+ * Enter numeric bounds to restrict a column’s visible values.
+ *
+ * @category constructors
+ */
 export function DataTableRangeFilter<TData extends RowData>({
   filter,
   column,

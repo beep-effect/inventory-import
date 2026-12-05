@@ -67,6 +67,11 @@ interface DataGridProps<TData extends RowData>
   actionBar?: React.ReactNode
 }
 
+/**
+ * Browse and edit rows in a keyboard-navigable grid.
+ *
+ * @category constructors
+ */
 export function DataGrid<TData extends RowData>({
   table,
   dataGridRef,

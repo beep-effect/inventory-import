@@ -36,6 +36,11 @@ interface DataTableColumnHeaderProps<TData extends RowData, TValue> extends Reac
 
 const english = { ascending: "Asc", descending: "Desc", hide: "Hide" }
 
+/**
+ * Identify a table column and access its heading controls.
+ *
+ * @category constructors
+ */
 export function DataTableColumnHeader<TData extends RowData, TValue>({
   column,
   label = column.columnDef.meta?.label ?? column.id,

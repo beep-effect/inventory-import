@@ -108,6 +108,11 @@ const CELL_EDITOR_CLASS_NAME =
   "max-w-(--radix-popover-content-available-width) rounded-none p-0 ring-inset data-open:animate-none data-closed:animate-none"
 const CELL_BADGE_CLASS_NAME = "mt-0.5 mb-px h-4.25 px-1.5 py-0"
 
+/**
+ * Edit a short text value within its row.
+ *
+ * @category constructors
+ */
 export function ShortTextCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { onCommit, onCancel, textProps } = useEditableText(props)
 
@@ -118,6 +123,11 @@ export function ShortTextCell<TData extends RowData>(props: DataGridCellProps<TD
   )
 }
 
+/**
+ * Read or edit a cell containing several lines of text.
+ *
+ * @category constructors
+ */
 export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, rowHeight, isEditing, readOnly } = props
   const initialValue = getTextCellValue(useCellValue(cell))
@@ -241,6 +251,11 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
   )
 }
 
+/**
+ * Edit a numeric value using the column’s configured number options.
+ *
+ * @category constructors
+ */
 export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, isEditing, readOnly } = props
   const initialValue = getNumberCellValue(useCellValue(cell))
@@ -336,6 +351,11 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
   )
 }
 
+/**
+ * Follow a link from the grid or edit its address.
+ *
+ * @category constructors
+ */
 export function UrlCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { isEditing, isFocused } = props
   const { value, onCommit, onCancel, textProps } = useEditableText({
@@ -400,6 +420,11 @@ export function UrlCell<TData extends RowData>(props: DataGridCellProps<TData>) 
   )
 }
 
+/**
+ * Toggle a cell using the checkbox or switch configured for its column.
+ *
+ * @category constructors
+ */
 export function BooleanCell<TData extends RowData>(props: Omit<DataGridCellProps<TData>, "isEditing">) {
   const { cell, isFocused, readOnly } = props
   const value = getBooleanCellValue(useCellValue(cell))
@@ -474,6 +499,11 @@ export function BooleanCell<TData extends RowData>(props: Omit<DataGridCellProps
 
 const NO_OPTIONS: ColumnSelectOption[] = []
 
+/**
+ * Choose a single value from the column’s available options.
+ *
+ * @category constructors
+ */
 export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, rowHeight, isEditing, readOnly } = props
   const value = getOptionCellValue(useCellValue(cell))
@@ -542,6 +572,11 @@ export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData
   )
 }
 
+/**
+ * Choose several values and review the selected options in the cell.
+ *
+ * @category constructors
+ */
 export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, width, rowHeight, isEditing, readOnly } = props
   const rowId = cell.row.id
@@ -752,6 +787,11 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
   )
 }
 
+/**
+ * Read or change the calendar date stored in the row.
+ *
+ * @category constructors
+ */
 export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, rowHeight, isEditing, readOnly } = props
   const value = getDateCellValue(useCellValue(cell))
@@ -798,6 +838,11 @@ export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>)
   )
 }
 
+/**
+ * Review and manage the files attached to a row’s cell.
+ *
+ * @category constructors
+ */
 export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, width, rowHeight, isEditing, readOnly } = props
 

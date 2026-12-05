@@ -75,6 +75,11 @@ interface DataTableToolbarProps<TData extends RowData> extends React.ComponentPr
   search?: React.ReactNode
 }
 
+/**
+ * Search and filter records using the controls above the table.
+ *
+ * @category constructors
+ */
 export function DataTableToolbar<TData extends RowData>({
   table,
   globalFilterPlaceholder,

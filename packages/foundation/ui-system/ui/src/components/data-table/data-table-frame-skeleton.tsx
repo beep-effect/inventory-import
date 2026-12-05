@@ -25,6 +25,11 @@ function Bar(props: { seed: number; right?: boolean | undefined }) {
   return <Skeleton className={cn("h-3.5", width, props.right === true && "ml-auto")} />
 }
 
+/**
+ * See the table frame and column layout while records are loading.
+ *
+ * @category constructors
+ */
 export function DataTableFrameSkeleton(props: {
   caption: string
   columns: ReadonlyArray<FrameColumn>

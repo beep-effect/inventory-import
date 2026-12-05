@@ -53,6 +53,11 @@ const GLOBAL_FILTER_ID = "__global__"
 
 const filterResultsByRow = new WeakMap<object, Record<string, boolean>>()
 
+/**
+ * Test whether a value satisfies a table filter.
+ *
+ * @category predicates
+ */
 export const matchesFilter: {
   (filter: Pick<ColumnFilterItem, "operator" | "variant" | "value">): (cellValue: unknown) => boolean
   (cellValue: unknown, filter: Pick<ColumnFilterItem, "operator" | "variant" | "value">): boolean
@@ -127,11 +132,21 @@ type DataTableFilterFnDual = {
 
 // Local change: the table calls it row first; a call that starts with the column id (a string, never a row) returns
 // the test for a row. Its `filter` and `autoRemove` stay on it, as `constructFilterFn` left them.
+/**
+ * Test a row against the filter for the specified table column.
+ *
+ * @category predicates
+ */
 export const dataTableFilterFn: typeof dataTableFilterDef & DataTableFilterFnDual = Object.assign(
   dual<DataTableFilterFnDual, typeof dataTableFilterDef>((args) => !P.isString(args[0]), dataTableFilterDef),
   dataTableFilterDef
 )
 
+/**
+ * Build the row model that applies the table’s active filter conditions.
+ *
+ * @category constructors
+ */
 export function createDataTableFilteredRowModel<TFeatures extends TableFeatures, TData extends RowData>() {
   return (table: Table<TFeatures, TData>) => {
     const instance = asFilteringTable(table)
@@ -174,6 +189,11 @@ export function createDataTableFilteredRowModel<TFeatures extends TableFeatures,
   }
 }
 
+/**
+ * Build a column’s faceted row model for calculating available choices.
+ *
+ * @category constructors
+ */
 export function createDataTableFacetedRowModel<TFeatures extends TableFeatures, TData extends RowData>() {
   return (table: Table<TFeatures, TData>, columnId: string) => {
     const instance = asFilteringTable(table)

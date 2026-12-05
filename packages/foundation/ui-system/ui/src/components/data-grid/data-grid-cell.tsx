@@ -127,6 +127,11 @@ interface DataGridCellElementProps<TData extends RowData>
   commitOnEnter?: boolean
 }
 
+/**
+ * Focus, select or edit a cell within the grid.
+ *
+ * @category constructors
+ */
 export function DataGridCell<TData extends RowData>({
   cell,
   columnIndex,
@@ -367,6 +372,11 @@ const cellValueOf: {
   }
 )
 
+/**
+ * Read the current value of a cell in the grid.
+ *
+ * @category getters
+ */
 export function useCellValue<TData extends RowData>(cell: Cell<DataGridFeatures, TData>) {
   // Read to draw the cell again when its value changes; the value drawn is the cell's own, as upstream's snapshot was.
   useAtomValue(cellValueOf(cell.table, cell.row.id, cell.column.id))

@@ -99,6 +99,11 @@ interface DataGridSearchProps<TData extends RowData> {
   table: ReactTable<DataGridFeatures, TData, unknown>
 }
 
+/**
+ * Find matching cells and move between search results.
+ *
+ * @category constructors
+ */
 export function DataGridSearch<TData extends RowData>({ table }: DataGridSearchProps<TData>) {
   return (
     <table.Subscribe

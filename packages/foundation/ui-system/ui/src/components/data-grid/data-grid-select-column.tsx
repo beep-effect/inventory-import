@@ -30,6 +30,11 @@ interface GetDataGridSelectColumnOptions<TData extends RowData> extends Omit<
   debug?: boolean
 }
 
+/**
+ * Build the grid column used to select individual rows.
+ *
+ * @category constructors
+ */
 export function getDataGridSelectColumn<TData extends RowData>({
   size = 40,
   hitboxSize = "default",

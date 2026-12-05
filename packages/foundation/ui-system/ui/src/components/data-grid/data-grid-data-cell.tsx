@@ -84,6 +84,11 @@ const cellKept = Atom.family((_instance: string) =>
 /** A written cell's ref callbacks, one for each cell on screen, its table, row and column, and what writes it. */
 const writtenRefs = drawnRefs<HTMLDivElement>(0)
 
+/**
+ * Read the cell or edit it using the control selected by the column.
+ *
+ * @category constructors
+ */
 export const DataGridDataCell = React.memo(DataGridDataCellImpl, (prev, next) => {
   // Only the end of a scroll matters, when previews switch to full cells.
   if (prev.isScrolling && !next.isScrolling) return false

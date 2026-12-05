@@ -109,6 +109,11 @@ interface DataTableSortMenuProps<TData extends RowData> extends React.ComponentP
   disabled?: boolean
 }
 
+/**
+ * Choose the columns and directions that determine row order.
+ *
+ * @category constructors
+ */
 export function DataTableSortMenu<TData extends RowData>(props: DataTableSortMenuProps<TData>) {
   return (
     <Subscribe source={props.table.atoms.sorting}>

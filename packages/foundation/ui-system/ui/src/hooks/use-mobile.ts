@@ -24,6 +24,11 @@ export const phoneWidth: Atom.Atom<boolean> = Atom.readable((get) => {
   return window.innerWidth < MOBILE_BREAKPOINT
 })
 
+/**
+ * Observe whether the viewport falls within the phone-width breakpoint.
+ *
+ * @category predicates
+ */
 export function useIsMobile() {
   return useAtomValue(phoneWidth)
 }

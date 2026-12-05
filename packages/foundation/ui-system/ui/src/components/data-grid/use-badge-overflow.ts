@@ -36,6 +36,11 @@ interface GetBadgeListWidthProps<T> {
   badgeGap?: number | undefined
 }
 
+/**
+ * Measure the space occupied by a sequence of badges.
+ *
+ * @category getters
+ */
 export function getBadgeListWidth<T>({
   items,
   getLabel,
@@ -74,6 +79,11 @@ interface UseBadgeOverflowReturn<T> {
   containerWidth: number
 }
 
+/**
+ * Determine how many badges fit and how many must be represented by an overflow count.
+ *
+ * @category getters
+ */
 export function getBadgeOverflow<T>({
   items,
   getLabel,
@@ -125,6 +135,11 @@ export function getBadgeOverflow<T>({
   }
 }
 
+/**
+ * Track which badges fit as the available width changes.
+ *
+ * @category getters
+ */
 export function useBadgeOverflow<T>({
   items,
   getLabel,
@@ -151,6 +166,11 @@ export function useBadgeOverflow<T>({
   })
 }
 
+/**
+ * Discard the cached badge measurements before measuring again.
+ *
+ * @category programs
+ */
 export function clearBadgeWidthCache(): void {
   MutableHashMap.clear(badgeWidthCache)
 }

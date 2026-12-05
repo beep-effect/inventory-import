@@ -152,6 +152,11 @@ const tableColumnsOf: {
   }
 )
 
+/**
+ * Read records using the supplied columns and row presentation.
+ *
+ * @category constructors
+ */
 export function RecordsTable<Row extends RowData>(props: {
   /** What the table holds, for the scroll region and the screen reader ("Items in the system"). */
   caption: string

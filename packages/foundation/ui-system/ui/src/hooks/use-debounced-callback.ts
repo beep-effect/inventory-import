@@ -39,6 +39,11 @@ function useDebouncedCallbackOf<T extends (...args: never[]) => unknown>(
   return debounced
 }
 
+/**
+ * Wrap a callback so closely spaced calls share a delayed invocation.
+ *
+ * @category combinators
+ */
 export const useDebouncedCallback: {
   (delay: Duration.Input): <T extends (...args: never[]) => unknown>(callback: T) => DebouncedCallback<T>
   <T extends (...args: never[]) => unknown>(callback: T, delay: Duration.Input): DebouncedCallback<T>

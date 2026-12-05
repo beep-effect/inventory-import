@@ -49,6 +49,11 @@ const english = {
   empty: "No columns found."
 }
 
+/**
+ * Choose which table columns are visible.
+ *
+ * @category constructors
+ */
 export function DataTableViewOptions<TData extends RowData>({
   table,
   disabled,

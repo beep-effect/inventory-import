@@ -45,6 +45,11 @@ const MAX_OPERATOR_PART_COUNT = 3
 
 const LIST_OPERATORS = HashSet.make<ReadonlyArray<FilterOperator>>("inArray", "notInArray", "isBetween")
 
+/**
+ * Build a query parser for sorting by the permitted column identifiers.
+ *
+ * @category constructors
+ */
 export function getSortingStateParser<TColumnId extends string = string>(
   columnIds?: readonly TColumnId[] | HashSet.HashSet<TColumnId>
 ) {
@@ -69,6 +74,11 @@ export function getSortingStateParser<TColumnId extends string = string>(
   })
 }
 
+/**
+ * Build the parser for a column’s filter representation.
+ *
+ * @category constructors
+ */
 export const getColumnFilterParser: {
   (
     variant: FilterVariant
@@ -100,6 +110,11 @@ export const getColumnFilterParser: {
     )
 )
 
+/**
+ * Read an individual column filter from its serialized representation.
+ *
+ * @category converting
+ */
 export const parseColumnFilter: {
   (variant: FilterVariant, param: string): <TColumnId extends string>(id: TColumnId) => ColumnFilterItem<TColumnId>
   <TColumnId extends string>(id: TColumnId, variant: FilterVariant, param: string): ColumnFilterItem<TColumnId>
@@ -126,6 +141,11 @@ export const parseColumnFilter: {
   }
 )
 
+/**
+ * Encode an individual column filter for query state.
+ *
+ * @category converting
+ */
 export function serializeColumnFilter(filter: ColumnFilterItem) {
   const name = FILTER_OPERATORS[filter.operator]
   if (getIsValuelessOperator(filter.operator)) return name
@@ -140,6 +160,11 @@ export function serializeColumnFilter(filter: ColumnFilterItem) {
   return `${name}.${rawValue}`
 }
 
+/**
+ * Read the column filters represented by the supplied state.
+ *
+ * @category getters
+ */
 export const getColumnFilters: {
   (
     values: Partial<Record<string, unknown>>
@@ -170,6 +195,11 @@ function getIsFilterList<TColumnId extends string>(value: unknown): value is Col
   return A.isArray(value)
 }
 
+/**
+ * Order the column filters according to the supplied identifiers.
+ *
+ * @category combinators
+ */
 export const sortColumnFiltersByIds: {
   (columnIds: readonly string[]): <TFilter extends ColumnFilterItem>(filters: TFilter[]) => TFilter[]
   <TFilter extends ColumnFilterItem>(filters: TFilter[], columnIds: readonly string[]): TFilter[]

@@ -36,8 +36,18 @@ import { formatDate } from "@inventory/ui/components/data-table/format"
 
 import { $I } from "../../internal/identity.ts"
 
+/**
+ * The supported kinds of column filter controls.
+ *
+ * @category constants
+ */
 export const FILTER_VARIANTS = ["text", "number", "date", "boolean", "select"] as const
 
+/**
+ * Maps the filter editor’s operator keys to their query spellings.
+ *
+ * @category constants
+ */
 export const FILTER_OPERATORS = {
   iLike: "ilike",
   notILike: "not.ilike",
@@ -54,6 +64,11 @@ export const FILTER_OPERATORS = {
   isBetween: "between"
 } as const
 
+/**
+ * The available ways to combine column filters.
+ *
+ * @category constants
+ */
 export const JOIN_OPERATORS = ["and", "or"] as const
 
 // Local change: the variants and the operators as LiteralKits, so the data table branches on them with
@@ -131,8 +146,18 @@ export declare namespace OrderingOperators {
   export type Encoded = Extract<FilterOperator, "lt" | "lte" | "gt" | "gte">
 }
 
+/**
+ * The row counts offered by the default page-size selector.
+ *
+ * @category constants
+ */
 export const DEFAULT_PAGE_SIZE_OPTIONS = [10, 20, 30, 40, 50] as const
 
+/**
+ * The labels and values for ascending and descending order.
+ *
+ * @category constants
+ */
 export const SORT_ORDERS = [
   { label: "Asc", value: "asc" },
   { label: "Desc", value: "desc" }
@@ -199,6 +224,11 @@ const UNBOUNDED_RANGE: [number, number] = [-Infinity, Infinity]
 
 const DATA_TABLE_SELECTOR = '[data-slot="data-table"]'
 
+/**
+ * Resolve a column’s identifier from its explicit ID, dotted accessor key or text header.
+ *
+ * @category getters
+ */
 export function getColumnId<TData extends RowData>(column: ColumnDef<DataTableFeatures, TData>) {
   const accessorKey = "accessorKey" in column ? column.accessorKey : undefined
   return (
@@ -208,6 +238,11 @@ export function getColumnId<TData extends RowData>(column: ColumnDef<DataTableFe
   )
 }
 
+/**
+ * Read the column’s filter variant, defaulting to text.
+ *
+ * @category getters
+ */
 export function getFilterVariant(meta: DataTableColumnMeta | undefined): FilterVariant {
   return filterVariantNamed(meta?.variant)
 }
@@ -225,10 +260,20 @@ export function filterVariantNamed(variant: unknown): FilterVariant {
   )
 }
 
+/**
+ * Read numeric bounds and units when the column uses a number filter.
+ *
+ * @category getters
+ */
 export function getColumnNumberOptions(meta: DataTableColumnMeta | undefined): ColumnNumberOptions | undefined {
   return meta?.variant === "number" ? meta : undefined
 }
 
+/**
+ * Determine whether the table can offer a numeric range using configured or client-derived bounds.
+ *
+ * @category predicates
+ */
 export function getIsNumberRangeColumn<TData extends RowData>(column: Column<DataTableFeatures, TData>) {
   const options = getColumnNumberOptions(column.columnDef.meta)
   if (typeof options?.min === "number" && typeof options.max === "number") {
@@ -237,10 +282,20 @@ export function getIsNumberRangeColumn<TData extends RowData>(column: Column<Dat
   return column.table.options.manualFiltering !== true
 }
 
+/**
+ * Read the choices for a select filter, or an empty list for other variants.
+ *
+ * @category getters
+ */
 export function getColumnSelectOptions(meta: DataTableColumnMeta | undefined): ColumnSelectOption[] {
   return meta?.variant === "select" ? (meta.options ?? []) : []
 }
 
+/**
+ * Create the initial filter condition for a column using its configured editor.
+ *
+ * @category constructors
+ */
 export function getDefaultFilter<TData extends RowData>(column: Column<DataTableFeatures, TData>) {
   const variant = getFilterVariant(column.columnDef.meta)
 
@@ -252,16 +307,31 @@ export function getDefaultFilter<TData extends RowData>(column: Column<DataTable
   }
 }
 
+/**
+ * List the comparison operators available for a filter variant.
+ *
+ * @category getters
+ */
 export function getFilterOperators(filterVariant: FilterVariant) {
   return FILTER_OPERATORS_BY_VARIANT[filterVariant] ?? []
 }
 
+/**
+ * Choose the initial comparison operator for the specified filter editor.
+ *
+ * @category getters
+ */
 export function getDefaultFilterOperator(filterVariant: FilterVariant) {
   const operators = getFilterOperators(filterVariant)
 
   return operators[0]?.value ?? (filterVariant === "text" ? "iLike" : "eq")
 }
 
+/**
+ * Choose the comparison for a basic filter according to its variant and whether its value is a list.
+ *
+ * @category getters
+ */
 export const getPlainFilterOperator: {
   (isList: boolean): (variant: FilterVariant) => FilterOperator
   (variant: FilterVariant, isList: boolean): FilterOperator
@@ -273,10 +343,20 @@ export const getPlainFilterOperator: {
   return variant === "text" ? "iLike" : "eq"
 })
 
+/**
+ * Tell whether the condition tests emptiness without a comparison value.
+ *
+ * @category predicates
+ */
 export function getIsValuelessOperator(operator: FilterOperator) {
   return operator === "isEmpty" || operator === "isNotEmpty"
 }
 
+/**
+ * Adapt a comparison value to the scalar, list or empty form required by an operator.
+ *
+ * @category converting
+ */
 export const coerceFilterValue: {
   (operator: FilterOperator): (value: string | string[]) => string | string[]
   (value: string | string[], operator: FilterOperator): string | string[]
@@ -297,6 +377,11 @@ export const coerceFilterValue: {
   return value
 })
 
+/**
+ * Read a selectable filter’s scalar or multiple-choice value according to its operator.
+ *
+ * @category getters
+ */
 export function getSelectFilterValue(filter: ColumnFilterItem) {
   if (filter.operator === "inArray" || filter.operator === "notInArray") {
     return A.isArray(filter.value) ? filter.value : []
@@ -305,6 +390,11 @@ export function getSelectFilterValue(filter: ColumnFilterItem) {
   return typeof filter.value === "string" ? filter.value : undefined
 }
 
+/**
+ * Convert a filter input to text suitable for the table’s filter state.
+ *
+ * @category converting
+ */
 export function stringifyFilterValue(value: unknown): string {
   if (value == null) return ""
   if (value instanceof Date) return value.toISOString()
@@ -313,14 +403,29 @@ export function stringifyFilterValue(value: unknown): string {
   return String(value as string | number | boolean | bigint)
 }
 
+/**
+ * Derive the stable identifier for a column’s basic filter.
+ *
+ * @category converting
+ */
 export function getPlainFilterId(columnId: string) {
   return `${columnId}-filter`
 }
 
+/**
+ * Recognize the filter identity reserved for a column’s basic control.
+ *
+ * @category predicates
+ */
 export function getIsPlainFilter(filter: ColumnFilterItem) {
   return filter.operator === getPlainFilterOperator(filter.variant, A.isArray(filter.value))
 }
 
+/**
+ * Build a filter item for a basic column control from its identifier, variant and value.
+ *
+ * @category constructors
+ */
 export const createPlainFilter: {
   (
     variant: FilterVariant,
@@ -357,6 +462,11 @@ export const createPlainFilter: {
   }
 )
 
+/**
+ * Convert a table filter into the editor’s identified condition with its operator and variant.
+ *
+ * @category converting
+ */
 export const normalizeColumnFilter: {
   (variant: FilterVariant): (filter: ColumnFilter) => ColumnFilterItem
   (filter: ColumnFilter, variant: FilterVariant): ColumnFilterItem
@@ -390,6 +500,11 @@ export const normalizeColumnFilter: {
   }
 })
 
+/**
+ * Recover the value expected by the column’s basic filter control.
+ *
+ * @category getters
+ */
 export function getPlainFilterValue(filter: ColumnFilterItem): unknown {
   const { variant, value } = filter
 
@@ -434,6 +549,11 @@ export const asFilterItems: {
   A.map(filters, (filter) => (isFilterItem(filter) ? filter : normalizeColumnFilter(filter, variantOf(filter.id))))
 )
 
+/**
+ * Tell whether the condition tests emptiness or supplies a nonempty comparison value.
+ *
+ * @category predicates
+ */
 export function getIsActiveFilter(filter: ColumnFilterItem) {
   return (
     getIsValuelessOperator(filter.operator) ||
@@ -441,10 +561,20 @@ export function getIsActiveFilter(filter: ColumnFilterItem) {
   )
 }
 
+/**
+ * Keep the conditions that can affect the visible rows.
+ *
+ * @category getters
+ */
 export function getActiveFilters<TFilterItem extends ColumnFilterItem>(filters: TFilterItem[]): TFilterItem[] {
   return A.filter(filters, getIsActiveFilter)
 }
 
+/**
+ * Encode active conditions in a key independent of their order.
+ *
+ * @category converting
+ */
 export function getActiveFiltersKey(filters: ColumnFilterItem[]) {
   return stringify(
     A.sort(
@@ -454,6 +584,11 @@ export function getActiveFiltersKey(filters: ColumnFilterItem[]) {
   )
 }
 
+/**
+ * Check that a condition supplies a value accepted by its operator and filter variant.
+ *
+ * @category predicates
+ */
 export function getIsValidFilterValue(filter: ColumnFilterItem) {
   if (getIsValuelessOperator(filter.operator)) return true
 
@@ -510,12 +645,22 @@ export function parseFilterDate(value: unknown): Date | undefined {
   return O.getOrUndefined(O.map(parseFilterInstant(value), DateTime.toDateUtc))
 }
 
+/**
+ * Encode a local calendar date as a year, month and day for a filter.
+ *
+ * @category converting
+ */
 export function formatFilterDate(date: Date) {
   const month = pipe(String(date.getMonth() + 1), Str.padStart(2, "0"))
   const day = pipe(String(date.getDate()), Str.padStart(2, "0"))
   return `${date.getFullYear()}-${month}-${day}`
 }
 
+/**
+ * Read the parseable dates from a filter value in their original order.
+ *
+ * @category getters
+ */
 export function getFilterDates(value: ColumnFilterItem["value"]) {
   return A.flatMap(A.isArray(value) ? value : [value], (item) => {
     const date = parseFilterDate(item)
@@ -523,10 +668,20 @@ export function getFilterDates(value: ColumnFilterItem["value"]) {
   })
 }
 
+/**
+ * Write the selected calendar date to filter state, using empty text for an absent date.
+ *
+ * @category converting
+ */
 export function getFilterDateValue(date: Date | undefined) {
   return date === undefined ? "" : formatFilterDate(date)
 }
 
+/**
+ * Display a date or date interval in the filter control.
+ *
+ * @category formatting
+ */
 export function getDateFilterLabel(filter: ColumnFilterItem) {
   const [startDate, endDate] = getFilterDates(filter.value)
   if (startDate === undefined) return undefined
@@ -541,6 +696,11 @@ export function getDateFilterLabel(filter: ColumnFilterItem) {
 
 type RangeFilterOptions = { readonly bounds?: readonly [number, number] | undefined }
 
+/**
+ * Read the lower and upper numeric limits from their input fields.
+ *
+ * @category getters
+ */
 export const getRangeFilterBounds: {
   (options: RangeFilterOptions): (values: [string, string]) => [number | undefined, number | undefined]
   (values: [string, string], options: RangeFilterOptions): [number | undefined, number | undefined]
@@ -559,6 +719,11 @@ export const getRangeFilterBounds: {
   }
 )
 
+/**
+ * Read the numeric range when its endpoints satisfy the configured constraints.
+ *
+ * @category getters
+ */
 export const getValidRangeFilterBounds: {
   (options: RangeFilterOptions): (values: [string, string]) => [number | undefined, number | undefined] | null
   (values: [string, string], options: RangeFilterOptions): [number | undefined, number | undefined] | null
@@ -580,6 +745,11 @@ export const getValidRangeFilterBounds: {
   }
 )
 
+/**
+ * Return the accessible sort direction for the primary sort column.
+ *
+ * @category getters
+ */
 export const getAriaSort: {
   (columnId: string): (sorting: SortingState) => React.AriaAttributes["aria-sort"]
   (sorting: SortingState, columnId: string): React.AriaAttributes["aria-sort"]
@@ -589,12 +759,22 @@ export const getAriaSort: {
   return sort.desc ? "descending" : "ascending"
 })
 
+/**
+ * Read selected rows from the currently displayed row model.
+ *
+ * @category getters
+ */
 export function getVisibleSelectedRows<TData extends RowData>(table: Table<DataTableFeatures, TData>) {
   return A.filter(table.getRowModel().rows, (row) => row.getIsSelected())
 }
 
 type ColumnPinningOptions = { readonly isPinned?: ColumnPinningPosition | undefined }
 
+/**
+ * Compute sticky positioning for a column pinned to the start or end of the table.
+ *
+ * @category getters
+ */
 export const getColumnPinningStyle: {
   (
     options: ColumnPinningOptions
@@ -614,6 +794,11 @@ export const getColumnPinningStyle: {
   })
 )
 
+/**
+ * Collect the header and column size variables used to lay out the table.
+ *
+ * @category getters
+ */
 export function getColumnSizingStyle<TData extends RowData>(
   table: Table<DataTableFeatures, TData>
 ): React.CSSProperties {
@@ -636,6 +821,11 @@ export function getColumnSizingStyle<TData extends RowData>(
   return style
 }
 
+/**
+ * Recognize a target that accepts text so table shortcuts can yield to editing.
+ *
+ * @category predicates
+ */
 export function getIsEditableTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
 
@@ -647,6 +837,11 @@ export function getIsEditableTarget(target: EventTarget | null) {
   )
 }
 
+/**
+ * Determine whether the focused target belongs to the table that owns a keyboard shortcut.
+ *
+ * @category predicates
+ */
 export const getIsTableShortcutTarget: {
   (target: EventTarget | null): (element: Element | null) => boolean
   (element: Element | null, target: EventTarget | null): boolean

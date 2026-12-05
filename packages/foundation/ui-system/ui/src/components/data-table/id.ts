@@ -12,6 +12,11 @@ interface GenerateIdOptions {
   length?: number
 }
 
+/**
+ * Generate a random identifier using the supplied alphabet, length and optional prefix.
+ *
+ * @category programs
+ */
 export const generateId: {
   (inputOptions: GenerateIdOptions): (prefixOrOptions: string | GenerateIdOptions | undefined) => string
   (prefixOrOptions: string | GenerateIdOptions | undefined, inputOptions: GenerateIdOptions): string

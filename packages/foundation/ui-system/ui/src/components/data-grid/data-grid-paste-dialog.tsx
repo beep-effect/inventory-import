@@ -33,6 +33,11 @@ interface DataGridPasteDialogProps<TData extends RowData> {
   table: ReactTable<DataGridFeatures, TData, unknown>
 }
 
+/**
+ * Decide whether to add the extra rows needed for a paste.
+ *
+ * @category constructors
+ */
 export function DataGridPasteDialog<TData extends RowData>({ table }: DataGridPasteDialogProps<TData>) {
   return (
     <Subscribe source={table.atoms.pasteDialog}>

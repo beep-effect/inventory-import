@@ -181,6 +181,11 @@ export function refKey(deps: ReadonlyArray<unknown>): string {
 /** Whether the page runs in Firefox, read once: the grid lays its pinned columns out another way there. */
 let firefox: boolean | null = null
 
+/**
+ * Determine whether the browser identifies itself as Firefox.
+ *
+ * @category predicates
+ */
 export function getIsFirefox(): boolean {
   if (firefox === null) firefox = typeof navigator !== "undefined" && Str.includes("Firefox")(navigator.userAgent)
   return firefox

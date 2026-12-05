@@ -37,6 +37,11 @@ interface DataGridContextMenuProps<TData extends RowData> {
   dataGridRef: React.RefObject<HTMLDivElement | null>
 }
 
+/**
+ * Choose an action for the grid selection from its context menu.
+ *
+ * @category constructors
+ */
 export function DataGridContextMenu<TData extends RowData>(props: DataGridContextMenuProps<TData>) {
   return (
     <Subscribe source={props.table.atoms.contextMenu}>

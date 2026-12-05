@@ -18,6 +18,11 @@ const tones = {
   Outline: "border border-input bg-transparent text-foreground"
 } as const
 
+/**
+ * The visual treatment available for a status pill.
+ *
+ * @category models
+ */
 export type Tone = keyof typeof tones
 
 /**

@@ -641,4 +641,17 @@ function selectTableState(state: TableState<DataTableFeatures>) {
   }
 }
 
-export { useDataTable, type UseDataTableProps }
+export {
+  /**
+   * Create the records table with the configured columns and query state.
+   *
+   * @category constructors
+   */
+  useDataTable,
+  /**
+   * The inputs for building a table with sorting, filtering and pagination.
+   *
+   * @category models
+   */
+  type UseDataTableProps
+}

@@ -67,6 +67,11 @@ interface RowMapRef {
   readonly current: MutableHashMap.MutableHashMap<number, HTMLDivElement>
 }
 
+/**
+ * Shares a rendered row’s grid context with the cells beneath it.
+ *
+ * @category constants
+ */
 export const DataGridRowContext = React.createContext<DataGridRowContextValue | null>(null)
 
 type RowRef = (node: HTMLDivElement | null) => void
@@ -134,6 +139,11 @@ interface DataGridRowProps<TData extends RowData> extends React.ComponentProps<"
   isScrolling: boolean
 }
 
+/**
+ * Read the visible cells of a row, including selection and focus indicators.
+ *
+ * @category constructors
+ */
 export const DataGridRow = React.memo(
   DataGridRowImpl,
   (prev, next) =>

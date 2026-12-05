@@ -37,7 +37,14 @@ import { DataTableToolbar } from "./components/data-table/data-table-toolbar.tsx
 import { DataTable } from "./components/data-table/data-table.tsx"
 import { useDataTable } from "./hooks/use-data-table.ts"
 
-export type { ListColumn } from "./ListTable.runtime.ts"
+export type {
+  /**
+   * The column definition shared by the records list and its table runtime.
+   *
+   * @category models
+   */
+  ListColumn
+} from "./ListTable.runtime.ts"
 
 type ListTableProps<Row extends RowData> = {
   /** What the table holds, for the scroll region and the screen reader ("People in the organization"). */

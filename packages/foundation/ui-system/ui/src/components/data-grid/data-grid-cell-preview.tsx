@@ -69,6 +69,11 @@ interface DataGridCellPreviewProps<TData extends RowData> {
   showEndBorder: boolean
 }
 
+/**
+ * Read the displayed value in a preview of a grid cell.
+ *
+ * @category constructors
+ */
 export function DataGridCellPreview<TData extends RowData>({
   cell,
   columnIndex,

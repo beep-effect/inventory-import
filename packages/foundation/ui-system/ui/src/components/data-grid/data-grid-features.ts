@@ -122,6 +122,11 @@ import {
 } from "@inventory/ui/components/data-grid/data-grid-utils"
 
 // Local change: compose table actions as Effects and run them at the event boundary.
+/**
+ * The Effect returned by a grid action that finishes without a result value.
+ *
+ * @category models
+ */
 export type GridActionResult = Effect.Effect<void>
 
 type DataGridInstance = Table<DataGridFeatures, RowData>
@@ -2960,6 +2965,11 @@ function asDataGrid(table: object) {
   return table as DataGridInstance
 }
 
+/**
+ * The TanStack features registered for editable grid tables.
+ *
+ * @category constants
+ */
 export const dataGridFeatures = tableFeatures({
   cellSelectionFeature,
   columnFilteringFeature,
@@ -2990,4 +3000,9 @@ export const dataGridFeatures = tableFeatures({
   columnMeta: metaHelper<DataGridColumnMeta>()
 })
 
+/**
+ * The set of TanStack Table features installed on the editable grid.
+ *
+ * @category models
+ */
 export type DataGridFeatures = typeof dataGridFeatures

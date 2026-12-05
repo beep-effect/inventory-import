@@ -7,6 +7,11 @@
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+/**
+ * Display a date using the requested locale formatting options, returning empty text for a missing date.
+ *
+ * @category formatting
+ */
 export const formatDate: {
   (opts: Intl.DateTimeFormatOptions): (date: Date | undefined) => string
   (date: Date | undefined, opts: Intl.DateTimeFormatOptions): string

@@ -46,6 +46,11 @@ interface ParserBase<T> {
   }
 }
 
+/**
+ * Reads and writes a query parameter represented by a single string.
+ *
+ * @category models
+ */
 export interface SingleParser<T> extends ParserBase<T> {
   readonly type: "single"
   readonly parse: (value: string) => T | null
@@ -53,6 +58,11 @@ export interface SingleParser<T> extends ParserBase<T> {
   withDefault(defaultValue: NonNullable<T>): SingleParser<T> & { readonly defaultValue: NonNullable<T> }
 }
 
+/**
+ * Reads and writes a query parameter represented by multiple strings.
+ *
+ * @category models
+ */
 export interface MultiParser<T> extends ParserBase<T> {
   readonly type: "multi"
   readonly parse: (values: readonly string[]) => T | null
@@ -68,12 +78,27 @@ type ParserValue<P> = P extends { readonly defaultValue: infer D }
     ? T | null
     : never
 
+/**
+ * Maps each named query parser to its resulting value type.
+ *
+ * @category models
+ */
 export type ParserValues<P extends Record<string, AnyParser>> = { [K in keyof P]: ParserValue<P[K]> }
 
+/**
+ * The values that may be supplied to update the named query parameters.
+ *
+ * @category models
+ */
 export type ParserUpdate<P extends Record<string, AnyParser>> = {
   [K in keyof P]?: ParserValue<P[K]> | null
 }
 
+/**
+ * The address, search parameters or parameter record accepted by a query loader.
+ *
+ * @category models
+ */
 export type LoaderInput = string | URL | URLSearchParams | Record<string, string | string[] | undefined>
 
 const sameValue: {
@@ -81,6 +106,11 @@ const sameValue: {
   <T>(a: T, b: T): boolean
 } = dual(2, <T>(a: T, b: T): boolean => a === b)
 
+/**
+ * Build a single-value query parser from its read and write functions.
+ *
+ * @category constructors
+ */
 export function createParser<T>(options: {
   readonly parse: (value: string) => T | null
   readonly serialize: (value: T) => string
@@ -99,8 +129,18 @@ export function createParser<T>(options: {
   return parser
 }
 
+/**
+ * The query parser that preserves a parameter’s text.
+ *
+ * @category constants
+ */
 export const parseAsString = createParser<string>({ parse: (value) => value, serialize: String })
 
+/**
+ * The query parser for integer-valued parameters.
+ *
+ * @category constants
+ */
 export const parseAsInteger = createParser<number>({
   parse: (value) => {
     const number = Number.parseInt(value, 10)
@@ -109,6 +149,11 @@ export const parseAsInteger = createParser<number>({
   serialize: (value) => Math.round(value).toFixed()
 })
 
+/**
+ * Build a parser that accepts only the supplied string choices.
+ *
+ * @category constructors
+ */
 export function parseAsStringEnum<const T extends string>(values: readonly T[]) {
   return createParser<T>({
     parse: (value) => O.getOrNull(A.findFirst(values, (item) => item === value)),
