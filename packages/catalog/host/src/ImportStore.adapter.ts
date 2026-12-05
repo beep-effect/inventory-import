@@ -54,13 +54,10 @@ export const ImportStoreD1 = Layer.effect(
     const kit = yield* importStoreKit
     const reads = readsOf(kit)
     const { findDraft, findChanges, findOutcomes, findItems, findUploadRow } = reads
-    const uploads = uploadsOf({
-      ...kit,
-      ...reads
-    })
+    const uploads = yield* uploadsOf({ ...kit, ...reads })
     const staged = stagedOf({ ...kit, ...reads })
     const lists = listsOf({ ...kit, ...reads })
-    const removing = removingOf({ ...kit, stillOpen: uploads.stillOpen })
+    const removing = yield* removingOf(kit)
     const columns = columnsOf({
       ...kit,
       ...reads,
@@ -69,7 +66,7 @@ export const ImportStoreD1 = Layer.effect(
     })
     const confirming = confirmOf({ ...kit, ...lists })
     const takeBacks = takeBackOf({ ...kit, ...reads })
-    const failings = failedOf(kit)
+    const failings = yield* failedOf(kit)
 
     const beginUpload: ImportStoreShape["beginUpload"] = uploads.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = dual(
