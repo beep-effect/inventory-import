@@ -70,7 +70,6 @@ export const percentile: {
    * ```ts
    * import * as Duration from "effect/Duration"
    * import { pipe } from "effect/Function"
-   * import * as Num from "effect/Number"
 import * as O from "effect/Option"
    * import { percentile } from "./Census.rules.ts"
    *
@@ -86,7 +85,6 @@ import * as O from "effect/Option"
    *
    * ```ts
    * import * as Duration from "effect/Duration"
-   * import * as Num from "effect/Number"
 import * as O from "effect/Option"
    * import { percentile } from "./Census.rules.ts"
    *
