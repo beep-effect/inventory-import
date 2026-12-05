@@ -125,10 +125,12 @@ immediately above that call.
 - **Never a library the root already has.** `effect`, `@effect/*`, React and every package of the repository come
   from the root's install, as they are: `bun run beep scratch check` refuses one in the scratchpad's `package.json`, since a second
   copy of `effect` beside the packages' breaks them. So an experiment cannot try another version of a shared library.
-- **The root declares what an experiment imports.** Each package and shared library an experiment imports is in the
-  root's `package.json` (`workspace:*`, `catalog:`, or the version the packages pin), as a package declares its own:
-  Fallow reads the scratchpad against the root's manifest and refuses an import nothing declares. Ending an
-  experiment removes a root entry only it used, and Fallow names one left behind as unused.
+- **The root declares the libraries an experiment imports.** Each library an experiment imports is in the root's
+  `package.json` (`catalog:`, or the version the packages pin), and Fallow refuses an import nothing declares. The
+  repository's own packages (`@beep/*`, `@inventory/*`) are never root entries: a root `workspace:*` puts that
+  package's source into every turbo task's hash. Fallow reads the scratchpad as a workspace of its own
+  (`.fallowrc.jsonc`, `workspaces`) and accepts them there alone. Ending an experiment removes a root entry only it
+  used, and Fallow names one left behind as unused.
 - **Graduate or delete.** Graduating does not move code: move it into a package first, make `bun run check` pass
   there, then graduate, in the same change.
 - **A warning, not a failure:** `bun run beep scratch list` names an experiment older than 30 days or larger than 200 files.
