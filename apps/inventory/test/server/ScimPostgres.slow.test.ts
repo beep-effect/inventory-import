@@ -97,8 +97,18 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         )
       )
       expect(R.keys(requested)).toHaveLength(15)
-      // The storage migration precedes activation of the username plugin on the trial.
-      const stored = HashSet.add(expected, "user.username")
+      // Inventory owns the account recovery history. Better Auth only declares the fields it reads.
+      const stored = HashSet.union(
+        expected,
+        HashSet.make(
+          "user.username",
+          "accountRecovery.id",
+          "accountRecovery.memberId",
+          "accountRecovery.operatorId",
+          "accountRecovery.operatorName",
+          "accountRecovery.createdAt"
+        )
+      )
       expect(Eq.equals(actual, stored)).toBe(true)
       const plan = yield* Effect.promise(() => getMigrations(options, { throwOnUnsafe: false }))
       expect(plan.toBeCreated).toEqual([])
