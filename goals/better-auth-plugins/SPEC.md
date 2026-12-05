@@ -38,8 +38,8 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 | Username | access-host, access-web | A person signs in with a username in place of an address | Hosted browser: sign-in; a normalised collision is refused in the app's words | Open |
 | Phone Number | access-host, access-web, infra | A person verifies a number and uses it as decided | Hosted: a provider test number receives a code; an expired code and a recycled number are refused | Open, waits on the SMS decision |
 | Passkey | access-host, access-web | A person adds a passkey and signs in with it | Hosted browser with a virtual authenticator: enrol, sign in, remove; a preview origin is refused | Open, waits on the relying-party decision |
-| Google sign-in | access-host, access-web, infra | A person signs in with Google into their existing membership | Hosted: the real provider callback; an address with no approved account is refused | Open, waits on the linking decision |
-| Microsoft sign-in | access-host, access-web, infra | A person signs in with Microsoft into their existing membership | Hosted: the real provider callback; a changed address keeps the same person | Open, waits on the linking decision |
+| Google sign-in | access-host, access-web, infra | A person signs in with Google into their existing membership | Hosted: the real provider callback; an address with no approved account is refused | Open |
+| Microsoft sign-in | access-host, access-web, infra | A person signs in with Microsoft into their existing membership | Hosted: the real provider callback; a changed address keeps the same person | Open |
 | Google One Tap | access-host, access-web | The Google prompt signs a returning person in | Hosted browser: prompt and ordinary Google sign-in reach the same user; a dismissed prompt leaves the form | Open, after Google sign-in |
 | CAPTCHA | access-host, access-web, infra | Sign-in, sign-up and code requests carry a Turnstile challenge | Hosted: missing, reused and valid challenges through the Worker | Open |
 | i18n | access-host, access-web | Better Auth's refusals read in the person's language | Test: a shipped locale and the fallback, with the code unchanged | Open |
@@ -51,9 +51,9 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 | Capability | Owner | Outcome | Acceptance check | State |
 | --- | --- | --- | --- | --- |
 | Organization | access-host | Members, roles and invitations stay on the one membership authority | The role matrix through the plugin's routes and the Effect handlers | Credited: installed, three roles. Invitation delivery open |
-| Teams | access-domain, access-host, access-web | An admin groups members into teams | Hosted: create, add, remove; a member of another organization is refused | Open, waits on the team decision |
-| Team Permissions | access-domain, access-host | Team create, update and delete follow the organization role | Test per role, and hosted for one refusal | Open, waits on the team decision |
-| Dynamic Access Control | access-domain, access-host, access-web | An admin defines a role beyond the three | Hosted: grant, use, revoke; the same person in another organization is unaffected | Open, waits on the role decision |
+| Teams | access-domain, access-host, access-web | An admin groups members into teams | Hosted: create, add, remove; a member of another organization is refused | Open |
+| Team Permissions | access-domain, access-host | Team create, update and delete follow the organization role | Test per role, and hosted for one refusal | Open |
+| Dynamic Access Control | access-domain, access-host, access-web | An admin defines a role beyond the three | Hosted: grant, use, revoke; the same person in another organization is unaffected | Open |
 | Admin | access-host, access-web | A named operator administers accounts across organizations | Hosted: an organization admin is refused; an impersonation is recorded | Open, waits on the operator decision |
 | SSO with OIDC | access-host, access-web, infra | A member signs in through their organization's identity provider | Hosted: a real provider callback into the right organization | Open |
 | SSO with SAML | access-host, infra | The same through a SAML assertion | Hosted: service-provider flow, a replayed assertion refused | Open |
@@ -100,11 +100,8 @@ A production cutover of the authentication store, new spend, a DNS record of a l
 
 Each is asked by dialog before the step it blocks, and recorded in the [packet's decisions](../../explorations/better-auth/decisions/) or the root `decisions/`.
 
-- Which stages the PostgreSQL store serves while production stays where it is.
-- Account linking and recovery: which providers may open an existing account, and how a person without their second factor gets back in.
 - The passkey relying-party identifier.
 - The SMS provider, its countries and whether a number is an identity or a recovery channel.
-- What a team means for inventory, and whether roles beyond the three are stored.
 - Who is an operator, and whether impersonation exists.
 - Who owns a machine credential, for API keys and agents.
 - Billing ownership and entitlements, and which fields may leave for Dub.
@@ -128,3 +125,7 @@ Each is asked by dialog before the step it blocks, and recorded in the [packet's
 - [Email codes serve verified accounts only](../../decisions/2026-12-04-email-codes-serve-verified-accounts-only.md), for [an existing approved account](../../decisions/2026-12-03-first-email-otp-existing-account.md).
 - [Keep the other organization's session](../../explorations/better-auth/decisions/2026-12-04-preserve-other-organization-sessions.md); [the directory connection acts](../../explorations/better-auth/decisions/2026-12-03-directory-connection-acts.md).
 - [Resend delivered the hosted inbox](../../explorations/better-auth/decisions/2026-12-04-resend-for-hosted-inbox.md).
+- [PostgreSQL serves the integration stage, then staging](../../explorations/better-auth/decisions/2026-12-05-postgresql-serves-integration-then-staging.md).
+- [Google and Microsoft open a verified account only](../../decisions/2026-12-05-google-and-microsoft-open-a-verified-account-only.md).
+- [A lost second factor is recovery codes, then an operator](../../decisions/2026-12-05-a-lost-second-factor-is-recovery-codes-then-an-operator.md).
+- [A team is a group, and a defined role sits under the three](../../decisions/2026-12-05-a-team-is-a-group-and-a-defined-role-sits-under-the-three.md).
