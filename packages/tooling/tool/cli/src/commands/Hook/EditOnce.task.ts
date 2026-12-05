@@ -57,6 +57,7 @@ import type { Edited, LawHookAnswer } from "./EditHook.task.ts"
 import { askItsCheckout, editedIn, fromHere, idiomHints, lawHooksAnswerOn, sayAnswer } from "./EditHook.task.ts"
 import type { EditOutcome, FixStageEnd } from "./EditOnce.schema.ts"
 import { EditDone, EditEnding, EditRecord, EditTimes, LawFixed, editNotice, lawCountsOf } from "./EditOnce.schema.ts"
+import type { EditRecordsShape } from "./EditRecords.service.ts"
 import { EditRecords } from "./EditRecords.service.ts"
 import { codeFile } from "./Hook.rules.ts"
 import { EditWrite } from "./Hook.schema.ts"
@@ -445,6 +446,18 @@ const recordOf = (at: {
 }
 
 /**
+ * The record the context holds, as a test gives one (`EditRecords.layerAt`, `EditRecords.layerNone`), else the record of
+ * the clone the repository is in (`EditRecords.layer`).
+ */
+const recordsHere: Effect.Effect<EditRecordsShape, never, Repo | FileSystem.FileSystem | Path.Path> = Effect.flatMap(
+  Effect.serviceOption(EditRecords),
+  O.match({
+    onNone: () => Effect.provide(Effect.service(EditRecords), EditRecords.layer),
+    onSome: Effect.succeed
+  })
+)
+
+/**
  * One call of `hook edit` with its record line appended: the answer it says, none when the hook failed, counted as
  * `Erred`. Appending never fails the call.
  */
@@ -452,7 +465,7 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
   readonly payload: string
   readonly here: string
   readonly fixes: EditFixes
-}): Effect.fn.Return<O.Option<LawHookAnswer>, never, Repo | Platform | EditRecords> {
+}): Effect.fn.Return<O.Option<LawHookAnswer>, never, Repo | Platform> {
   const began = yield* DateTime.now
   const started = yield* Clock.currentTimeMillis
   const call = yield* editHookCall({ ...input, started }).pipe(
@@ -463,11 +476,11 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
     )
   )
   const total = yield* msSince(started)
-  const records = yield* EditRecords
+  const records = yield* recordsHere
   const line = yield* Effect.try(() => recordOf({ began, call, total })).pipe(Effect.option)
   yield* O.match(line, { onNone: () => Effect.void, onSome: records.append })
   return call.answer
-}, Effect.provide(EditRecords.layer))
+})
 
 /**
  * The program of `hook edit`: the refusals on standard error with exit 2, the notice and the idioms hint after them;

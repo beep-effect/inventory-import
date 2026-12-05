@@ -6,13 +6,13 @@
  * **Details**
  *
  * Past 2 MiB, about eight thousand lines, the file is moved to `edit-hook.1.ndjson`, replacing the one before, and a
- * new one is started, so the record keeps at most about 4 MiB.
+ * new one is started, so the record keeps at most about 4 MiB. Where the record is is the layer's to say: the clone's
+ * own file (`layer`), a file given (`layerAt`, for a test's own folder), or none (`layerNone`).
  *
  * @packageDocumentation
  */
 
 import * as ByteSize from "effect/ByteSize"
-import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -42,27 +42,18 @@ export interface EditRecordsShape {
   readonly append: (record: EditRecord) => Effect.Effect<void>
 }
 
-/**
- * The variable of the environment that names the record's file in place of the git common dir's, for a test.
- *
- * @category constants
- */
-export const EDIT_HOOK_RECORD_ENV = "BEEP_EDIT_HOOK_RECORD"
-
 /** The size past which the record is moved aside and a new one started. */
 const recordLimit = ByteSize.mebibytes(2)
 
 /**
- * The record's file: the one the environment names, else `beep/edit-hook.ndjson` in the git common dir of the
- * checkout the repository is in; none when git cannot name that dir.
+ * The clone's record file: `beep/edit-hook.ndjson` in the git common dir of the checkout the repository is in; none
+ * when git cannot name that dir.
  */
-const recordFile = Effect.fn("EditRecords.recordFile")(function* (): Effect.fn.Return<
+const cloneRecordFile = Effect.fn("EditRecords.cloneRecordFile")(function* (): Effect.fn.Return<
   O.Option<string>,
-  RepoError | Config.ConfigError,
+  RepoError,
   Repo | Path.Path
 > {
-  const named = yield* Config.option(Config.String(EDIT_HOOK_RECORD_ENV))
-  if (O.isSome(named)) return named
   const repo = yield* Repo
   const path = yield* Path.Path
   const answer = yield* repo.run("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: repo.root })
@@ -74,22 +65,12 @@ const recordFile = Effect.fn("EditRecords.recordFile")(function* (): Effect.fn.R
 /** Where a full record is moved: `edit-hook.1.ndjson` beside `edit-hook.ndjson`. */
 const archiveOf = Str.replace(/(\.ndjson)?$/, ".1.ndjson")
 
-/**
- * The members of `EditRecords` over the record's file, found once when the layer is built: none found, and every line
- * is dropped.
- */
-const editRecordsOf = Effect.fn("EditRecords.editRecordsOf")(function* (): Effect.fn.Return<
-  EditRecordsShape,
-  never,
-  Repo | FileSystem.FileSystem | Path.Path
-> {
+/** The members of `EditRecords` over the record's file: none, and every line is dropped. */
+const editRecordsAt = Effect.fn("EditRecords.editRecordsAt")(function* (
+  file: O.Option<string>
+): Effect.fn.Return<EditRecordsShape, never, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const file = yield* recordFile().pipe(
-    Effect.catchCause((cause) =>
-      Effect.logDebug("The edit hook's record has no file; no line is written", cause).pipe(Effect.as(O.none<string>()))
-    )
-  )
   /** Moves a file past the limit aside, replacing the one moved before; best effort, as two hooks may race to it. */
   const rotated = (to: string): Effect.Effect<void> =>
     Effect.flatMap(Effect.option(fs.stat(to)), (info) =>
@@ -117,6 +98,22 @@ const editRecordsOf = Effect.fn("EditRecords.editRecordsOf")(function* (): Effec
   return { append }
 })
 
+/** The members of `EditRecords` over the clone's record file, found once when the layer is built. */
+const cloneRecords = Effect.fn("EditRecords.cloneRecords")(function* (): Effect.fn.Return<
+  EditRecordsShape,
+  never,
+  Repo | FileSystem.FileSystem | Path.Path
+> {
+  const file = yield* cloneRecordFile().pipe(
+    Effect.catchCause((cause) =>
+      Effect.logDebug("The edit hook's record has no file; no line is written", cause).pipe(
+        Effect.as(O.none<string>())
+      )
+    )
+  )
+  return yield* editRecordsAt(file)
+})
+
 /**
  * The edit hook's record.
  *
@@ -124,11 +121,28 @@ const editRecordsOf = Effect.fn("EditRecords.editRecordsOf")(function* (): Effec
  */
 export class EditRecords extends Context.Service<EditRecords, EditRecordsShape>()($I.id("EditRecords")) {
   /**
-   * The record of the clone the repository is in: `<git common dir>/beep/edit-hook.ndjson`, or the file
-   * `BEEP_EDIT_HOOK_RECORD` names.
+   * The record of the clone the repository is in: `<git common dir>/beep/edit-hook.ndjson`.
    *
    * @category layers
    */
   static readonly layer: Layer.Layer<EditRecords, never, Repo | FileSystem.FileSystem | Path.Path> =
-    editRecordsOf().pipe(Effect.map(EditRecords.of), Layer.effect(EditRecords))
+    cloneRecords().pipe(Effect.map(EditRecords.of), Layer.effect(EditRecords))
+
+  /**
+   * The record in `file`, made with its folder at the first line: for a test, a file in its own folder.
+   *
+   * @category layers
+   */
+  static readonly layerAt = (file: string): Layer.Layer<EditRecords, never, FileSystem.FileSystem | Path.Path> =>
+    editRecordsAt(O.some(file)).pipe(Effect.map(EditRecords.of), Layer.effect(EditRecords))
+
+  /**
+   * No record: every line is dropped. For a test that runs the hook and is not about its record.
+   *
+   * @category layers
+   */
+  static readonly layerNone: Layer.Layer<EditRecords> = Layer.sync(EditRecords, () => {
+    const append: EditRecordsShape["append"] = () => Effect.void
+    return EditRecords.of({ append })
+  })
 }
