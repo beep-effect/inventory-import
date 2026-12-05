@@ -11,7 +11,7 @@
     // tests import from them.
     "mutants:sample": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@beep/schema#transit",
         "@beep/xlsx#transit",
@@ -32,7 +32,7 @@
     },
     "mutants": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@beep/schema#transit",
         "@beep/xlsx#transit",

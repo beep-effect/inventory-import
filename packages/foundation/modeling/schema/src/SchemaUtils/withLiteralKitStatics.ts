@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/SchemaUtils/withLiteralKitStatics.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ca239781a910:packages/foundation/modeling/schema/src/SchemaUtils/withLiteralKitStatics.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Reattach LiteralKit keyed helpers after a schema derivation that builds a new schema.
  *
@@ -31,11 +31,11 @@ export interface LiteralKitStatics<L extends A.NonEmptyReadonlyArray<SchemaAST.L
 // the interface.
 type LiteralKitStaticsRecord<L extends A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>> = Pick<
   LiteralKitSchema<L>,
-  "is" | "Enum" | "match" | "matchOrElse" | "toTaggedUnion"
+  "is" | "anyOf" | "Enum" | "match" | "matchOrElse" | "toTaggedUnion"
 >;
 
 /**
- * Copies a kit's keyed helpers (`is`, `Enum`, `match`, `matchOrElse`, `toTaggedUnion`) onto
+ * Copies a kit's keyed helpers (`is`, `anyOf`, `Enum`, `match`, `matchOrElse`, `toTaggedUnion`) onto
  * a schema derived from it.
  *
  * **Details**
@@ -67,6 +67,7 @@ export const withLiteralKitStatics = <const L extends A.NonEmptyReadonlyArray<Sc
   withStatics(
     (): LiteralKitStaticsRecord<L> => ({
       is: literalKit.is,
+      anyOf: literalKit.anyOf,
       Enum: literalKit.Enum,
       match: literalKit.match,
       matchOrElse: literalKit.matchOrElse,
