@@ -457,6 +457,7 @@ describe("displayed text is what SheetJS displayed", () => {
     ["*d0", false],
     ["*d0s", true],
     ["b3", false],
+    ["[mS]", false],
     ["_m0", false],
     ["\\h0", false]
   ] as const)("classifies %s with the reader's fill, escape and calendar rules", (code, expected) => {
@@ -491,7 +492,6 @@ describe("displayed text is what SheetJS displayed", () => {
       '"month"dd',
       "[Red][hh]",
       "[hh",
-      "[mS]",
       "0.00E-00",
       "0.00e-00",
       "General;0",
