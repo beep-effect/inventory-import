@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertDefined, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
@@ -22,7 +22,8 @@ import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
-import { LoginMethod, lastLoginMethodCookie } from "@beep/better-auth/LastLoginMethod"
+import { LoginMethod, lastLoginMethodCookie } from "@beep/better-auth/ClientSchema"
+import { readerTags } from "@beep/locale/LocaleTag"
 
 import { SignInCodeDelivery, SyntheticMailbox } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { authOptions, withSignInCodes } from "@inventory/access-host/AuthOptions"
@@ -65,7 +66,7 @@ const RequestBody = S.fromJsonString(S.Record(S.String, S.String))
 
 /** One POST: the route under /api/auth and its JSON body. */
 interface Sent {
-  readonly language?: string
+  readonly headers?: Readonly<Record<string, string>>
   readonly path: string
   readonly body: Record<string, string>
 }
@@ -104,10 +105,13 @@ const makeBrowser = Effect.fnUntraced(function* (input: { readonly secureCookies
     )
   )
   let jar = Cookies.empty
-  const post = Effect.fnUntraced(function* ({ path, body, language }: Sent): Effect.fn.Return<Answer, AuthCallFailed> {
+  const post = Effect.fnUntraced(function* ({
+    path,
+    body,
+    headers: extra
+  }: Sent): Effect.fn.Return<Answer, AuthCallFailed> {
     const json = yield* S.encodeEffect(RequestBody)(body).pipe(Effect.mapError(rejectedAuthCall))
-    const headers = new Headers({ "content-type": "application/json", origin })
-    if (language !== undefined) headers.set("accept-language", language)
+    const headers = new Headers({ ...extra, "content-type": "application/json", origin })
     const cookie = Cookies.toCookieHeader(jar)
     if (Str.isNonEmpty(cookie)) headers.set("cookie", cookie)
     const request = new Request(`${origin}/api/auth${path}`, { method: "POST", headers, body: json })
@@ -145,14 +149,14 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("the last sign-in me
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery> {
       const browser = yield* makeBrowser({ secureCookies: false })
       for (const [language, message] of [
-        ["es", "Correo electrónico o contraseña no válidos"],
-        ["es-MX", "Correo electrónico o contraseña no válidos"],
+        [readerTags.spanish, "Correo electrónico o contraseña no válidos"],
+        [readerTags.mexicanSpanish, "Correo electrónico o contraseña no válidos"],
         ["fr", "Invalid email or password"]
       ] as const) {
         const answer = yield* browser.post({
           path: "/sign-in/email",
           body: { email: approved.email, password: "a-wrong-long-password" },
-          language
+          headers: { "accept-language": language }
         })
         const body = yield* Effect.tryPromise({ try: () => answer.response.json(), catch: rejectedAuthCall })
         expect(answer.status).toBe(401)
@@ -177,8 +181,10 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("the last sign-in me
       const mark = yield* Effect.fromOption(Cookies.get(signedIn.set, lastLoginMethodCookie)).pipe(
         Effect.mapError(rejectedAuthCall)
       )
-      const sessionOptions = session.options ?? {}
-      const hintOptions = mark.options ?? {}
+      const sessionOptions = session.options
+      const hintOptions = mark.options
+      assertDefined(sessionOptions)
+      assertDefined(hintOptions)
       expect(sessionOptions.httpOnly).toBe(true)
       expect(hintOptions.httpOnly).not.toBe(true)
       expect(hintOptions.path).toBe(sessionOptions.path)

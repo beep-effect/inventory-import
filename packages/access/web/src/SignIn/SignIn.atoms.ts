@@ -11,8 +11,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import { NewOrganization } from "@beep/better-auth/ClientSchema"
-import { readLastLoginMethod } from "@beep/better-auth/LastLoginMethod"
+import { NewOrganization, readLastLoginMethod } from "@beep/better-auth/ClientSchema"
 
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -41,7 +40,7 @@ export const preloadAuth = Atom.fn((_: void) => withPageContext(auth.preload))
  * @category constants
  */
 export const previousLogin = Atom.make(() =>
-  typeof document === "undefined" ? O.none() : readLastLoginMethod(document.cookie)
+  O.flatMap(O.fromNullishOr(globalThis.document?.cookie), readLastLoginMethod)
 )
 
 /** Which of the page's two forms is shown. */

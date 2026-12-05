@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 
-import { LoginMethod, lastLoginMethodCookie, readLastLoginMethod } from "@beep/better-auth/LastLoginMethod"
+import { LoginMethod, lastLoginMethodCookie, readLastLoginMethod } from "@beep/better-auth/ClientSchema"
 
 describe("the last sign-in method shown to the browser", () => {
   it("reads each offered method when other cookies surround it", () => {

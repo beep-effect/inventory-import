@@ -1,4 +1,10 @@
-import { LoginMethod } from "@beep/better-auth/LastLoginMethod"
+/**
+ * Wording for the last sign-in method on this browser.
+ *
+ * @packageDocumentation
+ */
+
+import { LoginMethod } from "@beep/better-auth/ClientSchema"
 import type { Book } from "@beep/locale/Catalog"
 
 /**

@@ -14,7 +14,7 @@ import type * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, flow, memoize } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -34,12 +34,13 @@ import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned"
 import { organization } from "better-auth/plugins/organization"
 import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
 
+import { lastLoginMethodCookie } from "@beep/better-auth/ClientSchema"
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
 import { HookRefused, hook } from "@beep/better-auth/Hooks"
-import { lastLoginMethodCookie } from "@beep/better-auth/LastLoginMethod"
 import type { Translation } from "@beep/locale/Catalog"
 import * as Formatters from "@beep/locale/Formatters"
-import { Shipped, Translated } from "@beep/locale/LocaleTag"
+import type { Translated } from "@beep/locale/LocaleTag"
+import { Shipped, readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
 import { wordsFor } from "@beep/locale/Words"
 
@@ -248,15 +249,15 @@ const storedLanguages = Effect.fnUntraced(function* (
  * own, then their organization's default, then the browser's `Accept-Language`, then English.
  */
 const refusalLanguage = (context: GenericEndpointContext): Effect.Effect<Shipped> =>
-  Effect.map(storedLanguages(context), (stored) => {
-    const { tag } = ReaderSettings.resolve({
-      stored,
-      acceptLanguage: O.getOrUndefined(O.fromNullishOr(context.headers?.get("accept-language"))),
-      browserZone: undefined
-    })
-    // The resolution reads shipped languages only; the development preview is never among them.
-    return O.getOrElse(S.decodeUnknownOption(Shipped)(tag), () => Shipped.Enum.en)
-  })
+  Effect.map(
+    storedLanguages(context),
+    (stored) =>
+      ReaderSettings.preferences({
+        stored,
+        acceptLanguage: context.headers?.get("accept-language"),
+        browserZone: undefined
+      }).tag
+  )
 
 /** The book's translations, each language's as a record any code may be looked up in. */
 const refusalEntries: { readonly [Language in Translated]: Translation<typeof AuthRefusalCode> } = authRefusalBook
@@ -265,30 +266,18 @@ const refusalEntries: { readonly [Language in Translated]: Translation<typeof Au
  * Better Auth's refusals in `tag`, by code: each code the book has words for in that language (in Mexican Spanish,
  * its own or the Spanish). A code it lacks is left out, so its message stays the English Better Auth wrote.
  */
-const formatRefusals = (tag: Translated): Record<string, string> => {
+const formatRefusals = memoize(({ tag }: { readonly tag: Translated }): Record<string, string> => {
   const words = wordsFor(Formatters.make(Reader.make({ tag, zone: DateTime.zoneMakeNamedUnsafe("UTC") })))
   const translated = (code: AuthRefusalCode) =>
-    Translated.match(tag, {
-      es: () => P.hasProperty(refusalEntries.es, code),
-      "es-MX": () => P.hasProperty(refusalEntries["es-MX"], code) || P.hasProperty(refusalEntries.es, code)
-    })
+    P.hasProperty(refusalEntries[tag], code) || P.hasProperty(refusalEntries.es, code)
   return R.fromEntries(
     A.map(A.filter(AuthRefusalCode.literals, translated), (code) => [code, words.say(code, authRefusalBook)])
   )
-}
+})
 
-// Better Auth reads a language table only when a request fails. Format it once, on that first refusal.
-const lazyRefusals = (tag: Translated) => {
-  let cached = O.none<Record<string, string>>()
-  return () =>
-    O.getOrElse(cached, () => {
-      const messages = formatRefusals(tag)
-      cached = O.some(messages)
-      return messages
-    })
-}
-const spanishRefusals = lazyRefusals(Translated.Enum.es)
-const mexicanRefusals = lazyRefusals(Translated.Enum["es-MX"])
+// Each getter uses the same key so its formatted catalog is built only on the first refusal.
+const spanish = { tag: readerTags.spanish } as const
+const mexicanSpanish = { tag: readerTags.mexicanSpanish } as const
 
 /**
  * Better Auth's refusals in each language the app ships, by code. English, the default, holds none: an English
@@ -300,10 +289,10 @@ const mexicanRefusals = lazyRefusals(Translated.Enum["es-MX"])
 export const refusalTranslations = {
   en: {},
   get es() {
-    return spanishRefusals()
+    return formatRefusals(spanish)
   },
-  get "es-MX"() {
-    return mexicanRefusals()
+  get [readerTags.mexicanSpanish]() {
+    return formatRefusals(mexicanSpanish)
   }
 } satisfies Record<Shipped, Record<string, string>>
 
@@ -578,7 +567,7 @@ export const authRules = (input: AuthRulesInput) => {
         translations: refusalTranslations,
         defaultLocale: Shipped.Enum.en,
         detection: ["callback"],
-        getLocale: (context) => hook(refusalLanguage(context))
+        getLocale: flow(refusalLanguage, hook)
       })
     ]
   } satisfies Omit<BetterAuthOptions, "database" | "secret">
