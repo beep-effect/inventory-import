@@ -12,6 +12,8 @@ options:
   - "None until main is green"
 recommended: "Take-back fix and Alchemy move 3"
 answer: "Take-back fix and Alchemy move 3"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-05-the-agent-loop-and-standing-authority-goals-start-now#the agent-loop deploy and the standing-authority runtime proof stay idle"
 ---
 
 Question: which of the four idle goals launch now?
