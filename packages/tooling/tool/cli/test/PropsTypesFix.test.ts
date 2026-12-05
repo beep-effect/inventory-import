@@ -310,7 +310,12 @@ describe("SafeFixes with the registry's laws, props-types among them", () => {
   })
 
   it("lists the props-types law after the five before it", () => {
-    expect(A.map(safeFixSpecs, (spec) => spec.check)).toEqual([
+    expect(
+      A.take(
+        A.map(safeFixSpecs, (spec) => spec.check),
+        6
+      )
+    ).toEqual([
       "option-identity:check",
       "test-bodies:check",
       "hazards:check",

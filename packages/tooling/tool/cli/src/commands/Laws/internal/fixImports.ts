@@ -16,7 +16,7 @@ import * as Str from "effect/String"
 
 import { SpanEdit } from "../../Fix/Fix.schema.ts"
 import type { ImportUse, Span } from "./fixReads.ts"
-import { uncommented, valueImportsFrom, withLineBreak } from "./fixReads.ts"
+import { lineEnd, uncommented, valueImportsFrom, withLineBreak } from "./fixReads.ts"
 import type { Node } from "./tryCode.ts"
 import { child, nameOf, nodes } from "./tryCode.ts"
 
@@ -59,14 +59,6 @@ interface Named {
 
 /** The line break the file writes: `\r\n` when it has one, else `\n`. */
 const lineBreakOf = (source: string): string => (Str.includes("\r\n")(source) ? "\r\n" : "\n")
-
-/** The offset where the line an offset stands on ends, before its line break, or the end of the text. */
-const lineEnd =
-  (source: string) =>
-  (offset: number): number => {
-    const end = O.getOrElse(Str.indexOf("\n", offset)(source), () => source.length)
-    return Str.slice(end - 1, end)(source) === "\r" ? end - 1 : end
-  }
 
 /** The text of a span. */
 const textOf =

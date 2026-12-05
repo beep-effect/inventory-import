@@ -19,6 +19,7 @@ import {
   commentSpans,
   declaredIn,
   importOf,
+  lineEnd,
   plainArrow,
   quiet,
   readsOf,
@@ -162,7 +163,7 @@ const restOfLine =
   (source: string) =>
   (declaration: Node): Span => ({
     start: declaration.end,
-    end: O.getOrElse(Str.indexOf("\n", declaration.end)(source), () => source.length)
+    end: lineEnd(source)(declaration.end)
   })
 
 /** The span of a specifier with the comma and space between it and its neighbour: the next one, or else the one before. */

@@ -17,8 +17,12 @@ import * as Str from "effect/String"
 import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, preorder, sourceOf, specifierName, syntaxNodeTypes } from "./tryCode.ts"
 
-/** A node, the field of its parent it sits in, and that parent. */
-interface Edge {
+/**
+ * A node, the field of its parent it sits in, and that parent.
+ *
+ * @category models
+ */
+export interface Edge {
   /** The node the field is on. */
   readonly parent: Node
   /** The field of `parent` that holds `node`. */
@@ -119,8 +123,27 @@ const edgesOf = (parent: Node): ReadonlyArray<Edge> =>
       : A.map(A.appendAll(nodes(value), O.toArray(O.liftPredicate(value, isNode))), (node) => ({ parent, key, node }))
   )
 
-/** Every node under `program` with its parent and the field it sits in, in the order of the source. */
-const edgesIn = (program: Node): ReadonlyArray<Edge> =>
+/**
+ * Every node under `program` with its parent and the field it sits in, in the order of the source.
+ *
+ * **Example** (Reading the field an identifier sits in)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { edgesIn } from "./fixReads.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const program = O.getOrThrow(parsedAs({ file: "a.ts", source: "a.b" }).program)
+ * A.map(
+ *   A.filter(edgesIn(program), (edge) => edge.node.type === "Identifier"),
+ *   (edge) => edge.key
+ * ) // => ["object", "property"]
+ * ```
+ *
+ * @category getters
+ */
+export const edgesIn = (program: Node): ReadonlyArray<Edge> =>
   A.fromIterable(preorder(edgesOf(program), (edge: Edge) => edgesOf(edge.node)))
 
 /**
@@ -145,6 +168,18 @@ const edgesIn = (program: Node): ReadonlyArray<Edge> =>
 export const declaredIn = (program: Node): ReadonlyArray<Node> =>
   A.flatMap(edgesIn(program), (edge) => A.flatMap(fieldNodes(declaringFields)(edge.node), declaredBy))
 
+/** The import declarations at the top of the file from one module, an `import type` among them only with `typesToo`. */
+const declarationsFrom =
+  (program: Node) =>
+  (at: { readonly source: string; readonly typesToo: boolean }): ReadonlyArray<Node> =>
+    A.filter(
+      nodes(program["body"]),
+      (statement) =>
+        statement.type === "ImportDeclaration" &&
+        (at.typesToo || statement["importKind"] !== "type") &&
+        sourceOf(statement) === at.source
+    )
+
 /**
  * The declarations at the top of the file that import values from one module, in the order of the source; an
  * `import type` is not one.
@@ -167,27 +202,13 @@ export const declaredIn = (program: Node): ReadonlyArray<Node> =>
 export const valueImportsFrom =
   (program: Node) =>
   (source: string): ReadonlyArray<Node> =>
-    A.filter(
-      nodes(program["body"]),
-      (statement) =>
-        statement.type === "ImportDeclaration" && statement["importKind"] !== "type" && sourceOf(statement) === source
-    )
-
-/** Whether a declaration's kind is one `wanted` takes: a value import, or with `typesToo` an `import type` as well. */
-const kindTaken =
-  (wanted: WantedImport) =>
-  (declaration: Node): boolean =>
-    wanted.typesToo === true || declaration["importKind"] !== "type"
+    declarationsFrom(program)({ source, typesToo: false })
 
 /** The imports at the top of the file from the module `wanted` names, of a kind it takes. */
 const importsFrom =
   (program: Node) =>
   (wanted: WantedImport): ReadonlyArray<Node> =>
-    A.filter(
-      nodes(program["body"]),
-      (statement) =>
-        statement.type === "ImportDeclaration" && kindTaken(wanted)(statement) && sourceOf(statement) === wanted.source
-    )
+    declarationsFrom(program)({ source: wanted.source, typesToo: wanted.typesToo === true })
 
 /** Whether a specifier imports a value as `wanted` asks: of its kind, under its name, never renamed. */
 const importsAsWanted =
@@ -448,3 +469,24 @@ export const withLineBreak =
       O.map((mark) => end + mark.length),
       O.getOrElse(() => end)
     )
+
+/**
+ * The offset where the line an offset stands on ends: before its line break (`\r\n` or `\n`), or the end of the text.
+ *
+ * **Example** (Stopping before a Windows line break)
+ *
+ * ```ts
+ * import { lineEnd } from "./fixReads.ts"
+ *
+ * lineEnd("a; // b\r\nc")(2) // => 7
+ * lineEnd("a;")(1) // => 2
+ * ```
+ *
+ * @category getters
+ */
+export const lineEnd =
+  (source: string) =>
+  (offset: number): number => {
+    const end = O.getOrElse(Str.indexOf("\n", offset)(source), () => source.length)
+    return Str.slice(end - 1, end)(source) === "\r" ? end - 1 : end
+  }
