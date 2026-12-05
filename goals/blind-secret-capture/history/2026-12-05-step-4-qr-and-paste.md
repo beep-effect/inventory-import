@@ -43,27 +43,25 @@ the persistent signed-in agent browser and removal of an already recorded entry 
 
 ## Dedicated profile reuse
 
-`beep secrets paste --reuse-agent-profile` takes the same exclusive lease as the agent Chrome service and
-opens an idle profile on a fresh authenticated Xvfb display. Chrome closes normally over an inherited pipe
-so it can flush the profile. The command checks that the browser relinquished its profile lock and that the
-private display closed before writing to 1Password.
+[Benjamin chose to keep the existing profile and its native keyring](../../../explorations/agent-autonomy/decisions/2026-12-05-keep-the-existing-hidden-browser-profile.md).
+`beep secrets paste --reuse-agent-profile` starts a dedicated capture service instance on a fresh authenticated
+Xvfb display. The service uses the same profile lease and native keyring environment as the sign-in service.
+A private pipe carries the one browser shutdown request, and Chrome's reply descriptor goes to `/dev/null`.
+The command requires the service's clean-exit marker and closes the display before writing to 1Password.
 
-A localhost fixture exercised the real CLI, Chrome and masked KDE dialog with a persistent throwaway
-profile and a fake `op`. A sign-in button established the browser session on the first run. The next Chrome
-process reached the signed-in page directly. Both runs copied through the page, pasted once into the masked
-dialog, and produced the exact expected four-field receipt. Fake `op` checked the stdin value against its
-expected hash, verified the field reference and checked that the display authority had already disappeared.
-The planted value was absent from stdout and stderr. An independent Xvfb window and its clipboard and
-primary selections survived. The default route reached the sign-in page with a disposable profile.
+An isolated user manager ran the sign-in and capture units with real Chrome and `kdialog`, a throwaway
+profile, a localhost login, and fake `op`. The sign-in window stayed open when a competing capture was
+refused. After normal browser shutdown, capture reopened the signed-in page directly and accepted the
+single copy and masked paste. A second capture request was refused while that instance held the lease.
+Fake `op` verified the concealed stdin field against its expected hash and asserted that the display authority
+was already gone. The CLI returned the exact four receipt fields and omitted the full planted value.
 
-A concurrent capture attempt failed before opening a display. An older service declaration and one with
-automatic password-store selection also failed before opening a display. Cancellation and a simulated
-vault failure left the display and authority gone. The fixture supplied the service metadata through a
-stand-in for `systemctl`. The actual unit passed systemd syntax verification.
-
-The reuse option requires the loaded service to declare the basic password store for a profile already
-provisioned with that store. The shipped service selects its store automatically. Existing native keyring
-compatibility has no witness. The live service, its profile and the workstation clipboard stayed untouched.
+Cancellation and a simulated vault failure released the service, profile lease, X display and authority.
+The disposable route reached the sign-in page. An independent fixture X window and its clipboard and
+primary selections survived. The fixture also started an unlocked GNOME test keyring. Chrome stalled
+during D-Bus startup in that isolated setup, so the passing end-to-end run disabled the browser's buses
+in the fixture units only. The repository units keep the native keyring environment. KDE keyring access,
+the live profile and GitHub two-factor authentication have no witness from this run.
 
 ## Targeted history removal fixture
 

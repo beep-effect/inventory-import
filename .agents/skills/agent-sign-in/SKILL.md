@@ -46,7 +46,7 @@ skill_dir=.agents/skills/agent-sign-in
 profile_config="$HOME/.local/share/inventory-import-agent-chrome/config"
 install -d -m 0700 "$profile_config"
 install -d "$HOME/.config/systemd/user"
-install -m 0644 "$skill_dir"/inventory-import-agent-{display,chrome}.service "$HOME/.config/systemd/user/"
+install -m 0644 "$skill_dir"/inventory-import-agent-{display,chrome,capture@}.service "$HOME/.config/systemd/user/"
 install -m 0600 "$skill_dir/chrome-flags.conf" "$profile_config/chrome-flags.conf"
 XDG_RUNTIME_DIR="/run/user/$(id -u)" systemctl --user daemon-reload
 ```
@@ -58,12 +58,12 @@ display's clipboard.
 ### Reuse the profile for one masked capture
 
 Use `bun run beep secrets paste --reuse-agent-profile --source https://example.com/ --vault Agent --title "Service token"`
-when the dedicated profile is idle and was already provisioned with Chrome's basic password store. The loaded
-Chrome service must use the shared lease above and explicitly declare `--password-store=basic` in its Chrome
-arguments. The shipped sign-in service uses Chrome's automatic storage backend. Use the disposable capture
-route for that configuration. Reuse supports a known-compatible profile and makes no change to its password
-store. Use the display and authority printed by the command. It opens its own private display and closes that
-display and browser before writing to the vault. Without the flag, the command opens a disposable profile.
+when the source needs the existing signed-in profile. Install and reload the user services above first. The
+capture instance takes the same exclusive profile lease as the sign-in service and inherits the user manager's
+native keyring environment. If the profile is already in use, the capture exits and leaves its owner running.
+Use the display and authority printed by the command and initiate the copy on the source page. The masked
+dialog uses that display without a desktop session bus. The command confirms that the capture browser and
+display have closed before writing to the vault. Without the flag, it opens a disposable profile.
 
 ## Sign in or confirm access
 
