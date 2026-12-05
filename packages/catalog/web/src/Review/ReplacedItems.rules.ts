@@ -19,8 +19,15 @@ import { differenceLine } from "@inventory/catalog-domain/Review/Review.rules"
  * One stored item a confirm would replace, in words: its SKU, then each value that differs, as Items holds it and as
  * this file has it (the review's own line for a difference, which the row's question also says).
  *
- * @example replacingSentence({ sku: "SHH-9574", stored: [{ field: "name", stored: "Oak Foam Insert, edited", file: "Oak Foam Insert XL" }], words: englishWords })
- * // "SHH-9574: Name is “Oak Foam Insert, edited” in Items, “Oak Foam Insert XL” in this file"
+ * **Example** (Comparing the stored name with its proposed replacement)
+ *
+ * ```ts
+ * import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
+ * import { replacingSentence } from "@inventory/catalog-web/Review/ReplacedItems.rules"
+ *
+ * replacingSentence({ sku: "SHH-9574", stored: [{ field: "name", stored: "Oak Foam Insert, edited", file: "Oak Foam Insert XL" }], words: englishWords })
+ * // => "SHH-9574: Name is “Oak Foam Insert, edited” in Items, “Oak Foam Insert XL” in this file"
+ * ```
  */
 export const replacingSentence = (row: {
   readonly sku: string

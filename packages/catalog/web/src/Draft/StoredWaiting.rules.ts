@@ -212,7 +212,15 @@ export const storedFromText = (text: O.Option<string>): StoredWaiting =>
 /**
  * The waiting rows as they come back after a reload: written as this browser keeps them, and read again.
  *
- * @example keptForm(waiting(draft)) // what `Opened` finds after the page is loaded again
+ * **Example** (Keeping an empty waiting queue empty after a reload)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { keptForm } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
+ *
+ * O.isNone(keptForm(O.none()))
+ * // => true
+ * ```
  */
 export const keptForm = (waits: O.Option<Waiting>): O.Option<Waiting> =>
   waits.pipe(

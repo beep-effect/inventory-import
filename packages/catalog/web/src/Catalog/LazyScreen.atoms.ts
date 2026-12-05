@@ -24,9 +24,16 @@ import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
  * The screen `screen` loads, fetched once, when first drawn, and kept. It is keyed by the Effect itself, so each
  * screen is declared once at the top of its module and handed to `LazyScreen` by that name.
  *
- * @example
- * const matchStep = loadChunk(matchStepCode).pipe(Effect.map((module) => module.MatchStep))
- * const loaded = screenOf(matchStep)
+ * **Example** (Sharing the load between readers of the same screen)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { screenOf } from "@inventory/catalog-web/Catalog/LazyScreen.atoms"
+ *
+ * const load = Effect.succeed(() => null)
+ * screenOf(load) === screenOf(load)
+ * // => true
+ * ```
  */
 export const screenOf = perKey(<P>(screen: Effect.Effect<React.ComponentType<P>, ChunkNotLoaded>) =>
   Effect.suspend(() => pageRuntime().contextEffect)

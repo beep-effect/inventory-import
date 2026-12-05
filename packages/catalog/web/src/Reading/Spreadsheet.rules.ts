@@ -1,6 +1,6 @@
 /**
- * The one door to the spreadsheet reader. Importing this costs the first page load nothing: the reader, @beep/csv
- * and @beep/xlsx are separate chunks fetched when a file is chosen. Import types from the domain, values from here.
+ * The one door to the spreadsheet reader. Importing this costs the first page load nothing: the reader and the CSV and XLSX parsers
+ * are separate chunks fetched when a file is chosen. Import types from the domain, values from here.
  * The upload's worker (Reader.main.ts) does not come through here: it reads SpreadsheetReader.rules.ts itself, since
  * it is a bundle of its own. This door is for the tests and the app's server-side test support.
  *

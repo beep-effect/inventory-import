@@ -24,7 +24,16 @@ import { $I } from "../internal/identity.ts"
 /**
  * An item's unit cost as money: `costText` of its digits.
  *
- * @example costOf(BigDecimal.fromStringUnsafe("4.5")) // "$4.50"
+ * **Example** (Displaying a fractional dollar amount)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+ * import { costOf } from "@inventory/catalog-web/Items/ItemText.rules"
+ *
+ * costOf(S.decodeUnknownSync(UnitCost)("4.5"))
+ * // => "$4.50"
+ * ```
  */
 export const costOf = (cost: UnitCost): string => {
   const digits = costDigits(cost)
@@ -68,10 +77,23 @@ export type VendorShown = { readonly name: string; readonly preferred: boolean }
  * vendorsText([{ name: "Acme Industrial", preferred: false }]) // => "1 · none preferred"
  * ```
  *
- * @example vendorsText([{ name: "Acme Industrial", preferred: false }, { name: "Summit Polymers", preferred: true }])
- * // "2 · Summit Polymers preferred"
- * @example vendorsText([{ name: "Ridgeline Metals", preferred: true }, { name: "Acme Industrial", preferred: true }])
- * // "2 · Ridgeline Metals and Acme Industrial preferred"
+ * **Example** (Naming the preferred vendor among two suppliers)
+ *
+ * ```ts
+ * import { vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
+ *
+ * vendorsText([{ name: "Acme Industrial", preferred: false }, { name: "Summit Polymers", preferred: true }])
+ * // => "2 · Summit Polymers preferred"
+ * ```
+ *
+ * **Example** (Showing both names when the file marks two vendors preferred)
+ *
+ * ```ts
+ * import { vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
+ *
+ * vendorsText([{ name: "Ridgeline Metals", preferred: true }, { name: "Acme Industrial", preferred: true }])
+ * // => "2 · Ridgeline Metals and Acme Industrial preferred"
+ * ```
  */
 export const vendorsText = (vendors: ReadonlyArray<VendorShown>): string => {
   const preferred = A.map(
@@ -162,8 +184,14 @@ export const dimensionsCellText = (text: string): string =>
  * vendorsCellText('[{"vendor_name":"Keystone Components","vendor_sku":"KE-61') // => "Cut off · Keystone Components"
  * ```
  *
- * @example vendorsCellText('[{"vendor_name":"Acme Industrial","unit_cost":3.35,"is_preferred":true}]')
- * // "1 · Acme Industrial preferred"
+ * **Example** (Reading the preferred vendor from a spreadsheet cell)
+ *
+ * ```ts
+ * import { vendorsCellText } from "@inventory/catalog-web/Items/ItemText.rules"
+ *
+ * vendorsCellText('[{"vendor_name":"Acme Industrial","unit_cost":3.35,"is_preferred":true}]')
+ * // => "1 · Acme Industrial preferred"
+ * ```
  */
 export const vendorsCellText = (text: string): string =>
   O.match(

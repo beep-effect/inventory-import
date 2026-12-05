@@ -33,9 +33,10 @@ export type LazyScreenProps<P> = {
 /**
  * The screen `screen` loads, drawn with `props` once its code is here, or `NewerVersion` where it did not load.
  *
- * @example
- * const matchStep = loadChunk(matchStepCode).pipe(Effect.map((module) => module.MatchStep))
- * <LazyScreen screen={matchStep} props={{ view, table, canImport }} />
+ * **Details**
+ *
+ * For the match step, map the loaded module to its MatchStep component. Supply that Effect as the screen and
+ * pass the current view, table and import permission in the component props.
  */
 export function LazyScreen<P extends object>(props: LazyScreenProps<P>) {
   const result = useAtomSuspense(screenOf(props.screen), { includeFailure: true })

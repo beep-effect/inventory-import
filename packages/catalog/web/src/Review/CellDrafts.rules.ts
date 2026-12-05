@@ -182,7 +182,15 @@ const vendorFound = (piece: string): VendorDraft =>
  * was cut off, with every field that is there (a value cut short is kept as far as it goes, for the person to finish).
  * At most three, and at most the first marked preferred stays so.
  *
- * @example vendorsDraft('[{"vendor_name":"Keystone Components","vendor_sku":"KE-615') // [{ name: "Keystone Components", sku: "KE-615", ... }]
+ * **Example** (Recovering a partially typed vendor SKU)
+ *
+ * ```ts
+ * import { vendorsDraft } from "@inventory/catalog-web/Review/CellDrafts.rules"
+ *
+ * const vendors = vendorsDraft('[{"vendor_name":"Keystone Components","vendor_sku":"KE-615')
+ * vendors.map(({ name, sku }) => [name, sku])
+ * // => [["Keystone Components", "KE-615"]]
+ * ```
  */
 export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
   const entries: ReadonlyArray<VendorDraft> = O.match(

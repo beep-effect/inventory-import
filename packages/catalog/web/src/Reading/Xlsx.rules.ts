@@ -1,5 +1,5 @@
 /**
- * .xlsx bytes -> the grid of one sheet, with @beep/xlsx. The upload screen runs this inside its own module worker.
+ * .xlsx bytes -> the grid of one sheet, with the XLSX reader. The upload screen runs this inside its own module worker.
  * Every sheet is counted (the chooser lists each one's rows, and the sheet with the most data is read), and only
  * the chosen sheet's rows are built. The package keeps each cell as the file holds it; here a cell becomes the
  * app's `Cell`: its type, its text without coercion and the text Excel would display.

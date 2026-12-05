@@ -90,7 +90,17 @@ const screenOf = (key: string): O.Option<string> => {
  * The parts of the screen a saved-progress key of this version names, each as it was before the key escaped it, or
  * None for any other key. The inverse of the escaping `progressKey` gives a part.
  *
- * @example screenParts(progressKey({ ...scope, screen: "import:ab%c:waiting:t1" })) // some(["import", "ab%c", "waiting", "t1"])
+ * **Example** (Recovering an import ID with a literal percent sign)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
+ * import { screenParts } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
+ *
+ * const key = progressKey({ organizationId: "org", memberId: "reader", screen: "import:ab%c:waiting:t1" })
+ * O.getOrNull(screenParts(key))
+ * // => ["import", "ab%c", "waiting", "t1"]
+ * ```
  */
 export const screenParts = (key: string): O.Option<ReadonlyArray<string>> =>
   O.map(screenOf(key), (screen) => A.map(Str.split(screenSeparator)(screen), Str.replaceAll(escapedPercent, "%")))
