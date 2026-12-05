@@ -27,6 +27,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
+      - name: Install ripgrep for the CLI published-search test
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ripgrep && rg --version
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
       - name: Pin the current main for both the seed and the hook
         run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main && git branch --force main origin/main
       - name: Prepare the exact prospective tree for the cache seed
@@ -38,11 +44,14 @@ jobs:
       - name: Install the seed tree
         working-directory: ${{ runner.temp }}/step7-seed
         run: bun install --frozen-lockfile
-      - name: Warm the local Turbo cache with real documentation tasks
+      - name: Warm the package lint tasks selected by preflight
         working-directory: ${{ runner.temp }}/step7-seed
-        run: bun run beep check laws --shard documentation
+        run: bunx --no-install turbo run lint --filter=@beep/repo-cli --filter=@inventory/catalog-domain --summarize
         env:
           TURBO_CACHE: local:rw
+      - name: Save the seeded task hashes
+        working-directory: ${{ runner.temp }}/step7-seed
+        run: jq -s '[.[] | .tasks[] | {taskId, hash}]' .turbo/runs/*.json > "$RUNNER_TEMP/step7-evidence/seed-tasks.json"
       - name: Record cache file names, sizes and modification times
         run: find "$TURBO_CACHE_DIR" -type f -printf '%P %s %T@\n' | LC_ALL=C sort > "$RUNNER_TEMP/step7-evidence/before.txt"
       - run: test -s "$RUNNER_TEMP/step7-evidence/before.txt"
