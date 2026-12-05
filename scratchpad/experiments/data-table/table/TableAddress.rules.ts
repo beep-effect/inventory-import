@@ -828,7 +828,7 @@ const namedBefore = (parts: ReadonlyArray<string>, index: number, name: string):
  * a calculation its column does not offer, another `coverage`, a column that may not be grouped (a list, a group of
  * fields) or one grouped twice, a column ordered twice, a width that is not a whole number from 48 to 800, a second
  * width of a column, a pin to the end (a link pins to the start only; a column the definition holds at the end stays
- * there) or a key said twice (its first is read), is refused with why; the rest still apply. A closed path that names no group is kept harmlessly.
+ * there, so a pin of it to the start is refused too) or a key said twice (its first is read), is refused with why; the rest still apply. A closed path that names no group is kept harmlessly.
  * The columns come out grouped by where they are held.
  *
  * @category rules
@@ -849,7 +849,8 @@ export const readView: {
     O.map(shown, (names) => A.filter(hiddenOf(options.base), (name) => !A.contains(names, name)))
   )
   // Decided (a link cannot pin a column to the end): `<column>.end` is refused with a note, unless the table's own
-  // definition holds that column at the end, which the address then only repeats.
+  // definition holds that column at the end, which the address then only repeats; `<column>.start` of such a column
+  // cannot move it, so it is refused with a note too.
   const heldAtEnd = (name: string) =>
     A.some(options.base.columns, (column) => column.property === name && ColumnPin.is.End(column.pin))
   const pins = O.map(at("pin"), (text) =>
@@ -860,7 +861,9 @@ export const readView: {
       return dot > 0 && (side === "start" || side === "end") && known(name)
         ? side === "end" && !heldAtEnd(name)
           ? Result.fail(`pin: "${part}" pins to the end, which a link cannot`)
-          : Result.succeed([name, side === "start" ? "Start" : "End"] as const)
+          : side === "start" && heldAtEnd(name)
+            ? Result.fail(`pin: "${part}" pins a column this table holds at the end`)
+            : Result.succeed([name, side === "start" ? "Start" : "End"] as const)
         : Result.fail(`pin: "${part}"`)
     })
   )

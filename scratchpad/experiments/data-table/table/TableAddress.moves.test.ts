@@ -191,6 +191,13 @@ describe("moving, pinning and sizing in the address", () => {
     ])
     const left = readView([["pin", "unitCost.start"]], heldOptions)
     expect([left.refused, pinOf(left.value, "createdAt")]).toEqual([[], O.some("End")])
+    // A pin to the start of that column cannot move it, so the note names it rather than dropping it unsaid.
+    const moved = readView([["pin", "createdAt.start,unitCost.start"]], heldOptions)
+    expect([moved.refused, pinOf(moved.value, "createdAt"), pinOf(moved.value, "unitCost")]).toEqual([
+      ['pin: "createdAt.start" pins a column this table holds at the end'],
+      O.some("End"),
+      O.some("Start")
+    ])
     // A person's pin beside the definition's reads back as it was written.
     const pinned = sure(pinColumn(held, held, name("unitCost"), room))
     expect(readView(writeView(pinned, heldOptions), heldOptions)).toEqual({ value: pinned, refused: [] })
