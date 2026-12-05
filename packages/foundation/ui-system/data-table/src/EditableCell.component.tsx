@@ -121,7 +121,7 @@ const takeFocus = (input: HTMLInputElement | null): void => {
 }
 
 // The words a refusal's or a box's popover says, tied to what it is about.
-const Words = (props: { readonly id: string; readonly children: React.ReactNode }) => (
+const ProblemPopover = (props: { readonly id: string; readonly children: React.ReactNode }) => (
   <PopoverContent
     {...editorMark}
     id={props.id}
@@ -249,7 +249,7 @@ const BoxEditor = <Row,>(
           </InputGroup>
         </div>
       </PopoverAnchor>
-      <Words id={wordsId}>{O.getOrNull(props.problem)}</Words>
+      <ProblemPopover id={wordsId}>{O.getOrNull(props.problem)}</ProblemPopover>
     </Popover>
   )
 }
@@ -401,7 +401,7 @@ const AnsweredCell = <Row,>(
         }}
       >
         {StateOf.guards.Conflicted(props.state) ? (
-          <ConflictWords kit={kit} column={column} state={props.state} close={close} />
+          <ConflictPopover kit={kit} column={column} state={props.state} close={close} />
         ) : (
           <span className="text-destructive">{props.state.problem.words}</span>
         )}
@@ -411,7 +411,7 @@ const AnsweredCell = <Row,>(
 }
 
 // The conflict's sentence and its two choices, neither filled: which value is right has no default.
-const ConflictWords = <Row,>(props: {
+const ConflictPopover = <Row,>(props: {
   readonly kit: CellEditKit<Row>
   readonly column: ResolvedColumn<Row>
   readonly state: State.Conflicted

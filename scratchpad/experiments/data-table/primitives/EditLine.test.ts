@@ -17,7 +17,7 @@ import { loadSampleItems } from "../source/SampleItems.layer.ts"
 import { CellAt, EditValue, RecordKey } from "@beep/table-schema/Edit"
 import { Message } from "@inventory/data-table/values/Message.value"
 import { EditLine } from "@inventory/data-table/values/EditLine.value"
-import { cellWords, lineAfterStep } from "@inventory/data-table/EditLine.rules"
+import { cellSentence, lineAfterStep } from "@inventory/data-table/EditLine.rules"
 
 const cellOf = (row: string, property: string) =>
   CellAt.make({ row: RecordKey.make(row), property: PropertyApiName.make(property) })
@@ -80,9 +80,9 @@ describe("a value on the line, as its cell prints it", () => {
       const wrap = itemsDerived.row(O.getOrThrow(A.findFirst(Messy, (item) => item.name === "Brass Pallet Wrap")))
       const cost = columnOf("unitCost")
       const quantity = columnOf("quantityOnHand")
-      expect(cellWords(cost, wrap, decimal("0.57"))).toEqual(O.some("$0.57"))
-      expect(cellWords(cost, wrap, decimal("1.005"))).toEqual(O.some("$1.005"))
-      expect(cellWords(quantity, wrap, EditValue.cases.Integer.make({ value: 1680 }))).toEqual(O.some("1,680 BX"))
+      expect(cellSentence(cost, wrap, decimal("0.57"))).toEqual(O.some("$0.57"))
+      expect(cellSentence(cost, wrap, decimal("1.005"))).toEqual(O.some("$1.005"))
+      expect(cellSentence(quantity, wrap, EditValue.cases.Integer.make({ value: 1680 }))).toEqual(O.some("1,680 BX"))
       // The cell itself prints the same.
       expect(O.getOrThrow(cost.previewAs(wrap, O.getOrThrow(cost.writes)))).toBe("$0.57")
     })
@@ -93,8 +93,8 @@ describe("a value on the line, as its cell prints it", () => {
     Effect.fnUntraced(function* () {
       const { Messy } = yield* loadSampleItems()
       const row = itemsDerived.row(O.getOrThrow(A.head(Messy)))
-      expect(cellWords(columnOf("unitCost"), row, EditValue.cases.Blank.make({}))).toEqual(O.none())
-      expect(cellWords(columnOf("quantityOnHand"), row, EditValue.cases.NotOwn.make({ shown: "21.5" }))).toEqual(
+      expect(cellSentence(columnOf("unitCost"), row, EditValue.cases.Blank.make({}))).toEqual(O.none())
+      expect(cellSentence(columnOf("quantityOnHand"), row, EditValue.cases.NotOwn.make({ shown: "21.5" }))).toEqual(
         O.none()
       )
     })

@@ -18,7 +18,7 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { itemsDerived } from "../ItemsDerived.data.ts"
-import { cannotHoldWords, unreadWords } from "@inventory/data-table/EditWords.data"
+import { checkWords, unreadWords } from "@inventory/data-table/EditWords.data"
 import { heldRepresentation } from "@inventory/data-table/Classify.rules"
 import type { CellAt, RecordKey, Revision } from "@beep/table-schema/Edit"
 import { CellEdit, ColumnAccess, EditProblem, EditValue } from "@beep/table-schema/Edit"
@@ -149,7 +149,7 @@ export const heldItemsWrite = Effect.fnUntraced(function* (table: DefinedTable<I
       return yield* Effect.fail(SaveRefused.ChangedMeanwhile({ stored: row, revision: found.item.revision }))
     }
     const cannotHold = SaveRefused.Invalid({
-      problem: problemOf(column, `${column.label} ${cannotHoldWords} ${floorReading(column).show(edit.after)}.`)
+      problem: problemOf(column, `${column.label} ${checkWords.cannotHold} ${floorReading(column).show(edit.after)}.`)
     })
     const value = heldValue(column, edit.after)
     if (O.isNone(value)) return yield* Effect.fail(cannotHold)

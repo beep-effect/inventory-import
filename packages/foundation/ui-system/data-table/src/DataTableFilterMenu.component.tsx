@@ -68,6 +68,7 @@ import {
 import { DataTableRangeFilter } from "./DataTableRangeFilter.component.tsx"
 import { draftOf, textsFor } from "./FilterMenu.rules.ts"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
+import { joinWords } from "./QueryWords.data.ts"
 import { dateOfDay, dayOfDate, daysLabel } from "./RangeFilter.rules.ts"
 import type { FilterMenuRow } from "./values/FilterMenuState.value.ts"
 import type { RowDraft } from "./values/FilterMenuState.value.ts"
@@ -404,9 +405,6 @@ function DataTableFilterItem({
     </SortableItem>
   )
 }
-
-// The join's words as today's menu shows them.
-const joinWords: { readonly [K in Join]: string } = { And: "and", Or: "or" }
 
 interface FilterJoinOperatorProps {
   readonly index: number

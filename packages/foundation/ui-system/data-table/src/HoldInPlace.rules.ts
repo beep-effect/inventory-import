@@ -10,7 +10,7 @@ import * as A from "effect/Array"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 
-import { goneWords, heldWords } from "./EditWords.data.ts"
+import { checkWords, heldWords } from "./EditWords.data.ts"
 import { HeldMove } from "./values/HeldMove.value.ts"
 
 /**
@@ -86,7 +86,7 @@ export const heldMove = (input: {
  */
 export const heldMoveSentence = (move: HeldMove): string =>
   HeldMove.match(move, {
-    Removed: () => goneWords,
+    Removed: () => checkWords.gone,
     Leaves: () => heldWords.leaves,
     Regroups: ({ group }) => `${heldWords.regroups.before} ${group}: ${heldWords.regroups.after}`,
     Reorders: () => heldWords.reorders

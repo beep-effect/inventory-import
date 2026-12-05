@@ -19,7 +19,9 @@ import { NumericKind, PropertyTypeKind } from "@beep/table-schema/DataTypeValues
 import type { PropertyType } from "@beep/table-schema/Property"
 
 import { cellWords } from "./CellWords.data.ts"
+import { countedBook } from "./Counted.data.ts"
 import { defaultLabel } from "./Label.rules.ts"
+import { Counted } from "./values/Counted.value.ts"
 
 // Every cell of the app is written in English.
 const english = English.formatters
@@ -126,4 +128,4 @@ export const mismatchSentence = (expected: string): string =>
  * @category formatting
  */
 export const itemCountSentence = (count: number): string =>
-  `${formatWhole(count)} ${count === 1 ? cellWords.item : cellWords.items}`
+  English.words.say(Counted.cases.Items.make({ count }), countedBook)

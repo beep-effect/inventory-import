@@ -154,7 +154,7 @@ const totalOf = <T extends PropertyTypeKind>(
 }
 
 // The floor's words for a value of a data type, when its entry says it in words; generic, as `drawByDataType`.
-const floorWords = <T extends PropertyTypeKind>(
+const floorSentence = <T extends PropertyTypeKind>(
   entries: DataTypeEntries,
   tag: T
 ): O.Option<(value: unknown) => O.Option<string>> => {
@@ -477,7 +477,7 @@ export class Kit<Cells extends CellsShape = {}> {
 
   /** The words the floor of a data type says a value in, when it says one in words. */
   wordsByDataType(tag: PropertyTypeKind): O.Option<(value: unknown) => O.Option<string>> {
-    return floorWords(this.byDataType, tag)
+    return floorSentence(this.byDataType, tag)
   }
 
   /** The format rule the floor of a data type writes every value as, when it says one. */

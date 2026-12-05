@@ -25,7 +25,7 @@ import * as Result from "effect/Result"
 import type { RecordKey, Revision } from "@beep/table-schema/Edit"
 import { CellEdit, EditLog, EditValue, LogNote, SavedEdit, SentEdit, UndoRefused } from "@beep/table-schema/Edit"
 
-import { cannotHoldWords, conflictWords, logWords } from "./EditWords.data.ts"
+import { checkWords, conflictWords, logWords } from "./EditWords.data.ts"
 import { SaveAnswer } from "./values/SaveAnswer.value.ts"
 
 /**
@@ -218,7 +218,7 @@ export const cannotUndoSentence = (input: {
   readonly old: string
   readonly now: string
 }): string =>
-  `${input.title} · ${input.label}: ${logWords.setTo} ${input.now} · ${input.label} ${cannotHoldWords} ${input.old}, ${logWords.cannotUndo}`
+  `${input.title} · ${input.label}: ${logWords.setTo} ${input.now} · ${input.label} ${checkWords.cannotHold} ${input.old}, ${logWords.cannotUndo}`
 
 /**
  * What the line says when no undo is sent, naming the record where there is one.

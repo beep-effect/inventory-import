@@ -10,20 +10,22 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 
+import * as English from "@beep/locale/English"
 import type { ConditionKind, ConditionOperator } from "@beep/table-schema/Condition"
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
-import type { OperandFamily, PropertyOperator } from "@beep/table-schema/FilterPolicy"
 import { PropertySelector } from "@beep/table-schema/Property"
 import { operandType } from "@beep/table-schema/PropertyBehavior"
 import { Refusal } from "@beep/table-schema/QueryRefused"
 
 import { formatWhole } from "./CellFormat.rules.ts"
 import { cellWords } from "./CellWords.data.ts"
+import { countedBook } from "./Counted.data.ts"
 import { groupWords } from "./GroupWords.data.ts"
 import type { Metadata } from "./Metadata.rules.ts"
-import { queryWords } from "./QueryWords.data.ts"
+import { familyWords, portOperatorWords, queryWords } from "./QueryWords.data.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
 import { metricWords } from "./TotalsWords.data.ts"
+import { Counted } from "./values/Counted.value.ts"
 
 /**
  * What a sentence reads of a column: its name, its label, its data type and its owner's words.
@@ -41,12 +43,11 @@ export type NamedColumn = Pick<ResolvedColumn<never>, "property" | "label" | "wo
 export const countSentence: {
   (noun: CountNoun): (count: CountOf) => string
   (count: CountOf, noun: CountNoun): string
-} = dual(2, (count: CountOf, noun: CountNoun): string => {
-  const unit = (counted: number) => (counted === 1 ? noun.one : noun.many)
-  return count.matching !== count.held
+} = dual(2, (count: CountOf, noun: CountNoun): string =>
+  count.matching !== count.held
     ? `${formatWhole(count.matching)} ${queryWords.of} ${formatWhole(count.held)} ${noun.many}`
-    : `${formatWhole(count.held)} ${unit(count.held)}`
-})
+    : English.words.say(Counted.cases.Rows.make({ count: count.held, one: noun.one, many: noun.many }), countedBook)
+)
 
 /**
  * The noun a count line counts, said once and in the plural.
@@ -68,27 +69,6 @@ export type CountOf = { readonly matching: number; readonly held: number }
  * @category constants
  */
 export const itemsNoun: CountNoun = { one: queryWords.item, many: queryWords.items }
-
-// The port's leaves in today's words, lower case inside a sentence.
-const portOperatorWords: { readonly [K in PropertyOperator]: string } = {
-  Lt: "is less than",
-  Gt: "is greater than",
-  Lte: "is less than or equal to",
-  Gte: "is greater than or equal to",
-  Eq: "is",
-  In: "has any of",
-  IsNull: "is empty",
-  Contains: "has any of",
-  ContainsText: "contains",
-  StartsWith: "starts with",
-  EndsWith: "ends with"
-}
-
-const familyWords: { readonly [K in OperandFamily]: string } = {
-  Text: cellWords.kinds.String,
-  Number: "a number",
-  Boolean: cellWords.kinds.Boolean
-}
 
 /**
  * The label and kind of value a selector names in a table, for a refusal's sentence: a property by its column's label

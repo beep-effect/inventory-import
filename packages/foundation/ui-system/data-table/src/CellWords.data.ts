@@ -1,5 +1,5 @@
 /**
- * The words a cell shows: yes and no, a count of items, what each data type holds, for a value a column could
+ * The words a cell shows: yes and no, what each data type holds, for a value a column could
  * not show, and why a format could not print a value.
  *
  * @packageDocumentation
@@ -16,8 +16,6 @@ import type { FormatRefusedReason } from "@beep/table-schema/ValueFormatBehavior
 export const cellWords = {
   yes: "Yes",
   no: "No",
-  item: "item",
-  items: "items",
   notShown: "not shown",
   missing: "Missing, and it is required",
   /** What a value of each data type is, as "Not <words>" reads it. */
@@ -50,8 +48,6 @@ export const cellWords = {
 } as const satisfies {
   readonly yes: string
   readonly no: string
-  readonly item: string
-  readonly items: string
   readonly notShown: string
   readonly missing: string
   readonly kinds: { readonly [T in PropertyTypeKind]: string }

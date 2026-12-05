@@ -30,7 +30,7 @@ import type { ScalarValue } from "@beep/table-schema/Value"
 import { compileFilter } from "./Evaluate.rules.ts"
 import type { HeldOptions } from "./Interpret.rules.ts"
 import type { Metadata, PropertyReader } from "./Metadata.rules.ts"
-import { byWords, isBlank, isBlankFor, sortable } from "./Order.rules.ts"
+import { isBlank, isBlankFor, shownOrder, sortable } from "./Order.rules.ts"
 import { conditionsOf, joinOf } from "./QueryEdit.rules.ts"
 import { matchesSearch, wordsOf } from "./Search.rules.ts"
 
@@ -143,7 +143,7 @@ const collect = <A>(results: ReadonlyArray<Counted<A>>): Counted<ReadonlyArray<A
 
 /**
  * The values of one column with their counts: the codes its property declares (listed even at 0), then every other
- * value the held rows hold, at most `limit` of them, listed in the order the column sorts by (`byWords`: a code by the
+ * value the held rows hold, at most `limit` of them, listed in the order the column sorts by (`shownOrder`: a code by the
  * words shown; a yes or no Yes first); and the blank rows. A list is
  * counted by its elements, so one row counts under each value it holds. Each count is the rows its entry's
  * {@link facetScope} keeps, through the interpreter's filter and the query's search; a refusal of the query's other
@@ -185,7 +185,7 @@ export const facetValues: {
       )
       const encode = S.encodeUnknownOption(operandCodec(type))
       // The values kept are listed in the order the column sorts by: a code by the words shown, a yes or no Yes first.
-      const listOrder = PropertyType.guards.Boolean(type) ? valueOrder : byWords(own.order, property, type, options)
+      const listOrder = PropertyType.guards.Boolean(type) ? valueOrder : shownOrder(own.order, property, type, options)
       const listed = A.flatMap(A.sort(A.take(candidates, request.limit), listOrder), (value) =>
         O.toArray(encode(value))
       )

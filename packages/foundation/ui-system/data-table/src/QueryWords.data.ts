@@ -5,8 +5,10 @@
  * @packageDocumentation
  */
 
-import type { ConditionKind } from "@beep/table-schema/Condition"
+import type { ConditionKind, Join } from "@beep/table-schema/Condition"
+import type { OperandFamily, PropertyOperator } from "@beep/table-schema/FilterPolicy"
 
+import { cellWords } from "./CellWords.data.ts"
 import type { operatorOrder } from "./QueryEdit.data.ts"
 
 const isEmpty = "Is empty"
@@ -102,3 +104,40 @@ export const queryWords = {
   }
   readonly [key: string]: unknown
 }
+
+/**
+ * A filter's join as the filter menu shows it between two rows.
+ *
+ * @category data
+ */
+export const joinWords = { And: "and", Or: "or" } as const satisfies { readonly [K in Join]: string }
+
+/**
+ * The port's comparisons in today's words, lower case inside a refused query's sentence.
+ *
+ * @category data
+ */
+export const portOperatorWords = {
+  Lt: "is less than",
+  Gt: "is greater than",
+  Lte: "is less than or equal to",
+  Gte: "is greater than or equal to",
+  Eq: "is",
+  In: "has any of",
+  IsNull: "is empty",
+  Contains: "has any of",
+  ContainsText: "contains",
+  StartsWith: "starts with",
+  EndsWith: "ends with"
+} as const satisfies { readonly [K in PropertyOperator]: string }
+
+/**
+ * The kind of value a comparison takes, as a refused query's sentence names it.
+ *
+ * @category data
+ */
+export const familyWords = {
+  Text: cellWords.kinds.String,
+  Number: "a number",
+  Boolean: cellWords.kinds.Boolean
+} as const satisfies { readonly [K in OperandFamily]: string }

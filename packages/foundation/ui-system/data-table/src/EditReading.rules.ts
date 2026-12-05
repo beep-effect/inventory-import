@@ -26,7 +26,7 @@ import { isValue } from "@beep/table-schema/ValueBehavior"
 import { fieldCodec } from "@inventory/form/Form.rules"
 
 import { editorOf } from "./EditPolicy.rules.ts"
-import { belowZeroWords, emptyWords, unreadWords } from "./EditWords.data.ts"
+import { checkWords, unreadWords } from "./EditWords.data.ts"
 import type { Kit } from "./Kit.rules.ts"
 import type { Metadata, PropertyDescription } from "./Metadata.rules.ts"
 import { operandOf } from "./QueryEdit.rules.ts"
@@ -74,14 +74,14 @@ export const unreadSentence = (column: ReadColumn): string =>
  *
  * @category formatting
  */
-export const emptySentence = (column: ReadColumn): string => `${column.label} ${emptyWords}`
+export const emptySentence = (column: ReadColumn): string => `${column.label} ${checkWords.empty}`
 
 /**
  * What a box says of a whole number below 0 in a column that counts from 0.
  *
  * @category formatting
  */
-export const belowZeroSentence = (column: ReadColumn): string => `${column.label} ${belowZeroWords}`
+export const belowZeroSentence = (column: ReadColumn): string => `${column.label} ${checkWords.belowZero}`
 
 /**
  * A value of the column's data type as the edit's value: none for a value not of that type, or of a type that does

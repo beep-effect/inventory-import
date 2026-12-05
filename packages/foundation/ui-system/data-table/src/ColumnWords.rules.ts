@@ -7,8 +7,11 @@
 import * as A from "effect/Array"
 import * as Str from "effect/String"
 
-import { formatWhole } from "./CellFormat.rules.ts"
+import * as English from "@beep/locale/English"
+
 import { columnWords } from "./ColumnWords.data.ts"
+import { countedBook } from "./Counted.data.ts"
+import { Counted } from "./values/Counted.value.ts"
 
 const sentence = (parts: ReadonlyArray<string>): string => A.join(A.filter(parts, Str.isNonEmpty), " ")
 
@@ -26,7 +29,7 @@ export const resizeSentence = (label: string): string =>
  * @category rules
  */
 export const widthSentence = (pixels: number): string =>
-  `${formatWhole(pixels)} ${pixels === 1 ? columnWords.pixels.one : columnWords.pixels.many}`
+  English.words.say(Counted.cases.Width.make({ pixels }), countedBook)
 
 /**
  * The View list's reorder handle's name: "Reorder Tags column".
@@ -52,7 +55,7 @@ export const movingSentence = (options: {
   const said = sentence([
     options.label,
     columnWords.moving[options.step],
-    columnWords.moving.position(options.place, options.of)
+    English.words.say(Counted.cases.Position.make({ place: options.place, of: options.of }), countedBook)
   ])
   return options.why === undefined
     ? options.step === "lifted"
@@ -72,5 +75,5 @@ export const heldLetGoSentence = (labels: ReadonlyArray<string>): string => {
     labels.length <= 1
       ? A.join(labels, "")
       : `${A.join(A.dropRight(labels, 1), ", ")} and ${A.getUnsafe(labels, labels.length - 1)}`
-  return `${named} ${labels.length === 1 ? columnWords.letGo.one : columnWords.letGo.many}`
+  return English.words.say(Counted.cases.LetGo.make({ count: labels.length, named }), countedBook)
 }

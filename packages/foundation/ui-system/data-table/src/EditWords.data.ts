@@ -24,26 +24,19 @@ export const unreadWords = {
 } as const satisfies { readonly [K in EditorKind]: string }
 
 /**
- * What follows a column's heading when its box is empty and the column needs a value.
+ * What a check says of a value or a record, each put after a column's heading or said alone: an empty box where the
+ * column needs a value, a whole number below 0 where the column counts from 0, a value the store's own check refuses
+ * (before the value as the box showed it), and a save to a record that is not there any more (decision
+ * a-save-to-a-record-that-is-gone-says-so).
  *
  * @category data
  */
-export const emptyWords = "is empty. It needs a value."
-
-/**
- * What follows a column's heading when its box holds a whole number below 0 and the column counts from 0.
- *
- * @category data
- */
-export const belowZeroWords = "cannot be below 0."
-
-/**
- * What follows a column's heading when the store's own check refuses the value a save sent, before the value as the
- * box showed it.
- *
- * @category data
- */
-export const cannotHoldWords = "cannot hold"
+export const checkWords = {
+  empty: "is empty. It needs a value.",
+  belowZero: "cannot be below 0.",
+  cannotHold: "cannot hold",
+  gone: "This item is not there any more: it may have been taken back with its import."
+} as const
 
 /**
  * What the line says of this visit's saved edits and their undo, the record's name, the column's heading and the
@@ -63,14 +56,6 @@ export const logWords = {
   undo: "Undo",
   saving: "Saving"
 } as const
-
-/**
- * What a save to a record that is not there any more says, in its own words (decision
- * a-save-to-a-record-that-is-gone-says-so).
- *
- * @category data
- */
-export const goneWords = "This item is not there any more: it may have been taken back with its import."
 
 /**
  * What a cell says when someone saved its record after its editor opened, and the words of the person's two choices,

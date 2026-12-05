@@ -159,7 +159,7 @@ const field = (
       Result.fail(A.of(UntypedField.make({ path: [name], reason: UntypedReason.cases.NotAName.make({ name }) }))),
     onSome: (apiName) =>
       Result.map(classify(signature.type, valueTypes, [name]), (classified) => {
-        const words = keyWords(signature)
+        const words = keyAnnotations(signature)
         const definition = PropertyDefinition.make({
           dataType: classified.dataType,
           displayName: words.displayName,
@@ -183,7 +183,7 @@ const decodeObjectName = S.decodeOption(ObjectTypeApiName)
 
 // A field's key annotations: its title, when the schema gives one, is its label as written (decision
 // a-fields-title-is-shown-as-written: "SKU" stays "SKU"); its description is the property's description.
-const keyWords = (signature: SchemaAST.PropertySignature) => {
+const keyAnnotations = (signature: SchemaAST.PropertySignature) => {
   const annotations = O.fromUndefinedOr(signature.type.context?.annotations)
   const text = (key: "title" | "description") =>
     O.flatMap(annotations, (found) => {

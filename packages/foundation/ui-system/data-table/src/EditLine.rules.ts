@@ -45,7 +45,7 @@ export const lineAfterStep: {
  *
  * @category formatting
  */
-export const cellWords: {
+export const cellSentence: {
   <Row>(row: Row, value: EditValue): (column: ResolvedColumn<Row>) => O.Option<string>
   <Row>(column: ResolvedColumn<Row>, row: Row, value: EditValue): O.Option<string>
 } = dual(3, <Row>(column: ResolvedColumn<Row>, row: Row, value: EditValue): O.Option<string> =>

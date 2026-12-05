@@ -213,7 +213,7 @@ export const codeWordsOf = <Row>(table: {
  *
  * @category rules
  */
-export const byWords: {
+export const shownOrder: {
   (name: string, type: PropertyType, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
   (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown>
 } = dual(
@@ -234,7 +234,7 @@ export const byWords: {
 /**
  * The order of one column's groups: a yes or no puts the Yes group first (decision
  * a-yes-group-comes-first-and-a-sort-puts-no-first), though its sort puts No first; any other column's groups come in
- * the order the column sorts by ({@link byWords}). Not set follows every group whatever the order.
+ * the order the column sorts by ({@link shownOrder}). Not set follows every group whatever the order.
  *
  * **Example** (Group a yes or no with Yes first)
  *
@@ -257,7 +257,7 @@ export const groupOrder: {
 } = dual(
   4,
   (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown> =>
-    PropertyType.guards.Boolean(type) ? Order.flip(own) : byWords(own, name, type, reading)
+    PropertyType.guards.Boolean(type) ? Order.flip(own) : shownOrder(own, name, type, reading)
 )
 
 const readerOf = <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
@@ -288,7 +288,7 @@ export const orderFor: {
                 return A.of(
                   keyOrder(
                     read,
-                    byWords(found.order, key.property, reader.definition.dataType, reading),
+                    shownOrder(found.order, key.property, reader.definition.dataType, reading),
                     O.getOrElse(key.direction, () => "Asc") === "Desc"
                   )
                 )

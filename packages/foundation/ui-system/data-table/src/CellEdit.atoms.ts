@@ -43,7 +43,7 @@ import { PropertyType } from "@beep/table-schema/Property"
 import { initial } from "./CellEdit.data.ts"
 import { update } from "./CellEdit.rules.ts"
 import { formatWhole } from "./CellFormat.rules.ts"
-import { cellWords, lineAfterStep } from "./EditLine.rules.ts"
+import { cellSentence, lineAfterStep } from "./EditLine.rules.ts"
 import {
   afterSent,
   cannotUndoSentence,
@@ -60,7 +60,7 @@ import {
 import { editorOf } from "./EditPolicy.rules.ts"
 import type { ColumnReading, EditReading, ReadColumn } from "./EditReading.rules.ts"
 import { heldOf, readingOf, rowValueOf } from "./EditReading.rules.ts"
-import { goneWords, unreadWords } from "./EditWords.data.ts"
+import { checkWords, unreadWords } from "./EditWords.data.ts"
 import { rowKeyOfLine } from "./GridMove.rules.ts"
 import type { Kit } from "./Kit.rules.ts"
 import type { Metadata } from "./Metadata.rules.ts"
@@ -189,7 +189,7 @@ export const answerOf = <Row>(input: {
       Gone: () =>
         SaveAnswer.cases.Refused.make({
           refusal: "Gone",
-          problem: EditProblem.make({ property: PropertyApiName.make(column.property.name), words: goneWords })
+          problem: EditProblem.make({ property: PropertyApiName.make(column.property.name), words: checkWords.gone })
         }),
       ChangedMeanwhile: ({ stored, revision }) =>
         SaveAnswer.cases.ChangedMeanwhile.make({ stored: rowValueOf(metadata, column, stored), revision })
@@ -280,7 +280,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
       const spoken = (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey): string =>
         EditValue.guards.Integer(value) || EditValue.guards.Decimal(value) || EditValue.guards.Date(value)
           ? rowOf(row).pipe(
-              O.flatMap((found) => cellWords(column, found, value)),
+              O.flatMap((found) => cellSentence(column, found, value)),
               O.getOrElse(() => boxWords(column, value))
             )
           : boxWords(column, value)
