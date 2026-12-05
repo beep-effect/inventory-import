@@ -31,14 +31,7 @@ import {
 import { $I } from "../../internal/identity.ts"
 import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 import type { ChangeProfile, ProfileJob } from "./CheckProfile.schema.ts"
-import {
-  ProfileInput,
-  ProfilePackage,
-  TaskRead,
-  changeProfile,
-  documentsOnly,
-  unreadableProfile
-} from "./CheckProfile.schema.ts"
+import { ChangeRead, ProfilePackage, TaskRead, documentsOnly, profileOfRead } from "./CheckProfile.schema.ts"
 
 const ProfileInputCases = S.TaggedUnion({
   Glob: { input: S.toType(TurboInputText) },
@@ -162,12 +155,15 @@ export const profileFacts = Effect.fn("Check.profile.facts")(function* (): Effec
   return { packages, taskReads }
 })
 
-/** Reads git, the manifests and every `turbo.json`; a part that cannot be read gives the profile that runs. */
-const profileOf = Effect.fn("Check.profile.read")(function* (options: {
-  readonly job: ProfileJob
-  readonly base: string
-}): Effect.fn.Return<ChangeProfile, never, Repo> {
-  const { job, base } = options
+/**
+ * Reads the change since `base` once, from git, the manifests and every `turbo.json`: a part that cannot be read gives
+ * `Unread` with the reason, which runs every job.
+ *
+ * @category programs
+ */
+export const readChange = Effect.fn("Check.profile.readChange")(function* (
+  base: string
+): Effect.fn.Return<ChangeRead, never, Repo> {
   const repo = yield* Repo
   /** A git command's output, or none when git could not be run or refused. */
   const git = (args: ReadonlyArray<string>) =>
@@ -181,17 +177,24 @@ const profileOf = Effect.fn("Check.profile.read")(function* (options: {
   const merge = yield* git(["merge-base", "HEAD", base])
   const line = yield* merge.pipe(O.map(readLine), Effect.transposeOption)
   const from = O.filter(line, Str.isNonEmpty)
-  if (O.isNone(from)) return unreadableProfile({ job, why: `HEAD has no merge base with ${base}` })
+  if (O.isNone(from)) return ChangeRead.cases.Unread.make({ why: `HEAD has no merge base with ${base}` })
   const changed = yield* changedSince(from.value).pipe(Effect.option)
-  if (O.isNone(changed)) return unreadableProfile({ job, why: "git could not list the changed files" })
-  const changedFiles = changed.value
+  if (O.isNone(changed)) return ChangeRead.cases.Unread.make({ why: "git could not list the changed files" })
   const facts = yield* profileFacts().pipe(Effect.result)
   if (Result.isFailure(facts))
-    return unreadableProfile({
-      job,
+    return ChangeRead.cases.Unread.make({
       why: `${facts.failure.path} could not be read (${facts.failure.message})`
     })
-  return changeProfile(ProfileInput.make({ job, base: from.value, ...facts.success, changedFiles }))
+  return ChangeRead.cases.Read.make({ base: from.value, ...facts.success, changedFiles: changed.value })
+})
+
+/** Reads the change once and gives the job's profile of it; a part that cannot be read gives the profile that runs. */
+const profileOf = Effect.fn("Check.profile.read")(function* (options: {
+  readonly job: ProfileJob
+  readonly base: string
+}): Effect.fn.Return<ChangeProfile, never, Repo> {
+  const read = yield* readChange(options.base)
+  return profileOfRead(options.job)(read)
 })
 
 /**

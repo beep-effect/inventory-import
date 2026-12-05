@@ -22,6 +22,8 @@
  * - `ci leftovers [--remove] [--legacy-in <folder>]…`: what the publication check left, and its removal.
  * - `ci census [--since <instant>] [--until <instant>] [--json]`: a census of `ci.yml`'s runs in a window, their wait
  *   for a runner and their work.
+ * - `ci plan [--github] [--verify <partition>] <base>`: the partitions a run allocates from the partition table, and
+ *   the check an allocated job runs on the plan it was given.
  *
  * @packageDocumentation
  */
@@ -52,6 +54,7 @@ import {
   testedMainStep
 } from "./Ci.task.ts"
 import { CiGitHubLive } from "./CiGitHub.service.ts"
+import { ciPlanCommand } from "./CiPlan.command.ts"
 import { fallowTestsStep } from "./FallowTests.task.ts"
 import { ciNotHeldCommand } from "./Hold.command.ts"
 import { prePush, preflight } from "./PrePush.task.ts"
@@ -348,7 +351,8 @@ export const ciSteps = A.make(
   ciPrePushCommand,
   ciPreflightCommand,
   ciLeftoversCommand,
-  ciCensusCommand
+  ciCensusCommand,
+  ciPlanCommand
 )
 
 /**

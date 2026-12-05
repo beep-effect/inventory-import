@@ -1017,3 +1017,105 @@ export const documentsOnly = (profile: ChangeProfile): boolean => ChangeKind.gua
  */
 export const skipsWork = (profile: ChangeProfile): boolean =>
   !profile.run || (ProfileJob.is.rest(profile.job) && documentsOnly(profile))
+
+/**
+ * A change as git and the manifests gave it, or why it could not be read
+ *
+ * **Details**
+ *
+ * What every job's profile is read from, once for a whole run: `Read` holds the base, the workspaces, the inputs
+ * tasks read from outside their own and the changed paths; `Unread` says which part could not be read, and runs
+ * every job.
+ *
+ * @category models
+ */
+export const ChangeRead = S.TaggedUnion({
+  Read: {
+    base: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit the change is compared with" })),
+    packages: S.Array(ProfilePackage).pipe(S.annotateKey({ description: "Every workspace" })),
+    taskReads: S.Array(TaskRead).pipe(
+      S.annotateKey({ description: "Every input a task reads from outside its workspace" })
+    ),
+    changedFiles: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Paths changed since the base, from the repository's root" })
+    )
+  },
+  Unread: {
+    why: S.NonEmptyString.pipe(S.annotateKey({ description: "What could not be read, in words" }))
+  }
+}).pipe(
+  $I.annotate("ChangeRead", { description: "A change as git and the manifests gave it, or why it could not be read" })
+)
+
+export type ChangeRead = typeof ChangeRead.Type
+
+export declare namespace ChangeRead {
+  /**
+   * Narrows `ChangeRead` to records whose `_tag` is `"Read"`.
+   *
+   * @category models
+   */
+  export type Read = Extract<ChangeRead, { readonly _tag: "Read" }>
+  /**
+   * The wire representation of the `Read` case of `ChangeRead` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Read {
+    /**
+     * The `Read` case of `ChangeRead` in its serialized form, with `base`, `packages`, `taskReads`, `changedFiles`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Read"
+      readonly base: string
+      readonly packages: ReadonlyArray<ProfilePackage.Encoded>
+      readonly taskReads: ReadonlyArray<TaskRead.Encoded>
+      readonly changedFiles: ReadonlyArray<string>
+    }
+  }
+  /**
+   * Narrows `ChangeRead` to records whose `_tag` is `"Unread"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
+  export type Unread = Extract<ChangeRead, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `ChangeRead` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Unread {
+    /**
+     * The `Unread` case of `ChangeRead` in its serialized form, with `why`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly why: string
+    }
+  }
+  /**
+   * The encoded form accepted by the `ChangeRead` schema.
+   *
+   * @category models
+   */
+  export type Encoded = Read.Encoded | Unread.Encoded
+}
+
+/**
+ * The profile of a change that was read, or of one that was not, for one job: the same answer `check profile` gives
+ * the job, from a change read once.
+ *
+ * @category converting
+ */
+export const profileOfRead =
+  (job: ProfileJob) =>
+  (read: ChangeRead): ChangeProfile =>
+    ChangeRead.match({
+      Read: ({ base, packages, taskReads, changedFiles }) =>
+        changeProfile(ProfileInput.make({ job, base, packages, taskReads, changedFiles })),
+      Unread: ({ why }) => unreadableProfile({ job, why })
+    })(read)

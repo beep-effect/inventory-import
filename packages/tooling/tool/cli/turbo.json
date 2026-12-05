@@ -137,6 +137,20 @@
       ],
       "outputs": []
     },
+    // Every package task CI runs is held once by the partition table (`beep laws ci-partitions`). It reads the
+    // workspaces' manifests and the CLI's own source, and no git, so its result is replayed while these hold.
+    "ci-partitions:check": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/apps/**/package.json",
+        "$TURBO_ROOT$/packages/**/package.json",
+        "$TURBO_ROOT$/scratchpad/package.json",
+        "src/**",
+        "!$TURBO_ROOT$/**/node_modules/**"
+      ],
+      "outputs": []
+    },
     // Every collection is Effect's, never the native Map or Set, as a value or a type (`beep laws collections`).
     "collections:check": {
       "inputs": [

@@ -23,6 +23,7 @@
     "cause-string:check": "bun src/bin.main.ts laws cause-string",
     "ceilings:check": "bun src/bin.main.ts quality ceilings",
     "check": "tsrs -p tsconfig.test.json",
+    "ci-partitions:check": "bun src/bin.main.ts laws ci-partitions",
     "collections:check": "bun src/bin.main.ts laws collections",
     "comment-paths:check": "bun src/bin.main.ts laws comment-paths",
     "component-names:check": "bun src/bin.main.ts laws component-names",
