@@ -120,6 +120,10 @@ const heldClass =
 const placeClass = (column: FrameColumn): string =>
   ColumnPin.match(column.pin, { Start: () => heldClass, End: () => heldClass, None: () => "overflow-hidden" })
 
+// A cell held at the start says so, so the region can draw the held columns' trailing edge (`regionClass`).
+const pinMark = (column: FrameColumn): { readonly "data-pin"?: "start" } =>
+  ColumnPin.is.Start(column.pin) ? { "data-pin": "start" } : {}
+
 // How wide the held columns are at each edge.
 const heldWidth = (columns: ReadonlyArray<FrameColumn>, pin: ColumnPin): number =>
   A.reduce(
@@ -145,8 +149,20 @@ export const scrollPadding = (columns: ReadonlyArray<FrameColumn>): React.CSSPro
 const cellFocus =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
 
+// The columns held at the start draw a hairline on their trailing edge while the region is scrolled sideways: a
+// column's divider is the next cell's leading border, which scrolls under the held ones, so without it the held
+// column has no edge and the half-hidden column's text runs into it. At rest (not scrolled) nothing is added, so the
+// look is unchanged. The heading and the totals keep their own hairline below and above.
+const heldEdgeClass =
+  "[--held-edge:-1px] rtl:[--held-edge:1px] [&[data-scrolled]_tbody_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-[inset_var(--held-edge)_0_var(--border)] [&[data-scrolled]_thead_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-[inset_0_-1px_0_var(--border),inset_var(--held-edge)_0_var(--border)] [&[data-scrolled]_tfoot_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-[inset_0_1px_0_var(--border),inset_var(--held-edge)_0_var(--border)]"
+
 const regionClass =
-  "isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&:has(tfoot)]:scroll-pb-10 [&:has(tfoot_[data-lines=two])]:scroll-pb-14 [&>[data-slot=table-container]]:overflow-visible"
+  `isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&:has(tfoot)]:scroll-pb-10 [&:has(tfoot_[data-lines=two])]:scroll-pb-14 [&>[data-slot=table-container]]:overflow-visible ${heldEdgeClass}`
+
+// Marks the region while it is scrolled sideways (either way, for a right-to-left table), for `heldEdgeClass`.
+const markScrolled = (event: React.UIEvent<HTMLDivElement>): void => {
+  event.currentTarget.toggleAttribute("data-scrolled", event.currentTarget.scrollLeft !== 0)
+}
 
 // The scrolling region: the grid's keys and focus are followed here, and each draw settles the tab stop. While a long
 // body draws a window, the keys read its every line, and the browser does not move the scroll to keep a row in place
@@ -163,6 +179,7 @@ const GridRegion = (props: {
       onKeyDownCapture={(event) => grid.onKeyDownCapture(event, props.body)}
       onFocus={grid.onFocus}
       onBlur={grid.onBlur}
+      onScroll={markScrolled}
       className={O.isSome(props.body) ? `${regionClass} [overflow-anchor:none]` : regionClass}
       style={scrollPadding(props.columns)}
     >
@@ -403,6 +420,7 @@ export const DataTableHead = (props: DataTableHeadProps) => (
     aria-sort={props.sort}
     className={cn(placeClass(props.column), cellFocus, "has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
     style={placeStyle(props.column)}
+    {...pinMark(props.column)}
     tabIndex={-1}
     {...{ [gridMarks.column]: props.column.id }}
     {...(props.resize === undefined
@@ -471,6 +489,7 @@ export const DataTableCell = (props: DataTableCellProps) => (
   <TableCell
     className={cn(cellFocus, placeClass(props.column), props.refused && "bg-danger text-danger-foreground")}
     style={placeStyle(props.column)}
+    {...pinMark(props.column)}
     tabIndex={-1}
     {...{ [gridMarks.column]: props.column.id }}
   >
@@ -522,6 +541,7 @@ export const DataTableSubhead = (props: DataTableSubheadProps) => (
   <TableHead
     className={cn(placeClass(props.column), "h-6 py-0 text-xs tabular-nums", props.end && "text-end")}
     style={placeStyle(props.column)}
+    {...pinMark(props.column)}
   >
     {props.children}
   </TableHead>
@@ -547,6 +567,7 @@ export const DataTableFootCell = (props: DataTableFootCellProps) => (
     // Words in a cell that holds no menu sit on the lower line, as a calculation's result does when the row is two high.
     className={cn(placeClass(props.column), cellFocus, "align-bottom has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
     style={placeStyle(props.column)}
+    {...pinMark(props.column)}
     tabIndex={-1}
     {...{ [gridMarks.column]: props.column.id }}
   >
@@ -641,6 +662,7 @@ export const DataTableGroupRow = (props: DataTableGroupRowProps) => (
           props.end[index] === true && "text-end"
         )}
         style={placeStyle(column)}
+        {...pinMark(column)}
       >
         {index === 0 ? (
           <div className="flex min-w-0 items-center justify-between gap-2" style={{ paddingInlineStart: `${props.depth}rem` }}>

@@ -70,8 +70,11 @@ describe("today's frame, carried", () => {
       'overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))]'
     )
     expect(html).toContain(
-      'style="inset-inline-start:0px;position:sticky;width:200px;z-index:20" tabindex="-1" data-grid-column="name">Washer'
+      'style="inset-inline-start:0px;position:sticky;width:200px;z-index:20" data-pin="start" tabindex="-1" data-grid-column="name">Washer'
     )
+    // A column held nowhere carries no mark; the held ones' trailing edge is drawn only while the region is scrolled.
+    expect(html).toContain('style="position:relative;width:104px" tabindex="-1" data-grid-column="sku">Missing')
+    expect(html).toContain("[data-scrolled]_tbody_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-")
   })
 
   it("marks each row with its line and each cell with its column, makes no cell a Tab stop of its own and adds no role", () => {
