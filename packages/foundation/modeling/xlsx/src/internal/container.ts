@@ -1,6 +1,6 @@
 /**
  * The archive a workbook is: what the first bytes say the file is, and the passes over its parts with Effect's zip
- * reader. This file reads with `effect/encoding/Zip` and internal/writer.ts writes with it; nothing else imports it. The reader goes through local headers in order
+ * reader. Both the reader and `archiveOf` use the same zip codec. The reader goes through local headers in order
  * and never reads the central directory, so one path met twice is refused: Excel would open the entry the
  * directory names, and a file could otherwise show two readers two workbooks. Caps are counted as bytes are
  * inflated, never taken from the sizes a file declares.

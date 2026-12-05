@@ -1,5 +1,5 @@
 /**
- * What the reader makes of each kind of file, on workbooks built from hand-written parts (test/support/workbooks.ts).
+ * What the reader makes of each kind of file, using `workbook` to assemble hand-written parts.
  * Every workbook read here is also held to its schema, which is what lets the reader build cells without walking
  * each one through `make`.
  *

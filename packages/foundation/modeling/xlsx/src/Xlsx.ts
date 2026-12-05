@@ -131,8 +131,8 @@ const readSheets = Effect.fnUntraced(function* (input: {
   const reads = MutableHashMap.empty<string, SheetRead>()
   const order: Array<SheetRead> = []
   for (const entry of input.wanted) {
-    // Two sheets read that name one part would be shown one sheet's rows under two names (Benjamin, 2026-12-01:
-    // a selected alias sheet is refused as malformed).
+    // Two selected sheets sharing a part would show the same rows under both names.
+    // decision: 2026-12-01-a-cell-the-readers-cannot-read-faithfully-is-unreadable-with-its-reason
     if (MutableHashMap.has(reads, entry.path)) {
       return yield* Effect.fail(
         alone(stop(MalformedPart.make({ path: Str.slice(0, 1024)(entry.path), problem: "SharedBySheets" })))

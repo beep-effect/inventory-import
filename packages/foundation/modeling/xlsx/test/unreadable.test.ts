@@ -1,9 +1,8 @@
 /**
- * The reader's held findings of the package quality loop, as Benjamin settled them on 2026-12-01 ("a cell the file
- * readers cannot read faithfully is unreadable, with its reason"): a value the reader cannot read faithfully is an
- * unreadable cell with its warning, never a wrong value or a failed import; `maxCellChars` measures decoded text; a
- * selected alias sheet is refused as malformed; and the rest turn defects into typed errors. Each test failed on the
- * reader before them.
+ * A cell that cannot be read faithfully yields a warning and an unreadable value. These cases also check the
+ * decoded cell length limit, refusal of alias sheets, and typed errors for malformed workbooks.
+ *
+ * decision: 2026-12-01-a-cell-the-readers-cannot-read-faithfully-is-unreadable-with-its-reason
  *
  * @packageDocumentation
  */
