@@ -7,7 +7,7 @@ description: The steps of the doc-loop goal and their status.
 # Plan
 
 [SPEC](SPEC.md) holds the objective and acceptance; the [brief](../../explorations/documentation/BRIEF.md) holds the sketch and its rabbit holes.
-Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
+Status is `todo`, `doing`, `done` or `dropped`.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
@@ -18,4 +18,4 @@ Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
 
 ## Blockers
 
-Waits on `doc-standard`.
+Step 3 still needs a hosted result for the pull request carrying the verified CSV changes.

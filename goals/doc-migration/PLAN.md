@@ -7,7 +7,7 @@ description: The sweeps of the doc-migration goal and their status.
 # Plan
 
 [SPEC](SPEC.md) holds the objective and acceptance; the [brief](../../explorations/documentation/BRIEF.md) holds the sketch and its rabbit holes.
-Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
+Status is `todo`, `doing`, `done` or `dropped`.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
@@ -20,4 +20,4 @@ Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
 
 ## Blockers
 
-Waits on `doc-standard` and `doc-loop`.
+The combined documentation pull request carries the remaining package work. Each package closes when its live documentation findings and ledgers agree at zero.

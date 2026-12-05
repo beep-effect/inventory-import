@@ -7,7 +7,7 @@ description: The steps of the doc-site goal and their status.
 # Plan
 
 [SPEC](SPEC.md) holds the objective and acceptance; the [brief](../../explorations/documentation/BRIEF.md) holds the sketch and its rabbit holes.
-Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
+Status is `todo`, `doing`, `done` or `dropped`.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
@@ -21,4 +21,4 @@ Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
 
 ## Blockers
 
-Waits on `doc-standard`. Step 6's deploy is Benjamin's to ask for.
+Staging verification follows the merge to `main`. The step owner verifies the deployed site under the standing deploy decision in step 7.
