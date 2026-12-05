@@ -45,7 +45,11 @@ export const docsStaleCommand = Command.make(
   },
   ({ asked, seed, write, reviewed }) =>
     docsStale({ asked, seed, write, reviewed: O.getOrElse(reviewed, A.empty<string>) }).pipe(
-      (queue) => Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(queue, extractor)),
+      (queue) =>
+        DocExtractorLive.pipe(
+          Layer.build,
+          Effect.flatMap((extractor) => Effect.provideContext(queue, extractor))
+        ),
       Effect.flatMap(emit(identity))
     )
 ).pipe(

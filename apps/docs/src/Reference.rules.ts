@@ -122,7 +122,11 @@ const exampleOf = (input: { readonly example: DocExample; readonly heading: stri
         ...O.toArray(input.example.body),
         codeFence({
           code: input.example.code,
-          language: A.join(O.toArray(O.orElse(input.example.info, () => input.example.language)), "")
+          language: input.example.info.pipe(
+            O.orElse(() => input.example.language),
+            O.toArray,
+            A.join("")
+          )
         })
       ],
       Str.isNonEmpty
@@ -144,7 +148,7 @@ const blockOf = (input: {
     A.flatMap(O.toArray(text), (text) => [`${input.heading} ${title}`, print(text)])
   return A.join(
     [
-      ...A.map(O.toArray(input.description.lead), print),
+      ...input.description.lead.pipe(O.toArray, A.map(print)),
       ...section({ title: "Deprecated", text: input.tags.deprecated }),
       ...section({ title: "When to use", text: input.description.whenToUse }),
       ...section({ title: "Details", text: input.description.details }),
@@ -188,17 +192,24 @@ export const apiBody = (input: { readonly api: DocApi; readonly hrefs: Reference
   return A.join(
     A.filter(
       [
-        ...A.map(O.toArray(api.importGuidance), ({ importDeclaration }) =>
-          codeFence({ code: importDeclaration, language: "ts" })
+        ...api.importGuidance.pipe(
+          O.toArray,
+          A.map(({ importDeclaration }) => codeFence({ code: importDeclaration, language: "ts" }))
         ),
-        ...A.map(O.toArray(api.signature), (code) => codeFence({ code, language: "ts" })),
+        ...api.signature.pipe(
+          O.toArray,
+          A.map((code) => codeFence({ code, language: "ts" }))
+        ),
         blockOf({ ...api, hrefs, heading: "###" }),
         ...A.map(api.overloads, (overload) =>
           A.join(
             A.filter(
               [
                 `### ${overload.form}`,
-                ...A.map(O.toArray(overload.lead), (text) => proseOf({ text, links: api.links, hrefs })),
+                ...overload.lead.pipe(
+                  O.toArray,
+                  A.map((text) => proseOf({ text, links: api.links, hrefs }))
+                ),
                 codeFence({ code: overload.signature, language: "ts" }),
                 ...A.map(overload.examples, (example) => exampleOf({ example, heading: "####" }))
               ],
@@ -208,7 +219,10 @@ export const apiBody = (input: { readonly api: DocApi; readonly hrefs: Reference
           )
         ),
         ...A.flatMap(api.twins, (twin) =>
-          A.map(O.toArray(twin.signature), (code) => codeFence({ code, language: "ts" }))
+          twin.signature.pipe(
+            O.toArray,
+            A.map((code) => codeFence({ code, language: "ts" }))
+          )
         )
       ],
       Str.isNonEmpty
@@ -230,11 +244,10 @@ export const markdownOf = (input: { readonly page: ModulePage; readonly hrefs: R
         moduleBody(input),
         ...A.flatMap(input.page.apis, (api) => [
           `## ${api.apiName}`,
-          ...O.toArray(
-            O.orElse(
-              O.map(api.category, ({ role }) => role),
-              () => api.tags.category
-            )
+          ...api.category.pipe(
+            O.map(({ role }) => role),
+            O.orElse(() => api.tags.category),
+            O.toArray
           ),
           apiBody({ api, hrefs: input.hrefs })
         ])

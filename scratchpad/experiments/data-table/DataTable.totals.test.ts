@@ -41,7 +41,7 @@ const table = Result.getOrThrow(itemsTable)
 const options = { locale: "en", search: itemsSearch, words: itemsWords }
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
-  Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy })), A.map(itemsDerived.row))
+  api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }).pipe(Stream.runCollect, Effect.map(A.map(itemsDerived.row)))
 )
 
 // What the oracle wrote for each column and calculation: a count, "n of m" for Filled, the exact digits, a day or an

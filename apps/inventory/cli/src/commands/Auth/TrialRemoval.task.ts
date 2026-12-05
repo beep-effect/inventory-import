@@ -137,8 +137,8 @@ export const hasDeletedProject = (input: {
       record.id === input.project &&
       record.org_id === input.organization &&
       record.owner_id === input.organization &&
-      O.exists(
-        O.flatMap(O.fromUndefinedOr(record.deleted_at), (at) => DateTime.make(at)),
-        DateTime.isGreaterThanOrEqualTo(input.observedAt)
+      O.fromUndefinedOr(record.deleted_at).pipe(
+        O.flatMap((at) => DateTime.make(at)),
+        O.exists(DateTime.isGreaterThanOrEqualTo(input.observedAt))
       )
   )

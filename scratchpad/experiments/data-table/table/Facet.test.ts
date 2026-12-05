@@ -30,7 +30,7 @@ const options = { locale: "en", search: itemsSearch, words: itemsWords }
 const name = PropertyApiName.make
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
-  Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy })), A.map(itemsDerived.row))
+  api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }).pipe(Stream.runCollect, Effect.map(A.map(itemsDerived.row)))
 )
 
 const counts = (facet: Facet): Readonly<Record<string, number>> =>
@@ -70,11 +70,7 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
       const rows = yield* messyRows
       const held = { rows, metadata, options }
       const order = (property: string) =>
-        Result.getOrThrow(
-          Result.map(facetValues(held, TableQuery.empty, values(property)), (facet) =>
-            facet._tag === "Values" ? A.map(facet.values, (found) => found.value) : []
-          )
-        )
+        facetValues(held, TableQuery.empty, values(property)).pipe(Result.map(facet => facet._tag === "Values" ? A.map(facet.values, found => found.value) : []), Result.getOrThrow)
       // Declared RawMaterials first; the words shown read components, finished-goods, packaging, raw-materials, supplies.
       expect(order("category")).toEqual(["Components", "FinishedGoods", "Packaging", "RawMaterials", "Supplies"])
       expect(order("uom")).toEqual(["BX", "EA", "KG", "L", "M"])

@@ -34,9 +34,10 @@ export const runTool = Effect.fn("Tool.run")(function* (
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const installed = repo.join(repo.root, "node_modules", ".bin", run.tool)
   const program = (yield* repo.exists(installed)) ? installed : run.tool
+  const threadArgs = yield* toolThreadArgs(run)
   const handle = yield* spawner
     .spawn(
-      ChildProcess.make(program, yield* toolThreadArgs(run), {
+      ChildProcess.make(program, threadArgs, {
         cwd: repo.join(repo.root, run.folder),
         env: { ...run.env },
         stdin: "inherit",

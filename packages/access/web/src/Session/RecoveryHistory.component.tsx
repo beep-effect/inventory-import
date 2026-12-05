@@ -12,8 +12,6 @@ import * as Redacted from "effect/Redacted"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
-import { useState } from "react"
-
 import { readerFormatters } from "@inventory/client/Reader.atoms"
 import { Button } from "@inventory/ui/components/button"
 import { Checkbox } from "@inventory/ui/components/checkbox"
@@ -21,9 +19,15 @@ import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 import { Label } from "@inventory/ui/components/label"
 
-import { operatorReview, recoveryHistory, reviewedRecovery } from "./Authenticator.atoms.ts"
+import {
+  operatorReview,
+  recoveryHistory,
+  recoveryVerified,
+  reviewAddress,
+  reviewedRecoveryOf
+} from "./Authenticator.atoms.ts"
 
-type ReviewAccount = Atom.Success<ReturnType<typeof operatorReview>>
+type ReviewAccount = Atom.Success<typeof operatorReview>
 
 function ConfirmRecovery({
   actions,
@@ -31,10 +35,10 @@ function ConfirmRecovery({
   name
 }: {
   readonly factorId: string
-  readonly actions: ReturnType<typeof reviewedRecovery>
+  readonly actions: ReturnType<typeof reviewedRecoveryOf>
   readonly name: string
 }) {
-  const [verified, setVerified] = useState(false)
+  const [verified, setVerified] = useAtom(recoveryVerified)
   const [result, reset] = useAtom(actions.reset)
   if (AsyncResult.isSuccess(result)) return <p role="status">{name}’s authenticator was reset.</p>
   return (
@@ -65,7 +69,7 @@ function ConfirmRecovery({
 }
 
 function ReviewedAccount({ account, back }: { readonly account: ReviewAccount; readonly back: () => void }) {
-  const [actions] = useState(() => reviewedRecovery(account.id))
+  const actions = reviewedRecoveryOf(account.id)
   return (
     <section className="grid gap-3" aria-label="Reviewed account">
       <h4>{account.name}</h4>
@@ -83,9 +87,8 @@ function ReviewedAccount({ account, back }: { readonly account: ReviewAccount; r
 }
 
 function OperatorRecovery() {
-  const [review] = useState(operatorReview)
-  const [result, find] = useAtom(review)
-  const [email, setEmail] = useState("")
+  const [result, find] = useAtom(operatorReview)
+  const [email, setEmail] = useAtom(reviewAddress)
   if (AsyncResult.isSuccess(result))
     return <ReviewedAccount key={result.value.id} account={result.value} back={() => find(Atom.Reset)} />
   return (
@@ -118,13 +121,7 @@ function OperatorRecovery() {
   )
 }
 
-function AccountHistory({
-  history,
-  own
-}: {
-  readonly history: ReturnType<typeof recoveryHistory>
-  readonly own: boolean
-}) {
+function AccountHistory({ history, own }: { readonly history: typeof recoveryHistory; readonly own: boolean }) {
   const result = useAtomValue(history)
   const retry = useAtomRefresh(history)
   const format = useAtomValue(readerFormatters)
@@ -169,6 +166,5 @@ function AccountHistory({
  * @category constructors
  */
 export function RecoveryHistory() {
-  const [history] = useState(recoveryHistory)
-  return <AccountHistory history={history} own={true} />
+  return <AccountHistory history={recoveryHistory} own={true} />
 }

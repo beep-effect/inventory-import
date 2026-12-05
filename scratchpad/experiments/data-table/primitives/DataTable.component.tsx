@@ -208,7 +208,7 @@ export const DataTable = (props: DataTableProps) => {
   // While windowed, each row says its place among them all: the heading row first, the coverage line, the body, the
   // totals.
   const headRows = props.subhead === undefined ? 1 : 2
-  const count = O.getOrElse(O.map(lines, (all) => all.count), () => 0)
+  const count = lines.pipe(O.map(all => all.count), O.getOrElse(() => 0))
   const rowIndex = (index: number): number | undefined => (O.isSome(windowed) ? index : undefined)
   return (
   <div data-slot="data-table" dir={useDirection()} className={cn("flex w-full flex-col gap-2.5 overflow-auto", props.className)}>
@@ -337,10 +337,7 @@ const targetSelector = `[${gridMarks.target}]`
 
 // The frame's inner width: the table's container, as wide as the scrolling region inside its border.
 const frameWidth = (from: Element): number =>
-  O.getOrElse(
-    O.map(O.fromNullishOr(from.closest("[data-slot=table-container]")), (container) => container.clientWidth),
-    () => 0
-  )
+  O.fromNullishOr(from.closest("[data-slot=table-container]")).pipe(O.map(container => container.clientWidth), O.getOrElse(() => 0))
 
 // Focuses what the selector finds in a cell, else the cell itself (a heading with no menu).
 const focusIn = (cell: Element | null, selector: string): void =>

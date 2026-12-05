@@ -190,12 +190,9 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
   const before = (yield* repo.exists(sourcesFile))
     ? A.map((yield* repo.json(Pin)(sourcesFile)).packages, (source) => source.package)
     : []
-  const alchemyVersion = O.getOrElse(
-    O.map(
-      A.findFirst(fetched, (entry) => entry.name === "alchemy"),
-      (entry) => versionOf(entry.manifest)
-    ),
-    () => ""
+  const alchemyVersion = A.findFirst(fetched, (entry) => entry.name === "alchemy").pipe(
+    O.map((entry) => versionOf(entry.manifest)),
+    O.getOrElse(() => "")
   )
   const kept = yield* Effect.forEach(
     fetched,
@@ -210,12 +207,9 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
           raw: entry.raw,
           commit,
           versionOf: (sibling) =>
-            O.getOrElse(
-              O.map(
-                A.findFirst(fetched, (other) => other.name === sibling),
-                (other) => versionOf(other.manifest)
-              ),
-              () => alchemyVersion
+            A.findFirst(fetched, (other) => other.name === sibling).pipe(
+              O.map((other) => versionOf(other.manifest)),
+              O.getOrElse(() => alchemyVersion)
             )
         }),
         { onFailure: (why) => Effect.fail(stop(why)), onSuccess: Effect.succeed }
@@ -474,7 +468,9 @@ const headOfMain = Effect.gen(function* () {
   const answer = yield* repo.run("git", ["ls-remote", library, "refs/heads/main"])
   if (answer.code !== 0) return yield* stop(`git ls-remote ${library} failed: ${Str.trim(answer.stderr)}`)
   const refs = yield* readRemoteRefs(answer.stdout)
-  return yield* Effect.fromOption(O.map(A.head(refs), (ref) => ref.commit)).pipe(
+  return yield* A.head(refs).pipe(
+    O.map((ref) => ref.commit),
+    Effect.fromOption,
     Effect.mapError(() => stop(`${library}: no main branch was listed`))
   )
 })
@@ -488,7 +484,7 @@ const moved = Effect.fn("AlchemyRepin.moved")(function* ({
   readonly installed: Ref.Ref<boolean>
 }): Effect.fn.Return<void, RepoError, Needs | Scope.Scope> {
   const pinnedOn = yield* Effect.map(DateTime.now, (now) =>
-    DateTime.removeTime(DateTime.setZone(now, DateTime.zoneMakeLocal()))
+    now.pipe(DateTime.setZone(DateTime.zoneMakeLocal()), DateTime.removeTime)
   )
   yield* Console.error(`1. The build of commit ${commit}, checked against the hashes in its addresses`)
   const pin = yield* fetchPin({ commit, pinnedOn })
@@ -525,10 +521,13 @@ const wentBack = Effect.fn("AlchemyRepin.wentBack")(function* ({
   const repo = yield* Repo
   const changed = yield* changedSince(before)
   yield* putBack(before)
-  yield* O.match(Cause.findErrorOption(cause), {
-    onNone: () => cause.pipe(Cause.pretty, Console.error),
-    onSome: (error) => Console.error(error.message)
-  })
+  yield* cause.pipe(
+    Cause.findErrorOption,
+    O.match({
+      onNone: () => cause.pipe(Cause.pretty, Console.error),
+      onSome: (error) => Console.error(error.message)
+    })
+  )
   if (A.isReadonlyArrayNonEmpty(changed))
     yield* Console.error(`The move stopped, and the ${changed.length} file(s) it had changed are back as they were.`)
   if (yield* Ref.get(installed)) {

@@ -333,13 +333,17 @@ const boundNames = (node: BindingNode | null): ReadonlyArray<string> =>
 
 const occurrences = (names: Iterable<string>): HashMap.HashMap<string, number> =>
   Iterable.reduce(names, HashMap.empty<string, number>(), (counts, name) =>
-    HashMap.set(counts, name, O.match(HashMap.get(counts, name), { onNone: () => 1, onSome: (count) => count + 1 }))
+    HashMap.set(
+      counts,
+      name,
+      counts.pipe(HashMap.get(name), O.match({ onNone: () => 1, onSome: (count) => count + 1 }))
+    )
   )
 
 const boundOnce =
   (counts: HashMap.HashMap<string, number>) =>
   (name: string): boolean =>
-    O.contains(HashMap.get(counts, name), 1)
+    counts.pipe(HashMap.get(name), O.contains(1))
 
 const schemaAliases = (program: Program): ReadonlyArray<string> =>
   A.flatMap(program.body, (statement) =>
@@ -420,7 +424,7 @@ const carrierOf =
   (scope: ScanScope) =>
   (call: CallExpression): O.Option<readonly [inner: string, carrier: Carrier]> => {
     const outer = spanKey(call)
-    const subject = O.filter(O.map(annotatedSubject(call, scope), unwrap), isCallExpression)
+    const subject = annotatedSubject(call, scope).pipe(O.map(unwrap), O.filter(isCallExpression))
     if (O.isSome(subject)) return O.some([spanKey(subject.value), { outer, preserving: true }])
     const asReceiver = O.flatMap(calleeMember(call), ([object, name]) =>
       pipe(
@@ -436,9 +440,9 @@ const carrierOf =
       spanKey(receiver),
       { outer, preserving: false }
     ])
-    return O.orElse(
-      O.orElse(asReceiver, () => asComputedReceiver),
-      () =>
+    return asReceiver.pipe(
+      O.orElse(() => asComputedReceiver),
+      O.orElse(() =>
         isPipeCall(call)
           ? pipe(
               A.head(call.arguments),
@@ -451,13 +455,17 @@ const carrierOf =
               ])
             )
           : O.none()
+      )
     )
   }
 
 const rewrittenBy =
   (carriers: HashMap.HashMap<string, Carrier>) =>
   (key: string): boolean =>
-    O.exists(HashMap.get(carriers, key), (carrier) => !carrier.preserving || rewrittenBy(carriers)(carrier.outer))
+    carriers.pipe(
+      HashMap.get(key),
+      O.exists((carrier) => !carrier.preserving || rewrittenBy(carriers)(carrier.outer))
+    )
 
 const lineStartsOf = (text: string): ReadonlyArray<number> =>
   A.scan(Str.split(text, "\n"), 0, (start, line) => start + Str.length(line) + 1)

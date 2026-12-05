@@ -13,6 +13,7 @@ import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
@@ -99,9 +100,12 @@ const refusedAs: {
     effect: Effect.Effect<A, E, R>,
     kind: abstract new (...args: never) => unknown
   ): Effect.Effect<void, A, R> =>
-    Effect.map(Effect.flip(effect), (error) => {
-      expect(error).toBeInstanceOf(kind)
-    })
+    effect.pipe(
+      Effect.flip,
+      Effect.map((error) => {
+        expect(error).toBeInstanceOf(kind)
+      })
+    )
 )
 const lines = Effect.gen(function* () {
   const ref = yield* CatalogMemoryRef
@@ -482,12 +486,14 @@ describe("an import, over the twins", () => {
         const otherOrganization = yield* Effect.result(remove.pipe(as(elena)))
         expect(O.getOrThrow(Result.getFailure(viewer))).toBeInstanceOf(Forbidden)
         expect(O.getOrThrow(Result.getFailure(otherOrganization))).toBeInstanceOf(ImportNotFound)
-        expect(yield* activity).toEqual([])
+        const beforeRemoval = yield* activity
+        expect(beforeRemoval).toEqual([])
 
         yield* remove.pipe(as(marcus))
         const retry = yield* Effect.result(remove.pipe(as(marcus)))
         expect(O.getOrThrow(Result.getFailure(retry))).toBeInstanceOf(ImportNotFound)
-        expect(yield* activity).toEqual([
+        const afterRemoval = yield* activity
+        expect(afterRemoval).toEqual([
           "Marcus Oyelaran: Removed an import: remove-once.csv: 1 row, nothing had been imported"
         ])
       })
@@ -558,7 +564,7 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
         Effect.fnUntraced(function* (
           ...[id, organizationId]: Parameters<ImportStoreShape["decisions"]>
         ): Effect.fn.Return<Effect.Success<ReturnType<ImportStoreShape["decisions"]>>, StorageUnavailable> {
-          const call = yield* Ref.updateAndGet(calls, (count) => count + 1)
+          const call = yield* Ref.updateAndGet(calls, Num.increment)
           if (call === 1 || (yield* Ref.get(alwaysRacing))) {
             yield* landed({
               memory,
@@ -766,7 +772,7 @@ const Counting = Layer.sync(Answerer, () => {
       self: ModelQuestion,
       schema: Sc
     ): Effect.fn.Return<ModelAnswered<Sc["Type"]>> {
-      yield* Ref.update(asked, (n) => n + 1)
+      yield* Ref.update(asked, Num.increment)
       expect(self.prompt).toBe(
         'The table and its columns:\n{"table":"Items","searchable":false,"columns":[{"id":"name","label":"Name","type":"Text","sortable":true,"hideable":false,"operators":["iLike"],"values":[]},{"id":"unit","label":"Unit","type":"Select","sortable":true,"hideable":true,"operators":["inArray"],"values":["EA","KG"]}]}\n\nThe person asks: sort by name descending'
       )

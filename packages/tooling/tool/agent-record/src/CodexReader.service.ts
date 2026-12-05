@@ -133,9 +133,10 @@ export const makeCodexReader = Effect.fn("makeCodexReader")(function* (input: {
       !Str.endsWith(`-${id}.jsonl`)(path.basename(absolute))
     )
       return yield* failed(stateFile)("a Codex rollout path did not match the scoped thread")
-    const from = O.getOrElse(
-      O.map(O.filter(after, Cursor.guards.Bytes), (cursor) => cursor.to),
-      () => 0
+    const from = after.pipe(
+      O.filter(Cursor.guards.Bytes),
+      O.map((cursor) => cursor.to),
+      O.getOrElse(() => 0)
     )
     const exists = yield* fs
       .exists(absolute)

@@ -178,7 +178,7 @@ const catalogRegistry = (options: {
 }): { readonly registry: AtomRegistry.AtomRegistry; readonly dispose: Effect.Effect<void> } => {
   const { client, input, time } = options
   // The calls are the app's own `makeApi`, over a runtime of the stand-in and the test's time.
-  const apiCalls = ManagedRuntime.make(Layer.merge(catalogLayer(client), time))
+  const apiCalls = catalogLayer(client).pipe(Layer.merge(time), ManagedRuntime.make)
   const api = makeApi(apiCalls, CatalogClient)
   const runtime = ManagedRuntime.make(time)
   const callWrite = input.retryWrites === true ? api.callWrite : api.call
@@ -192,9 +192,9 @@ const catalogRegistry = (options: {
   })
   const registry = AtomRegistry.make({
     initialValues: [
-      provideApi(Layer.merge(catalogLayer(client), time)),
-      ...O.toArray(O.map(input.signedIn, provideMember)),
-      ...O.toArray(O.map(input.asked, provideWhoIsSignedInAsked))
+      catalogLayer(client).pipe(Layer.merge(time), provideApi),
+      ...input.signedIn.pipe(O.map(provideMember), O.toArray),
+      ...input.asked.pipe(O.map(provideWhoIsSignedInAsked), O.toArray)
     ],
     ...R.getSomes({ defaultIdleTTL: input.idleTTL })
   })

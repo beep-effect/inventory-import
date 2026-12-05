@@ -98,7 +98,10 @@ const restoring: {
   (write: ItemRowWrite.Restored): (state: ItemRowsState) => ReadonlyArray<ReplacedCopy>
   (state: ItemRowsState, write: ItemRowWrite.Restored): ReadonlyArray<ReplacedCopy>
 } = dual(2, (state: ItemRowsState, write: ItemRowWrite.Restored): ReadonlyArray<ReplacedCopy> => {
-  const now = O.map(HashMap.get(state.rows, write.item), (row) => row.version)
+  const now = state.rows.pipe(
+    HashMap.get(write.item),
+    O.map((row) => row.version)
+  )
   return A.map(state.copies, (copy) =>
     copy.item === write.item && copy.importId === write.importId && !copy.restored && O.contains(now, copy.replacedBy)
       ? ReplacedCopy.make({ ...copy, restored: true })
@@ -286,9 +289,10 @@ export const versionsIn: {
       A.filterMap(
         items,
         Filter.fromPredicateOption((item) =>
-          O.map(
-            O.filter(HashMap.get(state.rows, item), (row) => row.organizationId === organizationId),
-            (row) => Tuple.make(item, row.version)
+          state.rows.pipe(
+            HashMap.get(item),
+            O.filter((row) => row.organizationId === organizationId),
+            O.map((row) => Tuple.make(item, row.version))
           )
         )
       )

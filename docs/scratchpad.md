@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: Trying an idea in the scratchpad
-description: "How to try an idea against the repository's own packages without touching them: one folder for each experiment, from a template whose test already runs, apart from the check, the build and a deploy, and ended by graduating its code into a package or dropping it."
+description: "How to try an idea against the repository's own packages without touching them: one folder for each experiment, from a template whose test already runs, with the shared Effect diagnostics in CI, and ended by graduating its code into a package or dropping it."
 tags: [tooling, experiments, scratchpad]
 ---
 
@@ -10,10 +10,9 @@ tags: [tooling, experiments, scratchpad]
 `scratchpad/` is a folder beside the workspaces, not one of them, that can import every package of the repository:
 bun keeps one `node_modules` at the root, which holds every package and every library, and an experiment imports
 them from there. An idea is tried there in a
-folder of its own, with a test. The build never reads an experiment, `bun run check` reads one only for what must
-never be committed (a key, a home path) and for an import of it, and a broken experiment fails no check. What does
-read the scratchpad today is listed at the end of this page. The price of that freedom is that an experiment ends: its code graduates into a
-package, where every rule applies, or it is dropped, and one line of what it taught stays.
+folder of its own, with a test. `bun run check` and CI type-check its TypeScript with the shared Effect profile.
+Run `bun run beep scratch check` to check the scratchpad configuration, notes and dependencies as well. End an experiment by graduating its code
+into a package or dropping it. Keep one line of what it taught.
 
 ## From an idea to its end
 
@@ -53,8 +52,7 @@ it); until then the test's name says they were not run, and they were checked by
 
 ## What is and is not enforced inside it
 
-- **On, in `bun run beep scratch check`:** the type-checker with the repository's whole Effect profile (`tsconfig.base.json`, nothing
-  turned off). What it says of an experiment is what it would say of a package. No file may turn a diagnostic off.
+- **On, in `bun run beep scratch check`:** the type-checker with the repository's shared Effect profile (`tsconfig.base.json`). What it says of an experiment is what it would say of a package. No file may turn a diagnostic off.
   `bun run beep scratch check` refuses, with the file and line:
   - any `@effect-diagnostics` line, wherever it stands (the checker reads it in a string too);
   - `@effect-leakable-service` and `@effect-expect-leaking`, the two comments that silence the `leakingRequirements`
@@ -96,7 +94,7 @@ it); until then the test's name says they were not run, and they were checked by
   name, by a path, by an alias that climbs into it (`@/../../scratchpad/...`), through `import.meta.glob`, or a
   stylesheet's `@import` or `@source`. It reads each workspace's code, scripts, root files and stylesheets, and the
   files at the repository's root (`alchemy.run.ts`, what a deploy runs). A path built at run time is not seen
-  (`bun run beep laws boundaries`). That is the one thing the check enforces about it.
+  (`bun run beep laws boundaries`).
 
 ## Staying small
 
@@ -108,8 +106,8 @@ it); until then the test's name says they were not run, and they were checked by
 - **A library only an experiment needs** goes in the scratchpad's own `package.json`
   (`bun add --cwd scratchpad <name>`), installed in `scratchpad/node_modules` with the scratchpad's own lockfile,
   `scratchpad/bun.lock`, which is committed (bun writes it with the first library), and in the experiment's note
-  (`libraries: <name>`). It never goes in the app or a package, and the root's install, CI and a deploy never install
-  it. `bun run beep deps update` leaves both files alone, and ending the experiment removes the library unless another
+  (`libraries: <name>`). The CI root-laws job and local pre-push install from that lockfile when it exists.
+  `bun run beep deps update` leaves both files alone, and ending the experiment removes the library unless another
   experiment names it too.
 - **Never a library the root already has.** `effect`, `@effect/*`, React and every package of the repository come
   from the root's install, as they are: `bun run beep scratch check` refuses one in the scratchpad's `package.json`, since a second
@@ -129,10 +127,9 @@ import the packages, and `bun run beep scratch list` shows that it is still ther
 
 - **It is no workspace** (decision "the scratchpad", its install): the root's `bun install`, on CI and in a deploy,
   never installs anything of it, and a new package is importable from it as soon as `bun install` has run at the root.
-- **`bun run check` reads it for three things only:** an import of it from anywhere else (`boundaries:check`), a key
-  (`keys:check`) and a home path or a private folder (`private-paths:check`). No other check, the formatter included,
-  reads it, and an edit inside an experiment changes the cache key of those three tasks only.
+- **`bun run check` and CI type-check experiments** through `configs:check`, which verifies TypeScript project coverage
+  and runs the shared Effect diagnostics. The boundaries, keys and private-paths laws read the scratchpad too.
 - **Its configuration is the CLI's** (`packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts`):
   `bun run beep scratch new` writes a file that is missing, `bun run beep scratch check` names one that differs, and the CLI's slow test of the
-  templates builds its scratchpad from those texts, so CI reads nothing of this folder.
+  templates builds its scratchpad from those texts.
 - Turbo runs no task in it: it has no `check`, `lint`, `test` or `build` script.

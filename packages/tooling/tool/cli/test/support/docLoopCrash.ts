@@ -44,7 +44,7 @@ const interruptDocLoop = (input: { readonly cwd: string; readonly at: "BeforeChe
       const repo = Context.get(repoContext, Repo)
       const fs = Context.get(platform, FileSystem.FileSystem)
       const spawner = Context.get(platform, ChildProcessSpawner.ChildProcessSpawner)
-      const standIns = yield* Layer.build(Layer.merge(githubFixtureLayer, sessionFixtureLayer))
+      const standIns = yield* githubFixtureLayer.pipe(Layer.merge(sessionFixtureLayer), Layer.build)
       const marker = repo.join(repo.root, ".git", input.at)
       const terminate = repo
         .write(marker, "ready\n")

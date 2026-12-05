@@ -97,7 +97,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `comment-ledgers` | Writes each comment law's ledger from what it finds, until main holds it | offered to beep-effect |
 | `comment-paths` | No comment names a repository path: code is named in backticks or linked with {@link} | offered to beep-effect |
 | `component-names` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem | own |
-| `configs` | The root's own configuration files type-check (tsrs -p tsconfig.config.json) | own |
+| `configs` | Type-check the root configuration files and verify Effect diagnostics across the repository | own |
 | `conflict-markers` | No line of a merge conflict is left in any file git would commit | offered to the kit |
 | `cycles` | Check for circular imports with Oxlint | offered to beep-effect |
 | `decision-pointers` | Each decision: <slug> line names one decision file whose governs list names it back, and every governs entry resolves | offered to beep-effect |

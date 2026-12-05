@@ -31,7 +31,7 @@ const handler = (store: AuthStore) =>
       }),
       store,
       declared: authPlugins({
-        passkeySite: origin,
+        passkeySite: O.some(origin),
         challenge: O.none(),
         usernames: O.none(),
         signInCodes: O.none(),
