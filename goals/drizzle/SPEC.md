@@ -52,7 +52,7 @@ a file sees nothing change, and no stored row is changed or lost.
 - **The FTS5 search table, its triggers and the deferrable foreign key as Drizzle declarations.** Drizzle cannot
   express them; they stay hand-written SQL in a migration.
 - **Drizzle on Durable Objects.** That is [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md)'s move 8.
-- **Studio against a deployed stage**, and any deploy. A deploy is Benjamin's.
+- **Studio against a deployed stage.** Studio runs locally.
 
 ## Constraints
 
@@ -72,7 +72,7 @@ a file sees nothing change, and no stored row is changed or lost.
   migrations, reference-grade's host row codecs, public-surface's hosts). Fetch main and look first.
 - **A step that touches a host, the driver or the migrations ends with the messy sample through Confirm on a fresh
   database, 155 items stored, seen on screen.** A step that touches sign-in ends with a sign-in seen on screen.
-- **Counting production's rows and every deploy are Benjamin's.**
+- **Production approval.** Benjamin approves the exact production export and the production release. Agents stage migrations under the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md).
 
 ## Acceptance
 
@@ -91,7 +91,7 @@ a file sees nothing change, and no stored row is changed or lost.
 - [ ] Every constrained column has a named check `<table>_<column>_<rule>` or a ledgered reason (the checks law,
       ledger empty at close). A derived check is derived by the helper; a hand-written one has a property test as
       its twin. `bun run beep db violations` (or the name its step gives it) prints zero for every shipped check on
-      local and staging; production's count is Benjamin's, before the release that carries a check.
+      local and staging. An agent counts production rows from the export Benjamin approves before the release that carries a check.
 - [ ] No migration contains `PRAGMA foreign_keys` (law), and after migrating a fresh database the three search
       triggers exist and a search finds an imported item (slow test).
 - [ ] Better Auth runs on `@better-auth/drizzle-adapter` on both Workers; Kysely is gone from the site Worker's

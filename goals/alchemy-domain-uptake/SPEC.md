@@ -41,8 +41,8 @@ use here" with a reason that still holds.
   (which blocks, their rules, the order of moves) and its order of moves is this goal's order. An item that
   disagrees with it on any of those is a question for him, never a quiet change to it. Where a file lives is not the
   brief's to say (the constraint below).
-- **Hosting by an agent.** Every deploy of the model's Worker, its Durable Objects and the cluster is his
-  ([infra](../infra/PLAN.md), "What Benjamin does by hand").
+- **Production release.** Benjamin approves a release of the model's Worker, its Durable Objects and the
+  cluster to production. Agents deploy and configure test stages under the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md).
 - **Carrying stored rows over.** Decision 37: each move starts empty, with `bun run db:reset` locally.
 
 ## Constraints
