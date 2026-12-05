@@ -1,5 +1,5 @@
 /**
- * Canaries for the mint command's receipt, transport and failure output.
+ * Canaries for secret capture receipts, transport and failure output.
  *
  * @packageDocumentation
  */
@@ -41,13 +41,15 @@ import { GitHubMint } from "../src/commands/Secrets/SecretCapture.schema.ts"
 import type { GitHubSecretProviderShape } from "../src/commands/Secrets/SecretCapture.service.ts"
 import {
   GitHubSecretProvider,
+  type SecretVault,
   gitHubSecretProvider,
   secretVaultLive
 } from "../src/commands/Secrets/SecretCapture.service.ts"
-import { mintGitHub } from "../src/commands/Secrets/Secrets.command.ts"
+import { generatePassword, mintGitHub } from "../src/commands/Secrets/Secrets.command.ts"
 
 const canary = "ghs_synthetic-blind-capture-canary"
 const token = Redacted.make(canary)
+const generatedCanary = "Ab9!synthetic-vault-canary-12345"
 const vaultId = Str.repeat(26)("v")
 const itemId = Str.repeat(26)("i")
 const reference = `op://${vaultId}/${itemId}/password`
@@ -65,34 +67,44 @@ const decodeTemplate = S.decodeUnknownEffect(
 )
 
 const { Exited } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
-const answer = (stdout: string) => (code: number) => {
-  const bytes = Stream.make(stdout).pipe(Stream.encodeText)
-  const stderr = Stream.make(canary).pipe(Stream.encodeText)
-  const status = ChildProcessSpawner.ExitCode(code)
-  return ChildProcessSpawner.makeHandle({
-    pid: ChildProcessSpawner.ProcessId(1),
-    exitCode: Effect.succeed(status),
-    exitStatus: Effect.succeed(Exited({ code: status })),
-    isRunning: Effect.succeed(false),
-    kill: () => Effect.void,
-    stdin: Sink.drain,
-    stdout: bytes,
-    stderr,
-    all: stderr,
-    getInputFd: () => Sink.drain,
-    getOutputFd: () => Stream.empty,
-    unref: Effect.succeed(Effect.void)
-  })
-}
+const answer =
+  (stdout: string, diagnostic = canary) =>
+  (code: number) => {
+    const bytes = Stream.make(stdout).pipe(Stream.encodeText)
+    const stderr = Stream.make(diagnostic).pipe(Stream.encodeText)
+    const status = ChildProcessSpawner.ExitCode(code)
+    return ChildProcessSpawner.makeHandle({
+      pid: ChildProcessSpawner.ProcessId(1),
+      exitCode: Effect.succeed(status),
+      exitStatus: Effect.succeed(Exited({ code: status })),
+      isRunning: Effect.succeed(false),
+      kill: () => Effect.void,
+      stdin: Sink.drain,
+      stdout: bytes,
+      stderr,
+      all: stderr,
+      getInputFd: () => Sink.drain,
+      getOutputFd: () => Stream.empty,
+      unref: Effect.succeed(Effect.void)
+    })
+  }
 
 const exercise = Effect.fnUntraced(function* ({
   mint: mintResult,
   output,
-  verifyCode
+  verifyCode,
+  createCode = 0,
+  readBack = "",
+  program = mintGitHub(input),
+  planted = canary
 }: {
   readonly mint: Effect.Effect<Redacted.Redacted<string>, RepoError>
   readonly output: string
   readonly verifyCode: number
+  readonly createCode?: number
+  readonly readBack?: string
+  readonly program?: Effect.Effect<void, RepoError, GitHubSecretProvider | SecretVault | Digest.Digest>
+  readonly planted?: string
 }): Effect.fn.Return<{
   readonly exit: Exit.Exit<void, RepoError>
   readonly stdout: ReadonlyArray<string>
@@ -113,9 +125,14 @@ const exercise = Effect.fnUntraced(function* ({
       const args = A.filter(command.args, P.isString)
       expect(args.length).toBe(command.args.length)
       yield* Ref.update(calls, A.append(args))
-      expect(A.some(args, Str.includes(canary))).toBe(false)
+      expect(A.some(args, Str.includes(planted))).toBe(false)
       expect(command.options.stderr).toBe("ignore")
       if (A.contains(command.args, "create")) {
+        expect(command.options.stdout).toBe("pipe")
+        if (A.contains(command.args, "--generate-password=letters,digits,symbols,32")) {
+          expect(command.options.stdin).toBe("ignore")
+          return answer(output, planted)(createCode)
+        }
         const stdin = command.options.stdin
         if (!Stream.isStream(stdin))
           return yield* Effect.die(RepoError.make({ path: "secret capture test", message: "Expected a stdin stream" }))
@@ -129,6 +146,11 @@ const exercise = Effect.fnUntraced(function* ({
         )
         expect(Redacted.value(template.fields[0].value) === canary).toBe(true)
         return answer(output)(0)
+      }
+      expect(command.options.stdin).toBe("ignore")
+      if (A.contains(command.args, "--no-newline")) {
+        expect(command.options.stdout).toBe("pipe")
+        return answer(readBack, planted)(verifyCode)
       }
       expect(command.options.stdout).toBe("ignore")
       return answer("")(verifyCode)
@@ -150,7 +172,7 @@ const exercise = Effect.fnUntraced(function* ({
   const revoke: GitHubSecretProviderShape["revoke"] = (value) =>
     Ref.update(revoked, (count) => count + (Redacted.value(value) === canary ? 1 : 0))
   const providerFake = Layer.succeed(GitHubSecretProvider, GitHubSecretProvider.of({ mint, revoke }))
-  const exit = yield* mintGitHub(input).pipe(
+  const exit = yield* program.pipe(
     Effect.tapCause(sayEnding),
     Effect.provideService(Console.Console, captureConsole),
     Effect.provide([
@@ -165,12 +187,12 @@ const exercise = Effect.fnUntraced(function* ({
     ]),
     Effect.exit
   )
-  expect(A.some(stdout, Str.includes(canary))).toBe(false)
-  expect(A.some(stderr, Str.includes(canary))).toBe(false)
-  expect(A.some(logs, Str.includes(canary))).toBe(false)
+  expect(A.some(stdout, Str.includes(planted))).toBe(false)
+  expect(A.some(stderr, Str.includes(planted))).toBe(false)
+  expect(A.some(logs, Str.includes(planted))).toBe(false)
   if (Exit.isFailure(exit)) {
-    expect(Str.includes(canary)(Cause.pretty(exit.cause))).toBe(false)
-    expect(Str.includes(canary)(String(exit.cause))).toBe(false)
+    expect(Str.includes(planted)(Cause.pretty(exit.cause))).toBe(false)
+    expect(Str.includes(planted)(String(exit.cause))).toBe(false)
   }
   return { exit, stdout, stderr, logs, calls: yield* Ref.get(calls), revoked: yield* Ref.get(revoked) }
 })
@@ -263,6 +285,81 @@ it.effect.each([
     ])
     expect(run.calls).toHaveLength(calls)
     expect(run.revoked).toBe(1)
+  })
+)
+
+const generatedItem = `{"id":"${itemId}","vault":{"id":"${vaultId}"},"fields":[{"value":"${generatedCanary}"}]}`
+
+it.effect(
+  "asks op to generate a password and hashes the verified field without printing the password",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const run = yield* exercise({
+      mint: Effect.die(RepoError.make({ path: "secret capture test", message: "Unexpected GitHub mint" })),
+      program: generatePassword({ vault: input.vault, title: input.title }),
+      planted: generatedCanary,
+      output: generatedItem,
+      readBack: generatedCanary,
+      verifyCode: 0
+    })
+    assertExitSuccess(run.exit, undefined)
+    expect(run.stdout).toEqual([`{"reference":"${reference}","length":32,"prefix":"Ab9!","hash":"839b6efa"}`])
+    expect(run.stderr).toEqual([])
+    expect(run.logs).toEqual([])
+    expect(run.calls).toEqual([
+      [
+        "item",
+        "create",
+        "--category",
+        "password",
+        "--generate-password=letters,digits,symbols,32",
+        "--title",
+        input.title,
+        "--vault",
+        input.vault,
+        "--format",
+        "json"
+      ],
+      ["read", reference, "--no-newline"]
+    ])
+  })
+)
+
+it.effect.each([
+  { output: generatedCanary, createCode: 1, readBack: "", verifyCode: 0, calls: 1 },
+  { output: generatedCanary, createCode: 0, readBack: "", verifyCode: 0, calls: 1 },
+  { output: generatedItem, createCode: 0, readBack: generatedCanary, verifyCode: 1, calls: 2 },
+  { output: generatedItem, createCode: 0, readBack: `${generatedCanary}\n`, verifyCode: 0, calls: 2 }
+])(
+  "suppresses password and diagnostics when native generation cannot be confirmed",
+  Effect.fnUntraced(function* ({
+    output,
+    createCode,
+    readBack,
+    verifyCode,
+    calls
+  }: {
+    readonly output: string
+    readonly createCode: number
+    readonly readBack: string
+    readonly verifyCode: number
+    readonly calls: number
+  }): Effect.fn.Return<void> {
+    const run = yield* exercise({
+      mint: Effect.die(RepoError.make({ path: "secret capture test", message: "Unexpected GitHub mint" })),
+      program: generatePassword({ vault: input.vault, title: input.title }),
+      planted: generatedCanary,
+      output,
+      createCode,
+      readBack,
+      verifyCode
+    })
+    const message =
+      "Could not produce a password receipt. Run op-doctor and inspect the requested vault before retrying."
+    assertExitFailure(run.exit, Cause.fail(RepoError.make({ path: "secrets generate-password", message })))
+    expect(run.stdout).toEqual([])
+    expect(run.stderr).toEqual([message])
+    expect(run.logs).toEqual([])
+    expect(run.calls).toHaveLength(calls)
   })
 )
 
