@@ -7,6 +7,8 @@
  */
 
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { mcp } from "@better-auth/mcp"
 import { jwt } from "better-auth/plugins"
@@ -72,10 +74,12 @@ export const oauthAndMcp = (issuer: string): AuthPluginDeclaration => {
     postLogin: {
       page: consentPath,
       shouldRedirect: () => false,
-      consentReferenceId: ({ session }) => {
-        const organizationId = (session as { readonly activeOrganizationId?: unknown }).activeOrganizationId
-        return typeof organizationId === "string" && organizationId.length > 0 ? organizationId : undefined
-      }
+      consentReferenceId: ({ session }) =>
+        S.decodeUnknownOption(S.Struct({ activeOrganizationId: S.String.pipe(S.optionalKey) }))(session).pipe(
+          O.flatMap((row) => O.fromUndefinedOr(row.activeOrganizationId)),
+          O.filter(Str.isNonEmpty),
+          O.getOrUndefined
+        )
     },
     customAccessTokenClaims: ({ user, referenceId }) => ({
       ...(typeof referenceId === "string" ? { organization_id: referenceId } : {}),
