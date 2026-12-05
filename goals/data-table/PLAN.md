@@ -14,7 +14,7 @@ each from `main` as it then is and naming `goals/data-table`. Status is `todo`, 
 | --- | --- | --- | --- | --- |
 | 1 | The schemas package: `@beep/table-schema`, made with `bun run beep create-package table-schema --family foundation --kind modeling`; the pruned port from `scratchpad/experiments/data-table/core`, `TableDefinition`, `DefinitionProblem`, `DefinitionNote`, the table's other schemas, `ColumnAnnotation`, `TableAnnotation` and their `effect/Schema` augmentation moved in, written to every law; the experiment's tests of those files moved with them. Asks where a column's label comes from and how it is said in Spanish | CI green on the pull request with the moved tests; the command quoted in the body; no `react` in its `package.json` | — | doing |
 | 2 | The day's brand: `CalendarDay` in `@beep/schema` carries it, as a source patch in `vendor.json` with its reason; every place that passes a plain string for a day is fixed; the schemas package imports `CalendarDay` and its own `Day` goes | a type test refusing a plain string; `bun run beep vendor check` and CI green; `rg` finds no `Day` brand in the schemas package | 1 | doing |
-| 3 | The table package: `@inventory/data-table`, made with `bun run beep create-package data-table --family ui-system --layer library`; the adapter, the kit, `NamedCell`, the registries, `checkDefinition`, `Table.fromDefinition`, `definitionFromAnnotations`, the interpreter, `TableSource` and `TableWrite`, today's thirteen compositions as primitives, and the editing code (editors, edit log, hold in place) moved in with their tests. Asks whether the table becomes an ARIA grid now that its cells edit, and whether the search box gets a contract free of TanStack | CI green with the moved tests; the command quoted; no TanStack Table or `@tanstack/react-virtual` in its `package.json` | 2 | todo |
+| 3 | The table package: `@inventory/data-table`, made with `bun run beep create-package data-table --family ui-system --layer library`; the adapter, the kit, `NamedCell`, the registries, `checkDefinition`, `Table.fromDefinition`, `definitionFromAnnotations`, the interpreter, `TableSource` and `TableWrite`, today's thirteen compositions as primitives, and the editing code (editors, edit log, hold in place) moved in with their tests. Asks whether the table becomes an ARIA grid now that its cells edit, and whether the search box gets a contract free of TanStack | CI green with the moved tests; the command quoted; no TanStack Table or `@tanstack/react-virtual` in its `package.json` | 2 | doing |
 | 4 | People on the new table, read only: its default definition an annotation on its row schema, checked; `ListTable` no longer imported there. Asks the day its page links stop opening a page | a `checkDefinition` test with no problem; a test that no column edits; seen on the preview beside `main` at 1440 by 900 and 390 by 844, the column menu, a facet count, the totals row, a grouping and the Format menu each used and written down; Enter, F2 and a double-click open nothing | 3 | todo |
 | 5 | Result on the new table, read only, as step 4 for `packages/catalog/web/src/Result` in place of `RecordsTable` | as step 4, and a fresh import of the messy sample whose five outcomes add up to the rows in the file and match `main`, read on screen | 4 | todo |
 | 6 | Match on the new table, read only, as step 4 for `packages/catalog/web/src/Match` in place of `RecordsTable` | as step 4 | 5 | todo |
@@ -25,6 +25,12 @@ each from `main` as it then is and naming `goals/data-table`. Status is `todo`, 
 
 - Nothing open before step 1. The packages are `@beep/table-schema` and `@inventory/data-table`
   ([decision](../../explorations/data-table/decisions/2026-12-05-the-packages-are-table-schema-and-data-table.md)).
+- Step 3, for Benjamin: four places where `@inventory/data-table` is not yet at zero. `assertions`: `Metadata`'s
+  one cast of the design (`Present<Row[K]>` cannot be produced without it). `waits`: `readerSettings` reads the
+  clock while cells draw (`Formatted.rules.ts`). `locale-format`: the sort's collator (`Order.rules.ts`) needs base
+  sensitivity and numeric order, which `@beep/locale`'s `Formatters.order` does not offer. The package's shadcn lint
+  (158 restyles, arbitrary values, inline styles, dynamic classes in twelve components), whose fixes change how the
+  table looks and want a look on screen.
 
 ## Step 1: what moved and what stayed
 
@@ -111,6 +117,72 @@ Each caller fixed, each through the schema, no cast:
 Finding: none changes behaviour. Every value that is written passed its own check first (a `LocalDate` is a day from
 year 1 to 9999; the locale and CLI days are midnight UTC on a calendar day), so making it through `CalendarDay` writes
 the same string. `TotalScalar`'s day member is now identified as `CalendarDay`, not `Day`.
+
+## Step 3: what moved and what stayed
+
+Made with `bun run beep create-package data-table --family ui-system --layer library`. Moved into
+`@inventory/data-table`, flat under `src/` as a library names its files, with value files under `src/values/`:
+
+- The adapter and the kit: `Metadata`, `Classify`, `Resolve` (`ColumnProblem`; `Level` in its value file), `Kit`,
+  the floor kit (`FloorKit.data.ts`, split from the experiment's `ExperimentKit.data.ts`), `NamedCell` (`CellProblem`),
+  the `ValueType` registries (`ValueTypeProblem`), the cells (`Cell<Part>` in `Cell.component.tsx`), `CellValue`,
+  `CellFormat`, `Formatted`, `Label`, `Derived` and `TableAnnotations` (`definitionFromAnnotations`).
+- The definition and the interpreter: `checkDefinition` (`Definition.rules.ts`), `Table` (`Table.fromDefinition`),
+  `Interpret`, `Evaluate`, `Order`, `Group`, `Calculate`, `Summary`, `Facet`, `Search`, `QueryEdit`, `TableAddress`,
+  `TableView`, `FormatChoice`, `RelativeRange`, `DayOnInstant` and the rest of the experiment's `table/` rules.
+- The source and the write: `TableSource` and `SaveRefused` (`values/SaveRefused.value.ts`, the experiment's
+  `TableWrite`).
+- The thirteen primitives and the editing code: `DataTable`, the column header, the menus (sort, filter, group, view,
+  faceted, slider, range, date), the totals row, the group row, the grid's focus and keys (`GridMove`, `GridRegion`,
+  `GridFocus`), the row window, column resizing, the editors (`EditableCell`, `EditLineBar`, the cell edit machine
+  split into `CellEdit.rules.ts`, `CellEdit.data.ts` and its value files), the edit log, the edit policy and hold in
+  place.
+- Their tests, 31 files in `test/`, among them the step-1 leftovers that read only this code (`Edit.property.test`)
+  and two fixtures (`Table.fixture.ts`, `TablePreview.fixture.ts`).
+
+The two decisions: the table element takes `role="grid"` only when its definition marks a column to edit
+(`marksAnEdit`, passed as the `grid` prop), arrow keys move either way, both cases tested; the TanStack-shaped search
+stand-in gave way to `DataTableSearch`, which takes only the search's text and its change as one writable atom
+(`searchTextOf` makes it from a query) and draws from `@inventory/ui`'s input group. No TanStack Table or
+`@tanstack/react-virtual` in the package; `@inventory/ui`'s `TableSearch` is unchanged.
+
+Stayed in the experiment, because only the second goal needs it or because it reads the catalog, the client or the
+Items code: the Items definition and data (`DataTable.data.tsx`, `ItemsDerived.data.ts`, `source/`), `ItemsWrite`,
+the Derived, Every type and Today's tabs (`DerivedTable.binding.ts`, `DerivedTables.bindings.tsx`, `EveryType.*`,
+`DataTableView.atoms.ts`, `DataTable.atoms.ts`, `reference/`), `Derivation` (the derivation registry, read only by the
+Derived tab), the catalog's kit (`kit/`), `ReaderLocale.atoms.ts` (reads the client), `DataTableMenus.component.tsx`
+(the frame's glue), the screen harness (`DataTable.screen.tsx`, `web.main.tsx`, `index.html`, `screen.css`),
+`table/Table.types.ts` and `table/EditLog.fixture.ts` (they read the catalog and the Items code) and
+`internal/identity`.
+
+The experiment's tests not moved, each with its reason:
+
+- Read the Items definition or its data (`DataTable.data.tsx`, `ItemsDerived.data.ts`): `DataTable.test`,
+  `DataTable.cells`, `DataTable.groups`, `DataTable.oracle`, `DataTable.relative`, `DataTable.totals`,
+  `primitives/DataTableGroupRow.component.test`, `primitives/EditKeys.test`, `primitives/EditLine.test`,
+  `table/FilterMenu.test`, `table/TableAddress.test`, `table/TotalChoice.rules.test`, `table/Facet.test`,
+  `table/TableSource.test` (also the Items source).
+- Read the Every type tab's data (`EveryType.data.tsx`), most with the Items data too: `EveryType.test`,
+  `table/DayOnInstant.test`, `table/Edit.definition.test`, `table/Edit.matrix.test`, `table/EditReading.test`,
+  `table/FilterMenu.matrix.test`, `table/FloatOperand.test`, `table/FormatChoice.matrix.test`,
+  `table/Group.matrix.test`, `table/QueryEdit.test`, `table/TableAddress.moves.test`, `table/TableView.moves.test`,
+  `table/Totals.matrix.test`, `table/ViewGestures.property.test`, `table/Definition.test`,
+  `table/TableAnnotations.test`.
+- Read the catalog's values (`UnitCost`, `StoredItem`, `IsoDate`) or its kit: `primitives/CellFormat.test`,
+  `table/ValueFormatBehavior.test`, `table/Metadata.test`, `table/Table.test`, `kit/CatalogValueTypes.test`.
+- Read the Items edit log fixture: `table/EditLog.test`, `table/EditLog.property.test`.
+- Read the Items source: `source/HeldItems.write.test`, `source/ItemNotices.test`, `source/LongSample.test`,
+  `source/ScratchItems.test`; Today's tab: `reference/TodaysColumns.test`; the experiment's identity:
+  `internal/identity.test`.
+
+The experiment's suite ran 72 files and 973 tests before the move, and 43 files and 687 tests after it; the moved
+tests run in the package's own suite, in CI.
+
+Brought to the laws in step 3 (as step 1, every law at zero) but four places named under Open below: atoms keyed with
+`perKey` in atoms files; one block a file of its kind; LiteralKits for word sets; opaque structs, tagged unions told
+apart by their guards; every Option matched where it is read (tagged unions where a value has two sources: `Said`,
+`BoxText`, `RecordTitle`, `Spoken`, `OffersLevel`, `TitlePlace`); every helper of two values dual, with a block and an
+example for each calling form; reader-facing numbers and counts through `@beep/locale`.
 
 ## Step 7's list
 
