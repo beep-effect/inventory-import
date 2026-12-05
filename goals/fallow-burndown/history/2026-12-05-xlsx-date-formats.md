@@ -27,3 +27,18 @@ reader counts real separators and cuts at the earliest one.
 The paired hosted run uses the complete XLSX package suite from `79a3fcb69` on both source revisions.
 It collects Vitest V8 coverage of `src/internal/numberFormat.ts` and gives each revision's Istanbul map
 to Fallow. The static estimates above and the coverage-based comparison have different provenance.
+
+All 219 XLSX tests passed on both revisions. The following functions had 100% measured coverage on each side.
+
+| Function | Cyclomatic before → after | Cognitive before → after | Measured CRAP before → after |
+| --- | ---: | ---: | ---: |
+| `isDateFormat` | 28 → 6 | 36 → 9 | 28.0 → 6.0 |
+| `firstSection` | 11 → 7 | 15 → 7 | 11.0 → 7.0 |
+| `dateTextFrom` | 9 → 7 | 9 → 6 | 9.0 → 7.0 |
+
+The new literal skipper measured 7 cyclomatic and 7 cognitive with 100% coverage. Three numeric functions
+in the module still exceeded a limit. Format classification measured 11/10, General rendering 13/16
+and fixed or padded rendering 9/9. The next comparison exercises notation boundaries, signs on values
+rounded to zero, and the upper limit for rendering fixed digits.
+[Base report](https://github.com/beep-effect/inventory-import/actions/runs/47526778526/artifacts/15935954531)
+and [changed report](https://github.com/beep-effect/inventory-import/actions/runs/47526778526/artifacts/15936501468).

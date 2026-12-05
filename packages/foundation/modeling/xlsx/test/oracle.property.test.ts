@@ -374,6 +374,18 @@ describe("displayed text is what SheetJS displayed", () => {
     { arbitrary: { runs: 2000 } }
   )
 
+  it.each([2_147_483_647, -2_147_483_648, 10_000_000_001, -0.00001, 1.234567890123])(
+    "matches the General display at a notation boundary for %s",
+    (value) => expect(number(value, "General")).toEqual(formatted(value, "General", false))
+  )
+
+  it("preserves signs on rounded zero and refuses values beyond the fixed digit limit", () => {
+    expect(number(-0.001, '"$"0.00')).toEqual(O.some("-$0.00"))
+    expect(number(-0.1, "000")).toEqual(O.some("-000"))
+    expect(number(1e21, "000")).toEqual(O.none())
+    expect(number(1e19, "0%")).toEqual(O.none())
+  })
+
   // Money-like numbers, where no rounding tie can occur. On a tie the old reader rounded some values down
   // (826.045 read "$826.04") where Excel, and this package, round half away from zero; and under some formats it
   // showed no minus sign for a negative number that rounds to zero. Those are left out as its mistakes.
