@@ -38,6 +38,7 @@ export const Group = LiteralKit([
   "laws",
   "leftovers",
   "lint",
+  "map",
   "mutants",
   "ontology",
   "patches",
@@ -83,6 +84,7 @@ export declare namespace Group {
     | "laws"
     | "leftovers"
     | "lint"
+    | "map"
     | "mutants"
     | "ontology"
     | "patches"

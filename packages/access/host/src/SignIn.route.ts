@@ -22,6 +22,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import type { D1Database } from "@cloudflare/workers-types"
+import type { BetterAuthOptions } from "better-auth"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
@@ -60,6 +61,11 @@ export const signIn = (options: {
    * integration stage's provider is approved; tests and a local run pass the synthetic mailbox.
    */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
+  /**
+   * Serve Better Auth's OpenAPI document at /api/auth/open-api/generate-schema (AuthReference.config.ts), for the
+   * API reference page: a development build only, where that page is. Off, the route answers 404.
+   */
+  readonly configureReference: (options: BetterAuthOptions) => BetterAuthOptions
 }) =>
   Layer.unwrap(
     Effect.gen(function* () {
@@ -93,10 +99,11 @@ export const signIn = (options: {
             rateLimit: options.rateLimit,
             logContext: context
           })
-          return O.match(options.signInCodes, {
-            onNone: () => built,
-            onSome: (delivery) => withSignInCodes(built, delivery)
+          const coded = O.match(options.signInCodes, {
+            onNone: (): BetterAuthOptions => built,
+            onSome: (delivery): BetterAuthOptions => withSignInCodes(built, delivery)
           })
+          return options.configureReference(coded)
         }
       )
     })

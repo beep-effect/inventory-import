@@ -1,0 +1,21 @@
+{
+  "id": "inventory-local",
+  "hosts": ["localhost:5173"],
+  "apiHost": "localhost:5173",
+  "graphqlPaths": [],
+  "denyPaths": ["/api/auth"],
+  "rules": [],
+  "pace": { "requestsPerMinute": 30, "actionIntervalMs": 1000 },
+  "capture": {
+    "denyRoutes": ["/sign-in"],
+    "denyDialogs": [],
+    "maskFields": ["input[type=password]", "input[autocomplete=one-time-code]"]
+  },
+  "components": [{ "pattern": "[data-slot]", "name": "data-slot" }],
+  "secrets": [],
+  "folders": {
+    "raw": "~/data-home/app-map/inventory/raw",
+    "lock": "~/data-home/app-map/inventory/session.lock",
+    "map": "~/data-home/app-map/inventory/map"
+  }
+}

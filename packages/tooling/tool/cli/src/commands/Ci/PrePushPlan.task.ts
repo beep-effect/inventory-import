@@ -334,8 +334,22 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       [
         {
           name: "Fallow audit",
-          args: ["x", "--no-install", "fallow", "--config", ".fallowrc.jsonc", "audit", "--changed-since", base]
+          args: [
+            "x",
+            "--no-install",
+            "fallow",
+            "--config",
+            ".fallowrc.jsonc",
+            "audit",
+            "--changed-since",
+            base,
+            "--format",
+            "json",
+            "--output-file",
+            "fallow-results.json"
+          ]
         },
+        { name: "Fallow test functions", args: beep("ci", "fallow-tests", "fallow-results.json") },
         { name: "Fallow security candidates (advisory findings)", args: beep("ci", "security", base) }
       ]
     ],

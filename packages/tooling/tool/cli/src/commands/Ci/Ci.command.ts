@@ -45,6 +45,7 @@ import {
   testedMainStep
 } from "./Ci.task.ts"
 import { CiGitHubLive } from "./CiGitHub.service.ts"
+import { fallowTestsStep } from "./FallowTests.task.ts"
 import { ciNotHeldCommand } from "./Hold.command.ts"
 import { prePush, preflight } from "./PrePush.task.ts"
 import { RunnerLive } from "./Runner.service.ts"
@@ -180,6 +181,17 @@ export const ciReferenceCommand = Command.make("reference", { commit }, (args) =
   })
 )
 
+const ciFallowTestsCommand = Command.make(
+  "fallow-tests",
+  { report: Argument.String("report").pipe(Argument.withDescription("The native Fallow audit JSON file")) },
+  ({ report }) => fallowTestsStep(report)
+).pipe(
+  Command.withDescription(
+    "Fails when an introduced test function exceeds a cyclomatic or cognitive limit in the native Fallow audit report. Lists each blocking function with its measured scores and limits."
+  ),
+  example({ words: "fallow-results.json", does: "Checks introduced test functions against the PR complexity limits" })
+)
+
 /**
  * `ci security <base> [<pr>]`.
  *
@@ -285,6 +297,7 @@ export const ciSteps = A.make(
   ciReleaseHeadCommand,
   ciReferenceCommand,
   ciSecurityCommand,
+  ciFallowTestsCommand,
   ciNightlyFailedCommand,
   ciPrePushCommand,
   ciPreflightCommand

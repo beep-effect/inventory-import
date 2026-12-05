@@ -25,6 +25,7 @@ import type { D1 } from "@beep/d1/D1"
 import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
 import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
+import { authReferenceUrl } from "@inventory/access-host/AuthReference"
 import type { AccessLive } from "@inventory/access-host/Host"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import { SignInRoute } from "@inventory/access-host/SignIn"
@@ -50,6 +51,20 @@ import { withSecurityHeaders } from "./Security.rules.ts"
 import { HttpTracing, OtlpProxyRoute, RequestMetrics, RequestReference } from "./Telemetry.layer.ts"
 
 /**
+ * The name the reference page's document selector gives the app's own API.
+ *
+ * @category constants
+ */
+export const inventoryReferenceTitle = "Inventory API"
+
+/**
+ * The name the reference page's document selector gives Better Auth's routes.
+ *
+ * @category constants
+ */
+export const authReferenceTitle = "Authentication"
+
+/**
  * How the reference page is set up. Every option is one Scalar reads; none loads anything from another origin.
  *
  * - `withDefaultFonts: false`: no font request, so the page stays one request.
@@ -64,6 +79,14 @@ import { HttpTracing, OtlpProxyRoute, RequestMetrics, RequestReference } from ".
  *   logs a console warning that it is "trying to add a Cookie header": it does that for any scheme sent in a cookie,
  *   with this option or without it, and a browser never lets a page set that header. The request still carries the
  *   real session cookie, which the browser adds itself, so "Try it" works; the warning is Scalar's, and harmless.
+ *   Better Auth's document names its scheme the same (`sessionCookieScheme` in @inventory/access-host/AuthReference).
+ * - `sources`: two documents on one page, picked from the page's document selector. "Inventory API" is the document
+ *   Effect embeds (the helper always adds `content`, and a source without its own takes it); "Authentication" is
+ *   Better Auth's, fetched from this origin (`authReferenceUrl`, served in development only), with `content: null`
+ *   so the embedded one does not win over its `url`. The documents are never merged: both define a schema named
+ *   `Member`, and each keeps its own servers, so a request sent from either goes to its own base (/api/v1 or
+ *   /api/auth). Scalar 1.81, the version Effect bundles, reads `sources` as its multi-document configuration;
+ *   Effect's `ScalarConfig` does not list it, and the object is passed to Scalar as it is.
  */
 const scalarOptions = {
   withDefaultFonts: false,
@@ -71,7 +94,11 @@ const scalarOptions = {
   showOperationId: true,
   defaultOpenAllTags: true,
   favicon: "/favicon.svg",
-  authentication: { preferredSecurityScheme: sessionCookieScheme }
+  authentication: { preferredSecurityScheme: sessionCookieScheme },
+  sources: [
+    { title: inventoryReferenceTitle, slug: "inventory-api", default: true },
+    { title: authReferenceTitle, slug: "authentication", url: authReferenceUrl, content: null }
+  ]
 }
 
 /**
