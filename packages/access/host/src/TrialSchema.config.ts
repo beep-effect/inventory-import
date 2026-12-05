@@ -10,6 +10,8 @@ import { bigint, boolean, index, integer, pgTable, text, timestamp, uniqueIndex 
 
 import { Shipped } from "@beep/locale/LocaleTag"
 
+import { organizationRoleColumns, teamColumns, teamMemberColumns } from "./internal/groupColumns.ts"
+import { groupRelations } from "./internal/groupRelations.ts"
 import { operatorActivityFields } from "./internal/operatorActivityColumns.ts"
 
 /**
@@ -84,6 +86,7 @@ export const sessionColumns = () => ({
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
   activeOrganizationId: text("activeOrganizationId"),
+  activeTeamId: text("activeTeamId"),
   impersonatedBy: text("impersonatedBy"),
   impersonatorName: text("impersonatorName")
 })
@@ -227,7 +230,8 @@ export const member = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     role: text("role").default("member").notNull(),
     createdAt: timestamp("createdAt").notNull(),
-    name: text("name")
+    name: text("name"),
+    definedRole: text("definedRole")
   },
   (table) => [index("member_organizationId_idx").on(table.organizationId), index("member_userId_idx").on(table.userId)]
 )
@@ -251,11 +255,45 @@ export const invitation = pgTable(
     createdAt: timestamp("createdAt").notNull(),
     inviterId: text("inviterId")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" })
+      .references(() => user.id, { onDelete: "cascade" }),
+    teamId: text("teamId")
   },
   (table) => [
     index("invitation_organizationId_idx").on(table.organizationId),
     index("invitation_email_idx").on(table.email)
+  ]
+)
+
+/**
+ * A named group of one organization's members. It grants nothing on items or imports.
+ *
+ * @category constants
+ */
+export const team = pgTable("team", teamColumns(text, integer, timestamp, organization), (table) => [
+  index("team_organizationId_idx").on(table.organizationId)
+])
+
+/**
+ * One sign-in account in one team.
+ *
+ * @category constants
+ */
+export const teamMember = pgTable("teamMember", teamMemberColumns(text, timestamp, team, user), (table) => [
+  index("teamMember_teamId_idx").on(table.teamId),
+  index("teamMember_userId_idx").on(table.userId)
+])
+
+/**
+ * An admin-defined role. `base` is admin, editor or viewer. `permission` is the plugin permissions it keeps.
+ *
+ * @category constants
+ */
+export const organizationRole = pgTable(
+  "organizationRole",
+  organizationRoleColumns(text, organization, timestamp("createdAt").notNull().defaultNow(), timestamp("updatedAt")),
+  (table) => [
+    index("organizationRole_organizationId_idx").on(table.organizationId),
+    index("organizationRole_role_idx").on(table.role)
   ]
 )
 
@@ -485,6 +523,9 @@ export const authRelations = defineRelationsPart(
     organization,
     member,
     invitation,
+    team,
+    teamMember,
+    organizationRole,
     scimConnectionBinding,
     scimIdentityTombstone,
     scimSubject,
@@ -531,52 +572,11 @@ export const authRelations = defineRelationsPart(
         to: r.scimProjectionGrant.userId
       })
     },
-    session: {
-      user: r.one.user({
-        from: r.session.userId,
-        to: r.user.id
-      })
-    },
     passkey: { user: r.one.user({ from: r.passkey.userId, to: r.user.id }) },
     twoFactor: {
       user: r.one.user({ from: r.twoFactor.userId, to: r.user.id })
     },
-    account: {
-      user: r.one.user({
-        from: r.account.userId,
-        to: r.user.id
-      })
-    },
-    organization: {
-      members: r.many.member({
-        from: r.organization.id,
-        to: r.member.organizationId
-      }),
-      invitations: r.many.invitation({
-        from: r.organization.id,
-        to: r.invitation.organizationId
-      })
-    },
-    member: {
-      organization: r.one.organization({
-        from: r.member.organizationId,
-        to: r.organization.id
-      }),
-      user: r.one.user({
-        from: r.member.userId,
-        to: r.user.id
-      })
-    },
-    invitation: {
-      organization: r.one.organization({
-        from: r.invitation.organizationId,
-        to: r.organization.id
-      }),
-      user: r.one.user({
-        from: r.invitation.inviterId,
-        to: r.user.id
-      })
-    },
+    ...groupRelations(r),
     scimIdentityTombstone: {
       user: r.one.user({
         from: r.scimIdentityTombstone.userId,

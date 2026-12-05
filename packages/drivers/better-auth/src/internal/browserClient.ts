@@ -27,7 +27,7 @@ export const makeBrowserClient = (options: ClientOptions) =>
     ...options,
     plugins: [
       passkeyClient(),
-      organizationClient(),
+      organizationClient({ teams: { enabled: true }, dynamicAccessControl: { enabled: true } }),
       emailOTPClient(),
       usernameClient(),
       twoFactorClient({ twoFactorPage: "/?verify=authenticator" })
