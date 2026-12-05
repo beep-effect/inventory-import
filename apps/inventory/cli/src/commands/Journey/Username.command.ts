@@ -47,21 +47,20 @@ const changeUsername = Effect.fnUntraced(function* (input: {
   }
   yield* Effect.acquireUseRelease(
     Effect.sync(() => page.on("response", observed)),
-    () =>
-      Effect.gen(function* () {
-        yield* step("The account menu did not open the username setting.")(() =>
-          page.getByRole("menuitem", { name: "Sign-in username" }).click()
-        )
-        yield* step("The username settings dialog did not open.")(() => dialog.waitFor())
-        const field = dialog.getByRole("textbox", { name: "Username", exact: true })
-        const error = dialog.getByRole("alert")
-        yield* step("The settings read did not settle.")(() => field.or(error).waitFor())
-        if (yield* step("Could not read the username settings state.")(() => error.isVisible()))
-          return yield* CommandFailed.make({
-            message: `The setting refused its username read before submitting ${username} (HTTP ${status}).`
-          })
-        yield* step("The visible username field could not be filled.")(() => field.fill(username))
-      }),
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed> {
+      yield* step("The account menu did not open the username setting.")(() =>
+        page.getByRole("menuitem", { name: "Sign-in username" }).click()
+      )
+      yield* step("The username settings dialog did not open.")(() => dialog.waitFor())
+      const field = dialog.getByRole("textbox", { name: "Username", exact: true })
+      const error = dialog.getByRole("alert")
+      yield* step("The settings read did not settle.")(() => field.or(error).waitFor())
+      if (yield* step("Could not read the username settings state.")(() => error.isVisible()))
+        return yield* CommandFailed.make({
+          message: `The setting refused its username read before submitting ${username} (HTTP ${status}).`
+        })
+      yield* step("The visible username field could not be filled.")(() => field.fill(username))
+    }),
     () => Effect.sync(() => page.off("response", observed))
   )
   yield* step("The username could not be submitted.")(() =>

@@ -209,10 +209,13 @@ describe("the model's Worker", () => {
   )("behind a session", (it) => {
     it.effect(
       "reads an unclaimed username through the HTTP RPC client on the private binding",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, HostedModels | Scope.Scope> {
-        const client = yield* binding
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        RpcClientError.RpcClientError,
+        HostedModels | Scope.Scope
+      > {
         const registry = yield* UsernameServerApi.clientHttp(at(usernameServerPath)).pipe(
-          Effect.provideService(HttpClient.HttpClient, client)
+          Effect.provideServiceEffect(HttpClient.HttpClient, binding)
         )
         const username = yield* registry.CurrentUsername({ userId: UserId.make("usr_dana") })
         expect(username).toBeNull()
