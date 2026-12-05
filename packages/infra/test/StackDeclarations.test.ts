@@ -330,6 +330,24 @@ layer(
       })
     })
   )
+
+  it.effect(
+    "lets only the merge queue make or move its branches, which may use the cache's write environment",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
+      const stack = yield* declarations
+      expect(resourceProps(stack, "MergeQueueBranches")).toEqual({
+        owner: "beep-effect",
+        repository: "inventory-import",
+        name: "merge queue branches",
+        target: "branch",
+        enforcement: "active",
+        conditions: { include: ["refs/heads/gh-readonly-queue/**"] },
+        bypassActors: [{ actorType: "Integration", actorId: 262318, bypassMode: "always" }],
+        creation: true,
+        update: true
+      })
+    })
+  )
 })
 
 layer(declarationLayer({ stage: "prod", env: { ...repoSettings, DEPLOY_WITHOUT_MODEL_KEY: "true" } }))(

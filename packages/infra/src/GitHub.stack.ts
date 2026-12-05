@@ -112,9 +112,23 @@ const requiredChecks = ["Check, test and build", "Proofs and search of the model
 /** GitHub's id of the repository role "admin", the one actor that may bypass the rule on `main`. */
 const adminRole = 5
 
-/** The one bypass every ruleset here but the reference point's has: an admin, always. */
+/** The bypass of the rulesets on `main`, the release tags and the release branches: an admin, always. */
 const adminBypass: NonNullable<GitHub.RulesetProps["bypassActors"]> = [
   { actorType: "RepositoryRole", actorId: adminRole, bypassMode: "always" }
+]
+
+/**
+ * GitHub's id of the GitHub Merge Queue app, as the bypass actors GitHub suggests for this repository's rulesets name
+ * it. The app has no public page in GitHub's API, so this is where the id is read.
+ */
+const mergeQueueApp = 262318
+
+/** The branches the merge queue makes for its groups, of every base. */
+const mergeQueueBranches = "gh-readonly-queue/**"
+
+/** The one bypass of the merge queue's branches: the queue itself, always. */
+const mergeQueueBypass: NonNullable<GitHub.RulesetProps["bypassActors"]> = [
+  { actorType: "Integration", actorId: mergeQueueApp, bypassMode: "always" }
 ]
 
 /**
@@ -399,6 +413,20 @@ export const github = Effect.gen(function* () {
     conditions: { include: ["refs/heads/reference"] },
     deletion: true,
     nonFastForward: true
+  })
+
+  // The merge queue's branches may use the cache's write environment, so only the queue makes or moves them: a person
+  // who could push one could run a workflow with the write token. The queue is the only actor that bypasses, and
+  // deleting is left to it as before.
+  yield* GitHub.Ruleset("MergeQueueBranches", {
+    ...repository,
+    name: "merge queue branches",
+    target: "branch",
+    enforcement: "active",
+    conditions: { include: [`refs/heads/${mergeQueueBranches}`] },
+    bypassActors: mergeQueueBypass,
+    creation: true,
+    update: true
   })
 
   return {
