@@ -77,7 +77,7 @@ const unwrapped = (node: ts.Expression): ts.Expression =>
     : node
 
 const pathOf = (symbol: ts.Symbol | undefined): string =>
-  O.getOrElse(O.fromUndefinedOr(symbol?.declarations?.[0]?.getSourceFile().fileName), () => "")
+  O.fromUndefinedOr(symbol?.declarations?.[0]?.getSourceFile().fileName).pipe(O.getOrElse(() => ""))
 
 /** The prover's patch tests deliberately leave the exact applied Schema.is syntax in the source it interprets. */
 const isProofGuard = (input: {
@@ -234,7 +234,7 @@ const reader = ({
   }
 
   const bindingName = (declaration: ts.BindingElement): string | undefined => {
-    const name = O.getOrElse(O.fromUndefinedOr(declaration.propertyName), () => declaration.name)
+    const name = O.fromUndefinedOr(declaration.propertyName).pipe(O.getOrElse(() => declaration.name))
     return ts.isIdentifier(name) || ts.isStringLiteralLike(name) ? name.text : undefined
   }
 
@@ -261,12 +261,12 @@ const reader = ({
     const { symbol, depth = 0 } = input
     if (P.isUndefined(symbol) || depth > 12) return undefined
     const declaration = symbol.valueDeclaration
-    return O.match(
-      O.orElse(constAlias(declaration), () => bindingAlias(declaration)),
-      {
+    return constAlias(declaration).pipe(
+      O.orElse(() => bindingAlias(declaration)),
+      O.match({
         onNone: () => symbol,
         onSome: (next) => target({ symbol: next, depth: depth + 1 })
-      }
+      })
     )
   }
 
@@ -371,7 +371,7 @@ const reader = ({
   const viewStep = (expression: ts.Expression): string | undefined => {
     const factory = factoryOf(expression)
     if (P.isUndefined(factory)) return undefined
-    return O.getOrElse(O.fromUndefinedOr(representation(factory)), () => collectionOf(factory))
+    return O.fromUndefinedOr(representation(factory)).pipe(O.getOrElse(() => collectionOf(factory)))
   }
 
   /** A view read through an immutable local alias. */
@@ -519,7 +519,7 @@ const reader = ({
       !/^(?:match|matchOrElse|isAnyOf)$/.test(member.key) ||
       !ts.isVariableStatement(node.parent.parent) ||
       !A.some(
-        O.getOrElse(O.fromUndefinedOr(node.parent.parent.modifiers), A.empty),
+        O.fromUndefinedOr(node.parent.parent.modifiers).pipe(O.getOrElse(A.empty)),
         (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword
       )
     )
@@ -760,7 +760,7 @@ const reader = ({
       if (detachedAlias({ node, initializer })) {
         report({ node, message: `Read ${initializer.getText(source)} directly from its schema.` })
       }
-      const preset = O.getOrElse(O.fromUndefinedOr(exactPreset(node)), () => exactConstruction(node))
+      const preset = O.fromUndefinedOr(exactPreset(node)).pipe(O.getOrElse(() => exactConstruction(node)))
       if (P.isNotUndefined(preset)) report({ node, message: `Read ${preset} directly from its schema.` })
     }
     const visit = (node: ts.Node): void => {
@@ -791,7 +791,7 @@ export const scanSchemaOperations = (input: ScanInput): ReadonlyArray<SchemaOper
     types: [],
     jsx: ts.JsxEmit.Preserve
   }
-  const templates = O.getOrElse(O.fromUndefinedOr(input.templates), A.empty)
+  const templates = O.fromUndefinedOr(input.templates).pipe(O.getOrElse(A.empty))
   const virtual: Readonly<Record<string, string>> = R.fromEntries(
     A.map(templates, ({ file, source }) => [`${root}/${file}`, source] as const)
   )
