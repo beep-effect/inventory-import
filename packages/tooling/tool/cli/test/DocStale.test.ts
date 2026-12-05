@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -60,9 +61,11 @@ const stale = Effect.fn("DocStaleTest.stale")(function* (
 
 const readQueues = { asked: O.none<string>(), seed: false, write: false, reviewed: A.empty<string>() }
 const queueLines = (options: Parameters<typeof docsStale>[0]) =>
-  docsStale(options).pipe(
-    Effect.provide(DocExtractorLive),
-    Effect.map((lines) => A.map(lines, (line) => line.text))
+  Effect.flatMap(Layer.build(DocExtractorLive), (extractor) =>
+    docsStale(options).pipe(
+      Effect.provideContext(extractor),
+      Effect.map((lines) => A.map(lines, (line) => line.text))
+    )
   )
 
 const assertQueue = Effect.fn("DocStaleTest.assertQueue")(function* (input: {
@@ -247,7 +250,8 @@ it.effect(
         ])
         expect(merged.code, merged.stderr).toBe(0)
         yield* assertQueue({ expected: `${first}:2  ${oneId}` })
-        expect(yield* queueLines(readQueues)).toEqual([`${first}:2  ${oneId}`])
+        const mergedQueue = yield* queueLines(readQueues)
+        expect(mergedQueue).toEqual([`${first}:2  ${oneId}`])
       })
     ),
   60_000
@@ -322,10 +326,12 @@ it.effect(
         yield* repo.write(repo.join(repo.root, dest), body)
         const expected = `${dest}:2  RootDeclaration:Value:@fixture/first/renamed.one`
         yield* assertQueue({ expected })
-        expect(yield* queueLines(readQueues)).toEqual([expected])
+        const renamedQueue = yield* queueLines(readQueues)
+        expect(renamedQueue).toEqual([expected])
         yield* commitAll("Rename and change body")
         yield* assertQueue({ expected })
-        expect(yield* queueLines(readQueues)).toEqual([expected])
+        const committedQueue = yield* queueLines(readQueues)
+        expect(committedQueue).toEqual([expected])
         yield* stale([
           "--package",
           "@fixture/first",
@@ -339,7 +345,8 @@ it.effect(
         yield* assertQueue({ expected: emptyQueue })
         yield* commitAll("Rename a reviewed export without changes")
         yield* assertQueue({ expected: emptyQueue })
-        expect(yield* queueLines(readQueues)).toEqual([emptyQueue])
+        const queue = yield* queueLines(readQueues)
+        expect(queue).toEqual([emptyQueue])
       })
     ),
   60_000
@@ -355,25 +362,27 @@ describe("the documentation queue task", () => {
           yield* onMain()
           const repo = yield* Repo
           const selected = { ...readQueues, asked: O.some("@fixture/first") }
-          expect(yield* queueLines(readQueues)).toEqual([
+          const missing = yield* queueLines(readQueues)
+          expect(missing).toEqual([
             `docs stale  missing ${firstLedger}. Run with --seed to initialize it.`,
             `docs stale  missing ${secondLedger}. Run with --seed to initialize it.`
           ])
-          expect(yield* queueLines({ ...selected, seed: true })).toEqual([`docs stale  wrote ${firstLedger}`])
+          const seeded = yield* queueLines({ ...selected, seed: true })
+          expect(seeded).toEqual([`docs stale  wrote ${firstLedger}`])
           yield* repo.write(repo.join(repo.root, first), Str.replace("return value + 1", "return value + 2")(original))
-          expect(yield* queueLines({ ...readQueues, asked: O.some("packages/first") })).toEqual([
-            `${first}:2  ${oneId}`
-          ])
-          expect(
-            yield* queueLines({
-              ...selected,
-              asked: O.some(repo.join(repo.root, "packages/first")),
-              write: true,
-              reviewed: [oneId]
-            })
-          ).toEqual([`docs stale  wrote ${firstLedger}`])
-          expect(yield* queueLines(selected)).toEqual([emptyQueue])
-          expect(yield* repo.exists(repo.join(repo.root, secondLedger))).toBe(false)
+          const changed = yield* queueLines({ ...readQueues, asked: O.some("packages/first") })
+          expect(changed).toEqual([`${first}:2  ${oneId}`])
+          const acknowledged = yield* queueLines({
+            ...selected,
+            asked: O.some(repo.join(repo.root, "packages/first")),
+            write: true,
+            reviewed: [oneId]
+          })
+          expect(acknowledged).toEqual([`docs stale  wrote ${firstLedger}`])
+          const settled = yield* queueLines(selected)
+          expect(settled).toEqual([emptyQueue])
+          const secondExists = yield* repo.exists(repo.join(repo.root, secondLedger))
+          expect(secondExists).toBe(false)
         })
       ),
     60_000
@@ -410,8 +419,10 @@ describe("the documentation queue task", () => {
           message: "give the folder or name of one package under apps/ or packages/"
         })
         const repo = yield* Repo
-        expect(yield* repo.exists(repo.join(repo.root, firstLedger))).toBe(false)
-        expect(yield* repo.exists(repo.join(repo.root, secondLedger))).toBe(false)
+        const firstExists = yield* repo.exists(repo.join(repo.root, firstLedger))
+        expect(firstExists).toBe(false)
+        const secondExists = yield* repo.exists(repo.join(repo.root, secondLedger))
+        expect(secondExists).toBe(false)
       })
     )
   )

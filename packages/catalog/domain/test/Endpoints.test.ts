@@ -482,12 +482,14 @@ describe("an import, over the twins", () => {
         const otherOrganization = yield* Effect.result(remove.pipe(as(elena)))
         expect(O.getOrThrow(Result.getFailure(viewer))).toBeInstanceOf(Forbidden)
         expect(O.getOrThrow(Result.getFailure(otherOrganization))).toBeInstanceOf(ImportNotFound)
-        expect(yield* activity).toEqual([])
+        const refused = yield* activity
+        expect(refused).toEqual([])
 
         yield* remove.pipe(as(marcus))
         const retry = yield* Effect.result(remove.pipe(as(marcus)))
         expect(O.getOrThrow(Result.getFailure(retry))).toBeInstanceOf(ImportNotFound)
-        expect(yield* activity).toEqual([
+        const removed = yield* activity
+        expect(removed).toEqual([
           "Marcus Oyelaran: Removed an import: remove-once.csv: 1 row, nothing had been imported"
         ])
       })

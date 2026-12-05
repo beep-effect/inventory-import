@@ -201,8 +201,10 @@ describe("a goal whose table records its opening without a link", () => {
         const corpus = yield* Layer.build(CorpusLive)
         const failure = yield* docsMigratePacketGoals(true).pipe(Effect.provideContext(corpus), Effect.flip)
         expect(failure.message).toBe(fixture.readmePath + ": cannot place opening source for " + entry.slug)
-        expect(yield* repo.text(repo.join(repo.root, fixture.readmePath))).toBe(fixture.readme)
-        expect(yield* repo.text(repo.join(repo.root, fixture.specPath))).toBe(fixture.originalSpec)
+        const readme = yield* repo.text(repo.join(repo.root, fixture.readmePath))
+        expect(readme).toBe(fixture.readme)
+        const spec = yield* repo.text(repo.join(repo.root, fixture.specPath))
+        expect(spec).toBe(fixture.originalSpec)
       })
     )
   })
@@ -220,7 +222,8 @@ it.effect.each([
       const fs = yield* FileSystem.FileSystem
       const corpus = yield* Layer.build(CorpusLive)
       const changed = initial + "\nAnother writer's change.\n"
-      const absolute = repo.join(yield* fs.realPath(repo.root), target)
+      const root = yield* fs.realPath(repo.root)
+      const absolute = repo.join(root, target)
       const intervene = fs.writeFileString(absolute, changed)
       const failure = yield* docsMigratePacketGoals(true).pipe(
         Effect.provideContext(corpus),
@@ -238,10 +241,13 @@ it.effect.each([
         Effect.flip
       )
       expect(failure.message).toBe(target + ": document changed " + phase + "; rerun")
-      expect(yield* repo.text(absolute)).toBe(changed)
+      const written = yield* repo.text(absolute)
+      expect(written).toBe(changed)
       const sibling = target === packet ? spec : packet
-      expect(yield* repo.text(repo.join(repo.root, sibling))).toBe(target === packet ? goal : before)
-      expect(yield* repo.exists(repo.join(repo.root, packetSweepHistory))).toBe(false)
+      const untouched = yield* repo.text(repo.join(repo.root, sibling))
+      expect(untouched).toBe(target === packet ? goal : before)
+      const receipt = yield* repo.exists(repo.join(repo.root, packetSweepHistory))
+      expect(receipt).toBe(false)
     })
   )
 )
