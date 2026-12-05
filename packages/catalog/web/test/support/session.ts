@@ -59,10 +59,8 @@ export const memberOf = (who: {
 
 /**
  * A page's session: `first` is who it is for. Its `signedIn` and `asked` are what `registryFor` takes. Each time it is
- * asked again is counted (`times`) and stays out until `answer` or `fail`.
- *
- * @example const s = sessionStandIn(memberOf({ ...memberStart, id: "mem_dana", account: "mem_dana" }))
- *          const registry = yield* registryFor({ ...registryStart, endpoints, signedIn: s.signedIn, asked: s.asked })
+ * asked again is counted (`times`) and stays out until `answer` or `fail`. A test passes its `signedIn` and `asked`
+ * to `registryFor` beside the endpoints.
  */
 export const sessionStandIn = (first: Who) => {
   const out: Array<Deferred.Deferred<Who, Unread>> = []
@@ -81,7 +79,7 @@ export const sessionStandIn = (first: Who) => {
           return Deferred.await(question)
         }).pipe(
           Effect.flatMap((answer) => {
-            const had = O.flatten(O.flatMap(before, AsyncResult.value))
+            const had = before.pipe(O.flatMap(AsyncResult.value), O.flatten)
             const to = chosen.current.organization
             // Over with this answer, whatever it is: as the app's own switch is.
             chosen.current = { ...chosen.current, organization: undefined }

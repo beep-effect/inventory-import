@@ -60,8 +60,15 @@ class HttpRecordReply extends S.Opaque<HttpRecordReply, { readonly brand: unique
     )
   }).pipe($I.annotate("HttpRecordReply", { description: "Single-record confirmation returned by a REST write" }))
 ) {}
+declare namespace HttpRecordReply {
+  export interface Encoded {
+    readonly status: number
+    readonly id: string
+    readonly version?: string
+  }
+}
 
-class HttpCleanupAdapter extends S.Opaque<HttpCleanupAdapter, { readonly brand: unique symbol }>()(
+class HttpCleanup extends S.Opaque<HttpCleanup, { readonly brand: unique symbol }>()(
   S.Struct({
     operations: S.NonEmptyArray(text).pipe(
       S.annotateKey({ description: "Journal operations that identify this record type" })
@@ -71,7 +78,7 @@ class HttpCleanupAdapter extends S.Opaque<HttpCleanupAdapter, { readonly brand: 
     id: field.pipe(S.annotateKey({ description: "Identifier field in the live read" })),
     name: field.pipe(S.annotateKey({ description: "Stored name field in the live read" })),
     version: field.pipe(S.annotateKey({ description: "Concurrency token field in the live read" })),
-    // literal-case: the words a target file stores, read as written
+    // literal-case: JSON Schema type names, as the target's API documents its version value
     versionType: S.Literals(["integer", "string"]).pipe(
       S.annotateKey({ description: "Type of the server's version precondition" })
     ),
@@ -97,11 +104,35 @@ class HttpCleanupAdapter extends S.Opaque<HttpCleanupAdapter, { readonly brand: 
       })
     ).pipe(S.annotateKey({ description: "Exact required values in the live record before removal" }))
   }).pipe(
-    $I.annotate("HttpCleanupAdapter", {
-      description: "How to read and atomically remove one record type the capture created over HTTP"
+    $I.annotate("HttpCleanup", {
+      description: "A version-conditional HTTP cleanup adapter for one record type of the target"
     })
   )
 ) {}
+declare namespace HttpCleanup {
+  export interface Encoded {
+    readonly operations: readonly [string, ...ReadonlyArray<string>]
+    readonly origin: string
+    readonly route: string
+    readonly id: string
+    readonly name: string
+    readonly version: string
+    readonly versionType: "integer" | "string"
+    readonly versionKey: string
+    readonly commandKey?: string
+    readonly lookup?: {
+      readonly route: string
+      readonly queryKey: string
+      readonly items: string
+      readonly remaining: string
+      readonly createdVersion: string
+    }
+    readonly requires: ReadonlyArray<{
+      readonly field: string
+      readonly value: string | null | boolean | readonly []
+    }>
+  }
+}
 
 const entry = S.TaggedUnion({
   Pending: {
@@ -162,7 +193,7 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
         )
       })
     ).pipe(S.annotateKey({ description: "Explicitly authorized operations" })),
-    httpCleanup: HttpCleanupAdapter.pipe(
+    httpCleanup: HttpCleanup.pipe(
       S.Array,
       S.optionalKey,
       S.annotateKey({ description: "Version-conditional HTTP cleanup adapters" })
@@ -404,6 +435,24 @@ export declare namespace CaptureManifest {
   }
 }
 export declare namespace RecordList {
+  /**
+   * One entry of the journal, in capture order.
+   *
+   * @category models
+   */
+  export type Entry = RecordList["entries"][number]
+  /**
+   * Narrows an entry to a write whose outcome is not known yet.
+   *
+   * @category models
+   */
+  export type Pending = Extract<Entry, { readonly _tag: "Pending" }>
+  /**
+   * Narrows an entry to a record and version the server confirmed.
+   *
+   * @category models
+   */
+  export type Confirmed = Extract<Entry, { readonly _tag: "Confirmed" }>
   /**
    * Fields carried by the encoded representation.
    *

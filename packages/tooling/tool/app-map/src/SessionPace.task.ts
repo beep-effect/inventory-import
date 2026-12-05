@@ -8,6 +8,7 @@ import * as Clock from "effect/Clock"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Result from "effect/Result"
 import * as Semaphore from "effect/Semaphore"
 
 import { Decision } from "./Guard.rules.ts"
@@ -15,8 +16,8 @@ import { countsAgainstBudget } from "./RequestGuard.rules.ts"
 import type { Target } from "./Target.schema.ts"
 
 const minute = 60_000_000_000n
-// A refusal or a missing persisted query returns at once, whatever the budget.
-const settles = (decision: Decision) =>
+/** A refusal or an unknown persisted query is returned at once, never held for the budget. */
+const isFinal = (decision: Decision): boolean =>
   Decision.guards.Refuse(decision) || Decision.guards.PersistedQueryNotFound(decision)
 
 /** A request is judged again after waiting. Actions and background API requests use independent clocks.
@@ -24,43 +25,63 @@ const settles = (decision: Decision) =>
  */
 export interface SessionPace {
   /**
-   * Judge one request against the budget, waiting while the decision is to hold.
+   * Judge one request against the API host's rolling minute, waiting while the budget is full.
+   *
+   * **Details**
+   *
+   * The judge is given how many API requests were let through in the last minute. A request to another host, or
+   * outside the target's API paths, is judged at once with a count of nought. A refusal or an unknown persisted query is returned at once, never held
+   * for the budget; only a pass takes a place in it.
    */
   readonly request: {
     /**
-     * Data-last: the decision first, for a pipe over URLs.
+     * Data-last: the judge first, then the URL it judges.
      *
-     * **Example** (Releasing a request in a pipe)
+     * **Example** (Judging every URL with the same judge)
      *
      * ```ts
      * import * as Effect from "effect/Effect"
-     * import { pipe } from "effect/Function"
+     *
      * import { pass } from "./Guard.rules.ts"
      * import type { SessionPace } from "./SessionPace.task.ts"
      * import { makeSessionPace } from "./SessionPace.task.ts"
      *
-     * const pace: SessionPace = Effect.runSync(
-     *   makeSessionPace({ apiHost: "app.test", pace: { requestsPerMinute: 30, actionIntervalMs: 1000 } })
-     * )
-     * Effect.runSync(pipe("https://app.test/api/items", pace.request(() => pass))) === pass // => true
+     * const program = Effect.gen(function* () {
+     *   const pace: SessionPace = yield* makeSessionPace({
+     *     apiHost: "api.test",
+     *     pace: { requestsPerMinute: 2, actionIntervalMs: 3000 }
+     *   })
+     *   const judge = pace.request(() => pass)
+     *   return yield* judge("https://api.test/records")
+     * })
+     * const decision = Effect.runSync(program)
+     * decision._tag
+     * // => "Pass"
      * ```
      */
     (decide: (apiRequestsLastMinute: number) => Decision): (url: string) => Effect.Effect<Decision>
     /**
-     * Data-first: the URL and the decision.
+     * Data-first: the URL and its judge.
      *
-     * **Example** (Releasing one request)
+     * **Example** (Passing a request to another host at once)
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     *
      * import { pass } from "./Guard.rules.ts"
      * import type { SessionPace } from "./SessionPace.task.ts"
      * import { makeSessionPace } from "./SessionPace.task.ts"
      *
-     * const pace: SessionPace = Effect.runSync(
-     *   makeSessionPace({ apiHost: "app.test", pace: { requestsPerMinute: 30, actionIntervalMs: 1000 } })
-     * )
-     * Effect.runSync(pace.request("https://app.test/api/items", () => pass)) === pass // => true
+     * const program = Effect.gen(function* () {
+     *   const pace: SessionPace = yield* makeSessionPace({
+     *     apiHost: "api.test",
+     *     pace: { requestsPerMinute: 2, actionIntervalMs: 3000 }
+     *   })
+     *   return yield* pace.request("https://static.test/image.png", () => pass)
+     * })
+     * const decision = Effect.runSync(program)
+     * decision._tag
+     * // => "Pass"
      * ```
      */
     (url: string, decide: (apiRequestsLastMinute: number) => Decision): Effect.Effect<Decision>
@@ -79,12 +100,20 @@ export const makeSessionPace = Effect.fn("Map.makeSessionPace")(function* (
   const interval = BigInt(target.pace.actionIntervalMs) * 1_000_000n
   let previousAction: bigint | undefined
   let released: ReadonlyArray<bigint> = []
-  // Count a released request against the budget at the time it was judged.
-  const reserve = ({ decision, now }: { readonly decision: Decision; readonly now: bigint }) => {
-    if (Decision.guards.Pass(decision)) released = A.append(released, now)
-    return decision
+  // Read the clock, judge and reserve without yielding, so a refusal can return immediately. Succeeds with the
+  // decision; fails with how long to wait before judging again.
+  const admit = (decide: (count: number) => Decision): Result.Result<Decision, Duration.Duration> => {
+    const now = clock.monotonicTimeNanosUnsafe()
+    released = A.filter(released, (started) => started > now - minute)
+    const decision = decide(released.length)
+    if (isFinal(decision)) return Result.succeed(decision)
+    const oldest = released[0]
+    if (oldest === undefined || released.length < target.pace.requestsPerMinute) {
+      if (Decision.guards.Pass(decision)) released = A.append(released, now)
+      return Result.succeed(decision)
+    }
+    return Result.fail(Duration.nanos(oldest + minute - now))
   }
-  /** Judge one request against the budget, waiting while the decision is to hold. */
   const request: SessionPace["request"] = dual(
     2,
     Effect.fn("Map.admitRequest")(function* (
@@ -94,14 +123,10 @@ export const makeSessionPace = Effect.fn("Map.makeSessionPace")(function* (
       const parsed = URL.parse(url)
       if (parsed === null || !countsAgainstBudget(target, parsed)) return decide(0)
       while (true) {
-        // Read the clock, judge and reserve without yielding. Wait outside this section so a refusal can return immediately.
-        const now = clock.monotonicTimeNanosUnsafe()
-        released = A.filter(released, (started) => started > now - minute)
-        const decision = decide(released.length)
-        if (settles(decision)) return decision
-        const oldest = released[0]
-        if (oldest === undefined || released.length < target.pace.requestsPerMinute) return reserve({ decision, now })
-        yield* clock.sleep(Duration.nanos(oldest + minute - now))
+        const admitted = admit(decide)
+        if (Result.isSuccess(admitted)) return admitted.success
+        // Wait outside the judging section.
+        yield* clock.sleep(admitted.failure)
       }
     })
   )

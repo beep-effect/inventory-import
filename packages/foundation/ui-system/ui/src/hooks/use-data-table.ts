@@ -196,7 +196,7 @@ export const dataTableAtoms = (instance: string) => ({
 const configs = MutableHashMap.empty<string, ReturnType<typeof createConfigFromInputKey>>()
 
 function configFor(key: string) {
-  const kept = O.getOrUndefined(MutableHashMap.get(configs, key))
+  const kept = configs.pipe(MutableHashMap.get(key), O.getOrUndefined)
   if (kept !== undefined) return kept
   const made = createConfigFromInputKey(key)
   MutableHashMap.set(configs, key, made)
@@ -420,7 +420,10 @@ export function dataTableStore(input: {
     const params: Record<string, ColumnFilterItem[] | null> = R.fromEntries([
       ...A.map(A.dedupe(A.map(activeFilters, (filter) => filter.id)), (id): [string, ColumnFilterItem[] | null] => [
         id,
-        O.getOrNull(O.map(R.get(groups, id), (group): ColumnFilterItem[] => A.copy(group)))
+        R.get(groups, id).pipe(
+          O.map((group): ColumnFilterItem[] => A.copy(group)),
+          O.getOrNull
+        )
       ]),
       ...A.map(
         A.filter(filterableIds, (id) => !R.has(groups, id)),

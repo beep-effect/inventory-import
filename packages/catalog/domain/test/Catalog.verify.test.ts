@@ -122,14 +122,17 @@ const unmatched = fieldColumnsOf([])
 const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
   const witnesses = MutableHashMap.empty<string, number>()
   const indexOf = (text: string): number =>
-    O.match(MutableHashMap.get(witnesses, text), {
-      onSome: identity,
-      onNone: () => {
-        const index = MutableHashMap.size(witnesses)
-        MutableHashMap.set(witnesses, text, index)
-        return index
-      }
-    })
+    witnesses.pipe(
+      MutableHashMap.get(text),
+      O.match({
+        onSome: identity,
+        onNone: () => {
+          const index = MutableHashMap.size(witnesses)
+          MutableHashMap.set(witnesses, text, index)
+          return index
+        }
+      })
+    )
   const columnsOf = (text: string): string =>
     O.getOrThrow(S.encodeOption(ColumnsText)({ ...unmatched, sku: ColumnAt.make({ index: indexOf(text) }) }))
   const flagsOf = (text: string): string =>

@@ -21,6 +21,8 @@ import { checkFormat, checkFormatSibling } from "../core/ValueFormat/index.ts"
 import type { HeldField } from "./Classify.rules.ts"
 import { heldMismatch, heldRepresentation } from "./Classify.rules.ts"
 import type { CellEntry, Kit } from "./Kit.ts"
+import { ColumnAccess } from "./Edit.ts"
+import { EditorKind, editorOf } from "./Edit.policy.ts"
 import { conditionKindOf } from "./QueryEdit.rules.ts"
 import { inheritedOffers } from "./Resolve.ts"
 import { isAddressKey } from "./TableAddress.ts"
@@ -96,9 +98,16 @@ const cellProblems = (
           (actualPresence !== "Optional" || expectedPresence === "Optional")
           ? heldMismatch(wanted, found, expected, [])
           : O.some({ expectedHeld: heldRepresentation(wanted), actualHeld: heldRepresentation(found), path: [] })
-        return A.map(O.toArray(mismatch), (held) => problem.CellReadIncompatible.make({
-          column, cell: entry.name, field, expected, actual, expectedPresence, actualPresence, ...held
-        }))
+        return mismatch.pipe(O.toArray, A.map(held => problem.CellReadIncompatible.make({
+    column,
+    cell: entry.name,
+    field,
+    expected,
+    actual,
+    expectedPresence,
+    actualPresence,
+    ...held
+})))
       }
     })
   )
@@ -143,10 +152,10 @@ const columnProblems = (
           problem.FormatRefused.make({ column, violation })
         ),
       Cell: ({ name }): Problems =>
-        O.match(HashMap.get(kit.cells, name), {
-          onNone: () => [problem.CellNotRegistered.make({ column, cell: name })],
-          onSome: (entry) => cellProblems(column, type, entry, row)
-        })
+        kit.cells.pipe(HashMap.get(name), O.match({
+    onNone: () => [problem.CellNotRegistered.make({ column, cell: name })],
+    onSome: entry => cellProblems(column, type, entry, row)
+}))
     }),
     ...A.map(A.flatMap(parameterSiblings, checkFormatSibling(column, properties)), (violation) =>
       problem.ParameterRefused.make({ column, violation })
@@ -175,6 +184,24 @@ const columnProblems = (
   ]
 }
 
+// A column marked to edit: never a property a named derivation works out (a value the row already holds may edit),
+// and never one whose data type the editing policy gives no editor.
+const editProblems = (
+  specification: ColumnDefinition,
+  definition: PropertyDefinition,
+  derived: ReadonlyArray<PropertyApiName>
+): Problems => {
+  const column = specification.property
+  return ColumnAccess.is.Edits(specification.access)
+    ? [
+        ...(A.contains(derived, column) ? [problem.DerivedDoesNotEdit.make({ column })] : []),
+        ...(EditorKind.is.None(editorOf(definition))
+          ? [problem.KindDoesNotEdit.make({ column, dataType: definition.dataType.type })]
+          : [])
+      ]
+    : []
+}
+
 /**
  * Holds a definition against its row and kit and collects every incompatibility.
  *
@@ -185,6 +212,7 @@ export const checkDefinition: {
   (definition: TableDefinition, row: RowFacts, kit: Kit): CheckResult
 } = dual(3, (definition: TableDefinition, row: RowFacts, kit: Kit): CheckResult => {
   const properties = row.objectType.properties
+  const derived = A.map(A.appendAll(definition.derived, row.derived), ({ property }) => property)
   const problems = [
     ...(definition.objectType === row.objectType.apiName
       ? []
@@ -193,8 +221,10 @@ export const checkDefinition: {
     ...A.flatMap(definition.columns, (column) =>
       O.match(R.get(properties, column.property), {
         onNone: (): Problems => [problem.ColumnNotInRow.make({ column: column.property })],
-        onSome: (property) =>
-          columnProblems(column, property, row, kit, definition.opening)
+        onSome: (property) => [
+          ...columnProblems(column, property, row, kit, definition.opening),
+          ...editProblems(column, property, derived)
+        ]
       })
     ),
     ...A.flatMap(definition.opening.order, ({ property: column }) =>

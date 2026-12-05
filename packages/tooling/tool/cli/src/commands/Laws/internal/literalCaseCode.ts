@@ -227,16 +227,19 @@ const memberOn = (at: { readonly node: unknown; readonly owners: ReadonlyArray<s
 const firstArgument = (call: Node): O.Option<Node> => A.head(nodes(call["arguments"]))
 
 const listed = (call: Node): ReadonlyArray<{ readonly member: string; readonly at: number }> =>
-  O.match(O.map(firstArgument(call), bare), {
-    onNone: () => [],
-    onSome: (list) =>
-      isNode(list) && list.type === "ArrayExpression"
-        ? A.filterMap(nodes(list["elements"]), Filter.fromPredicateOption(stringAt))
-        : []
-  })
+  firstArgument(call).pipe(
+    O.map(bare),
+    O.match({
+      onNone: () => [],
+      onSome: (list) =>
+        isNode(list) && list.type === "ArrayExpression"
+          ? A.filterMap(nodes(list["elements"]), Filter.fromPredicateOption(stringAt))
+          : []
+    })
+  )
 
 const first = (call: Node): ReadonlyArray<{ readonly member: string; readonly at: number }> =>
-  A.fromOption(O.flatMap(firstArgument(call), stringAt))
+  firstArgument(call).pipe(O.flatMap(stringAt), A.fromOption)
 
 /** The members of a schema call made once (`S.Literal("x")`), by the member read. */
 const onceCalls: ReadonlyArray<string> = ["Literal", "tag", "tagDefaultOmit", "TaggedStruct"]
@@ -258,17 +261,20 @@ const keyOf = (member: Node): O.Option<{ readonly member: string; readonly at: n
 
 /** The keys of the object handed first (`S.TaggedUnion({ A: …, "b": … })`), each named or quoted. */
 const keyed = (call: Node): ReadonlyArray<{ readonly member: string; readonly at: number }> =>
-  O.match(O.map(firstArgument(call), bare), {
-    onNone: () => [],
-    onSome: (object) =>
-      isNode(object) && object.type === "ObjectExpression"
-        ? A.filterMap(nodes(object["properties"]), (property) =>
-            property.type === syntaxNodeTypes.Property
-              ? Result.fromOption(keyOf(property), () => undefined)
-              : Result.failVoid
-          )
-        : []
-  })
+  firstArgument(call).pipe(
+    O.map(bare),
+    O.match({
+      onNone: () => [],
+      onSome: (object) =>
+        isNode(object) && object.type === "ObjectExpression"
+          ? A.filterMap(nodes(object["properties"]), (property) =>
+              property.type === syntaxNodeTypes.Property
+                ? Result.fromOption(keyOf(property), () => undefined)
+                : Result.failVoid
+            )
+          : []
+    })
+  )
 
 /** Whether a node is a statement or a declaration: a mark above its first line keeps the call it holds. */
 const isStatement = (node: Node): boolean =>
@@ -349,14 +355,14 @@ export const readLiteralCase = (input: { readonly file: string; readonly source:
 
   // Each line comment that is a mark: its line, and whether it says why.
   const marks = A.filterMap(whole.success.comments, (comment) =>
-    Result.fromOption(
-      O.flatMap(lineComment(comment), ({ value, start }) =>
+    lineComment(comment).pipe(
+      O.flatMap(({ value, start }) =>
         O.map(Str.match(mark)(value), (said) => ({
           line: lineAt(start),
           why: O.exists(A.get(said, 1), (why) => Str.isNonEmpty(Str.trim(why)))
         }))
       ),
-      () => undefined
+      Result.fromOption(() => undefined)
     )
   )
   const markedLines = A.map(
@@ -418,7 +424,11 @@ export const readLiteralCase = (input: { readonly file: string; readonly source:
   )
   // A mark keeps one call: the first below it, directly or through what holds the call.
   const [, findings] = A.mapAccum(read, HashSet.empty<number>(), (used, { held, refusable }) => {
-    const above = A.map(A.append(A.fromOption(held.holder), held.node.start), (at) => lineAt(at) - 1)
+    const above = held.holder.pipe(
+      A.fromOption,
+      A.append(held.node.start),
+      A.map((at) => lineAt(at) - 1)
+    )
     const kept = A.findFirst(above, (line) => A.contains(markedLines, line) && !HashSet.has(used, line))
     return O.isSome(kept)
       ? [HashSet.add(used, kept.value), []]

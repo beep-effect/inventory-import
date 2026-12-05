@@ -13,7 +13,6 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -25,6 +24,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { Decision, pass, refuse } from "../src/Guard.rules.ts"
 import { recordHar } from "../src/Har.task.ts"
 import { makeRawFolder } from "../src/RawFolder.task.ts"
+import type { RecordJournalError } from "../src/RecordJournal.service.ts"
 import { Target } from "../src/Target.schema.ts"
 import { withVerifiedSession } from "../src/VerifiedSession.task.ts"
 import { originFor } from "./fixtures/Loopback.fixture.ts"
@@ -41,7 +41,13 @@ layer(NodeServices.layer)("recording handoff", (it) => {
       "checks the reopened landing page when the server session is " + outcome,
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        string | ReadonlyArray<string> | HttpServerError.ServeError | PlatformError.PlatformError | S.SchemaError,
+        | string
+        | ReadonlyArray<string>
+        | HttpServerError.ServeError
+        | PlatformError.PlatformError
+        | S.SchemaError
+        | RecordJournalError
+        | { readonly receipt: string; readonly result: string },
         FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
       > {
         const fs = yield* FileSystem.FileSystem
@@ -86,13 +92,12 @@ layer(NodeServices.layer)("recording handoff", (it) => {
         let firstClosed = false
         const landingCounts: Array<number> = []
         const services = yield* Effect.context<never>()
-        const decideRoute = Effect.runPromiseWith(services)
         const outcomeResult = yield* Effect.result(
           withVerifiedSession({
             target,
             targetDirectory: directory,
             headless: true,
-            installGuard: (context, pace) =>
+            installGuard: ({ context, pace }) =>
               Effect.promise(() => {
                 phases.push("guard")
                 return context.route("**/*", (route) => {
@@ -103,18 +108,18 @@ layer(NodeServices.layer)("recording handoff", (it) => {
                     if (url.pathname === "/landing") landingCounts.push(count)
                     return pass
                   })
-                  return decideRoute(
+                  return Effect.runPromiseWith(services)(
                     decision.pipe(
                       Effect.flatMap((result) =>
-                        Effect.promise(() =>
-                          Decision.guards.Pass(result) ? route.continue() : route.abort("blockedbyclient")
-                        )
+                        Decision.guards.Pass(result)
+                          ? Effect.promise(() => route.continue())
+                          : Effect.promise(() => route.abort("blockedbyclient"))
                       )
                     )
                   )
                 })
               }),
-            signIn: Effect.fnUntraced(function* (context): Effect.fn.Return<void> {
+            signIn: Effect.fnUntraced(function* ({ context }): Effect.fn.Return<void> {
               phases.push("sign in")
               context.on("close", () => {
                 firstClosed = true
@@ -124,9 +129,9 @@ layer(NodeServices.layer)("recording handoff", (it) => {
               yield* Effect.promise(() => page.goto(origin + "/landing"))
               yield* Effect.promise(() => page.getByText("Fixture home", { exact: true }).waitFor())
             }),
-            inspect: Effect.fnUntraced(function* (context): Effect.fn.Return<{
-              signedIn: boolean
-              landingSurface: string
+            inspect: Effect.fnUntraced(function* ({ context }): Effect.fn.Return<{
+              readonly signedIn: boolean
+              readonly landingSurface: string
             }> {
               expect(firstClosed).toBe(true)
               phases.push("check")
@@ -138,11 +143,10 @@ layer(NodeServices.layer)("recording handoff", (it) => {
               yield* Effect.promise(() => page.getByText(landingSurface, { exact: true }).waitFor())
               return { signedIn, landingSurface }
             }),
-            record: Effect.fnUntraced(function* (context, runDirectory): Effect.fn.Return<
-              string,
-              string | PlatformError.PlatformError,
-              FileSystem.FileSystem | Path.Path
-            > {
+            record: Effect.fnUntraced(function* ({
+              context,
+              directory: runDirectory
+            }): Effect.fn.Return<string, string | PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
               phases.push("record")
               const first = yield* fs.readDirectory(runDirectory)
               expect(first).toContain("session-check.json")
@@ -173,8 +177,8 @@ layer(NodeServices.layer)("recording handoff", (it) => {
         expect(receipt.landingSurface).toBe(outcome === "retained" ? "Fixture home" : "Sign in again")
         if (outcome === "retained") {
           expect(phases).toEqual(["guard", "sign in", "guard", "check", "record"])
-          assertTrue(Result.isSuccess(outcomeResult))
-          const har = yield* fs.readFileString(outcomeResult.success.result)
+          const { result } = yield* Effect.fromResult(outcomeResult)
+          const har = yield* fs.readFileString(result)
           const saved = yield* S.decodeEffect(archive)(har)
           const urls = A.map(saved.log.entries, (item) => item.request.url)
           expect(urls).toContain(origin + "/catalog")
@@ -182,8 +186,8 @@ layer(NodeServices.layer)("recording handoff", (it) => {
           expect(urls).not.toContain(origin + "/signin")
         } else {
           expect(phases).toEqual(["guard", "sign in", "guard", "check"])
-          assertTrue(Result.isFailure(outcomeResult))
-          expect(outcomeResult.failure).toContain("reopened browser is signed out")
+          const failure = yield* outcomeResult.pipe(Effect.fromResult, Effect.flip)
+          expect(failure).toContain("reopened browser is signed out")
           const entries = yield* fs.readDirectory(runFolder)
           expect(A.filter(entries, (name) => Str.startsWith(name, "run-"))).toEqual([])
         }

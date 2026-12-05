@@ -67,8 +67,13 @@ describe("Better Auth's schema diff over our tables", () => {
     expect(findings(authTables)).toEqual([])
   })
 
-  it("expects exactly the eight tables we declare for it", () => {
-    expect(A.sort(R.keys(getExpectedSchema(options)), Str.Order)).toEqual(A.sort(R.keys(authTables), Str.Order))
+  it("expects exactly the eight tables Better Auth declares before the operator activity", () => {
+    expect(A.sort(R.keys(getExpectedSchema(options)), Str.Order)).toEqual(
+      A.sort(
+        A.filter(R.keys(authTables), (name) => name !== "operatorActivity"),
+        Str.Order
+      )
+    )
   })
 
   it("names a missing table, a missing column and a required column it never writes", () => {
@@ -122,6 +127,7 @@ layer(NodeFileSystem.layer)("each table file", (it) => {
         "Activity.table.ts",
         "Invitation.table.ts",
         "Member.table.ts",
+        "OperatorActivity.table.ts",
         "Organization.table.ts",
         "RateLimit.table.ts",
         "Session.table.ts",

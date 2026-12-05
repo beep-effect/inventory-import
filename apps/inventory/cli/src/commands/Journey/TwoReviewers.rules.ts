@@ -171,7 +171,7 @@ export interface Seen {
  *
  * **Details**
  *
- * decision: 2026-11-30-review-names-who-changed-a-row-on-the-row-and-after-a-group-undo
+ * decision: review-names-who-changed-a-row-on-the-row-and-after-a-group-undo
  *
  * @category constants
  */

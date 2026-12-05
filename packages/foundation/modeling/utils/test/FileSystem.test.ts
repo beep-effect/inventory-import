@@ -1,4 +1,4 @@
-// Vendored from beep-effect ca239781a910:packages/foundation/modeling/utils/test/FileSystem.test.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aad74bf165be:packages/foundation/modeling/utils/test/FileSystem.test.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 import { it } from "@effect/vitest";
@@ -161,6 +161,39 @@ it.layer(NodeCrypto.layer, { timeout: "5 seconds" })("FileSystem sync wrappers",
       yield* FileSystem.rmSync(target, RmSyncOptions.make({ recursive: true, force: true }));
       const existsSync10 = yield* FileSystem.existsSync(target);
       expect(existsSync10).toBe(false);
+    })
+  );
+
+  it.effect(
+    "writes bytes and distinguishes a relative link from its target",
+    Effect.fnUntraced(function* () {
+      const dir = yield* Effect.acquireRelease(
+        FileSystem.mkdtempSync(Path.join(NodeOS.tmpdir(), "beep-sync-fs-")),
+        (dir) => FileSystem.rmSync(dir, RmSyncOptions.make({ recursive: true, force: true })).pipe(Effect.orDie)
+      );
+      const file = Path.join(dir, "nested", "data");
+      const link = Path.join(dir, "relative");
+      const bytes = Uint8Array.of(0, 127, 255);
+
+      yield* FileSystem.mkdirSync(Path.dirname(file), true);
+      yield* FileSystem.writeFileSync(file, bytes);
+      yield* FileSystem.symlinkSync(link, "nested/data");
+
+      expect((yield* FileSystem.lstatSync(link)).type).toBe("SymbolicLink");
+      expect((yield* FileSystem.statSync(link)).type).toBe("File");
+      const target = yield* FileSystem.readlinkSync(link);
+      const realLink = yield* FileSystem.realpathSync(link);
+      const realFile = yield* FileSystem.realpathSync(file);
+      const read = yield* FileSystem.readFileSync(link);
+      expect(target).toBe("nested/data");
+      expect(realLink).toBe(realFile);
+      expect(Uint8Array.from(read)).toEqual(bytes);
+
+      yield* FileSystem.rmSync(file);
+      expect((yield* FileSystem.lstatSync(link)).type).toBe("SymbolicLink");
+      const missing = yield* Effect.flip(FileSystem.readFileSync(link));
+      expect(missing.reason._tag).toBe("NotFound");
+      expect(missing.reason.cause).toMatchObject({ code: "ENOENT" });
     })
   );
 

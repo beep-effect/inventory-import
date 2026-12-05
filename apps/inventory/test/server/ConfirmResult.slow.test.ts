@@ -90,7 +90,7 @@ const tick = Effect.gen(function* () {
 
 /** Runs `effect` while the clock moves on by 25 ms at a time, with a read of the database between. */
 const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.raceFirst(effect, Effect.forever(Effect.andThen(TestClock.adjust("25 millis"), tick)))
+  Effect.raceFirst(effect, TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.forever))
 
 /**
  * Whether an event a read answers is the import's event of each kind: a read answers each event's fields, not its
@@ -194,7 +194,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       // With the receipt of the items written: it waits for their counts, and answers nothing while the gate is shut.
       const written = yield* receiptOf({ importId: staged.id, is: isA.ItemsWritten })
       const asked = yield* Effect.forkChild(countsAfter({ importId: staged.id, receipt: written }))
-      yield* Effect.repeat(Effect.andThen(TestClock.adjust("25 millis"), tick), { times: 40 })
+      yield* TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.repeat({ times: 40 }))
       const meanwhile = yield* Effect.sync(() => asked.pollUnsafe())
       expect(meanwhile).toBeUndefined()
       yield* host.batchesWritten.open

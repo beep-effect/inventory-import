@@ -16,8 +16,8 @@ import type { rootRegistry } from "../../../src/web/Runtime/Page.runtime.ts"
 /** The clock and scheduler that `it.effect` gave the test fiber. */
 export const testTime = Effect.map(Effect.context<never>(), (services) =>
   Layer.mergeAll(
-    Layer.succeed(Clock.Clock, Context.get(services, Clock.Clock)),
-    Layer.succeed(Scheduler.Scheduler, Context.get(services, Scheduler.Scheduler))
+    services.pipe(Context.get(Clock.Clock), Layer.succeed(Clock.Clock)),
+    services.pipe(Context.get(Scheduler.Scheduler), Layer.succeed(Scheduler.Scheduler))
   )
 )
 

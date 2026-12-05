@@ -17,10 +17,7 @@ import { MembershipAction } from "@inventory/access-host/TestAccounts"
 const at = "2026-11-13T00:00:00.000Z"
 
 /**
- * A value as an SQL string literal, its quotes doubled.
- *
- * @example
- * quoted("O'Neil") // "'O''Neil'"
+ * A value as an SQL string literal, its quotes doubled: `O'Neil` becomes `'O''Neil'`.
  *
  * @category rules
  */

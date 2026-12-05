@@ -40,7 +40,7 @@ const readKey = <T>(input: {
 }): Result.Result<O.Option<T>, string> =>
   O.match(R.get(input.fields, input.key), {
     onNone: () => Result.succeed(O.none<T>()),
-    onSome: (value) => Result.map(Result.mapError(S.decodeUnknownResult(input.schema)(value), saidOf), O.some)
+    onSome: (value) => S.decodeUnknownResult(input.schema)(value).pipe(Result.mapError(saidOf), Result.map(O.some))
   })
 
 /**
@@ -140,14 +140,14 @@ export const choiceFindings = (input: {
     readonly key: ChoiceFinding.NotOffered["key"]
     readonly value: O.Option<string>
   }): ReadonlyArray<ChoiceFinding> =>
-    O.match(
-      O.filter(value, (label) => O.isSome(choice.options) && !isOffered({ options: choice.options, label })),
-      {
+    value.pipe(
+      O.filter((label) => O.isSome(choice.options) && !isOffered({ options: choice.options, label })),
+      O.match({
         onNone: () => A.empty(),
         onSome: (label) => [
           ChoiceFinding.cases.NotOffered.make({ file, line: lineOf(key), key, state: state.value, value: label })
         ]
-      }
+      })
     )
   const byOrchestrator = O.exists(choice.chose, WhoChose.is.orchestrator)
   const notOffered = A.appendAll(

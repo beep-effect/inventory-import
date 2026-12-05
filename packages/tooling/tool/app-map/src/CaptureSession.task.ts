@@ -211,7 +211,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
     onDirectory: (directory) => {
       run = directory
     },
-    installGuard: (context, pace, journal) =>
+    installGuard: ({ context, pace, journal }) =>
       input.install({
         context,
         target,
@@ -223,7 +223,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
         mayWrite: () => recording && !control.isStopped(),
         signingIn: () => signingIn && !control.isStopped()
       }),
-    signIn: (context, pace) =>
+    signIn: ({ context, pace }) =>
       control.untilStopped(
         Effect.gen(function* () {
           const page = yield* tab(context)
@@ -243,7 +243,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
           )
         )
       ),
-    inspect: (context, pace) =>
+    inspect: ({ context, pace }) =>
       control.untilStopped(
         Effect.gen(function* () {
           const page = yield* tab(context)
@@ -254,7 +254,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
           }
         })
       ),
-    record: (context, directory, pace) =>
+    record: ({ context, directory, pace }) =>
       recordNetwork({
         context,
         target: Target.make({ ...target, folders: { ...target.folders, raw: directory } }),

@@ -11,22 +11,45 @@ import * as Str from "effect/String"
 
 const DATA_TABLE_SELECTOR = '[data-slot="data-table"]'
 
+const CELL_EDITOR_SELECTOR = "[data-cell-editor]"
+
 const REMOVE_SHORTCUTS = ["backspace", "delete"]
 
+const EDITABLE_TAGS = ["INPUT", "TEXTAREA", "SELECT"]
+
 /**
- * Whether a key press lands in a box being typed in, where a menu's shortcut must not act.
+ * An element as `isEditableElement` reads it.
+ *
+ * @category models
+ */
+export interface EditableElement {
+  readonly isContentEditable: boolean
+  readonly tagName: string
+  readonly closest: (selector: string) => unknown
+}
+
+/**
+ * Whether an element takes typing, or is part of a cell's open editor: a box, a text area, a select, editable content,
+ * or anything inside an element marked `data-cell-editor` (a list's items and a calendar's days are buttons, and a
+ * menu's shortcut must not act from them either).
+ *
+ * @category predicates
+ */
+export const isEditableElement = (element: EditableElement): boolean =>
+  element.isContentEditable ||
+  A.contains(EDITABLE_TAGS, Str.toUpperCase(element.tagName)) ||
+  !P.isNullish(element.closest(CELL_EDITOR_SELECTOR))
+
+/**
+ * Whether a key press lands in a box being typed in, or in a cell's open editor, where a menu's shortcut and the
+ * grid's keys must not act.
  *
  * @category predicates
  */
 export function getIsEditableTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
 
-  return (
-    target.isContentEditable ||
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  )
+  return isEditableElement(target)
 }
 
 /**

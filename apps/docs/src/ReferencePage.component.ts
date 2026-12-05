@@ -34,7 +34,7 @@ const codeView = <Msg>(
     readonly block: Markdown.CodeBlock
   }
 ): View.Content<Msg> => {
-  const lang = A.join(O.toArray(options.block.language), "")
+  const lang = options.block.language.pipe(O.toArray, A.join(""))
   const lines = tokenize({ highlighter: options.highlighter, lang, code: options.block.value })
   return h.pre
     .attr("tabindex", "0")
@@ -96,7 +96,7 @@ const moduleView = <Msg>(
       ? A.join(
           [
             api.apiName,
-            ...A.map(O.toArray(api.bucket), DocBucket.match({ Value: () => " (value)", Type: () => " (type)" }))
+            ...api.bucket.pipe(O.toArray, A.map(DocBucket.match({ Value: () => " (value)", Type: () => " (type)" })))
           ],
           ""
         )
@@ -152,11 +152,10 @@ const moduleView = <Msg>(
               h.header.children(
                 h.h2.children(apiName(api)),
                 h.p.class("category").children(
-                  O.toArray(
-                    O.orElse(
-                      O.map(api.category, ({ role }) => role),
-                      () => api.tags.category
-                    )
+                  api.category.pipe(
+                    O.map(({ role }) => role),
+                    O.orElse(() => api.tags.category),
+                    O.toArray
                   )
                 )
               ),
@@ -219,7 +218,10 @@ export const componentsOf = (input: {
       return A.flatMap(O.toArray(details), (details) => [
         Head.title(path === "/" ? title : `${details.name} · ${title}`),
         HtmlHead.lang("en"),
-        ...A.map(O.toArray(details.description), (content) => HtmlHead.meta({ name: "description", content })),
+        ...details.description.pipe(
+          O.toArray,
+          A.map((content) => HtmlHead.meta({ name: "description", content }))
+        ),
         HtmlHead.link({ rel: "canonical", href: url }),
         HtmlHead.link({ rel: "stylesheet", href: "/assets/site.css" }),
         ...details.alternate,
@@ -249,7 +251,10 @@ export const componentsOf = (input: {
                     A.map(directory.children, ({ name, path, description }) =>
                       h.li.children(
                         h.a.attr("href", path).children(name),
-                        A.map(O.toArray(description), (text) => h.p.children(text))
+                        description.pipe(
+                          O.toArray,
+                          A.map((text) => h.p.children(text))
+                        )
                       )
                     )
                   )
@@ -261,11 +266,15 @@ export const componentsOf = (input: {
         h.a.class("skip-link").attr("href", "#content").children("Skip to content"),
         h.header.class("site-header").children(
           h.a.class("site-name").attr("href", "/").children(title),
-          A.map(O.toArray(content), ({ agentFile }) =>
-            h.a.class("format-link").attr("href", agentFile).children("llms.txt")
+          content.pipe(
+            O.toArray,
+            A.map(({ agentFile }) => h.a.class("format-link").attr("href", agentFile).children("llms.txt"))
           )
         ),
-        A.map(O.toArray(content), ({ view }) => view)
+        content.pipe(
+          O.toArray,
+          A.map(({ view }) => view)
+        )
       )
     }
   })

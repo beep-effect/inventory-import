@@ -111,15 +111,15 @@ const viewAnswerOf = perKey((id: ImportId) => answerOf(importViewOf(id)))
  */
 export const shownRowsOf = perKey((id: ImportId) =>
   Atom.readable((get): ImportResult["rows"] =>
-    O.match(
-      O.flatMap(get(viewAnswerOf(id)), (view) => O.map(view.result, (result) => ({ view, result }))),
-      {
+    get(viewAnswerOf(id)).pipe(
+      O.flatMap((view) => O.map(view.result, (result) => ({ view, result }))),
+      O.match({
         onNone: A.empty,
         onSome: ({ view, result }) => {
           const filter = filterOf({ view, result, chosen: get(chosenFilterOf(id)) })
           return shownRows({ result, filter })
         }
-      }
+      })
     )
   )
 )

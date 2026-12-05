@@ -70,8 +70,15 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
     const secure = yield* SecureRandom.SecureRandom
     const plans = yield* Ref.make(HashMap.empty<string, HashMap.HashMap<ConfirmId, StoredPlan>>())
     const get: ConfirmPlanStoreShape["get"] = ({ organizationId, commandId }) =>
-      Effect.map(Ref.get(plans), (stored) =>
-        O.map(O.flatMap(HashMap.get(stored, organizationId), HashMap.get(commandId)), (stored) => stored.plan)
+      plans.pipe(
+        Ref.get,
+        Effect.map((stored) =>
+          stored.pipe(
+            HashMap.get(organizationId),
+            O.flatMap(HashMap.get(commandId)),
+            O.map((stored) => stored.plan)
+          )
+        )
       )
     const stage: ConfirmPlanStoreShape["stage"] = Effect.fn("ConfirmPlanStore.stage")(function* ({
       organizationId,
@@ -101,20 +108,23 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
       })
     })
     const expired: ConfirmPlanStoreShape["expired"] = ({ before, after, take }) =>
-      Effect.map(Ref.get(plans), (stored) =>
-        pipe(
-          stored,
-          HashMap.values,
-          A.fromIterable,
-          A.flatMap((organization) => pipe(organization, HashMap.values, A.fromIterable)),
-          A.filter(({ kept }) => !kept),
-          A.map(({ key }) => key),
-          A.filter(
-            (key) =>
-              DateTime.isLessThan(key.stagedAt, before) && !O.exists(after, (cursor) => expiryOrder(key, cursor) <= 0)
-          ),
-          A.sort(expiryOrder),
-          A.take(take)
+      plans.pipe(
+        Ref.get,
+        Effect.map((stored) =>
+          pipe(
+            stored,
+            HashMap.values,
+            A.fromIterable,
+            A.flatMap((organization) => pipe(organization, HashMap.values, A.fromIterable)),
+            A.filter(({ kept }) => !kept),
+            A.map(({ key }) => key),
+            A.filter(
+              (key) =>
+                DateTime.isLessThan(key.stagedAt, before) && !O.exists(after, (cursor) => expiryOrder(key, cursor) <= 0)
+            ),
+            A.sort(expiryOrder),
+            A.take(take)
+          )
         )
       )
     const keepAccepted: ConfirmPlanStoreShape["keepAccepted"] = (candidate) =>
@@ -128,9 +138,9 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
     const removeExpired: ConfirmPlanStoreShape["removeExpired"] = (candidate) =>
       Ref.update(plans, (stored) =>
         HashMap.modify(stored, candidate.organizationId, (organization) =>
-          O.exists(
-            HashMap.get(organization, candidate.commandId),
-            (entry) => !entry.kept && sameGeneration(candidate)(entry)
+          organization.pipe(
+            HashMap.get(candidate.commandId),
+            O.exists((entry) => !entry.kept && sameGeneration(candidate)(entry))
           )
             ? HashMap.remove(organization, candidate.commandId)
             : organization

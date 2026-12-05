@@ -171,13 +171,14 @@ export const confirmPicture = (input: {
       // decision: 2026-12-01-confirm-asks-again-when-an-item-it-would-replace-changed-since-the-preview
       compared:
         row.update || ReviewedRow.guards.Already(row) || ReviewedRow.guards.Decision(row)
-          ? O.map(
-              O.flatMap(row.comparedSku, (key) => HashMap.get(stored, key)),
-              (item) =>
+          ? row.comparedSku.pipe(
+              O.flatMap((key) => HashMap.get(stored, key)),
+              O.map((item) =>
                 Tuple.make(
                   ConfirmReplacement.make({ row: row.id, itemId: item.id, revision: item.revision }),
                   fieldsOf(item)
                 )
+              )
             )
           : O.none(),
       // The digest includes the original English bytes of an outstanding Confirm press.

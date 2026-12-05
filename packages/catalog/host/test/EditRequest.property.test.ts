@@ -22,7 +22,8 @@ const request = {
   actor: MemberId.make("mem_marcus"),
   name: "Marcus Oyelaran",
   id: "item",
-  activity: "edit"
+  activity: "edit",
+  operator: null
 }
 const columns = {
   name: "Oak Shelf",

@@ -1,12 +1,35 @@
 ---
 type: History
 title: Trial 4, streaming capture
-description: The observed event stream from a loopback frame and the evidence still required to close the trial.
+description: Trial 4 passed its clauses on the workstation's loopback fixtures; four of its recording tests time out on hosted CI, so the trial stays open.
 ---
 
 # Trial 4, streaming capture
 
-Partial, December 5. The [stream fixture](../../../packages/tooling/tool/app-map/test/Streaming.slow.test.ts)
+## Result
+
+Open, December 5. On the workstation every clause of the SPEC's box was shown on loopback fixtures, each in the
+section named here:
+
+- **Every event and frame captured.** The cross-site frame's two server-sent events in order, and the WebSocket
+  subscription it sent and the reply it received; the server's own count agrees ("Saved HTTP and stream evidence").
+- **Each worker's socket seen by the guard or the session refused.** Refused: a dedicated and a shared worker made
+  while recording, and a dedicated worker present at start, each closed the browser and published no manifest
+  ("Worker refusal").
+- **The scrub check clean.** The HAR and JSONL went through `map scrub` as whole files; the synthetic credential
+  and the signed socket URL's value were in neither output, in either copy Playwright kept ("Saved HTTP and stream
+  evidence", "Verify the saved files before scrubbing").
+
+The same tests do not pass on hosted CI. On `main` at `f2888a7f0`
+([run 47530071747](https://github.com/beep-effect/inventory-import/actions/runs/47530071747), job "Slow tests and
+the data grid") 7 of the 11 slow cases passed: both streaming cases, the watchdog and all three worker refusals,
+and the revoked handoff. Four timed out: `Har.slow.test.ts` (120 s, as on every hosted run since it landed),
+`RecordedStreams.slow.test.ts`, `RecordedWrite.slow.test.ts` and the retained handoff. Each of the four finishes a
+HAR recording, and the worker cases abort before that point. The trial closes when they pass on a hosted run.
+
+## How it went
+
+December 5. The [stream fixture](../../../packages/tooling/tool/app-map/test/Streaming.slow.test.ts)
 binds two HTTP servers to ephemeral ports on loopback. The frame reads an event stream from its own origin.
 The test reads the two labels on screen and compares the CDP event data, in order, with the two labels the server sent.
 Run `bun run --cwd packages/tooling/tool/app-map test:slow` with system Chromium installed.

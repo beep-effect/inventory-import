@@ -132,8 +132,9 @@ describe("a width in a record", () => {
     })
     const decoded = decodeLine(line)
     expect(O.map(decoded, CheckRecordLine.guards.Ended)).toEqual(O.some(true))
-    const width = O.flatMap(O.filter(decoded, CheckRecordLine.guards.Ended), (ended) =>
-      O.flatMap(A.head(ended.turbo), (note) => note.turbo)
+    const width = decoded.pipe(
+      O.filter(CheckRecordLine.guards.Ended),
+      O.flatMap((ended) => O.flatMap(A.head(ended.turbo), (note) => note.turbo))
     )
     expect(O.map(width, (kept) => [kept.source, kept.lanes, kept.threads])).toEqual(
       O.some(["Lanes", O.some(2), O.some(4)])
@@ -197,12 +198,10 @@ describe("a width in a record", () => {
       O.some(["Started", "mx9dej6l-y5on0u"]),
       O.some(["Ended", "mx9dej6l-y5on0u"])
     ])
-    const note = O.flatMap(
-      O.filter(
-        O.flatMap(A.get(decoded, 1), (line) => line),
-        CheckRecordLine.guards.Ended
-      ),
-      (line) => A.head(line.turbo)
+    const note = A.get(decoded, 1).pipe(
+      O.flatMap((line) => line),
+      O.filter(CheckRecordLine.guards.Ended),
+      O.flatMap((line) => A.head(line.turbo))
     )
     expect(
       O.map(note, (kept) => O.map(kept.turbo, (width) => [width.source, width.count, width.runs, width.lanes]))

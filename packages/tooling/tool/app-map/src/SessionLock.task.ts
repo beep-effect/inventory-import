@@ -24,12 +24,20 @@ import { $I } from "./internal/identity.ts"
 
 class ProcessIdentity extends S.Opaque<ProcessIdentity, { readonly brand: unique symbol }>()(
   S.Struct({
-    pid: S.Int.check(S.isGreaterThan(0)).pipe(S.annotateKey({ description: "The process's identifier" })),
+    pid: S.Int.check(S.isGreaterThan(0)).pipe(S.annotateKey({ description: "The process ID" })),
     startTicks: S.String.check(S.isPattern(/^\d+$/)).pipe(
-      S.annotateKey({ description: "When the process started, in clock ticks since boot" })
+      S.annotateKey({ description: "The process start time in clock ticks since boot, which tells a reused ID apart" })
     )
-  }).pipe($I.annotate("ProcessIdentity", { description: "A process, told apart from a later one reusing its PID" }))
+  }).pipe(
+    $I.annotate("ProcessIdentity", { description: "One process, told apart from a later one that reuses its ID" })
+  )
 ) {}
+declare namespace ProcessIdentity {
+  export interface Encoded {
+    readonly pid: number
+    readonly startTicks: string
+  }
+}
 const receipt = S.fromJsonString(
   S.Struct({ boot: S.NonEmptyString, owner: ProcessIdentity, browser: S.optionalKey(ProcessIdentity) })
 )

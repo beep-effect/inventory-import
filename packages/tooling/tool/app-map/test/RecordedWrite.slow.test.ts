@@ -73,15 +73,16 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
     > {
       const fs = yield* FileSystem.FileSystem
       const paths = yield* Path.Path
-      const { context, raw } = yield* fixtureBrowser()
-      const journalPath = paths.join(raw, "records.json")
       const ledger: Array<{ readonly body: string; readonly reply: string; readonly pending: RecordList }> = []
       const seen: Array<string> = []
       const selections: Array<RecordList> = []
       const schema = G.buildSchema(
         "type Query { items: String } type Mutation { ping: String, create(name: String!): String }"
       )
-      const readPending = fs.readFileString(journalPath).pipe(Effect.flatMap(S.decodeEffect(recordJson)))
+      // The journal's path is known once the browser opens, after the servers; the handlers read it only on a request.
+      const readPending = Effect.suspend(() => fs.readFileString(journalPath)).pipe(
+        Effect.flatMap(S.decodeEffect(recordJson))
+      )
       const patchItem = Effect.gen(function* () {
         const pending = yield* readPending
         selections.push(pending)
@@ -132,6 +133,10 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
           return yield* route.value[1](request)
         }).pipe(Effect.orDie)
       )
+      // The servers open before the browser so that the browser, and every connection it or its request client holds,
+      // closes first: a server's close waits for its open connections.
+      const { context, raw } = yield* fixtureBrowser()
+      const journalPath = paths.join(raw, "records.json")
       const host = new URL(app).host
       const action = Target.action.cases.Create.make({ nameField: "body.name" })
       const target = yield* S.decodeEffect(Target)({

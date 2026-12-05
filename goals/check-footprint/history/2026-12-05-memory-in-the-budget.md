@@ -121,3 +121,7 @@ lint here. CI ran them; the pull request says how it ended.
 - A test that runs a real check through `HostBudget.layer` (`PrePushPlan.test.ts`, which this lane may not edit) reads
   the machine's memory: on a workstation under 24 GiB available it would wait until memory returned. On CI no floor
   holds it.
+
+## Two real checks across the same floor
+
+On a GitHub Linux runner at `742e49ecc`, a process held 1 GiB of resident memory. The check read 13.0 GiB available from the host, printed that it was waiting below the configured 13.399 GiB floor, and started 5.002 seconds later after the process released that memory. At startup it read 13.9 GiB available. A second invocation with the same floor started immediately at 14.0 GiB. Both ran Turbo's installed-patches check successfully with one task slot. The archived log includes each reading and the 3 GiB per-task estimate from the one-file baseline. The workstation default remains 24 GiB. [Job, process readings and both check logs](https://github.com/beep-effect/inventory-import/actions/runs/47528903527/job/145701499080)

@@ -2,6 +2,7 @@
  * What holds for any column of whole numbers with blanks: Filled and the blanks add up to the rows, the distinct values
  * are never more than the filled ones, and the exact sum is the plain sum of the values.
  */
+import * as Num from "effect/Number";
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
@@ -34,7 +35,7 @@ describe("the totals of any column of whole numbers", () => {
     const filled = A.filter(values, (value): value is number => value !== undefined)
     const sum = calculate(cellsOf(values), column, "Sum")
     expect(TotalValue.guards.Value(sum) ? sum.value : sum._tag).toEqual(
-      A.isReadonlyArrayNonEmpty(filled) ? A.reduce(filled, 0, (total, value) => total + value) : "NotSet"
+      A.isReadonlyArrayNonEmpty(filled) ? Num.sumAll(filled) : "NotSet"
     )
   })
 })

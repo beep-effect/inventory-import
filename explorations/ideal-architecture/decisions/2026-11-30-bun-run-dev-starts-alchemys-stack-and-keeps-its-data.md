@@ -5,6 +5,7 @@ date: 2026-11-30
 state: answered
 governs:
   - packages/infra/src/InventoryLocal.stack.ts
+  - apps/inventory/src/server/Models.service.ts
 supersedes:
   - "explorations/ideal-architecture/decisions/2026-11-30-plain-vite-runs-the-model-worker-beside-the-site"
 ---

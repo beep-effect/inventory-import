@@ -49,12 +49,7 @@ const shapeOf = (type: PropertyType): Shape =>
       : { type: type.type }
 
 const definitionOf = <Row>(metadata: Metadata<Row>, name: string): PropertyDefinition =>
-  O.getOrThrow(
-    O.flatMap(
-      A.findFirst(metadata.ordered, (reader) => reader.name === name),
-      (reader) => O.some(reader.definition)
-    )
-  )
+  A.findFirst(metadata.ordered, reader => reader.name === name).pipe(O.flatMap(reader => O.some(reader.definition)), O.getOrThrow)
 
 // A refusal fails the test with the refused fields themselves.
 const succeeded = <A>(result: Result.Result<A, A.NonEmptyReadonlyArray<UntypedField>>): A => Result.getOrThrow(result)
@@ -62,7 +57,7 @@ const succeeded = <A>(result: Result.Result<A, A.NonEmptyReadonlyArray<UntypedFi
 const refusals = <A>(
   result: Result.Result<A, A.NonEmptyReadonlyArray<UntypedField>>
 ): ReadonlyArray<{ readonly path: ReadonlyArray<string>; readonly reason: unknown }> =>
-  O.getOrElse(Result.getFailure(result), (): ReadonlyArray<UntypedField> => [])
+  result.pipe(Result.getFailure, O.getOrElse((): ReadonlyArray<UntypedField> => []))
 
 // A row of one String key and the field under test.
 const deriveField = (field: S.Top, valueTypes: ValueTypes = ValueTypes.empty) =>

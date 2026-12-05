@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import { dual } from "effect/Function"
@@ -168,7 +169,7 @@ const sumOf = (
     const numbers = A.filter(values, P.isNumber)
     if (A.isReadonlyArrayEmpty(numbers)) return TotalValue.cases.NotNumbers.make({ calculation: "Sum" })
     // Added in the order the rows are held, whatever the sort, so a sort never changes the total.
-    return floatTotal(tag, "Sum", A.reduce(numbers, 0, (sum, found) => sum + found), unit)
+    return floatTotal(tag, "Sum", Num.sumAll(numbers), unit)
   }
   const decimals = A.getSomes(A.map(values, exact))
   // A value that is not a number this arithmetic reads (a list) is never added as 0.
@@ -206,7 +207,7 @@ const averageOf = (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>,
   if (isFloatKind(type.type)) {
     const numbers = A.filter(values, P.isNumber)
     if (A.isReadonlyArrayEmpty(numbers)) return TotalValue.cases.NotNumbers.make({ calculation: "Avg" })
-    const total = A.reduce(numbers, 0, (sum, found) => sum + found)
+    const total = Num.sumAll(numbers)
     // A sum past the double's range still has a mean within it: each value is divided first, then added.
     const mean = Number.isFinite(total)
       ? total / numbers.length
@@ -276,13 +277,10 @@ const extremeOf = (
 ): TotalValue => {
   const sorted = ordered(column, values)
   const found = highest ? A.last(sorted) : A.head(sorted)
-  return O.match(
-    O.filter(found, isTotalScalar),
-    {
-      onNone: () => TotalValue.cases.NotSet.make({}),
-      onSome: (scalar) => TotalValue.cases.Value.make({ value: scalar, as: column.type.type, unit })
-    }
-  )
+  return found.pipe(O.filter(isTotalScalar), O.match({
+    onNone: () => TotalValue.cases.NotSet.make({}),
+    onSome: scalar => TotalValue.cases.Value.make({ value: scalar, as: column.type.type, unit })
+}))
 }
 
 const isTotalScalar = S.is(TotalScalar)

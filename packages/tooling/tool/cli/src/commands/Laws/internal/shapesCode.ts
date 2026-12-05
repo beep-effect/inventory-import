@@ -379,9 +379,9 @@ const contractDualBreaks =
     if (O.isNone(call)) return []
     const args = call.value["typeArguments"]
     const shape = isNode(args) ? A.get(nodesIn(args["params"]), 1) : O.none()
-    return O.match(
-      O.flatMap(shape, (value) => localType(value, all, [])),
-      {
+    return shape.pipe(
+      O.flatMap((value) => localType(value, all, [])),
+      O.match({
         onNone: () => [],
         onSome: (type) =>
           A.flatMap(typeMembers(type), (member) => {
@@ -398,7 +398,7 @@ const contractDualBreaks =
             })
             return missingDual ? [member.start] : []
           })
-      }
+      })
     )
   }
 

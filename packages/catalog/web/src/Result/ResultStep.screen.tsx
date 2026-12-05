@@ -228,14 +228,14 @@ export function ResultStep(props: ResultStepProps) {
         <PageHeaderContent>
           <PageHeaderTitle>{takenBack ? `Took back ${view.fileName}` : `Imported ${view.fileName}`}</PageHeaderTitle>
           <PageHeaderLine>
-            {O.match(
-              O.filter(lastTakeBack, () => takenBack),
-              {
+            {lastTakeBack.pipe(
+              O.filter(() => takenBack),
+              O.match({
                 onSome: (lastTakeBack) =>
                   `${lastTakeBack.by} · ${when(lastTakeBack.at)} · removed ${items(lastTakeBack.removed)}${lastTakeBack.restored > 0 ? ` · restored ${lastTakeBack.restored}` : ""}`,
                 onNone: () =>
                   `${result.importedBy} · ${when(result.importedAt)}${result.fixed.cells === 0 ? "" : ` · ${result.fixed.cells} values fixed for you in ${result.fixed.rows} ${result.fixed.rows === 1 ? "row" : "rows"}`}`
-              }
+              })
             )}
           </PageHeaderLine>
         </PageHeaderContent>

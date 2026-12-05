@@ -823,7 +823,13 @@ function getAlphanumericSortKey(value: unknown) {
     if (code === 0 || code >= 0xff) return null
     const isNumeric = getIsDigit(code)
     let end = index + 1
-    while (end < value.length && getIsDigit(O.getOrElse(Str.charCodeAt(value, end), () => Number.NaN)) === isNumeric) {
+    while (
+      end < value.length &&
+      Str.charCodeAt(value, end).pipe(
+        O.getOrElse(() => Number.NaN),
+        getIsDigit
+      ) === isNumeric
+    ) {
       end++
     }
     if (isNumeric) {
@@ -841,7 +847,7 @@ function getAlphanumericSortKey(value: unknown) {
 }
 
 function getIsDigit(code: number) {
-  return code >= 48 && code <= 57
+  return Num.between(code, { minimum: 48, maximum: 57 })
 }
 
 const compareBasic: {
